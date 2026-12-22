@@ -18,6 +18,7 @@ import 'restore_reinstall.dart';
 import 'streaming_gate.dart';
 import 'sweep_and_restore.dart';
 import 'update_all.dart';
+import 'update_downloads.dart';
 import 'updater.dart';
 import 'write_queue.dart';
 
@@ -34,6 +35,7 @@ class PluginActions {
     required this._storage,
     required PluginRunLog logs,
     required HeldPackages held,
+    required UpdateDownloads downloads,
     required CatalogCache catalogs,
     required RunGate runGate,
     required bool Function() streamingUnlocked,
@@ -65,6 +67,7 @@ class PluginActions {
       held: held,
       installer: installer,
       activity: activity,
+      downloads: downloads,
     );
     updateAll = PluginUpdateAll(
       rows: rows,

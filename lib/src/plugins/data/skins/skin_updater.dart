@@ -1,8 +1,11 @@
 import 'package:logging/logging.dart';
 
+import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../domain/install/install_result.dart';
+import '../../domain/install/prepare_result.dart';
 import '../../domain/skins/skin_install_result.dart';
+import '../install/update_downloads.dart';
 import '../repos/catalog_cache.dart';
 import '../store/plugin_repo_rows.dart';
 import 'skin_activity.dart';
@@ -12,6 +15,8 @@ import 'skin_rows.dart';
 import 'skin_update_candidates.dart';
 
 final _log = Logger('skin_update');
+
+const _cancelled = SkinInstallPrepareFailed(PrepareCancelled());
 
 /// Updates one installed repository skin silently (skins carry no hosts or
 /// permissions). Always discards unconsumed tokens in `finally` (audit 10-04)
@@ -24,6 +29,7 @@ class SkinUpdater {
     required this._held,
     required this._installer,
     required this._activity,
+    required this._downloads,
   });
 
   final SkinRows _rows;
@@ -32,17 +38,36 @@ class SkinUpdater {
   final SkinHeldPackages _held;
   final SkinInstaller _installer;
   final SkinActivity _activity;
+  final UpdateDownloads _downloads;
 
   final _running = <String, Future<SkinInstallResult>>{};
 
   /// Updates [installId] from its repository. Concurrent calls for the same id
-  /// share one run. Never throws.
-  Future<SkinInstallResult> update(String installId) => _running[installId] ??=
-      _activity.track(installId, () => _update(installId)).whenComplete(() {
-        _running.remove(installId);
-      });
+  /// share one run; a cancelled one is not shared. Never throws.
+  Future<SkinInstallResult> update(String installId) {
+    final running = _running[installId];
+    if (running != null) return running;
+    late final Future<SkinInstallResult> run;
+    run = _activity
+        .track(
+          installId,
+          () => _downloads.track<SkinInstallResult>(installId, (cancel) {
+            cancel.listen(() {
+              _running.remove(installId);
+            });
+            return _update(installId, cancel);
+          }, cancelled: _cancelled),
+        )
+        .whenComplete(() {
+          if (identical(_running[installId], run)) _running.remove(installId);
+        });
+    return _running[installId] = run;
+  }
 
-  Future<SkinInstallResult> _update(String installId) async {
+  Future<SkinInstallResult> _update(
+    String installId,
+    CancelToken cancel,
+  ) async {
     try {
       final row = await _rows.liveById(installId);
       if (row == null) {
@@ -56,13 +81,21 @@ class SkinUpdater {
       if (update == null) return SkinInstallRefused(found.failure!);
 
       final generation = skinRowGenerationOf(row);
-      final prepared = await _held
-          .prepareFromRepo(
-            update.repo.id,
-            update.entry.id,
-            expectedGeneration: generation,
-          )
-          .result;
+      // Before the operation exists, so a cancelled run never binds to the
+      // progress of the next one.
+      if (cancel.isCancelled) return _cancelled;
+      final op = _held.prepareFromRepo(
+        update.repo.id,
+        update.entry.id,
+        expectedGeneration: generation,
+      );
+      final unlisten = cancel.listen(op.cancel.cancel);
+      final Result<HeldSkinPackage, PrepareFailure> prepared;
+      try {
+        prepared = await _downloads.follow(installId, op.progress, op.result);
+      } finally {
+        unlisten();
+      }
       final HeldSkinPackage held;
       switch (prepared) {
         case Err(:final error):
@@ -71,6 +104,7 @@ class SkinUpdater {
           held = value;
       }
       try {
+        if (cancel.isCancelled) return _cancelled;
         if (held.hasProblems) {
           return refusalOfSkinProblems(held.problems);
         }
