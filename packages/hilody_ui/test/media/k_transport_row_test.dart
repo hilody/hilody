@@ -124,4 +124,15 @@ void main() {
     await tester.tapAt(_rect(tester, 'play').center);
     expect(taps, 1);
   });
+
+  testWidgets('no width at all paints nothing and keeps finite places', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_row(width: 0));
+    expect(tester.takeException(), isNull);
+    for (final key in ['start', 'prev', 'play', 'next', 'end']) {
+      expect(_rect(tester, key).isFinite, isTrue, reason: key);
+    }
+    expect(find.byType(KTransportRow), paintsNothing);
+  });
 }
