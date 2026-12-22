@@ -68,7 +68,7 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
     final shown = ref.watch(trackLyricsProvider(control.trackId));
     final lang = shown is LyricsShown
         ? ref.watch(
-            lyricsDetectedLangProvider((
+            lyricsReadingLangProvider((
               trackId: control.trackId,
               lyrics: shown.lyrics,
             )),

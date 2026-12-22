@@ -182,6 +182,31 @@ void main() {
       });
     }
 
+    Future<void> tag(String language) => db.customStatement(
+      'UPDATE tracks SET language = ?, language_detected = 0 WHERE id = 1',
+      [language],
+    );
+
+    testWidgets('follows the track tag for Han-only lyrics', (tester) async {
+      await tag('jpn');
+      final h = host(line: _zh);
+      await h.open(tester);
+      expect(find.text('Japanese'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('is hidden for Cantonese without a plugin reading', (
+      tester,
+    ) async {
+      await tag('yue');
+      final h = host(line: _zh);
+      await h.open(tester);
+      // The tag, then this song's choice, are read before anything shows.
+      await h.settle(tester);
+      expect(find.text('Transliteration'), findsNothing);
+      await unmount(tester);
+    });
+
     testWidgets('shows nothing until this song is read', (tester) async {
       final store = _UnreadStore(db);
       final h = host(store: store);

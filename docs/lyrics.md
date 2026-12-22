@@ -212,9 +212,11 @@ some lyrics under the effective preferences. `lyrics/` sees only the
 `romanizerProvider` is `RomanizerNative` over `hilody_text`.
 
 - The words are split by language (T7) and read per language. Han-only lines
-  follow the track's `language` tag (not an app guess), else the language the
-  plugin declares; `yue` is not read on the device. Without its dictionary a
-  Japanese line holding Han has no reading; kana lines keep theirs.
+  follow the track's `language` tag (not an app guess) when it is `jpn`, `zho`,
+  `cmn`, `kor` or `yue`, else the language the plugin declares, else Chinese.
+  `yue` is not read on the device and asks for no dictionary: the plugin's
+  reading shows as sent, under the Chinese switches and fonts. Without its
+  dictionary a Japanese line holding Han has no reading; kana lines keep theirs.
 - An engine error leaves the lyrics without that reading; only the error type is logged and the
   batch is not retried. Leaving the song cancels the batch. While a song is
   read again, the reading already shown stays.
@@ -224,8 +226,8 @@ some lyrics under the effective preferences. `lyrics/` sees only the
   only" source drops the plugin part.
 - `CachedRomanizer` keeps engine batches in `lyrics_readings`, keyed by the
   hash of the texts, `engine` and the language, with the reading version
-  (`hilody_text::READING_VERSION`) and the dictionary version and install. A row of other versions is read again only when
-  its dictionary is still usable and the read succeeds. Japanese or Chinese
+  (`hilody_text::READING_VERSION`) and the dictionary version and install. A row
+  of other versions is read again only when its dictionary is still usable and the read succeeds. Japanese or Chinese
   read without a dictionary, cancelled and failed batches are not stored;
   Korean is. A damaged row is read again. **Changing what the engine produces
   requires raising `READING_VERSION`** (`tests/reading_version.rs` fails

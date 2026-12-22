@@ -10,6 +10,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/online_resolution.dart';
 import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
 import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
@@ -616,10 +617,12 @@ void main() {
 
   group('the track language tag', () {
     const line = '星空';
-    Future<(ReadingLang?, ReadingLang?, List<ReadingLang>)> read(
-      String? language, {
-      int guessed = 0,
-    }) async {
+    const sent = LineReading(
+      ruby: [RubySpan(start: 0, end: 2, text: 'sing1 hung1')],
+      text: 'sing hung',
+    );
+    Future<(ReadingLang?, ReadingLang?, List<ReadingLang>, LyricsReading?)>
+    read(String? language, {int guessed = 0, String? plugin}) async {
       final db = openTestDb();
       addTearDown(db.close);
       final track = await addTrack(
@@ -642,7 +645,28 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final key = (trackId: TrackId(track), lyrics: _lyricsOf([line]));
+      final words = _lyricsOf([line]);
+      final key = (
+        trackId: TrackId(track),
+        lyrics: plugin == null
+            ? words
+            : Lyrics(
+                lines: words.lines,
+                synced: true,
+                origin: LyricsOrigin.online,
+                online: OnlineLyricsRef(
+                  providerId: 'p',
+                  providerName: 'Plugin',
+                  remoteId: 'r',
+                  how: OnlineHow.values.first,
+                  reading: LyricsReading(
+                    source: const PluginReadingSource(installId: 'p'),
+                    language: plugin,
+                    byText: const {line: sent},
+                  ),
+                ),
+              ),
+      );
       final prompt = container.listen(lyricsDictPromptProvider(key), (_, _) {});
       addTearDown(prompt.close);
       final shown = container.listen(
@@ -650,15 +674,15 @@ void main() {
         (_, _) {},
       );
       addTearDown(shown.close);
-      await _readEventually(container, key);
+      final reading = await _readEventually(container, key);
       await pumpEventQueue();
-      return (shown.read(), prompt.read(), romanizer.asked);
+      return (shown.read(), prompt.read(), romanizer.asked, reading);
     }
 
     test(
       'jpn reads Han as Japanese, in the block and the prompt too',
       () async {
-        final (lang, prompt, asked) = await read('jpn');
+        final (lang, prompt, asked, _) = await read('jpn');
         expect(lang, ReadingLang.ja);
         expect(prompt, ReadingLang.ja);
         expect(asked, [ReadingLang.ja]);
@@ -666,14 +690,43 @@ void main() {
     );
 
     test('yue is not read on the device', () async {
-      final (lang, prompt, asked) = await read('yue');
-      expect(lang, isNull);
+      final (lang, prompt, asked, reading) = await read('yue');
+      // The Han fonts stay.
+      expect(lang, ReadingLang.zh);
+      expect(reading, isNull);
       expect(prompt, isNull);
       expect(asked, isEmpty);
     });
 
+    for (final plugin in ['ja', 'zh', 'yue']) {
+      test('yue shows the $plugin plugin reading as sent', () async {
+        final (lang, prompt, asked, reading) = await read(
+          'yue',
+          plugin: plugin,
+        );
+        expect(lang, ReadingLang.zh);
+        expect(prompt, isNull);
+        expect(asked, isEmpty);
+        // Chinese shows no ruby by default: as sent keeps it.
+        expect(reading!.readingForText(line), sent);
+      });
+    }
+
+    for (final (tag, expected) in [
+      ('eng', ReadingLang.ja),
+      (null, ReadingLang.ja),
+      ('cmn', ReadingLang.zh),
+      ('zho', ReadingLang.zh),
+    ]) {
+      test('tag $tag beside a Japanese plugin reads $expected', () async {
+        final (lang, _, asked, _) = await read(tag, plugin: 'ja');
+        expect(lang, expected);
+        expect(asked, [expected]);
+      });
+    }
+
     test('a language the app only guessed is not trusted', () async {
-      final (lang, prompt, asked) = await read('jpn', guessed: 1);
+      final (lang, prompt, asked, _) = await read('jpn', guessed: 1);
       expect(lang, ReadingLang.zh);
       expect(prompt, ReadingLang.zh);
       expect(asked, [ReadingLang.zh]);

@@ -30,16 +30,17 @@ final _log = Logger('hilody.lyrics.reading');
 /// Identifies the lyrics and optional track whose transliteration is requested.
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
 
-/// The reading languages of [key], from its words and the track's language tag
-/// and the language its plugin declares (T7); `null` while the tag is read.
-/// [tag] is what the engine is told.
+/// The reading languages of [key], from its words, the track's language tag and
+/// the language its plugin declares (T7); `null` while the tag is read. [tag] is
+/// the language that decided, and what the engine is told: `yue` is not read on
+/// the device.
 final _readingScriptProvider = Provider.autoDispose
     .family<({String? tag, DetectedReadingScript detected})?, LyricsReadingKey>(
       (ref, key) {
         final lines = _uniqueTrimmedLines(key.lyrics);
         final id = key.trackId;
         // Only Han-only lines depend on the tag: nothing else waits for it.
-        String? tag;
+        String? trackTag;
         if (id != null && _containsHan(lines)) {
           final facts = ref.watch(
             lyricsFactsProvider(id).select(
@@ -48,34 +49,52 @@ final _readingScriptProvider = Provider.autoDispose
             ),
           );
           if (!facts.ready) return null;
-          tag = facts.tag;
+          trackTag = facts.tag?.trim().toLowerCase();
         }
-        final plugin = switch (primaryLanguage(
-          key.lyrics.online?.reading?.language ?? '',
-        )) {
-          'ja' => 'jpn',
-          'zh' => 'zho',
-          'ko' => 'kor',
-          _ => null,
+        final tag = switch (trackTag) {
+          'jpn' || 'zho' || 'kor' || 'yue' => trackTag,
+          'cmn' => 'zho',
+          // Any other tag says nothing here: the plugin's language does.
+          _ => switch (primaryLanguage(
+            key.lyrics.online?.reading?.language ?? '',
+          )) {
+            'ja' => 'jpn',
+            'zh' || 'cmn' => 'zho',
+            'ko' => 'kor',
+            'yue' => 'yue',
+            _ => null,
+          },
         };
-        // The track's own tag wins: an undeclared plugin language is a guess.
-        var detected = detectReadingScript(lines, trackLanguage: tag ?? plugin);
-        // A language the device does not read (yue) still shows the plugin's.
-        if (detected.songLanguage == null && plugin != null) {
-          detected = detectReadingScript(lines, trackLanguage: plugin);
-        }
-        return (tag: tag ?? plugin, detected: detected);
+        return (
+          tag: tag,
+          detected: detectReadingScript(lines, trackLanguage: tag),
+        );
       },
     );
 
-/// Reading language of the song, or `null` for one the device does not read.
-/// Lyric views also set a matching `Locale` from it for CJK font selection,
-/// even when transliteration is off or pending.
+/// A Cantonese song in Han only: nothing is read on the device.
+bool _isUnread(({String? tag, DetectedReadingScript detected}) script) =>
+    script.tag == 'yue' && script.detected.songLanguage == null;
+
+/// Language of the song for CJK font selection (lyric views set a matching
+/// `Locale`, even when transliteration is off or pending), or `null` for lyrics
+/// without one. Cantonese uses the Chinese fonts.
 final lyricsDetectedLangProvider = Provider.autoDispose
-    .family<ReadingLang?, LyricsReadingKey>(
-      (ref, key) =>
-          ref.watch(_readingScriptProvider(key))?.detected.songLanguage,
-    );
+    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return null;
+      return _isUnread(script) ? ReadingLang.zh : script.detected.songLanguage;
+    });
+
+/// Language the song's transliteration switches act on, or `null` when there is
+/// nothing to switch: a Cantonese song has only what its plugin sent.
+final lyricsReadingLangProvider = Provider.autoDispose
+    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return null;
+      if (!_isUnread(script)) return script.detected.songLanguage;
+      return key.lyrics.online?.reading == null ? null : ReadingLang.zh;
+    });
 
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
 /// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
@@ -91,7 +110,7 @@ final lyricsReadingProvider = Provider.autoDispose
       final script = ref.watch(_readingScriptProvider(key));
       if (script == null) return const AsyncLoading<LyricsReading?>();
       final (:tag, :detected) = script;
-      final songLang = detected.songLanguage;
+      final songLang = ref.watch(lyricsReadingLangProvider(key));
       if (songLang == null) return const AsyncData<LyricsReading?>(null);
 
       final prefsAsync = key.trackId == null
@@ -103,6 +122,15 @@ final lyricsReadingProvider = Provider.autoDispose
         error: AsyncError<LyricsReading?>.new,
         data: (prefs) {
           if (!prefs.enabled) return const AsyncData<LyricsReading?>(null);
+          if (_isUnread(script)) {
+            // The plugin's reading as it was sent, or nothing.
+            return AsyncData(
+              prefs.isActiveFor(songLang) &&
+                      prefs.source != ReadingSourceMode.onDeviceOnly
+                  ? mergeLyricsReadings(plugin: key.lyrics.online?.reading)
+                  : null,
+            );
+          }
           final activeLanguages = detected.lineLanguages.values.toSet();
           if (!activeLanguages.any(prefs.isActiveFor)) {
             return const AsyncData<LyricsReading?>(null);
@@ -225,8 +253,8 @@ final _storedRomanizerProvider =
       }
     });
 
-/// Keyed by the words (JSON: a line may hold a newline) and the language tag: lyrics loaded
-/// again with the same text keep their reading.
+/// Keyed by the words (JSON: a line may hold a newline) and the language tag:
+/// lyrics loaded again with the same text keep their reading.
 final _rawLyricsReadingProvider = FutureProvider.autoDispose
     .family<LyricsReading?, ({String words, String? tag})>((ref, key) async {
       final uniqueLines = (jsonDecode(key.words) as List).cast<String>();
