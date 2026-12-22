@@ -8600,14 +8600,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingDictZh => 'Từ điển tiếng Trung';
 
   @override
-  String get lyricsReadingDictMissing => 'Chưa tải';
-
-  @override
-  String lyricsReadingDictEstimate(String size) {
-    return 'khoảng $size';
-  }
-
-  @override
   String get lyricsReadingDictKana => 'chỉ phiên âm được phần kana';
 
   @override
@@ -8621,10 +8613,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsReadingDictError => 'Không dùng được từ điển. Hãy tải lại.';
-
-  @override
-  String get lyricsReadingDictNetworkError =>
-      'Không tải được. Kiểm tra mạng rồi thử lại.';
 
   @override
   String get lyricsReadingClear => 'Xoá bản phiên âm đã lưu';

@@ -9282,14 +9282,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsReadingDictZh => 'Chinese dictionary';
 
   @override
-  String get lyricsReadingDictMissing => 'Not downloaded';
-
-  @override
-  String lyricsReadingDictEstimate(String size) {
-    return 'about $size';
-  }
-
-  @override
   String get lyricsReadingDictKana => 'only kana can be transliterated';
 
   @override
@@ -9305,10 +9297,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsReadingDictError =>
       'Dictionary unavailable. Try downloading again.';
-
-  @override
-  String get lyricsReadingDictNetworkError =>
-      'Download failed. Check your network and try again.';
 
   @override
   String get lyricsReadingClear => 'Clear saved transliterations';

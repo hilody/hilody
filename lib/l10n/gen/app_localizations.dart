@@ -12557,18 +12557,6 @@ abstract class AppLocalizations {
   /// **'Chinese dictionary'**
   String get lyricsReadingDictZh;
 
-  /// No description provided for @lyricsReadingDictMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Not downloaded'**
-  String get lyricsReadingDictMissing;
-
-  /// No description provided for @lyricsReadingDictEstimate.
-  ///
-  /// In en, this message translates to:
-  /// **'about {size}'**
-  String lyricsReadingDictEstimate(String size);
-
   /// No description provided for @lyricsReadingDictKana.
   ///
   /// In en, this message translates to:
@@ -12598,12 +12586,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dictionary unavailable. Try downloading again.'**
   String get lyricsReadingDictError;
-
-  /// No description provided for @lyricsReadingDictNetworkError.
-  ///
-  /// In en, this message translates to:
-  /// **'Download failed. Check your network and try again.'**
-  String get lyricsReadingDictNetworkError;
 
   /// No description provided for @lyricsReadingClear.
   ///

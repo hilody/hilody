@@ -101,6 +101,4 @@ String readingDictBusyLabel(AppLocalizations l, double? progress) =>
     : '${l.lyricsReadingDictBusy} ${l.settingsPercent((100 * progress).round())}';
 
 String readingDictErrorLabel(AppLocalizations l, DictErrorKind kind) =>
-    kind == DictErrorKind.network
-    ? l.lyricsReadingDictNetworkError
-    : l.lyricsReadingDictError;
+    kind == DictErrorKind.network ? l.downloadFailed : l.lyricsReadingDictError;
