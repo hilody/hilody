@@ -46,7 +46,7 @@ class KHelpIcon extends StatefulWidget {
   /// Heading of the sheet / panel; none for a popover.
   final String? title;
 
-  /// Label of the sheet's close button; the Material one when null.
+  /// Tooltip of the long panel's close button; the Material one when null.
   final String? closeLabel;
 
   @override
@@ -177,11 +177,8 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
       showKSheet<void>(
         context,
         stacked: kRouteIsSheet(context),
-        builder: (_) => KHelpSheetBody(
-          message: widget.message,
-          title: widget.title,
-          closeLabel: widget.closeLabel,
-        ),
+        builder: (_) =>
+            KHelpSheetBody(message: widget.message, title: widget.title),
       );
     } else if (_portal.isShowing && _pinned) {
       _close();
@@ -231,6 +228,8 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     final card = KHelpPopoverCard(
       message: widget.message,
       title: _long ? widget.title : null,
+      onClose: _long ? _close : null,
+      closeLabel: widget.closeLabel,
       maxWidth: _long ? KHelpIcon.panelWidth : KHelpIcon.popoverWidth,
     );
     return Stack(

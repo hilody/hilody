@@ -478,7 +478,7 @@ void main() {
     testWidgets('close button is disabled while confirm is running', (
       tester,
     ) async {
-      useWindow(tester, const Size(400, 800));
+      useWindow(tester, const Size(1300, 800));
       final gate = Completer<bool>();
       late Future<int?> result;
       await tester.pumpWidget(
@@ -501,6 +501,12 @@ void main() {
       await _open(tester);
       await tester.tap(find.text('Two'));
       await tester.pump();
+      expect(
+        tester
+            .widget<KIconButton>(find.widgetWithIcon(KIconButton, KIcons.close))
+            .onPressed,
+        isNull,
+      );
       await tester.tap(byIconButton('Close'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(
@@ -622,7 +628,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Pick'), findsOneWidget, reason: 'Esc');
 
-          await tester.tap(byIconButton('Close'), warnIfMissed: false);
+          if (size.width > 1200 && !useAnchor) {
+            await tester.tap(byIconButton('Close'), warnIfMissed: false);
+          } else {
+            expect(byIconButton('Close'), findsNothing);
+          }
           await tester.pumpAndSettle();
           expect(find.text('Pick'), findsOneWidget, reason: 'close button');
 
@@ -645,7 +655,7 @@ void main() {
     testWidgets('busy confirm unlocks dismissal after returning false', (
       tester,
     ) async {
-      useWindow(tester, const Size(400, 800));
+      useWindow(tester, const Size(1300, 800));
       final gate = Completer<bool>();
       late Future<int?> result;
       await tester.pumpWidget(

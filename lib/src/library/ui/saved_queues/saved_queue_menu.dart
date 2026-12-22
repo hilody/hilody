@@ -7,6 +7,7 @@ import '../../domain/playlists/playlist_models.dart';
 import '../../state/history/local_day_provider.dart';
 import '../../state/saved_queues/saved_queue_providers.dart';
 import '../m3u/m3u_entry_points.dart';
+import '../browse/library_labels.dart';
 import '../menus/menu_items.dart';
 import '../menus/menu_loaders.dart' show ItemGoneException;
 import '../menus/menu_model.dart';
@@ -74,7 +75,11 @@ MenuSpec buildSavedQueueMenu(
       itemKey: uid,
       autoCovers: summary.autoCovers,
       title: name,
-      subtitle: savedQueueStatsLine(l10n, summary, missing: missing),
+      subtitle: [
+        l10n.librarySongCount(summary.trackCount),
+        formatTotalDuration(l10n, summary.durationMs),
+      ].join(' · '),
+      note: missing > 0 ? l10n.savedQueueMissing(missing) : '',
     ),
     groups: [
       [

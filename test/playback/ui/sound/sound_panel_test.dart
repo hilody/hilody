@@ -168,6 +168,13 @@ void main() {
       'on Linux', (tester) async {
     await pump(tester);
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    final title = find.text('Sound');
+    final style = tester.widget<Text>(title).style!;
+    expect(
+      style.fontSize,
+      Theme.of(tester.element(title)).textTheme.titleSmall!.fontSize,
+    );
+    expect(style.fontWeight, FontWeight.w700);
     expect(top('Sound'), lessThan(top('Volume')));
     expect(top('Volume'), lessThan(top('Speed')));
     expect(top('Speed'), lessThan(top('ReplayGain · Off')));

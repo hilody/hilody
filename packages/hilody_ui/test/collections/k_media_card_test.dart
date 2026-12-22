@@ -209,35 +209,32 @@ void main() {
     });
   }
 
-  testWidgets(
-    'current is a gradient, selected the multi-select fill, plain the '
-    'fill; unfilled keeps the old colours',
-    (tester) async {
-      useWindow(tester, const Size(400, 800));
-      Color? fill() => tester
-          .widget<Material>(
-            find
-                .descendant(
-                  of: find.byType(KMediaCard),
-                  matching: find.byType(Material),
-                )
-                .first,
-          )
-          .color;
-      final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
+  testWidgets('current is neutral, selected the multi-select fill, plain the '
+      'fill; unfilled keeps the old colours', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    Color? fill() => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(KMediaCard),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color;
+    final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
 
-      await tester.pumpWidget(host(_card(current: true)));
-      expect(fill(), Colors.transparent);
-      await tester.pumpWidget(host(_card(selected: true)));
-      expect(fill(), KRowColors.selected(scheme, Brightness.light));
-      await tester.pumpWidget(host(_card(style: KMediaCardStyle.card)));
-      expect(fill(), KRowColors.fill(Brightness.light));
-      await tester.pumpWidget(
-        host(_card(style: KMediaCardStyle.card, filled: false)),
-      );
-      expect(fill(), scheme.surfaceContainerLow);
-    },
-  );
+    await tester.pumpWidget(host(_card(current: true)));
+    expect(fill(), KRowColors.fill(Brightness.light));
+    await tester.pumpWidget(host(_card(selected: true)));
+    expect(fill(), KRowColors.selected(scheme, Brightness.light));
+    await tester.pumpWidget(host(_card(style: KMediaCardStyle.card)));
+    expect(fill(), KRowColors.fill(Brightness.light));
+    await tester.pumpWidget(
+      host(_card(style: KMediaCardStyle.card, filled: false)),
+    );
+    expect(fill(), scheme.surfaceContainerLow);
+  });
 
   final onCheck = find.byWidgetPredicate(
     (w) => w is KCheckMark && w.state == KCheckState.on,
@@ -616,20 +613,16 @@ void main() {
         )
         .color!;
 
-    testWidgets('a tinted card gives its light buttons its own ink', (
-      tester,
-    ) async {
+    testWidgets('a playing card keeps normal button colours', (tester) async {
       useWindow(tester, const Size(400, 800));
       final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
       await tester.pumpWidget(host(tintedCard()));
-      final soft = scheme.onPrimaryContainer.withValues(
-        alpha: KRowColors.containerSoftAlpha,
-      );
+      final soft = scheme.onSurfaceVariant;
       final colors = KIconButtonColors.maybeOf(
         tester.element(find.byIcon(KIcons.moreVert)),
       )!;
       expect(colors.rest, soft);
-      expect(colors.hover, scheme.onPrimaryContainer);
+      expect(colors.hover, scheme.onSurface);
       expect(glyphOf(tester, 'More'), soft);
       // The play button follows the same colours, with no disc of its own.
       expect(glyphOf(tester, 'Play'), soft);
@@ -669,7 +662,7 @@ void main() {
       await mouse.addPointer(location: Offset.zero);
       await mouse.moveTo(tester.getCenter(find.byIcon(KIcons.moreVert)));
       await tester.pump();
-      expect(glyphOf(tester, 'More'), scheme.onPrimaryContainer);
+      expect(glyphOf(tester, 'More'), scheme.onSurface);
     });
 
     testWidgets('an untinted card leaves the theme colours', (tester) async {
@@ -808,18 +801,13 @@ void main() {
       expect(fill(tester)!.a, 0, reason: 'fully transparent');
     });
 
-    testWidgets('mobile auto paints the gradient full width when current', (
+    testWidgets('mobile auto keeps its fill full width when current', (
       tester,
     ) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(host(_card(current: true)));
       expect(radius(tester), 0);
-      final ink = tester.widget<Ink>(
-        find
-            .descendant(of: find.byType(KMediaCard), matching: find.byType(Ink))
-            .first,
-      );
-      expect((ink.decoration! as BoxDecoration).gradient, isNotNull);
+      expect(fill(tester), KRowColors.fill(Brightness.light));
       expect(tester.getSize(find.byType(KMediaCard)).width, 400);
     });
 

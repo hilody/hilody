@@ -9,6 +9,8 @@ import '../tokens/k_space.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_focus_ink_well.dart';
 import 'k_gap.dart';
+import 'k_modal_title.dart';
+import 'picker_frame.dart';
 
 /// One back target for a modal sub-page. Trailing controls stay independent.
 class KSheetBackHeader extends StatelessWidget {
@@ -18,12 +20,19 @@ class KSheetBackHeader extends StatelessWidget {
     required this.onBack,
     this.backTooltip,
     this.actions = const [],
+    this.hasDraft = false,
+    this.compact = false,
   });
 
   final String title;
   final VoidCallback onBack;
   final String? backTooltip;
   final List<Widget> actions;
+  final bool hasDraft;
+
+  /// The header of a submenu beside its menu: the small title on desktop, and
+  /// the back button is its only button.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -76,9 +85,10 @@ class KSheetBackHeader extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style:
-                                  (desktop ? text.titleSmall : text.titleMedium)
-                                      ?.copyWith(fontWeight: FontWeight.w700),
+                              style: pickerTitleStyle(
+                                text,
+                                compact: compact && desktop,
+                              ),
                             ),
                           ),
                         ],
@@ -90,6 +100,8 @@ class KSheetBackHeader extends StatelessWidget {
             ),
           ),
           ...actions,
+          if ((desktop && !compact) || hasDraft)
+            kModalCloseButton(context, onClose: onBack),
         ],
       ),
     );

@@ -113,8 +113,7 @@ class _Header extends ConsumerWidget {
           Expanded(
             child: Text(
               l10n.lyricsForTrackTitle,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: pickerTitleStyle(Theme.of(context).textTheme),
             ),
           ),
           KIconButton(

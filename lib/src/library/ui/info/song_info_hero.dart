@@ -73,9 +73,12 @@ class SongInfoHero extends StatelessWidget {
                   d?.title ?? info.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style:
+                      KOverlayPageScope.maybeKindOf(context) == KOverlayKind.box
+                      ? pickerTitleStyle(theme.textTheme)
+                      : theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                 ),
               ),
               Text(

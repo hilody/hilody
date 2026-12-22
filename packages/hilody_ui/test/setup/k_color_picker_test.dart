@@ -282,16 +282,20 @@ void main() {
   );
 
   testWidgets(
-    'Tab goes tiles, code field, Huỷ, Chọn and never stops in the wheel',
+    'Tab goes close, tiles, code field, Huỷ, Chọn and never stops in the wheel',
     (tester) async {
       await _open(tester, size: const Size(1400, 900));
       final seen = <String>[];
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 7; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         final ctx = FocusManager.instance.primaryFocus!.context!;
         expect(ctx.findAncestorWidgetOfExactType<ColorPicker>(), isNull);
-        if (ctx.findAncestorWidgetOfExactType<KColorPickerTile>() != null) {
+        if (ctx.findAncestorWidgetOfExactType<KIconButton>()?.icon ==
+            KIcons.close) {
+          seen.add('close');
+        } else if (ctx.findAncestorWidgetOfExactType<KColorPickerTile>() !=
+            null) {
           seen.add('tile');
         } else if (ctx.findAncestorWidgetOfExactType<TextField>() != null) {
           seen.add('code');
@@ -299,7 +303,15 @@ void main() {
           seen.add('button');
         }
       }
-      expect(seen, ['tile', 'tile', 'tile', 'code', 'button', 'button']);
+      expect(seen, [
+        'close',
+        'tile',
+        'tile',
+        'tile',
+        'code',
+        'button',
+        'button',
+      ]);
     },
   );
 
@@ -353,6 +365,14 @@ void main() {
     tester,
   ) async {
     final o = await _open(tester, size: const Size(1400, 900));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus!.context!
+          .findAncestorWidgetOfExactType<KIconButton>()
+          ?.icon,
+      KIcons.close,
+    );
     // Tab walks the tiles and the code field (not the wheel); Enter picks a tile.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();

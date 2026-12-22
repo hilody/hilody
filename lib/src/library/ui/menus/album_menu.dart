@@ -184,6 +184,8 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
       subtitle: [
         if (artistName != null && artistName.isNotEmpty) artistName,
         if (album.year != null) '${album.year}',
+      ].join(' • '),
+      note: [
         l10n.librarySongCount(album.trackCount),
         formatTotalDuration(l10n, album.durationMs),
       ].join(' • '),

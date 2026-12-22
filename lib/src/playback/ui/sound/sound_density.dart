@@ -140,8 +140,7 @@ class SoundDensity {
 
   /// The title of the whole sheet or panel.
   TextStyle? titleStyle(ThemeData theme) =>
-      (dense ? theme.textTheme.titleSmall : theme.textTheme.titleLarge)
-          ?.copyWith(fontWeight: FontWeight.w700);
+      pickerTitleStyle(theme.textTheme, compact: dense);
 
   /// Title of a section: `primary` titleSmall in the sheet, a quiet bold
   /// labelMedium in the panel.

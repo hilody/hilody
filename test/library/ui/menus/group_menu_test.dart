@@ -15,13 +15,14 @@ MenuSpec _menu(
   MenuOrigin origin = const MenuOrigin.list(),
   String? key = 'indie',
   int albums = 7,
+  String artist = 'X',
 }) => buildGroupMenu(
   GroupMenuData(
     kind: kind,
     key: key,
     name: kind == GroupMenuKind.genre ? 'Indie' : 'Vietnamese',
     ids: trackIds(5),
-    albums: [for (var i = 0; i < albums; i++) albumSummary('A$i', 'X')],
+    albums: [for (var i = 0; i < albums; i++) albumSummary('A$i', artist)],
     folders: [folderRef('One')],
     durationMs: 600000,
   ),
@@ -67,9 +68,19 @@ void main() {
     expect(rowIds(spec.advanced), [MenuItemId.split]);
     expect(rowOf(spec, MenuItemId.split).soon, isTrue);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
-    expect(spec.header.subtitle, '7 albums • 5 songs • 10 min');
+    expect(spec.header.subtitle, '1 artist · 7 albums');
+    expect(spec.header.note, '5 songs • 10 min');
     expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
     expect(spec.queueIds, trackIds(5));
+  });
+
+  test('a genre leaves out an artist count it cannot know', () {
+    // A Various Artists album has no album artist.
+    expect(
+      _menu(GroupMenuKind.genre, albums: 1, artist: '').header.subtitle,
+      '1 album',
+    );
+    expect(_menu(GroupMenuKind.genre, albums: 0).header.subtitle, 'No album');
   });
 
   test('albums and folders appear inside the Go to sub-page', () {
@@ -91,13 +102,15 @@ void main() {
     ]);
     expect(rowIds(spec.advanced), [MenuItemId.languageSettings]);
     expect(rowOf(spec, MenuItemId.languageSettings).soon, isTrue);
-    expect(spec.header.subtitle, '5 songs • 10 min');
+    expect(spec.header.subtitle, '');
+    expect(spec.header.note, '5 songs • 10 min');
     expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
   });
 
   test('the unknown language header says it has no language tag', () {
     final spec = _menu(GroupMenuKind.language, key: null);
-    expect(spec.header.subtitle, 'No language tag • 5 songs • 10 min');
+    expect(spec.header.subtitle, 'No language tag');
+    expect(spec.header.note, '5 songs • 10 min');
   });
 
   test('own page hides the kind link, play and shuffle', () {

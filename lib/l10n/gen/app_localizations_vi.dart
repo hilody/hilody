@@ -5740,6 +5740,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sleepTimerAfterTracks => 'Sau số bài…';
 
   @override
+  String get sleepTimerAfterTracksTitle => 'Sau số bài';
+
+  @override
   String sleepTimerAfterTracksRange(int min, int max) {
     return '$min–$max bài, tính cả bài này';
   }

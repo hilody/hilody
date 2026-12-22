@@ -8,12 +8,13 @@ import '../k_gap.dart';
 import '../k_icon_button.dart';
 import '../k_segmented.dart';
 import 'k_locked_row.dart';
+import '../picker_frame.dart';
 
 /// Max width of a segmented control in a [KCustomiseSheetFrame] on desktop.
 const double _segmentedMaxWidth = 420;
 
 /// Content of a customise sheet (bottom or side, see `showKAdaptiveSheet`): a
-/// [title] with a close button, a [preview] slot on the `surface` colour, an
+/// [title] with a desktop close button, a [preview] slot on the `surface` colour, an
 /// optional [caption] (and a smaller [subline], straight under it as the
 /// mockup draws it) under it and the option [children] (usually
 /// [KSegmentedRow]s), with an optional destructive remove button
@@ -97,12 +98,7 @@ class KCustomiseSheetFrame extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: Text(title, style: pickerTitleStyle(text)),
                 ),
               ),
               if (resetTooltip != null)
@@ -112,12 +108,13 @@ class KCustomiseSheetFrame extends StatelessWidget {
                   padding: const EdgeInsets.all(KSpace.x2),
                   onPressed: onReset,
                 ),
-              KIconButton(
-                icon: KIcons.close,
-                tooltip: closeTooltip,
-                padding: const EdgeInsets.all(KSpace.x2),
-                onPressed: onClose,
-              ),
+              if (desktop)
+                KIconButton(
+                  icon: KIcons.close,
+                  tooltip: closeTooltip,
+                  padding: const EdgeInsets.all(KSpace.x2),
+                  onPressed: onClose,
+                ),
             ],
           ),
         ),

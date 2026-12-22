@@ -235,9 +235,9 @@ void main() {
 
     await openInfoFromMenu(tester, app.rig, songTitle, mouse: true);
     expect(link('Drake'), findsOneWidget);
-    // A mouse keeps the highlight on (a focused button would show its ring):
-    // nothing must hold the focus.
-    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional);
+    // A page opened with the mouse hides focus highlights (ModalFocusPolicy),
+    // and nothing holds the focus either.
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
     expect(focusName(), anyOf('none', 'other'), reason: 'no focus ring');
     await unmountApp(tester);
   });

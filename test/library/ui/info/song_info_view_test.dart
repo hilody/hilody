@@ -239,6 +239,14 @@ void main() {
       await pumpInfo(tester, initial: fullDetails(id: 7));
       expect(find.text('Song info'), findsWidgets);
       expect(find.byType(SongInfoHero), findsOneWidget);
+      final heading = find.descendant(
+        of: find.byType(SongInfoHero),
+        matching: find.text('Ngày chưa giông bão'),
+      );
+      expect(
+        tester.widget<Text>(heading).style!.fontSize,
+        Theme.of(tester.element(heading)).textTheme.titleLarge!.fontSize,
+      );
       for (final t in ['Tags', 'Audio', 'File', 'Yours']) {
         expect(find.text(t), findsOneWidget);
       }
@@ -290,6 +298,16 @@ void main() {
       final scope = tester.widget<KOverlayPageScope>(_page);
       expect(scope.kind, KOverlayKind.box);
       expect(find.byType(SongInfoHero), findsOneWidget);
+      final heading = find.descendant(
+        of: find.byType(SongInfoHero),
+        matching: find.text('Ngày chưa giông bão'),
+      );
+      final style = tester.widget<Text>(heading).style!;
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(heading)).textTheme.titleMedium!.fontSize,
+      );
+      expect(style.fontWeight, FontWeight.w700);
     });
 
     testWidgets('a section from the registry sits right after Tags', (

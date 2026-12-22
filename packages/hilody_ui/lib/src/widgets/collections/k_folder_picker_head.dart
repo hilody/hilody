@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
-import '../k_row_edges.dart';
+import '../k_modal_title.dart';
 import '../picker_frame.dart';
 import 'k_breadcrumb.dart';
 import 'k_folder_header.dart';
@@ -17,7 +17,6 @@ class KFolderPickerTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sheet = kHostIsSheet(context);
     final title = texts.title;
     final caption = texts.caption;
     if (title == null && caption == null) return const SizedBox.shrink();
@@ -34,13 +33,9 @@ class KFolderPickerTitle extends StatelessWidget {
           if (title != null)
             Semantics(
               header: true,
-              child: Text(
-                title,
-                style: sheet
-                    ? pickerTitleStyle(theme.textTheme, compact: false)
-                    : theme.textTheme.titleLarge!.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+              child: kModalTitleRow(
+                context,
+                Text(title, style: pickerTitleStyle(theme.textTheme)),
               ),
             ),
           if (caption != null)

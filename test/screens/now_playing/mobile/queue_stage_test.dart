@@ -75,6 +75,25 @@ Future<UiHost> _openFromNowPlaying(
 Finder get _sheet => find.byType(QueueStage);
 
 void main() {
+  for (final size in const [Size(844, 390), Size(900, 720)]) {
+    testWidgets('queue sheet is capped and centred at $size', (tester) async {
+      await _openFromNowPlaying(tester, size: size);
+      final rect = tester.getRect(find.byType(QueuePanel));
+      expect(rect.width, KLayout.sheet);
+      expect(rect.center.dx, size.width / 2);
+      expect(
+        find.byType(MobileNowPlaying),
+        findsOneWidget,
+        reason: 'the page stays painted beside the sheet',
+      );
+      await tester.tapAt(Offset(20, size.height - 40));
+      await tester.pump();
+      await settlePanel(tester);
+      expect(panelState(tester).settled.value, isTrue);
+      expect(find.byType(QueuePanel), findsNothing, reason: 'the tap closes');
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+    });
+  }
   for (final reduced in [true, false]) {
     testWidgets(
       'portrait queue head menu stays over sheet (reduced: $reduced)',

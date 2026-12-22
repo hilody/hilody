@@ -130,10 +130,17 @@ void main() {
         expect(find.text('Translate lyrics'), findsNothing);
       });
 
-      testWidgets('✕ closes the modal', (tester) async {
+      testWidgets('desktop close or mobile Back dismisses the modal', (
+        tester,
+      ) async {
         final host = TranslateHost();
         await host.open(tester, size: size);
-        await tester.tap(_button('Close'));
+        if (shell == 'desktop') {
+          await tester.tap(_button('Close'));
+        } else {
+          expect(_button('Close'), findsNothing);
+          await tester.binding.handlePopRoute();
+        }
         await host.settle(tester);
         expect(find.text('Translate lyrics'), findsNothing);
         expect(host.location, '/');

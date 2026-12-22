@@ -85,9 +85,9 @@ Future<T?> showPickerFrame<T>(
   );
 }
 
-/// Title style of a picker: `titleMedium` bold, `titleSmall` in the anchored
+/// Title of a sheet, dialog or side sheet: `titleMedium` bold, `titleSmall` in the anchored
 /// panel.
-TextStyle? pickerTitleStyle(TextTheme text, {required bool compact}) =>
+TextStyle? pickerTitleStyle(TextTheme text, {bool compact = false}) =>
     (compact ? text.titleSmall : text.titleMedium)?.copyWith(
       fontWeight: FontWeight.w700,
     );

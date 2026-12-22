@@ -43,7 +43,7 @@ class _BoxHeader extends StatelessWidget {
       children: [
         Text(
           AppLocalizations.of(context).lyricsInfoGroup,
-          style: theme.textTheme.headlineSmall,
+          style: pickerTitleStyle(theme.textTheme),
         ),
         if (song.isNotEmpty)
           Text(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/playlists/dialogs/create_playlist_dialog.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIconButton, KIcons;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/playlist_ui_harness.dart';
@@ -140,6 +141,23 @@ void main() {
       await t.pumpAndSettle();
     }
     expect((await storedPlaylists(t, h)).map((p) => p.name), ['Mix', 'Mix']);
+  });
+
+  uiTest('desktop: the close button is off while saving', (t) async {
+    final h = await PlaylistUiHarness.pump(t, width: 1280);
+    final l10n = h.l10n(t);
+    h.store.createGate = Completer<void>();
+    final result = await _open(t, h);
+    VoidCallback? close() => t
+        .widget<KIconButton>(find.widgetWithIcon(KIconButton, KIcons.close))
+        .onPressed;
+    expect(close(), isNotNull);
+    await t.tap(_create(l10n.playlistCreateConfirm));
+    await t.pump();
+    expect(close(), isNull);
+    h.store.createGate!.complete();
+    await _awaitResult(t, result);
+    await t.pumpAndSettle();
   });
 
   uiTest('a second tap while saving creates one playlist', (t) async {

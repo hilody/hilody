@@ -22,6 +22,7 @@ import '../../domain/browse/song_scope.dart';
 import '../../domain/music_folder.dart';
 import '../../domain/browse/folder_tree.dart';
 import '../../state/browse/list_prefs_providers.dart';
+import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/cloud/cloud_account_states_impl.dart'
     show readCloudAccountState;
@@ -452,6 +453,17 @@ Future<MenuSpec> selectionMenuSpec(
     favoriteTrackIdsProvider,
     limit: menuLoadLimit,
   );
+  List<String> titles = const [];
+  if (ids.isNotEmpty) {
+    try {
+      final rows = await container.read(trackRowLoaderProvider)(
+        ids.take(12).toList(),
+      );
+      titles = [for (final row in rows) row.title];
+    } on Object catch (e, s) {
+      _log.warning('selection track titles failed', e, s);
+    }
+  }
   final kinds = ids.isEmpty
       ? (local: 0, remote: 0)
       : await container
@@ -467,6 +479,7 @@ Future<MenuSpec> selectionMenuSpec(
       durationMs: measured.durationMs,
       allFavorite: ids.isNotEmpty && ids.every(favorites.contains),
       kinds: kinds,
+      titles: titles,
     ),
     env,
   );

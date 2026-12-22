@@ -731,6 +731,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus!.context!
+          .findAncestorWidgetOfExactType<KIconButton>()
+          ?.icon,
+      KIcons.close,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
     Element focused() =>
         (FocusManager.instance.primaryFocus!.context!) as Element;
     bool within(String label) => find
@@ -850,7 +858,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the ✕ closes without choosing, on both shells', (
+    testWidgets('only desktop has ✕ and Back cancels on mobile', (
       tester,
     ) async {
       for (final size in const [Size(400, 800), Size(1400, 900)]) {
@@ -859,7 +867,12 @@ void main() {
         await tester.pumpWidget(host(sheet((f) => result = f)));
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
-        await tester.tap(byIconButton('Đóng'));
+        if (size.width > 1200) {
+          await tester.tap(byIconButton('Đóng'));
+        } else {
+          expect(byIconButton('Đóng'), findsNothing);
+          await tester.binding.handlePopRoute();
+        }
         await tester.pumpAndSettle();
         expect(await result, isNull);
         expect(find.text('Pick'), findsNothing);

@@ -811,54 +811,29 @@ void actionRowTests() {
     });
   }
 
-  for (final (name, size, inset, height) in [
-    ('touch', const Size(400, 700), 16.0, 56.0),
-    ('desktop', _deskSize, 8.0, 48.0),
-  ]) {
-    testWidgets('opensMore is an inset outlined button ($name)', (
+  for (final size in [_touchSize, _deskSize]) {
+    testWidgets('opensMore keeps the regular row geometry at $size', (
       tester,
     ) async {
       useWindow(tester, size);
       await tester.pumpWidget(
         host(
-          SizedBox(
-            width: 360,
-            child: SelectionRow.action(
-              title: const Text('Sau số bài…'),
-              subtitle: const Text('1–20 bài'),
-              opensMore: true,
-              onTap: () {},
-            ),
+          Column(
+            children: [
+              _action(onTap: () {}),
+              _action(onTap: () {}, opensMore: true),
+            ],
           ),
         ),
       );
-      final row = tester.getRect(find.byType(SelectionRow));
-      final box = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(SelectionRow),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
+      final rows = find.byType(InkWell);
+      expect(tester.getSize(rows.last), tester.getSize(rows.first));
+      final chevron = tester.widget<Icon>(find.byIcon(KIcons.chevronRight));
+      expect(chevron.size, KIconSize.sm);
+      expect(
+        chevron.color,
+        Theme.of(tester.element(rows.last)).colorScheme.onSurfaceVariant,
       );
-      expect(box.left - row.left, inset);
-      expect(row.right - box.right, inset);
-      expect(box.height, greaterThanOrEqualTo(height));
-      final deco =
-          tester
-                  .widget<DecoratedBox>(
-                    find
-                        .descendant(
-                          of: find.byType(SelectionRow),
-                          matching: find.byType(DecoratedBox),
-                        )
-                        .first,
-                  )
-                  .decoration
-              as ShapeDecoration;
-      final shape = deco.shape as RoundedRectangleBorder;
-      expect(shape.borderRadius, KRadius.sm);
-      expect(shape.side.width, 1);
     });
   }
 
@@ -1015,9 +990,8 @@ void actionRowTests() {
       final ring = tester.getRect(find.byType(KFocusRing).first);
       final row = tester.getRect(find.byType(SelectionRow));
       // 40 dp hit area, 36 dp visible shape centred: 2 dp band each side.
-      // opensMore is the outlined 48 dp button inside a 6 dp top margin.
-      expect(ring.height, opensMore ? 48 : 36 + (running ? 8 : 0));
-      expect(ring.top - row.top, opensMore ? 6 : 2);
+      expect(ring.height, 36 + (running ? 8 : 0));
+      expect(ring.top - row.top, 2);
     });
   }
 
@@ -1109,33 +1083,6 @@ void actionRowTests() {
           .any((r) => r.visible),
       isTrue,
     );
-  });
-
-  testWidgets('opensMore: outlined shape, onSurface bold title, no fill', (
-    tester,
-  ) async {
-    useWindow(tester, _touchSize);
-    await tester.pumpWidget(host(_action(onTap: () {}, opensMore: true)));
-    final scheme = Theme.of(tester.element(find.byType(SelectionRow)))
-        .colorScheme;
-    final outlined = tester
-        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-        .map((b) => b.decoration)
-        .whereType<ShapeDecoration>()
-        .where((d) => d.shape is RoundedRectangleBorder)
-        .map((d) => d.shape as RoundedRectangleBorder)
-        .where((s) => s.side.color == scheme.outlineVariant);
-    expect(outlined, hasLength(1));
-    final style = tester.widget<DefaultTextStyle>(
-      find
-          .ancestor(
-            of: find.text('Hết bài này'),
-            matching: find.byType(DefaultTextStyle),
-          )
-          .first,
-    );
-    expect(style.style.color, isNot(scheme.primary));
-    expect(style.style.fontWeight, FontWeight.w700);
   });
 
   testWidgets('touch row in a sheet: flat, spans the sheet, no gap', (

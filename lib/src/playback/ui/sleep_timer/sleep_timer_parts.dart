@@ -23,10 +23,7 @@ class SleepTimerHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final style =
-        (desktop ? theme.textTheme.titleSmall : theme.textTheme.titleLarge)
-            ?.copyWith(fontWeight: FontWeight.w700);
+    final style = pickerTitleStyle(theme.textTheme);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -50,6 +47,8 @@ class SleepTimerHeader extends StatelessWidget {
             child: Text(title, style: style, maxLines: 2),
           ),
         ),
+        if (FormFactor.of(context) == FormFactor.desktop)
+          kModalCloseButton(context),
       ],
     );
   }

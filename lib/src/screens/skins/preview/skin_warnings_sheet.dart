@@ -178,6 +178,7 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
             child: _SkinWarningsContent(
               warnings: widget.warnings,
               inSheet: false,
+              anchored: true,
             ),
           ),
         ),
@@ -274,10 +275,15 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
 }
 
 class _SkinWarningsContent extends StatelessWidget {
-  const _SkinWarningsContent({required this.warnings, required this.inSheet});
+  const _SkinWarningsContent({
+    required this.warnings,
+    required this.inSheet,
+    this.anchored = false,
+  });
 
   final SkinWarnings warnings;
   final bool inSheet;
+  final bool anchored;
 
   @override
   Widget build(BuildContext context) {
@@ -295,9 +301,13 @@ class _SkinWarningsContent extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.skinsWarningsLine(warnings.total),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          kModalTitleRow(
+            context,
+            Text(
+              l10n.skinsWarningsLine(warnings.total),
+              style: pickerTitleStyle(text, compact: anchored),
+            ),
+            compact: anchored,
           ),
           const KGap(KSpace.x1),
           Text(

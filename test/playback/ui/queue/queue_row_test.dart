@@ -220,7 +220,7 @@ void main() {
   });
 
   group('state', () {
-    testWidgets('current row: playing gradient, equalizer, card ink', (
+    testWidgets('current row: equalizer and normal icon colours', (
       tester,
     ) async {
       await pump(tester);
@@ -240,9 +240,7 @@ void main() {
       expect(mark.mark, KPlayMark.playing);
       // The mark is the shared playing overlay: white on the scrim.
       expect(mark.color, Colors.white);
-      final soft = scheme.onPrimaryContainer.withValues(
-        alpha: KRowColors.containerSoftAlpha,
-      );
+      final soft = scheme.onSurfaceVariant;
       final handle = find.descendant(
         of: rows.at(2),
         matching: find.byIcon(KIcons.dragHandle),

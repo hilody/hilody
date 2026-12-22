@@ -460,6 +460,17 @@ void main() {
           l10n.libraryMenuHideNote,
         );
 
+        // Song names in the order they were picked, not the database's.
+        container.read(librarySelectionProvider.notifier)
+          ..clear()
+          ..selectAll([remoteOutId, localId]);
+        final names = (await selectionMenuSpec(
+          container,
+          env(),
+        )).header.noteNames!;
+        expect(names.titles, ['Not In Lib', 'Ocean Eyes']);
+        expect(names.total, 2);
+
         // Once added to library -> mixed subtitle.
         await spy.addRemote([remoteOutId], 2000);
         final specIn = await selectionMenuSpec(container, env());

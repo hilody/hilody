@@ -11,15 +11,15 @@ import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
-import 'k_icon_button.dart';
 import 'k_icon_button_scope.dart';
 import 'k_inset_shape.dart';
 import 'k_modal_close_once.dart';
+import 'k_modal_title.dart';
 import 'k_row_edges.dart';
-import 'picker_frame.dart';
-import 'k_side_sheet.dart';
 import 'k_sheet.dart';
+import 'k_side_sheet.dart';
 import 'picker_footer.dart';
+import 'picker_frame.dart';
 import 'selection_picker_action.dart';
 import 'selection_row.dart';
 
@@ -129,8 +129,8 @@ enum SelectionPickerPresentation {
 ///
 /// [header] aligns with the title, with 8 dp above (when titled) and below.
 /// Pass the content without padding. It stays put while options scroll.
-/// [closeTooltip] adds a ✕ at the end of the title line that closes the picker
-/// without choosing (for the `sheet` presentation); [returnFocus] gets focus
+/// [closeTooltip] labels the desktop ✕ that closes a titled dialog or side
+/// sheet without choosing. [returnFocus] gets focus
 /// after a `sheet` picker closes.
 /// With [confirmLabel] and [cancelLabel] a tap only selects the row and the
 /// footer [cancelLabel] / [confirmLabel] closes it; without them a tap chooses
@@ -270,7 +270,7 @@ class _PickerBody<T> extends StatefulWidget {
   final String? confirmLabel;
   final String? cancelLabel;
 
-  /// Tooltip of the ✕ after the title; null: no ✕.
+  /// Tooltip of the ✕ after the title; defaults to the Material tooltip.
   final String? closeTooltip;
 
   /// Anchored desktop panel: dense rows, `titleSmall`, no gaps (the sort
@@ -458,14 +458,12 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
                     child: widget.title!,
                   ),
                 ),
-                if (widget.closeTooltip != null)
-                  KIconButton(
-                    icon: KIcons.close,
-                    tooltip: widget.closeTooltip!,
-                    padding: const EdgeInsets.all(KSpace.x2),
-                    onPressed: modalBusy
-                        ? null
-                        : () => Navigator.of(context).maybePop(),
+                if (!widget.compact &&
+                    FormFactor.of(context) == FormFactor.desktop)
+                  kModalCloseButton(
+                    context,
+                    tooltip: widget.closeTooltip,
+                    busy: modalBusy,
                   ),
               ],
             ),
