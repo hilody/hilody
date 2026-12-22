@@ -489,6 +489,26 @@ void main() {
     expect((extra.rgTrackGain, extra.rgTrackPeak), (-7.2, 0.5));
   });
 
+  test(
+    'a Subsonic original too large to store is read from the server again',
+    () async {
+      final id = await add(
+        'so-1',
+        TagFields(title: 'T', comment: 'é' * 9000),
+        sourceId: await addServer(),
+      );
+      await service().save([
+        op(id, {F.comment: 'short'}),
+      ]);
+      expect((await editOf(id))!.source, isNull);
+      expect((await row(id)).revision, '10:100');
+      await service().save([
+        op(id, const {}, {F.comment}),
+      ]);
+      expect((await row(id)).revision, isNull);
+    },
+  );
+
   test('a Subsonic song goes back to the server values', () async {
     final id = await add('so-1', full, sourceId: await addServer());
     await passes();

@@ -76,6 +76,7 @@ class TrackEditsService {
       ]);
       final rebuilds = <TrackRebuilder, List<TrackRebuild>>{};
       final reread = <int>[];
+      final refetch = <int>[];
       for (final op in ops) {
         final tags = stored[op.trackId.value];
         final source = sources[tags?.track.sourceId];
@@ -96,6 +97,7 @@ class TrackEditsService {
         await _writeEdits(op.trackId, tags, source.kind, plan, now);
         (rebuilds[rebuilder] ??= []).add(plan.rebuild);
         if (plan.reread) reread.add(tags.track.id);
+        if (plan.refetch) refetch.add(tags.track.id);
         before.add(tags);
       }
       if (before.isEmpty) return;
@@ -105,6 +107,12 @@ class TrackEditsService {
       for (final part in reread.slices(500)) {
         await (db.update(db.tracks)..where((t) => t.id.isIn(part))).write(
           const TracksCompanion(tagsVersion: Value(0)),
+        );
+      }
+      // Without a revision the next server read writes the song again.
+      for (final part in refetch.slices(500)) {
+        await (db.update(db.tracks)..where((t) => t.id.isIn(part))).write(
+          const TracksCompanion(revision: Value(null)),
         );
       }
       titles.addAll([for (final t in before) ?t.track.albumBaseTitleKey]);
@@ -215,6 +223,7 @@ class TrackEditsService {
         }),
       ),
       reread: lost.isNotEmpty && namedByFile,
+      refetch: lost.isNotEmpty && kind == SourceKind.subsonic,
     );
   }
 
@@ -260,6 +269,7 @@ class _Plan {
     required this.source,
     required this.rebuild,
     required this.reread,
+    required this.refetch,
   });
 
   final TrackEdits edits;
@@ -270,6 +280,9 @@ class _Plan {
 
   /// An original value is unknown and only a new read of the file has it.
   final bool reread;
+
+  /// The same for a Subsonic song: only the server has it.
+  final bool refetch;
 }
 
 String? _currentValue(StoredTags tags, TrackEditField field) {
