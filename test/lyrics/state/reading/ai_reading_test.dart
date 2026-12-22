@@ -282,8 +282,7 @@ void main() {
               .read(readingCommandsProvider)
               .setTrackSource(id, ReadingSourceMode.onDeviceOnly);
         } else {
-          await (t.db.update(t.db.tracks)
-                ..where((x) => x.id.equals(id.value)))
+          await (t.db.update(t.db.tracks)..where((x) => x.id.equals(id.value)))
               .write(const TracksCompanion(language: Value('yue')));
         }
         await t.settle();

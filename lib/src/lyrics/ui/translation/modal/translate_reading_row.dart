@@ -53,9 +53,7 @@ class TranslateAiReadingRow extends ConsumerWidget {
     if (plugins == null) return _row(title: Text(l.lyricsReadingAi));
     final plugin = plugins.where((p) => p.choice == choice).firstOrNull;
     final id = control.trackId;
-    final view = plugin == null
-        ? null
-        : ref.watch(trackAiReadingProvider(id));
+    final view = plugin == null ? null : ref.watch(trackAiReadingProvider(id));
     final status = view?.status;
     final failure = status is StatusFailed ? status.failure : null;
     if (plugin == null || failure is NoService || failure is PluginGone) {
@@ -140,7 +138,8 @@ class TranslateAiReadingRow extends ConsumerWidget {
               control,
               plugin.installId,
             ),
-            TranslateAction.retry => ref.read(readingCommandsProvider).retry(id),
+            TranslateAction.retry =>
+              ref.read(readingCommandsProvider).retry(id),
             _ => onTap(),
           },
         ),

@@ -116,9 +116,7 @@ void main() {
       view.set(at(const TranslationStatus.ready(), 1));
       await h.settle(tester);
       await rig.tap(tester, h, refresh());
-      view.set(
-        at(const TranslationStatus.loading(0, 1, background: true), 1),
-      );
+      view.set(at(const TranslationStatus.loading(0, 1, background: true), 1));
       await tester.pump();
       view.set(at(const TranslationStatus.ready(), madeAt));
       await tester.pump();

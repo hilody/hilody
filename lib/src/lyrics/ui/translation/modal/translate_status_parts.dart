@@ -8,15 +8,14 @@ String _label(
   AppLocalizations l10n,
   TranslateAction action,
   String? changeService,
-) =>
-    switch (action) {
-      TranslateAction.configure => l10n.lyricsTranslateConfigure,
-      TranslateAction.retry => l10n.lyricsTranslateRetry,
-      TranslateAction.changeService =>
-        changeService ?? l10n.lyricsTranslateChangeService,
-      TranslateAction.choose => l10n.lyricsTranslateChoose,
-      TranslateAction.cancel => l10n.lyricsTranslateCancel,
-    };
+) => switch (action) {
+  TranslateAction.configure => l10n.lyricsTranslateConfigure,
+  TranslateAction.retry => l10n.lyricsTranslateRetry,
+  TranslateAction.changeService =>
+    changeService ?? l10n.lyricsTranslateChangeService,
+  TranslateAction.choose => l10n.lyricsTranslateChoose,
+  TranslateAction.cancel => l10n.lyricsTranslateCancel,
+};
 
 /// A quiet line: [leading], text and an optional text button.
 class TranslateQuietLine extends StatelessWidget {
