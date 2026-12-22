@@ -9289,7 +9289,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Chinese lyrics have no transliteration';
 
   @override
-  String get lyricsReadingDictBusy => 'Downloading…';
+  String lyricsReadingDictPromptWaiting(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'Japanese',
+      'other': 'Chinese',
+    });
+    return 'Waiting to download the $_temp0 dictionary…';
+  }
+
+  @override
+  String lyricsReadingDictPromptRunning(String lang, int percent) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'Japanese',
+      'other': 'Chinese',
+    });
+    return 'Downloading the $_temp0 dictionary $percent %';
+  }
+
+  @override
+  String lyricsReadingDictPromptInstalling(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'Japanese',
+      'other': 'Chinese',
+    });
+    return 'Installing the $_temp0 dictionary…';
+  }
+
+  @override
+  String get lyricsReadingDictPromptNetworkError =>
+      'Couldn\'t download the dictionary. Check your network and try again.';
 
   @override
   String get lyricsReadingDictReady => 'Downloaded';

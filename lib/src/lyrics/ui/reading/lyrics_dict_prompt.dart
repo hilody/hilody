@@ -5,6 +5,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/async/download_progress.dart';
+import '../../../library/ui/downloads/download_status.dart';
 import '../../../text/domain/dict_status.dart';
 import '../../../text/domain/romanizer.dart';
 import '../../../text/state/text_providers.dart';
@@ -24,7 +26,7 @@ Future<void> _downloadAndReport(
   ScaffoldMessengerState messenger,
   AppLocalizations l,
 ) async {
-  await catalog.download(lang);
+  if (await catalog.download(lang)) return;
   final status = catalog.statusOf(lang);
   if (status is DictError) _report(catalog, lang, status.kind, messenger, l);
 }
@@ -49,8 +51,8 @@ void _report(
 /// on-device dictionary that has not been downloaded yet.
 ///
 /// Dismissing persists the per-language dismissal flag so the strip does not
-/// reappear. While the dictionary downloads it says so in place of the buttons.
-/// Tapping Download invokes [onDownload] when provided, or calls
+/// reappear. While the dictionary downloads it says how far it is and offers to
+/// cancel. Tapping Download invokes [onDownload] when provided, or calls
 /// `dictCatalogProvider.download(lang)`.
 class LyricsDictPrompt extends ConsumerWidget {
   const LyricsDictPrompt({
@@ -105,7 +107,13 @@ class LyricsDictPrompt extends ConsumerWidget {
         ref.watch(dictionariesPublishedProvider)) {
       ref.listen(dictStatusProvider(read), (previous, next) {
         final before = previous?.asData?.value;
-        if (before == null || before is DictError) return;
+        // A download that ends in a load failure was cancelled over an older
+        // one (not news), or was started here and is told by its caller.
+        if (before == null ||
+            before is DictError ||
+            before is DictDownloading) {
+          return;
+        }
         if (next.asData?.value case DictError(kind: DictErrorKind.loadFailed)) {
           _report(
             ref.read(dictCatalogProvider),
@@ -121,37 +129,66 @@ class LyricsDictPrompt extends ConsumerWidget {
     final lang = ref.watch(lyricsDictPromptProvider(readingKey));
     if (lang == null) return const SizedBox.shrink();
 
+    if (lang == ReadingLang.ko) return const SizedBox.shrink();
+
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final message = switch (lang) {
-      ReadingLang.ja => l10n.lyricsReadingDictNoticeJa,
-      ReadingLang.zh => l10n.lyricsReadingDictNoticeZh,
-      ReadingLang.ko => '',
-    };
-    if (message.isEmpty) return const SizedBox.shrink();
-
+    final name = lang == ReadingLang.ja
+        ? l10n.lyricsReadingDictJa
+        : l10n.lyricsReadingDictZh;
     final status = ref.watch(dictStatusProvider(lang)).asData?.value;
-    final busy = status is DictDownloading
-        ? Text(
-            readingDictBusyLabel(l10n, status.progress.fraction),
-            style: lyricsNoteStyle(context),
+    final progress = status is DictDownloading ? status.progress : null;
+    final failed = status is DictError && status.kind != DictErrorKind.cancelled
+        ? status.kind
+        : null;
+    final message = switch (progress?.stage) {
+      DownloadStage.waiting => l10n.lyricsReadingDictPromptWaiting(lang.name),
+      DownloadStage.downloading => l10n.lyricsReadingDictPromptRunning(
+        lang.name,
+        ((progress!.fraction ?? 0) * 100).floor(),
+      ),
+      DownloadStage.installing => l10n.lyricsReadingDictPromptInstalling(
+        lang.name,
+      ),
+      null when failed == DictErrorKind.network =>
+        l10n.lyricsReadingDictPromptNetworkError,
+      null when failed != null => l10n.lyricsReadingDictError,
+      null when lang == ReadingLang.ja => l10n.lyricsReadingDictNoticeJa,
+      null => l10n.lyricsReadingDictNoticeZh,
+    };
+    final dismiss = progress == null && failed == null
+        ? TextButton(
+            onPressed: () => _dismiss(ref, lang),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, KLayout.compactButton),
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+            ),
+            child: Text(l10n.lyricsReadingDictDismiss),
           )
         : null;
-    final dismiss = TextButton(
-      onPressed: () => _dismiss(ref, lang),
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, KLayout.compactButton),
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+    final button = progress != null
+        ? downloadRunningButton(
+            l10n,
+            progress,
+            name: name,
+            onCancel: () => ref.read(dictCatalogProvider).cancel(lang),
+          )
+        : KDownloadButton(
+            icon: failed != null ? KIcons.refresh : KIcons.download,
+            tooltip: failed != null
+                ? l10n.downloadRetry(name)
+                : '${l10n.lyricsReadingDictDownload} $name',
+            onPressed: () => _download(context, ref, lang),
+          );
+    final text = Semantics(
+      liveRegion: progress?.stage != DownloadStage.downloading,
+      child: Text(
+        message,
+        style: lyricsNoteStyle(context)?.copyWith(
+          color: failed != null ? scheme.error : null,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
-      child: Text(l10n.lyricsReadingDictDismiss),
-    );
-    final download = FilledButton.tonal(
-      onPressed: () => _download(context, ref, lang),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, KLayout.compactButton),
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
-      ),
-      child: Text(l10n.lyricsReadingDictDownload),
     );
 
     final baseSize = Theme.of(context).textTheme.bodyMedium!.fontSize!;
@@ -178,16 +215,11 @@ class LyricsDictPrompt extends ConsumerWidget {
                 color: scheme.onSurfaceVariant,
               ),
               const KGap(KSpace.x2),
-              Expanded(child: Text(message, style: lyricsNoteStyle(context))),
+              Expanded(child: text),
               if (!stacked) ...[
                 const KGap(KSpace.x2),
-                if (busy != null)
-                  busy
-                else ...[
-                  dismiss,
-                  const KGap(KSpace.x1),
-                  download,
-                ],
+                if (dismiss != null) ...[dismiss, const KGap(KSpace.x1)],
+                button,
               ],
             ],
           ),
@@ -197,7 +229,8 @@ class LyricsDictPrompt extends ConsumerWidget {
               alignment: WrapAlignment.end,
               spacing: KSpace.x2,
               runSpacing: KSpace.x1,
-              children: busy != null ? [busy] : [dismiss, download],
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [?dismiss, button],
             ),
           ],
         ],

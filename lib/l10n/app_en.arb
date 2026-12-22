@@ -6219,7 +6219,34 @@
   "lyricsReadingDictZh": "Chinese dictionary",
   "lyricsReadingDictKana": "only kana can be transliterated",
   "lyricsReadingDictChinese": "Chinese lyrics have no transliteration",
-  "lyricsReadingDictBusy": "Downloading…",
+  "lyricsReadingDictPromptWaiting": "Waiting to download the {lang, select, ja{Japanese} other{Chinese}} dictionary…",
+  "@lyricsReadingDictPromptWaiting": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictPromptRunning": "Downloading the {lang, select, ja{Japanese} other{Chinese}} dictionary {percent} %",
+  "@lyricsReadingDictPromptRunning": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsReadingDictPromptInstalling": "Installing the {lang, select, ja{Japanese} other{Chinese}} dictionary…",
+  "@lyricsReadingDictPromptInstalling": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictPromptNetworkError": "Couldn't download the dictionary. Check your network and try again.",
   "lyricsReadingDictReady": "Downloaded",
   "lyricsReadingDictError": "Dictionary unavailable. Try downloading again.",
   "lyricsReadingClear": "Clear saved transliterations",

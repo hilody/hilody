@@ -12569,11 +12569,29 @@ abstract class AppLocalizations {
   /// **'Chinese lyrics have no transliteration'**
   String get lyricsReadingDictChinese;
 
-  /// No description provided for @lyricsReadingDictBusy.
+  /// No description provided for @lyricsReadingDictPromptWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Downloading…'**
-  String get lyricsReadingDictBusy;
+  /// **'Waiting to download the {lang, select, ja{Japanese} other{Chinese}} dictionary…'**
+  String lyricsReadingDictPromptWaiting(String lang);
+
+  /// No description provided for @lyricsReadingDictPromptRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the {lang, select, ja{Japanese} other{Chinese}} dictionary {percent} %'**
+  String lyricsReadingDictPromptRunning(String lang, int percent);
+
+  /// No description provided for @lyricsReadingDictPromptInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the {lang, select, ja{Japanese} other{Chinese}} dictionary…'**
+  String lyricsReadingDictPromptInstalling(String lang);
+
+  /// No description provided for @lyricsReadingDictPromptNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download the dictionary. Check your network and try again.'**
+  String get lyricsReadingDictPromptNetworkError;
 
   /// No description provided for @lyricsReadingDictReady.
   ///

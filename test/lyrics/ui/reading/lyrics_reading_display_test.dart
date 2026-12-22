@@ -37,6 +37,17 @@ import '../../../support/memory_settings_store.dart';
 import '../lyrics_ui_host.dart';
 import '../translation/translation_ui_host.dart';
 
+final _downloadButton = find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Download Japanese dictionary',
+);
+
+/// Frames for a change to show; a spinning ring never settles.
+Future<void> _frames(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 class _MapRomanizer implements Romanizer {
   const _MapRomanizer(this.entries);
 
@@ -87,6 +98,10 @@ class _LiveCatalog extends _RecordingDictCatalog {
   final _changes = StreamController<DictStatus>.broadcast();
   DictStatus now = const DictNotDownloaded();
   Completer<bool> done = Completer<bool>();
+  final cancelled = <ReadingLang>[];
+
+  /// What a cancel leaves on disk.
+  DictStatus left = const DictNotDownloaded();
 
   @override
   DictStatus statusOf(ReadingLang lang) => now;
@@ -106,6 +121,13 @@ class _LiveCatalog extends _RecordingDictCatalog {
     set(const DictDownloading());
     done = Completer<bool>();
     return done.future;
+  }
+
+  @override
+  Future<void> cancel(ReadingLang lang) async {
+    cancelled.add(lang);
+    set(left);
+    if (!done.isCompleted) done.complete(true);
   }
 
   void end(DictStatus status) {
@@ -446,7 +468,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(find.text('Download'));
+        await tester.tap(_downloadButton);
         await tester.pump();
         expect(tappedLang, ReadingLang.ja);
 
@@ -485,22 +507,41 @@ void main() {
     }
 
     final notice = find.textContaining('dictionary not downloaded');
+    final cancelButton = find.byWidgetPredicate(
+      (w) =>
+          w is KIconButton &&
+          w.tooltip == 'Cancel download of Japanese dictionary',
+    );
+    DictDownloading at(int percent) =>
+        DictDownloading(DownloadProgress.downloading(percent, 100));
+    final running = find.textContaining('Downloading the Japanese');
 
     testWidgets('LyricsDictPrompt shows its own download until it is done', (
       tester,
     ) async {
       final catalog = await pumpPrompt(tester);
-      await tester.tap(find.text('Download'));
-      await tester.pumpAndSettle();
-      expect(notice, findsOneWidget);
-      expect(find.text('Downloading…'), findsOneWidget);
-      expect(find.text('Download'), findsNothing);
+      await tester.tap(_downloadButton);
+      await _frames(tester);
+      expect(
+        find.text('Waiting to download the Japanese dictionary…'),
+        findsOneWidget,
+      );
+      expect(_downloadButton, findsNothing);
       expect(find.text('Dismiss'), findsNothing);
-      catalog.set(const DictDownloading(DownloadProgress.downloading(42, 100)));
-      await tester.pumpAndSettle();
-      expect(find.text('Downloading… 42 %'), findsOneWidget);
+      catalog.set(at(42));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text('Downloading the Japanese dictionary 42 %'),
+        findsOneWidget,
+      );
+      catalog.set(const DictDownloading(DownloadProgress.installing()));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Installing the Japanese dictionary…'), findsOneWidget);
+      expect(cancelButton, findsNothing);
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(notice, findsNothing);
     });
 
@@ -508,43 +549,57 @@ void main() {
       tester,
     ) async {
       final catalog = await pumpPrompt(tester);
-      catalog.set(const DictDownloading(DownloadProgress.downloading(10, 100)));
-      await tester.pumpAndSettle();
-      expect(notice, findsOneWidget);
-      expect(find.text('Downloading… 10 %'), findsOneWidget);
+      catalog.set(at(10));
+      await _frames(tester);
+      expect(
+        find.text('Downloading the Japanese dictionary 10 %'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a failed download is told and can be tried again', (
       tester,
     ) async {
       final catalog = await pumpPrompt(tester);
-      await tester.tap(find.text('Download'));
+      await tester.tap(_downloadButton);
       await tester.pump();
       catalog.end(const DictError(DictErrorKind.network));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(
         find.text('Download failed. Check your network and try again.'),
         findsOneWidget,
       );
-      expect(notice, findsOneWidget);
-      expect(find.text('Download'), findsOneWidget);
+      final red = find.text(
+        "Couldn't download the dictionary. Check your network and try again.",
+      );
+      expect(
+        tester.widget<Text>(red).style?.color,
+        Theme.of(tester.element(red)).colorScheme.error,
+      );
+      expect(find.text('Dismiss'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is KIconButton && w.icon == KIcons.refresh,
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Try again'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(catalog.downloaded, [ReadingLang.ja, ReadingLang.ja]);
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
     });
 
     testWidgets('a download that does not load is told', (tester) async {
       final catalog = await pumpPrompt(tester);
-      await tester.tap(find.text('Download'));
+      await tester.tap(_downloadButton);
       await tester.pump();
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(find.text('Try again'), findsNothing);
       // The engine refuses the files at the first read.
       catalog.set(const DictError(DictErrorKind.loadFailed));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(
         find.text(
           lookupAppLocalizations(const Locale('en')).lyricsReadingDictError,
@@ -552,10 +607,10 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(find.text('Try again'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(catalog.downloaded, [ReadingLang.ja, ReadingLang.ja]);
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'b'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
     });
 
     testWidgets('a Cantonese song says nothing of the Chinese dictionary', (
@@ -581,10 +636,10 @@ void main() {
         ),
       );
       catalog.set(const DictDownloaded(sizeBytes: 1, version: 'a'));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(find.text('jyut6 loeng6'), findsWidgets);
       catalog.set(const DictError(DictErrorKind.loadFailed));
-      await tester.pumpAndSettle();
+      await _frames(tester);
       expect(find.text('Try again'), findsNothing);
     });
 
@@ -593,11 +648,60 @@ void main() {
     ) async {
       final catalog = await pumpPrompt(tester);
       await tester.tap(find.text('Dismiss'));
-      await tester.pumpAndSettle();
-      catalog.set(const DictDownloading(DownloadProgress.downloading(50, 100)));
-      await tester.pumpAndSettle();
+      await _frames(tester);
+      catalog.set(at(50));
+      await _frames(tester);
       expect(notice, findsNothing);
-      expect(find.text('Downloading… 50 %'), findsNothing);
+      expect(running, findsNothing);
+    });
+
+    testWidgets('a cancelled download brings the reminder back', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      await tester.tap(_downloadButton);
+      await _frames(tester);
+      expect(find.text('Dismiss'), findsNothing);
+      await tester.tap(cancelButton);
+      await _frames(tester);
+      expect(catalog.cancelled, [ReadingLang.ja]);
+      expect(notice, findsOneWidget);
+      expect(find.text('Dismiss'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a retry cancelled over a load failure says nothing', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      const broken = DictError(DictErrorKind.loadFailed);
+      catalog
+        ..left = broken
+        ..set(broken);
+      await _frames(tester);
+      // The failure itself is told once; put that note away.
+      ScaffoldMessenger.of(tester.element(find.byType(LyricsBody)))
+          .removeCurrentSnackBar();
+      await _frames(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      // Started and cancelled in Settings.
+      catalog.set(at(10));
+      await _frames(tester);
+      await catalog.cancel(ReadingLang.ja);
+      await _frames(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      // Started here: by the "Try again" of a failure, cancelled on the prompt.
+      catalog.set(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await _frames(tester);
+      catalog.set(broken);
+      await _frames(tester);
+      await tester.tap(find.text('Try again'));
+      await _frames(tester);
+      await tester.tap(cancelButton);
+      await _frames(tester);
+      await tester.pumpAndSettle();
+      expect(catalog.downloaded, [ReadingLang.ja]);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets(
@@ -638,7 +742,7 @@ void main() {
 
         final msg1 = tester.getRect(find.text(noticeText));
         final dismiss1 = tester.getRect(find.text('Dismiss'));
-        final download1 = tester.getRect(find.text('Download'));
+        final download1 = tester.getRect(_downloadButton);
         expect(dismiss1.left, greaterThanOrEqualTo(msg1.right - 0.5));
         expect(download1.left, greaterThanOrEqualTo(dismiss1.right - 0.5));
         expect(dismiss1.top, lessThan(msg1.bottom));
@@ -657,7 +761,7 @@ void main() {
 
         final msg2 = tester.getRect(find.text(noticeText));
         final dismiss2 = tester.getRect(find.text('Dismiss'));
-        final download2 = tester.getRect(find.text('Download'));
+        final download2 = tester.getRect(_downloadButton);
         expect(dismiss2.top, greaterThanOrEqualTo(msg2.bottom - 1.0));
         expect(download2.top, greaterThanOrEqualTo(msg2.bottom - 1.0));
       },

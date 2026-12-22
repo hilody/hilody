@@ -8606,7 +8606,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingDictChinese => 'lời tiếng Trung chưa có phiên âm';
 
   @override
-  String get lyricsReadingDictBusy => 'Đang tải…';
+  String lyricsReadingDictPromptWaiting(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'tiếng Nhật',
+      'other': 'tiếng Trung',
+    });
+    return 'Đang chờ tải từ điển $_temp0…';
+  }
+
+  @override
+  String lyricsReadingDictPromptRunning(String lang, int percent) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'tiếng Nhật',
+      'other': 'tiếng Trung',
+    });
+    return 'Đang tải từ điển $_temp0 $percent %';
+  }
+
+  @override
+  String lyricsReadingDictPromptInstalling(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'tiếng Nhật',
+      'other': 'tiếng Trung',
+    });
+    return 'Đang cài từ điển $_temp0…';
+  }
+
+  @override
+  String get lyricsReadingDictPromptNetworkError =>
+      'Không tải được từ điển. Kiểm tra mạng rồi thử lại.';
 
   @override
   String get lyricsReadingDictReady => 'Đã tải';
