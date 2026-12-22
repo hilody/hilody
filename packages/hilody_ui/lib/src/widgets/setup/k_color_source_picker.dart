@@ -85,12 +85,9 @@ class KColorSourcePicker extends StatelessWidget {
     final sheet = kHostIsSheet(context);
     final custom = source == KColorSource.custom;
     return SingleChildScrollView(
-      // The switch row of a panel reaches [KSpace.x2] further out than the
-      // rest, so its tint and ring keep off the words.
-      padding: const EdgeInsets.symmetric(
-        horizontal: KSpace.x2,
-        vertical: KSpace.x4,
-      ),
+      // Each part sets its own side inset: the switch row reaches further out,
+      // so its tint and ring keep off the words.
+      padding: const EdgeInsets.symmetric(vertical: KSpace.x4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -147,7 +144,7 @@ class KColorSourcePicker extends StatelessWidget {
   }
 
   static Widget _inset(Widget child) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+    padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
     child: child,
   );
 
@@ -213,27 +210,31 @@ class KColorSourcePicker extends StatelessWidget {
                 ),
         ),
       ),
+      const KGap(KSpace.x2),
       _switch(sheet),
       const KGap(KSpace.x2),
       _inset(Text(labels.customNote, style: pickerCaptionStyle(theme))),
     ];
   }
 
-  /// In a sheet a plain row; in a panel or dialog its tint and keyboard ring
-  /// are rounded and inset.
+  /// In a sheet the row is as wide as the sheet, with a square tint; in a panel
+  /// or dialog its tint and keyboard ring are rounded and inset.
   Widget _switch(bool sheet) {
     final row = KSwitchRow(
       title: Text(labels.separateDark),
       value: separateDark,
       onChanged: onSeparateDark,
-      horizontalPadding: sheet ? 0 : KSpace.x2,
+      horizontalPadding: sheet ? KSpace.x4 : KSpace.x2,
       dense: !sheet,
       inline: sheet,
     );
-    if (sheet) return _inset(row);
-    return ClipRRect(
-      borderRadius: KRadius.lg,
-      child: SetupRowSlot(first: true, last: true, child: row),
+    if (sheet) return row;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+      child: ClipRRect(
+        borderRadius: KRadius.lg,
+        child: SetupRowSlot(first: true, last: true, child: row),
+      ),
     );
   }
 }

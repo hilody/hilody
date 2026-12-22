@@ -374,6 +374,43 @@ void main() {
     expect(words.left - tester.getRect(row).left, 8);
   });
 
+  testWidgets(
+    'the tint of the switch row: edge to edge in a sheet, rounded and '
+    'inset in a panel, off the boxes in both',
+    (tester) async {
+      for (final size in [_phone, _desktop]) {
+        final sheet = size == _phone;
+        await _open(
+          tester,
+          size: size,
+          setup: (s) => s.source = KColorSource.custom,
+        );
+        final row = tester.getRect(find.byType(KSwitchRow));
+        final host = tester.getRect(find.byType(KColorSourcePicker));
+        expect(row.left - host.left, sheet ? 0 : 8);
+        expect(host.right - row.right, sheet ? 0 : 8);
+        expect(
+          row.top - tester.getRect(find.byType(KColorFieldPair)).bottom,
+          8,
+        );
+        final words = tester.getRect(find.text('Màu riêng cho theme tối'));
+        expect(words.left, tester.getRect(find.text(_labels.customNote)).left);
+        final rounded = find.ancestor(
+          of: find.byType(KSwitchRow),
+          matching: find.byWidgetPredicate(
+            (w) => w is ClipRRect && w.borderRadius == KRadius.lg,
+          ),
+        );
+        expect(
+          rounded.evaluate().any((e) => e.size == row.size),
+          !sheet,
+          reason: '$size',
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+  );
+
   testWidgets('with no track the colour dots keep off the logo', (
     tester,
   ) async {
