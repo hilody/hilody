@@ -95,7 +95,9 @@ void _runAgain(
     if (!started) return;
     end();
     // "Huỷ" brings the old row back: nothing was made.
-    if (status is StatusReady && (next.madeAt ?? 0) >= asked && messenger.mounted) {
+    if (status is StatusReady &&
+        (next.madeAt ?? 0) >= asked &&
+        messenger.mounted) {
       showAppSnackBarOn(messenger, done(container, next));
     }
   });
