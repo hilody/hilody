@@ -310,6 +310,31 @@ void main() {
     expect(find.textContaining('Divide'), findsNothing);
   });
 
+  testWidgets('the language pencil brings its box into view', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final h = await pumpLibrary(tester, height: 640);
+    final id = await _song(h);
+    await _edit(tester, h, id, {TrackEditField.language: 'eng'});
+    await _info(tester, h, id);
+    await tester.scrollUntilVisible(
+      _pencilOf('Language'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await _press(tester, _pencilOf('Language'));
+    final box = find
+        .ancestor(
+          of: find.text('English · eng'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    final view = tester.getRect(find.byType(CustomScrollView).last);
+    final rect = tester.getRect(box);
+    expect(rect.top, greaterThanOrEqualTo(view.top));
+    expect(rect.bottom, lessThanOrEqualTo(view.bottom));
+  });
+
   testWidgets('a song whose file is gone has dimmed pencils', (tester) async {
     final h = await pumpLibrary(tester, height: 2400);
     final id = await _song(h);

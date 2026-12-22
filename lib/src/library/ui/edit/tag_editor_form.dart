@@ -529,48 +529,51 @@ class TagForm extends ConsumerWidget {
       ].join(' · '),
       final code => '${tagLanguageName(l10n, code)} · $code',
     };
-    return Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: KRadius.md,
-        onTap: enabled ? () => unawaited(_pickLanguage(context)) : null,
-        autofocus: focus == f,
-        // A text field scrolls itself into view; this box does not.
-        onFocusChange: (has) {
-          if (has && focus == f) {
-            unawaited(Scrollable.ensureVisible(context, alignment: 0.5));
-          }
-        },
-        child: InputDecorator(
-          decoration: tagFieldDecoration(
-            context,
-            label: tagFieldLabel(
-              l10n.tagEditFieldLanguage,
-              draft.changed(f) ? l10n.tagEditChanged : null,
-            ),
-            helper: _support(l10n, [f]),
-            suffix: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (undoIcon != null)
-                  KIconButton(
-                    icon: undoIcon,
-                    tooltip: undoLabel!,
-                    onPressed: enabled ? () => onUndo(f) : null,
+    // Its own context, so the scroll below centers this box, not the form.
+    return Builder(
+      builder: (context) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: KRadius.md,
+          onTap: enabled ? () => unawaited(_pickLanguage(context)) : null,
+          autofocus: focus == f,
+          // A text field scrolls itself into view; this box does not.
+          onFocusChange: (has) {
+            if (has && focus == f) {
+              unawaited(Scrollable.ensureVisible(context, alignment: 0.5));
+            }
+          },
+          child: InputDecorator(
+            decoration: tagFieldDecoration(
+              context,
+              label: tagFieldLabel(
+                l10n.tagEditFieldLanguage,
+                draft.changed(f) ? l10n.tagEditChanged : null,
+              ),
+              helper: _support(l10n, [f]),
+              suffix: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (undoIcon != null)
+                    KIconButton(
+                      icon: undoIcon,
+                      tooltip: undoLabel!,
+                      onPressed: enabled ? () => onUndo(f) : null,
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.only(right: KSpace.x3),
+                    child: Icon(KIcons.collapse),
                   ),
-                const Padding(
-                  padding: EdgeInsets.only(right: KSpace.x3),
-                  child: Icon(KIcons.collapse),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          child: Text(
-            shown,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontStyle: value == null || value.isEmpty
-                  ? FontStyle.italic
-                  : null,
+            child: Text(
+              shown,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontStyle: value == null || value.isEmpty
+                    ? FontStyle.italic
+                    : null,
+              ),
             ),
           ),
         ),
