@@ -159,8 +159,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       _config(h),
-      const AppColorConfig(kind: AppColorKind.custom, customLight: _wallpaper),
+      const AppColorConfig(
+        kind: AppColorKind.custom,
+        customLight: _wallpaper,
+        lastImage: AppColorKind.wallpaper,
+      ),
     );
+  });
+
+  testWidgets('From an image returns to the wallpaper', (tester) async {
+    final h = await _open(
+      tester,
+      config: {'kind': 'wallpaper'},
+      accent: SystemAccentAvailable(_wallpaper),
+    );
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('From an image'));
+    await tester.pumpAndSettle();
+    expect(_config(h).kind, AppColorKind.wallpaper);
   });
 
   testWidgets('linked: either box changes the one colour', (tester) async {

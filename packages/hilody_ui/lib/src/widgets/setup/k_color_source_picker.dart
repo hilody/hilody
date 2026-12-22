@@ -40,12 +40,17 @@ class KColorSourcePicker extends StatelessWidget {
     required this.onPickLight,
     required this.onPickDark,
     required this.onSeparateDark,
+    this.imageSource = KColorSource.cover,
     this.compact = false,
   });
 
   final KColorSourceLabels labels;
   final KColorSource source;
   final ValueChanged<KColorSource> onSource;
+
+  /// Where the "From an image" tab goes back to: the last image source. The
+  /// cover when that is the wallpaper and it has no colour now.
+  final KColorSource imageSource;
 
   /// The playing cover (see [KColorCoverPreview.cover]); null shows the logo.
   final Widget? cover;
@@ -105,7 +110,14 @@ class KColorSourcePicker extends StatelessWidget {
             ],
             onChanged: (value) {
               if (value == custom) return;
-              onSource(value ? KColorSource.custom : KColorSource.cover);
+              onSource(
+                value
+                    ? KColorSource.custom
+                    : imageSource == KColorSource.wallpaper &&
+                          wallpaperSeed != null
+                    ? KColorSource.wallpaper
+                    : KColorSource.cover,
+              );
             },
           ),
           const KGap(KSpace.x4),

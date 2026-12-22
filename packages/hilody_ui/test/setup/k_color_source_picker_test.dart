@@ -39,6 +39,7 @@ class _State {
   Color? wallpaper = const Color(0xFF4F7FC4);
   String? wallpaperCaption = 'Màu Material You';
   Widget? cover;
+  KColorSource imageSource = KColorSource.cover;
   bool separateDark = false;
   final log = <String>[];
 }
@@ -78,6 +79,7 @@ Future<_State> _open(
                     s.log.add(v.name);
                     s.source = v;
                   }),
+                  imageSource: s.imageSource,
                   cover: s.cover,
                   coverCaption: 'Blinding Lights',
                   coverSeed: hilodySeed,
@@ -200,6 +202,38 @@ void main() {
     await tester.tap(find.text('Theo ảnh'));
     expect(s.log, ['custom', 'cover']);
   });
+
+  for (final (name, wallpaper, back) in [
+    ('the wallpaper', const Color(0xFF4F7FC4), 'wallpaper'),
+    ('the cover while the wallpaper is off', null, 'cover'),
+  ]) {
+    testWidgets('From an image goes back to $name, by tap and by keys', (
+      tester,
+    ) async {
+      final s = await _open(
+        tester,
+        size: _desktop,
+        setup: (s) => s
+          ..source = KColorSource.custom
+          ..imageSource = KColorSource.wallpaper
+          ..wallpaper = wallpaper,
+      );
+      await tester.tap(find.text('Theo ảnh'));
+      await tester.pumpAndSettle();
+      expect(s.log, [back]);
+
+      s.log.clear();
+      await tester.tap(find.text('Tự chọn'));
+      await tester.pumpAndSettle();
+      Focus.of(tester.element(find.text('Tự chọn'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(s.log, ['custom', back]);
+    });
+  }
 
   testWidgets('no wallpaper colour: the card says why, is never chosen and '
       'takes no tap or focus', (tester) async {

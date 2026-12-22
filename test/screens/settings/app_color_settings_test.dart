@@ -61,6 +61,46 @@ void main() {
     );
   });
 
+  test(
+    'the last image source survives a visit to custom and the store',
+    () async {
+      await notifier().selectWallpaper();
+      await notifier().selectCustom(_green);
+      await notifier().setCustomDark(_violet);
+      expect(config().imageKind, AppColorKind.wallpaper);
+      final stored = store.read('app.color_source')! as Map;
+      expect(stored['lastImage'], 'wallpaper');
+      expect(
+        appColorConfigSetting.decode(stored).imageKind,
+        AppColorKind.wallpaper,
+      );
+    },
+  );
+
+  for (final (name, json, image)
+      in <(String, Map<String, Object?>, AppColorKind)>[
+        ('old, custom', {'kind': 'custom'}, AppColorKind.cover),
+        ('old, wallpaper', {'kind': 'wallpaper'}, AppColorKind.wallpaper),
+        (
+          'unknown',
+          {'kind': 'custom', 'lastImage': 'moon'},
+          AppColorKind.cover,
+        ),
+        ('not a name', {'kind': 'custom', 'lastImage': 7}, AppColorKind.cover),
+        (
+          'behind a wallpaper kind',
+          {'kind': 'wallpaper', 'lastImage': 'cover'},
+          AppColorKind.wallpaper,
+        ),
+      ]) {
+    test('the last image source, $name: the rest still loads', () {
+      store.write('app.color_source', {...json, 'customLight': _green});
+      expect(config().kind.name, json['kind']);
+      expect(config().customLight, _green);
+      expect(config().imageKind, image);
+    });
+  }
+
   test('stored colours are made opaque', () {
     store.write('app.color_source', {
       'kind': 'custom',

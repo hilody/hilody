@@ -20,6 +20,7 @@ class AppColorConfig {
     this.customLight,
     this.customDark,
     this.separateDark = false,
+    this._lastImage = AppColorKind.cover,
   });
 
   /// Throws [FormatException] on a field it does not understand.
@@ -36,6 +37,10 @@ class AppColorConfig {
       customLight: argb('customLight'),
       customDark: argb('customDark'),
       separateDark: separateDark,
+      // Added later and only a memory: missing or unreadable is the cover.
+      lastImage: json['lastImage'] == AppColorKind.wallpaper.name
+          ? AppColorKind.wallpaper
+          : AppColorKind.cover,
     );
   }
 
@@ -47,6 +52,11 @@ class AppColorConfig {
 
   /// The dark theme has its own custom colour; else it follows the light one.
   final bool separateDark;
+
+  final AppColorKind _lastImage;
+
+  /// The image source in use, or the one to go back to from custom.
+  AppColorKind get imageKind => kind == AppColorKind.custom ? _lastImage : kind;
 
   int get effectiveLightArgb => customLight ?? hilodySeedArgb;
   int get effectiveDarkArgb =>
@@ -62,6 +72,7 @@ class AppColorConfig {
     customLight: customLight ?? this.customLight,
     customDark: customDark ?? this.customDark,
     separateDark: separateDark ?? this.separateDark,
+    lastImage: imageKind,
   );
 
   Map<String, Object?> toJson() => {
@@ -69,6 +80,7 @@ class AppColorConfig {
     'customLight': customLight,
     'customDark': customDark,
     'separateDark': separateDark,
+    'lastImage': imageKind.name,
   };
 
   @override
@@ -77,10 +89,12 @@ class AppColorConfig {
       other.kind == kind &&
       other.customLight == customLight &&
       other.customDark == customDark &&
-      other.separateDark == separateDark;
+      other.separateDark == separateDark &&
+      other.imageKind == imageKind;
 
   @override
-  int get hashCode => Object.hash(kind, customLight, customDark, separateDark);
+  int get hashCode =>
+      Object.hash(kind, customLight, customDark, separateDark, imageKind);
 }
 
 /// Settings key `app.color_source`, default: the playing cover.

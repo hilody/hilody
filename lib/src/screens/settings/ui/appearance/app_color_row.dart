@@ -96,6 +96,9 @@ class _AppColorPicker extends ConsumerWidget {
         AppColorKind.wallpaper => KColorSource.wallpaper,
         AppColorKind.custom => KColorSource.custom,
       },
+      imageSource: config.imageKind == AppColorKind.wallpaper
+          ? KColorSource.wallpaper
+          : KColorSource.cover,
       onSource: (source) => switch (source) {
         KColorSource.cover => notifier.selectCover(),
         KColorSource.wallpaper => notifier.selectWallpaper(),
