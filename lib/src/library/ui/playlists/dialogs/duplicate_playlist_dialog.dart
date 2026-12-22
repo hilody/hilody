@@ -35,6 +35,7 @@ Future<String?> showDuplicatePlaylistDialog(
           name: name,
           copyCover: copyCover,
         );
+        if (!messenger.mounted) return;
         showAppSnackBarOn(
           messenger,
           copyUid == null

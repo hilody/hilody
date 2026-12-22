@@ -62,9 +62,16 @@ class PlaylistFormModel {
   /// The staged cover change of the Edit form.
   final coverEdit = ValueNotifier<FormCoverEdit>(const FormCoverEdit.keep());
 
+  bool _disposed = false;
+
   /// Stages [next]. The temp files of a staged draft that [next] replaces are
-  /// deleted (kept when [next] is made from the same picked image).
+  /// deleted (kept when [next] is made from the same picked image). After
+  /// [dispose] (a pick that came back late) [next]'s files are deleted.
   void stageCover(FormCoverEdit next) {
+    if (_disposed) {
+      if (next is ChoiceFormCover) unawaited(next.draft.discard());
+      return;
+    }
     final old = coverEdit.value;
     if (old is ChoiceFormCover) {
       unawaited(
@@ -81,6 +88,12 @@ class PlaylistFormModel {
 
   /// True while a save runs: the form's fields and buttons are disabled.
   final saving = ValueNotifier<bool>(false);
+
+  /// Sets [saving]; nothing once the form is gone (its route was removed
+  /// while the save ran).
+  void setSaving(bool value) {
+    if (!_disposed) saving.value = value;
+  }
 
   String get cleanName => cleanPlaylistName(nameController.text);
   String get cleanDescription =>
@@ -106,6 +119,7 @@ class PlaylistFormModel {
   }
 
   void dispose() {
+    _disposed = true;
     nameController
       ..removeListener(_revalidate)
       ..dispose();

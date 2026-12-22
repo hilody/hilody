@@ -41,41 +41,45 @@ class PlaylistNameDialog extends StatefulWidget {
   State<PlaylistNameDialog> createState() => _PlaylistNameDialogState();
 }
 
-class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
+class _PlaylistNameDialogState extends State<PlaylistNameDialog>
+    with KModalCloseOnce<PlaylistNameDialog> {
   late final PlaylistFormModel _form = PlaylistFormModel(
     name: widget.initialName,
   );
-  bool _busy = false;
+
+  /// Locks the route in the very frame a submit starts ([KBusyModalScope]).
+  final _busy = ValueNotifier(false);
 
   @override
   void dispose() {
+    _busy.dispose();
     _form.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.valid.value) return;
-    final navigator = Navigator.of(context);
+    if (_busy.value || !_form.valid.value) return;
     final messenger = ScaffoldMessenger.of(context);
     final failed = AppLocalizations.of(context).playlistSaveFailed;
-    setState(() => _busy = true);
+    setState(() => _busy.value = true);
     try {
       await widget.submit(_form.cleanName);
     } on Object catch (error, stack) {
       _log.warning('Saving the "${widget.title}" dialog failed', error, stack);
-      showAppSnackBarOn(messenger, failed);
-      if (mounted) setState(() => _busy = false);
+      if (messenger.mounted) showAppSnackBarOn(messenger, failed);
+      if (mounted) setState(() => _busy.value = false);
       return;
     }
-    if (mounted) navigator.pop();
+    requestModalClose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_busy,
+    final busy = _busy.value;
+    return KBusyModalScope(
+      busy: _busy,
       child: KInputDialog(
-        busy: _busy,
+        busy: busy,
         scrollable: true,
         title: Text(widget.title),
         // Full width: the dialog sizes to its content, which would otherwise
@@ -89,7 +93,7 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
               PlaylistNameField(
                 controller: _form.nameController,
                 autofocus: true,
-                enabled: !_busy,
+                enabled: !busy,
                 onSubmitted: () => unawaited(_submit()),
               ),
               ?widget.extra,
@@ -100,7 +104,7 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
           context,
           confirmLabel: widget.confirmLabel,
           enabled: _form.valid,
-          busy: _busy,
+          busy: busy,
           onConfirm: () => unawaited(_submit()),
           onCancel: () => Navigator.of(context).pop(),
         ),

@@ -273,4 +273,24 @@ void main() {
     expect(_enabled(tester, _clear), isTrue);
     expect(recorder.calls, isEmpty);
   });
+
+  testWidgets('desktop: Clear then Esc in the same frame leaves the page', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    final recorder = await _open(tester, result: 7);
+    final gate = recorder.gate = Completer<void>();
+    await tester.tap(find.text('Toàn bộ'));
+    await tester.pump();
+    await tester.tap(_clear);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    gate.complete();
+    await settleIo(tester, rounds: 1, andSettle: true);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(HistoryPage), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
 }

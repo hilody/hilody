@@ -8,13 +8,20 @@ import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
+import '../../domain/covers/cover_file_paths.dart';
 import '../../state/custom_cover_providers.dart';
 import '../../state/shown_cover_provider.dart';
+import '../playlist_common/playlist_cover.dart' show playlistCoverFileSize;
 
 TrackArt _automaticArt(String? key, RemoteCoverRef? remote, String seed) =>
     key == null && remote != null
     ? TrackArt.remote(remote, seed: seed)
     : TrackArt.local(coverKey: key, seed: seed);
+
+/// The `thumb` file of a custom cover is sharp enough for this tile.
+bool _smallTile(BuildContext context, double dimension) =>
+    playlistCoverFileSize(dimension, MediaQuery.devicePixelRatioOf(context)) ==
+    CoverSize.thumb;
 
 /// Cover of an album (decorative: the title next to it names the item), in every place the app draws one (tile, grid card,
 /// page header). The one place that decides which picture an album shows:
@@ -44,6 +51,7 @@ class AlbumCover extends StatelessWidget {
       automaticCoverKey: coverKey,
       dimension: dimension,
       radius: radius,
+      thumb: _smallTile(context, dimension),
       automatic: TrackCover(
         art: _automaticArt(coverKey, remoteCover, itemKey),
         size: CoverSize.thumb,
@@ -82,6 +90,7 @@ class ArtistCover extends StatelessWidget {
       automaticCoverKey: coverKey,
       dimension: dimension,
       circle: true,
+      thumb: _smallTile(context, dimension),
       automatic: TrackCover(
         art: _automaticArt(coverKey, remoteCover, name),
         size: CoverSize.thumb,
@@ -141,7 +150,9 @@ class ItemCover extends ConsumerWidget {
       ShownAutomaticCover() => automatic,
       ShownCustomCover(:final coverKey, :final file) => _custom(
         file,
-        thumb ? _thumbOf(coverKey, file) : null,
+        // Derived from the shown key, so a cover change never pairs the new
+        // picture with the old thumb.
+        thumb ? thumbBesideFull(coverKey, file) : null,
       ),
     };
   }
@@ -168,15 +179,4 @@ class ItemCover extends ConsumerWidget {
       errorFallback: fullCover,
     );
   }
-}
-
-/// The `thumb` file next to a custom cover's [full] file, derived from the
-/// shown cover's own key (the store's layout, `coverRelativePath`), so it
-/// always belongs to the picture shown: a cover change never pairs the new
-/// key with the old thumb. Null when [full] is not in that layout.
-File? _thumbOf(String coverKey, File full) {
-  final suffix = coverRelativePath(coverKey, CoverSize.full);
-  if (!full.path.endsWith(suffix)) return null;
-  final root = full.path.substring(0, full.path.length - suffix.length);
-  return File('$root${coverRelativePath(coverKey, CoverSize.thumb)}');
 }

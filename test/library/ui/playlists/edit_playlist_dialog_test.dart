@@ -446,6 +446,58 @@ void main() {
     expect((await _stored(t, h, src.uid)).name, 'Renamed');
   });
 
+  uiTest('desktop: Save then Esc in the same frame leaves the page below', (
+    t,
+  ) async {
+    final h = await PlaylistUiHarness.pump(t, width: 1280);
+    final l10n = h.l10n(t);
+    final src = await seedPlaylist(t, h);
+    unawaited(h.router.push<void>('/playlists/below'));
+    await t.pumpAndSettle();
+    await _open(t, h, src);
+    await t.enterText(_name(), 'New');
+    await t.pump();
+    final gate = h.store.updateGate = Completer<void>();
+    await t.tap(_save(l10n.playlistSave));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pump();
+    gate.complete();
+    await pumpLiveUntil(
+      t,
+      () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
+      what: 'saved toast',
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('PAGE below'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  uiTest('the dialog removed while it saves: no use of the dead form', (
+    t,
+  ) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final l10n = h.l10n(t);
+    final src = await seedPlaylist(t, h);
+    await _open(t, h, src);
+    await t.enterText(_name(), 'New');
+    await t.pump();
+    final gate = h.store.updateGate = Completer<void>();
+    await _tapSave(t, h);
+    final dialog = t.element(_name());
+    Navigator.of(dialog).removeRoute(ModalRoute.of(dialog)!);
+    await t.pumpAndSettle();
+    gate.complete();
+    await pumpLiveUntil(
+      t,
+      () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
+      what: 'saved toast',
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect((await _stored(t, h, src.uid)).name, 'New');
+  });
+
   group('staged image', () {
     late Directory dir;
     late FakeCoverController covers;
@@ -506,6 +558,30 @@ void main() {
       await flushIo(t);
       return image;
     }
+
+    uiTest('a pick returned after the form is gone is discarded', (t) async {
+      final h = await pumpHarness(t);
+      final l10n = h.l10n(t);
+      final src = await seedPlaylist(t, h);
+      await _open(t, h, src);
+      final form = t.element(find.byType(PlaylistCoverEditor));
+      final formRoute = ModalRoute.of(form)!;
+      await t.tap(find.text(l10n.playlistCoverChoose));
+      await t.pumpAndSettle();
+      final image = pickedFile(dir, 'late.jpg');
+      picker.next = image;
+      await t.tap(find.byTooltip(l10n.coverPick));
+      await t.pump();
+      await flushIo(t);
+      formRoute.navigator!.removeRoute(formRoute);
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, l10n.coverChoose));
+      await t.pump();
+      await flushIo(t);
+      expect(t.takeException(), isNull);
+      expect(image.file.existsSync(), isFalse);
+      expect(covers.previews.single.existsSync(), isFalse);
+    });
 
     uiTest('a staged image with the name unchanged still saves', (t) async {
       final h = await pumpHarness(t);

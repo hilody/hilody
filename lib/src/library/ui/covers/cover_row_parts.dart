@@ -27,19 +27,3 @@ class CoverGroupTitle extends StatelessWidget {
     ),
   );
 }
-
-class CoverMessage extends StatelessWidget {
-  const CoverMessage(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(KSpace.x4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
-}

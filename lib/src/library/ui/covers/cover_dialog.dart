@@ -121,6 +121,8 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
       if (after != null && !identical(before, after)) _scrollToPreview();
     });
     final ctl = _ctl;
+    // The list could not be read: a picked image would have nowhere to go.
+    final failed = s.options.hasError && !s.options.hasValue;
     final picked = s.chosenPicked?.preview;
     // Slivers: the album rows are built lazily. The body fits its content
     // (shrink-wrapped) until the list is expanded, then it fills the room it
@@ -141,6 +143,7 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
                   state: s,
                   onOffset: ctl.setOffset,
                   onDrop: ctl.drop,
+                  canDrop: !failed,
                 ),
               ),
               CoverHintLine(kind: widget.kind, state: s),
@@ -187,7 +190,8 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
             children: [
               CoverDialogHead(
                 itemName: s.options.value?.itemName ?? '',
-                onPick: s.saving
+                saving: s.saving,
+                onPick: s.saving || failed
                     ? null
                     : () =>
                           ctl.pick(dialogLabel: widget.texts.linuxDialogLabel),

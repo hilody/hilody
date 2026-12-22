@@ -50,6 +50,10 @@ class CoverDialogController extends Notifier<CoverDialogState> {
   /// The earlier pick (owned by this controller) kept while a new image is
   /// read; deleted when the new preview is ready, put back when it fails.
   CoverPicked? _replaced;
+
+  /// A pick that came back before the rows were known; [_onOptions] applies
+  /// it.
+  PickedImage? _waiting;
   int _generation = 0;
   bool _picking = false;
 
@@ -62,6 +66,9 @@ class CoverDialogController extends Notifier<CoverDialogState> {
       for (final pick in owned) {
         unawaited(deleteTempFiles(pick.ownedFiles));
       }
+      final waiting = _waiting;
+      _waiting = null;
+      if (waiting != null) unawaited(_deleteIfTemp(waiting));
     });
     ref.listen(
       coverDialogOptionsProvider(_item),
@@ -80,6 +87,11 @@ class CoverDialogController extends Notifier<CoverDialogState> {
     state = next.hasValue && state.opening == null
         ? openCoverDialog(state.copyWith(options: next), args.draft)
         : state.copyWith(options: next);
+    final waiting = _waiting;
+    if (waiting != null && state.selectedId != null) {
+      _waiting = null;
+      unawaited(drop(waiting));
+    }
   }
 
   /// Chooses a row (not the picked row while it is being read).
@@ -127,11 +139,17 @@ class CoverDialogController extends Notifier<CoverDialogState> {
   /// preview and, when that works, selects its row. The earlier pick stays
   /// until the new preview is ready, then its temp files are deleted; when the
   /// new image fails, the earlier pick is back (a reading earlier pick is
-  /// simply dropped). [image] is deleted when it is a temp copy and the
-  /// dialog cannot use it.
+  /// simply dropped). Before the rows are known [image] waits for them.
+  /// [image] is deleted when it is a temp copy and the dialog cannot use it.
   Future<void> drop(PickedImage image) async {
-    if (!ref.mounted || state.saving || state.selectedId == null) {
+    if (!ref.mounted || state.saving) {
       await _deleteIfTemp(image);
+      return;
+    }
+    if (state.selectedId == null) {
+      final older = _waiting;
+      _waiting = image;
+      if (older != null) await _deleteIfTemp(older);
       return;
     }
     final generation = ++_generation;
@@ -145,9 +163,9 @@ class CoverDialogController extends Notifier<CoverDialogState> {
     _owned = null;
     if (owned != null && !identical(owned, kept)) {
       await deleteTempFiles(owned.ownedFiles);
-      if (!ref.mounted) {
-        // The dialog closed while the superseded pick was deleted: onDispose
-        // is done, so the new image must go here.
+      if (!ref.mounted || generation != _generation) {
+        // The dialog closed, or a newer pick came, while the superseded one
+        // was deleted: nothing else holds this image.
         await _deleteIfTemp(image);
         return;
       }

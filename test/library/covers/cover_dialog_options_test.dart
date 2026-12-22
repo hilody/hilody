@@ -13,6 +13,12 @@ import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/library/ui/covers/cover_art.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'cover_test_support.dart';
 import '../../support/test_app_paths.dart';
@@ -30,6 +36,12 @@ AlbumSummary _album(String name, String? cover, {int? year}) => AlbumSummary(
 );
 
 String _albumKey(String name) => AlbumKey('artist', name).encode();
+
+const _remote = RemoteCoverRef(
+  installId: 'p',
+  kind: RemoteCoverKind.album,
+  itemId: 'i',
+);
 
 void main() {
   late Directory cache;
@@ -336,4 +348,121 @@ void main() {
       );
     },
   );
+
+  AlbumSummary remoteAlbum(String name) => AlbumSummary(
+    key: _albumKey(name),
+    title: name,
+    artist: 'artist',
+    year: null,
+    trackCount: 1,
+    durationMs: 1,
+    coverKey: null,
+    remoteCover: _remote,
+    addedAt: 0,
+  );
+
+  test('artist: singles and EPs are suggested too', () async {
+    final opts = await load(
+      item(CustomCoverKind.artist, artist.encode()),
+      artistData(
+        ArtistAlbums(
+          own: const [],
+          singles: [_album('s1', coverKeyOf(2))],
+          appears: const [],
+        ),
+      ),
+    );
+    expect(opts.suggestions.map((s) => s.title), ['s1']);
+  });
+
+  List<Override> albumArtistOnly(ArtistAlbums albums, {String? name}) => [
+    artistDetailProvider.overrideWith((ref, k) => Stream.value(null)),
+    artistAlbumsProvider.overrideWith((ref, k) => Stream.value(albums)),
+    albumArtistNameProvider.overrideWith((ref, k) => Stream.value(name)),
+    albumArtistPhotoProvider.overrideWith((ref, k) => Stream.value(_remote)),
+  ];
+
+  test('an album artist only has a name and an automatic cover', () async {
+    final opts = await load(
+      item(CustomCoverKind.artist, artist.encode()),
+      albumArtistOnly(
+        ArtistAlbums(own: [_album('o1', coverKeyOf(3))], appears: const []),
+        name: 'The Band',
+      ),
+    );
+    expect(opts.itemName, 'The Band');
+    expect(opts.automaticCovers.localKeys, [coverKeyOf(3)]);
+  });
+
+  test('an album artist only with plugin albums keeps their photo', () async {
+    final opts = await load(
+      item(CustomCoverKind.artist, artist.encode()),
+      albumArtistOnly(
+        ArtistAlbums(own: [remoteAlbum('o1')], appears: const []),
+      ),
+    );
+    expect(opts.itemName, 'artist');
+    expect(opts.automaticCovers.single.remote, _remote);
+  });
+
+  test('a plugin album and artist keep their online cover', () async {
+    final album = await load(item(CustomCoverKind.album, _albumKey('x')), [
+      albumDetailProvider.overrideWith(
+        (ref, k) => Stream.value(remoteAlbum('x')),
+      ),
+    ]);
+    expect(album.automaticCovers.single.remote, _remote);
+
+    final person = await load(item(CustomCoverKind.artist, artist.encode()), [
+      artistDetailProvider.overrideWith(
+        (ref, k) => Stream.value(
+          ArtistSummary(
+            key: k.encode(),
+            name: 'Artist',
+            trackCount: 1,
+            albumCount: 1,
+            durationMs: 1,
+            coverKey: null,
+            remoteCover: _remote,
+          ),
+        ),
+      ),
+      artistAlbumsProvider.overrideWith(
+        (ref, k) => Stream.value(const ArtistAlbums(own: [], appears: [])),
+      ),
+    ]);
+    expect(person.automaticCovers.single.remote, _remote);
+  });
+
+  testWidgets('the automatic art of an artist draws the online cover', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+        ],
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          home: const AutomaticCoverArt(
+            kind: CustomCoverKind.artist,
+            itemKey: 'k',
+            options: CoverDialogOptions(
+              itemName: 'Artist',
+              automaticCovers: [TrackArt.remote(_remote, seed: '')],
+              current: null,
+              suggestions: [],
+            ),
+            dimension: 48,
+            radius: BorderRadius.zero,
+          ),
+        ),
+      ),
+    );
+    final art = t.widget<TrackCover>(find.byType(TrackCover)).art;
+    expect(art.remote, _remote);
+    expect(art.seed, 'Artist');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 30));
+  });
 }

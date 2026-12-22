@@ -30,6 +30,7 @@ class CoverPreviewFrame extends StatefulWidget {
     required this.state,
     required this.onOffset,
     required this.onDrop,
+    this.canDrop = true,
   });
 
   final CustomCoverKind kind;
@@ -37,6 +38,9 @@ class CoverPreviewFrame extends StatefulWidget {
   final CoverDialogState state;
   final ValueChanged<double> onOffset;
   final ValueChanged<PickedImage> onDrop;
+
+  /// False when a dropped image could not be used.
+  final bool canDrop;
 
   @override
   State<CoverPreviewFrame> createState() => _CoverPreviewFrameState();
@@ -208,7 +212,7 @@ class _CoverPreviewFrameState extends State<CoverPreviewFrame> {
             ),
           );
     return ImageDropTarget(
-      enabled: !_s.saving,
+      enabled: widget.canDrop && !_s.saving,
       onHover: (over) {
         if (mounted && _hover != over) setState(() => _hover = over);
       },

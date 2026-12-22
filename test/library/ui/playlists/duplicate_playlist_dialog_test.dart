@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/custom_covers_store.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
@@ -262,5 +263,51 @@ void main() {
     final copy = (await _await(t, result))!;
     final original = await t.runAsync(() => h.fixture.liveTracks(src.uid));
     expect(await t.runAsync(() => h.fixture.liveTracks(copy)), original);
+  });
+
+  uiTest('desktop: confirm then Esc in the same frame leaves the page below', (
+    t,
+  ) async {
+    final h = await PlaylistUiHarness.pump(t, width: 1280);
+    final l10n = h.l10n(t);
+    final src = await seedPlaylist(t, h);
+    unawaited(h.router.push<void>('/playlists/below'));
+    await t.pumpAndSettle();
+    final result = await _open(t, h, src);
+    final gate = h.store.duplicateGate = Completer<void>();
+    await t.tap(_confirm(l10n.plScreensDuplicateConfirm));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pump();
+    gate.complete();
+    await _await(t, result);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('PAGE below'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  uiTest('the app gone while the copy is written: no snack bar, no error', (
+    t,
+  ) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final l10n = h.l10n(t);
+    final src = await seedPlaylist(t, h);
+    await _open(t, h, src);
+    final gate = h.store.duplicateGate = Completer<void>();
+    await t.tap(_confirm(l10n.plScreensDuplicateConfirm));
+    await t.pump();
+    final warnings = <String>[];
+    final log = Logger.root.onRecord.listen((r) {
+      if (r.level >= Level.WARNING) warnings.add(r.message);
+    });
+    addTearDown(log.cancel);
+    await t.pumpWidget(const SizedBox());
+    gate.complete();
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future<void>(() {}));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(t.takeException(), isNull);
+    expect(warnings, isEmpty);
   });
 }
