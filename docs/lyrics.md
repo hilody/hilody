@@ -211,8 +211,11 @@ some lyrics under the effective preferences. `lyrics/` sees only the
 `Romanizer` interface (text and language in, readings out, not tied to a song);
 `romanizerProvider` is `RomanizerNative` over `hilody_text`.
 
-- The words are split by language (T7) and read per language. An engine error
-  leaves the lyrics without that reading; only the error type is logged and the
+- The words are split by language (T7) and read per language. Han-only lines
+  follow the track's `language` tag (not an app guess), else the language the
+  plugin declares; `yue` is not read on the device. Without its dictionary a
+  Japanese line holding Han has no reading; kana lines keep theirs.
+- An engine error leaves the lyrics without that reading; only the error type is logged and the
   batch is not retried. Leaving the song cancels the batch. While a song is
   read again, the reading already shown stays.
 - A plugin's reading (cached or kept copy) wins part by part, ruby and
@@ -220,12 +223,13 @@ some lyrics under the effective preferences. `lyrics/` sees only the
   (`mergeLyricsReadings`, compared by primary language subtag). The "on-device
   only" source drops the plugin part.
 - `CachedRomanizer` keeps engine batches in `lyrics_readings`, keyed by the
-  hash of the texts, `engine` and the language, with the engine crate version
-  and the dictionary version. A row of other versions is read again only when
+  hash of the texts, `engine` and the language, with the reading version
+  (`hilody_text::READING_VERSION`) and the dictionary version and install. A row of other versions is read again only when
   its dictionary is still usable and the read succeeds. Japanese or Chinese
   read without a dictionary, cancelled and failed batches are not stored;
   Korean is. A damaged row is read again. **Changing what the engine produces
-  requires a new `hilody_text` crate version.**
+  requires raising `READING_VERSION`** (`tests/reading_version.rs` fails
+  otherwise).
 
 `DictEngine` (`lib/src/text/data/`) loads an installed dictionary before the
 first read of its language; reads waiting together share the load. It unloads
@@ -241,7 +245,8 @@ Opening lyrics or settings reads local state only. A download action calls
 `DictDownloader.download` in `lib/src/text/data/`. Before the first verified
 catalog the Japanese and Chinese estimates are 10 MB and 5 MB. Later estimates
 come from the cached catalog. Korean needs no package. The lyrics prompt asks
-once per language (`dictionariesPublished`).
+once per language (`dictionariesPublished`); it stays through a download,
+showing its progress, and returns after a failed one.
 
 The catalog lives at
 `https://github.com/hilody/hilody/releases/download/dicts-v1/dicts.json`.
@@ -287,7 +292,7 @@ Under `AppPaths.dataDir/dicts/` the layout is
 
 ```text
 dicts.json                 last verified catalog for size estimates
-ja.json, zh.json           current {id, version, size} by language
+ja.json, zh.json           current {id, version, size, installed} by language
 download-<lang>-<n>.tmp    in-flight ZIP of one attempt
 <id>/<sha8>.tmp/           Rust extraction in progress
 <id>/<sha8>.new/           verified and synced files awaiting publication

@@ -43,10 +43,8 @@ final _readingScriptProvider = Provider.autoDispose
         if (id != null && _containsHan(lines)) {
           final facts = ref.watch(
             lyricsFactsProvider(id).select(
-              (f) => (
-                ready: f.hasValue || f.hasError,
-                tag: f.value?.languageTag,
-              ),
+              (f) =>
+                  (ready: f.hasValue || f.hasError, tag: f.value?.languageTag),
             ),
           );
           if (!facts.ready) return null;
@@ -61,10 +59,7 @@ final _readingScriptProvider = Provider.autoDispose
           _ => null,
         };
         // The track's own tag wins: an undeclared plugin language is a guess.
-        var detected = detectReadingScript(
-          lines,
-          trackLanguage: tag ?? plugin,
-        );
+        var detected = detectReadingScript(lines, trackLanguage: tag ?? plugin);
         // A language the device does not read (yue) still shows the plugin's.
         if (detected.songLanguage == null && plugin != null) {
           detected = detectReadingScript(lines, trackLanguage: plugin);
@@ -113,7 +108,10 @@ final lyricsReadingProvider = Provider.autoDispose
             return const AsyncData<LyricsReading?>(null);
           }
           final rawAsync = ref.watch(
-            _rawLyricsReadingProvider((words: jsonEncode(uniqueLines), tag: tag)),
+            _rawLyricsReadingProvider((
+              words: jsonEncode(uniqueLines),
+              tag: tag,
+            )),
           );
           LyricsReading? shown(LyricsReading? raw) => _applyReadingPrefs(
             _withPluginReading(raw, key.lyrics, prefs),
@@ -233,10 +231,7 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
     .family<LyricsReading?, ({String words, String? tag})>((ref, key) async {
       final uniqueLines = (jsonDecode(key.words) as List).cast<String>();
 
-      final detected = detectReadingScript(
-        uniqueLines,
-        trackLanguage: key.tag,
-      );
+      final detected = detectReadingScript(uniqueLines, trackLanguage: key.tag);
       final songLang = detected.songLanguage;
       if (songLang == null) return null;
 

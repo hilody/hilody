@@ -31,8 +31,7 @@ Future<void> _downloadAndReport(
     messenger,
     readingDictErrorLabel(l, status.kind),
     actionLabel: l.lyricsStateRetry,
-    onAction: () =>
-        unawaited(_downloadAndReport(catalog, lang, messenger, l)),
+    onAction: () => unawaited(_downloadAndReport(catalog, lang, messenger, l)),
   );
 }
 

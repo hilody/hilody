@@ -645,19 +645,25 @@ void main() {
       final key = (trackId: TrackId(track), lyrics: _lyricsOf([line]));
       final prompt = container.listen(lyricsDictPromptProvider(key), (_, _) {});
       addTearDown(prompt.close);
-      final shown = container.listen(lyricsDetectedLangProvider(key), (_, _) {});
+      final shown = container.listen(
+        lyricsDetectedLangProvider(key),
+        (_, _) {},
+      );
       addTearDown(shown.close);
       await _readEventually(container, key);
       await pumpEventQueue();
       return (shown.read(), prompt.read(), romanizer.asked);
     }
 
-    test('jpn reads Han as Japanese, in the block and the prompt too', () async {
-      final (lang, prompt, asked) = await read('jpn');
-      expect(lang, ReadingLang.ja);
-      expect(prompt, ReadingLang.ja);
-      expect(asked, [ReadingLang.ja]);
-    });
+    test(
+      'jpn reads Han as Japanese, in the block and the prompt too',
+      () async {
+        final (lang, prompt, asked) = await read('jpn');
+        expect(lang, ReadingLang.ja);
+        expect(prompt, ReadingLang.ja);
+        expect(asked, [ReadingLang.ja]);
+      },
+    );
 
     test('yue is not read on the device', () async {
       final (lang, prompt, asked) = await read('yue');
@@ -893,9 +899,7 @@ void main() {
 
       final first = open();
       expect(await prompt(first), ReadingLang.zh);
-      await first
-          .read(readingZhDictPromptDismissedProvider.notifier)
-          .set(true);
+      await first.read(readingZhDictPromptDismissedProvider.notifier).set(true);
       expect(await prompt(first), isNull);
       expect(await prompt(open()), isNull);
     });
