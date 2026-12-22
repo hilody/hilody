@@ -1,0 +1,658 @@
+import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/library/data/edits/track_edits_service.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
+import 'package:hilody/src/library/data/scan/library_passes.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+
+import '../../database/support/test_db.dart';
+import '../scan/support/scan_fixtures.dart';
+
+typedef F = TrackEditField;
+
+void main() {
+  late AppDatabase db;
+  late ScanFolder folder;
+  var grouping = AlbumGrouping.defaults;
+
+  setUp(() async {
+    grouping = AlbumGrouping.defaults;
+    db = openTestDb();
+    folder = await addScanFolder(db);
+  });
+  tearDown(() => db.close());
+
+  Future<void> passes([Set<String>? titles]) async {
+    await runLibraryPasses(db, grouping: grouping, baseTitleKeys: titles);
+  }
+
+  TrackEditsService service({Future<void> Function(Set<String>)? run}) {
+    const tags = TagTrackRebuilder(_rules);
+    return TrackEditsService(
+      db: db,
+      rebuilderOf: (_) => tags,
+      runLibraryPasses: run ?? passes,
+      now: () => 9000,
+    );
+  }
+
+  Future<int> add(
+    String path,
+    TagFields? fields, {
+    int? tagsVersion,
+    int? sourceId,
+  }) async {
+    final out = await writeBatch(db, sourceId ?? folder.sourceId, [
+      PendingSnapshotWrite(
+        PendingTrackSnapshot(
+          sourceId: sourceId ?? folder.sourceId,
+          sourceUid: folder.sourceUid,
+          locator: path,
+          relPath: path,
+          mtimeMs: 10,
+          sizeBytes: 100,
+          revision: '10:100',
+          read: TagRead(path: path, fields: fields),
+          now: 1000,
+          tagsVersion: tagsVersion ?? (fields == null ? 0 : tagsPassVersion),
+        ),
+      ),
+    ]);
+    return out.snapshotIds.single;
+  }
+
+  Future<Track> row(int id) =>
+      (db.select(db.tracks)..where((t) => t.id.equals(id))).getSingle();
+  Future<StoredTags> tagsOf(int id) async =>
+      (await readStoredTags(db, [id]))[id]!;
+  Future<UsableTrackEdit?> editOf(int id) async {
+    final uid = (await row(id)).uid;
+    return (await readTrackEditsByUids(db, [uid]))[uid] as UsableTrackEdit?;
+  }
+
+  AlbumKey keyOf(Track t) => AlbumKey(t.albumArtistKey!, t.albumTitleKey!);
+
+  /// Everything the row, its names and its details hold, but `updated_at`.
+  Future<Object> image(int id) async {
+    final s = await tagsOf(id);
+    return [
+      s.track.toJson()..remove('updatedAt'),
+      for (final t in TrackNameTable.values) s.namesOf(t).toString(),
+      s.details?.toJson(),
+    ].toString();
+  }
+
+  TrackEditOp op(int id, Map<F, String?> set, [Set<F> unlock = const {}]) =>
+      TrackEditOp(TrackId(id), set: set, unlock: unlock);
+
+  const full = TagFields(
+    title: 'Song',
+    artists: ['A feat. B'],
+    album: 'Disc',
+    albumArtists: ['Owner X', 'Owner Y'],
+    genres: ['Rock; Pop'],
+    composers: ['C & D'],
+    year: 2019,
+    releaseDate: '2019-05-01',
+    trackNo: 3,
+    trackTotal: 9,
+    discNo: 1,
+    discTotal: 2,
+    titleSort: 'Zong',
+    artistSort: 'Sorted A',
+    albumSort: 'Sorted Disc',
+    detectedLanguage: 'en',
+    comment: 'Hi',
+    description: 'Text',
+    durationMs: 200000,
+    bitrate: 320,
+    codec: 'FLAC',
+    releaseTypes: ['live'],
+    mbAlbumId: 'mb-1',
+    rgTrackGain: -3.5,
+    rgTrackPeak: 0.9,
+  );
+
+  test(
+    'an edit changes only its field; unlocking gives the row back',
+    () async {
+      final id = await add('x/a.flac', full);
+      await passes();
+      final before = await image(id);
+
+      final saved = await service().save([
+        op(id, {F.title: ' New ', F.trackNo: '3', F.comment: 'Hi'}),
+      ]);
+      expect(saved.saved, [TrackId(id)]);
+      var t = await row(id);
+      expect((t.title, t.titleSearch, t.titleSort), ('New', 'new', 'new'));
+      expect(
+        (t.artist, t.trackNo, t.durationMs, t.codec),
+        ('A feat. B', 3, 200000, 'FLAC'),
+      );
+      // Values equal to the current ones created no edit.
+      expect((await editOf(id))!.edits, TrackEdits({F.title: 'New'}));
+
+      // Every field at once, then all back.
+      await service().save([
+        op(id, {
+          for (final f in F.values)
+            f: switch (f) {
+              F.releaseDate => '2001-02-03',
+              F.trackNo || F.trackTotal || F.discNo || F.discTotal => '7',
+              F.language => 'vi',
+              _ => null,
+            },
+        }),
+      ]);
+      t = await row(id);
+      // A cleared title shows the file name.
+      expect(
+        (t.title, t.artist, t.album, t.albumTitleKey),
+        ('a', null, null, null),
+      );
+      expect((t.year, t.language, t.languageDetected), (2001, 'vie', 0));
+      final extra = decodeExtraTags((await tagsOf(id)).details!.extraTags);
+      expect(
+        (extra.releaseDate, extra.description, extra.rgTrackGain),
+        ('2001-02-03', null, -3.5),
+      );
+
+      await service().save([op(id, const {}, F.values.toSet())]);
+      expect(await image(id), before);
+      expect(await editOf(id), isNull);
+    },
+  );
+
+  test('retyping the original keeps an edited field locked', () async {
+    final id = await add('a.flac', full);
+    await service().save([
+      op(id, {F.title: 'Mine'}),
+    ]);
+    await service().save([
+      op(id, {F.title: 'Song'}),
+    ]);
+    expect((await editOf(id))!.edits[F.title], 'Song');
+    expect((await editOf(id))!.source!.title, 'Song');
+    // The same save twice is no change.
+    final again = await service().save([
+      op(id, {F.title: 'Song'}),
+    ]);
+    expect(again.saved, isEmpty);
+
+    // Typing the shown file name of a cleared title is an edit too.
+    await service().save([
+      op(id, {F.title: null}),
+    ]);
+    expect((await row(id)).title, 'a');
+    await service().save([
+      op(id, {F.title: 'a'}),
+    ]);
+    expect((await editOf(id))!.edits[F.title], 'a');
+  });
+
+  test(
+    'several artist names stay as stored when another field changes',
+    () async {
+      final id = await add(
+        'a.flac',
+        const TagFields(
+          title: 'T',
+          artists: ['Earth, Wind & Fire', 'X/Y'],
+          album: 'Al',
+        ),
+      );
+      final before = (await tagsOf(id)).namesOf(TrackNameTable.artists);
+      expect(before.map((n) => n.name), ['Earth, Wind & Fire', 'X/Y']);
+      await service().save([
+        op(id, {F.comment: 'c'}),
+      ]);
+      final after = await tagsOf(id);
+      expect(after.namesOf(TrackNameTable.artists), before);
+      expect(after.details!.comment, 'c');
+      expect(after.track.albumBaseArtistKey, 'earth, wind & fire');
+    },
+  );
+
+  test('a failure in the middle leaves every song unchanged', () async {
+    final a = await add('a.flac', full), b = await add('b.flac', full);
+    final before = [await image(a), await image(b)];
+    await expectLater(
+      service().save([
+        op(a, {F.title: 'New'}),
+        op(b, {F.description: 'x' * 5000}),
+      ]),
+      throwsA(
+        isA<TrackEditRefused>()
+            .having((e) => e.trackId, 'song', TrackId(b))
+            .having(
+              (e) => e.error,
+              'error',
+              TrackEditsEncodeError.descriptionTooLong,
+            ),
+      ),
+    );
+    expect([await image(a), await image(b)], before);
+    expect(await db.select(db.trackEdits).get(), isEmpty);
+
+    // A row that fails to write undoes the ones before it.
+    await db.customStatement(
+      'CREATE TRIGGER fail_b BEFORE UPDATE OF title ON tracks '
+      "WHEN NEW.id = $b BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    await expectLater(
+      service().save([
+        op(a, {F.title: 'New'}),
+        op(b, {F.title: 'New'}),
+      ]),
+      throwsA(anything),
+    );
+    expect([await image(a), await image(b)], before);
+    expect(await db.select(db.trackEdits).get(), isEmpty);
+  });
+
+  test('songs that cannot be edited are skipped with the reason', () async {
+    final ok = await add('ok.flac', full);
+    final missing = await add('gone.flac', full);
+    final excluded = await add('out.flac', full);
+    final damaged = await add('bad.flac', full);
+    await markTracksMissing(db, [missing], 5);
+    await db.customUpdate(
+      'UPDATE tracks SET excluded_at = 5 WHERE id = $excluded',
+      updates: {db.tracks},
+    );
+    await db.customInsert(
+      'INSERT INTO track_edits VALUES (?, ?, NULL, ?, 99, 1)',
+      variables: [
+        Variable.withString((await row(damaged)).uid),
+        Variable.withString('{"v":99}'),
+        Variable.withString('file'),
+      ],
+    );
+    final result = await service().save([
+      for (final id in [ok, missing, excluded, damaged, 999])
+        op(id, {F.title: 'New'}),
+    ]);
+    expect(result.saved, [TrackId(ok)]);
+    expect(result.skipped, {
+      TrackId(missing): TrackEditSkip.missing,
+      TrackId(excluded): TrackEditSkip.notInLibrary,
+      TrackId(damaged): TrackEditSkip.unreadableEdits,
+      const TrackId(999): TrackEditSkip.gone,
+    });
+    expect((await row(missing)).title, 'Song');
+
+    await db.customUpdate(
+      'UPDATE sources SET deleted_at = 5 WHERE id = ${folder.sourceId}',
+      updates: {db.sources},
+    );
+    final late = await service().save([
+      op(ok, {F.title: 'Later'}),
+    ]);
+    expect(late.skipped, {TrackId(ok): TrackEditSkip.gone});
+  });
+
+  test('bad values are refused before anything is read', () {
+    for (final (field, value) in [
+      (F.trackNo, 'abc'),
+      (F.trackNo, '0'),
+      (F.releaseDate, 'soon'),
+      (F.language, 'klingon'),
+    ]) {
+      expect(() => op(1, {field: value}), throwsArgumentError);
+    }
+    expect(() => op(1, {F.title: 'a'}, {F.title}), throwsArgumentError);
+    expect(op(1, {F.trackNo: ' '}).set, {F.trackNo: null});
+    expect(op(1, {F.language: 'en'}).set, {F.language: 'eng'});
+  });
+
+  group('rebuilding keeps the scan state', () {
+    test('an unread cloud song is still due for reading', () async {
+      final id = await add('dir/01 - tears.flac', null);
+      await service().save([
+        op(id, {F.artist: 'Mine'}),
+      ]);
+      var t = await row(id);
+      expect((t.title, t.artist, t.tagsVersion), ('01 - tears', 'Mine', 0));
+      // The file name is not an original tag.
+      expect((await editOf(id))!.source, isNull);
+
+      await add(
+        'dir/01 - tears.flac',
+        const TagFields(title: 'Tears', artists: ['Real'], album: 'Al'),
+      );
+      t = await row(id);
+      expect((t.title, t.artist, t.album), ('Tears', 'Mine', 'Al'));
+      await service().save([
+        op(id, const {}, {F.artist}),
+      ]);
+      expect((await row(id)).artist, 'Real');
+    });
+
+    test('unlocking before the first read empties the field', () async {
+      final id = await add('dir/a.flac', null);
+      final before = await image(id);
+      await service().save([
+        op(id, {F.artist: 'Mine', F.title: 'Typed'}),
+      ]);
+      await service().save([
+        op(id, const {}, {F.artist}),
+      ]);
+      final t = await row(id);
+      expect((t.title, t.artist), ('Typed', null));
+      await service().save([
+        op(id, const {}, {F.title}),
+      ]);
+      expect(await image(id), before);
+    });
+
+    test(
+      'an original too large to store is read from the file again',
+      () async {
+        final long = 'é' * 9000;
+        final id = await add('a.flac', TagFields(title: 'T', comment: long));
+        await service().save([
+          op(id, {F.comment: 'short', F.title: 'Mine'}),
+        ]);
+        expect((await editOf(id))!.source, isNull);
+        expect((await row(id)).tagsVersion, tagsPassVersion);
+        await service().save([
+          op(id, const {}, {F.comment}),
+        ]);
+        final s = await tagsOf(id);
+        expect(s.details!.comment, isNull);
+        expect((s.track.title, s.track.tagsVersion), ('Mine', 0));
+      },
+    );
+
+    test('errors, lyrics links, covers and audio stay', () async {
+      final id = await add('a.flac', full);
+      await db.customUpdate(
+        "UPDATE tracks SET scan_error = 'io', cover_key = 'k', "
+        'cover_scan_version = 4, keys_version = 1, tags_version = 2, '
+        'rating = 80 WHERE id = $id',
+        updates: {db.tracks},
+      );
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(id),
+          lrcLocator: const Value('a.lrc'),
+          lrcRevision: const Value('1:1'),
+        ),
+      );
+      final before = await row(id);
+      await service().save([
+        op(id, {F.title: 'New', F.comment: null}),
+      ]);
+      final s = await tagsOf(id);
+      final t = s.track;
+      expect(
+        (
+          t.scanError,
+          t.coverKey,
+          t.coverScanVersion,
+          t.keysVersion,
+          t.tagsVersion,
+          t.rating,
+          t.revision,
+          t.status,
+          t.addedAt,
+        ),
+        ('io', 'k', 4, 1, 2, 80, before.revision, before.status, 1000),
+      );
+      expect((s.details!.lrcLocator, s.details!.comment), ('a.lrc', null));
+    });
+  });
+
+  test('a Subsonic song goes back to the server values', () async {
+    final server = await db
+        .into(db.sources)
+        .insert(
+          SourcesCompanion.insert(
+            uid: 'src:sub/1',
+            kind: SourceKind.subsonic,
+            name: 'Server',
+            addedAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await db
+        .into(db.sourceMounts)
+        .insert(
+          SourceMountsCompanion.insert(
+            sourceId: Value(server),
+            root: const Value('https://server.example/'),
+            addedAt: 1,
+          ),
+        );
+    final id = await add('so-1', full, sourceId: server);
+    await passes();
+    final before = await image(id);
+    await service().save([
+      op(id, {F.title: 'Mine', F.artist: 'Z'}),
+    ]);
+    final uid = (await row(id)).uid;
+    final kind = await db
+        .customSelect(
+          'SELECT source_kind FROM track_edits WHERE track_uid = ?',
+          variables: [Variable.withString(uid)],
+        )
+        .getSingle();
+    expect(kind.read<String>('source_kind'), 'subsonic');
+
+    // No file name to show: clearing the title gives the server's back.
+    await service().save([
+      op(id, {F.title: null}),
+    ]);
+    expect((await row(id)).title, 'Song');
+    expect((await editOf(id))!.edits, TrackEdits({F.artist: 'Z'}));
+
+    await service().save([
+      op(id, const {}, {F.artist}),
+    ]);
+    expect(await image(id), before);
+    expect(await editOf(id), isNull);
+  });
+
+  group('albums', () {
+    TagFields song(
+      String title, {
+      String artist = 'A',
+      String album = 'Al',
+      int? year,
+      List<String> owners = const [],
+    }) => TagFields(
+      title: title,
+      artists: [artist],
+      album: album,
+      year: year,
+      albumArtists: owners,
+    );
+    Future<String> cover(AlbumKey k) async {
+      await setCustomCover(db, CustomCoverKinds.album, k.encode(), 'c-$k');
+      return 'c-$k';
+    }
+
+    Future<String?> coverOf(AlbumKey k) =>
+        customCoverKey(db, CustomCoverKinds.album, k.encode());
+
+    test('a folder album stays one album when one year changes', () async {
+      final a = await add('d/1.flac', song('1'));
+      final b = await add('d/2.flac', song('2', artist: 'B'));
+      await passes();
+      final key = keyOf(await row(a));
+      expect(key.isVa, isTrue);
+      await service().save([
+        op(a, {F.releaseDate: '1999'}),
+      ]);
+      expect([keyOf(await row(a)), keyOf(await row(b))], [key, key]);
+      expect((await tagsOf(a)).namesOf(TrackNameTable.albumArtists), isEmpty);
+      expect((await row(a)).year, 1999);
+    });
+
+    test('grouping by year and without album artists', () async {
+      final a = await add('d/1.flac', song('1', year: 2000));
+      final b = await add('e/2.flac', song('2', artist: 'B', year: 2000));
+      grouping = const AlbumGrouping(byAlbumArtist: false, byYear: true);
+      await passes();
+      expect(keyOf(await row(a)), keyOf(await row(b)));
+      await service().save([
+        op(a, {F.releaseDate: '1999'}),
+      ]);
+      expect((await row(a)).albumTitleKey, 'al\u001Fy1999');
+      expect((await row(b)).albumTitleKey, 'al\u001Fy2000');
+    });
+
+    test('a cover follows a renamed album, various artists included', () async {
+      final a = await add('d/1.flac', song('1'));
+      final b = await add('d/2.flac', song('2', artist: 'B'));
+      await passes();
+      final old = keyOf(await row(a));
+      final image = await cover(old);
+      final result = await service().save([
+        for (final id in [a, b]) op(id, {F.album: 'New'}),
+      ]);
+      final now = keyOf(await row(a));
+      expect(now.titleKey, 'new');
+      expect(result.albumCoversMoved, {old: now});
+      expect(result.albumCoversKept, isEmpty);
+      expect((await coverOf(old), await coverOf(now)), (null, image));
+    });
+
+    test('a cover follows songs the passes regrouped around an edit', () async {
+      final a = await add('d/1.flac', song('1'));
+      await add('d/2.flac', song('2', artist: 'B'));
+      await passes();
+      final old = keyOf(await row(a));
+      await cover(old);
+      final result = await service().save([
+        op(a, {F.artist: 'B'}),
+      ]);
+      expect(result.albumCoversMoved, {old: AlbumKey('b', 'al')});
+    });
+
+    test('a split album keeps its cover on the old name', () async {
+      final a = await add('d/1.flac', song('1'));
+      final b = await add('d/2.flac', song('2'));
+      await add('d/3.flac', song('3'));
+      await passes();
+      final old = keyOf(await row(a));
+      final image = await cover(old);
+      final part = await service().save([
+        op(a, {F.album: 'New'}),
+      ]);
+      expect(part.albumCoversKept, {old});
+      expect(part.albumCoversMoved, isEmpty);
+      expect(await coverOf(old), image);
+      final rest = await service().save([
+        op(b, {F.album: 'Other'}),
+      ]);
+      expect(rest.albumCoversKept, {old});
+      expect(await coverOf(old), image);
+    });
+
+    test(
+      'two albums into one keep both covers; the merge is counted',
+      () async {
+        final a = await add('d/1.flac', song('1', album: 'One'));
+        final b = await add('e/1.flac', song('1', album: 'Two'));
+        await add('f/1.flac', song('1', album: 'Three'));
+        await passes();
+        final one = keyOf(await row(a)), two = keyOf(await row(b));
+        await cover(one);
+        await cover(two);
+        final result = await service().save([
+          for (final id in [a, b]) op(id, {F.album: 'Three'}),
+        ]);
+        final three = keyOf(await row(a));
+        expect(result.mergedInto, {three: 2});
+        expect(result.albumCoversKept, {one, two});
+        expect(result.albumCoversMoved, isEmpty);
+        expect(await coverOf(three), isNull);
+      },
+    );
+
+    test('a target with its own cover keeps it', () async {
+      final a = await add('d/1.flac', song('1', album: 'One'));
+      final b = await add('e/1.flac', song('1', album: 'Two'));
+      await passes();
+      final one = keyOf(await row(a)), two = keyOf(await row(b));
+      await cover(one);
+      final image = await cover(two);
+      final result = await service().save([
+        op(a, {F.album: 'Two'}),
+      ]);
+      expect(result.albumCoversKept, {one});
+      expect(await coverOf(two), image);
+    });
+
+    test('an artist cover follows a rename of all its songs only', () async {
+      final a = await add('d/1.flac', song('1'));
+      final b = await add('d/2.flac', song('2'));
+      await passes();
+      final old = ArtistKey('a'), now = ArtistKey('z');
+      Future<String?> coverOfArtist(ArtistKey k) =>
+          customCoverKey(db, CustomCoverKinds.artist, k.encode());
+      await setCustomCover(db, CustomCoverKinds.artist, old.encode(), 'c');
+      final part = await service().save([
+        op(a, {F.artist: 'Z'}),
+      ]);
+      expect(part.artistCoversMoved, isEmpty);
+      expect(part.artistCoversKept, isEmpty);
+      expect(await coverOfArtist(old), 'c');
+      final rest = await service().save([
+        op(b, {F.artist: 'Z'}),
+      ]);
+      expect(rest.artistCoversMoved, {old: now});
+      expect((await coverOfArtist(old), await coverOfArtist(now)), (null, 'c'));
+
+      final split = await service().save([
+        op(a, {F.artist: 'P'}),
+        op(b, {F.artist: 'Q'}),
+      ]);
+      expect(split.artistCoversKept, {now});
+      expect(await coverOfArtist(now), 'c');
+    });
+
+    test('a failed regrouping still reports the saved songs', () async {
+      final a = await add('d/1.flac', song('1'));
+      final result = await service(run: (_) => throw StateError('no')).save([
+        op(a, {F.album: 'New'}),
+      ]);
+      expect(result.saved, [TrackId(a)]);
+      expect((await row(a)).album, 'New');
+    });
+  });
+
+  test('screens watching the tables see a save', () async {
+    final id = await add('a.flac', full);
+    final titles = <String>[];
+    final sub =
+        (db.select(db.tracks)..orderBy([(t) => OrderingTerm(expression: t.id)]))
+            .watch()
+            .listen((rows) => titles.add(rows.single.title));
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    await service().save([
+      op(id, {F.title: 'New'}),
+    ]);
+    await pumpEventQueue();
+    expect(titles.first, 'Song');
+    expect(titles.last, 'New');
+  });
+}
+
+LibraryReadRules _rules() => LibraryReadRules.defaults;

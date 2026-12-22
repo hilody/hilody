@@ -25,6 +25,26 @@ local files and missing M3U placeholders use the first derived UID free in
 both `tracks` and `track_edits`, adding salt as needed. Returning cloud
 identities recover their edits on the first write.
 
+### Saving edits
+
+`TrackEditsService.save` (`lib/src/library/data/edits/track_edits_service.dart`,
+`trackEditsServiceProvider`) is the only way to save. One transaction writes
+`track_edits` and rebuilds the rows through a `TrackRebuilder`; a refused
+description or a database error undoes every song. Missing, excluded and
+non-Library songs are skipped with a reason.
+
+- The first save has no `source` yet, so it records the row's own columns,
+  which hold no edits then. A row never read, or an original over 16 KiB,
+  records nothing: unlocking such a field empties it, and a file is read again
+  (`tags_version` 0).
+- A rebuild touches tag columns, name lists, comment and `extra_tags` only.
+  Scan versions and errors, status, membership, audio, covers and lyrics links
+  stay.
+- Afterwards `AlbumGroupingRunner` regroups the old and new base titles, then
+  `EditedCoverKeys` moves a custom album or artist cover only when all its
+  songs went to one new key that has no cover. Other covers stay and are
+  reported. History and saved queues keep the old keys.
+
 ## Pipeline overview and boundaries
 
 `runScanPass` (`lib/src/library/data/scan/scan_pipeline.dart`):

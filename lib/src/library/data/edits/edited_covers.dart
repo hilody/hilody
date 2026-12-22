@@ -1,0 +1,218 @@
+import 'package:collection/collection.dart';
+import 'package:drift/drift.dart' show Variable;
+
+import '../../../database/database.dart';
+import '../../../media/domain/library_keys.dart';
+import 'track_rebuilder.dart';
+
+/// The names of a song that open an artist page and so can carry a cover.
+const _artistTables = [
+  TrackNameTable.artists,
+  TrackNameTable.albumArtists,
+  TrackNameTable.composers,
+];
+
+Future<Map<int, AlbumKey>> _albumKeys(
+  AppDatabase db,
+  String column,
+  Iterable<Object> values,
+) async {
+  final out = <int, AlbumKey>{};
+  for (final part in values.slices(500)) {
+    final rows = await db
+        .customSelect(
+          'SELECT id, album_artist_key, album_title_key FROM tracks '
+          'WHERE +lib = 1 AND album_title_key IS NOT NULL '
+          'AND $column IN (${List.filled(part.length, '?').join(', ')})',
+          variables: [for (final v in part) Variable<Object>(v)],
+        )
+        .get();
+    for (final r in rows) {
+      out[r.read<int>('id')] = AlbumKey(
+        r.readNullable<String>('album_artist_key') ?? '',
+        r.read<String>('album_title_key'),
+      );
+    }
+  }
+  return out;
+}
+
+Future<Map<int, Set<String>>> _artistKeys(
+  AppDatabase db,
+  Iterable<int> ids,
+) async {
+  final out = {for (final id in ids) id: <String>{}};
+  for (final table in _artistTables) {
+    for (final part in ids.slices(500)) {
+      final names = await readTrackNames(db, table, part);
+      for (final e in names.entries) {
+        out[e.key]!.addAll([for (final n in e.value) n.key]);
+      }
+    }
+  }
+  return out;
+}
+
+/// The album and artist keys around a save, to tell afterwards which custom
+/// covers can follow their songs. The keys of other songs count as well: the
+/// library passes regroup a folder when one of its songs changes.
+class EditedCoverKeys {
+  EditedCoverKeys._(this._edited, this._albums, this._artists);
+
+  final Set<int> _edited;
+
+  /// Final album key per song that shares a base album title with the save.
+  final Map<int, AlbumKey> _albums;
+  final Map<int, Set<String>> _artists;
+
+  /// Call inside the save's transaction, after the rows were rebuilt.
+  /// [before] is what the edited rows held; [baseTitles] the base album titles
+  /// they had and now have.
+  static Future<EditedCoverKeys> read(
+    AppDatabase db,
+    List<StoredTags> before,
+    Set<String> baseTitles,
+  ) async {
+    final albums = await _albumKeys(db, 'album_base_title_key', baseTitles);
+    for (final s in before) {
+      final title = s.track.albumTitleKey;
+      if (title == null) {
+        albums.remove(s.track.id);
+      } else {
+        albums[s.track.id] = AlbumKey(s.track.albumArtistKey ?? '', title);
+      }
+    }
+    return EditedCoverKeys._(
+      {for (final s in before) s.track.id},
+      albums,
+      {
+        for (final s in before)
+          s.track.id: {
+            for (final t in _artistTables)
+              for (final n in s.namesOf(t)) n.key,
+          },
+      },
+    );
+  }
+
+  /// Moves each custom cover whose songs all went to one new key without a
+  /// cover of its own. Every other cover stays where it is. Runs in one
+  /// transaction, once the library passes settled the final keys.
+  Future<
+    ({
+      Map<AlbumKey, int> mergedInto,
+      Map<AlbumKey, AlbumKey> albumsMoved,
+      Set<AlbumKey> albumsKept,
+      Map<ArtistKey, ArtistKey> artistsMoved,
+      Set<ArtistKey> artistsKept,
+    })
+  >
+  settle(AppDatabase db) => db.transaction(() async {
+    final albumsNow = await _albumKeys(db, 'id', {..._albums.keys, ..._edited});
+    final others = {
+      for (final e in _albums.entries)
+        if (!_edited.contains(e.key)) e.value,
+    };
+    final merged = <AlbumKey, int>{};
+    for (final id in _edited) {
+      final now = albumsNow[id];
+      if (now != null && now != _albums[id] && others.contains(now)) {
+        merged[now] = (merged[now] ?? 0) + 1;
+      }
+    }
+
+    // Old key to the keys its songs went to; null = no album, or unclear.
+    final albumTargets = <AlbumKey, Set<AlbumKey?>>{};
+    for (final e in _albums.entries) {
+      (albumTargets[e.value] ??= {}).add(albumsNow[e.key]);
+    }
+    albumTargets.removeWhere((old, to) => to.length == 1 && to.single == old);
+    final albums = await _move(
+      db,
+      CustomCoverKinds.album,
+      albumTargets,
+      (k) => k.encode(),
+    );
+
+    final artistsNow = await _artistKeys(db, _edited);
+    final artistTargets = <ArtistKey, Set<ArtistKey?>>{};
+    for (final id in _edited) {
+      final before = _artists[id]!, now = artistsNow[id]!;
+      final added = now.difference(before);
+      for (final gone in before.difference(now)) {
+        (artistTargets[ArtistKey(gone)] ??= {}).add(
+          added.length == 1 ? ArtistKey(added.single) : null,
+        );
+      }
+    }
+    for (final old in artistTargets.keys.toList()) {
+      if (await _artistInUse(db, old.key)) artistTargets.remove(old);
+    }
+    final artists = await _move(
+      db,
+      CustomCoverKinds.artist,
+      artistTargets,
+      (k) => k.encode(),
+    );
+    return (
+      mergedInto: merged,
+      albumsMoved: albums.moved,
+      albumsKept: albums.kept,
+      artistsMoved: artists.moved,
+      artistsKept: artists.kept,
+    );
+  });
+}
+
+Future<bool> _artistInUse(AppDatabase db, String key) async {
+  final rows = await db
+      .customSelect(
+        '${[for (final t in _artistTables) 'SELECT 1 FROM ${t.table} n JOIN tracks t ON t.id = n.track_id '
+              'WHERE n.${t.keyColumn} = ?1 AND +t.lib = 1'].join(' UNION ALL ')} LIMIT 1',
+        variables: [Variable.withString(key)],
+      )
+      .get();
+  return rows.isNotEmpty;
+}
+
+Future<({Map<K, K> moved, Set<K> kept})> _move<K extends Object>(
+  AppDatabase db,
+  String kind,
+  Map<K, Set<K?>> targets,
+  String Function(K key) encode,
+) async {
+  final moved = <K, K>{};
+  final kept = <K>{};
+  if (targets.isEmpty) return (moved: moved, kept: kept);
+  final covers = {
+    for (final r
+        in await db
+            .customSelect(
+              'SELECT item_key, cover_key FROM custom_covers WHERE kind = ?',
+              variables: [Variable.withString(kind)],
+            )
+            .get())
+      r.read<String>('item_key'): r.read<String>('cover_key'),
+  };
+  final wanted = <K, K>{};
+  for (final e in targets.entries) {
+    if (!covers.containsKey(encode(e.key))) continue;
+    final to = e.value.length == 1 ? e.value.single : null;
+    if (to == null || covers.containsKey(encode(to))) {
+      kept.add(e.key);
+    } else {
+      wanted[e.key] = to;
+    }
+  }
+  for (final e in wanted.entries) {
+    if (wanted.values.where((to) => to == e.value).length > 1) {
+      kept.add(e.key);
+      continue;
+    }
+    final old = encode(e.key);
+    await setCustomCover(db, kind, encode(e.value), covers[old]!);
+    await clearCustomCover(db, kind, old);
+    moved[e.key] = e.value;
+  }
+  return (moved: moved, kept: kept);
+}
