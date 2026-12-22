@@ -38,6 +38,7 @@ class SongInfoView extends ConsumerWidget {
     super.key,
     required this.info,
     required this.onOpen,
+    this.onSaved,
     this.group,
   });
 
@@ -46,6 +47,9 @@ class SongInfoView extends ConsumerWidget {
   /// A link or "go to folder" was chosen: the opener closes the route and
   /// opens the page at this location.
   final SongInfoOpenCallback onOpen;
+
+  /// An edit opened from a pencil was saved.
+  final VoidCallback? onSaved;
 
   /// Id of the group the page stands at once the details are shown; null or
   /// unknown: the top.
@@ -79,6 +83,7 @@ class SongInfoView extends ConsumerWidget {
         details: async.value!,
         page: page,
         onOpen: onOpen,
+        onSaved: onSaved,
         group: group,
       );
     }
@@ -152,6 +157,7 @@ class _Loaded extends ConsumerStatefulWidget {
     required this.details,
     required this.page,
     required this.onOpen,
+    required this.onSaved,
     required this.group,
   });
 
@@ -159,6 +165,7 @@ class _Loaded extends ConsumerStatefulWidget {
   final SongDetails details;
   final bool page;
   final SongInfoOpenCallback onOpen;
+  final VoidCallback? onSaved;
   final String? group;
 
   @override
@@ -215,9 +222,14 @@ class _LoadedState extends ConsumerState<_Loaded> {
       },
       toggleFavorite: (on) =>
           runner.run(MenuAction.favorite([details.id], on: on)),
-      edit: (field) => unawaited(
-        openTagEditor(context, trackIds: [details.id], focus: field),
-      ),
+      edit: (field) async {
+        final saved = await openTagEditor(
+          context,
+          trackIds: [details.id],
+          focus: field,
+        );
+        if (saved) widget.onSaved?.call();
+      },
     );
     final side = page ? KSpace.x4 : KSpace.x6;
     // A full page runs under the system navigation bar (its frame leaves the

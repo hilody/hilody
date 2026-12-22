@@ -30,15 +30,15 @@ bool _loading = false;
 /// Opens the edit screen of [trackIds]: a full page on the mobile shell, a
 /// 760 dialog on desktop. [albumTitle] makes it the screen of that album;
 /// [focus] is the field to start in. Says in a snack bar why nothing opens,
-/// and afterwards what was saved.
-Future<void> openTagEditor(
+/// and afterwards what was saved. True when a save ran and was reported.
+Future<bool> openTagEditor(
   BuildContext context, {
   required List<TrackId> trackIds,
   String? albumTitle,
   TrackEditField? focus,
 }) async {
   // Only while loading: after that the screen itself blocks a second tap.
-  if (_loading) return;
+  if (_loading) return false;
   _loading = true;
   final TagEditorData data;
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -54,7 +54,7 @@ Future<void> openTagEditor(
   } on Object catch (e, st) {
     _log.warning('loading the edit screen failed', e, st);
     showAppSnackBarOn(messenger, l10n.tagEditLoadFailed);
-    return;
+    return false;
   } finally {
     _loading = false;
   }
@@ -66,18 +66,19 @@ Future<void> openTagEditor(
         ?tagSkippedLine(l10n, data.skipped.values),
       ].join(' '),
     );
-    return;
+    return false;
   }
   Widget view(BuildContext context) =>
       _TagEditor(data: data, albumTitle: albumTitle, focus: focus);
   final host = navigator.context;
-  if (!host.mounted) return;
+  if (!host.mounted) return false;
   final message = desktop
       ? await showKDialog<String>(host, maxWidth: 760, builder: view)
       : await navigator.push<String>(
           MaterialPageRoute(fullscreenDialog: true, builder: view),
         );
   if (message != null) showAppSnackBarOn(messenger, message);
+  return message != null;
 }
 
 class _TagEditor extends ConsumerStatefulWidget {

@@ -92,6 +92,16 @@ Future<void> showSongInfo(
     if (route != null && route.isActive) navigator.removeRoute(route);
   }
 
+  // The menu was built with the old values: a saved edit closes it, so the
+  // user does not come back to them.
+  var menuOpen = menuBelow;
+  void closeMenu() {
+    final route = infoRoute;
+    if (!menuOpen || route == null || !route.isActive) return;
+    menuOpen = false;
+    navigator.removeRouteBelow(route);
+  }
+
   // A link or "go to folder": the menu under the info (if any) goes first,
   // then the info closes with the location.
   void openLocation(String location, {String? extra}) {
@@ -99,7 +109,7 @@ Future<void> showSongInfo(
     // Not current: closing already, or covered, and the pop would take the
     // route on top instead.
     if (route == null || !route.isCurrent) return;
-    if (menuBelow) navigator.removeRouteBelow(route);
+    closeMenu();
     navigator.pop(SongInfoResult.open(location, extra: extra));
   }
 
@@ -109,8 +119,12 @@ Future<void> showSongInfo(
     viaKeyboard: viaKeyboard,
     closeTooltip: l10n.libraryInfoClose,
     onRoute: (route) => infoRoute = _openRoute = route,
-    builder: (_) =>
-        SongInfoView(info: info, onOpen: openLocation, group: group),
+    builder: (_) => SongInfoView(
+      info: info,
+      onOpen: openLocation,
+      onSaved: closeMenu,
+      group: group,
+    ),
     boxHeader: (_) => SongInfoBoxHeader(info: info),
     actions: [
       SongInfoEyeButton(id: info.id),

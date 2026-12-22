@@ -12,6 +12,7 @@ import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -182,6 +183,46 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'a save closes the menu under the info, which held the old name',
+    (tester) async {
+      final h = await pumpLibrary(tester, height: 2400);
+      final id = await _song(h);
+      await _edit(tester, h, id, {TrackEditField.title: 'Perfect Duet'});
+      final info = (await pumpFuture(
+        tester,
+        loadTrackInfos(h.db, [TrackId(id)]),
+      )).single;
+      unawaited(
+        openSongMenu(
+          h.router.routerDelegate.navigatorKey.currentContext!,
+          info,
+        ),
+      );
+      await _io(tester);
+      // The head of the menu opens the info over it.
+      await _press(tester, find.text('Perfect Duet').last);
+      await _press(tester, _pencilOf('Title'));
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey(TrackEditField.title)),
+          matching: find.byType(TextField),
+          matchRoot: true,
+        ),
+        'Renamed',
+      );
+      await tester.pump();
+      await _press(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(find.text('Advanced'), findsNothing);
+      expect(_pencilOf('Title'), findsOneWidget);
+      // Closing the info lands on the list: no menu with the old name.
+      h.router.routerDelegate.navigatorKey.currentState!.pop();
+      await _io(tester);
+      expect(find.text('Perfect Duet'), findsNothing);
+      expect(find.text('Advanced'), findsNothing);
+    },
+  );
 
   testWidgets('a field edited to empty stays behind the eye', (tester) async {
     final h = await pumpLibrary(tester, height: 2400);
