@@ -62,6 +62,7 @@ String readingStyleButtonName(AppLocalizations l, Enum style) =>
       JaReadingStyle.furiganaAndRomaji => l.lyricsTranslatePhoneticBothShort,
       JaReadingStyle.furiganaOnly => l.lyricsTranslatePhoneticFuriganaShort,
       JaReadingStyle.romajiOnly => l.lyricsTranslatePhoneticRomajiShort,
+      ZhReadingStyle.pinyinBoth => l.lyricsTranslatePhoneticPinyinBothShort,
       _ => readingStyleName(l, style),
     };
 

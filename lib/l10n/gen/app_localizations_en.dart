@@ -8643,6 +8643,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticRomajiShort => 'Romaji';
 
   @override
+  String get lyricsTranslatePhoneticPinyinBothShort => 'Above and below';
+
+  @override
   String get lyricsTranslatePhoneticOnDevice => 'On device';
 
   @override

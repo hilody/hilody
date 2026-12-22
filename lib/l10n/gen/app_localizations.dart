@@ -11507,6 +11507,12 @@ abstract class AppLocalizations {
   /// **'Romaji'**
   String get lyricsTranslatePhoneticRomajiShort;
 
+  /// No description provided for @lyricsTranslatePhoneticPinyinBothShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Above and below'**
+  String get lyricsTranslatePhoneticPinyinBothShort;
+
   /// No description provided for @lyricsTranslatePhoneticOnDevice.
   ///
   /// In en, this message translates to:

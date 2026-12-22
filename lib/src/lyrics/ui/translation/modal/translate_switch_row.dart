@@ -107,7 +107,9 @@ class TranslateSwitchRow extends StatelessWidget {
                       Flexible(
                         child: Text(
                           choice,
-                          maxLines: 1,
+                          // A long style name wraps before it is cut.
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
                           overflow: TextOverflow.ellipsis,
                           style: text?.copyWith(
                             color: enabled

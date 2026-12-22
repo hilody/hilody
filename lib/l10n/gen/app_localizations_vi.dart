@@ -7968,6 +7968,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticRomajiShort => 'Romaji';
 
   @override
+  String get lyricsTranslatePhoneticPinyinBothShort => 'Trên chữ và dưới lời';
+
+  @override
   String get lyricsTranslatePhoneticOnDevice => 'Trên máy';
 
   @override
