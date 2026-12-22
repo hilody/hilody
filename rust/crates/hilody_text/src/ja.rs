@@ -184,6 +184,8 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
     let mut cursor = 0;
     let mut offset = 0;
     let mut last = Pos::default();
+    // Latin letters and digits are never part of the Japanese word after them.
+    let mut after_latin = false;
     if let Some(engine) = engine {
         for mut token in engine.segment(Cow::Borrowed(line)).ok()? {
             // Preserve any gaps left by the segmenter.
@@ -192,6 +194,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                 words.push((gap, Cow::Borrowed(gap), false, false));
                 offset += utf16_len(gap);
                 last = Pos::default();
+                after_latin = false;
             }
             let surface = line.get(token.byte_start..token.byte_end)?;
             let pos = token.get_detail(0).unwrap_or_default().to_owned();
@@ -203,7 +206,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
             let kind = token.get_detail(4).unwrap_or_default().to_owned();
             let form = token.get_detail(5).unwrap_or_default().to_owned();
             let base = token.get_detail(6).unwrap_or_default();
-            let attach = teku || joins(&last, surface, &pos, &sub, &kind, base);
+            let attach = !after_latin && (teku || joins(&last, surface, &pos, &sub, &kind, base));
             let particle = pos == "助詞";
             let mut reading = Cow::Borrowed(surface);
             if surface.chars().any(japanese) {
@@ -235,6 +238,9 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                     reading = Cow::Owned(romaji_input);
                 }
             }
+            after_latin = reading.chars().next_back().is_some_and(|c| {
+                latin_letter(c) || c.is_ascii_digit() || ('０'..='９').contains(&c)
+            });
             last = Pos { pos, sub, form };
             let wa = particle && matches!(surface, "は" | "へ");
             words.push((surface, reading, wa, attach));
