@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../theme/hilody_theme.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../k_modal_title.dart';
 import '../k_row_edges.dart';
 import '../k_segmented.dart';
 import '../picker_frame.dart';
@@ -17,25 +18,7 @@ import 'k_switch_row.dart';
 import 'preview_card.dart';
 
 export 'k_color_source_labels.dart';
-
-/// Opens a [KColorSourcePicker] in the picker frame: a bottom sheet on the
-/// mobile shell, a panel under [anchor] on the desktop one (a centred dialog
-/// when the anchor is not laid out). Completes when it closes; every change is
-/// applied at once through the callbacks of the picker [builder] returns.
-Future<void> showKColorSourcePicker(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  GlobalKey? anchor,
-}) => showPickerFrame<void>(
-  context,
-  anchor: anchor,
-  insetRows: false,
-  panelConstraints: const BoxConstraints.tightFor(width: _panelWidth),
-  dialogMaxWidth: _panelWidth,
-  body: (context, {bool compact = false}) => builder(context),
-);
-
-const double _panelWidth = 400;
+export 'show_k_color_source_picker.dart';
 
 /// Picks where the app colour comes from: an image (cards for the cover and
 /// the system wallpaper) or custom colours (light and dark, linked unless
@@ -57,6 +40,7 @@ class KColorSourcePicker extends StatelessWidget {
     required this.onPickLight,
     required this.onPickDark,
     required this.onSeparateDark,
+    this.compact = false,
   });
 
   final KColorSourceLabels labels;
@@ -83,6 +67,9 @@ class KColorSourcePicker extends StatelessWidget {
   final VoidCallback onPickDark;
   final ValueChanged<bool> onSeparateDark;
 
+  /// In an anchored panel: the small title, without a close button.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -95,9 +82,13 @@ class KColorSourcePicker extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            labels.title,
-            style: pickerTitleStyle(theme.textTheme, compact: !sheet),
+          kModalTitleRow(
+            context,
+            Text(
+              labels.title,
+              style: pickerTitleStyle(theme.textTheme, compact: compact),
+            ),
+            compact: compact,
           ),
           const KGap(KSpace.x2),
           Text(labels.caption, style: pickerCaptionStyle(theme)),

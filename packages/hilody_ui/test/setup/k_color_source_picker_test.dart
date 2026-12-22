@@ -69,8 +69,9 @@ Future<_State> _open(
             onPressed: () => showKColorSourcePicker(
               context,
               anchor: anchored ? anchor : null,
-              builder: (_) => StatefulBuilder(
+              builder: (_, {required compact}) => StatefulBuilder(
                 builder: (_, setState) => KColorSourcePicker(
+                  compact: compact,
                   labels: _labels,
                   source: s.source,
                   onSource: (v) => setState(() {
@@ -267,6 +268,18 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(KColorSourcePicker), findsNothing);
+  });
+
+  testWidgets('a close button only in the desktop dialog', (tester) async {
+    for (final (size, anchored, buttons) in [
+      (_phone, true, 0),
+      (_desktop, true, 0),
+      (_desktop, false, 1),
+    ]) {
+      await _open(tester, size: size, anchored: anchored);
+      expect(find.byIcon(KIcons.close), findsNWidgets(buttons));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a settings row shows the swatch before its chevron', (

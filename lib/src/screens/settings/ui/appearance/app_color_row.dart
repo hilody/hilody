@@ -48,7 +48,7 @@ class _AppColorRowState extends ConsumerState<AppColorRow> {
       onTap: () => showKColorSourcePicker(
         context,
         anchor: _anchor,
-        builder: (_) => const _AppColorPicker(),
+        builder: (_, {required compact}) => _AppColorPicker(compact: compact),
       ),
     );
   }
@@ -70,7 +70,9 @@ Color _toned(Color color, Brightness brightness) =>
     hilodyColorScheme(color, brightness).primary;
 
 class _AppColorPicker extends ConsumerWidget {
-  const _AppColorPicker();
+  const _AppColorPicker({required this.compact});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,6 +89,7 @@ class _AppColorPicker extends ConsumerWidget {
       SystemAccentUnavailable() => null,
     };
     return KColorSourcePicker(
+      compact: compact,
       labels: appColourSourceLabels(l10n),
       source: switch (config.kind) {
         AppColorKind.cover => KColorSource.cover,
