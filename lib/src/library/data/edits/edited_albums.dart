@@ -124,14 +124,21 @@ Future<void> assignAlbumIds(
           );
     if (target == oldTargetOf(s.tags.track)) continue;
     changing.add(s.tags.track.id);
-    // Back on the original album: its own id again.
-    final original = switch (s.source) {
-      final source? =>
-        s.rebuilder.albumBaseKeys(s.tags, source) ==
-                (row.readNullable<String>('album_base_artist_key'), title) &&
-            (!grouping.byYear || source.year == row.readNullable<int>('year')),
-      null => false,
-    };
+    // Back on the original album: its own id again. An artist key the pass
+    // chose does not come from the song's tags; any other must be the original
+    // one, with an album artist tag only if the original had it.
+    var original = false;
+    if (s.source case final source?) {
+      final (baseArtist, baseTitle) = s.rebuilder.albumBaseKeys(s.tags, source);
+      final artist = row.readNullable<String>('album_base_artist_key');
+      original =
+          baseTitle == title &&
+          (!grouping.byYear || source.year == row.readNullable<int>('year')) &&
+          (row.read<String>('album_artist_key') != artist ||
+              baseArtist == artist &&
+                  source.albumArtists.isEmpty ==
+                      (row.readNullable<String>('album_artist') == null));
+    }
     if (target == null || !s.decidesAlbum || original) {
       await set(s, null);
     } else {

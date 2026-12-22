@@ -1278,6 +1278,42 @@ void main() {
       expect(await idOf(z), startsWith(appAlbumIdPrefix));
     });
 
+    for (final byAlbumArtist in [true, false]) {
+      test('unlocking the album after an artist edit goes back '
+          '(by album artist: $byAlbumArtist)', () async {
+        grouping = AlbumGrouping(byAlbumArtist: byAlbumArtist);
+        final ids = [
+          await add('d/1.flac', loose('B', 'm1')),
+          await add('d/2.flac', loose('C', 'm1')),
+          await add('d/3.flac', loose('A', 'm2')),
+        ];
+        await passes();
+        final split = await keys(ids);
+        await service().save([
+          op(ids[2], {F.artist: 'Z', F.album: 'Q'}),
+        ]);
+        await service().save([
+          op(ids[2], const {}, {F.album}),
+        ]);
+        expect(await idOf(ids[2]), 'm2');
+        expect(await keys(ids), split);
+      });
+    }
+
+    test('giving a folder album song an album artist moves it', () async {
+      final a = await add('d/1.flac', loose('A', 'm9'));
+      await add('d/2.flac', loose('B', 'm9'));
+      await add('a/1.flac', song('1', id: 'm1'));
+      await add('a/2.flac', song('2', id: 'm3'));
+      await passes();
+      final question = (await asked(
+        service().save([
+          op(a, {F.albumArtist: 'A'}),
+        ]),
+      )).questions.single;
+      expect(question.candidates.map((x) => x.albumId), ['m1', 'm3']);
+    });
+
     for (final ids in [
       [null],
       ['m5', 'm6'],
