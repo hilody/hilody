@@ -249,33 +249,39 @@ class KChip extends StatelessWidget {
 
   Widget _buildToken(BuildContext context, ColorScheme scheme) {
     final fg = scheme.onSurfaceVariant;
+    // The ink's box, not the rounded outline, is the tap area: the corners
+    // react too.
     final pill = Material(
       type: MaterialType.transparency,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(_tokenRadius),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: enabled ? onTap : null,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: _tokenHeight),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _tokenPadding),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: ExcludeSemantics(
-                excluding: semanticLabel != null,
-                child: DefaultTextStyle.merge(
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: fg,
-                    fontSize: 12,
-                    fontFamily: KFont.mono,
-                    fontFamilyFallback: KFont.monoFallback,
+        borderRadius: _tokenRadius,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: RoundedRectangleBorder(
+              borderRadius: _tokenRadius,
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _tokenHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _tokenPadding),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: ExcludeSemantics(
+                  excluding: semanticLabel != null,
+                  child: DefaultTextStyle.merge(
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: fg,
+                      fontSize: 12,
+                      fontFamily: KFont.mono,
+                      fontFamilyFallback: KFont.monoFallback,
+                    ),
+                    maxLines: 1,
+                    child: label,
                   ),
-                  maxLines: 1,
-                  child: label,
                 ),
               ),
             ),
@@ -287,20 +293,13 @@ class KChip extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: semanticLabel,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? onTap : null,
-          child: pill,
-        ),
-      ),
+      child: Opacity(opacity: enabled ? 1 : 0.5, child: pill),
     );
   }
 
   static const double _denseHeight = 28;
   static const double _tokenHeight = 28;
-  static const double _tokenRadius = 8;
+  static const BorderRadius _tokenRadius = KRadius.xs;
   static const double _tokenPadding = 10;
 
   Widget _buildTag(BuildContext context, ColorScheme scheme) {
