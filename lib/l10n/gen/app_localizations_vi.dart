@@ -8653,6 +8653,52 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingAgain => 'Phiên âm lại';
 
   @override
+  String get lyricsReadingChangePlugin => 'Đổi plugin';
+
+  @override
+  String lyricsReadingFailRest(String line) {
+    return '$line · lời dùng phiên âm trên máy';
+  }
+
+  @override
+  String lyricsReadingFailPartial(String line) {
+    return '$line · dòng còn lại dùng phiên âm trên máy';
+  }
+
+  @override
+  String lyricsReadingPausedLine(String time) {
+    return 'Máy chủ báo quá nhiều yêu cầu (429) · thử lại được sau $time';
+  }
+
+  @override
+  String get lyricsReadingQuotaLine =>
+      'Hết lượt gọi của API key này · đợi kỳ sau hoặc đổi plugin';
+
+  @override
+  String get lyricsReadingInvalidTitle => 'Phiên âm không dùng được';
+
+  @override
+  String lyricsReadingInvalidLine(String plugin) {
+    return '$plugin trả về phiên âm không khớp với lời';
+  }
+
+  @override
+  String get lyricsReadingTooLongTitle => 'Lời quá dài để phiên âm';
+
+  @override
+  String lyricsReadingTooLongLine(String plugin) {
+    return 'Lời bài vượt giới hạn một lần phiên âm của $plugin';
+  }
+
+  @override
+  String lyricsReadingUnsupportedTitle(String plugin, String language) {
+    return '$plugin không phiên âm $language';
+  }
+
+  @override
+  String get lyricsReadingUnsupportedLine => 'Đổi plugin để phiên âm tiếng này';
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override

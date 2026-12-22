@@ -4,11 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import 'translate_failure_labels.dart';
 
-String _label(AppLocalizations l10n, TranslateAction action) =>
+String _label(
+  AppLocalizations l10n,
+  TranslateAction action,
+  String? changeService,
+) =>
     switch (action) {
       TranslateAction.configure => l10n.lyricsTranslateConfigure,
       TranslateAction.retry => l10n.lyricsTranslateRetry,
-      TranslateAction.changeService => l10n.lyricsTranslateChangeService,
+      TranslateAction.changeService =>
+        changeService ?? l10n.lyricsTranslateChangeService,
       TranslateAction.choose => l10n.lyricsTranslateChoose,
       TranslateAction.cancel => l10n.lyricsTranslateCancel,
     };
@@ -64,8 +69,11 @@ class TranslateFailureStrip extends StatelessWidget {
     super.key,
     required this.text,
     required this.onAction,
+    this.changeServiceLabel,
   });
 
+  /// The words of [TranslateAction.changeService] when not the translation's.
+  final String? changeServiceLabel;
   final TranslateStatusText text;
   final void Function(TranslateAction action) onAction;
 
@@ -79,7 +87,7 @@ class TranslateFailureStrip extends StatelessWidget {
     final buttons = [
       for (var i = 0; i < text.actions.length; i++)
         KModalButton(
-          label: _label(l10n, text.actions[i]),
+          label: _label(l10n, text.actions[i], changeServiceLabel),
           // The first button is the main one, the others stay text.
           emphasis: i == 0 && text.actions[i] != TranslateAction.configure
               ? KModalEmphasis.tonal

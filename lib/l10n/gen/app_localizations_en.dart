@@ -9338,6 +9338,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsReadingAgain => 'Transliterate again';
 
   @override
+  String get lyricsReadingChangePlugin => 'Change plugin';
+
+  @override
+  String lyricsReadingFailRest(String line) {
+    return '$line · lyrics use on-device transliteration';
+  }
+
+  @override
+  String lyricsReadingFailPartial(String line) {
+    return '$line · other lines use on-device transliteration';
+  }
+
+  @override
+  String lyricsReadingPausedLine(String time) {
+    return 'The server reports too many requests (429) · you can try again after $time';
+  }
+
+  @override
+  String get lyricsReadingQuotaLine =>
+      'This API key has no requests left · wait for the next period or change plugin';
+
+  @override
+  String get lyricsReadingInvalidTitle => 'The transliteration cannot be used';
+
+  @override
+  String lyricsReadingInvalidLine(String plugin) {
+    return '$plugin returned a transliteration that does not match the lyrics';
+  }
+
+  @override
+  String get lyricsReadingTooLongTitle =>
+      'The lyrics are too long to transliterate';
+
+  @override
+  String lyricsReadingTooLongLine(String plugin) {
+    return 'The lyrics exceed what $plugin transliterates in one run';
+  }
+
+  @override
+  String lyricsReadingUnsupportedTitle(String plugin, String language) {
+    return '$plugin does not transliterate $language';
+  }
+
+  @override
+  String get lyricsReadingUnsupportedLine =>
+      'Change plugin to transliterate this language';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

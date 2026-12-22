@@ -12659,6 +12659,72 @@ abstract class AppLocalizations {
   /// **'Transliterate again'**
   String get lyricsReadingAgain;
 
+  /// No description provided for @lyricsReadingChangePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change plugin'**
+  String get lyricsReadingChangePlugin;
+
+  /// No description provided for @lyricsReadingFailRest.
+  ///
+  /// In en, this message translates to:
+  /// **'{line} · lyrics use on-device transliteration'**
+  String lyricsReadingFailRest(String line);
+
+  /// No description provided for @lyricsReadingFailPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'{line} · other lines use on-device transliteration'**
+  String lyricsReadingFailPartial(String line);
+
+  /// No description provided for @lyricsReadingPausedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reports too many requests (429) · you can try again after {time}'**
+  String lyricsReadingPausedLine(String time);
+
+  /// No description provided for @lyricsReadingQuotaLine.
+  ///
+  /// In en, this message translates to:
+  /// **'This API key has no requests left · wait for the next period or change plugin'**
+  String get lyricsReadingQuotaLine;
+
+  /// No description provided for @lyricsReadingInvalidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The transliteration cannot be used'**
+  String get lyricsReadingInvalidTitle;
+
+  /// No description provided for @lyricsReadingInvalidLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} returned a transliteration that does not match the lyrics'**
+  String lyricsReadingInvalidLine(String plugin);
+
+  /// No description provided for @lyricsReadingTooLongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics are too long to transliterate'**
+  String get lyricsReadingTooLongTitle;
+
+  /// No description provided for @lyricsReadingTooLongLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics exceed what {plugin} transliterates in one run'**
+  String lyricsReadingTooLongLine(String plugin);
+
+  /// No description provided for @lyricsReadingUnsupportedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} does not transliterate {language}'**
+  String lyricsReadingUnsupportedTitle(String plugin, String language);
+
+  /// No description provided for @lyricsReadingUnsupportedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Change plugin to transliterate this language'**
+  String get lyricsReadingUnsupportedLine;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:

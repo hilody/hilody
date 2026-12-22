@@ -1315,5 +1315,61 @@
   "lyricsReadingUnset": "No plugin chosen · using on-device transliteration",
   "lyricsReadingRunning": "Transliterating…",
   "lyricsReadingNoCantonese": "The AI plugin can't read Cantonese yet",
-  "lyricsReadingAgain": "Transliterate again"
+  "lyricsReadingAgain": "Transliterate again",
+  "lyricsReadingChangePlugin": "Change plugin",
+  "lyricsReadingFailRest": "{line} · lyrics use on-device transliteration",
+  "@lyricsReadingFailRest": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingFailPartial": "{line} · other lines use on-device transliteration",
+  "@lyricsReadingFailPartial": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingPausedLine": "The server reports too many requests (429) · you can try again after {time}",
+  "@lyricsReadingPausedLine": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingQuotaLine": "This API key has no requests left · wait for the next period or change plugin",
+  "lyricsReadingInvalidTitle": "The transliteration cannot be used",
+  "lyricsReadingInvalidLine": "{plugin} returned a transliteration that does not match the lyrics",
+  "@lyricsReadingInvalidLine": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingTooLongTitle": "The lyrics are too long to transliterate",
+  "lyricsReadingTooLongLine": "The lyrics exceed what {plugin} transliterates in one run",
+  "@lyricsReadingTooLongLine": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingUnsupportedTitle": "{plugin} does not transliterate {language}",
+  "@lyricsReadingUnsupportedTitle": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingUnsupportedLine": "Change plugin to transliterate this language"
 }

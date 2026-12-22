@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/format/time_of_day_text.dart';
 import '../../../domain/lyrics.dart';
 import '../../../domain/reading/reading_prefs.dart';
 import '../../../domain/translation/translation_failure.dart';
@@ -13,8 +14,12 @@ import '../../../state/reading/reading_script_provider.dart';
 import '../../../state/track_lyrics_providers.dart';
 import '../../lyrics_plain_rows.dart';
 import '../../lyrics_spinner.dart';
+import '../translation_language_name.dart';
+import 'translate_failure_labels.dart';
 import 'translate_frame.dart';
+import 'translate_links.dart';
 import 'translate_service_row.dart';
+import 'translate_status_parts.dart';
 
 /// The source row of "Phiên âm" while its source is the AI plugin: the plugin,
 /// what it is doing for this song and ↻.
@@ -47,9 +52,10 @@ class TranslateAiReadingRow extends ConsumerWidget {
     if (plugins == null) return _row(title: Text(l.lyricsReadingAi));
     final plugin = plugins.where((p) => p.choice == choice).firstOrNull;
     final id = control.trackId;
-    final status = plugin == null
+    final view = plugin == null
         ? null
-        : ref.watch(trackAiReadingProvider(id).select((v) => v.status));
+        : ref.watch(trackAiReadingProvider(id));
+    final status = view?.status;
     final failure = status is StatusFailed ? status.failure : null;
     if (plugin == null || failure is NoService || failure is PluginGone) {
       return _row(
@@ -68,7 +74,7 @@ class TranslateAiReadingRow extends ConsumerWidget {
     final cantonese = effectiveReadingTag(tag, lyrics) == 'yue';
     final running = !cantonese && status is StatusLoading;
     final again = !cantonese && !running && status is! StatusIdle;
-    return _row(
+    final row = _row(
       leading: TranslateServiceIcon(service: plugin),
       title: TranslateServiceName(plugin),
       subtitle: Text(
@@ -99,6 +105,48 @@ class TranslateAiReadingRow extends ConsumerWidget {
             )
           : null,
       onTap: onTap,
+    );
+    final text = failure == null || cantonese
+        ? null
+        : readingFailureText(
+            l,
+            failure,
+            plugin: plugin.name,
+            language: (code) => translationLanguageName(l, code),
+            clock: (time) => timeOfDayText(time),
+          );
+    if (text == null) return row;
+    // What the lyrics show meanwhile; a failed re-run keeps the old reading.
+    final line = text.line ?? '';
+    final shown = view!.map.isEmpty
+        ? l.lyricsReadingFailRest(line)
+        : view.linesTotal > 0
+        ? l.lyricsReadingFailPartial(line)
+        : line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        TranslateFailureStrip(
+          text: TranslateStatusText(
+            title: text.title,
+            icon: text.icon,
+            line: shown,
+            actions: text.actions,
+          ),
+          changeServiceLabel: l.lyricsReadingChangePlugin,
+          onAction: (action) => switch (action) {
+            TranslateAction.configure => openTranslatePlugin(
+              context,
+              ref,
+              control,
+              plugin.installId,
+            ),
+            TranslateAction.retry => ref.read(readingCommandsProvider).retry(id),
+            _ => onTap(),
+          },
+        ),
+      ],
     );
   }
 
