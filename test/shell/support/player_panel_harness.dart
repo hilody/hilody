@@ -133,11 +133,11 @@ Future<void> settlePanel(WidgetTester tester, {int maxFrames = 60}) async {
   await tester.pump(const Duration(milliseconds: 1));
 }
 
-/// Taps the mini player card and settles the panel to Now Playing (stage 1).
 /// Collapses the page as its screen reader button does.
 void collapsePlayer(WidgetTester tester) =>
     tester.widget<MobileNowPlaying>(find.byType(MobileNowPlaying)).onClose();
 
+/// Taps the mini player card and settles the panel to Now Playing (stage 1).
 Future<void> openNowPlaying(WidgetTester tester) async {
   expect(find.byType(MiniPlayer), findsOneWidget);
   await tester.tap(find.byType(MiniPlayer));

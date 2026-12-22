@@ -234,7 +234,7 @@ void main() {
           ('title', find.byType(KMarqueeText).first),
           ('seek', find.byType(NowPlayingSeekSlot)),
           ('controls', find.byType(PlayPauseButton)),
-          ('tiles', find.byType(NowPlayingDeck)),
+          ('deck', find.byType(NowPlayingDeck)),
         ])
           name: tester.getRect(finder),
         'lyrics': mode == 'line'

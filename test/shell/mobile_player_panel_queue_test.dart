@@ -66,7 +66,7 @@ void main() {
     await settlePanel(tester);
   });
 
-  Future<void> tapTile(WidgetTester tester) async {
+  Future<void> tapQueueCard(WidgetTester tester) async {
     await pumpPlayerPanel(tester);
     await openNowPlaying(tester);
     await tester.ensureVisible(byQueueCard());
@@ -74,10 +74,10 @@ void main() {
     await tester.tap(byQueueCard());
   }
 
-  testWidgets('the tile starts the queue spring after the mount frame', (
+  testWidgets('the queue card starts the queue spring after the mount frame', (
     tester,
   ) async {
-    await tapTile(tester);
+    await tapQueueCard(tester);
     final panel = panelState(tester);
     await tester.pump();
     expect(find.byType(QueueStage), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     testWidgets(
       '${back ? "Back" : "A drag"} cancels the pending queue spring',
       (tester) async {
-        await tapTile(tester);
+        await tapQueueCard(tester);
         final panel = panelState(tester);
         expect(panel.stage, 2);
         if (back) {
@@ -181,7 +181,7 @@ void main() {
     });
   }
 
-  for (final entry in ['rest', 'hold', 'tile', 'swipe']) {
+  for (final entry in ['rest', 'hold', 'card', 'swipe']) {
     testWidgets(
       'hard header fling and recatch stop at Now Playing from $entry',
       (tester) async {
@@ -194,7 +194,7 @@ void main() {
           await openNowPlaying(tester);
           if (entry == 'rest') {
             await openQueue(tester);
-          } else if (entry == 'tile') {
+          } else if (entry == 'card') {
             await tester.ensureVisible(byQueueCard());
             await tester.pump();
             await tester.tap(byQueueCard());
@@ -203,7 +203,7 @@ void main() {
           }
         }
         await tester.pump();
-        if (entry == 'tile' || entry == 'swipe') {
+        if (entry == 'card' || entry == 'swipe') {
           for (var i = 0; i < 25 && panel.value < 1.94; i++) {
             await tester.pump(const Duration(milliseconds: 8));
           }
@@ -504,19 +504,18 @@ void main() {
     });
   }
 
-  testWidgets(
-    'Queue tile opens the list and Back descends one step at a time',
-    (tester) async {
-      await pumpPlayerPanel(tester);
-      await openNowPlaying(tester);
-      await openQueue(tester);
-      for (final target in [1, 0]) {
-        await tester.binding.handlePopRoute();
-        await settlePanel(tester);
-        expect(panelState(tester).value, target);
-      }
-    },
-  );
+  testWidgets('The queue opens its list and Back descends one step at a time', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    await openQueue(tester);
+    for (final target in [1, 0]) {
+      await tester.binding.handlePopRoute();
+      await settlePanel(tester);
+      expect(panelState(tester).value, target);
+    }
+  });
   testWidgets('pulling the first row down returns to Now Playing', (
     tester,
   ) async {

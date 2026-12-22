@@ -79,7 +79,9 @@ void main() {
     await settlePanel(tester);
   });
 
-  testWidgets('tap opens to 1 and chevron closes to 0', (tester) async {
+  testWidgets('tap opens to 1 and the collapse action closes to 0', (
+    tester,
+  ) async {
     await pumpPlayerPanel(tester);
     expect(panelState(tester).stage, 0);
     expect(find.byType(MobileNowPlaying), findsNothing);
@@ -162,7 +164,7 @@ void main() {
       await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
 
-      // Tap chevron to close and sample card vertical offset per frame.
+      // Collapse by the action and sample card vertical offset per frame.
       collapsePlayer(tester);
       var maxDipTap = 0.0;
       for (var i = 0; i < 80; i++) {

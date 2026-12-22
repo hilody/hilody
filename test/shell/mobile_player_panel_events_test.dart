@@ -180,7 +180,7 @@ void main() {
       await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
 
-      // First finger pulls down from header.
+      // First finger pulls down from the cover.
       final first = await tester.startGesture(
         tester.getCenter(find.byType(NowPlayingCover)),
       );
@@ -228,7 +228,7 @@ void main() {
   );
 
   testWidgets(
-    'pointer cancelled after a fast 150 dp move returns to stage before (card, header, body, scrolled body)',
+    'pointer cancelled after a fast 150 dp move returns to stage before (card, cover, swiper, scrolled body)',
     (tester) async {
       await pumpPlayerPanel(tester, size: const Size(390, 844));
 
@@ -251,22 +251,22 @@ void main() {
       // Open to stage 1.
       await openNowPlaying(tester);
 
-      // 2. Header drag down cancelled after fast 150 dp move -> returns to 1.
-      final headerDrag = await tester.startGesture(
+      // 2. Cover drag down cancelled after fast 150 dp move -> returns to 1.
+      final topDrag = await tester.startGesture(
         tester.getCenter(find.byType(NowPlayingCover)),
       );
       for (var i = 1; i <= 5; i++) {
-        await headerDrag.moveBy(
+        await topDrag.moveBy(
           const Offset(0, 30),
           timeStamp: Duration(milliseconds: i * 10),
         );
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await headerDrag.cancel();
+      await topDrag.cancel();
       await settlePanel(tester);
       expect(panelState(tester).stage, 1);
 
-      // 3. Body (cover) drag down cancelled -> returns to 1.
+      // 3. Swiper drag down cancelled -> returns to 1.
       final bodyDrag = await tester.startGesture(
         tester.getCenter(find.byType(CoverSwiper)),
       );
@@ -486,7 +486,7 @@ void main() {
       final seekCenter = tester.getCenter(find.byType(NowPlayingSeekSlot));
       final coverCenter = tester.getCenter(find.byType(CoverSwiper));
 
-      // Start closing via chevron, wait until halfway down, then catch on the
+      // Start closing by the collapse action, wait until halfway down, then catch on the
       // cover and drag up past commitDistance.
       collapsePlayer(tester);
       for (var i = 0; i < 8; i++) {

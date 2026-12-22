@@ -56,10 +56,9 @@ final pluginLogReaderProvider = Provider<PluginLogReader>(
   (ref) => ref.watch(pluginActionsProvider).logReader,
 );
 
-/// The startup restore: nothing reads it yet. The shell (phase 9 / app root)
-/// must read it once at startup (it reinstalls plugins whose folder is
-/// missing, in the background) and call `restorer.restoreMissing()` whenever
-/// the store opens, to retry what was offline.
+/// The startup restore: read once at startup (`restore_trigger.dart`), it
+/// reinstalls plugins whose folder is missing, in the background. Opening the
+/// store retries what was offline with `restorer.restoreMissing()`.
 final pluginRestoreProvider = FutureProvider<List<RestoreOutcome>>(
   (ref) => ref.watch(pluginActionsProvider).restorer.restoreAtStartup(),
 );

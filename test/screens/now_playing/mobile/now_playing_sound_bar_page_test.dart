@@ -75,7 +75,7 @@ void main() {
     ('card', const Size(360, 640)),
   ]) {
     group('with the $mode', () {
-      testWidgets('the bar stands between the controls and the tiles, 12 '
+      testWidgets('the bar stands between the controls and the deck, 12 '
           'outside their column', (tester) async {
         await _open(tester, size: size);
         expect(

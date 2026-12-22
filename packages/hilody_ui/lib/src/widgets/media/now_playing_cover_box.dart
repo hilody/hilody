@@ -40,8 +40,9 @@ class NowPlayingCoverBox extends StatelessWidget {
       sideFor(MediaQuery.sizeOf(context).width);
 
   /// Side of the cover in a column [width] wide when at most [heightBudget]
-  /// dp of height are left for it: between [minSide] and [sideFor], following the budget, down to a whole dp, so a page that just
-  /// fits has no hair to scroll. A null budget gives [sideFor].
+  /// dp of height are left for it: between [minSide] and [sideFor], following
+  /// the budget, down to a whole dp, so a page that just fits has no hair to
+  /// scroll. A null budget gives [sideFor].
   static double sideWithin(double width, double? heightBudget) {
     final cap = sideFor(width);
     if (heightBudget == null) return cap;

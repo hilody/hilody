@@ -99,8 +99,7 @@ Future<UiHost> _open(
 Finder _labelOf(String text) =>
     find.byWidgetPredicate((w) => w is KMarqueeText && w.text == text);
 
-/// The smallest cover with the sound bar: the old minimum less the 44 the bar
-/// and its gaps take beyond the old gap of 20.
+/// The smallest side the cover takes; under it the page scrolls.
 const double _smallestCover = NowPlayingCoverBox.minSide;
 
 Finder _loopOf(String text) =>

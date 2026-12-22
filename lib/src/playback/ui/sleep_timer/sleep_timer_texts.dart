@@ -121,7 +121,7 @@ class SleepTimerTexts {
   /// "Cuối hàng".
   String get queueEndFallback => l10n.sleepTimerTileQueue;
 
-  /// What the pill, tile or chip shows: "23:41", "3 bài", "Bài" / "Album", and
+  /// What the pill or chip shows: "23:41", "3 bài", "Bài" / "Album", and
   /// for the end of the queue the songs left ("7 bài", the "after N songs"
   /// text) or [queueEndFallback]. [queue] is [queueEndShortProvider].
   String pillLabel(SleepTimerState s, {QueueEndShort? queue}) =>
