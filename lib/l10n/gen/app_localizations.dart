@@ -20824,18 +20824,6 @@ abstract class AppLocalizations {
   /// **'Preview'**
   String get skinsPreviewTitle;
 
-  /// Loading caption in Preview while downloading an uninstalled catalog skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading skin · {size}'**
-  String skinsPreviewLoading(String size);
-
-  /// Loading caption in Preview while reading a picked .zip skin file.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading skin file…'**
-  String get skinsPreviewLoadingFile;
-
   /// Error caption in Preview when an uninstalled skin fails to download.
   ///
   /// In en, this message translates to:

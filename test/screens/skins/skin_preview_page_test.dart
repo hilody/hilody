@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
@@ -61,6 +62,59 @@ SkinWarnings _manyWarnings(int count) {
     );
   }
   return collector.build();
+}
+
+typedef _Prepared = Result<HeldSkinPackage, PrepareFailure>;
+
+HeldSkinPackage _broken() => sampleHeldSkin(
+  token: 'held-broken',
+  problems: const [
+    SkinDecodeFailed(
+      SkinDecodeProblem(asset: 'assets/t.png', reason: 'decode'),
+    ),
+  ],
+);
+
+/// Preview of a catalog skin whose download the test drives.
+Future<
+  ({
+    FakeSkinOps ops,
+    GoRouter router,
+    StreamController<PrepareProgress> events,
+    Completer<_Prepared> gate,
+  })
+>
+_pumpLoading(
+  WidgetTester tester, {
+  double textScale = 1,
+  Size size = const Size(412, 915),
+}) async {
+  final aurora = skinStoreItemOf(
+    3,
+    id: 'aurora',
+    name: 'Aurora',
+    state: SkinStoreItemState.notInstalled,
+  );
+  final events = StreamController<PrepareProgress>.broadcast();
+  addTearDown(events.close);
+  final gate = Completer<_Prepared>();
+  final fixture = SkinStoreFixture(repos: const [_hilodyRepo], items: [aurora]);
+  fixture.skinOps
+    ..progress = events.stream
+    ..onPrepareRepo = (_, _) => gate.future;
+  final harness = await pumpSkinPreview(
+    tester,
+    fixture,
+    target: CatalogSkinPreviewTarget(aurora),
+    textScale: textScale,
+    size: size,
+  );
+  return (
+    ops: fixture.skinOps,
+    router: harness.router,
+    events: events,
+    gate: gate,
+  );
 }
 
 void main() {
@@ -626,6 +680,111 @@ void main() {
         },
       );
     }
+  });
+
+  group('loading a skin', () {
+    const download = PrepareProgress(
+      PrepareStage.downloading,
+      done: 24 * 1024,
+      total: 38 * 1024,
+    );
+
+    testWidgets('shows the per cent and the size', (tester) async {
+      final run = await _pumpLoading(tester);
+      expect(find.text('Waiting…'), findsOneWidget);
+      run.events.add(download);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Downloading 63 %'), findsOneWidget);
+      expect(find.text('24 / 38 KB'), findsOneWidget);
+    });
+
+    testWidgets('Cancel leaves the page and cancels the download', (
+      tester,
+    ) async {
+      final run = await _pumpLoading(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pump();
+      expect(run.ops.cancels.single.isCancelled, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(SkinPreviewPage), findsNothing);
+    });
+
+    for (final (name, leave) in [
+      (
+        'Cancel',
+        (WidgetTester t) => t.tap(find.widgetWithText(TextButton, 'Cancel')),
+      ),
+      ('Back', (WidgetTester t) => t.tap(byIconButton('Back'))),
+      ('the system back', (WidgetTester t) => t.binding.handlePopRoute()),
+    ]) {
+      testWidgets('after $name a bad package opens no dialog and is dropped', (
+        tester,
+      ) async {
+        final run = await _pumpLoading(tester);
+        await leave(tester);
+        await tester.pump();
+        // The page is still on screen: the close animation has not ended.
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+        run.gate.complete(Ok(_broken()));
+        await tester.pumpAndSettle();
+        expect(find.text("Can't install skin"), findsNothing);
+        expect(run.ops.discardedTokens, ['held-broken']);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('leaving while the problem dialog is open drops the package', (
+      tester,
+    ) async {
+      final run = await _pumpLoading(tester);
+      run.gate.complete(Ok(_broken()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text("Can't install skin"), findsOneWidget);
+      run.router.go(SkinPaths.store);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SkinPreviewPage), findsNothing);
+      if (find.text("Can't install skin").evaluate().isNotEmpty) {
+        await tester.tap(find.widgetWithText(FilledButton, 'Close'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(run.ops.discardedTokens, contains('held-broken'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a retry starts from Waiting, without the old per cent', (
+      tester,
+    ) async {
+      final run = await _pumpLoading(tester);
+      run.events.add(download);
+      await tester.pump();
+      run.ops.onPrepareRepo = (_, _) => Completer<_Prepared>().future;
+      run.gate.complete(
+        const Err(DownloadFailed(FetchFailure(FetchFailureKind.network))),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+      await tester.pump();
+      expect(find.text('Waiting…'), findsOneWidget);
+      expect(find.textContaining('63 %'), findsNothing);
+    });
+
+    testWidgets('200 % text does not overflow', (tester) async {
+      final run = await _pumpLoading(
+        tester,
+        textScale: 2,
+        size: const Size(320, 640),
+      );
+      run.events.add(download);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Downloading 63 %'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('error dialogs', () {

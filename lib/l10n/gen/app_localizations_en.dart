@@ -15110,14 +15110,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsPreviewTitle => 'Preview';
 
   @override
-  String skinsPreviewLoading(String size) {
-    return 'Loading skin · $size';
-  }
-
-  @override
-  String get skinsPreviewLoadingFile => 'Reading skin file…';
-
-  @override
   String get skinsPreviewLoadFailed => 'Couldn\'t load the skin to preview.';
 
   @override

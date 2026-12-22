@@ -253,6 +253,17 @@ SkinStoreItem skinStoreItemOf(
 
 class FakeSkinOps implements SkinOps {
   int opens = 0;
+
+  /// Set to drive the progress of the next prepare calls and to see whether
+  /// they were cancelled.
+  Stream<PrepareProgress> progress = const Stream.empty();
+  final cancels = <CancelToken>[];
+
+  CancelToken _token() {
+    cancels.add(CancelToken());
+    return cancels.last;
+  }
+
   final preparedRepos = <(int repoId, String skinId)>[];
   final preparedFiles = <PickedDocument>[];
   final preparedAfterRefresh = <HeldSkinPackage>[];
@@ -292,7 +303,7 @@ class FakeSkinOps implements SkinOps {
     final future = onPrepareRepo != null
         ? onPrepareRepo!(repoId, skinId)
         : Future.value(Ok<HeldSkinPackage, PrepareFailure>(sampleHeldSkin()));
-    return SkinPrepareOperation(CancelToken(), const Stream.empty(), future);
+    return SkinPrepareOperation(_token(), progress, future);
   }
 
   @override
@@ -305,7 +316,7 @@ class FakeSkinOps implements SkinOps {
               sampleHeldSkin(source: FileSkinSource(doc.name)),
             ),
           );
-    return SkinPrepareOperation(CancelToken(), const Stream.empty(), future);
+    return SkinPrepareOperation(_token(), progress, future);
   }
 
   @override
@@ -314,7 +325,7 @@ class FakeSkinOps implements SkinOps {
     final future = onPrepareAfterRefresh != null
         ? onPrepareAfterRefresh!(held)
         : Future.value(Ok<HeldSkinPackage, PrepareFailure>(sampleHeldSkin()));
-    return SkinPrepareOperation(CancelToken(), const Stream.empty(), future);
+    return SkinPrepareOperation(_token(), progress, future);
   }
 
   @override

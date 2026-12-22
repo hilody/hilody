@@ -11434,19 +11434,6 @@
   "@skinsPreviewTitle": {
     "description": "Page title of the skin preview screen."
   },
-  "skinsPreviewLoading": "Loading skin · {size}",
-  "@skinsPreviewLoading": {
-    "description": "Loading caption in Preview while downloading an uninstalled catalog skin.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "skinsPreviewLoadingFile": "Reading skin file…",
-  "@skinsPreviewLoadingFile": {
-    "description": "Loading caption in Preview while reading a picked .zip skin file."
-  },
   "skinsPreviewLoadFailed": "Couldn't load the skin to preview.",
   "@skinsPreviewLoadFailed": {
     "description": "Error caption in Preview when an uninstalled skin fails to download."

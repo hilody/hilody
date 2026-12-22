@@ -14037,14 +14037,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsPreviewTitle => 'Xem thử';
 
   @override
-  String skinsPreviewLoading(String size) {
-    return 'Đang tải skin · $size';
-  }
-
-  @override
-  String get skinsPreviewLoadingFile => 'Đang đọc tệp skin…';
-
-  @override
   String get skinsPreviewLoadFailed => 'Không tải được skin để xem thử.';
 
   @override
