@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/ui/info/song_info_formats.dart';
+import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../../../text/domain/dict_status.dart';
 import '../../../../text/domain/romanizer.dart';
 import '../../../../text/state/text_providers.dart';
@@ -52,13 +53,10 @@ class _DictionaryRow extends ConsumerWidget {
           ),
         japanese ? l.lyricsReadingDictKana : l.lyricsReadingDictChinese,
       ].join(' · '),
-      DictDownloading(:final progress) =>
-        progress == null || !progress.isFinite
-            ? l.lyricsReadingDictBusy
-            : '${l.lyricsReadingDictBusy} ${l.settingsPercent((100 * progress).round())}',
+      DictDownloading(:final progress) => readingDictBusyLabel(l, progress),
       DictDownloaded(:final sizeBytes) =>
         '${l.lyricsReadingDictReady} · ${formatBytes(sizeBytes, l.localeName)}',
-      DictError() => l.lyricsReadingDictError,
+      DictError(:final kind) => readingDictErrorLabel(l, kind),
     };
     final ready = status is DictDownloaded;
     final title = japanese ? l.lyricsReadingDictJa : l.lyricsReadingDictZh;

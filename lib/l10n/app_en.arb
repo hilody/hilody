@@ -6175,6 +6175,7 @@
   "lyricsReadingDictBusy": "Downloading…",
   "lyricsReadingDictReady": "Downloaded",
   "lyricsReadingDictError": "Dictionary unavailable. Try downloading again.",
+  "lyricsReadingDictNetworkError": "Download failed. Check your network and try again.",
   "lyricsReadingClear": "Clear saved transliterations",
   "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
   "lyricsReadingClearTitle": "Clear transliterations?",

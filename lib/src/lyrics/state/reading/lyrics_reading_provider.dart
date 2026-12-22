@@ -170,8 +170,18 @@ final lyricsDictPromptProvider = Provider.autoDispose
       };
       if (dismissed) return null;
 
-      final status = ref.watch(dictStatusProvider(lang)).asData?.value;
-      if (status is! DictNotDownloaded) return null;
+      // The reminder stays through a download and comes back after a failed
+      // one. A dictionary that does not load is repaired in Settings.
+      final wanted = ref.watch(
+        dictStatusProvider(lang).select(
+          (s) => switch (s.asData?.value) {
+            DictNotDownloaded() || DictDownloading() => true,
+            DictError(:final kind) => kind != DictErrorKind.loadFailed,
+            _ => false,
+          },
+        ),
+      );
+      if (!wanted) return null;
 
       final rawAsync = ref.watch(
         _rawLyricsReadingProvider((words: jsonEncode(uniqueLines), tag: tag)),

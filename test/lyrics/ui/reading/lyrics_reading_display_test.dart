@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -72,6 +74,39 @@ class _RecordingDictCatalog implements DictCatalog {
 
   @override
   Future<void> remove(ReadingLang lang) async {}
+}
+
+/// A catalog whose Japanese state a test drives; a download ends when the test
+/// says so.
+class _LiveCatalog extends _RecordingDictCatalog {
+  final _changes = StreamController<DictStatus>.broadcast();
+  DictStatus now = const DictNotDownloaded();
+  Completer<void> done = Completer<void>();
+
+  @override
+  DictStatus statusOf(ReadingLang lang) => now;
+
+  @override
+  Stream<DictStatus> watch(ReadingLang lang) => Stream.multi((out) {
+    out.add(now);
+    final sub = _changes.stream.listen(out.add);
+    out.onCancel = sub.cancel;
+  });
+
+  void set(DictStatus status) => _changes.add(now = status);
+
+  @override
+  Future<void> download(ReadingLang lang) {
+    downloaded.add(lang);
+    set(const DictDownloading());
+    done = Completer<void>();
+    return done.future;
+  }
+
+  void end(DictStatus status) {
+    set(status);
+    done.complete();
+  }
 }
 
 const _jaLine1 = '夜空に光る星';
@@ -411,6 +446,89 @@ void main() {
         );
       },
     );
+
+    Future<_LiveCatalog> pumpPrompt(WidgetTester tester) async {
+      final catalog = _LiveCatalog();
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(_jaSynced()),
+        line: 0,
+        extra: [
+          dictionariesPublishedProvider.overrideWithValue(true),
+          dictCatalogProvider.overrideWithValue(catalog),
+          romanizerProvider.overrideWithValue(const _MapRomanizer({})),
+        ],
+      );
+      await host.pump(
+        tester,
+        const LyricsBody(surface: KLyricsSurface.screen),
+        size: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+      return catalog;
+    }
+
+    final notice = find.textContaining('dictionary not downloaded');
+
+    testWidgets('LyricsDictPrompt shows its own download until it is done', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      await tester.tap(find.text('Download'));
+      await tester.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      expect(find.text('Downloading…'), findsOneWidget);
+      expect(find.text('Download'), findsNothing);
+      expect(find.text('Dismiss'), findsNothing);
+      catalog.set(const DictDownloading(progress: 0.42));
+      await tester.pumpAndSettle();
+      expect(find.text('Downloading… 42 %'), findsOneWidget);
+      catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('LyricsDictPrompt shows a download started in Settings', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      catalog.set(const DictDownloading(progress: 0.1));
+      await tester.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      expect(find.text('Downloading… 10 %'), findsOneWidget);
+    });
+
+    testWidgets('a failed download is told and can be tried again', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      await tester.tap(find.text('Download'));
+      await tester.pump();
+      catalog.end(const DictError(DictErrorKind.network));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Download failed. Check your network and try again.'),
+        findsOneWidget,
+      );
+      expect(notice, findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(catalog.downloaded, [ReadingLang.ja, ReadingLang.ja]);
+      catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a dismissed LyricsDictPrompt stays gone while downloading', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      catalog.set(const DictDownloading(progress: 0.5));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.text('Downloading… 50 %'), findsNothing);
+    });
 
     testWidgets(
       'LyricsDictPrompt stays on one row on mobile at 1.0x and stacks buttons at 2.0x',
