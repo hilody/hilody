@@ -112,6 +112,7 @@ export 'src/widgets/info/k_overlay_page_scope.dart';
 export 'src/widgets/k_start_tile.dart';
 export 'src/widgets/k_start_tile_grid.dart';
 export 'src/widgets/k_step_button.dart';
+export 'src/widgets/k_suggestion_list.dart';
 export 'src/widgets/k_streaming_dots.dart';
 export 'src/widgets/k_swipe_actions.dart';
 export 'src/widgets/k_text_link.dart' show KTextLink, KTextLinkOverflow;
