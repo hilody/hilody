@@ -335,6 +335,51 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('Update all skips a skin already on the newest version', (
+      tester,
+    ) async {
+      const newest = SkinInstallRefused(InstallFailure.noNewerVersion);
+      final run = Completer<SkinUpdateAllState>();
+      final fixture = store();
+      fixture.skinOps.onUpdateAll = () => run.future;
+      await pumpSkinStore(tester, fixture);
+      await tester.tap(find.widgetWithText(TextButton, 'Update all (1)'));
+      await tester.pump();
+
+      fixture.skinOps.onItemDone!(vinyl, newest);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Couldn’t update'), findsNothing);
+      run.complete(
+        SkinUpdateAllState(
+          done: 1,
+          total: 1,
+          outcomes: [SkinUpdateOutcome(vinyl, 'Vinyl', newest)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a card only marked as updating says it is installing', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpSkinStore(
+        tester,
+        SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: _sampleItems(),
+          activity: SkinActivitySnapshot(updating: {vinyl}),
+        ),
+        // The ring spins for as long as the card is marked.
+        reduceMotion: true,
+      );
+      await tester.pump();
+      expect(find.text('Installing…'), findsOneWidget);
+      expect(byIconButton('Update Vinyl'), findsNothing);
+      handle.dispose();
+    });
+
     for (final (shell, size) in [
       ('mobile', const Size(412, 915)),
       ('desktop', const Size(1400, 900)),

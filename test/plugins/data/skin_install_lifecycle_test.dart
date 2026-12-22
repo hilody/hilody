@@ -667,6 +667,7 @@ void main() {
       await started.future;
       downloads.cancel(installId);
 
+      expect(fetcher.cancels.last!.isCancelled, isTrue);
       expect(downloads.running, isEmpty);
       expect(await update, cancelled);
       gate.complete();
@@ -675,6 +676,45 @@ void main() {
       expect(tokens.length, 0);
       final again = await actions.updater.update(installId);
       expect(again, isA<SkinInstalled>());
+    });
+
+    test(
+      'asked again right after a cancel, the skin gets its own run',
+      () async {
+        final installId = await installedNeonWithV2Offered();
+        final gate = Completer<void>();
+        final started = Completer<void>();
+        fetcher.answer = (uri) async {
+          if (!started.isCompleted) started.complete();
+          await gate.future;
+          return served(zipsByUrl[uri]!, url: uri);
+        };
+        final first = actions.updater.update(installId);
+        downloads.cancel(installId);
+        final second = actions.updater.update(installId);
+
+        expect(identical(first, second), isFalse);
+        expect(await first, cancelled);
+        await started.future;
+        await pumpEventQueue();
+        // The cancelled run, still reading rows, must not write on this one.
+        expect(downloads.running[installId]!.canCancel, isTrue);
+        gate.complete();
+        expect(await second, isA<SkinInstalled>());
+        expect((await rows.liveById(installId))!.version, 2);
+      },
+    );
+
+    test('a cancel before the rows are read downloads nothing', () async {
+      final installId = await installedNeonWithV2Offered();
+      final before = fetcher.calls.length;
+      final update = actions.updater.update(installId);
+      downloads.cancel(installId);
+
+      expect(await update, cancelled);
+      await pumpEventQueue();
+      expect(fetcher.calls.length, before);
+      expect(tokens.length, 0);
     });
 
     test('cancelling wins over a hanging address lookup', () async {

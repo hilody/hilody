@@ -9,9 +9,10 @@ import '../../../plugins/state/install_ops.dart';
 import 'update_failures.dart';
 import 'update_reasons.dart';
 
-/// [Cập nhật] of a row: updates in place. The row shows the progress, a failure puts the red line on the row and the same sentence in a
-/// SnackBar, a new version that adds hosts turns the row into [Xem]. Returns
-/// what the update said, for a page that shows more than the row does.
+/// [Cập nhật] of a row: updates in place. The row shows the progress, a
+/// failure puts the red line on the row and the same sentence in a SnackBar, a
+/// new version that adds hosts turns the row into [Xem]. Returns what the
+/// update said, for a page that shows more than the row does.
 Future<InstallResult> updatePlugin(
   BuildContext context,
   InstallOps ops,
@@ -54,7 +55,9 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
   ).read(updateFailuresProvider.notifier);
   final state = await ops.updateAll(
     onStart: failures.clear,
-    onDone: (id, result) => _recordFailure(failures, l10n, id, result),
+    onDone: (id, result) {
+      if (!_alreadyNewest(result)) _recordFailure(failures, l10n, id, result);
+    },
   );
   var updated = 0;
   var review = 0;
@@ -65,7 +68,7 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
       updated++;
     } else if (needsReviewResult(result)) {
       review++;
-    } else if (!_cancelled(result)) {
+    } else if (!_cancelled(result) && !_alreadyNewest(result)) {
       failed++;
     }
   }
@@ -80,6 +83,10 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
 
 bool _cancelled(InstallResult result) =>
     result is InstallPrepareFailed && result.failure is PrepareCancelled;
+
+/// Updated on its own before "Cập nhật tất cả" reached it: nothing to do.
+bool _alreadyNewest(InstallResult result) =>
+    result is InstallRefused && result.failure == InstallFailure.noNewerVersion;
 
 /// Puts the red line on the row of a real failure and returns it; null for a
 /// write, a review wait or a cancel.

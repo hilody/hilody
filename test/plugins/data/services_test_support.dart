@@ -32,6 +32,7 @@ class FakeFetcher extends HttpFetcher {
 
   FetchAnswer answer;
   final calls = <FetchCall>[];
+  final cancels = <CancelToken?>[];
   var running = 0;
   var maxRunning = 0;
 
@@ -46,6 +47,7 @@ class FakeFetcher extends HttpFetcher {
     void Function(int received, int? total)? onProgress,
   }) async {
     calls.add(FetchCall(uri, policy, catalogKind));
+    cancels.add(cancel);
     running++;
     if (running > maxRunning) maxRunning = running;
     try {

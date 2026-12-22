@@ -43,7 +43,11 @@ Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   final state = await ops.updateAll(
     onStart: failures.clear,
     onDone: (id, result) {
-      if (result is SkinInstalled || _cancelled(result)) return;
+      if (result is SkinInstalled ||
+          _cancelled(result) ||
+          _alreadyNewest(result)) {
+        return;
+      }
       failures.set(
         id,
         l10n.pluginsUpdateFailedLine(_failureReason(l10n, result)),
@@ -55,7 +59,7 @@ Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   for (final outcome in state.outcomes) {
     if (outcome.result is SkinInstalled) {
       updated++;
-    } else if (!_cancelled(outcome.result)) {
+    } else if (!_cancelled(outcome.result) && !_alreadyNewest(outcome.result)) {
       failed++;
     }
   }
@@ -74,6 +78,11 @@ UpdateFailures _failuresOf(BuildContext context) => ProviderScope.containerOf(
 
 bool _cancelled(SkinInstallResult result) =>
     result is SkinInstallPrepareFailed && result.failure is PrepareCancelled;
+
+/// Updated on its own before "Cập nhật tất cả" reached it: nothing to do.
+bool _alreadyNewest(SkinInstallResult result) =>
+    result is SkinInstallRefused &&
+    result.failure == InstallFailure.noNewerVersion;
 
 String _failureReason(AppLocalizations l10n, SkinInstallResult result) =>
     switch (result) {

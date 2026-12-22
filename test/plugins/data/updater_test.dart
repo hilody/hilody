@@ -213,6 +213,7 @@ void main() {
     await started;
     h.downloads.cancel(id);
 
+    expect(h.fetcher.cancels.last!.isCancelled, isTrue);
     expect(h.downloads.running, isEmpty);
     // Asked again in the same turn: its own run, not the cancelled one.
     final second = h.actions.updater.update(id);
@@ -236,6 +237,18 @@ void main() {
     gate.complete();
 
     expect(failureOf(await update), InstallFailure.pluginGone);
+    expect(h.tokens.length, 0);
+  });
+
+  test('a cancel before the rows are read downloads nothing', () async {
+    final id = await installedWithV4Offered();
+    final before = h.fetcher.calls.length;
+    final update = h.actions.updater.update(id);
+    h.downloads.cancel(id);
+
+    expect(await update, cancelled);
+    await pumpEventQueue();
+    expect(h.fetcher.calls.length, before);
     expect(h.tokens.length, 0);
   });
 

@@ -12,18 +12,30 @@ import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
 import 'package:hilody/src/screens/plugins/store/store_actions.dart';
 import 'package:hilody/src/screens/plugins/store/store_rows.dart';
+import 'package:hilody/src/screens/plugins/updates/update_failures.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 
-StoreRowView _row(String id, String name) => StoreRowView(
-  installId: id,
-  name: name,
-  author: 'hilody',
-  kind: PluginKind.lyrics,
-  state: StoreItemState.updateAvailable,
-);
+StoreRowView _row(String id, String name, {bool needsReview = false}) =>
+    StoreRowView(
+      installId: id,
+      name: name,
+      author: 'hilody',
+      kind: PluginKind.lyrics,
+      state: StoreItemState.updateAvailable,
+      needsReview: needsReview,
+    );
+
+class _Failures extends UpdateFailures {
+  _Failures(this.lines);
+
+  final Map<String, String> lines;
+
+  @override
+  Map<String, String> build() => lines;
+}
 
 class _Downloads extends UpdateDownloads {
   final cancelled = <String>[];
@@ -93,6 +105,56 @@ void main() {
     await tester.pump();
     expect(downloads.cancelled, ['a']);
     expect(tapped, ['b']);
+  });
+
+  testWidgets('a row that needs review keeps the eye over a kept error', (
+    tester,
+  ) async {
+    final reviewed = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          updateFailuresProvider.overrideWith(() => _Failures({'a': 'broke'})),
+          pluginIconProvider.overrideWith((ref, id) async => null),
+        ],
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: UpdateRow(
+              row: _row('a', 'First', needsReview: true),
+              actions: StoreActions(
+                onReview: (_, row) => reviewed.add(row.installId),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byIcon(KIcons.refresh), findsNothing);
+    await tester.tap(byIconButton('Review the update of First'));
+    expect(reviewed, ['a']);
+  });
+
+  testWidgets('a retry shows its status in place of the old red line', (
+    tester,
+  ) async {
+    final downloads = _Downloads();
+    addTearDown(downloads.dispose);
+    await _pumpRows(
+      tester,
+      tapped: [],
+      overrides: [
+        updatingIdsProvider.overrideWithValue({'a'}),
+        updateDownloadsProvider.overrideWithValue(downloads),
+        updateFailuresProvider.overrideWith(() => _Failures({'a': 'broke'})),
+      ],
+    );
+    expect(find.text('broke'), findsNothing);
+    expect(find.text('Installing…'), findsOneWidget);
   });
 
   testWidgets('a row only marked as updating cannot be cancelled', (

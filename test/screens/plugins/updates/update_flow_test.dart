@@ -199,6 +199,34 @@ void main() {
         expect(find.byType(SnackBar), findsNothing);
       });
 
+      testWidgets('Update all skips an item already on the newest version', (
+        tester,
+      ) async {
+        const newest = InstallRefused(InstallFailure.noNewerVersion);
+        final run = Completer<UpdateAllState>();
+        final ops = FakeInstallOps()..onUpdateAll = () => run.future;
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(find.text('Update all (1)'));
+        await tester.pump();
+        ops.onItemDone!('id-upd', newest);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Couldn’t update'), findsNothing);
+        run.complete(
+          const UpdateAllState(
+            total: 1,
+            done: 1,
+            outcomes: [UpdateOutcome('id-upd', 'Updatable', newest)],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
       testWidgets('a version that adds hosts turns the toast into a hint', (
         tester,
       ) async {

@@ -48,7 +48,8 @@ double skinStoreCardFooterExtent(BuildContext context) {
 /// text lines (name · "Đang dùng" / author, "Từ {repo}" for non-Hilody repos ·
 /// package size) and one icon action right of the text (⬆ Cập nhật / 🗑 Gỡ /
 /// ⬇ Cài, ↻ after a failed update, the progress ring while one runs; the status
-/// or the error then takes the two lines under the name). In-use cards draw a 2 px `primary` border and a ✓ badge.
+/// or the error then takes the two lines under the name). In-use cards draw a
+/// 2 px `primary` border and a ✓ badge.
 class SkinStoreCard extends ConsumerStatefulWidget {
   const SkinStoreCard({
     super.key,
