@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -255,24 +254,4 @@ class TranslationCacheStore {
       return TranslationWrite.failed;
     }
   }
-
-  /// The row of [key], re-emitted on change; null while there is none. A
-  /// database error arrives as a stream error (logged here, type only).
-  Stream<TranslationCacheRow?> watch(TranslationKey key) =>
-      (_db.select(_t)..where((t) => _isKey(key)))
-          .watchSingleOrNull()
-          .map((r) => r == null ? null : _fromRow(r))
-          .transform(
-            StreamTransformer<
-              TranslationCacheRow?,
-              TranslationCacheRow?
-            >.fromHandlers(
-              handleError: (e, st, sink) {
-                _log.warning(
-                  'Translation cache watch failed: ${e.runtimeType}',
-                );
-                sink.addError(e, st);
-              },
-            ),
-          );
 }

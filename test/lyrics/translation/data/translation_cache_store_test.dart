@@ -232,16 +232,4 @@ void main() {
     await db.customStatement('UPDATE plugins SET removed_at = 9');
     expect(await store.lookup(_key()), isNotNull);
   });
-
-  test('watch follows writes', () async {
-    final seen = <bool?>[];
-    final sub = store.watch(_key()).listen((r) => seen.add(r?.complete));
-    await pumpEventQueue();
-    await store.mergeChunk(_key(), {'a': 'A'}, settingsJson: '{}', now: 1);
-    await pumpEventQueue();
-    await store.markComplete(_key());
-    await pumpEventQueue();
-    expect(seen, [null, false, true]);
-    await sub.cancel();
-  });
 }
