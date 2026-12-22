@@ -212,11 +212,18 @@ class TagDraft {
     final initial = _initial(f);
     _reverted.remove(f);
     refused.remove(f);
-    if (initial != null && _clean(text) == _clean(initial)) {
+    if (initial != null && _same(f, _clean(text), _clean(initial))) {
       _typed.remove(f);
     } else {
       _typed[f] = text;
     }
+  }
+
+  /// "012" is the number 12.
+  static bool _same(TrackEditField f, String a, String b) {
+    if (a == b) return true;
+    final n = _numbers.contains(f) ? int.tryParse(a) : null;
+    return n != null && n == int.tryParse(b);
   }
 
   /// The button at the end of the field: ↶ on a locked field, else it takes

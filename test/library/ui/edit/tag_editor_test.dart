@@ -1040,6 +1040,15 @@ void main() {
     expect(_text(tester, .title), 'Riptide');
   });
 
+  testWidgets('a leading zero is no change to a number', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .trackTotal, '04');
+    expect(_canSave(tester), isFalse);
+    expect(find.textContaining('(changed)'), findsNothing);
+  });
+
   testWidgets('a song already holding the value is not counted as saved', (
     tester,
   ) async {
