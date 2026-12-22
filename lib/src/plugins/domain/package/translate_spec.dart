@@ -22,6 +22,9 @@ const translationLanguageCodes = {
   'hy', 'eu', 'my', 'ka', 'is', 'mk', 'mi',
 };
 
+/// Lyrics languages a `romanize` block may declare.
+const romanizeLanguageCodes = {'ja', 'zh', 'ko'};
+
 /// The `translate` block of a translate plugin's `plugin.json`: the target
 /// languages it supports and how much one run may carry.
 class TranslateSpec {
@@ -32,7 +35,8 @@ class TranslateSpec {
     this.timeoutSec = translateDefaultTimeoutSec,
   });
 
-  /// Codes of [translationLanguageCodes] the plugin translates into.
+  /// Codes of [translationLanguageCodes] the plugin translates into; in a
+  /// `romanize` block, of [romanizeLanguageCodes] it reads.
   final List<String> languages;
 
   /// Most lines in one run.
@@ -45,31 +49,36 @@ class TranslateSpec {
   final int timeoutSec;
 }
 
-/// Parses the `translate` block. Unknown or repeated language codes are
+/// Parses the `translate` block, or with [block] and [allowed] the `romanize`
+/// block of the same shape. Unknown or repeated language codes are
 /// dropped (their number is returned in `droppedLanguages`); `timeoutSec`
 /// above the host cap is clamped, not refused. Stops with `InvalidManifest`
-/// naming `translate.<field>`.
-({TranslateSpec spec, int droppedLanguages}) readTranslateSpec(Object? value) {
-  final block = asObject(value);
-  if (block == null) invalid('translate');
-  final raw = block['languages'];
+/// naming `<block>.<field>`.
+({TranslateSpec spec, int droppedLanguages}) readTranslateSpec(
+  Object? value, {
+  String block = 'translate',
+  Set<String> allowed = translationLanguageCodes,
+}) {
+  final fields = asObject(value);
+  if (fields == null) invalid(block);
+  final raw = fields['languages'];
   if (raw is! List || raw.isEmpty || raw.length > _maxLanguageEntries) {
-    invalid('translate.languages');
+    invalid('$block.languages');
   }
   final languages = <String>[];
   var dropped = 0;
   for (final item in raw) {
-    if (item is! String) invalid('translate.languages');
-    if (!translationLanguageCodes.contains(item) || languages.contains(item)) {
+    if (item is! String) invalid('$block.languages');
+    if (!allowed.contains(item) || languages.contains(item)) {
       dropped++;
     } else {
       languages.add(item);
     }
   }
-  if (languages.isEmpty) invalid('translate.languages');
+  if (languages.isEmpty) invalid('$block.languages');
   final timeout = _int(
-    block['timeoutSec'],
-    'timeoutSec',
+    fields['timeoutSec'],
+    '$block.timeoutSec',
     1,
     600,
     translateDefaultTimeoutSec,
@@ -78,15 +87,15 @@ class TranslateSpec {
     spec: TranslateSpec(
       languages: List.unmodifiable(languages),
       maxLines: _int(
-        block['maxLines'],
-        'maxLines',
+        fields['maxLines'],
+        '$block.maxLines',
         translateMaxLinesRange.min,
         translateMaxLinesRange.max,
         translateDefaultMaxLines,
       ),
       maxChars: _int(
-        block['maxChars'],
-        'maxChars',
+        fields['maxChars'],
+        '$block.maxChars',
         translateMaxCharsRange.min,
         translateMaxCharsRange.max,
         translateDefaultMaxChars,
@@ -101,6 +110,6 @@ class TranslateSpec {
 
 int _int(Object? value, String field, int min, int max, int fallback) {
   if (value == null) return fallback;
-  if (value is! int || value < min || value > max) invalid('translate.$field');
+  if (value is! int || value < min || value > max) invalid(field);
   return value;
 }
