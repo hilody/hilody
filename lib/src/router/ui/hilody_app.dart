@@ -3,7 +3,8 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show SystemNavigator, SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart'
@@ -53,6 +54,9 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
   final _flusher = FlushCoordinator();
   late Brightness _platformBrightness;
 
+  /// What the navigators last said: the app, not the system, answers Back.
+  bool _handlesBack = false;
+
   @override
   void initState() {
     super.initState();
@@ -94,9 +98,12 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
   }
 
   void _onState(AppLifecycleState state) {
-    // A new Activity window starts without edge-to-edge: set it again.
+    // A new Activity (a wallpaper colour change makes one) starts without
+    // edge-to-edge and with the system's own Back, which leaves the app: set
+    // both again.
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(edgeToEdgeProvider.notifier).reapply());
+      unawaited(SystemNavigator.setFrameworkHandlesBack(_handlesBack));
       // Recovers from a transient error of the last probe. A source nothing
       // opened yet stays closed: the shell opens it after its first frame.
       if (ref.read(systemAccentSourceProvider.exists)) {
@@ -185,7 +192,13 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
               child: SetupHandoffGuard(
                 child: AppNumberStyleScope(
                   child: ModalFocusPolicy(
-                    child: child ?? const SizedBox.shrink(),
+                    child: NotificationListener<NavigationNotification>(
+                      onNotification: (notification) {
+                        _handlesBack = notification.canHandlePop;
+                        return false;
+                      },
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
