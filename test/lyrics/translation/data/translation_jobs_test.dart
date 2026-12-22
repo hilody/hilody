@@ -187,6 +187,64 @@ void main() {
           expect(await retried(0), ['new']);
         });
 
+        test('a marked forced run is retried as a forced run', () async {
+          await r.store.replace(
+            TranslationCacheRow(
+              key: (contentHash: 's0', installId: _a, targetLang: to),
+              sourceLang: null,
+              lines: const {'new': 'x'},
+              settingsJson: '{}',
+              complete: true,
+              createdAt: 1,
+            ),
+          );
+          r.jobs.request(song(0), _req(['new']), w1, forced: true);
+          await r.jobs.whenIdle();
+          r.jobs.release(song(0), w1);
+          for (var i = 1; i < 21; i++) {
+            await fail(i);
+          }
+          final before = r.runner.calls.length;
+          expect(await retried(0), ['new']);
+          expect(r.runner.calls, hasLength(before + 1));
+        });
+
+        test('a plugin left with only a mark is still watched', () async {
+          r.services.plugins['plugin-b'] = snapshotOf(
+            'plugin-b',
+            languages: [to],
+          );
+          r.runner.answer(
+            'plugin-b',
+            name,
+            const RunFailed(RunFailReason.timeout),
+          );
+          await fail(0);
+          r.service = 'plugin-b';
+          for (var i = 1; i < 21; i++) {
+            r.jobs.request(
+              keyOf('s$i', install: 'plugin-b', to: to),
+              _req(['b$i']),
+              w2,
+            );
+            await r.jobs.whenIdle();
+            r.jobs.release(keyOf('s$i', install: 'plugin-b', to: to), w2);
+          }
+          // Another run of A ends: its watch is looked at again.
+          r.service = _a;
+          r.runner.on(
+            _a,
+            name,
+            (q, _) => const RunCancelled(RunCancelReason.caller),
+          );
+          r.jobs.request(song(99), _req(['z']), w1);
+          await r.jobs.whenIdle();
+          expect(r.services.isWatching(_a), isTrue);
+          r.services.saveConfig(_a);
+          await pumpEventQueue();
+          expect(r.jobs.statuses[song(0)], isNull);
+        });
+
         test('a watched one is never dropped', () async {
           await fail(0, keep: true);
           for (var i = 1; i < 23; i++) {
@@ -196,11 +254,13 @@ void main() {
         });
 
         test('a settings save clears the mark too', () async {
-          for (var i = 0; i < 21; i++) {
+          for (var i = 0; i < 23; i++) {
             await fail(i);
           }
+          final before = r.changes;
           r.services.saveConfig(_a);
           await pumpEventQueue();
+          expect(r.changes - before, 1, reason: '3 marks, 20 jobs');
           expect(r.jobs.statuses, isEmpty);
           expect(r.services.isWatching(_a), isFalse);
         });

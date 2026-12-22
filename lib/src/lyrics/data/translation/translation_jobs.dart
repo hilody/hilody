@@ -274,11 +274,13 @@ class TranslationJobs {
 
   void _onConfigSaved(String installId) {
     if (_disposed) return;
-    final marked = _marks.keys.where((k) => k.installId == installId).toList();
-    for (final key in marked) {
-      _marks.remove(key);
-      _setStatus(key, null);
-    }
+    // Cleared together with one [onChange]: there is no cap on marks.
+    var cleared = false;
+    _marks.removeWhere((key, _) {
+      if (key.installId != installId) return false;
+      cleared |= _status.remove(key) != null;
+      return true;
+    });
     final failedJobs = _failed.values
         .where((j) => j.key.installId == installId)
         .toList();
@@ -286,12 +288,13 @@ class TranslationJobs {
       _failed.remove(job.key);
       if (job.watchers.isEmpty) {
         // Nobody looks at it: it tries again when the song is shown.
-        _setStatus(job.key, null);
+        cleared |= _status.remove(job.key) != null;
       } else {
         // The failure stays visible until this try answers.
         _begin(job.retry());
       }
     }
+    if (cleared) onChange();
     _syncConfigWatch(installId);
   }
 
