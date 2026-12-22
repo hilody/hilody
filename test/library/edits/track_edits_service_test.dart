@@ -7,14 +7,17 @@ import 'package:drift/drift.dart'
         Value,
         Variable;
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/scan_diff.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
@@ -22,6 +25,7 @@ import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
@@ -874,6 +878,78 @@ void main() {
       expect(result.saved, [TrackId(a)]);
       expect((await row(a)).album, 'New');
     });
+  });
+
+  test('a save tells the watchers of the name lists', () async {
+    final id = await add('a.flac', full);
+    final seen = <List<String>>[];
+    final sub = db
+        .select(db.trackArtists)
+        .watch()
+        .listen((rows) => seen.add([for (final r in rows) r.artistName]));
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    await service().save([
+      op(id, {F.artist: 'Mine'}),
+    ]);
+    await pumpEventQueue();
+    expect(seen.last, ['Mine']);
+  });
+
+  test('the app saves plugin songs with the plugin rebuilder', () {
+    const plugin = TagTrackRebuilder(_rules);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        pluginTrackRebuilderProvider.overrideWithValue(plugin),
+      ],
+    );
+    addTearDown(container.dispose);
+    final rebuilderOf = container.read(trackEditsServiceProvider).rebuilderOf;
+    expect(rebuilderOf(SourceKind.plugin), same(plugin));
+    expect(rebuilderOf(SourceKind.local), isNot(same(plugin)));
+  });
+
+  test('a cloud listing keeps the lyrics link of a kept row', () async {
+    final id = await add('a.flac', full);
+    await upsertTrackEdit(
+      db,
+      trackUid: (await row(id)).uid,
+      edits: TrackEdits({F.title: 'Mine'}),
+      sourceKind: TrackEditSourceKind.file,
+      now: 1,
+    );
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(
+        trackId: Value(id),
+        lrcLocator: const Value('a.lrc'),
+      ),
+    );
+    await writeBatch(db, folder.sourceId, [
+      PendingSnapshotWrite(
+        PendingTrackSnapshot(
+          sourceId: folder.sourceId,
+          sourceUid: folder.sourceUid,
+          locator: 'a.flac',
+          relPath: 'a.flac',
+          mtimeMs: 11,
+          sizeBytes: 100,
+          revision: '11:100',
+          read: const TagRead(path: 'a.flac'),
+          now: 2000,
+          tagsVersion: 0,
+          stored: StoredTrackRow(
+            id: id,
+            locator: 'a.flac',
+            status: TrackStatus.present,
+            hasDetails: true,
+          ),
+          preserveLrcOnDetails: true,
+        ),
+      ),
+    ]);
+    expect((await tagsOf(id)).details!.lrcLocator, 'a.lrc');
   });
 
   test('screens watching the tables see a save', () async {

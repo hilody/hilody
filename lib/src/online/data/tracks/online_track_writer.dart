@@ -524,8 +524,9 @@ class OnlineTrackWriter {
     return result;
   }
 
-  /// Each inserted name binds four values. The owner list never exceeds
-  /// the artist list, and each child table is written separately.
+  /// Each inserted name binds four values, so a batch is cut by the artist
+  /// count. A list of edited album artists may be longer; the write itself
+  /// splits its rows.
   Future<void> _writeNames(List<TrackNamesEntry> entries) async {
     const tables = [TrackNameTable.artists, TrackNameTable.albumArtists];
     const limit = snapshotBatchMaxVariables ~/ 4;
