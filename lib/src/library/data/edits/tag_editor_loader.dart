@@ -83,6 +83,25 @@ class DriftTagEditorStore implements TagEditorStore {
     );
   }
 
+  @override
+  Future<bool> anyEditable(List<TrackId> ids) async {
+    // [trackEditSkipOf] without reading rows: a missing or hidden song has
+    // lib = 0; unreadable saved edits are left to the screen to say.
+    for (final part in ids.slices(500)) {
+      final marks = List.filled(part.length, '?').join(',');
+      final rows = await db
+          .customSelect(
+            'SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id '
+            'WHERE t.id IN ($marks) AND t.lib = 1 '
+            'AND s.deleted_at IS NULL LIMIT 1',
+            variables: [for (final id in part) Variable.withInt(id.value)],
+          )
+          .get();
+      if (rows.isNotEmpty) return true;
+    }
+    return false;
+  }
+
   EditorSong _song(
     StoredTags tags,
     Source source,

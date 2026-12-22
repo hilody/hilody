@@ -91,6 +91,9 @@ abstract interface class TagEditorStore {
   Future<TagEditorData> load(List<TrackId> ids);
   Future<List<NameCount>> names(NameField field);
   Future<AlbumTitleCount?> album(AlbumKey key);
+
+  /// Whether the edit screen would open with at least one of [ids].
+  Future<bool> anyEditable(List<TrackId> ids);
 }
 
 /// A suggestion with the matched part, as offsets in [NameCount.name].

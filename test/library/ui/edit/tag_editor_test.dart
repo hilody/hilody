@@ -215,6 +215,9 @@ class _Albums implements TagEditorStore {
 
   @override
   Future<AlbumTitleCount?> album(AlbumKey key) => lookup(key);
+
+  @override
+  Future<bool> anyEditable(List<TrackId> ids) => real().anyEditable(ids);
 }
 
 /// Holds the names back until the test says so.
@@ -229,6 +232,9 @@ class _SlowNames implements TagEditorStore {
 
   @override
   Future<List<NameCount>> names(NameField field) => answer.future;
+
+  @override
+  Future<bool> anyEditable(List<TrackId> ids) => real.anyEditable(ids);
 
   @override
   Future<AlbumTitleCount?> album(AlbumKey key) => real.album(key);

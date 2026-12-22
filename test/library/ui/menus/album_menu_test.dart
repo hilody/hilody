@@ -142,7 +142,8 @@ void main() {
     'dimmed set and Advanced rows for local, mixed, and online-only albums',
     () {
       final local = _menu();
-      for (final id in [MenuItemId.edit, MenuItemId.ai, MenuItemId.delete]) {
+      expect(rowOf(local, MenuItemId.edit).active, isTrue);
+      for (final id in [MenuItemId.ai, MenuItemId.delete]) {
         expect(rowOf(local, id).soon, isTrue, reason: '$id');
       }
       expect(rowOf(local, MenuItemId.hide).soon, isFalse);
@@ -187,14 +188,18 @@ void main() {
         const MenuOrigin.list(),
         env(),
       );
-      expect(rowIds(onlineOnly.advanced), [MenuItemId.ai, MenuItemId.library]);
+      expect(rowIds(onlineOnly.advanced), [
+        MenuItemId.edit,
+        MenuItemId.ai,
+        MenuItemId.library,
+      ]);
       final remove = rowOf(onlineOnly, MenuItemId.library);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '8 online songs');
       expect(remove.icon, KIcons.removeFromLibrary);
       expect(remove.active, isTrue);
       expect(hasRow(onlineOnly, MenuItemId.delete), isFalse);
-      expect(hasRow(onlineOnly, MenuItemId.edit), isFalse);
+      expect(rowOf(onlineOnly, MenuItemId.edit).active, isTrue);
     },
   );
 
