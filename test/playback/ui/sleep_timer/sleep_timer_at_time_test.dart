@@ -246,8 +246,15 @@ void main() {
       await _open(tester, size: narrow, textScale: 2);
       expect(tester.takeException(), isNull);
       final field = tester.getRect(_field);
-      expect(field.left, greaterThanOrEqualTo(0));
-      expect(field.right, lessThanOrEqualTo(narrow.width));
+      // Between the step buttons, not under them.
+      expect(
+        field.left,
+        greaterThanOrEqualTo(tester.getRect(_step(KIcons.remove)).right - 0.1),
+      );
+      expect(
+        field.right,
+        lessThanOrEqualTo(tester.getRect(_step(KIcons.add)).left + 0.1),
+      );
       // The whole time is inside the field, not scrolled out of it.
       final scroll = tester.state<ScrollableState>(
         find.descendant(of: _field, matching: find.byType(Scrollable)),
