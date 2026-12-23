@@ -62,14 +62,14 @@ void main() {
   ];
 
   for (final version in [5, 6]) {
-    test('v$version upgrades to v7: the reading cache is emptied, the song '
+    test('v$version upgrades: the reading cache is emptied, the song '
         'choices and the library stay', () async {
       final file = seed(version);
       final db = AppDatabase.file(file);
       addTearDown(db.close);
       await db.openedConnection();
 
-      expect(AppDatabase.currentSchemaVersion, 7);
+      expect(AppDatabase.currentSchemaVersion, 8);
       await db.verifySchemaMatchesReference();
       expect(await rows(db, 'SELECT title FROM tracks'), [
         {'title': 'Song'},
@@ -93,7 +93,7 @@ void main() {
   }
 
   test('frozen schema_v6 differs from the reference only in the two '
-      'tables', () async {
+      'changed tables and the later ones', () async {
     final ref = openTestDb();
     addTearDown(ref.close);
     final expected = await dumpSchema(ref);
@@ -109,6 +109,7 @@ void main() {
     final old = _RawDatabase(NativeDatabase(file));
     addTearDown(old.close);
     final actual = await dumpSchema(old);
+    expected.remove('table:ai_skills');
     expect(actual.keys.toSet(), expected.keys.toSet());
     expect(
       {

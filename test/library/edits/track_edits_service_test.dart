@@ -12,6 +12,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/edits/edited_albums.dart';
+import 'package:hilody/src/library/data/edits/tag_editor_loader.dart';
+import 'package:hilody/src/library/domain/song_lookup/song_candidate.dart';
+import 'package:hilody/src/library/domain/song_lookup/song_fill.dart';
+import 'package:hilody/src/library/domain/song_lookup/song_match.dart';
+import 'package:hilody/src/library/domain/tags/tag_editor.dart';
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
@@ -1180,6 +1185,114 @@ void main() {
       expect(await idOf(b), 'm3');
       expect(keyOf(await row(b)), keyOf(await row(c)));
       expect(keyOf(await row(b)), isNot(keyOf(await row(a))));
+    });
+
+    group('filled from a lookup', () {
+      Future<TagDraft> open(int id) async =>
+          TagDraft((await DriftTagEditorStore(db).load([TrackId(id)])).songs);
+
+      /// The draft of song [id] with the whole release [album] ticked.
+      Future<TagDraft> filled(int id, String album) async {
+        final draft = await open(id);
+        const query = SongQuery(title: 'Found', artist: 'A');
+        final release = SongRelease(
+          album: album,
+          albumArtists: const ['A'],
+          date: '2001',
+          trackNo: 4,
+          trackTotal: 10,
+        );
+        final fill = buildSongFill(
+          draft,
+          match: rankSongMatches(
+            query: query,
+            candidates: [
+              SongCandidate(
+                id: 'r',
+                title: 'Found',
+                artists: const ['A'],
+                releases: [release],
+              ),
+            ],
+          ).single,
+          query: query,
+          release: release,
+        );
+        applySongFill(draft, [...fill.rows, ...fill.albumRows]);
+        return draft;
+      }
+
+      test('one album of that name: the song joins it', () async {
+        final a = await add('a/1.flac', song('1', id: 'm1'));
+        final b = await add('b/2.flac', song('2', album: 'Other', id: 'm2'));
+        await passes();
+        final draft = await filled(b, 'Al');
+        await service().save(draft.ops());
+        expect(await idOf(b), 'm1');
+        expect(keyOf(await row(b)), keyOf(await row(a)));
+      });
+
+      test('several albums of that name: the save asks', () async {
+        await add('a/1.flac', song('1', id: 'm1'));
+        await add('a/2.flac', song('2', id: 'm3'));
+        final b = await add('b/3.flac', song('3', album: 'Other', id: 'm2'));
+        await passes();
+        final draft = await filled(b, 'Al');
+        final question = (await asked(service().save(draft.ops())))
+            .questions
+            .single;
+        expect(question.candidates.map((c) => c.albumId), ['m1', 'm3']);
+        expect(await idOf(b), 'm2');
+        await service().save(draft.ops(), albums: {question.target: 'm3'});
+        expect(await idOf(b), 'm3');
+      });
+
+      test('no album of that name: a new one', () async {
+        final a = await add('a/1.flac', song('1', id: 'm1'));
+        final b = await add('b/2.flac', song('2', album: 'Other', id: 'm2'));
+        await passes();
+        final draft = await filled(b, 'New');
+        await service().save(draft.ops());
+        expect((await row(b)).album, 'New');
+        expect((await editOf(b))!.edits.albumId, isNull);
+        expect(await idOf(b), 'm2');
+        expect(keyOf(await row(b)), isNot(keyOf(await row(a))));
+      });
+
+      test('back to the album it came from: its own id again', () async {
+        final a = await add('a/1.flac', song('1', id: 'm1'));
+        final b = await add('b/2.flac', song('2', id: 'm2'));
+        await passes();
+        final split = await keys([a, b]);
+        await rename([b], 'Else');
+        final draft = await filled(b, 'Al');
+        await service().save(draft.ops());
+        expect(await idOf(b), 'm2');
+        expect((await editOf(b))!.edits.albumId, isNull);
+        expect(await keys([a, b]), split);
+      });
+
+      test('after saving and reopening, undo gives the originals', () async {
+        final b = await add(
+          'b/2.flac',
+          song('Old', album: 'Other', id: 'm2', year: 1999),
+        );
+        await passes();
+        await service().save((await filled(b, 'Al')).ops());
+        expect((await row(b)).title, 'Found');
+
+        final draft = await open(b);
+        for (final f in F.values) {
+          if (draft.locked(f)) draft.undo(f);
+        }
+        await service().save(draft.ops());
+        final t = await row(b);
+        expect(
+          (t.title, t.album, t.year, t.trackNo, t.trackTotal, t.mbAlbumId),
+          ('Old', 'Other', 1999, null, null, 'm2'),
+        );
+        expect((await editOf(b))?.edits.fields ?? const {}, isEmpty);
+      });
     });
 
     test('a folder album takes the song in', () async {

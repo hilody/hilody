@@ -102,6 +102,7 @@ void configureConnection(CommonDatabase db) {
     Skins,
     AiConversations,
     AiMessages,
+    AiSkills,
   ],
   include: {
     'tables/custom_cover_triggers.drift',
@@ -119,7 +120,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 7;
+  static const int currentSchemaVersion = 8;
 
   final bool _isReferenceDatabase;
 
@@ -463,6 +464,14 @@ class AppDatabase extends $AppDatabase {
                 expected,
               );
             }
+          }
+          if (from < 8) {
+            await m.createTable(aiSkills);
+            await _verifySchemaObject(
+              'table',
+              'ai_skills',
+              plan.expectedObjects['table:ai_skills']!,
+            );
           }
         });
         await _ensureWalMode();

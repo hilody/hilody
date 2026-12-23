@@ -453,6 +453,27 @@ trio). Readers always use stored columns and never recompute keys. Changing
 - **After a save:** `AlbumPage` follows its songs when an edit changes the album
   key (`albumHoldingProvider`). Artist, genre and language pages do not.
 
+### Song lookup (`song_lookup/`)
+
+Finds one song's information through a metadata plugin so it can be filled into
+a tag draft. **No screen yet: nothing in the app calls it.**
+
+- **Setting:** `library.song_lookup`, off by default; checked before every run.
+  It has no row in Settings yet.
+- **Plugin:** the oldest installed `metadata` plugin with a `song` script
+  (`songLookupPluginProvider`).
+- **Client** (`data/song_lookup/song_lookup_client.dart`): sends only the two
+  search texts. `search` returns one `SongLookupResult` and never throws. A new
+  search cancels the one before; turning the setting off, removing or updating
+  the plugin, or the caller's `RunCancel` stops the run and drops its answer. A
+  run starts at least 1 s after the previous one ended or was cancelled. The
+  run keeps no storage and no script text in the logs. Contract and error
+  table: [plugin-host-api.md](plugin-host-api.md#metadata-scripts).
+- **Domain** (`domain/song_lookup/`): `readSongCandidates` reads the untrusted
+  answer, `rankSongMatches` orders and labels the results, `buildSongFill` and
+  `applySongFill` turn one release into draft text. Saving is the normal tag
+  edit path.
+
 ## History and Most played
 
 Data/domain/state live under `lib/src/library/` (`domain/history/`,
