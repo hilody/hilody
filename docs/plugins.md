@@ -197,8 +197,8 @@ uses `ref.read` once so container rebuilds never create a second write queue.
 ## Run pipeline
 
 Code: `lib/src/plugins/{domain,data}/run/`, `lib/src/plugins/data/logs/`.
-All five consumers (`ai`, `lyrics` online lookup, `lyrics` translation, `online`
-search/browse/stream, and `SourceLyricsPort`) execute plugins exclusively
+All six consumers (`ai`, `lyrics` online lookup, `lyrics` translation, `online`
+search/browse/stream, `SourceLyricsPort`, and `library` song lookup) execute plugins exclusively
 through `PluginRunner.run`.
 
 **Execution order:** shared `RunGate` lease -> `PluginPauses` check -> read row,
@@ -212,9 +212,10 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   `input`, `timeout`, `configAppend` (declared `text` input fields only, max
   1000 chars, appended with `\n`, never persisted or treated as user endpoint),
   `kinds` (enforces expected `PluginKind` set; mismatch -> `RunUnavailable(notInstalled)`),
-  `logInput` (default `true` for `search`/`lyrics`, `false` otherwise), `stream`
+  `logInput` (default `true` for `search`/`lyrics`, `false` otherwise),
+  `logText` (default `true`; `false` for `song`), `stream`
   (`StreamOptions {idle, onEvent}`), `persistStorage` (default `true`; `false`
-  for `ai-chat` and `autocomplete`), `urgent` (priority admission, 5 s wait),
+  for `ai-chat`, `autocomplete` and `song`), `urgent` (priority admission, 5 s wait),
   and `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs).
 - **`RunGate` (`run_gate.dart`).** Shared leases per `installId` for runs;
   exclusive lease around install/update/repair/remove cancels active runs'
@@ -255,7 +256,10 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   JSONL to `<dataDir>/plugin-logs/<installId>.jsonl` (rotates `.jsonl.1` at
   512 KiB, 7 d retention, max 500 entries, > 64 KiB on isolate). Records failed
   runs, `reportRejectedOutput` (`invalidResponse`, fixed reason), and `RunOk`
-  with console output; `logInput: false` suppresses `query`. Chat/streaming
+  with console output; `logInput: false` suppresses `query`. `logText: false`
+  drops query, console, stack, every message, request method and path, and any
+  host the manifest does not declare (also from the app log line), keeping the
+  kind, status codes and durations. Chat/streaming
   failures drop console, stack, and free-form message text (keeping status,
   error kind, optional leading `ai:<code>`) while retaining request records
   (redacted host/path). `LogRedactor` masks on a best-effort basis (`***`):

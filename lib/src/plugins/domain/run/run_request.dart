@@ -30,6 +30,7 @@ class PluginRunRequest {
     this.configAppend = const {},
     this.kinds = const {},
     bool? logInput,
+    this.logText = true,
     this.stream,
     this.persistStorage = true,
     this.urgent = false,
@@ -67,6 +68,11 @@ class PluginRunRequest {
   /// Whether the input may be written to the run log. Defaults to true for
   /// `search` and `lyrics`, false for every other script.
   final bool logInput;
+
+  /// False: the logs keep only the failure kind, status codes, durations and
+  /// the hosts the manifest declares: no input, console, stack, error message,
+  /// method, path or other host.
+  final bool logText;
 
   /// Non-null: a streaming run (own admission slot, 300 s wall, events to
   /// [StreamOptions.onEvent]). Null: a normal run.
