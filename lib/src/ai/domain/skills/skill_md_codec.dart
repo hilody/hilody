@@ -65,7 +65,7 @@ class SkillMdResult extends SkillMdParse {
   final List<String> declaredTools;
   final bool hasToolsLine;
 
-  /// Cleaning changed the name, description or instructions.
+  /// The name, description or instructions held a hidden character.
   final bool removedInvisible;
 }
 
@@ -82,6 +82,12 @@ const _displayNameKey = 'hilody-display-name';
 const _toolsKey = 'hilody-tools';
 
 final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
+
+/// A scope key, also behind a quote, a dash or a hidden character.
+final _scopeKey = RegExp(
+  r'(?:^|[^A-Za-z0-9_.-])(?:allowed-tools|hilody-tools)[^A-Za-z0-9_.-]*:',
+);
+final _dashes = RegExp(r'^(?:-[ ]+)+');
 
 /// Line breaks and tabs, which the cleaner rewrites but does not hide.
 final _spacing = RegExp(r'[\t\n\r \u0085\u2028\u2029]');
@@ -210,9 +216,9 @@ SkillMdResult _parse(String text) {
   );
 }
 
-/// Refuses an indented line that starts with a scope key below a line that
-/// already has a value: skipping it would widen the scope. Such a key under
-/// keys with empty values is an unknown key's own.
+/// Refuses an indented line that holds a scope key below a line that already
+/// has a value: skipping it would widen the scope. Such a key under keys with
+/// empty values is an unknown key's own.
 void _refuseNestedScope(List<(int, String)> lines) {
   // The lines above, by growing indent, and whether each is a key alone.
   final above = <(int, bool)>[];
@@ -223,15 +229,15 @@ void _refuseNestedScope(List<(int, String)> lines) {
     while (above.isNotEmpty && above.last.$1 >= indent) {
       above.removeLast();
     }
-    if ((trimmed.startsWith('allowed-tools') ||
-            trimmed.startsWith(_toolsKey)) &&
-        above.any((a) => !a.$2)) {
+    if (_scopeKey.hasMatch(trimmed) && above.any((a) => !a.$2)) {
       throw _Fail(SkillMdErrorKind.badLine, number);
     }
-    final match = _keyLine.firstMatch(trimmed);
+    // The key of a list item sits after its dash, beside the keys below it.
+    final item = line.trimLeft().replaceFirst(_dashes, '');
+    final match = _keyLine.firstMatch(item);
     above.add((
-      indent,
-      match != null && _isEmptyValue((match[2] ?? '').trim()),
+      line.length - item.length,
+      match != null && _isEmptyValue(_trimSpaces(match[2] ?? '')),
     ));
   }
 }

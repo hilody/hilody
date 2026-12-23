@@ -123,6 +123,16 @@ void main() {
     expect(back.hasToolsLine, isFalse);
   });
 
+  test('a scope word that is not a misplaced key is skipped', () {
+    for (final lines in [
+      'hooks:\n  - matcher: x\n    allowed-tools: Read',
+      'hooks:\n- matcher: x\n  allowed-tools: Read',
+      'compatibility: Agents that read\n  allowed-tools from the file.',
+    ]) {
+      expect(read(file(lines)).hasToolsLine, isFalse, reason: lines);
+    }
+  });
+
   test('unknown keys and their nested lines are skipped', () {
     final back = read(
       file(
@@ -288,6 +298,20 @@ void main() {
       SkillMdErrorKind.badLine,
       4,
     ),
+    for (final hidden in [
+      '"allowed-tools": Read',
+      "'hilody-tools': none",
+      '- allowed-tools: Read',
+      '{allowed-tools: Read}',
+      '\u200Ballowed-tools: Read',
+    ])
+      (file('license: MIT\n  $hidden'), SkillMdErrorKind.badLine, 3),
+    for (final blank in ['\u00A0', '\uFEFF'])
+      (
+        file('license: $blank\n  allowed-tools: Read'),
+        SkillMdErrorKind.badLine,
+        3,
+      ),
     (
       file('license: MIT\n  x:\n    allowed-tools: Read'),
       SkillMdErrorKind.badLine,
