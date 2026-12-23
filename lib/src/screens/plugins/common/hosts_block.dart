@@ -18,6 +18,7 @@ class HostsBlock extends StatelessWidget {
     this.endpointFields = const [],
     this.consent = HostsConsent.none,
     this.emptyLine,
+    this.note,
   });
 
   final List<String> hosts;
@@ -30,6 +31,9 @@ class HostsBlock extends StatelessWidget {
   /// The line shown when there is nothing to list; the default says there is
   /// no fixed address.
   final String? emptyLine;
+
+  /// What is sent to those addresses, in bold under them.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +74,11 @@ class HostsBlock extends StatelessWidget {
             ],
           ),
         if (empty) Text(emptyLine ?? l10n.pluginsPkgNoHosts, style: soft),
+        if (note case final note?)
+          Text(
+            note,
+            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
         if (!empty && consent != HostsConsent.none)
           Text(
             consent == HostsConsent.update

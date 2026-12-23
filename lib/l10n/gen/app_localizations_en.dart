@@ -10265,6 +10265,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsKindNounAiChat => 'AI plugin';
 
   @override
+  String get pluginsKindNounMetadata => 'Metadata plugin';
+
+  @override
   String get pluginsKindHelpLyrics =>
       'Finds lyrics for the song playing, with lines that follow the song.';
 
@@ -10282,6 +10285,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsKindHelpAiChat =>
       'Connects an AI service you can chat with.';
+
+  @override
+  String get pluginsKindMetadata => 'Metadata';
+
+  @override
+  String get pluginsKindHelpMetadata => 'Finds song info to fill in tags.';
 
   @override
   String get pluginsAuthorUnknown => 'Unknown author';
@@ -10639,6 +10648,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsPkgConsentUpdate =>
       'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
+
+  @override
+  String get pluginsPkgMetadataSends =>
+      'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';
@@ -11245,6 +11258,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsRemoveKeepTranslations =>
       'Saved translations, until you choose “Delete saved translations”';
+
+  @override
+  String get pluginsRemoveKeepSongInfo =>
+      'Information filled in and saved to songs';
 
   @override
   String get pluginsPageConnection => 'Connection';

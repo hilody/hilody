@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/screens/plugins/page/plugin_head_card.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';
@@ -66,6 +68,28 @@ void main() {
     );
     // The row "Nguồn đang phát" is first, so the plugin is 2nd of 2.
     expect(find.textContaining('In use · 2 of 2'), findsOneWidget);
+  });
+
+  testWidgets('a metadata plugin has no use row', (tester) async {
+    await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: pagePath,
+      size: const Size(400, 2400),
+      overrides: pageOverrides(
+        AsyncData(pageData(row: pageRow(kind: 'metadata'))),
+      ),
+    );
+    expect(find.text('Demo'), findsWidgets);
+    expect(find.text('Find lyrics automatically'), findsNothing);
+    expect(find.text('Default translation service'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(PluginHeadCard),
+        matching: find.byType(SetupRowFrame),
+      ),
+      findsNothing,
+    );
   });
 
   group('translate plugin', () {

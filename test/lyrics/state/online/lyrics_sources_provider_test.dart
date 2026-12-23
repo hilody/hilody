@@ -106,6 +106,19 @@ void main() {
     },
   );
 
+  test('a metadata plugin is no lyrics source and no music source', () async {
+    await install(1, _lyricsManifest('One'));
+    await install(
+      2,
+      metadataManifest(),
+      extra: {'src/song.js': 'function execute() {}'},
+    );
+    expect([for (final s in await settled()) s.name], ['One']);
+    // The online tab and the two free music sources are read from this.
+    final rows = container.read(pluginRowsProvider);
+    expect(await rows.watchStreaming().first, isEmpty);
+  });
+
   test('repository installs start on, file and link installs off', () async {
     await install(
       1,

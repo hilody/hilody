@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
-import 'package:flutter/widgets.dart' show BuildContext, Size;
+import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
 import 'package:material_ui/material_ui.dart'
     show Dialog, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +19,7 @@ import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 import 'package:hilody/src/screens/plugins/install/plugin_package_screen.dart';
 
+import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/install_fixtures.dart';
 
 void _open(BuildContext context, FakeInstallOps ops) =>
@@ -50,7 +51,37 @@ _openLoading(WidgetTester tester, Size size) async {
   return (ops, events, gate);
 }
 
+const _sends = 'its title and artist are sent to the addresses above';
+
 void main() {
+  group('metadata data sentence', () {
+    for (final (name, manifest, review, shown) in [
+      ('install', metadataManifest(), const InstallReview(), findsOneWidget),
+      ('update', metadataManifest(), updateReview(), findsOneWidget),
+      ('lyrics', null, const InstallReview(), findsNothing),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ops = FakeInstallOps()
+          ..onPrepare = () async => Ok(
+            heldOf(
+              manifest: manifest,
+              extra: {'src/song.js': 'function execute() {}'},
+              review: review,
+            ),
+          );
+        await pumpFlowHost(tester, ops: ops, onTap: (c) => _open(c, ops));
+        final sentence = find.textContaining(_sends);
+        expect(sentence, shown);
+        if (shown == findsOneWidget) {
+          expect(
+            tester.widget<Text>(sentence).style?.fontWeight,
+            FontWeight.w700,
+          );
+        }
+      });
+    }
+  });
+
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
     group(name, () {
       testWidgets('shows the progress, then the install screen', (
