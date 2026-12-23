@@ -1,10 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
 import 'package:hilody/src/lyrics/state/reading/open_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card_lines.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_sung_line.dart';
 import 'package:hilody/src/lyrics/ui/song_info/full_lyrics_lines.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -63,16 +62,22 @@ void main() {
     );
   });
 
-  testWidgets('the lyrics card opens nothing', (tester) async {
+  testWidgets('the lyrics page of the card opens nothing', (tester) async {
+    expect(
+      await openedBy(tester, DeckLyricLine(trackId: id, lyrics: lyrics)),
+      isEmpty,
+    );
+  });
+
+  testWidgets('the line under the title opens nothing', (tester) async {
     expect(
       await openedBy(
         tester,
-        CardSyncedLines(
+        SungLine(
           trackId: id,
           lyrics: lyrics,
-          size: 20,
-          dim: LyricsDim.values.first,
-          textAlign: TextAlign.start,
+          translationSize: TranslationSize.medium,
+          underTitle: true,
         ),
       ),
       isEmpty,
