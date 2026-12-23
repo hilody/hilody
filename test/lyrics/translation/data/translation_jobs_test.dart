@@ -211,6 +211,14 @@ void main() {
       );
     });
 
+    test('one fails and one is cancelled: the failure is reported', () async {
+      await start();
+      await answer((_) => const RunCancelled(RunCancelReason.caller));
+      await answer((_) => const RunOk('not json'));
+      await two.jobs.whenIdle();
+      expect(two.jobs.statuses[_key], isA<JobFailed>());
+    });
+
     test('a cancelled forced run stops both and writes nothing', () async {
       await start(forced: true);
       two.jobs.cancelForced(_key);
@@ -253,6 +261,18 @@ void main() {
         expect(gate.waiting, 0);
       },
     );
+
+    test('gives the slot back on a throw with nobody waiting', () async {
+      final gate = TranslationGate(1);
+      await expectLater(
+        gate.run(() => true, () async => throw StateError('boom')),
+        throwsStateError,
+      );
+      var ran = false;
+      unawaited(gate.run(() => true, () async => ran = true));
+      await pumpEventQueue();
+      expect(ran, isTrue);
+    });
   });
 
   group('an unsupported target', () {
