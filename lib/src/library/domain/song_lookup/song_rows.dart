@@ -1,0 +1,175 @@
+/// The results of several sources as one list: one row per recording in one
+/// release, the same one from two sources merged.
+library;
+
+import '../scan/artist_split.dart';
+import 'song_candidate.dart';
+import 'song_match.dart';
+
+/// The releases one recording of one source may list beside other sources.
+const maxSongRowsPerRecording = 5;
+
+const _sameLengthMs = 3000;
+
+/// In the order shown.
+enum SongRowGroup { main, otherVersion, other }
+
+SongRowGroup songRowGroup(SongMatch match) =>
+    match.level == SongMatchLevel.other
+    ? SongRowGroup.other
+    : match.reasons.contains(SongMatchReason.otherVersion) ||
+          match.reasons.contains(SongMatchReason.durationOff)
+    ? SongRowGroup.otherVersion
+    : SongRowGroup.main;
+
+/// What one source says about a row. [match] and [release] are what
+/// `songFillRows` takes.
+class SongRowEntry {
+  const SongRowEntry(this.sourceId, this.match, this.release);
+
+  final String sourceId;
+  final SongMatch match;
+  final SongRelease? release;
+}
+
+class SongRow {
+  SongRow._(this.group, SongRowEntry first) : _entries = [first];
+
+  /// That of the source that brought the row, so it never moves.
+  final SongRowGroup group;
+  final List<SongRowEntry> _entries;
+
+  /// One per source, in the user's order; the first is what the row shows and
+  /// fills.
+  List<SongRowEntry> get entries => List.unmodifiable(_entries);
+}
+
+typedef _Sortable = ({SongRowEntry entry, List<int> key});
+
+/// Filled as the sources answer; rows already there keep their places.
+class SongResults {
+  SongResults({
+    required this.query,
+    required this.sourceOrder,
+    this.albums = const [],
+    this.durationMs,
+    this.rules,
+  });
+
+  final SongQuery query;
+
+  /// Every source id, the switched off ones included, in the user's order.
+  final List<String> sourceOrder;
+
+  /// The song's album names, see `songAlbums`.
+  final List<String> albums;
+  final int? durationMs;
+  final ArtistSplitRules? rules;
+
+  final _rows = <SongRow>[];
+  final _bySource = <String, List<SongRowEntry>>{};
+
+  /// Every source together.
+  List<SongRow> get rows => [
+    for (final group in SongRowGroup.values)
+      ..._rows.where((r) => r.group == group),
+  ];
+
+  /// One source alone, with all its releases.
+  List<SongRow> of(String sourceId) => [
+    for (final entry in _bySource[sourceId] ?? const <SongRowEntry>[])
+      SongRow._(songRowGroup(entry.match), entry),
+  ];
+
+  int _order(String sourceId) {
+    final at = sourceOrder.indexOf(sourceId);
+    return at < 0 ? sourceOrder.length : at;
+  }
+
+  /// Adds the answers that arrived; give those that are shown together in one
+  /// call so they are sorted together. A source already added is ignored.
+  void add(Map<String, List<SongCandidate>> answers) {
+    final own = {for (final a in albums) songAlbumKey(a)};
+    final batch = <_Sortable>[];
+    for (final MapEntry(key: id, value: candidates) in answers.entries) {
+      if (_bySource.containsKey(id)) continue;
+      final matches = rankSongMatches(
+        query: query,
+        candidates: candidates,
+        albums: albums,
+        durationMs: durationMs,
+        rules: rules,
+      );
+      final mine = <_Sortable>[
+        for (final (at, match) in matches.indexed)
+          for (final (n, release) in _releases(match.candidate).indexed)
+            (
+              entry: SongRowEntry(id, match, release),
+              key: [
+                songRowGroup(match).index,
+                release != null && own.contains(songAlbumKey(release.album))
+                    ? 0
+                    : (release?.compilation ?? false ? 2 : 1),
+                _order(id),
+                at,
+                n,
+              ],
+            ),
+      ]..sort(_compare);
+      _bySource[id] = [for (final s in mine) s.entry];
+      batch.addAll(mine);
+    }
+    batch.sort(_compare);
+    final listed = <(String, String), int>{};
+    for (final (:entry, key: _) in batch) {
+      final recording = (entry.sourceId, entry.match.candidate.id);
+      final count = listed[recording] ?? 0;
+      if (count >= maxSongRowsPerRecording) continue;
+      listed[recording] = count + 1;
+      _merge(entry);
+    }
+  }
+
+  static List<SongRelease?> _releases(SongCandidate c) =>
+      c.releases.isEmpty ? const [null] : c.releases;
+
+  static int _compare(_Sortable a, _Sortable b) {
+    for (var i = 0; i < a.key.length; i++) {
+      if (a.key[i] != b.key[i]) return a.key[i] - b.key[i];
+    }
+    return 0;
+  }
+
+  void _merge(SongRowEntry entry) {
+    for (final row in _rows) {
+      if (row._entries.any((e) => e.sourceId == entry.sourceId)) continue;
+      // Against all of them: lengths must not drift along a chain.
+      if (!row._entries.every((e) => _sameRow(e, entry))) continue;
+      final order = _order(entry.sourceId);
+      final at = row._entries.indexWhere((e) => _order(e.sourceId) > order);
+      row._entries.insert(at < 0 ? row._entries.length : at, entry);
+      return;
+    }
+    _rows.add(SongRow._(songRowGroup(entry.match), entry));
+  }
+
+  bool _sameRow(SongRowEntry a, SongRowEntry b) {
+    final x = a.match.candidate;
+    final y = b.match.candidate;
+    final artists = songArtistKeys(x.artists, rules);
+    final others = songArtistKeys(y.artists, rules);
+    final trackA = a.release?.trackNo;
+    final trackB = b.release?.trackNo;
+    return songExactKey(x.title) == songExactKey(y.title) &&
+        artists.length == others.length &&
+        artists.containsAll(others) &&
+        (a.release == null) == (b.release == null) &&
+        songAlbumKey(a.release?.album ?? '') ==
+            songAlbumKey(b.release?.album ?? '') &&
+        songExactKey(x.version) == songExactKey(y.version) &&
+        (x.durationMs == null ||
+            y.durationMs == null ||
+            (x.durationMs! - y.durationMs!).abs() <= _sameLengthMs) &&
+        (trackA == null || trackB == null || trackA == trackB);
+  }
+}
