@@ -51,11 +51,6 @@ void main() {
       expect(lyricsLabelOf(en, LyricsShown(plugin)), 'NetEase · Synced');
     });
 
-    test('the card names the plugin only for both', () {
-      expect(lyricsLabelOf(en, LyricsShown(own), short: true), 'ZingMP3');
-      expect(lyricsLabelOf(en, LyricsShown(plugin), short: true), 'NetEase');
-    });
-
     test('the menu label of the playing source is its name only', () {
       expect(
         onlineSourceLabel(en, plugin: 'ZingMP3', synced: true, nameOnly: true),
@@ -97,25 +92,6 @@ void main() {
     expect(lyricsSummaryLabel(vi, LyricsSummary.lrcPlain), 'Tệp .lrc · Thường');
     expect(lyricsSummaryLabel(vi, LyricsSummary.off), 'Tắt lời');
     expect(lyricsSummaryLabel(vi, LyricsSummary.none), 'Không có lời');
-    expect(
-      lyricsSummaryLabel(vi, LyricsSummary.lrcSynced, short: true),
-      'Tệp .lrc',
-    );
-    expect(
-      lyricsSummaryLabel(vi, LyricsSummary.tagPlain, short: true),
-      'Trong tag',
-    );
-  });
-
-  test('short labels name the source and say nothing when there is none', () {
-    for (final summary in [
-      LyricsSummary.off,
-      LyricsSummary.none,
-      LyricsSummary.unavailable,
-      LyricsSummary.loading,
-    ]) {
-      expect(lyricsSummaryLabel(en, summary, short: true), isEmpty);
-    }
   });
 
   test('a track with no local file reads like one with no lyrics', () {

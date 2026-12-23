@@ -7373,12 +7373,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsLabelNone => 'Không có lời';
 
   @override
-  String get lyricsLabelShortTag => 'Trong tag';
-
-  @override
-  String get lyricsLabelShortLrc => 'Tệp .lrc';
-
-  @override
   String get lyricsPlainNote =>
       'Lời thường, không có mốc thời gian: không tự cuộn.';
 

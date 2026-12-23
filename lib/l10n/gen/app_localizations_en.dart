@@ -8176,12 +8176,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsLabelNone => 'No lyrics';
 
   @override
-  String get lyricsLabelShortTag => 'In tag';
-
-  @override
-  String get lyricsLabelShortLrc => 'LRC file';
-
-  @override
   String get lyricsPlainNote =>
       'Plain lyrics, no time marks: they do not scroll by themselves.';
 

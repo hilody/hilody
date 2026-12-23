@@ -141,15 +141,15 @@ Future<_Live> _pump(
       NowPlayingScrollPage(
         reservedBelow: 200,
         cover: (context, budget) => _Card(onInit: onCoverInit ?? () {}),
-        // Too high for this window: the card shows.
+        // Too high for this window: the line does not show.
         lineHeight: 100,
         line: const Text('line'),
-        below: ValueListenableBuilder(
-          valueListenable: live.time,
-          builder: (context, time, _) => Text(time),
-        ),
-        card: Column(
+        below: Column(
           children: [
+            ValueListenableBuilder(
+              valueListenable: live.time,
+              builder: (context, time, _) => Text(time),
+            ),
             ValueListenableBuilder(
               valueListenable: live.cardHeight,
               builder: (context, height, _) => SizedBox(
@@ -168,7 +168,7 @@ Future<_Live> _pump(
             ),
           ],
         ),
-        deck: const SizedBox.shrink(),
+        deck: (context, drawn) => const SizedBox.shrink(),
         deckHeight: 0,
       ),
     ),
@@ -179,7 +179,6 @@ Future<_Live> _pump(
 const _coverKey = Key('cover');
 const _lineKey = Key('line');
 const _belowKey = Key('buttons');
-const _cardKey = Key('modes card');
 const _deckKey = Key('deck');
 
 /// The blocks of the real page at 100 % text.
@@ -253,20 +252,15 @@ Future<void> _pumpModes(
             width: double.infinity,
           ),
         ),
-        card: _Part(
-          'card',
-          built,
-          key: _cardKey,
-          child: const SizedBox(height: 130, child: Text('card')),
-        ),
-        deck: _Part(
+        deck: (context, drawn) => _Part(
           'deck',
           built,
           key: GlobalObjectKey(tester),
-          child: const SizedBox(
+          child: SizedBox(
             key: _deckKey,
             height: _deck,
             width: double.infinity,
+            child: Text(drawn.name),
           ),
         ),
         deckHeight: _deck,
@@ -293,8 +287,8 @@ Future<TestGesture> _hold(WidgetTester tester, double dy) async {
 
 final _relayouts = <(String, void Function(_Live))>[
   ('a text of the same size changes', (live) => live.time.value = '0:39'),
-  ('a card grows', (live) => live.cardHeight.value += 40),
-  ('a card shrinks', (live) => live.cardHeight.value -= 40),
+  ('a block grows', (live) => live.cardHeight.value += 40),
+  ('a block shrinks', (live) => live.cardHeight.value -= 40),
 ];
 
 void main() {
@@ -435,7 +429,7 @@ void main() {
     await tester.pumpAndSettle();
   }, variant: _mobile);
 
-  group('the lyric line or the card', () {
+  group('where the lyrics go', () {
     for (final (size, scale, cells) in _table) {
       test('${size.width} x ${size.height}, text ×$scale', () {
         for (var i = 0; i < _insets.length; i++) {
@@ -450,7 +444,7 @@ void main() {
             deck: 73,
           );
           expect(
-            (layout.side, layout.line),
+            (layout.side, layout.lyrics == NowPlayingLyricsKind.under),
             cells[i],
             reason: 'bottom inset ${_insets[i]}',
           );
@@ -467,8 +461,52 @@ void main() {
       tester.view.physicalSize = const Size(360, fixed + 191.5);
       await tester.pump();
       expect(find.text('line'), findsNothing);
+      // The deck is told to take the lyrics.
       expect(find.text('card'), findsOneWidget);
     });
+
+    testWidgets('a chosen card gets no line however large the window', (
+      tester,
+    ) async {
+      final layout = nowPlayingLayout(
+        width: 412,
+        height: 891,
+        bottomInset: 0,
+        screenHeight: 915,
+        below: 200,
+        line: 88,
+        deck: 73,
+        chosen: NowPlayingLyricsKind.card,
+      );
+      expect(layout.lyrics, NowPlayingLyricsKind.card);
+      // 891 - 8 - 24 - 200 - 73 = 586, capped at the width's 348.
+      expect(layout.side, 348);
+    });
+
+    // rest = height - 8 - 24 - 200 - 73; under needs rest - 88 - 8 >= 192,
+    // and at 200 % rest - 176 - 8 >= 192.
+    // Below the limit the card gets the line's room back, up to the width's
+    // 348.
+    for (final (name, line, height, cardSide) in [
+      ('100 %', 88.0, 593.0, 287.0),
+      ('200 %', 176.0, 681.0, 348.0),
+    ]) {
+      test('under at its limit, text $name', () {
+        NowPlayingLayout at(double h) => nowPlayingLayout(
+          width: 412,
+          height: h,
+          bottomInset: 0,
+          screenHeight: 915,
+          below: 200,
+          line: line,
+          deck: 73,
+        );
+        expect(at(height).lyrics, NowPlayingLyricsKind.under);
+        expect(at(height).side, 192);
+        expect(at(height - 1).lyrics, NowPlayingLyricsKind.card);
+        expect(at(height - 1).side, cardSide);
+      });
+    }
 
     testWidgets('the deck is pinned at the bottom: blocks in order, nothing '
         'to scroll', (tester) async {
@@ -492,7 +530,7 @@ void main() {
       expect(tester.getRect(find.byKey(_deckKey)).top, greaterThan(360));
       expect(
         tester.getRect(find.byKey(_deckKey)).top,
-        tester.getRect(find.byKey(_cardKey)).bottom,
+        tester.getRect(find.byKey(_belowKey)).bottom,
       );
       _position(tester).jumpTo(_position(tester).maxScrollExtent);
       await tester.pump();
@@ -509,11 +547,12 @@ void main() {
       tester.view.physicalSize = const Size(360, 470);
       await tester.pump();
       expect(find.text('line'), findsNothing);
-      expect(built, ['card']);
+      expect(find.text('card'), findsOneWidget);
+      expect(built, isEmpty);
       tester.view.physicalSize = const Size(360, 800);
       await tester.pump();
       expect(find.text('card'), findsNothing);
-      expect(built, ['card', 'line']);
+      expect(built, ['line']);
       expect(tester.state(find.byType(Scrollable)), same(scroll));
     });
 
@@ -611,7 +650,7 @@ void main() {
     expect(primary.position, same(_position(tester)));
   }, variant: _mobile);
 
-  testWidgets('a card far below the fold comes into view when asked to', (
+  testWidgets('a block far below the fold comes into view when asked to', (
     tester,
   ) async {
     final focus = FocusNode();
@@ -676,7 +715,7 @@ void main() {
       semantics.dispose();
     }, variant: _mobile);
 
-    testWidgets('a card far below the fold is hidden, focusable, and scrolls '
+    testWidgets('a block far below the fold is hidden, focusable, and scrolls '
         'into view when the reader goes to it', (tester) async {
       final semantics = tester.ensureSemantics();
       final focus = FocusNode();
@@ -732,8 +771,7 @@ void main() {
               line: const SizedBox.expand(),
               lineHeight: 88,
               below: const SizedBox(height: 200),
-              card: const SizedBox(height: 120),
-              deck: const SizedBox.shrink(),
+              deck: (context, drawn) => const SizedBox.shrink(),
               deckHeight: 0,
             ),
           ),

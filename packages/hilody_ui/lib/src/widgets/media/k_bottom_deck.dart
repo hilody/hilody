@@ -21,18 +21,25 @@ class KDeckPage {
     required this.text,
     this.icon,
     this.leading,
+    this.content,
     this.onOpen,
   });
 
   final String id;
   final String label;
 
-  /// Null while it is not known yet: a skeleton line of the same height.
+  /// Null while it is not known yet: a skeleton line of the same height,
+  /// unless [content] is given.
   final String? text;
 
   /// Drawn on a tinted tile; [leading] replaces the whole tile.
   final IconData? icon;
   final Widget? leading;
+
+  /// Drawn as the line in place of [text], with its style and height: for a
+  /// line that changes by itself, so the deck is not rebuilt for it. A screen
+  /// reader hears [text] only.
+  final Widget? content;
 
   /// A tap or Enter on the page.
   final VoidCallback? onOpen;
@@ -479,7 +486,16 @@ class _DeckRow extends StatelessWidget {
                       color: labelColor,
                     ),
                   ),
-                if (page.text case final text?)
+                if (page.content case final content?)
+                  SizedBox(
+                    height: KBottomDeck._line(
+                      MediaQuery.textScalerOf(context),
+                      main,
+                      KBottomDeck._textHeight,
+                    ),
+                    child: DefaultTextStyle(style: main, child: content),
+                  )
+                else if (page.text case final text?)
                   Text(
                     text,
                     maxLines: 1,

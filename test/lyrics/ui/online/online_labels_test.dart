@@ -82,23 +82,18 @@ void main() {
         lyricsLabelOf(_vi, LyricsShown(syncedLyrics(1))),
         'Lời trong tag · Đồng bộ',
       );
-      expect(
-        lyricsLabelOf(_vi, LyricsShown(syncedLyrics(1)), short: true),
-        'Trong tag',
-      );
     });
 
-    test('online lyrics: "<plugin> · Đồng bộ"; short is the plugin', () {
+    test('online lyrics: "<plugin> · Đồng bộ"', () {
       final online = LyricsShown(onlineLyrics());
       expect(lyricsLabelOf(_vi, online), 'NetEase · Đồng bộ');
-      expect(lyricsLabelOf(_vi, online, short: true), 'NetEase');
       expect(
         lyricsLabelOf(_vi, LyricsShown(onlineLyrics(synced: false))),
         'NetEase · Thường',
       );
     });
 
-    test('lookup states name themselves; the card has no short word', () {
+    test('lookup states name themselves', () {
       expect(lyricsLabelOf(_vi, const LyricsSearching(1)), 'Đang tìm…');
       expect(
         lyricsLabelOf(
@@ -111,7 +106,6 @@ void main() {
         lyricsLabelOf(_vi, LyricsLookupPaused(DateTime(2030))),
         'Nguồn lời tạm dừng',
       );
-      expect(lyricsLabelOf(_vi, const LyricsSearching(1), short: true), '');
       expect(lyricsLabelOf(_vi, const LyricsNone()), 'Không có lời');
     });
   });

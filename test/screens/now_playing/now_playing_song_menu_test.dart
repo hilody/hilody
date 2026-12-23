@@ -253,7 +253,7 @@ void main() {
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
   ) async {
-    await _pump(tester, size: const Size(360, 584), open: false);
+    await _pump(tester, size: const Size(360, 470), open: false);
     final more = byIconButton('More').first;
     final page = Scrollable.of(tester.element(more)).position;
     expect(page.maxScrollExtent, greaterThan(56));

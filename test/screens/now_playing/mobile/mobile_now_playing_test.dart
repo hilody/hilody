@@ -12,7 +12,6 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -58,7 +57,10 @@ import '../../../support/icon_button_finders.dart';
 /// A window where the lyric line shows under the cover, and one so low that
 /// the lyrics card shows under the buttons.
 const _modes = [('line', Size(390, 844)), ('card', Size(360, 584))];
-const _lowWindow = Size(360, 584);
+
+/// The smallest cover, with the deck scrolled: a page with something to
+/// scroll.
+const _lowWindow = Size(360, 470);
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -242,37 +244,31 @@ void main() {
     ),
   );
 
-  for (final (mode, size) in _modes) {
-    testWidgets(
-      'Hide collapses the $mode and Show again restores the lyrics screen entry',
-      (tester) async {
-        await _open(tester, size: size, overrides: [plain]);
-        final cover = find.byType(NowPlayingCoverBox);
-        final before = tester.getSize(cover);
-        final next = find.byType(NextButton);
-        final y = tester.getCenter(next).dy;
-        await tester.ensureVisible(find.text('Hide'));
-        await tester.pump();
-        await tester.tap(find.text('Hide'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(lyricsBlock(), findsNothing);
-        expect(tester.getSize(cover), before);
-        if (mode == 'line') expect(tester.getCenter(next).dy, y - 96);
-        await tester.tap(find.text('Show again'));
-        await tester.pump();
-        expect(lyricsBlock(), findsOneWidget);
-        if (mode == 'line') expect(tester.getCenter(next).dy, y);
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.ensureVisible(find.text('Show all'));
-        await tester.pump();
-        await tester.tapAt(tester.getCenter(find.text('Show all')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(find.byType(LyricsScreen), findsOneWidget);
-      },
-    );
-  }
+  testWidgets(
+    'Hide collapses the line and Show again restores the lyrics screen entry',
+    (tester) async {
+      await _open(tester, size: const Size(390, 844), overrides: [plain]);
+      final cover = find.byType(NowPlayingCoverBox);
+      final before = tester.getSize(cover);
+      final next = find.byType(NextButton);
+      final y = tester.getCenter(next).dy;
+      await tester.tap(find.text('Hide'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(lyricsBlock(), findsNothing);
+      expect(tester.getSize(cover), before);
+      expect(tester.getCenter(next).dy, y - 96);
+      await tester.tap(find.text('Show again'));
+      await tester.pump();
+      expect(lyricsBlock(), findsOneWidget);
+      expect(tester.getCenter(next).dy, y);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tapAt(tester.getCenter(find.text('Show all')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(LyricsScreen), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'Hide without a queue entry leaves lyrics visible and shows no notice',
@@ -401,10 +397,17 @@ void main() {
     ) async {
       await _open(tester, size: size, textScale: scale);
       expect(tester.takeException(), isNull);
-      // The page scrolls to its end without an error either.
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
+      // A page that scrolls reaches its end without an error either. On one
+      // that fits, the same drag would open the queue.
+      final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      if (page.position.maxScrollExtent > 0) {
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, -2000),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
     });
   }
 
@@ -456,7 +459,7 @@ void main() {
       expect(_seeks(host), hasLength(1));
     });
 
-    for (final size in [_lowWindow, const Size(360, 560)]) {
+    for (final size in [_lowWindow, const Size(360, 460)]) {
       testWidgets(
         'a hold then straight up scrolls the page, no seek at $size',
         (tester) async {
@@ -513,9 +516,9 @@ void main() {
     );
   });
 
-  // Only a card page has something to scroll over the pinned deck.
+  // Only a low page has something to scroll.
   for (final (mode, size) in const [
-    ('card', Size(360, 584)),
+    ('card', _lowWindow),
     ('low card', Size(640, 400)),
   ]) {
     testWidgets(
@@ -585,7 +588,7 @@ void main() {
   testWidgets('at the top a swipe up on the cover scrolls the page', (
     tester,
   ) async {
-    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await pumpPlayerPanel(tester, size: _lowWindow);
     await openNowPlaying(tester);
     final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
         .position;
@@ -619,7 +622,7 @@ void main() {
   // it scrolls, only the cover's own pull does.
   for (final (size, scrolls) in [
     (const Size(390, 844), false),
-    (const Size(360, 584), true),
+    (_lowWindow, true),
   ]) {
     testWidgets('a mouse pull from the cover closes the page at $size', (
       tester,
@@ -735,7 +738,6 @@ void main() {
         y(find.byType(KTimeRow)),
         y(find.byType(PlayPauseButton)),
         y(find.byType(NowPlayingDeck)),
-        if (!line) y(find.byType(LyricsCard)),
       ];
       expect(order, [...order]..sort());
       // One of them, never both.
@@ -1741,11 +1743,11 @@ void main() {
   });
 
   for (final (size, scale, synced) in [
-    (const Size(320, 568), 2.0, false),
+    (const Size(320, 470), 2.0, false),
     (const Size(844, 390), 1.0, false),
     (const Size(640, 288), 2.0, true),
   ]) {
-    testWidgets('a screen reader finds the lyrics card below the fold at '
+    testWidgets('a screen reader finds the lyrics page below the fold at '
         '$size, text x$scale${synced ? ', synced lyrics' : ''}', (
       tester,
     ) async {
@@ -1757,13 +1759,9 @@ void main() {
         overrides: [if (synced) syncedLyrics],
       );
       expect(find.text('First line'), synced ? findsOne : findsNothing);
-      final card = tester.getRect(find.byType(LyricsCard));
+      final card = tester.getRect(lyricsDeck());
       final viewport = tester.getRect(find.byType(CustomScrollView));
       expect(card.top, greaterThan(viewport.bottom));
-      // Out of the reach a scroll view has by itself.
-      if (scale == 2 && synced) {
-        expect(card.top, greaterThan(size.height + 250));
-      }
       expect(
         find.semantics.byPredicate(
           (node) =>
@@ -1868,15 +1866,7 @@ void main() {
             'the next lyrics line is sung',
             100,
             (host) async => tick(host, 700),
-            // The card shows the line after the sung one too.
-            () => find
-                .text(
-                  find.byType(LyricsCard).evaluate().isEmpty
-                      ? 'Second line'
-                      : 'Third line',
-                )
-                .evaluate()
-                .isNotEmpty,
+            () => find.text('Second line').evaluate().isNotEmpty,
           ),
           (
             'a scan reads new tags of the song',

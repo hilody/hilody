@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/platform/state/system_audio_provider.dart';
 import 'package:hilody/src/playback/state/playback_settings_providers.dart';
@@ -19,6 +18,7 @@ import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sound/sound_test_host.dart'
     show RecordingSystemAudio;
 import '../../../shell/support/player_panel_harness.dart';
+import '../support/lyrics_block.dart';
 
 Future<UiHost> _open(
   WidgetTester tester, {
@@ -146,7 +146,7 @@ void main() {
     );
   });
 
-  for (final size in [const Size(360, 584), const Size(800, 1280)]) {
+  for (final size in [const Size(360, 470), const Size(800, 1280)]) {
     for (final (name, step) in [
       ('down', const Offset(1, 4)),
       ('up', const Offset(1, -4)),
@@ -193,7 +193,7 @@ void main() {
   testWidgets('a vertical drag from the strip scrolls the page', (
     tester,
   ) async {
-    final host = await _open(tester, size: const Size(360, 640));
+    final host = await _open(tester, size: const Size(360, 470));
     await host.run(tester, () => host.h.c.setVolume(40));
     expect(_page(tester).maxScrollExtent, greaterThan(0));
     await tester.drag(find.byType(KSlider), const Offset(0, -150));
@@ -271,16 +271,16 @@ void main() {
         // Just above: the line, the cover keeps 192 over the deck.
         await _resize(tester, Size(width, high));
         expect(_hasLine(tester), isTrue);
-        expect(find.byType(LyricsCard), findsNothing);
+        expect(lyricsDeck(), findsNothing);
         expect(_cover(tester).width, inInclusiveRange(192, 193));
         expect(_page(tester).maxScrollExtent, 0);
         expect(_bar(tester).bottom, lessThanOrEqualTo(_deck(tester).top));
         expect(_deck(tester).bottom, high);
-        // One dp lower: the card, and the page scrolls.
+        // One dp lower: the lyrics go to the deck, and the page still fits.
         await _resize(tester, Size(width, low));
         expect(_hasLine(tester), isFalse);
-        expect(find.byType(LyricsCard), findsOneWidget);
-        expect(_page(tester).maxScrollExtent, greaterThan(0));
+        expect(lyricsDeck(), findsOneWidget);
+        expect(_page(tester).maxScrollExtent, 0);
         expect(tester.takeException(), isNull);
       });
     }
@@ -294,7 +294,7 @@ void main() {
       expect(_cover(tester).width, 199);
       expect(_deck(tester).bottom, 640);
       expect(_deck(tester).height, 73 + 24);
-      expect(find.byType(LyricsCard), findsOneWidget);
+      expect(lyricsDeck(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

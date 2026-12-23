@@ -5758,8 +5758,6 @@
   "lyricsLabelLrcPlain": "LRC file · Plain",
   "lyricsLabelOff": "Lyrics off",
   "lyricsLabelNone": "No lyrics",
-  "lyricsLabelShortTag": "In tag",
-  "lyricsLabelShortLrc": "LRC file",
   "lyricsPlainNote": "Plain lyrics, no time marks: they do not scroll by themselves.",
   "lyricsNoneMessage": "No lyrics in the file or in an .lrc file next to the song.",
   "lyricsOffMessageDesktop": "Right-click the lyrics button to turn them back on.",

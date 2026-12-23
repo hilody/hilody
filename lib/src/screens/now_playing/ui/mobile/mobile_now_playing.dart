@@ -14,8 +14,9 @@ import '../../../../library/ui/info/open_song_info.dart';
 import '../../../../library/ui/menus/menu_presenter.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../media/domain/track_info.dart';
+import '../../../../lyrics/domain/lyrics_display_prefs.dart';
+import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
-import '../../../../lyrics/ui/lyrics_card.dart';
 import '../../../../lyrics/ui/now_playing_lyric_line.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
@@ -54,8 +55,8 @@ double _reservedBelow(BuildContext context) =>
     NowPlayingSoundBar.blockHeight;
 
 /// The mobile Now Playing page: cover, the line being sung, title, seek,
-/// controls and the sound bar over the bottom deck, on the cover's tint.
-/// Where the line has no room, the lyrics card stands under the sound bar
+/// controls and the sound bar over the bottom deck, on the cover's tint. The
+/// lyrics stand where the user chose, or in the deck where that has no room
 /// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
 /// value, only narrow selects.
 class MobileNowPlaying extends ConsumerStatefulWidget {
@@ -75,7 +76,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// Opens the queue from the deck; null leaves it inert.
   final VoidCallback? onQueue;
 
-  /// The lyric line or card: opens the lyrics screen; null leaves it inert.
+  /// The lyrics: opens the lyrics screen; null leaves it inert.
   final VoidCallback? onOpenLyrics;
 
   /// The pieces that fly between player surfaces.
@@ -154,6 +155,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
     final lineHidden = watchLineHidden();
+    final place = switch (ref.watch(lyricsNowPlayingPlaceProvider)) {
+      LyricsNowPlayingPlace.card => NowPlayingLyricsKind.card,
+      LyricsNowPlayingPlace.under ||
+      LyricsNowPlayingPlace.title => NowPlayingLyricsKind.under,
+    };
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     void openMenu() => unawaited(
       openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
@@ -179,6 +185,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
               NowPlayingScrollPage(
                 controller: widget.scrollController,
                 lineHidden: lineHidden,
+                lyrics: place,
                 reservedBelow: _reservedBelow(context),
                 cover: (context, budget) => _CoverHandle(
                   onClose: widget.onClose,
@@ -202,7 +209,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     ),
                   ),
                 ),
-                card: _Padded(child: LyricsCard(onOpen: widget.onOpenLyrics)),
                 below: Column(
                   children: [
                     _Padded(
@@ -267,7 +273,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   text: Theme.of(context).textTheme,
                   bottomInset: 0,
                 ),
-                deck: KPanelFade(
+                deck: (context, drawn) => KPanelFade(
                   key: _deckKey,
                   progress: widget.panelProgress,
                   fadeInStart: KPanelFeel.tilesFadeInStart,
@@ -275,6 +281,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     child: NowPlayingDeck(
                       onQueue: widget.onQueue ?? () {},
                       onInfo: () => openInfo?.call(),
+                      lyricsPage:
+                          drawn == NowPlayingLyricsKind.card && !lineHidden,
+                      onOpenLyrics: widget.onOpenLyrics,
                     ),
                   ),
                 ),

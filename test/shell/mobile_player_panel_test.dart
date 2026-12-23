@@ -336,7 +336,7 @@ void main() {
       addTearDown(libraryScroll.dispose);
       await pumpPlayerPanel(
         tester,
-        size: const Size(360, 584),
+        size: const Size(360, 470),
         libraryScroll: libraryScroll,
       );
       libraryScroll.jumpTo(300);

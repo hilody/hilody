@@ -10566,18 +10566,6 @@ abstract class AppLocalizations {
   /// **'No lyrics'**
   String get lyricsLabelNone;
 
-  /// No description provided for @lyricsLabelShortTag.
-  ///
-  /// In en, this message translates to:
-  /// **'In tag'**
-  String get lyricsLabelShortTag;
-
-  /// No description provided for @lyricsLabelShortLrc.
-  ///
-  /// In en, this message translates to:
-  /// **'LRC file'**
-  String get lyricsLabelShortLrc;
-
   /// No description provided for @lyricsPlainNote.
   ///
   /// In en, this message translates to:

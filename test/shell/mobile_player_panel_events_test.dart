@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
+import '../screens/now_playing/support/lyrics_block.dart';
 
 void main() {
   for (final event in [
@@ -330,7 +331,7 @@ void main() {
 
   testWidgets('from the pinned deck: a pull up at the end opens the queue, a '
       'pull down halfway closes', (tester) async {
-    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await pumpPlayerPanel(tester, size: const Size(360, 500));
     await openNowPlaying(tester);
     final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
         .position;
@@ -387,7 +388,7 @@ void main() {
 
   testWidgets('on a page not at its end, a pull up on the deck does nothing; '
       'a tap still opens the queue', (tester) async {
-    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await pumpPlayerPanel(tester, size: const Size(360, 500));
     await openNowPlaying(tester);
     final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
         .position;
@@ -396,6 +397,7 @@ void main() {
     await settlePanel(tester);
     expect(panelState(tester).value, 1);
     expect(page.pixels, 0);
+    await showNextPage(tester);
     await tester.tap(byQueueCard());
     await settlePanel(tester);
     expect(panelState(tester).stage, 2);
@@ -404,7 +406,7 @@ void main() {
   testWidgets(
     'scrolled halfway, one drag down past top closes; next opening starts at top; swipe up at end opens the queue',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(360, 584));
+      await pumpPlayerPanel(tester, size: const Size(360, 470));
       await openNowPlaying(tester);
 
       final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
@@ -596,7 +598,7 @@ void main() {
   testWidgets(
     'scrolled 40 dp: hard downward fling stays open, drag past top by commitDistance + 1 closes; at top: short fast fling closes',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(360, 584));
+      await pumpPlayerPanel(tester, size: const Size(360, 470));
       await openNowPlaying(tester);
 
       ScrollPosition pagePos() =>

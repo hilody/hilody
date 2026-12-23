@@ -5692,8 +5692,6 @@
   "lyricsLabelLrcPlain": "Tệp .lrc · Thường",
   "lyricsLabelOff": "Tắt lời",
   "lyricsLabelNone": "Không có lời",
-  "lyricsLabelShortTag": "Trong tag",
-  "lyricsLabelShortLrc": "Tệp .lrc",
   "lyricsPlainNote": "Lời thường, không có mốc thời gian: không tự cuộn.",
   "lyricsNoneMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài.",
   "lyricsOffMessageDesktop": "Chuột phải nút lời để bật lại nhanh.",

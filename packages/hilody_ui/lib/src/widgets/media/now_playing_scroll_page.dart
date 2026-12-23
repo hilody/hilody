@@ -14,16 +14,29 @@ import 'now_playing_cover_box.dart';
 /// A window lower than this has no room to pin the deck.
 const double _pinnedMinHeight = 480;
 
-/// How the phone Now Playing page is laid out: the cover's side, whether the
-/// lyric line stands under it (else the card further down) and whether the
-/// deck is pinned at the bottom (else it is the last block of the scrolled
-/// page).
-typedef NowPlayingLayout = ({double side, bool line, bool deckPinned});
+/// Where the lyrics stand on the phone Now Playing page.
+enum NowPlayingLyricsKind {
+  /// A page of the bottom deck: nothing of them in the scrolled page.
+  card,
+
+  /// The lyric line under the cover.
+  under,
+}
+
+/// How the phone Now Playing page is laid out: the cover's side, where the
+/// lyrics are drawn and whether the deck is pinned at the bottom (else it is
+/// the last block of the scrolled page).
+typedef NowPlayingLayout = ({
+  double side,
+  NowPlayingLyricsKind lyrics,
+  bool deckPinned,
+});
 
 /// [width] and [height] are the page's, under the top bar; [bottomInset] is
 /// the bottom bar, counted here and nowhere else; [screenHeight] is the
 /// window's. [below] (title to sound bar), [line] and [deck] (without the
-/// bottom bar) are the fixed blocks at the current text size.
+/// bottom bar) are the fixed blocks at the current text size. [chosen] is
+/// drawn where the cover keeps enough beside its block, else the card.
 NowPlayingLayout nowPlayingLayout({
   required double width,
   required double height,
@@ -32,6 +45,7 @@ NowPlayingLayout nowPlayingLayout({
   required double below,
   required double line,
   required double deck,
+  NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
 }) {
   // A sum of scaled heights may land a hair under a whole dp.
   const hair = 1e-6;
@@ -44,24 +58,26 @@ NowPlayingLayout nowPlayingLayout({
       deck +
       hair;
   final pinned = screenHeight >= _pinnedMinHeight;
-  final withLine = math.min(
-    (rest - line - NowPlayingScrollPage.lineGap).floorToDouble(),
-    NowPlayingCoverBox.sideFor(width),
-  );
-  if (withLine >= NowPlayingCoverBox.lineMinSide) {
-    return (side: withLine, line: true, deckPinned: pinned);
+  if (chosen == NowPlayingLyricsKind.under) {
+    final side = math.min(
+      (rest - line - NowPlayingScrollPage.lineGap).floorToDouble(),
+      NowPlayingCoverBox.sideFor(width),
+    );
+    if (side >= NowPlayingCoverBox.lineMinSide) {
+      return (side: side, lyrics: chosen, deckPinned: pinned);
+    }
   }
   return (
     side: NowPlayingCoverBox.sideWithin(width, rest),
-    line: false,
+    lyrics: NowPlayingLyricsKind.card,
     deckPinned: pinned,
   );
 }
 
 /// The mobile Now Playing page: a scrolled column of cover, lyric line and the
 /// rest, over a deck pinned at the bottom. The cover is the only flexible
-/// piece; [nowPlayingLayout] decides its side, the line or the card, and where
-/// the deck goes. Only the chosen lyric block is built. Reading the viewport
+/// piece; [nowPlayingLayout] decides its side, where the lyrics are drawn and
+/// where the deck goes. Reading the viewport
 /// size to lay out is allowed only in this package.
 ///
 /// A sliver viewport, not a [SingleChildScrollView]: that one moves an offset
@@ -76,10 +92,10 @@ class NowPlayingScrollPage extends StatelessWidget {
     required this.reservedBelow,
     required this.cover,
     this.lineHidden = false,
+    this.lyrics = NowPlayingLyricsKind.under,
     required this.line,
     required this.lineHeight,
     required this.below,
-    required this.card,
     required this.deck,
     required this.deckHeight,
   });
@@ -96,15 +112,15 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// Gap between [line] and [below].
   static const double lineGap = KSpace.x2;
 
-  /// Gap between [below] and [card].
-  static const double cardGap = KSpace.x5;
-
   /// Height of [below].
   final double reservedBelow;
 
   /// The cover, given the height it may take (feed it to
   /// [NowPlayingCoverBox.heightBudget]).
   final Widget Function(BuildContext context, double heightBudget) cover;
+
+  /// The kind the user chose.
+  final NowPlayingLyricsKind lyrics;
 
   /// The lyric line under the cover, in a box of exactly [lineHeight].
   final Widget line;
@@ -141,19 +157,17 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// From the title to the sound bar, [reservedBelow] high.
   final Widget below;
 
-  /// The lyrics card, where there is no room for the [line].
-  final Widget card;
-
-  /// The bottom deck, [deckHeight] high without the bottom bar, which it pads
-  /// itself. Give it a [GlobalKey]: it moves between pinned and scrolled.
-  final Widget deck;
+  /// The bottom deck for the kind that is drawn, [deckHeight] high without the
+  /// bottom bar, which it pads itself. Give it a [GlobalKey]: it moves between
+  /// pinned and scrolled.
+  final Widget Function(BuildContext context, NowPlayingLyricsKind drawn) deck;
   final double deckHeight;
 
   /// How far outside the viewport the page stays in the semantics tree, so a
-  /// screen reader reaches the card. The default (250) loses it in landscape
-  /// with large text, where it starts about 330 below the fold of a screen 360
-  /// high. A page that grows past this value needs a larger one: a card beyond
-  /// it is lost to screen readers without an error. It only widens the
+  /// screen reader reaches its end. The default (250) loses it in landscape
+  /// with large text, where a block can start about 330 below the fold of a
+  /// screen 360 high. A page that grows past this value needs a larger one: a
+  /// block beyond it is lost to screen readers without an error. It only widens the
   /// semantics clip: the page is one box, laid out and painted the same
   /// whatever this is.
   static const _semanticsReach = ScrollCacheExtent.pixels(2000);
@@ -169,7 +183,9 @@ class NowPlayingScrollPage extends StatelessWidget {
         below: reservedBelow,
         line: lineHeight,
         deck: deckHeight,
+        chosen: lyrics,
       );
+      final drawnDeck = deck(context, layout.lyrics);
       final hasScope = KPullScope.maybeOf(context) != null;
       Widget scrollView = CustomScrollView(
         controller: controller,
@@ -187,7 +203,7 @@ class NowPlayingScrollPage extends StatelessWidget {
                 const SizedBox(height: topGap),
                 cover(context, layout.side),
                 const SizedBox(height: coverGap),
-                if (layout.line)
+                if (layout.lyrics == NowPlayingLyricsKind.under)
                   _lyrics(
                     context,
                     Column(
@@ -202,20 +218,9 @@ class NowPlayingScrollPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                // The key keeps its state when the line gives way to the card
-                // or comes back.
+                // The key keeps its state when the line goes or comes back.
                 KeyedSubtree(key: const ValueKey('below'), child: below),
-                if (!layout.line)
-                  _lyrics(
-                    context,
-                    Column(
-                      children: [
-                        const SizedBox(height: cardGap),
-                        card,
-                      ],
-                    ),
-                  ),
-                if (!layout.deckPinned) deck,
+                if (!layout.deckPinned) drawnDeck,
               ],
             ),
           ),
@@ -239,7 +244,7 @@ class NowPlayingScrollPage extends StatelessWidget {
             KPullArea(
               onStart: () =>
                   KPullScope.maybeOf(context)?.start() ?? KPullDrag.dead,
-              child: deck,
+              child: drawnDeck,
             ),
         ],
       );

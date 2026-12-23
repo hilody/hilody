@@ -393,7 +393,7 @@ void main() {
       },
     );
   }
-  for (final size in [const Size(360, 584), const Size(360, 640)]) {
+  for (final size in [const Size(360, 470), const Size(360, 500)]) {
     testWidgets(
       'the page scrolls before a fresh upward swipe opens the queue at $size',
       (tester) async {

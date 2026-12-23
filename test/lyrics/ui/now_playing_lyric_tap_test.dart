@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KStatusLine;
 import 'package:material_ui/material_ui.dart';
 
@@ -18,14 +18,23 @@ const _network = LyricsLookupFailed(reason: LookupFailReason.network, asked: 1);
 const _miss = LyricsNotFound(asked: 1, off: 0);
 const _toast = 'Lyrics turned on for this song';
 
-/// The line and the card do the same in every state.
+/// The line and the deck's lyrics page do the same in every state.
 final _blocks = <(String, Type, Widget Function(VoidCallback openLyrics))>[
   (
     'line',
     NowPlayingLyricLine,
     (open) => NowPlayingLyricLine(onOpenLyrics: open),
   ),
-  ('card', LyricsCard, (open) => LyricsCard(onOpen: open)),
+  (
+    'deck',
+    NowPlayingDeck,
+    (open) => NowPlayingDeck(
+      onQueue: () {},
+      onInfo: () {},
+      lyricsPage: true,
+      onOpenLyrics: open,
+    ),
+  ),
 ];
 
 /// Frames without waiting for a ring that never stops.
@@ -280,43 +289,40 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('a screen reader hears the state and what a tap does', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        final host = await open(tester, _network);
-        final spoken = find.bySemanticsLabel(RegExp(r'^Lyrics · '));
-        Matcher button(String label, [String? hint]) => isSemantics(
-          label: label,
-          isButton: true,
-          hasTapAction: true,
-          onTapHint: hint,
-        );
-        expect(
-          tester.getSemantics(spoken),
-          button('Lyrics · Network error while searching. Try again'),
-        );
-        host.play(1, const LyricsSearching(1));
-        await tester.pump();
-        expect(
-          tester.getSemantics(spoken),
-          button('Lyrics · Searching for lyrics…', 'Open the lyrics screen'),
-        );
-        // The action is in the name, not in the hint: iOS ignores the hint,
-        // and Android would read it twice.
-        host.play(1, LyricsShown(plainLyrics(3)));
-        await tester.pump();
-        expect(
-          tester.getSemantics(spoken),
-          button(
-            // The card names the source of lyrics that show; the line the state.
-            name == 'card'
-                ? 'Lyrics · LRC file. Show all'
-                : 'Lyrics · Lyrics don’t follow the song. Show all',
-          ),
-        );
-        handle.dispose();
-      });
+      // The deck names its pages its own way, covered with its tests.
+      if (name == 'line') {
+        testWidgets('a screen reader hears the state and '
+            'what a tap does', (tester) async {
+          final handle = tester.ensureSemantics();
+          final host = await open(tester, _network);
+          final spoken = find.bySemanticsLabel(RegExp(r'^Lyrics · '));
+          Matcher button(String label, [String? hint]) => isSemantics(
+            label: label,
+            isButton: true,
+            hasTapAction: true,
+            onTapHint: hint,
+          );
+          expect(
+            tester.getSemantics(spoken),
+            button('Lyrics · Network error while searching. Try again'),
+          );
+          host.play(1, const LyricsSearching(1));
+          await tester.pump();
+          expect(
+            tester.getSemantics(spoken),
+            button('Lyrics · Searching for lyrics…', 'Open the lyrics screen'),
+          );
+          // The action is in the name, not in the hint: iOS ignores the hint,
+          // and Android would read it twice.
+          host.play(1, LyricsShown(plainLyrics(3)));
+          await tester.pump();
+          expect(
+            tester.getSemantics(spoken),
+            button('Lyrics · Lyrics don’t follow the song. Show all'),
+          );
+          handle.dispose();
+        });
+      }
     });
   }
 }

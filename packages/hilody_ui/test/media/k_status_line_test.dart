@@ -36,9 +36,8 @@ void main() {
         Builder(
           builder: (context) => Theme(
             data: Theme.of(context).copyWith(
-              textTheme: Theme.of(context).textTheme.copyWith(
-                bodyMedium: const TextStyle(fontSize: 17),
-              ),
+              textTheme: Theme.of(context).textTheme
+                  .copyWith(bodyMedium: const TextStyle(fontSize: 17)),
             ),
             child: const KStatusLine(text: 'No lyrics', action: 'Retry'),
           ),

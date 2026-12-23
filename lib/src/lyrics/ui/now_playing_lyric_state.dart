@@ -61,8 +61,8 @@ String lyricStateTitle(AppLocalizations l10n, TrackLyrics lyrics) =>
 
 /// What Now Playing says about the lyrics of the playing song when there is
 /// no sung line to show: a short sentence, the word of the action, and where
-/// a tap leads. The line under the cover and the lyrics card both use it, so
-/// they say and do the same.
+/// a tap leads. The line under the cover and the deck's lyrics page both use
+/// it, so they say and do the same.
 class NowPlayingLyricState {
   const NowPlayingLyricState._({
     this.text = '',
@@ -171,7 +171,7 @@ String lyricStateLabel(AppLocalizations l10n, NowPlayingLyricState state) {
   return action == null ? named : '$named. $action';
 }
 
-/// The row of a [NowPlayingLyricState], on the line and on the card. It takes
+/// The row of a [NowPlayingLyricState] on the page. It takes
 /// the same height with and without words.
 class LyricStateRow extends ConsumerWidget {
   const LyricStateRow(this.state, {super.key, this.centered = false});

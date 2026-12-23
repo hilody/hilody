@@ -43,9 +43,6 @@ enum TranslationSize {
   final double plainReplacedOriginal;
 
   /// Font size (logical pixels) of the translation of the sung line on the
-  /// Now Playing card.
+  /// Now Playing page.
   final double card;
-
-  /// Its line height: the 18 / 13 of the medium size at every size.
-  double get cardLineHeight => card * 18 / 13;
 }
