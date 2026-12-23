@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show OffsetLayer;
@@ -55,12 +56,14 @@ Future<void> aiSettingsShot(
 
 /// Scrolls [target] into view (the page builds lazily on a short window).
 Future<void> aiSettingsReveal(WidgetTester tester, Finder target) async {
-  if (target.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      target,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+  // Jumps, not drags: on a phone a drag flings past a row, which the lazy list
+  // then drops again.
+  final page = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  while (target.evaluate().isEmpty && page.pixels < page.maxScrollExtent) {
+    page.jumpTo(math.min(page.pixels + 300, page.maxScrollExtent));
+    await tester.pump();
   }
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();

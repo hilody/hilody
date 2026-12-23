@@ -87,9 +87,13 @@ MemorySettingsStore _promptStore(List<PromptTemplate> list) {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async => _l = await loadViStrings());
+
+  // The phone's own keyboard would open and cover part of the small window.
+  setUp(binding.testTextInput.register);
+  tearDown(binding.testTextInput.unregister);
 
   for (final MapEntry(key: shell, value: size) in aiSettingsShells.entries) {
     Future<void> shot(WidgetTester t, String name) =>
