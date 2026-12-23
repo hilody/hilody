@@ -10,15 +10,13 @@ import '../pull/k_pull_area.dart';
 import '../pull/k_pull_controller.dart';
 import '../pull/k_pull_scope.dart';
 import 'k_bottom_deck.dart';
+import 'now_playing_arc_layout.dart';
 import 'now_playing_bleed.dart';
 import 'now_playing_cover_box.dart';
 
 /// How much of the window's height a picture grown past the square cover's
 /// place takes at most.
 const double _pictureMaxShare = 0.63;
-
-/// A window lower than this has no room to pin the deck.
-const double _pinnedMinHeight = 480;
 
 /// Where the lyrics stand on the phone Now Playing page.
 enum NowPlayingLyricsKind {
@@ -48,8 +46,11 @@ typedef NowPlayingLayout = ({
   bool deckPinned,
 
   /// The height of the full-bleed picture from the top of the screen; 0 for
-  /// the rounded square.
+  /// the rounded square. With [arc] the height of the cover's box.
   double picture,
+
+  /// Where the pieces of the round cover stand; null for the other kinds.
+  NowPlayingArcPlace? arc,
 });
 
 /// Heights a tall deck row wants and the least it is worth.
@@ -71,6 +72,11 @@ typedef TallRow = ({double want, double min});
 /// the row grows to [cardRow] or [blockRow] (the latter for a deck without
 /// lyrics), the cover giving up to 40 for it, or stays compact where even its
 /// least does not fit. With neither, the row is always compact.
+///
+/// With [arc] (and [bleed]: an upright window) the round cover is tried first
+/// (see [nowPlayingArcLayout]); where it does not fit the page is laid out as
+/// above. Its lyrics block is [titleLine] high, whatever [chosen] says of
+/// under the cover or under the title.
 NowPlayingLayout nowPlayingLayout({
   required double width,
   required double height,
@@ -85,10 +91,27 @@ NowPlayingLayout nowPlayingLayout({
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
   bool bleed = false,
   double topInset = 0,
+  NowPlayingArcNeeds? arc,
 }) {
+  if (arc != null && bleed) {
+    final round = nowPlayingArcLayout(
+      width: width,
+      height: height + topInset,
+      topInset: topInset,
+      bottomInset: bottomInset,
+      screenHeight: screenHeight,
+      block: titleLine,
+      deck: deck,
+      needs: arc,
+      cardRow: cardRow,
+      blockRow: blockRow,
+      chosen: chosen,
+    );
+    if (round != null) return round;
+  }
   // A sum of scaled heights may land a hair under a whole dp.
   const hair = 1e-6;
-  final pinned = screenHeight >= _pinnedMinHeight;
+  final pinned = screenHeight >= nowPlayingPinnedMinHeight;
   final compact = deck - KBottomDeck.headHeight;
   final cap = NowPlayingCoverBox.sideFor(width);
 
@@ -217,6 +240,7 @@ NowPlayingLayout nowPlayingLayout({
         lyrics: chosen,
         deckPinned: pinned,
         picture: drawn.picture,
+        arc: null,
       );
     }
   }
@@ -233,6 +257,7 @@ NowPlayingLayout nowPlayingLayout({
         : NowPlayingLyricsKind.card,
     deckPinned: pinned,
     picture: drawn.picture,
+    arc: null,
   );
 }
 
