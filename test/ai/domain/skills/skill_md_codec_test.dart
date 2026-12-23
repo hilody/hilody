@@ -444,6 +444,11 @@ void main() {
       'metadata:\n  Allowed_Tools: a',
       '"Allowed-Tools": a',
       'x: 1\n  Allowed_Tools: a',
+      'x: 1\n  allowedTools: a',
+      'allowedTools: Read',
+      'allowed.tools: Read',
+      'allowed--tools: Read',
+      'Metadata:\n  hilody-tools: none',
     ]) {
       final result = parse(lines);
       expect(result, isA<SkillMdError>(), reason: lines);

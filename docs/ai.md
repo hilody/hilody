@@ -311,7 +311,8 @@ the error and stack trace while storing `'tool failed'`.
   `metadata.hilody-tools`; a tool list it cannot read in full (bad name, over
   64 names, both keys) is an error, never cut. So is a scope key in the wrong
   place: a top-level `hilody-tools`, `allowed-tools` under `metadata`, or
-  either one indented below a line that already has a value.
+  either one indented below a line that already has a value; and a scope key,
+  or `metadata`, that differs in case or in `-`, `_`, `.`.
 - A top-level `|` or `>` value (`+` / `-`, a comment) is read: the blank and
   indented lines after it are its text, joined to one line, and hold no keys.
   Refused on `allowed-tools`, `metadata`, a key under `metadata`, and with an

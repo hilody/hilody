@@ -58,7 +58,7 @@ class SkillMdResult extends SkillMdParse {
   final String name;
   final String description;
 
-  /// False when the file has no `description` key at all.
+  /// False when the file has no `description` key, or one with no value.
   final bool hasDescription;
   final String instructions;
 
@@ -90,16 +90,23 @@ final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
 /// A scope key however it is cased or joined, also behind a quote, a dash or
 /// a hidden character.
 final _scopeKey = RegExp(
-  r'(?:^|[^A-Za-z0-9_.-])(?:allowed[-_]tools|hilody[-_]tools)[^A-Za-z0-9_.-]*:',
+  r'(?:^|[^A-Za-z0-9_.-])(?:allowed|hilody)[-_.]*tools[^A-Za-z0-9_.-]*:',
   caseSensitive: false,
 );
 
-/// Refuses a scope key written another way, such as `Allowed_Tools`: skipped
-/// as unknown, it would give the skill every tool.
+final _joiners = RegExp('[-_.]');
+
+/// Refuses a key that carries the scope written another way, such as
+/// `Allowed_Tools`: skipped as unknown, it would give the skill every tool.
 void _refuseMiswrittenScope(Iterable<_Entry> entries) {
   for (final entry in entries) {
-    final key = entry.key.toLowerCase().replaceAll('_', '-');
-    if (entry.key != key && (key == 'allowed-tools' || key == _toolsKey)) {
+    final exact = switch (entry.key.toLowerCase().replaceAll(_joiners, '')) {
+      'allowedtools' => 'allowed-tools',
+      'hilodytools' => _toolsKey,
+      'metadata' => 'metadata',
+      _ => entry.key,
+    };
+    if (entry.key != exact) {
       throw _Fail(SkillMdErrorKind.badLine, entry.line);
     }
   }
