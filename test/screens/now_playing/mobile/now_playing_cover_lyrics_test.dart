@@ -383,6 +383,9 @@ void main() {
       final before = host.container.read(nowPlayingProvider).value!.entryId;
       await host.run(tester, () async {
         await tester.drag(_sides, const Offset(-200, 0));
+        // The skip is sent once the slide has finished.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
       });
       await _frames(tester);
       expect(

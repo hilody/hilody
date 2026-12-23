@@ -147,6 +147,36 @@ class _NowPlayingCoverSidesState extends ConsumerState<NowPlayingCoverSides> {
   }
 }
 
+/// What the lyrics stand on: the cover, blurred and darkened.
+class CoverLyricsGround extends StatelessWidget {
+  const CoverLyricsGround({super.key, required this.art, required this.side});
+
+  final TrackArt art;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = hilodyColorScheme(
+      Theme.of(context).colorScheme.primary,
+      Brightness.dark,
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          child: TrackCover(
+            art: art,
+            size: CoverSize.full,
+            dimension: side,
+            blurSigma: _blurSigma,
+          ),
+        ),
+        ColoredBox(color: dark.scrim.withValues(alpha: coverLyricsShade)),
+      ],
+    );
+  }
+}
+
 class _LyricsSide extends StatefulWidget {
   const _LyricsSide({
     required this.trackArt,
@@ -178,6 +208,14 @@ class _LyricsSideState extends State<_LyricsSide> {
     final base = Theme.of(context);
     final dark = hilodyColorScheme(base.colorScheme.primary, Brightness.dark);
     final outer = KPullScope.maybeOf(context);
+    // Full bleed: the text stays out of the status bar and above the fade.
+    final bleed = NowPlayingBleed.maybeOf(context);
+    final inset = bleed == null
+        ? EdgeInsets.zero
+        : EdgeInsets.only(
+            top: bleed.topInset,
+            bottom: bleed.height * NowPlayingBleed.fade,
+          );
     // A pull down at the top of the lyrics collapses the page, when the page
     // itself has nothing left to scroll back.
     KPullDrag onStart() {
@@ -204,31 +242,26 @@ class _LyricsSideState extends State<_LyricsSide> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeSemantics(
-            child: TrackCover(
-              art: widget.trackArt,
-              size: CoverSize.full,
-              dimension: widget.side,
-              blurSigma: _blurSigma,
-            ),
-          ),
-          ColoredBox(color: dark.scrim.withValues(alpha: coverLyricsShade)),
-          DefaultTextStyle.merge(
-            style: TextStyle(color: dark.onSurface),
-            // The box is inside the page: the system bar is not its own.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: KPullScope(
-                onStart: onStart,
-                pulling: outer?.pulling,
-                child: PrimaryScrollController(
-                  controller: _scroll,
-                  automaticallyInheritForPlatforms: const {
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                  },
-                  child: _CoverLyrics(onOpenLyrics: widget.onOpenLyrics),
+          CoverLyricsGround(art: widget.trackArt, side: widget.side),
+          Padding(
+            padding: inset,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: dark.onSurface),
+              // The box is inside the page: the system bar is not its own.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: KPullScope(
+                  onStart: onStart,
+                  pulling: outer?.pulling,
+                  child: PrimaryScrollController(
+                    controller: _scroll,
+                    automaticallyInheritForPlatforms: const {
+                      TargetPlatform.android,
+                      TargetPlatform.iOS,
+                    },
+                    child: _CoverLyrics(onOpenLyrics: widget.onOpenLyrics),
+                  ),
                 ),
               ),
             ),

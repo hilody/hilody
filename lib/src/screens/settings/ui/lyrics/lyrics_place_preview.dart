@@ -6,7 +6,14 @@ import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 /// A drawing of the phone's Now Playing with the lyrics (in `primary`) where
 /// [place] puts them.
 class LyricsPlacePreview extends StatelessWidget {
-  const LyricsPlacePreview({super.key, required this.place});
+  const LyricsPlacePreview({
+    super.key,
+    required this.place,
+    this.bleed = false,
+  });
+
+  /// The cover across the whole width, from the top.
+  final bool bleed;
 
   final LyricsNowPlayingPlace place;
 
@@ -17,6 +24,7 @@ class LyricsPlacePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final fade = NowPlayingBleed.fadeStops(NowPlayingBleed.fade);
     final ink = scheme.onSurface.withValues(alpha: 0.22);
     Widget bar(double height, [Color? color]) => Container(
       height: height,
@@ -42,11 +50,26 @@ class LyricsPlacePreview extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              width: _cover,
-              height: _cover,
+              width: bleed ? double.infinity : _cover,
+              height: bleed ? _cover + KSpace.x2 : _cover,
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.55),
-                borderRadius: KRadius.sm,
+                color: bleed ? null : scheme.primary.withValues(alpha: 0.55),
+                borderRadius: bleed ? null : KRadius.sm,
+                // Its lower part fades into the page, as the picture does.
+                gradient: !bleed
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          scheme.primary.withValues(alpha: 0.55),
+                          for (final s in fade)
+                            scheme.primary.withValues(
+                              alpha: 0.55 * (1 - s.coverage),
+                            ),
+                        ],
+                        stops: [0, for (final s in fade) s.stop],
+                      ),
               ),
               // The lyrics side of the cover: the sung line among its lines.
               child: place != LyricsNowPlayingPlace.cover

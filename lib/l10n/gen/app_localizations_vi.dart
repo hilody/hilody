@@ -5239,6 +5239,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Hiển thị';
 
   @override
+  String get settingsAppearanceNowPlayingCover => 'Bìa Now Playing';
+
+  @override
+  String get settingsCoverSection => 'Kiểu bìa';
+
+  @override
+  String get settingsCoverHint =>
+      'Chỉ đổi màn Đang phát trên điện thoại. Mini player, danh sách và thông báo giữ bìa vuông. Bài không có ảnh bìa vẫn giữ kiểu, với ảnh mặc định.';
+
+  @override
+  String get settingsCoverSquare => 'Vuông';
+
+  @override
+  String get settingsCoverSquareDesc => 'Ảnh bo góc ở giữa';
+
+  @override
+  String get settingsCoverBleed => 'Tràn viền';
+
+  @override
+  String get settingsCoverBleedDesc => 'Tới mép màn, mờ dần vào nền';
+
+  @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
 
   @override

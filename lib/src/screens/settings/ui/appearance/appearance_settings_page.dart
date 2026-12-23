@@ -15,6 +15,7 @@ import '../settings_scaffold.dart';
 import '../soon_row.dart';
 import 'app_color_row.dart';
 import 'fonts/font_labels.dart';
+import 'now_playing_cover_labels.dart';
 import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
 import 'theme_language_rows.dart';
 
@@ -131,6 +132,16 @@ class _AppearanceSettingsPageState
               value: Text(seekBarDrawnTitle(l10n, seekStyle)),
               onTap: () => context.push(SettingsPaths.seekBar),
             ),
+            // The phone page only: the desktop one has its own cover.
+            if (!desktop)
+              SetupValueRow(
+                icon: KIcons.image,
+                title: Text(l10n.settingsAppearanceNowPlayingCover),
+                value: Text(
+                  nowPlayingCoverName(l10n, ref.watch(nowPlayingCoverProvider)),
+                ),
+                onTap: () => context.push(SettingsPaths.nowPlayingCover),
+              ),
             if (desktop)
               SoonRow(
                 icon: KIcons.windowFrame,

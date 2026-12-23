@@ -12,6 +12,9 @@ class FlightLook {
     this.title,
     this.artist,
     required this.coverRadius,
+    this.coverFade = 0,
+    this.coverShade,
+    this.coverShadeHeight = 0,
     this.prominentNext = true,
     this.playInset = 0,
     this.maxTextScale,
@@ -22,6 +25,14 @@ class FlightLook {
   final TextStyle? title;
   final TextStyle? artist;
   final BorderRadius coverRadius;
+
+  /// Share of the cover's height that fades out at its lower edge.
+  final double coverFade;
+
+  /// The shade behind the status bar over the top of the cover, and how far
+  /// down it reaches; null draws none.
+  final Color? coverShade;
+  final double coverShadeHeight;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).
