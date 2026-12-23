@@ -2,7 +2,7 @@
 
 Public contract for plugin authors: manifest, QuickJS environment, limits, host
 globals, and script kinds (`lyrics`, `translate`, `ai-translate`, `streaming`,
-`ai-chat`). For declarative seek bar skins (`skin.json`), see
+`metadata`, `ai-chat`). For declarative seek bar skins (`skin.json`), see
 [skins.md](skins.md).
 See [plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals and
 [plugins.md](plugins.md) for package validation, install, network, and runner.
@@ -110,7 +110,8 @@ Synchronous HTTP call. `options`:
   (when pausing is enabled for that consumer) pauses the install (1-900 s,
   default 60 s); a caught host `RateLimitedError` alone does not. HTTP 429/503
   records a separate rate-limit signal prioritized if the script returns
-  `Response.success(...)` with an empty or rejected answer.
+  `Response.success(...)` with an empty or rejected answer. Exception:
+  [`song`](#metadata-scripts), where results or `[]` outrank that signal.
 - Same-plugin requests space >= 100 ms apart; spacing wait counts against
   request timeout and call wall time, and only a positive wait leaving `< 1 s`
   triggers early `NetworkError`. Per-request timeout gets remaining wall time
@@ -249,7 +250,7 @@ ignored and preserved in raw stored `plugin.json`.
 | Field | Rule |
 |---|---|
 | `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
-| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
+| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
 | `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..2147483647` |
 | `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
@@ -258,11 +259,11 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
 | `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
-| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
+| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `metadata` (`song`), `ai-chat` (`chat`) |
 | `lyrics` | Optional object `{romanized?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). Advisory for listing only; the host still accepts romanized/ruby output when omitted |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
 | `chat` | Required on `ai-chat`; non-null refused on all others |
-| `config` | Optional object (`null` = absent, <= 20 fields) |
+| `config` | Optional object (`null` = absent, <= 20 fields). Refused on `metadata` |
 
 In `hilody-plugins`, plugins live in `src/<type>/<slug>/` (`<type> == metadata.type`);
 `tools/build.py` builds `dist/<slug>/plugin.zip`, copies `icon.png` without
@@ -594,6 +595,78 @@ plugin code.
 | `blocked` | `invalidResponse` | Model safety filter refused |
 | `empty` | `invalidResponse` | Model returned empty output |
 | `server` | `server` | Provider or plugin failure |
+
+## Metadata scripts
+
+Type `metadata` declares `script.song`, which finds information about one song
+so it can be filled into its tags. `script.song` is required, `config` is
+refused (a `format: url` field would open addresses outside `metadata.hosts`)
+and hosts are full names (no wildcards). Other script keys are kept and unused.
+
+**Not in the app yet:** the app installs, lists, updates and removes metadata
+plugins, but nothing calls `song`. The input, reading rules, run options and
+error handling below are the contract the caller will follow.
+
+**Input:** `{"title": "Shape of You", "artist": "Ed Sheeran"}`. `title` is 1-300
+characters and required; `artist` is 0-300 characters, `""` when unknown. Both
+are exactly the text the user sees in the two search fields. Nothing else is
+sent; ignore unknown fields.
+
+**Output:** `Response.success([...])`, an array of candidates, best first. Return
+`[]` when nothing is found.
+
+```json
+[{"id": "a09e947f", "title": "Shape of You", "artists": ["Ed Sheeran"],
+  "durationMs": 233713, "version": "",
+  "releases": [{"album": "÷", "albumArtists": ["Ed Sheeran"], "date": "2017-03-03",
+                "trackNo": 4, "trackTotal": 16, "discNo": 1, "discTotal": 1,
+                "compilation": false}]}]
+```
+
+| Field | Reading rule |
+|---|---|
+| whole answer | checked before reading: at most 256 KiB (UTF-8); larger or not an array is a data error; candidates after the 10th are dropped |
+| `id` | required, 1-256 characters; with control characters the candidate is dropped, not cleaned; repeated ids keep the first |
+| `title`, `artists[]` | required; each string 1-300; 1-20 artists |
+| text total | title plus joined artists at most 2 KiB (UTF-8), else the candidate is dropped; album plus joined album artists at most 2 KiB, else that release is dropped |
+| `durationMs` | integer > 0 and < 24 h; anything else counts as absent |
+| `version` | optional, at most 200: the source's note such as "live" or "Korean version", always shown. A wrong or too long value drops the whole candidate |
+| `releases[]` | optional, at most 50, preferred first, the rest dropped; `album` required (1-300), the others optional, `albumArtists` like `artists`. A broken release is dropped alone. Merge two releases only when album, album artists, date, disc and track numbers all match |
+| `compilation` | optional, `true` for a compilation or various-artists release; any other value counts as absent |
+| `date` | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, a real calendar date, year 1000-2100. Release date only; leave it out when the source has only an upload date |
+| track and disc numbers | integers 1-999; a wrong half, a number above its total, or a total without a number drops the pair |
+| wrong release field | the field is dropped but remembered as wrong, not absent: the tag keeps its value |
+
+Every string is untrusted: control, hidden and bidirectional characters are
+removed and white space collapsed before lengths are checked. Long strings are
+not cut. A broken candidate is dropped alone; a non-empty array with no valid
+candidate is a data error. Text is shown as plain text, and the source name on
+screen is the installed plugin's name, never taken from the answer.
+
+**Run:** an urgent run with a 30 s timeout that logs no input or script text and
+keeps no `localStorage` between calls; logs hold only the failure kind, status
+code, duration and hosts declared in `metadata.hosts`. A new run starts at least
+1 s after the previous one ended or was cancelled; space the requests within one
+run yourself.
+
+**Errors:** when the script cannot get an answer it must return `Response.error`
+with a `kind`, so `[]` means the source was asked and has no such song.
+
+| Finished run | Read as |
+|---|---|
+| candidates, even after a 429/503 signal or a failed `fetch` | results |
+| `[]` with no sticky fetch failure (a 429/503 signal alone is a successful retry) | not found |
+| `[]` with a sticky fetch failure | that failure |
+| JSON of the wrong shape | plugin error, even after a 503 |
+| `Response.error`, timeout | that error |
+
+This differs from the other kinds: a 429/503 signal never outranks results or
+`[]`.
+
+**Later relaxations:** this app requires `script.song` and refuses `config`. A
+future metadata plugin without `song`, or with `config`, must declare a new
+`features` entry in `plugins.json`; without it an older app offers the install
+and then reports a broken `plugin.json` instead of "needs a newer Hilody".
 
 ## Seek bar skins
 
