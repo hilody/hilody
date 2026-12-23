@@ -9,6 +9,8 @@ import 'package:hilody/src/plugins/data/install/held_packages.dart';
 import 'package:hilody/src/plugins/data/install/package_sources.dart';
 import 'package:hilody/src/plugins/data/install/plugin_actions.dart';
 import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
+import 'package:hilody/src/plugins/data/install/update_downloads.dart';
+import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/data/install/write_queue.dart';
 import 'package:hilody/src/plugins/data/logs/plugin_run_log.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
@@ -81,6 +83,7 @@ class InstallHarness {
     files = PluginFiles(dir, clock: () => ++now, writeFile: writeFile);
     config = PluginConfigStore(db, rows);
     catalogs = CatalogCache();
+    resolver = (_) async => [publicIp()];
     fetcher = FakeFetcher((uri) async {
       final zip = zips[uri.toString()];
       return zip == null ? failed(FetchFailureKind.network) : served(zip);
@@ -99,15 +102,12 @@ class InstallHarness {
     );
     storage = PluginStorageStore(db, queue);
     held = HeldPackages(
-      sources: PackageSources(
-        fetcher: fetcher,
-        guard: RepoAddressGuard(resolver: (_) async => [publicIp()]),
-        picker: picker,
-      ),
+      sources: PackageSources(fetcher: fetcher, guard: guard, picker: picker),
       checker: checker,
       rows: rows,
       repoRows: repoRows,
       catalogs: catalogs,
+      tokens: tokens,
     );
     actions = PluginActions(
       queue: queue,
@@ -118,6 +118,7 @@ class InstallHarness {
       storage: storage,
       logs: logs,
       held: held,
+      downloads: downloads,
       catalogs: catalogs,
       runGate: runGate,
       streamingUnlocked: () => unlocked,
@@ -152,6 +153,12 @@ class InstallHarness {
   late final PluginStorageStore storage;
   late final PluginRunLog logs;
   late final HeldPackages held;
+  final tokens = HeldTokenStore();
+  late final guard = RepoAddressGuard(resolver: (host) => resolver(host));
+  final downloads = UpdateDownloads();
+
+  /// Address lookup of a download; a test replaces it to hang or fail one.
+  late Future<List<InternetAddress>> Function(String host) resolver;
   late final PluginActions actions;
 
   /// Stores a repository whose catalog lists one entry per [entries] (slug to

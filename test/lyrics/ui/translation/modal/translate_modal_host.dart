@@ -194,7 +194,9 @@ class TranslateHost {
           (ref) => AsyncData(ref.watch(this.services)),
         ),
         translateTuneProvider.overrideWith(
-          (ref, id) => AsyncData(ref.watch(this.tune)),
+          (ref, id) => id == tuneLoadingFor
+              ? const AsyncLoading()
+              : AsyncData(ref.watch(this.tune)),
         ),
         translationCommandsProvider.overrideWith(
           (ref) => FakeCommands(ref, this),
@@ -231,6 +233,9 @@ class TranslateHost {
   /// What the fake commands were asked, in order.
   final calls = <String>[];
   bool targetOk = true;
+
+  /// Set before [open]: the settings of this plugin never arrive.
+  String? tuneLoadingFor;
 
   /// While set, saving the service, the language or the note waits for it.
   Completer<void>? gate;

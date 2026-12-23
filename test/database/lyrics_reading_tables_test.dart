@@ -39,7 +39,8 @@ void main() {
               source: 'plugin-ai-1',
               language: 'ja',
               linesJson: '{"夜空の星":{"text":"yozora no hoshi"}}',
-              pluginVersion: const Value('2.0.0'),
+              settingsJson: const Value('{"pluginVersion":2}'),
+              complete: const Value(false),
               updatedAt: 2000,
             ),
           );
@@ -49,12 +50,14 @@ void main() {
       final engineRow = rows.singleWhere((r) => r.source == 'engine');
       expect(engineRow.engineVersion, '1.0.0');
       expect(engineRow.dictVersion, 'ja-ipadic-1');
-      expect(engineRow.pluginVersion, isNull);
+      expect(engineRow.settingsJson, isNull);
+      expect(engineRow.complete, isTrue);
 
       final pluginRow = rows.singleWhere((r) => r.source == 'plugin-ai-1');
       expect(pluginRow.engineVersion, isNull);
       expect(pluginRow.dictVersion, isNull);
-      expect(pluginRow.pluginVersion, '2.0.0');
+      expect(pluginRow.settingsJson, '{"pluginVersion":2}');
+      expect(pluginRow.complete, isFalse);
     });
 
     test(

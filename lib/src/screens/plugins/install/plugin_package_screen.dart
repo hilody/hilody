@@ -80,6 +80,9 @@ class _PackageScreenState extends ConsumerState<PluginPackageScreen>
         final content = _content(context);
         return PopScope(
           canPop: !working,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) _c.cancelPrepare();
+          },
           child: widget.fullScreen
               ? Scaffold(body: SafeArea(child: content))
               : Dialog(
@@ -114,7 +117,7 @@ class _PackageScreenState extends ConsumerState<PluginPackageScreen>
         Flexible(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: KSpace.x5),
-            child: PackageBody(controller: _c),
+            child: PackageBody(controller: _c, onCancel: requestModalClose),
           ),
         ),
         Padding(

@@ -253,6 +253,17 @@ SkinStoreItem skinStoreItemOf(
 
 class FakeSkinOps implements SkinOps {
   int opens = 0;
+
+  /// Set to drive the progress of the next prepare calls and to see whether
+  /// they were cancelled.
+  Stream<PrepareProgress> progress = const Stream.empty();
+  final cancels = <CancelToken>[];
+
+  CancelToken _token() {
+    cancels.add(CancelToken());
+    return cancels.last;
+  }
+
   final preparedRepos = <(int repoId, String skinId)>[];
   final preparedFiles = <PickedDocument>[];
   final preparedAfterRefresh = <HeldSkinPackage>[];
@@ -260,6 +271,8 @@ class FakeSkinOps implements SkinOps {
   final installedTokens = <String>[];
   final updatedIds = <String>[];
   int updateAllCalls = 0;
+  void Function(String installId)? onItemStart;
+  void Function(String installId, SkinInstallResult result)? onItemDone;
   final removedIds = <String>[];
 
   Future<Result<HeldSkinPackage, PrepareFailure>> Function(
@@ -290,7 +303,7 @@ class FakeSkinOps implements SkinOps {
     final future = onPrepareRepo != null
         ? onPrepareRepo!(repoId, skinId)
         : Future.value(Ok<HeldSkinPackage, PrepareFailure>(sampleHeldSkin()));
-    return SkinPrepareOperation(CancelToken(), const Stream.empty(), future);
+    return SkinPrepareOperation(_token(), progress, future);
   }
 
   @override
@@ -303,7 +316,7 @@ class FakeSkinOps implements SkinOps {
               sampleHeldSkin(source: FileSkinSource(doc.name)),
             ),
           );
-    return SkinPrepareOperation(CancelToken(), const Stream.empty(), future);
+    return SkinPrepareOperation(_token(), progress, future);
   }
 
   @override
@@ -312,7 +325,7 @@ class FakeSkinOps implements SkinOps {
     final future = onPrepareAfterRefresh != null
         ? onPrepareAfterRefresh!(held)
         : Future.value(Ok<HeldSkinPackage, PrepareFailure>(sampleHeldSkin()));
-    return SkinPrepareOperation(CancelToken(), const Stream.empty(), future);
+    return SkinPrepareOperation(_token(), progress, future);
   }
 
   @override
@@ -333,8 +346,13 @@ class FakeSkinOps implements SkinOps {
   }
 
   @override
-  Future<SkinUpdateAllState> updateAll() async {
+  Future<SkinUpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, SkinInstallResult result)? onDone,
+  }) async {
     updateAllCalls++;
+    onItemStart = onStart;
+    onItemDone = onDone;
     if (onUpdateAll != null) return onUpdateAll!();
     return const SkinUpdateAllState();
   }

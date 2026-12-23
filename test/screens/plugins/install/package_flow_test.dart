@@ -2,21 +2,53 @@ import 'dart:async';
 
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
-import 'package:flutter/widgets.dart' show BuildContext;
-import 'package:material_ui/material_ui.dart' show Dialog, Material;
+import 'package:flutter/widgets.dart' show BuildContext, Size;
+import 'package:material_ui/material_ui.dart'
+    show Dialog, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/screens/plugins/install/install_progress.dart';
+import 'package:hilody/src/screens/plugins/install/package_band.dart';
+import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
+import 'package:hilody/src/screens/plugins/install/plugin_package_screen.dart';
 
 import '../support/install_fixtures.dart';
 
 void _open(BuildContext context, FakeInstallOps ops) =>
     installFromRepository(context, ops, installId: 'id-demo', name: 'Demo');
+
+final _frameCancel = find.descendant(
+  of: find.byType(InstallProgress),
+  matching: find.widgetWithText(TextButton, 'Cancel'),
+);
+// The footer comes after the frame in the tree.
+final _footerCancel = find.widgetWithText(TextButton, 'Cancel').last;
+
+/// Opens the install screen on a download that the test drives.
+Future<(FakeInstallOps, StreamController<PrepareProgress>, Completer<Prepared>)>
+_openLoading(WidgetTester tester, Size size) async {
+  final events = StreamController<PrepareProgress>.broadcast();
+  addTearDown(events.close);
+  final gate = Completer<Prepared>();
+  final ops = FakeInstallOps()
+    ..progress = events.stream
+    ..onPrepare = () => gate.future;
+  await pumpFlowHost(
+    tester,
+    ops: ops,
+    size: size,
+    settle: false,
+    onTap: (c) => _open(c, ops),
+  );
+  return (ops, events, gate);
+}
 
 void main() {
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
@@ -34,7 +66,7 @@ void main() {
           settle: false,
           onTap: (c) => _open(c, ops),
         );
-        expect(find.text('Loading and checking the package…'), findsOneWidget);
+        expect(find.text('Waiting…'), findsOneWidget);
         expect(find.text('Install Demo'), findsNothing);
         gate.complete(Ok(heldOf()));
         await tester.pumpAndSettle();
@@ -104,12 +136,189 @@ void main() {
           onTap: (c) => _open(c, ops),
         );
         await tester.pump(const Duration(seconds: 1));
-        await tester.tap(find.text('Cancel'));
+        expect(find.text('Cancel'), findsNWidgets(2));
+        await tester.tap(_footerCancel);
         await tester.pump();
         gate.complete(const Err(EntryNeedsNewerApp()));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('go'), findsOneWidget);
+      });
+
+      testWidgets('the frame shows the per cent and the size', (tester) async {
+        final (ops, events, _) = await _openLoading(tester, size);
+        events.add(
+          const PrepareProgress(
+            PrepareStage.downloading,
+            done: 24 * 1024,
+            total: 38 * 1024,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Downloading 63 %'), findsOneWidget);
+        expect(find.text('24 / 38 KB'), findsOneWidget);
+        events.add(
+          const PrepareProgress(PrepareStage.downloading, done: 24 * 1024),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Downloading…'), findsOneWidget);
+        expect(find.text('24 KB'), findsOneWidget);
+        expect(ops.cancels.single.isCancelled, isFalse);
+      });
+
+      testWidgets('Cancel in the frame leaves, stops the download and drops a '
+          'late package', (tester) async {
+        final (ops, _, gate) = await _openLoading(tester, size);
+        await tester.tap(_frameCancel);
+        await tester.pumpAndSettle();
+        expect(ops.cancels.single.isCancelled, isTrue);
+        expect(find.text('go'), findsOneWidget);
+        expect(find.byType(InstallProgress), findsNothing);
+        gate.complete(Ok(heldOf()));
+        await tester.pumpAndSettle();
+        expect(ops.discarded, ['token-1']);
+        expect(tester.takeException(), isNull);
+      });
+
+      for (final (way, leave) in [
+        ('Cancel in the frame', (WidgetTester t) => t.tap(_frameCancel)),
+        ('Cancel in the footer', (WidgetTester t) => t.tap(_footerCancel)),
+        ('the system back', (WidgetTester t) => t.binding.handlePopRoute()),
+        // Only the desktop dialog has a scrim.
+        if (size == wideWindow)
+          ('the scrim', (WidgetTester t) => t.tapAt(const Offset(10, 10))),
+      ]) {
+        for (final (what, answer) in <(String, Prepared)>[
+          (
+            'an error',
+            const Err(DownloadFailed(FetchFailure(FetchFailureKind.network))),
+          ),
+          ('a good package', Ok(heldOf())),
+        ]) {
+          testWidgets('after $way, $what arriving while the screen closes is '
+              'dropped', (tester) async {
+            final store = HeldTokenStore()
+              ..put(heldOf(token: 'other-1'))
+              ..put(heldOf(token: 'other-2'));
+            final (ops, _, gate) = await _openLoading(tester, size);
+            await leave(tester);
+            await tester.pump();
+            // Like the real builder: nothing is held once cancelled.
+            if (answer case Ok(:final value)) {
+              if (!ops.cancels.single.isCancelled) store.put(value);
+            }
+            gate.complete(answer);
+            await tester.pump();
+            await tester.pump();
+            // Still on screen: the close animation has not ended.
+            expect(find.byType(PluginPackageScreen), findsOneWidget);
+            expect(find.byType(PackageErrorBand), findsNothing);
+            expect(find.text('Sends data to'), findsNothing);
+            expect(ops.cancels.single.isCancelled, isTrue);
+            expect(ops.discarded, [if (answer is Ok) 'token-1']);
+            expect(store.peek('other-1'), isNotNull);
+            expect(store.peek('other-2'), isNotNull);
+            await tester.pumpAndSettle();
+            expect(find.byType(PluginPackageScreen), findsNothing);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+
+      testWidgets('leaving during the Free rule check shows no review and '
+          'drops the package', (tester) async {
+        final check = Completer<bool>();
+        final ops = FakeInstallOps()..onStreamingBlocked = (_) => check.future;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.tap(_footerCancel);
+        await tester.pump();
+        check.complete(false);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(PluginPackageScreen), findsOneWidget);
+        expect(find.text('Sends data to'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(ops.discarded, ['token-1']);
+      });
+
+      testWidgets('Cancel in the frame names what it stops', (tester) async {
+        await _openLoading(tester, size);
+        final tip = find.ancestor(
+          of: _frameCancel,
+          matching: find.byType(Tooltip),
+        );
+        expect(tester.widget<Tooltip>(tip).message, 'Cancel download of Demo');
+        expect(
+          tester.getSemantics(_frameCancel).label,
+          'Cancel download of Demo',
+        );
+      });
+
+      testWidgets('Cancel of a link install names no plugin', (tester) async {
+        final gate = Completer<Prepared>();
+        final ops = FakeInstallOps()..onPrepare = () => gate.future;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          onTap: (c) => runPackageFlow(
+            c,
+            ops: ops,
+            start: () => ops.prepareLink('https://x.example/p.zip'),
+            subject: const PackageSubject('p.zip', named: false),
+          ),
+        );
+        final tip = find.ancestor(
+          of: _frameCancel,
+          matching: find.byType(Tooltip),
+        );
+        expect(tester.widget<Tooltip>(tip).message, 'Cancel');
+        expect(find.textContaining('Cancel download'), findsNothing);
+      });
+
+      testWidgets('the checking step has no Cancel in the frame', (
+        tester,
+      ) async {
+        final (_, events, _) = await _openLoading(tester, size);
+        events.add(const PrepareProgress(PrepareStage.reading));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Checking the package…'), findsOneWidget);
+        expect(
+          find.text('Checking file names, allowed sites and scripts'),
+          findsOneWidget,
+        );
+        expect(_frameCancel, findsNothing);
+        expect(_footerCancel, findsOneWidget);
+      });
+
+      testWidgets('a picked file is never waiting or downloading', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps();
+        final gate = Completer<Prepared>();
+        ops.onPrepare = () => gate.future;
+        const doc = PickedDocument(name: 'nhac.zip', handle: '/x/nhac.zip');
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          onTap: (c) => installFromFile(c, ops, fakeZipPicker(doc)),
+        );
+        expect(find.text('Checking the package…'), findsOneWidget);
+        expect(find.textContaining('Downloading'), findsNothing);
+        expect(find.text('Waiting…'), findsNothing);
+        expect(_frameCancel, findsNothing);
       });
 
       testWidgets('a network error shows the band; Retry prepares again', (

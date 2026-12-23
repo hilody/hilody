@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/async/download_progress.dart';
 import '../../../playback/state/seek_skin_random_provider.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
@@ -13,6 +14,8 @@ import '../../../plugins/state/skins/skin_store_filter.dart';
 import '../../../plugins/state/skins/skin_views_provider.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
+import '../../../plugins/state/update_downloads_provider.dart';
+import '../../plugins/updates/update_failures.dart';
 import '../../settings/settings_routes.dart';
 import '../../store_frame/store_frame.dart';
 import '../../store_frame/store_repo_banner.dart';
@@ -206,27 +209,41 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
           selectedSkinId,
           item.installId,
         );
-        final updating = activity.updating.contains(item.installId);
-        return SkinStoreCard(
-          item: item,
-          inUse: inUse,
-          updating: updating,
-          onTap: () => actions.onOpenPreview?.call(context, item),
-          onAction: () => switch (item.state) {
-            SkinStoreItemState.updateAvailable => actions.onUpdate?.call(
-              context,
-              item,
+        final writing = activity.updating.contains(item.installId);
+        // Each card listens to its own id, not the page to every chunk.
+        return Consumer(
+          builder: (context, ref, _) => SkinStoreCard(
+            item: item,
+            inUse: inUse,
+            progress:
+                ref.watch(
+                  updateProgressProvider.select(
+                    (s) => s.value?[item.installId],
+                  ),
+                ) ??
+                (writing ? const DownloadProgress.installing() : null),
+            error: ref.watch(
+              updateFailuresProvider.select((m) => m[item.installId]),
             ),
-            SkinStoreItemState.installed => actions.onRemove?.call(
-              context,
-              item,
-            ),
-            SkinStoreItemState.notInstalled ||
-            SkinStoreItemState.needsNewerApp => actions.onOpenPreview?.call(
-              context,
-              item,
-            ),
-          },
+            onCancel: () =>
+                ref.read(updateDownloadsProvider).cancel(item.installId),
+            onTap: () => actions.onOpenPreview?.call(context, item),
+            onAction: () => switch (item.state) {
+              SkinStoreItemState.updateAvailable => actions.onUpdate?.call(
+                context,
+                item,
+              ),
+              SkinStoreItemState.installed => actions.onRemove?.call(
+                context,
+                item,
+              ),
+              SkinStoreItemState.notInstalled ||
+              SkinStoreItemState.needsNewerApp => actions.onOpenPreview?.call(
+                context,
+                item,
+              ),
+            },
+          ),
         );
       },
     );

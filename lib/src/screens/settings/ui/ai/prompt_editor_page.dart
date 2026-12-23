@@ -67,7 +67,7 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
       // A stale link: the prompt is not in the list any more.
       _gone = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go(SettingsPaths.ai);
+        if (mounted) context.go(SettingsPaths.aiPrompts);
       });
       return;
     }
@@ -157,7 +157,7 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
     }
   }
 
-  /// Goes back to the AI settings page (the page was opened from it; a direct
+  /// Goes back to the prompts page (the page was opened from it; a direct
   /// link has no history). Once.
   void _leave() {
     if (_popping) return;
@@ -171,7 +171,7 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
       if (context.canPop()) {
         context.pop();
       } else {
-        context.go(SettingsPaths.ai);
+        context.go(SettingsPaths.aiPrompts);
       }
     });
   }
@@ -255,7 +255,7 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
                   title: target.isNew
                       ? l10n.aiSetEdTitleNew
                       : l10n.aiSetEdTitleEdit,
-                  parentPath: SettingsPaths.ai,
+                  parentPath: SettingsPaths.aiPrompts,
                   headerBuilder: (context, _) => PageHeader(
                     title: target.isNew
                         ? l10n.aiSetEdTitleNew

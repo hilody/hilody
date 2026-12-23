@@ -308,6 +308,12 @@ abstract class AppLocalizations {
   /// **'Downloading…'**
   String get downloadUnknown;
 
+  /// No description provided for @downloadPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent} %'**
+  String downloadPercent(int percent);
+
   /// No description provided for @downloadRunning.
   ///
   /// In en, this message translates to:
@@ -13460,7 +13466,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsReadingClearDesc.
   ///
   /// In en, this message translates to:
-  /// **'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.'**
+  /// **'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics. The AI plugin has to be asked again for its own.'**
   String get lyricsReadingClearDesc;
 
   /// No description provided for @lyricsReadingClearTitle.
@@ -13472,7 +13478,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsReadingClearMessage.
   ///
   /// In en, this message translates to:
-  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.'**
+  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again. AI plugin transliterations need the plugin to be asked again.'**
   String get lyricsReadingClearMessage;
 
   /// No description provided for @lyricsDiscardTitle.
@@ -13492,6 +13498,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard'**
   String get lyricsDiscardConfirm;
+
+  /// No description provided for @lyricsReadingAiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are sent to an AI plugin to transliterate'**
+  String get lyricsReadingAiDesc;
+
+  /// No description provided for @lyricsReadingPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'AI transliteration plugin'**
+  String get lyricsReadingPlugin;
+
+  /// No description provided for @lyricsReadingPluginSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics are sent to this plugin to transliterate them.'**
+  String get lyricsReadingPluginSent;
+
+  /// No description provided for @lyricsReadingPluginAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an AI plugin'**
+  String get lyricsReadingPluginAdd;
+
+  /// No description provided for @lyricsReadingPluginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.'**
+  String get lyricsReadingPluginHint;
+
+  /// No description provided for @lyricsReadingUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'No plugin chosen · using on-device transliteration'**
+  String get lyricsReadingUnset;
+
+  /// No description provided for @lyricsReadingRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterating…'**
+  String get lyricsReadingRunning;
+
+  /// No description provided for @lyricsReadingNoCantonese.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI plugin can\'t read Cantonese yet'**
+  String get lyricsReadingNoCantonese;
+
+  /// No description provided for @lyricsReadingAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterate again'**
+  String get lyricsReadingAgain;
+
+  /// No description provided for @lyricsReadingChangePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change plugin'**
+  String get lyricsReadingChangePlugin;
+
+  /// No description provided for @lyricsReadingFailRest.
+  ///
+  /// In en, this message translates to:
+  /// **'{line} · lyrics use on-device transliteration'**
+  String lyricsReadingFailRest(String line);
+
+  /// No description provided for @lyricsReadingFailPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'{line} · other lines use on-device transliteration'**
+  String lyricsReadingFailPartial(String line);
+
+  /// No description provided for @lyricsReadingPausedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reports too many requests (429) · you can try again after {time}'**
+  String lyricsReadingPausedLine(String time);
+
+  /// No description provided for @lyricsReadingQuotaLine.
+  ///
+  /// In en, this message translates to:
+  /// **'This API key has no requests left · wait for the next period or change plugin'**
+  String get lyricsReadingQuotaLine;
+
+  /// No description provided for @lyricsReadingInvalidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The transliteration cannot be used'**
+  String get lyricsReadingInvalidTitle;
+
+  /// No description provided for @lyricsReadingInvalidLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} returned a transliteration that does not match the lyrics'**
+  String lyricsReadingInvalidLine(String plugin);
+
+  /// No description provided for @lyricsReadingTooLongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics are too long to transliterate'**
+  String get lyricsReadingTooLongTitle;
+
+  /// No description provided for @lyricsReadingTooLongLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics exceed what {plugin} transliterates in one run'**
+  String lyricsReadingTooLongLine(String plugin);
+
+  /// No description provided for @lyricsReadingUnsupportedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} does not transliterate {language}'**
+  String lyricsReadingUnsupportedTitle(String plugin, String language);
+
+  /// No description provided for @lyricsReadingUnsupportedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Change plugin to transliterate this language'**
+  String get lyricsReadingUnsupportedLine;
+
+  /// No description provided for @lyricsReadingDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterated again · {plugin}'**
+  String lyricsReadingDone(String plugin);
+
+  /// No description provided for @lyricsReadingBarDiffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings differ from the transliteration shown'**
+  String get lyricsReadingBarDiffTitle;
+
+  /// No description provided for @lyricsReadingBarModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved one used {plugin} · {from}, now chosen {to}'**
+  String lyricsReadingBarModel(String plugin, String from, String to);
 
   /// No description provided for @pluginsStoreTitle.
   ///
@@ -14189,28 +14333,16 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get pluginsPkgClose;
 
-  /// No description provided for @pluginsPkgLoading.
+  /// No description provided for @pluginsPkgCheckingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Loading and checking the package…'**
-  String get pluginsPkgLoading;
-
-  /// No description provided for @pluginsPkgProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} / {total} KB · checking plugin.json, file names, hosts, scripts'**
-  String pluginsPkgProgress(int done, int total);
-
-  /// No description provided for @pluginsPkgProgressUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} KB · checking plugin.json, file names, hosts, scripts'**
-  String pluginsPkgProgressUnknown(int done);
+  /// **'Checking the package…'**
+  String get pluginsPkgCheckingTitle;
 
   /// No description provided for @pluginsPkgChecking.
   ///
   /// In en, this message translates to:
-  /// **'Checking plugin.json, file names, hosts, scripts'**
+  /// **'Checking file names, allowed sites and scripts'**
   String get pluginsPkgChecking;
 
   /// No description provided for @pluginsPkgInstallTitle.
@@ -18496,6 +18628,36 @@ abstract class AppLocalizations {
   /// **'The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.'**
   String get aiSetToolsHint;
 
+  /// No description provided for @aiSetToolsState.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} on'**
+  String aiSetToolsState(int on, int total);
+
+  /// No description provided for @aiSetPromptsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} prompt} other{{count} prompts}}'**
+  String aiSetPromptsCount(int count);
+
+  /// No description provided for @aiSetPromptsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No prompts'**
+  String get aiSetPromptsNone;
+
+  /// No description provided for @aiSetPromptsToFix.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} to fix}}'**
+  String aiSetPromptsToFix(int count);
+
+  /// No description provided for @aiSetPromptsAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'A prompt needs fixing'**
+  String get aiSetPromptsAlert;
+
   /// No description provided for @aiSetToolsGroupRead.
   ///
   /// In en, this message translates to:
@@ -18505,7 +18667,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetToolsGroupWrite.
   ///
   /// In en, this message translates to:
-  /// **'Changes · follow the chat permission'**
+  /// **'Edits data · follows the chat permission'**
   String get aiSetToolsGroupWrite;
 
   /// No description provided for @aiSetToolsStatsLocked.
@@ -18861,12 +19023,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}, open to edit'**
   String aiSetPromptTap(String label);
-
-  /// No description provided for @aiSetPromptBad.
-  ///
-  /// In en, this message translates to:
-  /// **'Broken variable'**
-  String get aiSetPromptBad;
 
   /// No description provided for @aiSetPromptBadLine.
   ///
@@ -21669,18 +21825,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview'**
   String get skinsPreviewTitle;
-
-  /// Loading caption in Preview while downloading an uninstalled catalog skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading skin · {size}'**
-  String skinsPreviewLoading(String size);
-
-  /// Loading caption in Preview while reading a picked .zip skin file.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading skin file…'**
-  String get skinsPreviewLoadingFile;
 
   /// Error caption in Preview when an uninstalled skin fails to download.
   ///

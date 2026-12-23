@@ -2,7 +2,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../plugins/common/plugin_labels.dart';
+import '../../../plugins/domain/install/prepare_result.dart';
+import '../../plugins/install/install_progress.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
 import '../state/skin_preview_view_provider.dart';
 import 'skin_preview_stage.dart';
@@ -19,6 +20,8 @@ class SkinPreviewStageArea extends StatelessWidget {
     required this.previewDark,
     required this.preparing,
     required this.downloadFailed,
+    required this.progress,
+    required this.onCancelPrepare,
     required this.trackIndex,
     required this.hasWaveform,
     required this.fullscreen,
@@ -34,6 +37,8 @@ class SkinPreviewStageArea extends StatelessWidget {
   final bool previewDark;
   final bool preparing;
   final bool downloadFailed;
+  final PrepareProgress? progress;
+  final VoidCallback onCancelPrepare;
   final int trackIndex;
   final bool hasWaveform;
   final bool fullscreen;
@@ -55,27 +60,26 @@ class SkinPreviewStageArea extends StatelessWidget {
           final scheme = Theme.of(context).colorScheme;
           final text = Theme.of(context).textTheme;
           if (preparing) {
-            final label = switch (target) {
-              FileSkinPreviewTarget() => l10n.skinsPreviewLoadingFile,
-              CatalogSkinPreviewTarget(:final item) when item.size != null =>
-                l10n.skinsPreviewLoading(formatPackageSize(item.size!)),
-              _ => l10n.skinsPreviewLoadingFile,
-            };
             return ColoredBox(
               color: scheme.surface,
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: KSpace.x4,
-                  children: [
-                    const CircularProgressIndicator(),
-                    Text(
-                      label,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                // Scrolls when a short stage meets large text.
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(KSpace.x6),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: KLayout.dialog),
+                    child: InstallProgress(
+                      progress: progress,
+                      file: target is FileSkinPreviewTarget,
+                      checkLine: null,
+                      cancelLabel: switch (target) {
+                        CatalogSkinPreviewTarget(:final item) =>
+                          l10n.downloadCancel(item.name),
+                        _ => l10n.pluginsCancel,
+                      },
+                      onCancel: onCancelPrepare,
                     ),
-                  ],
+                  ),
                 ),
               ),
             );

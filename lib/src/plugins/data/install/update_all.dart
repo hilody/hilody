@@ -33,12 +33,19 @@ class PluginUpdateAll {
 
   Future<UpdateAllState>? _run;
 
-  /// Runs the update, or joins the run that is going. Never throws.
-  Future<UpdateAllState> run() => _run ??= _runAll().whenComplete(() {
+  /// Runs the update, or joins the run that is going. [onStart] and [onDone]
+  /// follow each plugin of the run this call starts. Never throws.
+  Future<UpdateAllState> run({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  }) => _run ??= _runAll(onStart, onDone).whenComplete(() {
     _run = null;
   });
 
-  Future<UpdateAllState> _runAll() async {
+  Future<UpdateAllState> _runAll(
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  ) async {
     var state = const UpdateAllState(running: true);
     try {
       final updates = findUpdates(
@@ -51,11 +58,13 @@ class PluginUpdateAll {
       _activity.setUpdateAll(state);
       for (final update in updates) {
         final id = update.row.installId;
+        onStart?.call(id);
         // Flagged ones are not downloaded again.
         final result =
             update.needsReview || _activity.snapshot.needsReview.contains(id)
             ? const InstallRefused(InstallFailure.needsReview)
             : await _updater.update(id, keepForReview: false);
+        onDone?.call(id, result);
         state = UpdateAllState(
           running: true,
           done: state.done + 1,

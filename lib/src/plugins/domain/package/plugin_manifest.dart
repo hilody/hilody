@@ -37,6 +37,7 @@ class PluginManifest {
     this.regexp,
     this.lyrics,
     this.translate,
+    this.romanize,
     this.chat,
     this.config = const [],
   });
@@ -75,6 +76,10 @@ class PluginManifest {
 
   /// The `translate` block; set exactly for a translate-family plugin.
   final TranslateSpec? translate;
+
+  /// The `romanize` block of an `ai-translate` plugin; null when it cannot
+  /// transliterate.
+  final TranslateSpec? romanize;
 
   /// The `chat` block; set exactly for an `ai-chat` plugin.
   final ChatSpec? chat;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show protected;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -7,6 +8,7 @@ import '../../../media/domain/track_id.dart';
 import '../../data/translation/translation_cache_store.dart';
 import '../../data/translation/translation_job_types.dart';
 import '../../data/translation/translation_jobs.dart';
+import '../../data/translation/translation_services.dart';
 import '../../domain/translation/translation_failure.dart';
 import '../../domain/translation/translation_status.dart';
 import '../track_lyrics_providers.dart';
@@ -39,28 +41,9 @@ class TrackTranslation extends Notifier<TranslationView> {
 
   @override
   TranslationView build() {
-    _engine = ref.read(translationJobsProvider.notifier).engine;
-    ref.listen(translationOnProvider, (_, _) => unawaited(_recompute()));
-    ref.listen(trackLyricsProvider(trackId), (_, _) => unawaited(_recompute()));
-    ref.listen(
-      effectiveTranslationServiceProvider,
-      (_, _) => unawaited(_recompute()),
-    );
-    ref.listen(
-      trackTranslationTargetProvider(trackId),
-      (_, _) => unawaited(_recompute()),
-    );
-    ref.listen(translationTargetProvider, (_, _) => unawaited(_recompute()));
-    ref.listen(
-      translationAppLanguageProvider,
-      (_, _) => unawaited(_recompute()),
-    );
-    ref.listen(
-      lyricsFactsProvider(trackId)
-          .select((facts) => (facts.value?.title, facts.value?.artist)),
-      (_, _) => unawaited(_recompute()),
-    );
-    ref.listen(translationJobsProvider, _onJobs);
+    _engine = ref.read(jobsProvider.notifier).engine;
+    listenInputs();
+    ref.listen(jobsProvider, _onJobs);
     final engine = _engine;
     ref.onDispose(() => _close(engine));
     scheduleMicrotask(() {
@@ -69,10 +52,58 @@ class TrackTranslation extends Notifier<TranslationView> {
     return TranslationView.idle;
   }
 
+  // What a subclass swaps to run another script over the same job machinery.
+
+  @protected
+  NotifierProvider<TranslationJobsNotifier, Map<JobKey, JobStatus>>
+  get jobsProvider => translationJobsProvider;
+
+  @protected
+  TranslationCacheStore get cacheStore =>
+      ref.read(translationCacheStoreProvider);
+
+  @protected
+  TranslationServices get services => ref.read(translationServicesProvider);
+
+  /// The inputs of the run now; null when nothing may run.
+  @protected
+  TranslationPlan? readPlan() => readTranslationPlan(ref, trackId);
+
+  /// The complete saved row of [key] is now on screen.
+  @protected
+  void onSaved(JobKey key) {}
+
+  /// Calls [refresh] when an input of [readPlan] changes.
+  @protected
+  void listenInputs() {
+    ref.listen(translationOnProvider, (_, _) => refresh());
+    ref.listen(trackLyricsProvider(trackId), (_, _) => refresh());
+    ref.listen(effectiveTranslationServiceProvider, (_, _) => refresh());
+    ref.listen(trackTranslationTargetProvider(trackId), (_, _) => refresh());
+    ref.listen(translationTargetProvider, (_, _) => refresh());
+    ref.listen(translationAppLanguageProvider, (_, _) => refresh());
+    ref.listen(
+      lyricsFactsProvider(trackId)
+          .select((facts) => (facts.value?.title, facts.value?.artist)),
+      (_, _) => refresh(),
+    );
+  }
+
+  /// Reads the plan again and shows what follows from it.
+  @protected
+  void refresh() => unawaited(_recompute());
+
+  /// Lets go of any job and shows [view]. [settled] as in [_emit].
+  @protected
+  void showOnly(TranslationView view, {bool settled = false}) {
+    _drop();
+    _emit(view, settled: settled);
+  }
+
   /// "Dịch lại": translates again with the chosen service, ignoring the saved
   /// row. The row on screen stays until the new one is complete.
   void retranslate() {
-    final plan = readTranslationPlan(ref, trackId);
+    final plan = readPlan();
     final service = plan?.service;
     if (plan == null || service == null) return;
     _debounce?.cancel();
@@ -83,7 +114,7 @@ class TrackTranslation extends Notifier<TranslationView> {
 
   /// "Thử lại": clears the failure and sends only the lines still missing.
   void retry() {
-    final plan = readTranslationPlan(ref, trackId);
+    final plan = readPlan();
     final service = plan?.service;
     if (plan == null || service == null) {
       unawaited(_recompute());
@@ -128,7 +159,7 @@ class TrackTranslation extends Notifier<TranslationView> {
     final gen = ++_gen;
     _debounce?.cancel();
     _debounce = null;
-    final plan = readTranslationPlan(ref, trackId);
+    final plan = readPlan();
     if (plan == null) {
       _drop();
       _watchConfig(null);
@@ -152,7 +183,7 @@ class TrackTranslation extends Notifier<TranslationView> {
   }
 
   Future<void> _resolve(TranslationPlan plan, int gen, bool afterJob) async {
-    final cache = ref.read(translationCacheStoreProvider);
+    final cache = cacheStore;
     final service = plan.service;
     _watchConfig(service);
     if (service != null) {
@@ -172,7 +203,7 @@ class TrackTranslation extends Notifier<TranslationView> {
           differ: differ,
         );
         final key = plan.keyFor(service);
-        final job = ref.read(translationJobsProvider)[key];
+        final job = ref.read(jobsProvider)[key];
         if (isForcedJob(job)) {
           // "Dịch lại" is under way: it keeps running (a change of an input
           // must not drop it) over the translation on screen.
@@ -184,6 +215,7 @@ class TrackTranslation extends Notifier<TranslationView> {
         }
         _drop();
         _emit(saved, settled: true);
+        onSaved(plan.keyFor(service));
         return;
       }
     }
@@ -223,11 +255,10 @@ class TrackTranslation extends Notifier<TranslationView> {
       _emit(TranslationView.idle);
       return;
     }
-    _startJob(plan, service);
+    startJob(plan, service);
   }
 
   Future<bool> _settingsDiffer(String service, TranslationCacheRow row) async {
-    final services = ref.read(translationServicesProvider);
     try {
       final snap = await services.snapshot(service);
       return snap != null && snap.settingsJson != row.settingsJson;
@@ -240,10 +271,11 @@ class TrackTranslation extends Notifier<TranslationView> {
   /// No complete row: show what the engine says and make sure a job exists.
   /// A job that already runs or failed is joined at once; a new one starts
   /// after the debounce.
-  void _startJob(TranslationPlan plan, String service) {
+  @protected
+  void startJob(TranslationPlan plan, String service) {
     final key = plan.keyFor(service);
     _hold(key);
-    final status = ref.read(translationJobsProvider)[key];
+    final status = ref.read(jobsProvider)[key];
     _emitJob(status, key);
     final request = plan.request;
     if (status != null) {
@@ -285,7 +317,7 @@ class TrackTranslation extends Notifier<TranslationView> {
   Future<void> _addPartial(TranslationView failed, JobKey key) async {
     final gen = _gen;
     try {
-      final row = await ref.read(translationCacheStoreProvider).lookup((
+      final row = await cacheStore.lookup((
         contentHash: key.hash,
         installId: key.installId,
         targetLang: key.target,
@@ -293,7 +325,7 @@ class TrackTranslation extends Notifier<TranslationView> {
       if (row == null || row.complete || row.lines.isEmpty) return;
       // Still the same failure of the same input, and nothing newer shown.
       if (!_isCurrent(gen) || _held != key || state != failed) return;
-      final total = readTranslationPlan(ref, trackId)?.lines.length ?? 0;
+      final total = readPlan()?.lines.length ?? 0;
       if (total == 0) return;
       _emit(partialFailureView(failed, row, total));
     } on Object catch (e) {
@@ -329,20 +361,17 @@ class TrackTranslation extends Notifier<TranslationView> {
     _configFor = service;
     if (service == null) return;
     var baseline = true;
-    _configSub = ref
-        .read(translationServicesProvider)
-        .configChanges(service)
-        .listen(
-          (_) {
-            if (baseline) {
-              baseline = false;
-              return;
-            }
-            unawaited(_recompute());
-          },
-          onError: (Object e) =>
-              _log.warning('Plugin config watch failed: ${e.runtimeType}'),
-        );
+    _configSub = services.configChanges(service).listen(
+      (_) {
+        if (baseline) {
+          baseline = false;
+          return;
+        }
+        unawaited(_recompute());
+      },
+      onError: (Object e) =>
+          _log.warning('Plugin config watch failed: ${e.runtimeType}'),
+    );
   }
 
   void _close(TranslationJobs engine) {

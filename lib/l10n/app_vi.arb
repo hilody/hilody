@@ -46,6 +46,7 @@
   "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật.",
   "downloadWaiting": "Đang chờ…",
   "downloadUnknown": "Đang tải…",
+  "downloadPercent": "Đang tải {percent} %",
   "downloadRunning": "Đang tải {percent} % · {amount}",
   "downloadInstalling": "Đang cài…",
   "downloadInstallingNamed": "Đang cài {name}",
@@ -6967,12 +6968,35 @@
   "lyricsReadingDictReady": "Đã tải",
   "lyricsReadingDictError": "Không dùng được từ điển. Hãy tải lại.",
   "lyricsReadingClear": "Xoá bản phiên âm đã lưu",
-  "lyricsReadingClearDesc": "Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.",
+  "lyricsReadingClearDesc": "Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời. Bản của plugin AI phải gọi lại plugin.",
   "lyricsReadingClearTitle": "Xoá bản phiên âm?",
-  "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.",
+  "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời. Bản của plugin AI phải gọi lại plugin.",
   "lyricsDiscardTitle": "Bỏ kết quả tìm?",
   "lyricsDiscardKeep": "Ở lại",
   "lyricsDiscardConfirm": "Bỏ",
+  "lyricsReadingAiDesc": "Lời được gửi tới plugin AI khi phiên âm",
+  "lyricsReadingPlugin": "Plugin AI phiên âm",
+  "lyricsReadingPluginSent": "Lời bài được gửi tới plugin này khi phiên âm.",
+  "lyricsReadingPluginAdd": "Thêm plugin AI",
+  "lyricsReadingPluginHint": "Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy.",
+  "lyricsReadingUnset": "Chưa chọn plugin · đang dùng phiên âm trên máy",
+  "lyricsReadingRunning": "Đang phiên âm…",
+  "lyricsReadingNoCantonese": "Plugin AI chưa phiên âm tiếng Quảng",
+  "lyricsReadingAgain": "Phiên âm lại",
+  "lyricsReadingChangePlugin": "Đổi plugin",
+  "lyricsReadingFailRest": "{line} · lời dùng phiên âm trên máy",
+  "lyricsReadingFailPartial": "{line} · dòng còn lại dùng phiên âm trên máy",
+  "lyricsReadingPausedLine": "Máy chủ báo quá nhiều yêu cầu (429) · thử lại được sau {time}",
+  "lyricsReadingQuotaLine": "Hết lượt gọi của API key này · đợi kỳ sau hoặc đổi plugin",
+  "lyricsReadingInvalidTitle": "Phiên âm không dùng được",
+  "lyricsReadingInvalidLine": "{plugin} trả về phiên âm không khớp với lời",
+  "lyricsReadingTooLongTitle": "Lời quá dài để phiên âm",
+  "lyricsReadingTooLongLine": "Lời bài vượt giới hạn một lần phiên âm của {plugin}",
+  "lyricsReadingUnsupportedTitle": "{plugin} không phiên âm {language}",
+  "lyricsReadingUnsupportedLine": "Đổi plugin để phiên âm tiếng này",
+  "lyricsReadingDone": "Đã phiên âm lại · {plugin}",
+  "lyricsReadingBarDiffTitle": "Lựa chọn khác bản đang hiện",
+  "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",
@@ -7280,27 +7304,8 @@
   },
   "pluginsRootAlertLabel": "Có plugin lỗi hoặc bản cập nhật cần xem",
   "pluginsPkgClose": "Đóng",
-  "pluginsPkgLoading": "Đang tải và kiểm gói…",
-  "pluginsPkgProgress": "{done} / {total} KB · kiểm plugin.json, tên tệp, host, script",
-  "@pluginsPkgProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgProgressUnknown": "{done} KB · kiểm plugin.json, tên tệp, host, script",
-  "@pluginsPkgProgressUnknown": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgChecking": "Kiểm plugin.json, tên tệp, host, script",
+  "pluginsPkgCheckingTitle": "Đang kiểm gói…",
+  "pluginsPkgChecking": "Kiểm tên tệp, trang được phép truy cập và script",
   "pluginsPkgInstallTitle": "Cài {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
@@ -10444,8 +10449,37 @@
   "aiSetInstructionsPlaceholder": "Ví dụ: trả lời bằng tiếng Việt, ngắn gọn",
   "aiSetToolsTitle": "Công cụ",
   "aiSetToolsHint": "AI tự lấy dữ liệu qua các công cụ đang bật. Công cụ tắt thì AI không tự lấy dữ liệu đó.",
+  "aiSetToolsState": "{on} / {total} đang bật",
+  "@aiSetToolsState": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsCount": "{count, plural, other{{count} prompt}}",
+  "@aiSetPromptsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsNone": "Chưa có prompt",
+  "aiSetPromptsToFix": "{count, plural, other{{count} cần sửa}}",
+  "@aiSetPromptsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsAlert": "Có prompt cần sửa",
   "aiSetToolsGroupRead": "Đọc",
-  "aiSetToolsGroupWrite": "Thay đổi · theo quyền của cuộc",
+  "aiSetToolsGroupWrite": "Sửa dữ liệu · theo quyền của cuộc",
   "aiSetToolsStatsLocked": "Cần bật “Ghi lịch sử nghe” trong Phát nhạc",
   "aiSetToolNowPlaying": "Bài đang phát",
   "aiSetToolNowPlayingDesc": "Tên, nghệ sĩ, album · biến {variables}",
@@ -10567,7 +10601,6 @@
   "aiSetPromptDrag": "Kéo để sắp xếp",
   "aiSetPromptSwitch": "Hiện “{label}” trên ô nhập",
   "aiSetPromptTap": "{label}, bấm để sửa",
-  "aiSetPromptBad": "Biến lỗi",
   "aiSetPromptBadLine": "Biến {variable} không còn tồn tại · bấm để sửa",
   "aiSetPromptsEmpty": "Chưa có prompt nào: ô nhập chat không có chip prompt. Thêm prompt, hoặc khôi phục các prompt có sẵn.",
   "aiSetPromptAdd": "Thêm prompt",
@@ -11865,15 +11898,6 @@
   "skinsSuggestHilodySemantics": "Thêm repository Hilody skin",
   "skinsAddedHilodyRepo": "Đã thêm repository Hilody.",
   "skinsPreviewTitle": "Xem thử",
-  "skinsPreviewLoading": "Đang tải skin · {size}",
-  "@skinsPreviewLoading": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "skinsPreviewLoadingFile": "Đang đọc tệp skin…",
   "skinsPreviewLoadFailed": "Không tải được skin để xem thử.",
   "skinsPreviewFromFile": "Từ tệp {file}",
   "@skinsPreviewFromFile": {

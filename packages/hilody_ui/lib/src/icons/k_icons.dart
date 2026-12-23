@@ -221,6 +221,9 @@ abstract final class KIcons {
   static const IconData skill = FluentIcons.lightbulb_filament_24_regular;
   static const IconData skillSlash = FluentIcons.slash_forward_24_regular;
 
+  /// The prompt templates of the AI chat.
+  static const IconData promptTemplates = FluentIcons.chat_multiple_24_regular;
+
   static const IconData fileImport = FluentIcons.arrow_import_24_regular;
   static const IconData fileExport = FluentIcons.arrow_export_ltr_24_regular;
   static const IconData duplicate = FluentIcons.copy_add_24_regular;

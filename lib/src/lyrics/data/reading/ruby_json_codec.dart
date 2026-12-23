@@ -142,24 +142,55 @@ String? encodeReadingLines(Map<String, LineReading> lines) {
   if (lines.isEmpty) return null;
   final json = jsonEncode({
     for (final MapEntry(:key, value: line) in lines.entries)
-      key: {
-        'ruby': [
-          for (final span in line.ruby)
-            {'start': span.start, 'end': span.end, 'text': span.text},
-        ],
-        'text': line.text,
-        'segments': [
-          for (final s in line.segments)
-            {
-              'srcStart': s.srcStart,
-              'srcEnd': s.srcEnd,
-              'readStart': s.readStart,
-              'readEnd': s.readEnd,
-            },
-        ],
-      },
+      key: _lineJson(line),
   });
   return storedRubyJsonTooLarge(json) ? null : json;
+}
+
+/// Encodes the reading of one line, for a cache that keeps lines apart.
+String encodeLineReading(LineReading line) => jsonEncode(_lineJson(line));
+
+/// Decodes [encodeLineReading] for the text [line]; null when [value] is empty
+/// or broken.
+LineReading? decodeLineReading(String line, String value) {
+  if (value.isEmpty || storedRubyJsonTooLarge(value)) return null;
+  try {
+    return _readingFrom(line, jsonDecode(value));
+  } on FormatException {
+    return null;
+  }
+}
+
+Map<String, Object?> _lineJson(LineReading line) => {
+  'ruby': [
+    for (final span in line.ruby)
+      {'start': span.start, 'end': span.end, 'text': span.text},
+  ],
+  'text': line.text,
+  'segments': [
+    for (final s in line.segments)
+      {
+        'srcStart': s.srcStart,
+        'srcEnd': s.srcEnd,
+        'readStart': s.readStart,
+        'readEnd': s.readEnd,
+      },
+  ],
+};
+
+LineReading? _readingFrom(String source, Object? value) {
+  if (value is! Map) return null;
+  final ruby = _decodeRubySpans(value['ruby']);
+  final segments = _decodeSegments(value['segments']);
+  final text = value['text'];
+  if (ruby == null || segments == null || text is! String?) return null;
+  final line = LineReading.sanitized(
+    sourceText: source,
+    ruby: ruby,
+    text: text,
+    segments: segments,
+  );
+  return line.isEmpty || line.ruby.length != ruby.length ? null : line;
 }
 
 /// Decodes [encodeReadingLines]. All or nothing: null when any part is broken,
@@ -175,18 +206,8 @@ Map<String, LineReading>? decodeReadingLines(String raw) {
   if (decoded is! Map<String, Object?> || decoded.isEmpty) return null;
   final result = <String, LineReading>{};
   for (final MapEntry(:key, :value) in decoded.entries) {
-    if (value is! Map) return null;
-    final ruby = _decodeRubySpans(value['ruby']);
-    final segments = _decodeSegments(value['segments']);
-    final text = value['text'];
-    if (ruby == null || segments == null || text is! String?) return null;
-    final line = LineReading.sanitized(
-      sourceText: key,
-      ruby: ruby,
-      text: text,
-      segments: segments,
-    );
-    if (line.isEmpty || line.ruby.length != ruby.length) return null;
+    final line = _readingFrom(key, value);
+    if (line == null) return null;
     result[key] = line;
   }
   return Map<String, LineReading>.unmodifiable(result);

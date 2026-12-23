@@ -44,6 +44,7 @@
   "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật.",
   "downloadWaiting": "Đang chờ…",
   "downloadUnknown": "Đang tải…",
+  "downloadPercent": "Đang tải {percent} %",
   "downloadRunning": "Đang tải {percent} % · {amount}",
   "downloadInstalling": "Đang cài…",
   "downloadInstallingNamed": "Đang cài {name}",

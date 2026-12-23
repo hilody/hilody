@@ -9,6 +9,7 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/plugins/data/install/update_downloads.dart';
 import 'package:hilody/src/plugins/data/install/remover.dart';
 import 'package:hilody/src/plugins/data/install/write_queue.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
@@ -145,6 +146,9 @@ void main() {
   late PluginWriteQueue queue;
   late SkinHeldPackages held;
   late SkinActions actions;
+  late UpdateDownloads downloads;
+  late RepoAddressGuard guard;
+  late Future<List<InternetAddress>> Function(String host) resolver;
   var now = 1000;
 
   const repoUrl = 'https://skins.example.com/skins.json';
@@ -220,6 +224,7 @@ void main() {
     tokens = SkinTokenStore();
     picker = FakeDocumentPicker.inMemory();
     decoder = _PassDecoder();
+    resolver = (_) async => [publicIp()];
     fetcher = FakeFetcher((uri) async {
       final bytes = zipsByUrl[uri];
       if (bytes == null) return failed(FetchFailureKind.badStatus);
@@ -235,7 +240,7 @@ void main() {
     );
     held = SkinHeldPackages(
       fetcher: fetcher,
-      guard: RepoAddressGuard(resolver: (_) async => [publicIp()]),
+      guard: guard = RepoAddressGuard(resolver: (host) => resolver(host)),
       picker: picker,
       decoder: decoder,
       rows: rows,
@@ -250,6 +255,7 @@ void main() {
       repoRows: repoRows,
       files: files,
       held: held,
+      downloads: downloads = UpdateDownloads(),
       catalogs: catalogs,
       startupRestore: startup.future,
       findMissing: () => queue.run(sweeper.findMissing),
@@ -584,7 +590,17 @@ void main() {
       );
       expect(updates.map((u) => u.row.id).toList(), ['eligible']);
 
-      final state = await actions.updateAll.run();
+      final events = <String>[];
+      final state = await actions.updateAll.run(
+        onStart: (id) => events.add('start $id'),
+        onDone: (id, _) => events.add('done $id'),
+      );
+      expect(events, [
+        for (final o in state.outcomes) ...[
+          'start ${o.installId}',
+          'done ${o.installId}',
+        ],
+      ]);
       expect(state.total, 1);
       expect(state.done, 1);
       expect(state.outcomes, hasLength(1));
@@ -614,6 +630,116 @@ void main() {
         (await rows.liveById(repoSkinInstallId(repoUrl, 'coveronly')))!.version,
         1,
       );
+    });
+
+    Future<String> installedNeonWithV2Offered() async {
+      final v1 = _skinZip(id: 'neon', version: 1);
+      final repoId = await saveRepo([
+        skinEntry(id: 'neon', version: 1, zip: v1),
+      ]);
+      final prep =
+          (await held.prepareFromRepo(repoId, 'neon').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      await actions.installer.install(prep.token);
+      final v2 = _skinZip(id: 'neon', version: 2);
+      await saveRepo([skinEntry(id: 'neon', version: 2, zip: v2)]);
+      return prep.installId;
+    }
+
+    final cancelled = isA<SkinInstallPrepareFailed>().having(
+      (r) => r.failure,
+      'failure',
+      isA<PrepareCancelled>(),
+    );
+
+    test('cancelling a downloading skin keeps the installed version', () async {
+      final installId = await installedNeonWithV2Offered();
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      fetcher.answer = (uri) async {
+        if (!started.isCompleted) started.complete();
+        await gate.future;
+        return served(zipsByUrl[uri]!, url: uri);
+      };
+
+      final update = actions.updater.update(installId);
+      await started.future;
+      downloads.cancel(installId);
+
+      expect(fetcher.cancels.last!.isCancelled, isTrue);
+      expect(downloads.running, isEmpty);
+      expect(await update, cancelled);
+      gate.complete();
+      await pumpEventQueue();
+      expect((await rows.liveById(installId))!.version, 1);
+      expect(tokens.length, 0);
+      final again = await actions.updater.update(installId);
+      expect(again, isA<SkinInstalled>());
+    });
+
+    test(
+      'asked again right after a cancel, the skin gets its own run',
+      () async {
+        final installId = await installedNeonWithV2Offered();
+        final gate = Completer<void>();
+        final started = Completer<void>();
+        fetcher.answer = (uri) async {
+          if (!started.isCompleted) started.complete();
+          await gate.future;
+          return served(zipsByUrl[uri]!, url: uri);
+        };
+        final first = actions.updater.update(installId);
+        downloads.cancel(installId);
+        final second = actions.updater.update(installId);
+
+        expect(identical(first, second), isFalse);
+        expect(await first, cancelled);
+        await started.future;
+        await pumpEventQueue();
+        // The cancelled run, still reading rows, must not write on this one.
+        expect(downloads.running[installId]!.canCancel, isTrue);
+        gate.complete();
+        expect(await second, isA<SkinInstalled>());
+        expect((await rows.liveById(installId))!.version, 2);
+      },
+    );
+
+    test('a cancel before the rows are read downloads nothing', () async {
+      final installId = await installedNeonWithV2Offered();
+      final before = fetcher.calls.length;
+      final update = actions.updater.update(installId);
+      downloads.cancel(installId);
+
+      expect(await update, cancelled);
+      await pumpEventQueue();
+      expect(fetcher.calls.length, before);
+      expect(tokens.length, 0);
+    });
+
+    test('cancelling wins over a hanging address lookup', () async {
+      final installId = await installedNeonWithV2Offered();
+      for (final fails in [true, false]) {
+        guard.clear();
+        final lookup = Completer<List<InternetAddress>>();
+        final asked = Completer<void>();
+        resolver = (_) {
+          if (!asked.isCompleted) asked.complete();
+          return lookup.future;
+        };
+        final update = actions.updater.update(installId);
+        await asked.future;
+        downloads.cancel(installId);
+
+        expect(downloads.running, isEmpty);
+        expect(await update.timeout(const Duration(seconds: 1)), cancelled);
+        fails
+            ? lookup.completeError(const SocketException('no network'))
+            : lookup.complete([publicIp()]);
+        await pumpEventQueue();
+        expect(tokens.length, 0);
+        expect((await rows.liveById(installId))!.version, 1);
+      }
     });
 
     test('removal during download refuses pluginGone (never fresh install) and discards token', () async {
