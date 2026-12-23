@@ -62,7 +62,10 @@ default); every `encode` throws `ArgumentError` on limit violations.
 across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`,
 all exposed in AI Settings).
 A disabled group hides its tools from the model and causes `mayExecute` to
-refuse them. `AiTool.run` validates arguments against the schema (returning an
+refuse them. The skill of the latest user message narrows the offered tools
+(`offeredTools(allowed:)`, from `skillToolScope`): a call to a tool it does not
+list is a parser refusal, stored `skipped`; `mayExecute` knows nothing of
+skills. `AiTool.run` validates arguments against the schema (returning an
 error outcome on schema failures without crash reporting) and lets unexpected
 exceptions from `call` propagate to `ToolBatch` so `ctx.report(e, s)` receives
 the error and stack trace while storing `'tool failed'`.

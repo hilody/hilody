@@ -419,6 +419,29 @@ void main() {
     );
   });
 
+  test('a skill\'s tool list only narrows what is offered', () {
+    final registry = AiToolRegistry([
+      const BuiltinToolProvider([
+        FakeTool('search_library'),
+        FakeTool('list_sources', group: AiToolGroup.onlineSources),
+        FakeTool('play_tracks', risk: ToolRisk.write),
+      ]),
+    ]);
+    List<String> names(Set<String>? allowed) => [
+      for (final t in offeredTools(
+        registry,
+        permission: AiPermission.readOnly,
+        groupEnabled: (_) => true,
+        modelSupportsTools: true,
+        allowed: allowed,
+      ))
+        t.name,
+    ];
+    expect(names(null), ['search_library', 'list_sources']);
+    expect(names({}), isEmpty);
+    expect(names({'list_sources', 'play_tracks', 'nope'}), ['list_sources']);
+  });
+
   test('onlineSources read offered in readOnly; external never offered', () {
     final registry = AiToolRegistry([
       const BuiltinToolProvider([
