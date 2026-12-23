@@ -257,9 +257,7 @@ void main() {
     final asked = <TrackId>[];
     final (host, container) = await _open(
       tester,
-      extra: [
-        cloudSubsonicSongRefreshProvider.overrideWithValue(asked.add),
-      ],
+      extra: [cloudSubsonicSongRefreshProvider.overrideWithValue(asked.add)],
     );
     await host.run(
       tester,
@@ -364,9 +362,7 @@ void main() {
       extra: [...translationOverrides(), _romanized('Line 3', 'lain san')],
       state: LyricsShown(syncedLyrics(9, text: (i) => 'Line $i')),
     );
-    container
-        .read(viewBox.notifier)
-        .set(readyView({'Line 3': 'Dòng ba'}));
+    container.read(viewBox.notifier).set(readyView({'Line 3': 'Dòng ba'}));
     await tester.runAsync(() => turnTranslationOn(container));
     await _rest(tester);
     expect(_row(tester).height, 141);
@@ -391,6 +387,37 @@ void main() {
     await _back(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
+    await _finish(tester);
+  });
+
+  testWidgets('the dates of the info page have no time, and a recent listen '
+      'is named', (tester) async {
+    final (host, _) = await _open(tester);
+    final now = DateTime.now();
+    Future<void> listened(DateTime at) => host.run(
+      tester,
+      () => host.h.db
+          .into(host.h.db.playStats)
+          .insertOnConflictUpdate(
+            PlayStatsCompanion.insert(
+              trackId: Value(host.h.tracks.first.value),
+              playCount: 1,
+              lastPlayedAt: Value(at.millisecondsSinceEpoch),
+            ),
+          ),
+    );
+    await listened(now);
+    await _back(tester);
+    await _back(tester);
+    expect(_inDeck('Last played today'), findsOneWidget);
+    await listened(DateTime(now.year, now.month, now.day - 1, 12));
+    await _rest(tester);
+    expect(_inDeck('Last played yesterday'), findsOneWidget);
+    await listened(DateTime(2020, 3, 5, 12));
+    await _rest(tester);
+    expect(_inDeck('Last played Mar 5, 2020'), findsOneWidget);
+    final added = tester.widget<Text>(find.textContaining('Added to library'));
+    expect(added.data, isNot(contains(':')));
     await _finish(tester);
   });
 

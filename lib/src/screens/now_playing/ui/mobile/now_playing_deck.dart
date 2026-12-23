@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/format/duration_clock.dart';
+import '../../../../library/domain/history/history_days.dart';
 import '../../../../library/state/info/song_details_providers.dart';
 import '../../../../library/ui/info/song_info_formats.dart';
 import '../../../../lyrics/domain/lyrics_status.dart';
@@ -289,6 +290,16 @@ class _SongRow extends ConsumerWidget {
   }
 }
 
+/// "today" / "yesterday" inside a sentence, else the date.
+String _listenDay(AppLocalizations l10n, int epochMs) {
+  final day = localDay(DateTime.fromMillisecondsSinceEpoch(epochMs));
+  return switch (dayLabelKind(day, localDay(DateTime.now()))) {
+    DayLabelKind.today => l10n.historyDayToday.toLowerCase(),
+    DayLabelKind.yesterday => l10n.historyDayYesterday.toLowerCase(),
+    _ => formatInfoDay(epochMs, l10n.localeName),
+  };
+}
+
 /// The further facts of the current song under the tall Info page, at most
 /// [count]; a fact the app does not have is left out.
 class _InfoRows extends ConsumerWidget {
@@ -329,9 +340,9 @@ class _InfoRows extends ConsumerWidget {
       facts = [
         last == null
             ? null
-            : l10n.playbackDeckLastPlayed(formatInfoDate(last, locale)),
+            : l10n.playbackDeckLastPlayed(_listenDay(l10n, last)),
         what.isEmpty ? null : what.join(' · '),
-        l10n.playbackDeckAdded(formatInfoDate(d.addedAt, locale)),
+        l10n.playbackDeckAdded(formatInfoDay(d.addedAt, locale)),
       ];
     }
     return Column(
