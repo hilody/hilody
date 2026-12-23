@@ -21,7 +21,8 @@ class LyricsDisplaySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final mobile = FormFactor.of(context) != FormFactor.desktop;
+    final form = FormFactor.of(context);
+    final mobile = form != FormFactor.desktop;
     final dflt = l10n.lyricsSettingsDefault;
     return SetupSection(
       title: Text(l10n.lyricsSettingsDisplay),
@@ -96,7 +97,7 @@ class LyricsDisplaySection extends ConsumerWidget {
           ),
           onTap: () => context.push(SettingsPaths.reading),
         ),
-        if (FormFactor.of(context) == FormFactor.mobile)
+        if (form == FormFactor.mobile)
           SetupValueRow(
             icon: KIcons.lyrics,
             title: Text(l10n.lyricsPlaceSetting),

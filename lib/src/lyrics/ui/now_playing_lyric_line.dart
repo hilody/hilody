@@ -93,6 +93,9 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
         height: height,
         width: double.infinity,
         child: ClipRect(
+          // The rows fill the box, so a tall mark of the first one needs the
+          // free gap above.
+          clipper: underTitle ? const _ReachAbove(KSpace.x2) : null,
           child: switch (lyrics) {
             LyricsShown(:final lyrics) when lyrics.synced => SungLine(
               trackId: playing.trackId!,
@@ -149,4 +152,16 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
       ),
     );
   }
+}
+
+class _ReachAbove extends CustomClipper<Rect> {
+  const _ReachAbove(this.reach);
+
+  final double reach;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, -reach, size.width, size.height);
+
+  @override
+  bool shouldReclip(_ReachAbove old) => old.reach != reach;
 }

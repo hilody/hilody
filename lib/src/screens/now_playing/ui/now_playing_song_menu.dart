@@ -285,7 +285,12 @@ void _hideLyrics(BuildContext context, ProviderContainer container) {
 void _openLyricsPlace(BuildContext context) {
   unawaited(
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => const LyricsNowPlayingPage()),
+      // The page draws no ground of its own: in Settings the shell does.
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(
+          body: SafeArea(bottom: false, child: LyricsNowPlayingPage()),
+        ),
+      ),
     ),
   );
 }

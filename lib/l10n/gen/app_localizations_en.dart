@@ -8253,13 +8253,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPlaceTitle => 'Under the title';
 
   @override
-  String get lyricsPlaceCardDesc => 'One line, on the card below';
+  String get lyricsPlaceCardDesc =>
+      'The line being sung and the next, on the card below the buttons';
 
   @override
   String get lyricsPlaceUnderDesc => 'One line, centred';
 
   @override
-  String get lyricsPlaceTitleDesc => 'One line, after the title';
+  String get lyricsPlaceTitleDesc => 'One line, below the title and artist';
 
   @override
   String get lyricsUndoHide => 'Show again';

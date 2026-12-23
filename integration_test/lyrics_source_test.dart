@@ -280,6 +280,8 @@ void main() {
       what: 'the Now Playing song menu',
     );
     await shot('mobile-05-more-sheet');
+    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n().playbackLyricsSource));
     await waitOpen('mobile, song menu item');
     await app.pumpUntil(
@@ -299,6 +301,8 @@ void main() {
       () => find.text(l10n().playbackLyricsSource).evaluate().isNotEmpty,
       what: 'the song menu (no lyrics track)',
     );
+    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n().playbackLyricsSource));
     await waitOpen('mobile, track without lyrics');
     // No lyrics plugin is installed, so the line also says there is no
@@ -321,6 +325,8 @@ void main() {
       () => find.text(l10n().playbackLyricsSource).evaluate().isNotEmpty,
       what: 'the song menu (queue of two)',
     );
+    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n().playbackLyricsSource));
     await waitOpen('mobile, before skipping');
     await player.next();
@@ -477,6 +483,8 @@ void main() {
       what: 'the desktop more menu',
     );
     await shot('desktop-04-more-menu');
+    await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n().playbackLyricsSource));
     await waitOpen('desktop, more menu item');
     await app.pumpUntil(

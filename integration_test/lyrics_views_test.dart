@@ -114,6 +114,12 @@ void main() {
       () => nowPlayingLyrics().evaluate().isNotEmpty,
       what: 'the lyrics of the Now Playing page',
     );
+    // The block is on the page before the lyrics are read.
+    await seekTo(const Duration(milliseconds: 700), 0);
+    await app.pumpUntil(
+      () => find.text('Sylt first line').evaluate().isNotEmpty,
+      what: 'the first line on Now Playing',
+    );
     await shot('mobile-01-now-playing-synced');
 
     await openLyricsScreen(tester, app);

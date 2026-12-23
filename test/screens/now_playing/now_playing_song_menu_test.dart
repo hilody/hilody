@@ -288,6 +288,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(host.container.read(lyricsHiddenProvider)?.stays, isTrue);
     expect(lyricsBlock(), findsNothing);
+    expect(
+      find.text('Lyrics hidden until the next song. Reopen in ⋮.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Show again'));
+    await tester.pumpAndSettle();
+    expect(lyricsBlock(), findsOneWidget);
+    await _openMenu(tester);
+    await tester.tap(find.text('Hide lyrics'));
+    await tester.pumpAndSettle();
     await _openMenu(tester);
     expect(find.text('Hide lyrics'), findsNothing);
     await tester.tap(find.text('Show lyrics'));
@@ -300,6 +310,10 @@ void main() {
   testWidgets('Lyrics style follows Translate, names the style in use and '
       'opens its page over Now Playing', (tester) async {
     final host = await _pump(tester);
+    tester.view.padding = const FakeViewPadding(top: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
     expect(
       _y(tester, 'Lyrics style…'),
       greaterThan(_y(tester, 'Translate lyrics…')),
@@ -310,6 +324,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LyricsNowPlayingPage), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+    // The page stands on a ground of its own, below the status bar.
+    expect(
+      find.ancestor(
+        of: find.byType(LyricsNowPlayingPage),
+        matching: find.byType(Scaffold),
+      ),
+      findsWidgets,
+    );
+    expect(
+      tester.getTopLeft(find.text('Lyrics in Now Playing')).dy,
+      greaterThanOrEqualTo(40),
+    );
     await tester.tap(byIconButton('Back').first);
     await tester.pumpAndSettle();
     expect(find.byType(LyricsNowPlayingPage), findsNothing);

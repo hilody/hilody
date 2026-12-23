@@ -209,6 +209,11 @@ void main() {
           .left,
       line.left + 15,
     );
+    // A tall mark of the first row reaches into the gap above.
+    final clip = tester.widget<ClipRect>(
+      find.descendant(of: _line, matching: find.byType(ClipRect)).first,
+    );
+    expect(clip.clipper!.getClip(const Size(100, 56)).top, -8);
     final border =
         (tester
                         .widget<DecoratedBox>(

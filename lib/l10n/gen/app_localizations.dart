@@ -10701,7 +10701,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceCardDesc.
   ///
   /// In en, this message translates to:
-  /// **'One line, on the card below'**
+  /// **'The line being sung and the next, on the card below the buttons'**
   String get lyricsPlaceCardDesc;
 
   /// No description provided for @lyricsPlaceUnderDesc.
@@ -10713,7 +10713,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceTitleDesc.
   ///
   /// In en, this message translates to:
-  /// **'One line, after the title'**
+  /// **'One line, below the title and artist'**
   String get lyricsPlaceTitleDesc;
 
   /// No description provided for @lyricsUndoHide.

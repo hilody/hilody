@@ -7448,7 +7448,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsPlaceTitle => 'Dưới tên';
 
   @override
-  String get lyricsPlaceCardDesc => 'Một câu, trên thẻ ở dưới';
+  String get lyricsPlaceCardDesc =>
+      'Câu đang hát và câu sau, trong thẻ dưới các nút';
 
   @override
   String get lyricsPlaceUnderDesc => 'Một câu, căn giữa';

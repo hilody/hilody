@@ -3,50 +3,121 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 
-/// A small drawing of the phone's Now Playing with the lyrics (in `primary`)
-/// where [place] puts them.
+/// A drawing of the phone's Now Playing with the lyrics (in `primary`) where
+/// [place] puts them.
 class LyricsPlacePreview extends StatelessWidget {
   const LyricsPlacePreview({super.key, required this.place});
 
   final LyricsNowPlayingPlace place;
 
-  static const double height = 120;
+  static const double height = 188;
+
+  static const double _cover = 84;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ink = scheme.onSurface.withValues(alpha: 0.18);
-    Widget block(double width, double height, [Color? color]) => Container(
-      width: width,
+    final ink = scheme.onSurface.withValues(alpha: 0.22);
+    Widget bar(double height, [Color? color]) => Container(
       height: height,
-      margin: const EdgeInsets.only(top: KSpace.x1),
       decoration: BoxDecoration(color: color ?? ink, borderRadius: KRadius.xs),
     );
+    Widget part(double width, double height, [Color? color]) =>
+        FractionallySizedBox(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: width,
+          child: bar(height, color),
+        );
+    Widget dot() => Container(
+      width: 12,
+      height: 12,
+      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+    );
+    const gap = SizedBox(height: 5);
     return SizedBox(
       height: height,
-      child: Column(
-        children: [
-          block(52, 52),
-          if (place == LyricsNowPlayingPlace.under)
-            block(64, 6, scheme.primary),
-          block(56, 6),
-          if (place == LyricsNowPlayingPlace.title)
-            block(64, 6, scheme.primary),
-          block(72, 3),
-          const Spacer(),
-          Container(
-            width: 80,
-            height: 16,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: KRadius.xs,
+      width: double.infinity,
+      // The card of the deck runs to the lower edge.
+      child: ClipRect(
+        child: Column(
+          children: [
+            Container(
+              width: _cover,
+              height: _cover,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.55),
+                borderRadius: KRadius.sm,
+              ),
             ),
-            child: place == LyricsNowPlayingPlace.card
-                ? Container(width: 52, height: 6, color: scheme.primary)
-                : Container(width: 40, height: 4, color: ink),
-          ),
-        ],
+            gap,
+            if (place == LyricsNowPlayingPlace.under) ...[
+              part(1, 5, scheme.primary),
+              gap,
+              Align(
+                child: FractionallySizedBox(
+                  widthFactor: 0.72,
+                  child: bar(5, scheme.primary),
+                ),
+              ),
+              gap,
+            ],
+            part(0.7, 7, scheme.onSurface.withValues(alpha: 0.55)),
+            gap,
+            part(0.6, 5),
+            if (place == LyricsNowPlayingPlace.title) ...[
+              gap,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: 0.8,
+                  child: Container(
+                    height: 14,
+                    alignment: AlignmentDirectional.centerStart,
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    decoration: BoxDecoration(
+                      border: BorderDirectional(
+                        start: BorderSide(color: scheme.primary, width: 2),
+                      ),
+                    ),
+                    child: bar(5, scheme.onSurface.withValues(alpha: 0.55)),
+                  ),
+                ),
+              ),
+            ],
+            gap,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                dot(),
+                const SizedBox(width: KSpace.x2),
+                dot(),
+              ],
+            ),
+            gap,
+            part(1, 12),
+            if (place == LyricsNowPlayingPlace.card) ...[
+              gap,
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: KRadius.sm,
+                  ),
+                  child: Column(
+                    children: [
+                      part(0.8, 4),
+                      const SizedBox(height: KSpace.x1),
+                      part(0.95, 4, scheme.primary),
+                      const SizedBox(height: KSpace.x1),
+                      part(0.8, 4),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
