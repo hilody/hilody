@@ -6,10 +6,12 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
+import '../domain/translation/translation_status.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
+import '../state/translation/translation_view.dart';
 import 'lyrics_gap_mark.dart';
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
@@ -141,7 +143,7 @@ class DeckLyrics extends ConsumerWidget {
 }
 
 /// The synced part; it watches the line index itself.
-class _Sung extends ConsumerWidget {
+class _Sung extends ConsumerStatefulWidget {
   const _Sung({
     required this.trackId,
     required this.lyrics,
@@ -155,7 +157,17 @@ class _Sung extends ConsumerWidget {
   final bool visible;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Sung> createState() => _SungState();
+}
+
+class _SungState extends ConsumerState<_Sung> {
+  /// The translation last seen on the shown page: the request is let go while
+  /// another page shows, and a new one starts with nothing.
+  ({TrackId id, TranslationView view})? _held;
+
+  @override
+  Widget build(BuildContext context) {
+    final _Sung(:trackId, :lyrics, :room, :visible) = widget;
     final index = ref.watch(playingLyricsLineProvider);
     final layout = ref.watch(translationLayoutProvider(trackId));
     final reading = ref
@@ -172,12 +184,21 @@ class _Sung extends ConsumerWidget {
     final quiet = scheme.onSurfaceVariant;
 
     final sung = line == null || line.isGap ? null : line;
-    final shown = sung == null || layout == null || !visible
+    final live = visible && layout != null
+        ? ref.watch(trackTranslationProvider(trackId))
+        : null;
+    final asked = live != null && live.status is! StatusIdle;
+    if (asked) _held = (id: trackId, view: live);
+    final view = asked
+        ? live
+        : _held?.id == trackId
+        ? _held!.view
+        : null;
+    final of = sung == null || layout == null || view == null
         ? (text: null, pending: false)
-        : ref.watch(
-            trackTranslationProvider(trackId)
-                .select((v) => lineTranslationOf(sung, v)),
-          );
+        : lineTranslationOf(sung, view);
+    // No bar pulses on a page nobody sees.
+    final shown = (text: of.text, pending: visible && of.pending);
     final lineReading = sung == null ? null : reading?.readingFor(sung);
     final original = sung == null
         ? null

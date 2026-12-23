@@ -18,6 +18,7 @@ import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
@@ -418,6 +419,30 @@ void main() {
     expect(_inDeck('Last played Mar 5, 2020'), findsOneWidget);
     final added = tester.widget<Text>(find.textContaining('Added to library'));
     expect(added.data, isNot(contains(':')));
+    await _finish(tester);
+  });
+
+  testWidgets('a translation on hand is back with the page, and a hidden '
+      'page asks for none', (tester) async {
+    final (host, container) = await _open(
+      tester,
+      extra: translationOverrides(),
+    );
+    container
+        .read(viewBox.notifier)
+        .set(readyView({_lines[0]: 'Home is far away'}));
+    await tester.runAsync(() => turnTranslationOn(container));
+    await _rest(tester);
+    await _back(tester);
+    final asked = translationAsks;
+    // As a new request starts, with nothing to show yet.
+    container.read(viewBox.notifier).set(TranslationView.idle);
+    await _rest(tester);
+    expect(translationAsks, asked);
+    await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
+    await _rest(tester);
+    expect(_deck(tester).page, 'lyrics');
+    expect(_inDeck('Home is far away'), findsOneWidget);
     await _finish(tester);
   });
 
