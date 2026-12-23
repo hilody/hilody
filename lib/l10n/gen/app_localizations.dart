@@ -7302,6 +7302,48 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get settingsAppearanceDisplayTitle;
 
+  /// No description provided for @settingsAppearanceNowPlayingCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing cover'**
+  String get settingsAppearanceNowPlayingCover;
+
+  /// No description provided for @settingsCoverSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover kind'**
+  String get settingsCoverSection;
+
+  /// No description provided for @settingsCoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the phone\'s Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.'**
+  String get settingsCoverHint;
+
+  /// No description provided for @settingsCoverSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get settingsCoverSquare;
+
+  /// No description provided for @settingsCoverSquareDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounded picture in the middle'**
+  String get settingsCoverSquareDesc;
+
+  /// No description provided for @settingsCoverBleed.
+  ///
+  /// In en, this message translates to:
+  /// **'Full bleed'**
+  String get settingsCoverBleed;
+
+  /// No description provided for @settingsCoverBleedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'To the screen edges, fading into the page'**
+  String get settingsCoverBleedDesc;
+
   /// No description provided for @settingsAppearanceSeekBar.
   ///
   /// In en, this message translates to:

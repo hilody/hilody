@@ -5914,6 +5914,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Display';
 
   @override
+  String get settingsAppearanceNowPlayingCover => 'Now Playing cover';
+
+  @override
+  String get settingsCoverSection => 'Cover kind';
+
+  @override
+  String get settingsCoverHint =>
+      'Only the phone\'s Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.';
+
+  @override
+  String get settingsCoverSquare => 'Square';
+
+  @override
+  String get settingsCoverSquareDesc => 'Rounded picture in the middle';
+
+  @override
+  String get settingsCoverBleed => 'Full bleed';
+
+  @override
+  String get settingsCoverBleedDesc =>
+      'To the screen edges, fading into the page';
+
+  @override
   String get settingsAppearanceSeekBar => 'Seek bar';
 
   @override

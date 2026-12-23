@@ -42,6 +42,7 @@ import 'package:hilody_ui/hilody_ui.dart'
         KTimeRow,
         KWaveformSeekBar,
         KWaveformStatus,
+        NowPlayingBleed,
         NowPlayingCoverBox,
         seekBandHeight;
 import 'package:path_provider/path_provider.dart'
@@ -255,7 +256,8 @@ void main() {
           '$label: controls height ${f1(controls.height)} != $want',
         );
       }
-      if (cover != null) {
+      // The full-bleed picture is not a square inside the column.
+      if (cover != null && find.byType(NowPlayingBleed).evaluate().isEmpty) {
         // The box spans the column; its height is the cover's side.
         final side = cover.height;
         final cap = NowPlayingCoverBox.sideFor(view.width);
