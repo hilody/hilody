@@ -273,6 +273,8 @@ the error and stack trace while storing `'tool failed'`.
   every send, never past a switched-off tool group (`ai.var_bypass` covers only
   what the user sends themselves). `VariableIssue.skillName` and
   `SendOversize.skillName` name the skill the value came from.
+  `ConversationStore.latestUserSkill` (and `latestUserSkillProvider`) reads the
+  skill of the latest user message directly, not from the message window.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

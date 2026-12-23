@@ -7,6 +7,7 @@ import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
 import 'package:hilody/src/ai/state/ai_conversation_store_provider.dart';
 import 'package:hilody/src/database/database.dart';
@@ -123,6 +124,29 @@ void main() {
     await store.delete(a.id);
     expect([for (final c in await store.list()) c.id], [b.id]);
     expect(await db.select(db.aiMessages).get(), hasLength(1));
+  });
+
+  test('latestUserSkill reads the latest user message only', () async {
+    SkillPart skill(String id) =>
+        SkillPart(source: SkillSource.user, id: id, name: 'S$id', tools: null);
+    Future<int> add(AiMessageRole role, List<AiPart> parts, int chat) async =>
+        (await store.append(
+          NewAiMessage(conversationId: chat, role: role, parts: parts),
+        )).message.seq;
+
+    final chat = await newChat(store);
+    final other = await newChat(store);
+    expect(await store.latestUserSkill(chat.id), isNull);
+    await add(AiMessageRole.user, [skill('1')], chat.id);
+    final second = await add(AiMessageRole.user, [skill('2')], chat.id);
+    await add(AiMessageRole.user, [skill('9')], other.id);
+    for (var i = 0; i < 60; i++) {
+      await add(AiMessageRole.assistant, [const TextPart('r')], chat.id);
+    }
+    expect((await store.latestUserSkill(chat.id))!.id, '2');
+    expect((await store.latestUserSkill(chat.id, beforeSeq: second))!.id, '1');
+    await add(AiMessageRole.user, [const TextPart('plain')], chat.id);
+    expect(await store.latestUserSkill(chat.id), isNull);
   });
 
   test('search matches title and text', () async {
