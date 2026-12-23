@@ -37,6 +37,7 @@ class SongLookupModel extends ChangeNotifier {
   final _added = <String>{};
   Timer? _timer;
   var _late = false;
+  var _searched = false;
   String? _filter;
 
   /// The count when the list first showed, which is what gets read out.
@@ -65,6 +66,9 @@ class SongLookupModel extends ChangeNotifier {
 
   bool get anyPending => states.keys.any(pending);
 
+  /// Nothing to show yet from the sources asked when the sheet opened.
+  bool get searchingFirst => !_searched && anyPending && results.rows.isEmpty;
+
   List<SongRow> get rows =>
       _filter == null ? results.rows : results.of(_filter!);
 
@@ -82,6 +86,7 @@ class SongLookupModel extends ChangeNotifier {
       results.add(fresh);
       firstCount ??= results.rows.length;
     }
+    if (states.isNotEmpty && !anyPending) _searched = true;
     notifyListeners();
   }
 

@@ -6696,6 +6696,12 @@ abstract class AppLocalizations {
   /// **'May be another version'**
   String get tagEditLookupOtherVersion;
 
+  /// Song lookup: tagEditLookupMore
+  ///
+  /// In en, this message translates to:
+  /// **'More results'**
+  String get tagEditLookupMore;
+
   /// Song lookup: tagEditLookupTrack
   ///
   /// In en, this message translates to:

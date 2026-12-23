@@ -4872,6 +4872,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditLookupOtherVersion => 'Có thể là bản khác';
 
   @override
+  String get tagEditLookupMore => 'Tìm thấy thêm';
+
+  @override
   String tagEditLookupTrack(String number) {
     return 'bài $number';
   }

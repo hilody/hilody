@@ -5506,6 +5506,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditLookupOtherVersion => 'May be another version';
 
   @override
+  String get tagEditLookupMore => 'More results';
+
+  @override
   String tagEditLookupTrack(String number) {
     return 'track $number';
   }

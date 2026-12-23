@@ -469,8 +469,10 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   when there is a source. `ui/edit/song_lookup_sheet.dart` asks every source
   that is on at once, with the drafted title and artist
   (`songLookupQuery`); `song_lookup_model.dart` shows the first rows when all
-  have answered, or after 5 s once there is one, and later answers move no row.
-  `song_lookup_sources.dart` lists one source alone and asks a switched-off one.
+  have answered, or after 5 s once there is one. Later answers move and change
+  no shown row: their new rows go below all of them, under "More results".
+  `song_lookup_sources.dart` lists one source alone and asks a switched-off one;
+  with no row to list, its field shows only while a source is switched off.
   Closing the sheet cancels every run. The sheet only reads the draft and
   returns the tapped result; the editor fills it (`songFillCells`, `fillSong`)
   and shows a snack bar with Undo, naming the fields it emptied. On desktop the
@@ -485,7 +487,9 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   [plugin-host-api.md](plugin-host-api.md#metadata-scripts).
 - **Domain** (`domain/song_lookup/`): `readSongCandidates` reads the untrusted
   answer, `SongResults` merges and groups the answers of several sources
-  (`rankSongMatches` judges each), `songFillCells` turns one release into draft
+  (`rankSongMatches` judges each; titles that differ only by a bracketed note
+  at the end or by what follows " - " are another version of the same song when
+  the artist fits), `songFillCells` turns one release into draft
   text: the album fields as one set, title and artist only when empty (or the
   title is the file name). Saving is the normal tag edit path.
 

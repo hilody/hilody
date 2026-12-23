@@ -102,8 +102,13 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
     final theme = Theme.of(context);
     final query = _model.round.query;
     final states = _model.states;
-    final listed = _model.firstCount != null;
     final allOff = states.isEmpty && query.title.trim().isNotEmpty;
+    // With no row, only a switched off source is left to pick.
+    final sourceField =
+        query.title.trim().isNotEmpty &&
+        (_model.results.rows.isNotEmpty ||
+            !_model.searchingFirst &&
+                _model.sources.values.any((s) => !s.enabled));
     // With little height (keyboard, a phone on its side) the header scrolls.
     final pinned =
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
@@ -141,7 +146,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
             ],
           ),
         ),
-        if (listed || allOff)
+        if (sourceField)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               KSpace.x4,
@@ -235,15 +240,18 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
     }
     final rows = _model.rows;
     final filter = _model.filter;
+    String? heading(SongRow row) => row.more
+        ? l10n.tagEditLookupMore
+        : switch (row.group) {
+            SongRowGroup.main => null,
+            SongRowGroup.otherVersion => l10n.tagEditLookupOtherVersion,
+            SongRowGroup.other => l10n.tagEditLookupOther,
+          };
     return [
       for (final (i, row) in rows.indexed) ...[
-        if (row.group != SongRowGroup.main &&
-            (i == 0 || rows[i - 1].group != row.group))
-          (_) => _heading(
-            row.group == SongRowGroup.other
-                ? l10n.tagEditLookupOther
-                : l10n.tagEditLookupOtherVersion,
-          ),
+        if (heading(row) case final text?
+            when i == 0 || heading(rows[i - 1]) != text)
+          (_) => _heading(text),
         (context) => _row(context, row),
       ],
       if (filter == null ? _model.anyPending : _model.pending(filter))
@@ -258,7 +266,8 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
       for (final state in _model.states.values)
         if (state is SongSourceDone) state.result,
     ];
-    if (results.every((r) => r is SongLookupNoConnection)) {
+    // A source that only timed out says nothing about the network.
+    if (results.every((r) => r is SongLookupNoConnection && !r.timedOut)) {
       final ids = _model.states.keys.toList();
       return [
         (_) => _said(
@@ -472,10 +481,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  [c.title, if (c.version.isNotEmpty) c.version].join(' · '),
-                  style: theme.textTheme.bodyLarge,
-                ),
+                Text(songRowTitle(c), style: theme.textTheme.bodyLarge),
                 Text(
                   [
                     c.artists.join(', '),

@@ -433,24 +433,30 @@ void main() {
       await e.io();
       expect(e.row('1989'), findsOneWidget);
       expect(find.text('Searching…'), findsOneWidget);
+      expect(find.text('More results'), findsNothing);
       final first = tester.getTopLeft(e.row('1989'));
+      final tour = tester.getTopLeft(e.row('Tour'));
       // The count said when the list showed, never again.
       expect(find.bySemanticsLabel(RegExp('^2 results')), findsOneWidget);
+      // A new album of the main group, and the one already shown.
       await e.answer(
         'itunes',
         _ok([
-          _candidate(releases: [_release('Deluxe')]),
+          _candidate(releases: [_release('Deluxe'), _release('1989')]),
         ]),
       );
       expect(tester.getTopLeft(e.row('1989')), first);
-      expect(
-        tester.getTopLeft(e.row('Deluxe')).dy,
-        allOf(
-          greaterThan(first.dy),
-          lessThan(tester.getTopLeft(e.row('Tour')).dy),
-        ),
-      );
+      expect(tester.getTopLeft(e.row('Tour')), tour);
+      final more = tester.getTopLeft(find.text('More results')).dy;
+      expect(more, greaterThan(tour.dy));
+      expect(tester.getTopLeft(e.row('Deluxe')).dy, greaterThan(more));
       expect(find.bySemanticsLabel(RegExp('^2 results')), findsOneWidget);
+      // The shared row still fills from the source it named.
+      await e.tap(e.row('1989'));
+      expect(
+        find.text('Filled in from MusicBrainz, not saved yet'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('$shell: a tap fills, closes, and says so with Undo', (
@@ -584,6 +590,121 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(KChip), findsNothing);
+    });
+
+    testWidgets('$shell: nothing found still offers a source that is off', (
+      tester,
+    ) async {
+      final e = await _env(tester, width: width, off: {'mb'});
+      await e.open();
+      await e.look();
+      // Not while the first search runs.
+      expect(find.byType(KChip), findsNothing);
+      await e.answer('itunes', _ok([]));
+      expect(find.textContaining('was not found'), findsOneWidget);
+      await e.sources();
+      await e.tap(find.text('Search'));
+      expect(e.runner.asked, ['itunes', 'mb']);
+    });
+
+    testWidgets('$shell: with every source off a second one can be tried', (
+      tester,
+    ) async {
+      final e = await _env(tester, width: width, off: {'itunes', 'mb'});
+      await e.open();
+      await e.look();
+      await e.sources();
+      await e.tap(find.text('Search').first);
+      await e.answer('itunes', _ok([]));
+      await tester.binding.handlePopRoute();
+      await e.io();
+      await e.sources();
+      await e.tap(find.text('Search'));
+      expect(e.runner.asked, ['itunes', 'mb']);
+    });
+
+    testWidgets('$shell: a source that timed out is not a lost network', (
+      tester,
+    ) async {
+      final e = await _env(tester, width: width, installed: ['itunes']);
+      await e.open();
+      await e.look();
+      await e.answer(
+        'itunes',
+        const RunOk(
+          '[]',
+          fetchFailure: FetchFailureInfo(kind: FetchFailureKind.abandoned),
+        ),
+      );
+      expect(find.text('No network connection.'), findsNothing);
+      expect(
+        find.textContaining("Can't connect to iTunes.", findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    for (final (what, outcome) in <(String, RunOutcome)>[
+      ('removed', const RunUnavailable(RunUnavailableReason.notInstalled)),
+      ('updated', const RunCancelled(RunCancelReason.pluginChanged)),
+    ]) {
+      testWidgets('$shell: the source list says a $what source failed', (
+        tester,
+      ) async {
+        final e = await _env(tester, width: width);
+        await e.open();
+        await e.look();
+        await e.answer('itunes', outcome);
+        await e.answer('mb');
+        await e.sources();
+        expect(find.text('Could not search'), findsOneWidget);
+      });
+    }
+
+    testWidgets('$shell: one source alone shows only its own lines, and an '
+        'empty one cannot be picked', (tester) async {
+      final e = await _env(
+        tester,
+        width: width,
+        installed: ['itunes', 'mb', 'bugs'],
+      );
+      await e.open();
+      await e.look();
+      await e.answer('itunes');
+      await e.answer('mb', const RunFailed(RunFailReason.memory));
+      await tester.pump(songLookupShowAfter);
+      await e.io();
+      final failed = find.textContaining('ran into', findRichText: true);
+      expect(failed, findsOneWidget);
+      expect(find.text('Searching…'), findsOneWidget);
+      await e.sources();
+      await e.tap(find.text('MusicBrainz').last);
+      // Nothing to list there, so the sheet stays.
+      expect(find.text('Search sources'), findsOneWidget);
+      await e.tap(find.text('iTunes').last);
+      expect(find.widgetWithText(KChip, 'iTunes'), findsOneWidget);
+      expect(failed, findsNothing);
+      expect(find.text('Searching…'), findsNothing);
+    });
+
+    testWidgets('$shell: a result is a button to a screen reader', (
+      tester,
+    ) async {
+      final e = await _env(tester, width: width, installed: ['itunes']);
+      await e.open();
+      await e.look();
+      await e.answer('itunes');
+      expect(
+        tester.getSemantics(e.row('1989')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+    });
+
+    testWidgets('$shell: copying the file path says so', (tester) async {
+      final e = await _env(tester, width: width);
+      await e.open();
+      await e.tap(find.byIcon(KIcons.copy));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Path copied').hitTestable(), findsOneWidget);
     });
 
     testWidgets('$shell: every source offline is one card, and Try again '
@@ -755,10 +876,7 @@ void main() {
             ),
         ]),
       );
-      expect(
-        find.textContaining('track 6/13').evaluate().length,
-        lessThan(40),
-      );
+      expect(find.textContaining('track 6/13').evaluate().length, lessThan(40));
       expect(tester.takeException(), isNull);
     });
 
@@ -797,12 +915,22 @@ void main() {
     await e.open();
     expect(tester.takeException(), isNull);
     await e.look();
-    await e.answer('itunes');
+    await e.answer(
+      'itunes',
+      _ok([
+        _candidate(releases: [for (var i = 0; i < 5; i++) _release('A $i')]),
+      ]),
+    );
     await e.answer('mb', _ok([]));
     expect(tester.takeException(), isNull);
-    await tester.drag(e.sheet, const Offset(0, -200));
+    final title = tester.getTopLeft(e.sheet).dy;
+    await tester.drag(e.row('A 0'), const Offset(0, -200));
     await e.io();
-    expect(e.row('1989'), findsOneWidget);
+    // The title went with the rows: gone, or higher up.
+    expect(
+      e.sheet.evaluate().isEmpty || tester.getTopLeft(e.sheet).dy < title,
+      isTrue,
+    );
     expect(tester.takeException(), isNull);
   });
 

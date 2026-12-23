@@ -4155,6 +4155,10 @@
   "@tagEditLookupOtherVersion": {
     "description": "Song lookup: tagEditLookupOtherVersion"
   },
+  "tagEditLookupMore": "More results",
+  "@tagEditLookupMore": {
+    "description": "Song lookup: tagEditLookupMore"
+  },
   "tagEditLookupTrack": "track {number}",
   "@tagEditLookupTrack": {
     "description": "Song lookup: tagEditLookupTrack",

@@ -55,7 +55,10 @@ class _SongSources extends StatelessWidget {
       SongSourceDone(result: SongLookupServerBusy() || SongLookupAppBusy()) =>
         l10n.tagEditLookupBusyShort,
       SongSourceDone(
-        result: SongLookupNoConnection() || SongLookupPluginFailed(),
+        result: SongLookupNoConnection() ||
+            SongLookupPluginFailed() ||
+            SongLookupPluginRemoved() ||
+            SongLookupPluginUpdated(),
       ) =>
         l10n.tagEditLookupFailedShort,
       _ => l10n.lyricsPickerSourcesNone,

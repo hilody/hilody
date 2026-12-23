@@ -168,7 +168,7 @@ void main() {
     expect(shown(r.rows), ['Mine - EP/b', 'A one/a', 'B one/b', 'Hits/a']);
   });
 
-  test('a late source moves nothing and takes the lead of a shared row', () {
+  test('a late source changes no row; its new rows go last', () {
     final r = results()
       ..add({
         'b': [on('1', 'One'), on('2', 'Two')],
@@ -176,7 +176,10 @@ void main() {
       ..add({
         'a': [on('1', 'New'), on('2', 'Two')],
       });
-    expect(shown(r.rows), ['One/b', 'Two/ab', 'New/a']);
+    expect(shown(r.rows), ['One/b', 'Two/ba', 'New/a']);
+    expect(r.rows.map((e) => e.more), [false, false, true]);
+    // Alone, the late source lists and fills all of its own.
+    expect(shown(r.of('a')), ['New/a', 'Two/a']);
     // Again: ignored.
     r.add({
       'a': [on('3', 'Three')],
@@ -184,15 +187,42 @@ void main() {
     expect(r.rows, hasLength(3));
   });
 
-  test('a late row goes to the end of its group, not of the list', () {
+  test('late rows go below every group, as they arrive', () {
     final r = results()
       ..add({
-        'b': [song(id: '1', title: 'Bye')],
+        'b': [song(title: 'Bye')],
       })
       ..add({
+        'c': [on('1', 'C')],
+        'a': [song(id: '2', version: 'live'), on('1', 'A')],
+      });
+    expect(shown(r.rows), ['-Home/b', 'A/a', 'C/c', '?Home/a']);
+    r.add({
+      'd': [on('1', 'D')],
+    });
+    expect(shown(r.rows).last, 'D/d');
+  });
+
+  test('rows of one late call still lead with the first source', () {
+    final r = results()
+      ..add({
+        'b': [on('1', 'One')],
+      })
+      ..add({
+        'c': [on('1', 'New')],
         'a': [on('1', 'New')],
       });
-    expect(shown(r.rows), ['New/a', '-Home/b']);
+    expect(shown(r.rows), ['One/b', 'New/ac']);
+  });
+
+  test('with no row yet the answers are ranked as usual', () {
+    final r = results()
+      ..add({'b': const []})
+      ..add({
+        'a': [song(title: 'Bye'), on('2', 'A')],
+      });
+    expect(shown(r.rows), ['A/a', '-Home/a']);
+    expect(r.rows.any((e) => e.more), isFalse);
   });
 
   test('five releases a recording together, all of them alone', () {

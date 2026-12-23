@@ -33,14 +33,20 @@ class SongRowEntry {
 }
 
 class SongRow {
-  SongRow._(this.group, SongRowEntry first) : _entries = [first];
+  SongRow._(this.group, SongRowEntry first, {this.more = false})
+    : _entries = [first];
 
   /// That of the source that brought the row, so it never moves.
   final SongRowGroup group;
-  final List<SongRowEntry> _entries;
 
-  /// One per source, in the user's order; the first is what the row shows and
-  /// fills.
+  /// Arrived after rows were already shown, so it goes below all of them.
+  final bool more;
+  final List<SongRowEntry> _entries;
+  var _shown = false;
+
+  /// One per source. The first is what the row shows and fills: the first in
+  /// the user's order among those of the call that made the row. Later ones
+  /// never take its place.
   List<SongRowEntry> get entries => List.unmodifiable(_entries);
 }
 
@@ -78,10 +84,11 @@ class SongResults {
   final _alike = <_Key, List<SongRow>>{};
   final _bySource = <String, List<SongRowEntry>>{};
 
-  /// Every source together.
+  /// Every source together: by group, then the late rows as they arrived.
   List<SongRow> get rows => [
     for (final group in SongRowGroup.values)
-      ..._rows.where((r) => r.group == group),
+      ..._rows.where((r) => !r.more && r.group == group),
+    ..._rows.where((r) => r.more),
   ];
 
   /// One source alone, with all its releases.
@@ -96,7 +103,9 @@ class SongResults {
   }
 
   /// Adds the answers that arrived; give those that are shown together in one
-  /// call so they are sorted together. A source already added is ignored.
+  /// call so they are sorted together. The rows of a call are taken as shown
+  /// when it returns: later calls move and change none of them. A source
+  /// already added is ignored.
   void add(Map<String, List<SongCandidate>> answers) {
     final own = {for (final a in albums) songAlbumKey(a)};
     final batch = <_Sortable>[];
@@ -131,6 +140,7 @@ class SongResults {
       batch.addAll(mine);
     }
     batch.sort(_compare);
+    final more = _rows.isNotEmpty;
     final listed = <(String, String), int>{};
     final songs = Map<SongCandidate, (String, String, String)>.identity();
     for (final (:entry, key: _) in batch) {
@@ -151,7 +161,10 @@ class SongResults {
         // No release has no album name, a release always has one.
         songAlbumKey(entry.release?.album ?? ''),
         version,
-      ));
+      ), more: more);
+    }
+    for (final row in _rows) {
+      row._shown = true;
     }
   }
 
@@ -164,18 +177,21 @@ class SongResults {
 
   static int _compare(_Sortable a, _Sortable b) => a.key - b.key;
 
-  void _merge(SongRowEntry entry, _Key key) {
+  void _merge(SongRowEntry entry, _Key key, {required bool more}) {
     final rows = _alike.putIfAbsent(key, () => []);
     for (final row in rows) {
       if (row._entries.any((e) => e.sourceId == entry.sourceId)) continue;
       // Against all of them: lengths must not drift along a chain.
       if (!row._entries.every((e) => _sameTake(e, entry))) continue;
       final order = _order(entry.sourceId);
-      final at = row._entries.indexWhere((e) => _order(e.sourceId) > order);
+      final at = row._entries.indexWhere(
+        (e) => _order(e.sourceId) > order,
+        row._shown ? 1 : 0,
+      );
       row._entries.insert(at < 0 ? row._entries.length : at, entry);
       return;
     }
-    final row = SongRow._(key.$1, entry);
+    final row = SongRow._(key.$1, entry, more: more);
     rows.add(row);
     _rows.add(row);
   }

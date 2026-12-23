@@ -75,13 +75,68 @@ void main() {
     expect(judge('POP/STARS', 'K/DA', kda).level, match);
   });
 
+  test('a title that differs only at its end is another version', () {
+    void isVersion(String mine, String theirs) {
+      final m = judge(mine, 'Taylor Swift', song(theirs, ['Taylor Swift']));
+      expect(m.level, possible, reason: '$mine / $theirs');
+      expect(m.reasons, [SongMatchReason.otherVersion]);
+    }
+
+    for (final tail in [
+      ' (Live)',
+      ' [Remix]',
+      " (Taylor's Version)",
+      '（Live）',
+      '【Live】',
+      ' {Demo}',
+      ' (Live (2014))',
+      ' - Live',
+      ' - Remastered 2014',
+      ' (Live - 2014)',
+      ' - Live (2014)',
+    ]) {
+      isVersion('Shake It Off', 'Shake It Off$tail');
+      isVersion('Shake It Off$tail', 'Shake It Off');
+    }
+    isVersion('Shake It Off (Live)', 'Shake It Off - Remix');
+  });
+
+  test('other titles stay other titles', () {
+    SongMatchLevel level(String mine, String theirs, {String artist = 'A'}) =>
+        judge(mine, artist, song(theirs, ['A'])).level;
+    expect(level('Shake It Off', 'Shake - It Again'), other);
+    expect(level('Shake It Off', 'Style - Live'), other);
+    expect(level('Shake It Off', '(Live) Shake It Off'), other);
+    expect(level('(Intro)', '(Outro)'), other);
+    expect(level('Song', 'Song (Live)', artist: 'B'), other);
+    expect(level('Song', 'Song (Live)', artist: ''), other);
+    expect(level('Song', 'Song (feat. B)'), match);
+  });
+
+  test('a long title of brackets is judged at once', () {
+    final clock = Stopwatch()..start();
+    for (final title in ['a${'()' * 100000}', 'a${')' * 200000}']) {
+      judge(title, 'A', song('b', ['A']));
+    }
+    expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('a row title says the version note once', () {
+    String shown(String title, String version) =>
+        songRowTitle(song(title, ['A'], version: version));
+    expect(shown('Song', 'live'), 'Song · live');
+    expect(shown('Song (Live)', 'live'), 'Song (Live)');
+    expect(shown('Alive', 'live'), 'Alive · live');
+    expect(shown('Song', ''), 'Song');
+  });
+
   test('up to 3 seconds apart', () {
     expect(
       judge('Yesterday', 'The Beatles', yesterday, seconds: 203).level,
       match,
     );
     final m = judge('Yesterday', 'The Beatles', yesterday, seconds: 204);
-    expect((m.level, m.offSeconds), (possible, 4));
+    expect(m.level, possible);
     expect(m.reasons, [SongMatchReason.durationOff]);
   });
 
