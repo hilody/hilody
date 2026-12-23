@@ -49,6 +49,8 @@ export 'k_ground_accent.dart';
 export 'k_toggle_icon_button.dart';
 export 'k_transport_row.dart';
 export 'now_playing_arc_layout.dart' hide nowPlayingPinnedMinHeight;
+export 'now_playing_arc_cover.dart' show arcFlightPath, arcRimSpan, paintArcRim;
+export 'now_playing_arc_stack.dart' show NowPlayingArcParts;
 export 'now_playing_bleed.dart';
 export 'now_playing_cover_box.dart';
 export 'now_playing_scroll_page.dart';

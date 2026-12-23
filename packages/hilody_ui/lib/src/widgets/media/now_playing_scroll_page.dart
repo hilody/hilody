@@ -11,6 +11,7 @@ import '../pull/k_pull_controller.dart';
 import '../pull/k_pull_scope.dart';
 import 'k_bottom_deck.dart';
 import 'now_playing_arc_layout.dart';
+import 'now_playing_arc_stack.dart';
 import 'now_playing_bleed.dart';
 import 'now_playing_cover_box.dart';
 
@@ -294,7 +295,12 @@ class NowPlayingScrollPage extends StatelessWidget {
     this.scrim,
     this.lyricsSideUp = false,
     this.topCovered,
+    this.arc,
   });
+
+  /// Given, the round cover kind is tried first (with [bleed], an upright
+  /// window); where it does not fit the page is the full bleed.
+  final NowPlayingArcParts? arc;
 
   /// The cover is a picture from the top edge of the screen (see
   /// [NowPlayingBleed]); the page is then given the status bar's strip too and
@@ -503,7 +509,12 @@ class NowPlayingScrollPage extends StatelessWidget {
         cardRow: cardRow,
         blockRow: blockRow,
         chosen: lyrics,
+        arc: arc?.needs,
       );
+      final round = layout.arc;
+      final blockInRound =
+          layout.lyrics == NowPlayingLyricsKind.under ||
+          layout.lyrics == NowPlayingLyricsKind.title;
       final drawnDeck = deck(context, layout.lyrics, layout.row);
       final hasScope = KPullScope.maybeOf(context) != null;
       Widget scrollView = CustomScrollView(
@@ -519,20 +530,43 @@ class NowPlayingScrollPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                if (bleed)
+                if (round != null) ...[
+                  NowPlayingArcStack(
+                    place: round,
+                    topInset: topInset,
+                    parts: arc!,
+                    scrim:
+                        lyricsSideUp &&
+                            layout.lyrics == NowPlayingLyricsKind.cover
+                        ? Colors.black
+                        : scrim,
+                    cover: (context) =>
+                        cover(context, layout.side, layout.lyrics),
+                    block: blockInRound
+                        ? _block(context, arc!.block, titleLineHeight)
+                        : null,
+                  ),
+                  KeyedSubtree(
+                    key: const ValueKey('below'),
+                    child: arc!.controls,
+                  ),
+                ] else if (bleed)
                   _bleed(context, layout, topInset)
                 else ...[
                   SizedBox(height: layout.gap),
                   cover(context, layout.side, layout.lyrics),
                   const SizedBox(height: coverGap),
                 ],
-                if (layout.lyrics == NowPlayingLyricsKind.under)
+                if (round == null &&
+                    layout.lyrics == NowPlayingLyricsKind.under)
                   _block(context, line, lineHeight),
                 // The keys keep their state when a block goes or comes back.
-                KeyedSubtree(key: const ValueKey('title'), child: title),
-                if (layout.lyrics == NowPlayingLyricsKind.title)
-                  _block(context, titleLine, titleLineHeight, gapAbove: true),
-                KeyedSubtree(key: const ValueKey('below'), child: below),
+                if (round == null) ...[
+                  KeyedSubtree(key: const ValueKey('title'), child: title),
+                  if (layout.lyrics == NowPlayingLyricsKind.title)
+                    _block(context, titleLine, titleLineHeight, gapAbove: true),
+                  KeyedSubtree(key: const ValueKey('below'), child: below),
+                ],
                 if (!layout.deckPinned) drawnDeck,
               ],
             ),
@@ -552,7 +586,10 @@ class NowPlayingScrollPage extends StatelessWidget {
         scrollView = _TopGround(
           height: topInset,
           // Where the first text reaches the bar.
-          from: _bleedHeight(layout, topInset) - topInset - KSpace.x8,
+          from:
+              (round?.textTop ?? _bleedHeight(layout, topInset)) -
+              topInset -
+              KSpace.x8,
           covered: topCovered,
           child: scrollView,
         );
