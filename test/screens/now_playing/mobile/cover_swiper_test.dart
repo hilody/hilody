@@ -14,6 +14,7 @@ Widget _swiper({
   bool muted = false,
   Widget? previousCover,
   Widget? nextCover,
+  double? step,
 }) => MaterialApp(
   theme: buildHilodyTheme(brightness: Brightness.light),
   builder: (context, child) => MediaQuery(
@@ -32,6 +33,7 @@ Widget _swiper({
         heightBudget: heightBudget,
         previousCover: previousCover,
         nextCover: nextCover,
+        step: step,
         child: NowPlayingCoverBox(
           heightBudget: heightBudget,
           builder: (context, side) => ColoredBox(
@@ -576,5 +578,74 @@ void main() {
     expect(_x(tester), closeTo(caught - 3, 0.5));
     await g.up();
     await _settle(tester);
+  });
+
+  group('a step', () {
+    // As for records: the pages stand 600 apart on a 400 wide page.
+    Widget records(List<String> events, {bool hasNext = true}) => _swiper(
+      entry: 1,
+      events: events,
+      step: 600,
+      hasNext: hasNext,
+      previousCover: _neighbour('before'),
+      nextCover: _neighbour('after'),
+    );
+
+    testWidgets('puts the neighbour one step off, one to one with the finger', (
+      tester,
+    ) async {
+      final events = <String>[];
+      await _pumpApp(tester, records(events));
+      final finger = await tester.startGesture(const Offset(350, 150));
+      await finger.moveBy(const Offset(-40, 0));
+      await finger.moveBy(const Offset(-100, 0));
+      await tester.pump();
+      final at = _x(tester);
+      expect(at - resting, closeTo(-140, 0.01));
+      expect(_left(tester, 'after'), closeTo(at + 600, 0.01));
+      await finger.cancel();
+      await _settle(tester);
+    });
+
+    testWidgets('changes the song past half a step', (tester) async {
+      for (final (way, expected) in [
+        (290.0, <String>[]),
+        (310.0, ['next']),
+      ]) {
+        final events = <String>[];
+        await _pumpApp(tester, records(events));
+        await tester.timedDragFrom(
+          const Offset(390, 150),
+          Offset(-way, 0),
+          const Duration(seconds: 3),
+        );
+        await _finish(tester);
+        expect(events, expected, reason: '$way');
+        await _settle(tester);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a flick changes the song over a short way', (tester) async {
+      final events = <String>[];
+      await _pumpApp(tester, records(events));
+      await tester.flingFrom(const Offset(300, 150), const Offset(-60, 0), 800);
+      await _finish(tester);
+      expect(events, ['next']);
+      await _settle(tester);
+    });
+
+    testWidgets('resists with nowhere to go', (tester) async {
+      final events = <String>[];
+      await _pumpApp(tester, records(events, hasNext: false));
+      final finger = await tester.startGesture(const Offset(350, 150));
+      await finger.moveBy(const Offset(-40, 0));
+      await finger.moveBy(const Offset(-100, 0));
+      await tester.pump();
+      expect(_x(tester) - resting, closeTo(-42, 0.01));
+      await finger.up();
+      await _settle(tester);
+      expect(events, isEmpty);
+    });
   });
 }

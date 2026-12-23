@@ -26,8 +26,14 @@ class CoverSwiper extends StatefulWidget {
     this.swipe,
     this.previousCover,
     this.nextCover,
+    this.step,
     required this.child,
   });
+
+  /// How far apart the pages stand, as for the records: a neighbour is that
+  /// far off and a drag past half of it changes track. Null: a page is the
+  /// cover's width and 25 % of the cover does it.
+  final double? step;
 
   /// The motion, when others follow it too; its owner reports a track change
   /// to it. Null makes one, told by [entryId].
@@ -78,6 +84,11 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _start(DragStartDetails _) {
+    if (widget.step case final step?) {
+      // [coverSwipeThreshold] of this is half a step.
+      _swipe.start(side: step * 0.5 / coverSwipeThreshold, step: step);
+      return;
+    }
     final width = context.size?.width ?? 1;
     final side =
         context.getInheritedWidgetOfExactType<NowPlayingBleed>() == null
@@ -118,9 +129,15 @@ class _CoverSwiperState extends State<CoverSwiper>
         return Offstage(
           offstage: place != 0 && (d == 0 || place != coming),
           child: Transform.translate(
-            offset: Offset(still ? 0 : _swipe.offset, 0),
+            offset: Offset(
+              still ? 0 : _swipe.offset + place * (widget.step ?? 0),
+              0,
+            ),
             child: FractionalTranslation(
-              translation: Offset(still ? 0 : place.toDouble(), 0),
+              translation: Offset(
+                still || widget.step != null ? 0 : place.toDouble(),
+                0,
+              ),
               child: Opacity(opacity: opacity, child: child),
             ),
           ),
