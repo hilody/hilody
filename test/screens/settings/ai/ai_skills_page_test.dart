@@ -151,6 +151,13 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete the skill “Alpha”?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await db.stored(h), hasLength(1));
+    await tester.tap(find.byType(KMoreButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(KDestructiveButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(await db.stored(h), isEmpty);
