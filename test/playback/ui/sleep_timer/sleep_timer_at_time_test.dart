@@ -77,6 +77,18 @@ Future<void> _press(WidgetTester tester, String keys) async {
   }
 }
 
+/// What the keyboard sends, without a frame after it.
+void _send(String text, {bool composing = false}) =>
+    TestWidgetsFlutterBinding.instance.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+        composing: composing
+            ? TextRange(start: 0, end: text.length)
+            : TextRange.empty,
+      ),
+    );
+
 Future<void> _enter(WidgetTester tester) async {
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();
@@ -279,6 +291,118 @@ void main() {
     await _press(tester, '<');
     await _leave(tester);
     expect(_fieldText, '00:30');
+  });
+
+  testWidgets('a deletion adds no zero', (tester) async {
+    await _open(tester);
+    await _type(tester, '19');
+    await _caret(tester, 1);
+    await _press(tester, '<');
+    expect(_fieldText, '9');
+  });
+
+  testWidgets('a whole time pasted over a part, or into one, is the time', (
+    tester,
+  ) async {
+    await _open(tester);
+    for (final (text, from, to) in [('2330', 3, 5), ('23', 2, 2)]) {
+      await _type(tester, text);
+      final old = _value().text;
+      (_field.evaluate().single.widget as TextField).controller!.selection =
+          TextSelection(baseOffset: from, extentOffset: to);
+      await tester.pump();
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: old.replaceRange(from, to, '01:45'),
+          selection: TextSelection.collapsed(offset: from + 5),
+        ),
+      );
+      await tester.pump();
+      expect(_fieldText, '01:45', reason: text);
+      expect(_startOff(tester), isFalse);
+    }
+  });
+
+  for (final leave in [_enter, _leave]) {
+    testWidgets('left in the frame of a deletion, Start is on again, '
+        '${leave == _enter ? 'Enter' : 'blur'}', (tester) async {
+      final host = await _open(tester);
+      await _caret(tester, 5);
+      _send('23:3');
+      await leave(tester);
+      expect(_fieldText, '23:30');
+      expect(_startOff(tester), isFalse);
+      // Also when what is composed is the time from before.
+      await _caret(tester, 5);
+      await _press(tester, '<');
+      _send('2330', composing: true);
+      expect(host.timer.calls, isEmpty);
+      await leave(tester);
+      if (leave == _enter) {
+        expect(host.timer.calls, ['startAt:23:30:0']);
+      } else {
+        expect(_fieldText, '23:30');
+        expect(_startOff(tester), isFalse);
+      }
+    });
+  }
+
+  testWidgets('Start tapped in the frame of a deletion starts nothing', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    await tester.ensureVisible(_start);
+    await _caret(tester, 5);
+    _send('23:3');
+    await tester.tap(_start);
+    await tester.pumpAndSettle();
+    expect(host.timer.calls, isEmpty);
+  });
+
+  testWidgets('digits an IME still composes count as they are shown', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    await _caret(tester, 5);
+    _send('014', composing: true);
+    await tester.pump();
+    expect(_startOff(tester), isTrue);
+    await tapVisible(tester, find.widgetWithText(KChip, '00:30'));
+    expect(_fieldText, '00:30');
+    expect(_startOff(tester), isFalse);
+    _send('0145', composing: true);
+    await tester.pump();
+    await tapVisible(tester, _start);
+    expect(host.timer.calls, ['startAt:1:45:0']);
+  });
+
+  testWidgets('digits an IME commits one by one start a new time', (
+    tester,
+  ) async {
+    for (final caret in [0, 5]) {
+      await _open(tester);
+      await _caret(tester, caret);
+      for (final c in ['0', '1', '4', '5']) {
+        final v = _value();
+        final at = v.selection.start;
+        final text = v.text.replaceRange(at, at, c);
+        final after = TextSelection.collapsed(offset: at + 1);
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: after,
+            composing: TextRange(start: at, end: at + 1),
+          ),
+        );
+        await tester.pump();
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(text: text, selection: after),
+        );
+        await tester.pump();
+      }
+      expect(_fieldText, '01:45', reason: '$caret');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('another kind keeps the keyboard', (tester) async {

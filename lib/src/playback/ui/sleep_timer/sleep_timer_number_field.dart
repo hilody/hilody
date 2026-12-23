@@ -57,15 +57,26 @@ String formatClockMinute(int minute) =>
 /// new digits never mix; the hour or minute alone is changed by deleting it
 /// first. A first digit that no hour starts with gets its zero ("9" → "09").
 class SleepClockFormatter extends TextInputFormatter {
+  /// The value an IME composition began on.
+  TextEditingValue? _from;
+
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (_composing(newValue)) return newValue;
+    if (_composing(newValue)) {
+      if (!_composing(oldValue)) _from = oldValue;
+      return newValue;
+    }
+    if (_composing(oldValue)) oldValue = _from ?? oldValue;
     final old = asciiDigitsOf(oldValue.text);
-    final inserted = asciiDigitsOf(_insertedAtCaret(oldValue, newValue) ?? '');
-    final restart = old.length == 4 && inserted.isNotEmpty;
+    final inserted = asciiDigitsOf(_inserted(oldValue, newValue) ?? '');
+    final restart =
+        inserted.length >= 4 ||
+        old.length == 4 &&
+            inserted.isNotEmpty &&
+            oldValue.selection.isCollapsed;
     final sel = newValue.selection;
     var d = restart ? inserted : asciiDigitsOf(newValue.text);
     var after = restart || !sel.isValid
@@ -94,10 +105,10 @@ class SleepClockFormatter extends TextInputFormatter {
     );
   }
 
-  /// What was typed or pasted at a plain caret, null for any other edit.
-  static String? _insertedAtCaret(TextEditingValue old, TextEditingValue now) {
+  /// What was typed or pasted, null for any other edit.
+  static String? _inserted(TextEditingValue old, TextEditingValue now) {
     final sel = old.selection;
-    if (!sel.isValid || !sel.isCollapsed) return null;
+    if (!sel.isValid) return null;
     final end = now.text.length - (old.text.length - sel.end);
     if (end <= sel.start ||
         !now.text.startsWith(old.text.substring(0, sel.start)) ||
@@ -197,6 +208,12 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
 
   /// Clock field: [_reported] went to [SleepTimerNumberField.onUnfinished].
   bool _reportedUnfinished = false;
+
+  final _clock = SleepClockFormatter();
+
+  /// What the field told last, also before the parent has rebuilt.
+  bool get _unfinished =>
+      _reported == null ? widget.unfinished : _reportedUnfinished;
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
 
   @override
@@ -212,6 +229,10 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
     // The field's own report coming back: the text is still being typed.
     final own =
         _reported == widget.value && _reportedUnfinished == widget.unfinished;
+    final oldValue = _reported ?? old.value;
+    final wasUnfinished = _reported == null
+        ? old.unfinished
+        : _reportedUnfinished;
     _reported = null;
     if (old.range != widget.range || !own && old.value != widget.value) {
       _before = widget.value;
@@ -224,12 +245,15 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
     // it unless the text already means it (typing keeps the caret) or the
     // user is composing.
     final value = _controller.value;
-    if (_composing(value)) return;
-    final shown = _parse(value.text);
-    final changed =
+    final outside =
         !own &&
-        (old.value != widget.value || old.unfinished && !widget.unfinished) &&
-        shown != widget.value;
+        (oldValue != widget.value || wasUnfinished && !widget.unfinished);
+    if (_composing(value) &&
+        old.range == widget.range &&
+        (widget.range != null || !outside)) {
+      return;
+    }
+    final changed = outside && _parse(value.text) != widget.value;
     if (old.range != widget.range || changed) {
       _settle();
     }
@@ -271,7 +295,8 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   /// valid number comes back.
   void _commitThenSettle() {
     final typed = _parse(_controller.text);
-    if (typed != null && typed != (_reported ?? widget.value)) {
+    if (typed != null &&
+        (_unfinished || typed != (_reported ?? widget.value))) {
       _report(typed);
       final text = _format(typed);
       _controller.value = TextEditingValue(
@@ -281,7 +306,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
       return;
     }
     _settle();
-    if (typed == null && widget.unfinished) _report(_before);
+    if (typed == null && _unfinished) _report(_before);
   }
 
   void _report(int value, {bool unfinished = false}) {
@@ -301,7 +326,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   }
 
   void _onEdited(String text) {
-    if (_composing(_controller.value)) return;
+    if (widget.range != null && _composing(_controller.value)) return;
     final typed = _parse(text);
     if (typed != null) {
       _report(typed);
@@ -354,9 +379,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.done,
         inputFormatters: [
-          widget.range == null
-              ? SleepClockFormatter()
-              : SleepNumberFormatter(widget.range!),
+          widget.range == null ? _clock : SleepNumberFormatter(widget.range!),
         ],
         style: base?.copyWith(
           color: scheme.onSurface,
