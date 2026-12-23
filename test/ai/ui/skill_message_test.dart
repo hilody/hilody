@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/composer/chip_labels.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/chat_list_harness.dart';
@@ -99,4 +101,20 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('a big prompt chip sends with the chip kept', (t) async {
+    final list = await pumpChatList(t);
+    list.container.read(fakeSkillsProvider.notifier).set(const [
+      AiSkill(id: '1', name: 'Talk', instructions: 'x', tools: []),
+    ]);
+    list.container
+        .read(composerSkillOverridesProvider.notifier)
+        .choose(1, const SkillChoice.skill('1'));
+    await t.pump();
+    await t.pump();
+    await t.tap(find.byType(KPromptButton).first);
+    await t.pump();
+    expect(list.session.calls.where((c) => c.startsWith('send')), hasLength(1));
+    expect(find.widgetWithText(KContextChip, 'Talk'), findsOneWidget);
+  });
 }

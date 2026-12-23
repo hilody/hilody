@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -45,6 +46,13 @@ final _clean = _skill('2', 'Dọn hàng đợi', description: 'Bỏ bài nhạc 
 final _broken = _skill('3', 'Hỏng nhạc', instructions: 'Say {{nope}}.');
 final _hidden = _skill('4', 'Ẩn nhạc', showInSlash: false);
 final _all = [_run, _clean, _broken, _hidden];
+
+class _Song extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void next() => state++;
+}
 
 Future<ComposerSetup> _pump(
   WidgetTester tester, {
@@ -390,7 +398,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Find lyrics for this song'), findsOneWidget);
-      expect(find.byTooltip(l10n.aiChatNoticeDismiss), findsNothing);
+      expect(byAnyIconButton(l10n.aiChatNoticeDismiss), findsNothing);
       expect(chip(t).state, KContextChipState.struck);
       expect(s.container.read(composerViewProvider).canSend, isTrue);
 
@@ -484,6 +492,38 @@ void main() {
       );
       expect(find.text('Remove skill'), findsOneWidget);
       expect(chip(t).state, KContextChipState.struck);
+    });
+
+    testWidgets('goes when the loaded song changes', (t) async {
+      final song = NotifierProvider<_Song, int>(_Song.new);
+      final s = await pumpComposer(
+        t,
+        overrides: [
+          chatLoadedSongProvider.overrideWith((ref) => ref.watch(song)),
+        ],
+      );
+      s.container.read(fakeSkillsProvider.notifier).set(_all);
+      await _choose(s, _run);
+      s.session.sendResult = missingLyrics(_run);
+      await _type(t, 'hỏi');
+      await pressEnter(t);
+      await t.pump();
+      expect(notice, findsOneWidget);
+      s.container.read(song.notifier).next();
+      await t.pump();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('a refused prompt chip leaves the same note', (t) async {
+      final s = await pumpComposer(t, promptChips: true);
+      s.container.read(fakeSkillsProvider.notifier).set(_all);
+      await _choose(s, _run);
+      s.session.sendResult = missingLyrics(_run);
+      await t.tap(find.byType(KChip).first);
+      await t.pump();
+      await t.pump();
+      expect(s.sends, hasLength(1));
+      expect(notice, findsOneWidget);
     });
 
     testWidgets('goes when a tool group is switched on', (t) async {

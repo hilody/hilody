@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
@@ -78,6 +79,21 @@ void main() {
     await pick('é' * 2000);
     expect(await t.session.send('hi'), isA<SendSkillTooLarge>());
     expect(await stored(), isEmpty);
+  });
+
+  test('a skill with no tool goes out with the message', () async {
+    await open(100000);
+    final written = await t.container.read(skillOpsProvider).create((
+      name: 'Talk',
+      description: 'd',
+      instructions: 'Only talk.',
+      tools: const <String>[],
+    ));
+    t.container
+        .read(composerSkillOverridesProvider.notifier)
+        .choose(id(), SkillChoice.skill((written as SkillWritten).id));
+    await t.sendAndWait('hi');
+    expect(skillOf((await stored()).first.parts)!.tools, isEmpty);
   });
 
   test('a variable of the skill refused names its owner', () async {
