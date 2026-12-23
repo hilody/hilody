@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
+import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -156,6 +157,27 @@ Future<TestGesture> _pullTo(WidgetTester tester, double value) async {
 double _light(Color color) => color.computeLuminance();
 
 void main() {
+  for (final (name, still, out) in const [
+    ('the bar at rest', false, false),
+    ('the bar out', false, true),
+    ('reduced motion', true, false),
+  ]) {
+    testWidgets('a tap on the format line opens the song info, $name', (
+      tester,
+    ) async {
+      await _open(tester, reduceMotion: still);
+      if (out) {
+        await tester.tapAt(_arc(tester)!.track(0).point(0.5));
+        await _frames(tester);
+      }
+      await tester.tapAt(tester.getCenter(find.byType(KTimeRow)));
+      await tester.pump();
+      await settleIo(tester);
+      await _frames(tester);
+      expect(find.byType(SongInfoView), findsOneWidget);
+    });
+  }
+
   for (final size in const [Size(393, 873), Size(360, 800)]) {
     for (final scale in const [1.0, 1.3, 2.0]) {
       testWidgets('is drawn at $size, text $scale', (tester) async {

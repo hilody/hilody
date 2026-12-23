@@ -172,22 +172,27 @@ class _NowPlayingArcStackState extends State<NowPlayingArcStack> {
             // Its own layer: moving it leaves the cover's clip and shadow as
             // they are painted.
             child: RepaintBoundary(
-              child: ValueListenableBuilder<double>(
-                valueListenable: _out,
-                builder: (context, out, child) => Transform.translate(
-                  offset: Offset(0, nowPlayingArcBarOut * (still ? 1 : out)),
-                  child: child,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ?widget.block,
-                    SizedBox(
-                      height: widget.block == null ? KSpace.x4 : KSpace.x2,
-                    ),
-                    parts.text,
-                  ],
+              // The box covers both places of the text, or the moved one takes
+              // no taps.
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: nowPlayingArcBarOut),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _out,
+                  builder: (context, out, child) => Transform.translate(
+                    offset: Offset(0, nowPlayingArcBarOut * (still ? 1 : out)),
+                    child: child,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ?widget.block,
+                      SizedBox(
+                        height: widget.block == null ? KSpace.x4 : KSpace.x2,
+                      ),
+                      parts.text,
+                    ],
+                  ),
                 ),
               ),
             ),
