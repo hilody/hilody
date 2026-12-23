@@ -223,8 +223,8 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   `changed` token (`RunCancelled(pluginChanged)`), waits up to 2 s, and reopens
   on completion. Runs waiting on admission before dispatch restart automatically
   on the new row.
-- **`RunAdmission` (`run_admission.dart`).** Normal runs share 12 slots
-  (`runtimeWorkerCount`) with a priority FIFO for `urgent: true` waiters
+- **`RunAdmission` (`run_admission.dart`).** The 12 slots
+  (`runtimeWorkerCount`) of non-streaming runs come with a priority FIFO for `urgent: true` waiters
   (bounded by `urgentAdmissionWait` = 5 s -> `RunBusy`). One of the 12 is
   reserved for `forPlayback: true` runs (the `stream` link of the track being
   played; same 5 s bound): other runs hold at most 11, and a freed slot goes to
