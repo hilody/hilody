@@ -9,6 +9,45 @@ import 'lyrics_searching_view.dart';
 import 'now_playing_lyric_state.dart';
 import 'online/online_labels.dart';
 
+/// The longer sentence under the title of a state without lyrics; empty for a
+/// state that has none.
+String? lyricStateMessage(
+  BuildContext context,
+  TrackLyrics lyrics, {
+  bool desktop = false,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return switch (lyrics) {
+    LyricsLoading() || LyricsShown() => '',
+    LyricsSearching(:final sourceCount) => l10n.lyricsSearchingMessage(
+      sourceCount,
+    ),
+    LyricsNone(reason: LyricsNoneReason.autoOff) =>
+      l10n.lyricsNoneAutoOffMessage,
+    LyricsNone() || LyricsUnavailable() => l10n.lyricsNoneMessage,
+    // `asked == 0` means every installed plugin is off: with none installed
+    // the resolution answers `LyricsNoSource` first, so `(0, 0)` never
+    // reaches here (`online_resolution.dart`: `sources.isEmpty`).
+    LyricsNotFound(:final asked, :final off) => switch ((asked, off)) {
+      (0, _) => l10n.lyricsNotFoundAllOff,
+      (_, 0) => l10n.lyricsNotFoundAsked(asked),
+      _ => '${l10n.lyricsNotFoundAsked(asked)} ${l10n.lyricsNotFoundOff(off)}',
+    },
+    LyricsNoSource(:final missedAt) =>
+      missedAt == null
+          ? l10n.lyricsNoSourceMessage
+          : l10n.lyricsNoSourceMissedMessage(missedAt),
+    LyricsInstrumental() => l10n.lyricsInstrumentalMessage,
+    LyricsLookupFailed(:final reason, :final asked, :final retryAt) =>
+      failedAreaMessage(context, reason, asked, retryAt),
+    LyricsLookupPaused(:final until) => l10n.lyricsPausedMessage(
+      timeOfDayText(until),
+    ),
+    LyricsOff() =>
+      desktop ? l10n.lyricsOffMessageDesktop : l10n.lyricsOffMessageMobile,
+  };
+}
+
 /// The lyrics area of a track that shows no lyrics: an icon (a spinner while
 /// searching), a title ([lyricStateTitle], the words of Now Playing), an optional
 /// sentence and, where there is something to do, a button. [lyrics] is the
@@ -42,17 +81,15 @@ class LyricsStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final title = lyricStateTitle(l10n, lyrics);
+    final message = lyricStateMessage(context, lyrics, desktop: desktop);
     return switch (lyrics) {
       LyricsLoading() || LyricsShown() => const SizedBox.expand(),
-      LyricsSearching(:final sourceCount) => LyricsSearchingView(
-        title: title,
-        message: l10n.lyricsSearchingMessage(sourceCount),
-      ),
+      LyricsSearching() => LyricsSearchingView(title: title, message: message!),
       // The file has none and the automatic search is off: a manual search.
       LyricsNone(reason: LyricsNoneReason.autoOff) => KEmpty(
         icon: KIcons.lyrics,
         title: title,
-        message: l10n.lyricsNoneAutoOffMessage,
+        message: message,
         action: _button(
           onFindOnline,
           l10n.lyricsFindManually,
@@ -64,20 +101,12 @@ class LyricsStateView extends StatelessWidget {
       LyricsNone() || LyricsUnavailable() => KEmpty(
         icon: KIcons.lyrics,
         title: title,
-        message: l10n.lyricsNoneMessage,
+        message: message,
       ),
-      // `asked == 0` means every installed plugin is off: with none installed
-      // the resolution answers `LyricsNoSource` first, so `(0, 0)` never
-      // reaches here (`online_resolution.dart`: `sources.isEmpty`).
-      LyricsNotFound(:final asked, :final off) => KEmpty(
+      LyricsNotFound() => KEmpty(
         icon: KIcons.search,
         title: title,
-        message: switch ((asked, off)) {
-          (0, _) => l10n.lyricsNotFoundAllOff,
-          (_, 0) => l10n.lyricsNotFoundAsked(asked),
-          _ =>
-            '${l10n.lyricsNotFoundAsked(asked)} ${l10n.lyricsNotFoundOff(off)}',
-        },
+        message: message,
         action: _button(
           onFindOnline,
           l10n.lyricsFindOnline,
@@ -89,9 +118,7 @@ class LyricsStateView extends StatelessWidget {
       LyricsNoSource(:final missedAt) => KEmpty(
         icon: KIcons.lyrics,
         title: title,
-        message: missedAt == null
-            ? l10n.lyricsNoSourceMessage
-            : l10n.lyricsNoSourceMissedMessage(missedAt),
+        message: message,
         action: _button(
           onAddSource,
           missedAt == null
@@ -103,7 +130,7 @@ class LyricsStateView extends StatelessWidget {
       LyricsInstrumental() => KEmpty(
         icon: KIcons.songs,
         title: title,
-        message: l10n.lyricsInstrumentalMessage,
+        message: message,
         action: onFindOnline == null
             ? null
             : KErrorAction(
@@ -114,10 +141,10 @@ class LyricsStateView extends StatelessWidget {
       // The glyph names the error; KIcons has no error / clock names of its
       // own for these two states yet (`offline` is the error circle,
       // `comingSoon` the clock).
-      LyricsLookupFailed(:final reason, :final asked, :final retryAt) => KEmpty(
+      LyricsLookupFailed(:final reason) => KEmpty(
         icon: KIcons.offline,
         title: title,
-        message: failedAreaMessage(context, reason, asked, retryAt),
+        message: message,
         action: reason == LookupFailReason.needsConfig
             ? _button(
                 onOpenSettings,
@@ -126,10 +153,10 @@ class LyricsStateView extends StatelessWidget {
               )
             : _button(onFindOnline, l10n.lyricsFindOnline, icon: KIcons.online),
       ),
-      LyricsLookupPaused(:final until) => KEmpty(
+      LyricsLookupPaused() => KEmpty(
         icon: KIcons.comingSoon,
         title: title,
-        message: l10n.lyricsPausedMessage(timeOfDayText(until)),
+        message: message,
         action: _button(
           onFindOnline,
           l10n.lyricsFindOnline,
@@ -139,9 +166,7 @@ class LyricsStateView extends StatelessWidget {
       LyricsOff() => KEmpty(
         icon: KIcons.lyricsOff,
         title: title,
-        message: desktop
-            ? l10n.lyricsOffMessageDesktop
-            : l10n.lyricsOffMessageMobile,
+        message: message,
         action: onOpenChoice == null
             ? null
             : KErrorAction(
