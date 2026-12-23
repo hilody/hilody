@@ -222,6 +222,13 @@ void main() {
   testWidgets('phone: the Enter of the keyboard chooses nothing', (t) async {
     final s = await _pump(t, size: _phone);
     await _type(t, '/nhac');
+    final list = find.byType(KSuggestionList<AiSkill>);
+    expect(t.widget<KSuggestionList<AiSkill>>(list).selected, isNull);
+    await pressEnter(t);
+    expect(_choice(s), isNull);
+    // Also with a row an arrow key tinted.
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
     await pressEnter(t);
     expect(_choice(s), isNull);
     expect(s.sends, isEmpty);
