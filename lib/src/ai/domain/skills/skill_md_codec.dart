@@ -240,7 +240,11 @@ SkillMdResult _parse(String text) {
     declaredTools: declared ?? const [],
     hasToolsLine: declared != null,
     removedInvisible: removed,
-    hasDescription: entries.containsKey('description'),
+    // `description:` with nothing after it is missing; `""` is not.
+    hasDescription: switch (entries['description']) {
+      final e? => e.value.isNotEmpty || e.text != null,
+      null => false,
+    },
   );
 }
 

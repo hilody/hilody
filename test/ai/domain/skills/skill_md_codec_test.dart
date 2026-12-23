@@ -455,4 +455,13 @@ void main() {
       isEmpty,
     );
   });
+
+  test('a description key with no value counts as missing', () {
+    bool has(String line) => (parseSkillMd(
+      '---\nname: a\n$line\n---\n\nDo it.\n',
+    ) as SkillMdResult).hasDescription;
+    expect(has('description:'), isFalse);
+    expect(has('description:   '), isFalse);
+    expect(has('description: ""'), isTrue);
+  });
 }
