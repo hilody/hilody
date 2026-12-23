@@ -5778,7 +5778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootAiDesc =>
-      'AI services, permissions, tools, prompts, history';
+      'AI services, permissions, tools, skills, prompts, history';
 
   @override
   String get settingsRootIntegrations => 'Integrations';
@@ -14487,7 +14487,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetHistClearDesc =>
-      'Prompt templates and settings stay. Cannot be undone';
+      'Prompt templates, skills and settings stay. Cannot be undone';
 
   @override
   String get aiSetHistClearButton => 'Delete';
@@ -14519,7 +14519,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetHistDialogLogs =>
-      'The run logs of the AI services are deleted too. Prompt templates and settings stay.';
+      'The run logs of the AI services are deleted too. Prompt templates, skills and settings stay.';
 
   @override
   String get aiSetHistDialogUndo => 'Cannot be undone.';
@@ -14702,6 +14702,262 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetEdDiscardConfirm => 'Discard';
+
+  @override
+  String get aiSetSkillsTitle => 'Skills';
+
+  @override
+  String aiSetSkillsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills',
+      one: '1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillsNone => 'No skills';
+
+  @override
+  String aiSetSkillsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to fix',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillsAlert => 'A skill needs fixing';
+
+  @override
+  String get aiSetSkillsSection => 'Your skills';
+
+  @override
+  String get aiSetSkillsSectionHint =>
+      'Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).';
+
+  @override
+  String get aiSetSkillsEmpty => 'No skills yet.';
+
+  @override
+  String get aiSetSkillsLoading => 'Reading skills…';
+
+  @override
+  String get aiSetSkillsError => 'Could not read the skills';
+
+  @override
+  String get aiSetSkillsRetry => 'Try again';
+
+  @override
+  String get aiSetSkillAdd => 'New skill';
+
+  @override
+  String aiSetSkillSwitch(String name) {
+    return 'Show “$name” in “/”';
+  }
+
+  @override
+  String aiSetSkillTap(String name) {
+    return '$name, tap to edit';
+  }
+
+  @override
+  String aiSetSkillMore(String name) {
+    return 'Options for $name';
+  }
+
+  @override
+  String aiSetSkillBadLine(String variable) {
+    return 'Variable $variable does not exist · tap to fix';
+  }
+
+  @override
+  String get aiSetSkillDamagedLine => 'Damaged tool list · tap to fix';
+
+  @override
+  String get aiSetSkillEdit => 'Edit';
+
+  @override
+  String get aiSetSkillDuplicate => 'Duplicate';
+
+  @override
+  String aiSetSkillDeleteTitle(String name) {
+    return 'Delete the skill “$name”?';
+  }
+
+  @override
+  String get aiSetSkillDeleteBody =>
+      'Messages that used this skill still show its name. This cannot be undone.';
+
+  @override
+  String aiSetSkillDeleted(String name) {
+    return 'Deleted “$name”';
+  }
+
+  @override
+  String get aiSetSkillStale => 'This skill was changed somewhere else';
+
+  @override
+  String get aiSetSkillWriteFailed => 'The change could not be saved';
+
+  @override
+  String get aiSetSkillEdTitleEdit => 'Edit skill';
+
+  @override
+  String get aiSetSkillEdTitleNew => 'New skill';
+
+  @override
+  String get aiSetSkillName => 'Name';
+
+  @override
+  String get aiSetSkillNamePlaceholder => 'e.g. Running playlist';
+
+  @override
+  String get aiSetSkillNameHelp => 'Shown in the “/” list and on messages';
+
+  @override
+  String aiSetSkillNameTaken(String name) {
+    return 'A skill named “$name” already exists. Pick another name.';
+  }
+
+  @override
+  String get aiSetSkillDesc => 'Short description';
+
+  @override
+  String get aiSetSkillDescPlaceholder => 'One line: what this skill does';
+
+  @override
+  String get aiSetSkillDescHelp => 'Second line in the “/” list';
+
+  @override
+  String get aiSetSkillInsTitle => 'Instructions for the AI';
+
+  @override
+  String aiSetSkillInsSectionHint(String input) {
+    return 'What the AI is told, sent with your message when you pick the skill. Hilody fills variables when sending; if one has no data, nothing is sent and the input says why. No custom variables and no $input.';
+  }
+
+  @override
+  String get aiSetSkillIns => 'Instructions';
+
+  @override
+  String get aiSetSkillInsPlaceholder =>
+      'e.g. When I describe a run, find 10 fast songs in my library…';
+
+  @override
+  String get aiSetSkillInsHelp =>
+      'Sent with your message when you pick this skill. Hilody fills variables when sending.';
+
+  @override
+  String aiSetSkillInputVar(String input, String allowed) {
+    return '$input works in prompt templates only, not in a skill. You can use: $allowed';
+  }
+
+  @override
+  String aiSetSkillGroupOff(String names, String groups, String setting) {
+    return '$names needs the tool $groups, which is off. You can still save, but the skill cannot be sent until the tool is on again (skills ignore “$setting”).';
+  }
+
+  @override
+  String get aiSetSkillToolsTitle => 'Tools the skill may use';
+
+  @override
+  String get aiSetSkillToolsSectionHint =>
+      'This can only narrow: a tool turned off in Settings stays off, and every change still follows the chat permission.';
+
+  @override
+  String get aiSetSkillToolsAll => 'Every tool that is on';
+
+  @override
+  String get aiSetSkillToolsAllDesc => 'Follows Settings › AI chat › Tools';
+
+  @override
+  String get aiSetSkillToolsPick => 'Only the tools chosen below';
+
+  @override
+  String aiSetSkillToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillToolsNone => 'This skill uses no tool';
+
+  @override
+  String get aiSetSkillToolsGroupLabel => 'Chosen tools';
+
+  @override
+  String get aiSetSkillToolRead => 'Read only';
+
+  @override
+  String get aiSetSkillToolWrite => 'Edits data';
+
+  @override
+  String get aiSetSkillToolOff =>
+      'Off in Settings · the skill cannot use it yet';
+
+  @override
+  String aiSetSkillToolPart(int chosen, int total) {
+    return '$chosen / $total tools';
+  }
+
+  @override
+  String get aiSetSkillToolUnknown => 'Not in Hilody';
+
+  @override
+  String aiSetSkillToolRemove(String name) {
+    return 'Remove $name from the skill';
+  }
+
+  @override
+  String get aiSetSkillToolsDamaged =>
+      'The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.';
+
+  @override
+  String aiSetSkillToolsTooMany(int max) {
+    return 'At most $max tool names. Remove some to save.';
+  }
+
+  @override
+  String get aiSetSkillDeleteRow => 'Delete skill';
+
+  @override
+  String get aiSetSkillCopySuffix => '(copy)';
+
+  @override
+  String aiSetSkillSaved(String name) {
+    return 'Saved “$name” · type “/” in the chat to use it';
+  }
+
+  @override
+  String get aiSetSkillDiscardBody =>
+      'The changes to this skill are not saved.';
+
+  @override
+  String get aiSetSkillSaveFailed => 'The skill could not be saved';
+
+  @override
+  String get aiSetSkillGone =>
+      'This skill was deleted somewhere else. Use “Duplicate” to save what you typed as a new skill.';
+
+  @override
+  String get aiSetSkillReloadBody =>
+      'Loading the stored skill drops what you changed.';
+
+  @override
+  String get aiSetSkillReload => 'Reload';
+
+  @override
+  String get aiSetSkillReloadKeep => 'Keep editing';
 
   @override
   String get onlineTitle => 'Online';

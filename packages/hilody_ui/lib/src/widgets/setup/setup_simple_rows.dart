@@ -137,25 +137,29 @@ class SetupAddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SetupRowFrame(
-      leading: IconTheme.merge(
-        data: IconThemeData(
-          color: onTap == null
-              ? KRowColors.disabledSubtitle(
-                  scheme,
-                  Theme.of(context).brightness,
-                )
-              : scheme.primary,
+    // A node of its own: it would else be read as one with its section's title.
+    return Semantics(
+      container: true,
+      child: SetupRowFrame(
+        leading: IconTheme.merge(
+          data: IconThemeData(
+            color: onTap == null
+                ? KRowColors.disabledSubtitle(
+                    scheme,
+                    Theme.of(context).brightness,
+                  )
+                : scheme.primary,
+          ),
+          child: Icon(icon),
         ),
-        child: Icon(icon),
-      ),
-      title: label,
-      onTap: onTap,
-      titleStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: onTap == null
-            ? KRowColors.disabledTitle(scheme, Theme.of(context).brightness)
-            : scheme.primary,
-        fontWeight: FontWeight.w700,
+        title: label,
+        onTap: onTap,
+        titleStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          color: onTap == null
+              ? KRowColors.disabledTitle(scheme, Theme.of(context).brightness)
+              : scheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

@@ -148,7 +148,8 @@ from `package:hilody/`. General Dart rules live in
     `showSliderSheet`, `showPreviewCardPicker`) share `showPickerFrame`.
 - **Row tint edges (`KRowEdgesScope`):** modal hosts (`showKSheet`,
   `showKDialog`, pickers, menus) provide `KRowEdgesScope` (`fullBleed` for
-  bottom sheets, `inset` for dialogs and anchored panels). `SelectionRow`,
+  bottom sheets, `inset` for dialogs and anchored panels); choice rows in a
+  setup card go inside `SetupChoices`. `SelectionRow`,
   `KListRow`, and menu rows read it; call sites never pad or round a row tint.
   Use `kHostIsSheet(context)` when adapting layout to sheet vs dialog/panel.
 - **Dialog width (`showKDialog`):** `maxWidth` is the card width. The card is

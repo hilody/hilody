@@ -152,6 +152,9 @@ saves immediately.
     `aiPluginStoreLocation` (`'/settings/plugins?kind=aiChat'`) so `ai/ui/`
     never imports `SettingsPaths`.
   - `SettingsPaths` (`lib/src/screens/settings/settings_routes.dart`) adds
+    `aiSkills` (`'/settings/ai/skills'`, declared as
+    `aiSettingsSkillsLocation` beside the two above), `aiSkillNew`,
+    `aiSkill(id)`, `aiSkillCopy(id)` (`'.../skills/new?copy=$id'`),
     `aiTools`, `aiPrompts` (`'/settings/ai/prompts'`), `aiPromptNew`
     (`'.../prompts/new'`) and `aiPrompt(index)` (`'.../prompts/$index'`). Each
     is nested under its parent, so a deep link has the parents under it.
@@ -166,9 +169,11 @@ saves immediately.
   3. `AiInstructionsSection`: standing instructions editor capped at
      `instructionsMaxChars` (`2000` code points, enforced in the controller).
   4. `AiSettingsSubPageRows`: one card with the Tools row
-     (`aiToolsOnCountProvider`: groups on) and the Prompt templates row
-     (`aiPromptsSummaryProvider`: prompts shown and how many hold an unknown
-     variable; then a red part and a `KAlertDot`).
+     (`aiToolsOnCountProvider`: groups on), the Skill row
+     (`aiSkillsSummaryProvider`: skills, and how many have a bad variable or a
+     damaged tool list; no state line while there is no list) and the Prompt
+     templates row (`aiPromptsSummaryProvider`: prompts shown and how many hold
+     an unknown variable). Something to fix adds a red part and a `KAlertDot`.
   5. `AiHistorySection`: conversation/storage stats and clear-all action.
   6. `AiConfirmSection`: rendered only when `!ref.watch(aiAutoAskProvider)` so
      the user can re-enable the auto-mode confirmation prompt.
@@ -178,6 +183,15 @@ saves immediately.
   - `AiPromptsSection`: `ReorderableToggleList` over `ai.prompts` with reset
     and add/edit links; unknown templates from newer app versions stay in the
     stored list untouched.
+- **Skill page (`ai_skills_page.dart`):** the skills by name with the
+  "show in /" switch and a ⋮ menu (edit, duplicate, delete), then "new skill".
+  Loading and a failed load are rows of their own, never the empty note.
+- **Skill editor page (`skill_editor_page.dart`,
+  `skill_editor_sections.dart`):** routes `skills/new`, `skills/:id` and
+  `skills/new?copy=:id` (the unsaved form travels as the route's `extra`). It
+  shares the prompt editor's guard, footer and `LimitedController`. The form is
+  read-only while a write or a reload runs. A skill changed elsewhere offers a reload; one
+  deleted elsewhere leaves the typed text for "duplicate" to save.
 - **Shared built-in text helpers:** `lib/src/ai/ui/ai_builtin_texts.dart`
   provides localized titles/descriptions for built-in prompt templates and
   variables; both `ai/ui/composer/` and 7 files under `screens/settings/ui/ai/`
@@ -192,6 +206,13 @@ saves immediately.
     (`lib/src/screens/settings/state/ai_prompt_editor_guard.dart`) attaches the
     open editor's confirm callback so `onExit` (sidebar/top-bar navigation or
     Back) prompts before discarding unsaved edits.
+- **Skill editor state (`screens/settings/state/ai_skill_editor.dart`):**
+  `skillEditorProvider(SkillEditorTarget.create | edit | copyOf)` loads the
+  skill once (null = gone) and writes through `SkillOps`; a refused write keeps
+  the typed text. The page keeps its target in its State: one
+  target is one editor. `skillEditorIssuesProvider` is `validateSkill`;
+  `skillEditorToolsProvider` gives one none / part / all row per tool group and
+  the stored names no tool has. An untouched tool list is saved as stored.
 - **Plugin pages integration:** `screens/plugins/` (`plugin_head_card.dart`,
   remove flow) surfaces AI chat usage and conversation counts for `ai-chat`
   plugins via `aiChatStatsProvider`.

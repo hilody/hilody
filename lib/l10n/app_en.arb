@@ -4505,7 +4505,7 @@
   "settingsRootPlugins": "Plugins",
   "settingsRootPluginsDesc": "Installed plugins, plugin store, updates",
   "settingsRootAi": "AI chat",
-  "settingsRootAiDesc": "AI services, permissions, tools, prompts, history",
+  "settingsRootAiDesc": "AI services, permissions, tools, skills, prompts, history",
   "settingsRootIntegrations": "Integrations",
   "settingsRootIntegrationsDescDesktop": "MCP server, web server on the local network",
   "settingsRootIntegrationsDescMobile": "Web server on the local network",
@@ -11395,7 +11395,7 @@
   "aiSetHistNone": "No conversations yet",
   "aiSetHistWhere": "Stored on this device",
   "aiSetHistClearTitle": "Delete all conversations",
-  "aiSetHistClearDesc": "Prompt templates and settings stay. Cannot be undone",
+  "aiSetHistClearDesc": "Prompt templates, skills and settings stay. Cannot be undone",
   "aiSetHistClearButton": "Delete",
   "aiSetHistDialogTitle": "Delete all conversations?",
   "aiSetHistDialogWhat": "{count, plural, one{{count} AI conversation} other{{count} AI conversations}}",
@@ -11416,7 +11416,7 @@
     }
   },
   "aiSetHistDialogStop": "The answer in progress will stop.",
-  "aiSetHistDialogLogs": "The run logs of the AI services are deleted too. Prompt templates and settings stay.",
+  "aiSetHistDialogLogs": "The run logs of the AI services are deleted too. Prompt templates, skills and settings stay.",
   "aiSetHistDialogUndo": "Cannot be undone.",
   "aiSetHistDialogConfirm": "Delete all",
   "aiSetHistCleared": "All conversations deleted",
@@ -11566,6 +11566,202 @@
   "aiSetEdDiscardBody": "The changes to this prompt are not saved.",
   "aiSetEdDiscardKeep": "Keep editing",
   "aiSetEdDiscardConfirm": "Discard",
+  "aiSetSkillsTitle": "Skills",
+  "aiSetSkillsCount": "{count, plural, =1{1 skill} other{{count} skills}}",
+  "@aiSetSkillsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillsNone": "No skills",
+  "aiSetSkillsToFix": "{count, plural, other{{count} to fix}}",
+  "@aiSetSkillsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillsAlert": "A skill needs fixing",
+  "aiSetSkillsSection": "Your skills",
+  "aiSetSkillsSectionHint": "Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).",
+  "aiSetSkillsEmpty": "No skills yet.",
+  "aiSetSkillsLoading": "Reading skills…",
+  "aiSetSkillsError": "Could not read the skills",
+  "aiSetSkillsRetry": "Try again",
+  "aiSetSkillAdd": "New skill",
+  "aiSetSkillSwitch": "Show “{name}” in “/”",
+  "@aiSetSkillSwitch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillTap": "{name}, tap to edit",
+  "@aiSetSkillTap": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillMore": "Options for {name}",
+  "@aiSetSkillMore": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillBadLine": "Variable {variable} does not exist · tap to fix",
+  "@aiSetSkillBadLine": {
+    "placeholders": {
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDamagedLine": "Damaged tool list · tap to fix",
+  "aiSetSkillEdit": "Edit",
+  "aiSetSkillDuplicate": "Duplicate",
+  "aiSetSkillDeleteTitle": "Delete the skill “{name}”?",
+  "@aiSetSkillDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDeleteBody": "Messages that used this skill still show its name. This cannot be undone.",
+  "aiSetSkillDeleted": "Deleted “{name}”",
+  "@aiSetSkillDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillStale": "This skill was changed somewhere else",
+  "aiSetSkillWriteFailed": "The change could not be saved",
+  "aiSetSkillEdTitleEdit": "Edit skill",
+  "aiSetSkillEdTitleNew": "New skill",
+  "aiSetSkillName": "Name",
+  "aiSetSkillNamePlaceholder": "e.g. Running playlist",
+  "aiSetSkillNameHelp": "Shown in the “/” list and on messages",
+  "aiSetSkillNameTaken": "A skill named “{name}” already exists. Pick another name.",
+  "@aiSetSkillNameTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDesc": "Short description",
+  "aiSetSkillDescPlaceholder": "One line: what this skill does",
+  "aiSetSkillDescHelp": "Second line in the “/” list",
+  "aiSetSkillInsTitle": "Instructions for the AI",
+  "aiSetSkillInsSectionHint": "What the AI is told, sent with your message when you pick the skill. Hilody fills variables when sending; if one has no data, nothing is sent and the input says why. No custom variables and no {input}.",
+  "@aiSetSkillInsSectionHint": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillIns": "Instructions",
+  "aiSetSkillInsPlaceholder": "e.g. When I describe a run, find 10 fast songs in my library…",
+  "aiSetSkillInsHelp": "Sent with your message when you pick this skill. Hilody fills variables when sending.",
+  "aiSetSkillInputVar": "{input} works in prompt templates only, not in a skill. You can use: {allowed}",
+  "@aiSetSkillInputVar": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      },
+      "allowed": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillGroupOff": "{names} needs the tool {groups}, which is off. You can still save, but the skill cannot be sent until the tool is on again (skills ignore “{setting}”).",
+  "@aiSetSkillGroupOff": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "groups": {
+        "type": "String"
+      },
+      "setting": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillToolsTitle": "Tools the skill may use",
+  "aiSetSkillToolsSectionHint": "This can only narrow: a tool turned off in Settings stays off, and every change still follows the chat permission.",
+  "aiSetSkillToolsAll": "Every tool that is on",
+  "aiSetSkillToolsAllDesc": "Follows Settings › AI chat › Tools",
+  "aiSetSkillToolsPick": "Only the tools chosen below",
+  "aiSetSkillToolsCount": "{count, plural, =1{1 tool} other{{count} tools}}",
+  "@aiSetSkillToolsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillToolsNone": "This skill uses no tool",
+  "aiSetSkillToolsGroupLabel": "Chosen tools",
+  "aiSetSkillToolRead": "Read only",
+  "aiSetSkillToolWrite": "Edits data",
+  "aiSetSkillToolOff": "Off in Settings · the skill cannot use it yet",
+  "aiSetSkillToolPart": "{chosen} / {total} tools",
+  "@aiSetSkillToolPart": {
+    "placeholders": {
+      "chosen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillToolUnknown": "Not in Hilody",
+  "aiSetSkillToolRemove": "Remove {name} from the skill",
+  "@aiSetSkillToolRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillToolsDamaged": "The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.",
+  "aiSetSkillToolsTooMany": "At most {max} tool names. Remove some to save.",
+  "@aiSetSkillToolsTooMany": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillDeleteRow": "Delete skill",
+  "aiSetSkillCopySuffix": "(copy)",
+  "aiSetSkillSaved": "Saved “{name}” · type “/” in the chat to use it",
+  "@aiSetSkillSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDiscardBody": "The changes to this skill are not saved.",
+  "aiSetSkillSaveFailed": "The skill could not be saved",
+  "aiSetSkillGone": "This skill was deleted somewhere else. Use “Duplicate” to save what you typed as a new skill.",
+  "aiSetSkillReloadBody": "Loading the stored skill drops what you changed.",
+  "aiSetSkillReload": "Reload",
+  "aiSetSkillReloadKeep": "Keep editing",
   "onlineTitle": "Online",
   "onlineSearchTooltip": "Search {source} or paste a link",
   "@onlineSearchTooltip": {

@@ -154,6 +154,32 @@ void main() {
     });
   });
 
+  for (final (size, edges) in const [
+    (Size(400, 800), KRowEdges.card),
+    (Size(1300, 900), KRowEdges.inset),
+  ]) {
+    testWidgets('choices of a setup card at ${size.width}: $edges', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      await tester.pumpWidget(
+        host(
+          const SetupChoices(
+            child: SelectionRow(title: Text('A'), selected: true),
+          ),
+        ),
+      );
+      expect(
+        KRowEdgesScope.maybeOf(tester.element(find.byType(SelectionRow))),
+        edges,
+      );
+      final row = tester.getRect(find.byType(SelectionRow));
+      final block = tester.getRect(find.byType(SetupChoices));
+      expect(row.top - block.top, 6);
+      expect(block.bottom - row.bottom, 6);
+    });
+  }
+
   group('rows follow the host', () {
     for (final edges in KRowEdges.values) {
       testWidgets('KListRow tint under $edges', (tester) async {
@@ -172,7 +198,7 @@ void main() {
             matching: find.byType(Material),
           ),
         );
-        if (edges == KRowEdges.fullBleed) {
+        if (edges != KRowEdges.inset) {
           expect([rect.left, rect.right], [0, 400]);
         } else {
           expect([rect.left, 400 - rect.right], [KSpace.x2, KSpace.x2]);
