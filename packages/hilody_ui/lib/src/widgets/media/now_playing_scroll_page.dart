@@ -13,6 +13,10 @@ import 'k_bottom_deck.dart';
 import 'now_playing_bleed.dart';
 import 'now_playing_cover_box.dart';
 
+/// How much of the window's height a picture grown past the square cover's
+/// place takes at most.
+const double _pictureMaxShare = 0.63;
+
 /// A window lower than this has no room to pin the deck.
 const double _pinnedMinHeight = 480;
 
@@ -57,6 +61,11 @@ typedef TallRow = ({double want, double min});
 /// [titleLine] (under the title) and [deck] (with its compact row, without
 /// the bottom bar) are the fixed blocks at the current text size. [chosen] is
 /// drawn where the cover keeps enough beside its block, else the card.
+///
+/// The full-bleed picture reaches as far down as the square cover's place. In
+/// a window too wide for the cover to follow, it grows towards a square, to
+/// [_pictureMaxShare] of the window's height at most, taking free height and
+/// the deck row's extra, never what the blocks under it need.
 ///
 /// The room left is shared by the cover, the gap over it and the deck's row:
 /// the row grows to [cardRow] or [blockRow] (the latter for a deck without
@@ -139,20 +148,53 @@ NowPlayingLayout nowPlayingLayout({
     );
   }
 
-  // Ends 8 above the first text under it, which stands where the square
-  // cover would put it.
-  double picture(double gap, double side) => !bleed
-      ? 0
-      : math
-            .min(
-              math.min(NowPlayingCoverBox.maxSide, width),
-              topInset +
-                  gap +
-                  side +
-                  NowPlayingScrollPage.coverGap -
-                  NowPlayingScrollPage.lineGap,
-            )
-            .floorToDouble();
+  // [need] is the height of the lyrics block the page draws, with its gap.
+  ({double picture, double row}) covered(
+    ({double gap, double side, double row}) fit,
+    double need,
+    TallRow? tall,
+  ) {
+    if (!bleed) return (picture: 0, row: fit.row);
+    // Ends 8 above the first text under it, which stands where the square
+    // cover would put it.
+    var picture = math
+        .min(
+          width,
+          topInset +
+              fit.gap +
+              fit.side +
+              NowPlayingScrollPage.coverGap -
+              NowPlayingScrollPage.lineGap,
+        )
+        .floorToDouble();
+    var row = fit.row;
+    if (width > NowPlayingCoverBox.maxSide + NowPlayingCoverBox.sideMargin) {
+      // What is left with every block under it and a compact row in place.
+      final room =
+          (topInset +
+                  height -
+                  bottomInset -
+                  NowPlayingScrollPage.lineGap -
+                  need -
+                  below -
+                  deck +
+                  hair)
+              .floorToDouble();
+      final grown = [
+        width,
+        screenHeight * _pictureMaxShare,
+        room,
+      ].reduce(math.min).floorToDouble();
+      if (grown > picture) {
+        picture = grown;
+        final free = room - grown + compact;
+        if (free < row) {
+          row = tall != null && free >= tall.min ? free : compact;
+        }
+      }
+    }
+    return (picture: picture, row: row);
+  }
 
   final block = switch (chosen) {
     NowPlayingLyricsKind.card || NowPlayingLyricsKind.cover => null,
@@ -164,30 +206,33 @@ NowPlayingLayout nowPlayingLayout({
   };
   if (block != null) {
     final (height, minSide) = block;
-    final fit = share(height + NowPlayingScrollPage.lineGap, blockRow);
+    final need = height + NowPlayingScrollPage.lineGap;
+    final fit = share(need, blockRow);
     if (fit.side >= minSide) {
+      final drawn = covered(fit, need, blockRow);
       return (
         gap: fit.gap,
         side: fit.side,
-        row: fit.row,
+        row: drawn.row,
         lyrics: chosen,
         deckPinned: pinned,
-        picture: picture(fit.gap, fit.side),
+        picture: drawn.picture,
       );
     }
   }
   final fit = share(0, cardRow);
+  final drawn = covered(fit, 0, cardRow);
   return (
     gap: fit.gap,
     side: fit.side,
-    row: fit.row,
+    row: drawn.row,
     lyrics:
         chosen == NowPlayingLyricsKind.cover &&
             fit.side >= NowPlayingCoverBox.coverLyricsMinSide
         ? NowPlayingLyricsKind.cover
         : NowPlayingLyricsKind.card,
     deckPinned: pinned,
-    picture: picture(fit.gap, fit.side),
+    picture: drawn.picture,
   );
 }
 
@@ -352,7 +397,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     NowPlayingLayout layout,
     double topInset,
   ) => SizedBox(
-    height: topInset + layout.gap + layout.side + coverGap,
+    height: _bleedHeight(layout, topInset),
     width: double.infinity,
     child: Align(
       alignment: Alignment.topCenter,
@@ -374,21 +419,16 @@ class NowPlayingScrollPage extends StatelessWidget {
           ),
           Positioned(
             top: layout.picture * (1 - NowPlayingBleed.fade),
-            width: math.min(
-              NowPlayingCoverBox.maxSide,
-              MediaQuery.sizeOf(context).width,
-            ),
+            left: 0,
+            right: 0,
             height: layout.picture * NowPlayingBleed.fade + 0.5,
             child: const KGroundFade(),
           ),
-          if (scrim case final color?
-              when topInset > 0 && NowPlayingBleed.statusOverPicture(context))
+          if (scrim case final color? when topInset > 0)
             Positioned(
               top: 0,
-              width: math.min(
-                NowPlayingCoverBox.maxSide,
-                MediaQuery.sizeOf(context).width,
-              ),
+              left: 0,
+              right: 0,
               height: topInset * 2,
               child: KStatusScrim(
                 color:
@@ -401,6 +441,14 @@ class NowPlayingScrollPage extends StatelessWidget {
       ),
     ),
   );
+
+  /// The room of the picture: the square cover's with its gaps, or what a
+  /// grown picture takes.
+  static double _bleedHeight(NowPlayingLayout layout, double topInset) =>
+      math.max(
+        topInset + layout.gap + layout.side + coverGap,
+        layout.picture + lineGap,
+      );
 
   /// How far outside the viewport the page stays in the semantics tree, so a
   /// screen reader reaches its end. The default (250) loses it in landscape
@@ -479,7 +527,7 @@ class NowPlayingScrollPage extends StatelessWidget {
         scrollView = _TopGround(
           height: topInset,
           // Where the first text reaches the bar.
-          from: layout.gap + layout.side + coverGap - KSpace.x8,
+          from: _bleedHeight(layout, topInset) - topInset - KSpace.x8,
           covered: topCovered,
           child: scrollView,
         );
@@ -522,6 +570,15 @@ class _TopGround extends StatefulWidget {
 
 class _TopGroundState extends State<_TopGround> {
   double _offset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // A new page starts unscrolled, whatever the one before it left.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.covered?.value = false;
+    });
+  }
 
   /// How far the ground has come in.
   static const double _over = KSpace.x6;

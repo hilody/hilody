@@ -251,26 +251,28 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   ⋮ menu.
 
   `appearance.now_playing_cover = bleed` (phone only) draws the cover from the
-  top edge of the screen, under the status bar, as wide as the window up to
-  420: `nowPlayingLayout` keeps a gap of 8 and places the title where the square
-  cover would, and the picture ends 8 above it (in a low window it is cropped
-  and scrolls with the page, and the page ground comes in behind the status
-  bar). `NowPlayingBleed` tells `NowPlayingCoverBox`, `CoverSwiper` and the
-  lyrics side of the cover; `KGroundFade` (the ground over the last 23 %, on the
-  curve `NowPlayingBleed.coverage`) and `KStatusScrim` (as wide as the picture)
+  top edge of the screen, under the status bar, as wide as the window, while the
+  window is higher than it is wide (`NowPlayingBleed.drawnIn`, the window's own
+  size). Otherwise it is drawn as the square kind in full. `nowPlayingLayout`
+  keeps a gap of 8 and places the title where the square cover would, and the
+  picture ends 8 above it (in a low window it is cropped and scrolls with the
+  page, and the page ground comes in behind the status bar). In a window wider
+  than 484, where the square cover no longer follows the width, the picture
+  grows towards a square, to 63 % of the window's height at most, taking free
+  height and the deck row's extra but never the room of the title, seek bar,
+  buttons or compact deck. `NowPlayingBleed` tells `NowPlayingCoverBox`,
+  `CoverSwiper` and the lyrics side of the cover; `KGroundFade` (the ground over
+  the last 23 %, on the curve `NowPlayingBleed.coverage`) and `KStatusScrim`
   stand still over the swiped pictures. The status bar's icons follow the top of
   the cover (`coverTopColorProvider`), and with the lyrics side up the top
   counts as dark whatever the cover. The page reports them through `statusInk`
   and `MobilePlayerPanel` applies them while the panel is between half open and
-  half way to the queue, also under a sheet or a dialog. A route over the whole
-  screen takes them back: an opaque page hides the panel, and a full height
-  sheet (`fixedHeight`, `maxHeightFraction` 1) names the theme's icons itself.
-  A window 660 wide or more (120 beside the picture on each side) holds the
-  clock and the icons on the page ground: no shade, and the bar is left to the
-  theme. The flight to the mini player or the queue strip starts from the whole
-  picture with its shade; fade and shade go over the first 30 % of that way, and
-  come in over the last 30 % of the way back. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
-  `KPullPageRoute` on the root navigator and closes before collapse.
+  half way to the queue, also under a sheet or a dialog, which never cover the
+  status bar. An opaque page over the whole screen hides the panel and takes
+  them back. The flight to the mini player or the queue strip starts from the
+  whole picture with its shade; fade and shade go over the first 30 % of that
+  way, and come in over the last 30 % of the way back. `LyricsScreen`
+  (`lyrics_screen_route.dart`) pushes as `KPullPageRoute` on the root navigator and closes before collapse.
 - **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
   covers only the left region (sets `covered` after slide-in so left region
   goes `Offstage` + `ExcludeFocus`). `DesktopNowPlaying` cycles three

@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'now_playing_cover_box.dart';
 import 'page_ground.dart';
 
 /// The full-bleed cover of the phone Now Playing page: how high the picture
@@ -37,14 +36,13 @@ class NowPlayingBleed extends InheritedWidget {
       (stop: 1 - depth * (1 - i / 8), coverage: coverage(i / 8)),
   ];
 
-  /// Room a side margin needs to hold the clock, or the status icons.
-  static const double _barSide = 120;
+  /// Whether the full-bleed kind is drawn in a window of [window] (its own
+  /// size, not reduced by the keyboard); else it looks like the square kind.
+  static bool drawnIn(Size window) => window.height > window.width;
 
-  /// Whether the status bar's clock and icons in the window of [context] reach
-  /// over the picture: its side margins do not hold them.
-  static bool statusOverPicture(BuildContext context) =>
-      MediaQuery.sizeOf(context).width <
-      NowPlayingCoverBox.maxSide + 2 * _barSide;
+  /// [drawnIn] for the window of [context].
+  static bool drawnOn(BuildContext context) =>
+      drawnIn(MediaQuery.sizeOf(context));
 
   static NowPlayingBleed? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NowPlayingBleed>();

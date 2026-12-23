@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,7 +82,7 @@ class _CoverSwiperState extends State<CoverSwiper>
     final side =
         context.getInheritedWidgetOfExactType<NowPlayingBleed>() == null
         ? NowPlayingCoverBox.sideWithin(width, widget.heightBudget)
-        : math.min(NowPlayingCoverBox.maxSide, width);
+        : width;
     _swipe.start(side: side, step: width);
   }
 

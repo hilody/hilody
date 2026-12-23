@@ -20,8 +20,11 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/state/cover_top_color_provider.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/playback/ui/play_pause_button.dart';
+import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover_sides.dart';
@@ -50,6 +53,7 @@ class _Top extends Notifier<Color> {
 
 final _top = NotifierProvider<_Top, Color>(_Top.new);
 
+/// [plainCover]: every song has a cover file of that color, drawn on return.
 Future<UiHost> _open(
   WidgetTester tester, {
   Size size = const Size(393, 873),
@@ -60,6 +64,7 @@ Future<UiHost> _open(
   ValueNotifier<Brightness>? brightness,
   List<Override> overrides = const [],
   bool readTop = true,
+  Color? plainCover,
 }) async {
   tester.view.padding = const FakeViewPadding(top: _bar);
   tester.view.viewPadding = const FakeViewPadding(top: _bar);
@@ -78,6 +83,7 @@ Future<UiHost> _open(
       playingLyricsProvider.overrideWithValue(
         PlayingLyrics(lyrics: LyricsShown(syncedLyrics(40))),
       ),
+      if (plainCover != null) ...await _plainCover(tester, plainCover),
       ...overrides,
     ],
   );
@@ -89,6 +95,23 @@ Future<UiHost> _open(
   });
   await openNowPlaying(tester);
   await settleIo(tester);
+  if (plainCover != null) {
+    // The cover is read from disk, which takes as long as it takes.
+    await pumpUntil(tester, () {
+      final images = tester.widgetList<RawImage>(
+        find.descendant(
+          of: find
+              .descendant(
+                of: find.byType(CoverSwiper),
+                matching: find.byType(TrackCover),
+              )
+              .first,
+          matching: find.byType(RawImage),
+        ),
+      );
+      return images.isNotEmpty && images.every((i) => i.image != null);
+    }, what: 'the cover');
+  }
   await tester.pump(const Duration(seconds: 1));
   await tester.pump();
   return host;
@@ -103,6 +126,15 @@ Rect _picture(WidgetTester tester) => tester.getRect(
       )
       .first,
 );
+
+/// The square cover kind, in full.
+void _expectSquare(WidgetTester tester) {
+  expect(_picture(tester).width, _picture(tester).height);
+  expect(_picture(tester).top, greaterThan(_bar));
+  expect(find.byType(KGroundFade), findsNothing);
+  expect(find.byType(KStatusScrim), findsNothing);
+  expect(_icons(tester), isNull);
+}
 
 /// The icons the panel asks of the status bar; null when it asks nothing.
 Brightness? _icons(WidgetTester tester) {
@@ -156,14 +188,14 @@ double _contrast(Color a, Color b) {
   return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
 }
 
-/// Overrides under which every song has a plain white cover on disk.
-Future<List<Override>> _whiteCover(WidgetTester tester) async {
+/// Overrides under which every song has a plain [color] cover on disk.
+Future<List<Override>> _plainCover(WidgetTester tester, Color color) async {
   const key = 'ab/0123456789abcdef0123456789abcdef';
   final cache = Directory.systemTemp.createTempSync('bleed_cover');
   addTearDown(() => cache.deleteSync(recursive: true));
   await tester.runAsync(() async {
     final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.white, BlendMode.src);
+    Canvas(recorder).drawColor(color, BlendMode.src);
     final image = await recorder.endRecording().toImage(64, 64);
     final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
     image.dispose();
@@ -231,19 +263,6 @@ void main() {
     });
   }
 
-  for (final size in [const Size(800, 360), const Size(660, 360)]) {
-    testWidgets('a low window $size scrolls the picture', (tester) async {
-      await _open(tester, size: size);
-      expect(tester.takeException(), isNull);
-      final picture = _picture(tester);
-      expect((picture.width, picture.height), (420.0, 188.0));
-      expect(picture.center.dx, size.width / 2);
-      // The bar's icons are over the ground at the sides.
-      expect(_icons(tester), isNull);
-      expect(find.byType(KStatusScrim), findsNothing);
-    });
-  }
-
   testWidgets('the cover still collapses the page, by name and by a pull', (
     tester,
   ) async {
@@ -270,8 +289,8 @@ void main() {
   });
 
   testWidgets(
-    'the bar keeps the picture\'s icons under what leaves it in view, '
-    'not under a full height sheet or the queue',
+    'the bar keeps the picture\'s icons under every sheet and dialog, '
+    'not under the queue',
     (tester) async {
       final host = await _open(tester);
       Brightness? system() => SystemChrome.latestStyle?.statusBarIconBrightness;
@@ -279,9 +298,7 @@ void main() {
         unawaited(show());
         await tester.pumpAndSettle();
         expect(system(), want);
-        // Where the sheet or dialog leaves the picture in view, the page
-        // still asks for its own.
-        if (want == Brightness.light) expect(_icons(tester), want);
+        expect(_icons(tester), want);
         Navigator.of(tester.element(find.text('over'))).pop();
         await tester.pumpAndSettle();
         expect(system(), Brightness.light);
@@ -307,8 +324,8 @@ void main() {
           maxHeightFraction: 1,
           builder: (_) => const Text('over'),
         ),
-        // The light theme's own icons.
-        Brightness.dark,
+        // It stops under the status bar, so the picture is still behind it.
+        Brightness.light,
       );
       host.container.read(nowPlayingPanelProvider.notifier).openQueue();
       await tester.pump();
@@ -424,13 +441,13 @@ void main() {
     await settlePanel(tester);
   });
 
-  for (final width in [440.0, 600.0, 659.0]) {
+  for (final width in [440.0, 600.0, 800.0]) {
     testWidgets('the icons follow the picture in a window $width wide', (
       tester,
     ) async {
       final host = await _open(tester, size: Size(width, 956));
       expect(_icons(tester), Brightness.light);
-      expect(tester.getSize(find.byType(KStatusScrim)).width, 420);
+      expect(tester.getSize(find.byType(KStatusScrim)).width, width);
       expect(
         tester.widget<KStatusScrim>(find.byType(KStatusScrim)).color,
         Colors.black,
@@ -444,14 +461,6 @@ void main() {
       );
     });
   }
-
-  testWidgets('a window with room at the sides leaves the bar alone', (
-    tester,
-  ) async {
-    await _open(tester, size: const Size(660, 956));
-    expect(_icons(tester), isNull);
-    expect(find.byType(KStatusScrim), findsNothing);
-  });
 
   for (final brightness in Brightness.values) {
     testWidgets('a song with no cover takes the placeholder\'s icons, '
@@ -486,7 +495,7 @@ void main() {
     final host = await _open(
       tester,
       place: LyricsNowPlayingPlace.cover,
-      overrides: await _whiteCover(tester),
+      plainCover: Colors.white,
     );
     host.container.read(_top.notifier).set(Colors.white);
     await tester.pumpAndSettle();
@@ -514,6 +523,25 @@ void main() {
     expect(_contrast(over(1), ground), greaterThanOrEqualTo(4.5));
     expect(_contrast(over(0.55), ground), greaterThanOrEqualTo(3));
 
+    collapsePlayer(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      tester
+          .widget<KStatusScrim>(
+            find.descendant(
+              of: find.byType(StripCover),
+              matching: find.byType(KStatusScrim),
+            ),
+          )
+          .color,
+      Colors.black,
+    );
+    await settlePanel(tester);
+    await openNowPlaying(tester);
+    await settleIo(tester);
+    await tester.pump(const Duration(seconds: 1));
+
     final g = await tester.startGesture(const Offset(200, 120));
     await g.moveBy(const Offset(-150, 0));
     await tester.pump();
@@ -523,26 +551,51 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the shade of the last frame of the flight is the page\'s', (
-    tester,
-  ) async {
-    await _open(tester);
-    const points = [Offset(4, 4), Offset(196, 4), Offset(300, 30)];
-    final rest = await _pixels(tester, points);
-    final g = await tester.startGesture(const Offset(200, 120));
-    await g.moveBy(const Offset(0, 40));
-    await g.moveBy(const Offset(0, -2));
-    await tester.pump();
-    await settleIo(tester);
-    expect(find.byType(StripCover), findsOneWidget);
-    expect(panelState(tester).value, greaterThan(0.99));
-    final flying = await _pixels(tester, points);
-    for (var i = 0; i < points.length; i++) {
-      expect(_channels(flying[i], rest[i]), lessThan(6), reason: '$points $i');
+  for (final size in [const Size(393, 873), const Size(800, 1280)]) {
+    for (final toQueue in [false, true]) {
+      testWidgets('the last frame of the flight to the '
+          '${toQueue ? 'queue' : 'mini player'} is the page at rest, $size', (
+        tester,
+      ) async {
+        final host = await _open(tester, size: size, plainCover: Colors.black);
+        final height = _picture(tester).height;
+        // Under the bar, and where the fade covers 10 % and 90 %.
+        final points = [
+          const Offset(4, 4),
+          Offset(size.width / 2, 4),
+          Offset(size.width - 90, 30),
+          Offset(size.width / 2, (height * 0.81).floorToDouble()),
+          Offset(size.width / 2, (height * 0.96).floorToDouble()),
+        ];
+        final rest = await _pixels(tester, points);
+        TestGesture? g;
+        if (toQueue) {
+          host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 4));
+        } else {
+          g = await tester.startGesture(const Offset(200, 120));
+          await g.moveBy(const Offset(0, 40));
+          await g.moveBy(const Offset(0, -2));
+          await tester.pump();
+        }
+        await settleIo(tester);
+        expect(find.byType(StripCover), findsOneWidget);
+        expect(panelState(tester).value, closeTo(1, 0.01));
+        final flying = await _pixels(tester, points);
+        for (var i = 0; i < points.length; i++) {
+          expect(
+            _channels(flying[i], rest[i]),
+            lessThan(6),
+            reason: '${points[i]}: ${flying[i]} against ${rest[i]}',
+          );
+        }
+        await g?.up();
+        await settlePanel(tester, maxFrames: 120);
+        await settleIo(tester);
+      });
     }
-    await g.up();
-    await settlePanel(tester);
-  });
+  }
 
   testWidgets('the shade goes early on the way to the queue and the mini '
       'player', (tester) async {
@@ -555,10 +608,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
     expect(shade, findsOneWidget);
+    final strengths = <double>[];
     var steps = 0;
     while (panelState(tester).value < 1.5 && steps++ < 60) {
+      strengths.addAll(
+        tester.widgetList<KStatusScrim>(shade).map((s) => s.strength),
+      );
       await tester.pump(const Duration(milliseconds: 16));
     }
+    // It goes over the first of the way, not at once.
+    expect(strengths, contains(inExclusiveRange(0.05, 0.95)));
     expect(shade, findsNothing);
     await settlePanel(tester, maxFrames: 120);
     await settleIo(tester);
@@ -603,33 +662,41 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a slow drag is measured against the picture\'s width', (
-    tester,
-  ) async {
-    final host = await _open(tester);
-    Future<int?> drag(double dx, int current) async {
-      await tester.runAsync(() async {
-        final g = await tester.startGesture(const Offset(300, 120));
+  for (final (size, short, long) in [
+    // 23 % of the 393 dp picture, more than 25 % of the square cover; 30 %.
+    (const Size(393, 873), -90.0, -118.0),
+    // 24 % of the 800 dp picture, far past 25 % of 420; 26 %.
+    (const Size(800, 1280), -192.0, -210.0),
+  ]) {
+    testWidgets('a slow drag is measured against the picture\'s width, $size', (
+      tester,
+    ) async {
+      final host = await _open(tester, size: size);
+      Future<void> drag(double dx) async {
+        final g = await tester.startGesture(Offset(size.width - 90, 120));
         await g.moveBy(Offset(dx, 0), timeStamp: const Duration(seconds: 1));
         await g.up(timeStamp: const Duration(seconds: 2));
         await tester.pump();
+      }
+
+      // Past the slide and well past its timer on the fake clock, so a skip
+      // sent late is sent too.
+      await drag(short);
+      await tester.pump(const Duration(seconds: 1));
+      await settleIo(tester, rounds: 10);
+      expect(host.h.c.queueState.current, 0);
+      await tester.runAsync(() async {
+        await drag(long);
         await tester.pump(const Duration(milliseconds: 200));
         await until(
-          () => host.h.c.queueState.current == current,
-          what: 'queue position $current',
+          () => host.h.c.queueState.current == 1,
+          what: 'the next song',
         );
-        // A skip that should not happen is queued by now; this waits for it.
-        await host.h.settle();
       });
       await tester.pumpAndSettle();
-      await settleIo(tester);
-      return host.h.c.queueState.current;
-    }
-
-    // 23 % of the 393 dp picture, more than 25 % of the square cover.
-    expect(await drag(-90, 0), 0);
-    expect(await drag(-118, 1), 1);
-  });
+      // A skip on the fake clock hangs the end of the test when it is red.
+    }, timeout: const Timeout(Duration(minutes: 1)));
+  }
 
   testWidgets('a scrolled page brings its ground behind the bar and gives the '
       'icons back', (tester) async {
@@ -649,5 +716,171 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(ground), const Rect.fromLTWH(0, 0, 360, _bar));
     expect(_icons(tester), isNull);
+  });
+
+  for (final size in [
+    const Size(600, 960),
+    const Size(800, 1280),
+    const Size(430, 932),
+  ]) {
+    for (final cover in [Colors.black, Colors.white]) {
+      final name = cover == Colors.black ? 'black' : 'white';
+      testWidgets('an upright window $size draws a $name cover from edge to '
+          'edge', (tester) async {
+        final host = await _open(tester, size: size, plainCover: cover);
+        host.container.read(_top.notifier).set(cover);
+        await tester.pumpAndSettle();
+        final picture = _picture(tester);
+        expect((picture.left, picture.top, picture.width), (0, 0, size.width));
+        expect(
+          picture.height,
+          lessThanOrEqualTo(math.max(size.width * 0.99, size.height * 0.63)),
+        );
+        expect(picture.height, greaterThan(size.height * 0.4));
+        for (final below in [
+          find.byType(NowPlayingTitleRow),
+          find.byIcon(KIcons.heart),
+          find.byType(PlaybackWaveformSeekBar),
+          find.byType(PlayPauseButton),
+          find.byType(NowPlayingDeck),
+        ]) {
+          final one = below.hitTestable();
+          expect(one, findsOneWidget, reason: '$below');
+          expect(tester.getRect(one).top, greaterThan(picture.bottom));
+          expect(tester.getRect(one).bottom, lessThanOrEqualTo(size.height));
+        }
+        final ink = _icons(tester) == Brightness.light
+            ? Colors.white
+            : Colors.black;
+        // Under the clock, and under the status icons.
+        for (final color in await _pixels(tester, [
+          for (final x in [20.0, 60.0, size.width - 80, size.width - 20])
+            for (final y in [4.0, 12.0, 20.0]) Offset(x, y),
+        ])) {
+          expect(_contrast(ink, color), greaterThanOrEqualTo(3));
+        }
+      });
+    }
+  }
+
+  testWidgets('a picture 800 wide at 2x is decoded once, the same for the '
+      'page and the flight', (tester) async {
+    await _open(tester, size: const Size(800, 1280), plainCover: Colors.white);
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(1600, 2560);
+    tester.view.viewPadding = const FakeViewPadding(top: _bar * 2);
+    tester.view.padding = const FakeViewPadding(top: _bar * 2);
+    await tester.pumpAndSettle();
+    Set<int?> widths(Finder of) => {
+      for (final image in tester.widgetList<Image>(
+        find.descendant(of: of, matching: find.byType(Image)),
+      ))
+        if (image.image case final ResizeImage resize
+            when '${resize.imageProvider}'.contains('full'))
+          resize.width,
+    };
+    final page = widths(find.byType(CoverSwiper));
+    expect(page, {1600});
+    collapsePlayer(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(widths(find.byType(StripCover)), contains(1600));
+    await settlePanel(tester);
+  });
+
+  for (final size in [const Size(640, 360), const Size(800, 360)]) {
+    testWidgets('a window $size draws the full bleed kind as the square', (
+      tester,
+    ) async {
+      await _open(tester, size: size, kind: NowPlayingCoverKind.square);
+      final square = _picture(tester);
+      await tester.pumpWidget(const SizedBox());
+      await _open(tester, size: size);
+      _expectSquare(tester);
+      expect(_picture(tester), square);
+    });
+  }
+
+  testWidgets('turning the window turns the picture into the square and back', (
+    tester,
+  ) async {
+    final host = await _open(tester, place: LyricsNowPlayingPlace.cover);
+    host.container.read(lyricsCoverSideProvider.notifier).turn();
+    await tester.pump(const Duration(seconds: 1));
+    Future<void> turn(Size size) async {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+    }
+
+    await turn(const Size(900, 873));
+    expect(tester.takeException(), isNull);
+    _expectSquare(tester);
+    expect(tester.getSize(find.byType(NowPlayingCoverSides)).aspectRatio, 1);
+    await turn(const Size(393, 873));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(NowPlayingCoverSides)).width, 393);
+    expect(_icons(tester), Brightness.light);
+    expect(find.byType(KGroundFade), findsOneWidget);
+  });
+
+  testWidgets('turning the window during a flight', (tester) async {
+    final host = await _open(tester);
+    final faded = find.descendant(
+      of: find.byType(StripCover),
+      matching: find.byType(ShaderMask),
+    );
+    Future<void> flyOff() async {
+      collapsePlayer(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(find.byType(StripCover), findsOneWidget);
+    }
+
+    // A new size ends the flight where it was going.
+    Future<void> turnAndOpen(Size size) async {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      expect(tester.takeException(), isNull);
+      if (!host.container.read(nowPlayingPanelProvider).open) {
+        await openNowPlaying(tester);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    await flyOff();
+    expect(faded, findsOneWidget);
+    await turnAndOpen(const Size(900, 873));
+    _expectSquare(tester);
+    await flyOff();
+    expect(faded, findsNothing);
+    await turnAndOpen(const Size(393, 873));
+    expect(_picture(tester).width, 393);
+    expect(_icons(tester), Brightness.light);
+    await flyOff();
+    expect(faded, findsOneWidget);
+    await settlePanel(tester);
+  });
+
+  testWidgets('a page turned while scrolled asks for the picture\'s icons '
+      'again', (tester) async {
+    await _open(tester, size: const Size(360, 420), textScale: 2);
+    final scrollable = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(MobileNowPlaying),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(_icons(tester), isNull);
+    tester.view.physicalSize = const Size(873, 393);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(393, 873);
+    await tester.pumpAndSettle();
+    expect(_icons(tester), Brightness.light);
   });
 }
