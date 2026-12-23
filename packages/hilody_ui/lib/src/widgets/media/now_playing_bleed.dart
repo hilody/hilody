@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'arc_geometry.dart';
+import 'now_playing_arc_layout.dart';
 import 'page_ground.dart';
 
 /// The full-bleed cover of the phone Now Playing page: how high the picture
@@ -16,11 +18,20 @@ class NowPlayingBleed extends InheritedWidget {
     super.key,
     required this.height,
     required this.topInset,
+    this.arc,
     required super.child,
   });
 
   final double height;
   final double topInset;
+
+  /// The round edge the picture is cut to; null for the straight fade.
+  final ArcGeometry? arc;
+
+  /// Height at the foot of the picture kept free of text: the fade, or all
+  /// that lies under the resting seek bar's touch band.
+  double get bottomInset =>
+      arc == null ? height * fade : height - nowPlayingArcCoverRoom(arc!);
 
   /// Share of the picture's height that fades into the page ground.
   static const double fade = 0.23;
@@ -49,7 +60,7 @@ class NowPlayingBleed extends InheritedWidget {
 
   @override
   bool updateShouldNotify(NowPlayingBleed old) =>
-      old.height != height || old.topInset != topInset;
+      old.height != height || old.topInset != topInset || old.arc != arc;
 }
 
 /// The page ground painted again over what lies below, so that it fades into

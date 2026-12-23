@@ -37,6 +37,45 @@ player bar always draw plain `KSeekBar` and never read seek styles or waveforms.
   `thumb`), `FlatSeekOptions` (`thickness`, `stroke` `solid`/`dots`/`dashes`,
   `thumb`, `effect` `off`/`shine`/`comet`/`sparks`).
 
+## The bar bent along a round cover
+
+`PlaybackWaveformSeekBar(arc: ArcGeometry(...))` draws `KArcSeekBar`; the
+phone Now Playing page passes it for the round cover kind (see
+`shell-and-navigation.md`). Only flat styles bend (`seekArcDrawProvider`): the main style
+(random pick included, the pick itself unchanged) when it is flat, else the ★
+when that one is, else the built-in flat bar with the user's options. Nothing is
+said about the change, and no waveform is decoded.
+
+- **Geometry (`arc_geometry.dart`):** the cover's lower edge is a circle from
+  97 % of the width at the left to 77 % at the right, centre x at 0.13 W, plus
+  the spare height. The track is concentric: radius − 15 and ends 26 from the
+  sides at rest, radius + 22 and ends 72 / 64 when out.
+- **Drawing:** thickness, stroke, thumb, colours and glow of the flat look; a
+  skin keeps its colours and particles, a sprite thumb turns with the slope and
+  any other thumb stays upright. Flat effects (shine, comet, sparks) and the
+  skin's baseline shift are not drawn.
+- **Rest and out:** at rest a faint white line on the cover, the played part
+  at 85 % white so it stays apart from the rest (1.5 : 1) on a white cover
+  under the rim. A touch, a new song
+  or play brings it out with the two times (3 s, 1.4 s after the last finger
+  lifts, never under one or under keyboard focus). `onArcOut` tells the page how
+  far out it is (0 … 1). Reduced motion cross fades, and reports only 0 and 1.
+- **Times:** long or large text is scaled down to stay off the track and the
+  sides of the screen. The start time shows a seek's target while it settles;
+  the end time shows the track's known length while the file opens
+  (`watchPlayingLength`), with the bar not yet seekable.
+- **Gestures:** only the 48 dp band around the drawn track, and pointers pass
+  through to what lies under. A tap does not seek. Along or across is decided
+  from the slope at the touch point once the finger is past the touch slop: along
+  seeks on release, across is left to the page; a finger that trembles inside the
+  slop never drags. Only a finger that finds the band free can drag; further ones
+  just keep the bar out. The whole drag is measured against the track as it stood
+  at the press, so a finger held still keeps its time while the bar travels, and
+  the head and bubble move with the bar. A drag cancels once the finger is 48 dp
+  nearer the circle's centre and 48 dp higher on the screen than at the press, so
+  a level drag or one following the track never cancels. Left/Right seek 5 s; the
+  semantics are a slider.
+
 ## Waveform decode, cache, and loader
 
 - **Rust decode (`rust/crates/hilody_media/src/waveform/`):** symphonia decodes

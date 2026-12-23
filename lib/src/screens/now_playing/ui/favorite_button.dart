@@ -11,7 +11,18 @@ import '../../../media/domain/track_id.dart';
 /// library's favorites controller (see [FavoriteToggle]: a failed write is
 /// shown, a tap while a write runs is ignored).
 class FavoriteButton extends ConsumerStatefulWidget {
-  const FavoriteButton({super.key, required this.trackId, this.iconSize});
+  const FavoriteButton({
+    super.key,
+    required this.trackId,
+    this.iconSize,
+    this.padding = const EdgeInsets.symmetric(horizontal: KSpace.x2),
+    this.color,
+  });
+
+  final EdgeInsets padding;
+
+  /// Colour while it is not a favorite; null takes the button's own.
+  final Color? color;
 
   final TrackId trackId;
   final double? iconSize;
@@ -37,6 +48,8 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
       selectedIcon: KIcons.heartFilled,
       size: widget.iconSize ?? KIconSize.md,
       selected: favorite,
+      padding: widget.padding,
+      color: widget.color,
       tooltip: favorite
           ? l10n.playbackFavoriteRemove
           : l10n.playbackFavoriteAdd,

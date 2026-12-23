@@ -4503,6 +4503,8 @@
   "settingsCoverSquareDesc": "Ảnh bo góc ở giữa",
   "settingsCoverBleed": "Tràn viền",
   "settingsCoverBleedDesc": "Tới mép màn, mờ dần vào nền",
+  "settingsCoverArc": "Cong",
+  "settingsCoverArcDesc": "Mép dưới cong, thanh tua chạy theo mép",
   "settingsAppearanceSeekBar": "Thanh tua",
   "settingsAppearanceWindowFrame": "Khung cửa sổ của hệ thống",
   "settingsSeekBarStyleBars": "Vạch",

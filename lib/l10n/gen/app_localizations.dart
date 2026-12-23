@@ -7344,6 +7344,18 @@ abstract class AppLocalizations {
   /// **'To the screen edges, fading into the page'**
   String get settingsCoverBleedDesc;
 
+  /// No description provided for @settingsCoverArc.
+  ///
+  /// In en, this message translates to:
+  /// **'Arc'**
+  String get settingsCoverArc;
+
+  /// No description provided for @settingsCoverArcDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Round lower edge with the seek bar along it'**
+  String get settingsCoverArcDesc;
+
   /// No description provided for @settingsAppearanceSeekBar.
   ///
   /// In en, this message translates to:

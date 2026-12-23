@@ -271,7 +271,22 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   status bar. An opaque page over the whole screen hides the panel and takes
   them back. The flight to the mini player or the queue strip starts from the
   whole picture with its shade; fade and shade go over the first 30 % of that
-  way, and come in over the last 30 % of the way back. `LyricsScreen`
+  way, and come in over the last 30 % of the way back.
+
+  `appearance.now_playing_cover = arc` (phone only) is the full-width cover cut
+  by the circle of `ArcGeometry`, with a soft shadow and a dark rim, the seek
+  bar bent along it (`KArcSeekBar`), the text on the left and ♥ · Ask AI ·
+  sleep timer · ⋮ on the right. `nowPlayingArcLayout` places them: spare height
+  goes to the deck's row first (up to 82, with the lyrics page 144, at least
+  78 / 96), then to the cover (at most 30 % of the width). The lyrics block,
+  which on this kind stands over the title, is drawn for both "under the cover" and "under the title";
+  where it does not fit they move to the deck, and where the text or column
+  still does not fit the page is the full bleed (the square in a window not
+  higher than wide). The sizes follow the text size, never the song. The text
+  keeps 34 free under the arc and moves down with the bar (still under reduced
+  motion). On the lyrics side of the cover the lyrics stop above the bar's
+  touch band. A flight turns the round edge into the other shape
+  (`arcFlightPath`); the rim and shade go and come as above. `LyricsScreen`
   (`lyrics_screen_route.dart`) pushes as `KPullPageRoute` on the root navigator and closes before collapse.
 - **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
   covers only the left region (sets `covered` after slide-in so left region
@@ -368,5 +383,5 @@ and `right_panel.dart` (`library.number_style` in
 | `app.pure_black` | `pureBlackSetting` / `pureBlackProvider` | `false` (AMOLED black base surface in dark mode) |
 | `app.motion` | `motionSetting` / `appMotionProvider` | `true` (`false` disables animations and transitions) |
 | `app.text_scale` | `textScaleSetting` / `appTextScaleProvider` | `100` (snapped to `textScaleSteps`: `80..150`) |
-| `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`; an unknown name is `square`) |
+| `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`, `arc`; an unknown name is `square`) |
 | `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |

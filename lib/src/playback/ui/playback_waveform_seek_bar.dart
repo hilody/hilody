@@ -14,6 +14,7 @@ import '../domain/waveform.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import 'play_mark_for.dart';
+import 'playback_time_label.dart';
 import '../state/playback_scrub_provider.dart';
 import '../state/seek_bar_style_provider.dart';
 import '../state/seek_skin_providers.dart';
@@ -32,6 +33,9 @@ import '../../foundation/format/duration_clock.dart';
 /// [KSquiggleSeekBar], the flat style a [KFlatStyledSeekBar]; the last two do
 /// not watch the waveform unless the squiggle follows the music.
 ///
+/// With [arc] the flat bar is bent along the round cover (see
+/// [seekArcDrawProvider] for which style that draws).
+///
 /// A hold or drag is published as [playbackScrubProvider], so the elapsed
 /// labels that follow it and the spoken value show the time under the finger.
 /// A seek from the bar (release, tap, keys) keeps its target there while it
@@ -40,7 +44,19 @@ import '../../foundation/format/duration_clock.dart';
 /// [seekLandedWindow] of the target, the entry changes, or
 /// [seekSettleTimeoutProvider] passes.
 class PlaybackWaveformSeekBar extends ConsumerStatefulWidget {
-  const PlaybackWaveformSeekBar({super.key, this.skinBleed = 0});
+  const PlaybackWaveformSeekBar({
+    super.key,
+    this.skinBleed = 0,
+    this.arc,
+    this.onArcOut,
+  });
+
+  /// The cover edge to bend along; the bar then fills a box of the cover's
+  /// width and [ArcGeometry.barHeight].
+  final ArcGeometry? arc;
+
+  /// How far the bent bar is out, 0 to 1 (see [KArcSeekBar.onOut]).
+  final ValueChanged<double>? onArcOut;
 
   /// Horizontal room already included at each side of this bar's box for a
   /// plugin skin layer (see [KSeekBand.skinBleed]).
@@ -195,7 +211,10 @@ class _PlaybackWaveformSeekBarState
     // Pending (the stored style is a plugin or skin and the installed list
     // still loads): the slot keeps its height, nothing is drawn, no waveform
     // decoded.
-    final main = ref.watch(seekRandomMainDrawProvider);
+    final arc = widget.arc;
+    final main = ref.watch(
+      arc == null ? seekRandomMainDrawProvider : seekArcDrawProvider,
+    );
     if (main == null) {
       _mainRender.clear();
       _fallbackRender.clear();
@@ -236,8 +255,9 @@ class _PlaybackWaveformSeekBarState
       fallbackRender = null;
     }
     // Moving styles and skins stand still while the player waits for sound.
-    final playing =
-        ref.watch(isPlayingProvider) && !ref.watch(isWaitingForSoundProvider);
+    final started = ref.watch(isPlayingProvider);
+    final waiting = ref.watch(isWaitingForSoundProvider);
+    final playing = started && !waiting;
     // Not watched when no waveform is needed, so the decoder never starts for
     // a flat bar or a squiggle that does not follow the music.
     final loaded = main.needsWaveform ? ref.watch(waveformProvider) : null;
@@ -264,6 +284,25 @@ class _PlaybackWaveformSeekBarState
     void onSeek(Duration to) => _onSeek(positionEntry, to);
 
     return switch (main.base) {
+      SeekBarStyle.flat when arc != null => KArcSeekBar(
+        geometry: arc,
+        track: trackId,
+        // Also the settling target, so a release does not step back.
+        position: shown,
+        duration: duration,
+        length: watchPlayingLength(ref),
+        look: render.flat(main),
+        skin: render.skin,
+        playing: started,
+        waiting: waiting,
+        onOut: widget.onArcOut,
+        timeLabel: formatClock,
+        semanticLabel: label,
+        semanticValue: value,
+        cancelLabel: cancel,
+        onScrub: onScrub,
+        onSeek: onSeek,
+      ),
       SeekBarStyle.flat => KFlatStyledSeekBar(
         track: trackId,
         position: position,

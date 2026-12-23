@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../domain/playback_views.dart';
 import '../domain/repeat_mode.dart';
+import '../domain/seek_bar_style.dart';
 import '../domain/seek_skin_random.dart';
 import '../domain/seek_style_choice.dart';
 import '../domain/seek_style_draw.dart';
@@ -17,6 +18,7 @@ import 'player_ready.dart';
 import 'queue_view_provider.dart';
 import 'seek_bar_style_provider.dart';
 import 'seek_skin_providers.dart';
+import 'seek_style_draw_provider.dart';
 import 'waveform_providers.dart';
 
 final _log = Logger('seek_skin_random');
@@ -1272,6 +1274,20 @@ final seekRandomMainDrawProvider = Provider<SeekStyleDraw?>((ref) {
   );
   if (shown == null) return null;
   return seekStyleDrawOf(shown, ref.watch(seekStyleTuningProvider));
+});
+
+/// The style bent along the round cover: only flat ones bend. The main style
+/// (random pick included) when it is flat, else the ★ one when that is, else
+/// the built-in flat bar with the user's options. Null while pending.
+final seekArcDrawProvider = Provider<SeekStyleDraw?>((ref) {
+  final main = ref.watch(seekRandomMainDrawProvider);
+  if (main == null || main.base == SeekBarStyle.flat) return main;
+  final star = ref.watch(seekFallbackDrawProvider);
+  if (star == null || star.base == SeekBarStyle.flat) return star;
+  return seekStyleDrawOf(
+    const DrawnBuiltin(SeekBarStyle.flat),
+    ref.watch(seekStyleTuningProvider),
+  );
 });
 
 /// Pre-decodes and keeps alive the current and next random skins at normalized

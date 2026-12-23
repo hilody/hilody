@@ -5937,6 +5937,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'To the screen edges, fading into the page';
 
   @override
+  String get settingsCoverArc => 'Arc';
+
+  @override
+  String get settingsCoverArcDesc =>
+      'Round lower edge with the seek bar along it';
+
+  @override
   String get settingsAppearanceSeekBar => 'Seek bar';
 
   @override

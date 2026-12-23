@@ -33,6 +33,8 @@ class KSeekSkinLayer extends StatefulWidget {
     this.inset = 0,
     this.playing = false,
     this.animate = true,
+    this.head,
+    this.turn = 0,
   });
 
   final KSeekSkinStyle style;
@@ -44,6 +46,13 @@ class KSeekSkinLayer extends StatefulWidget {
   final double inset;
   final bool playing;
   final bool animate;
+
+  /// Where the position lies on a track that is not straight; [inset] and the
+  /// baseline then play no part.
+  final Offset? head;
+
+  /// Rotation of the thumb about [head].
+  final double turn;
 
   @override
   State<KSeekSkinLayer> createState() => _KSeekSkinLayerState();
@@ -125,7 +134,7 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
         children: [
           ?widget.underlay,
           Transform.translate(
-            offset: Offset(0, skin.baselineShift),
+            offset: Offset(0, widget.head == null ? skin.baselineShift : 0),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -142,6 +151,8 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                             thumbRecolor: colours.recolor,
                             progress: widget.state.progress,
                             inset: widget.inset,
+                            head: widget.head,
+                            turn: widget.turn,
                             playing: widget.playing,
                             motion: motion,
                             showThumb: widget.state.seekable,

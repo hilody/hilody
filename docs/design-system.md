@@ -257,6 +257,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
+| Seek bar bent along a round cover edge | `KArcSeekBar` over `ArcGeometry` (which also clips the cover and places what is under it); flat styles only, rests as a faint line and comes out on a touch, a new song or play. On the phone player page it comes with `NowPlayingScrollPage(arc: NowPlayingArcParts(...))` |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |

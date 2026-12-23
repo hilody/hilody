@@ -26,6 +26,8 @@ import '../../../../playback/domain/now_playing_cover.dart';
 import '../../../../playback/state/cover_top_color_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
+import '../../../../playback/ui/playback_time_row.dart';
+import '../../../../playback/ui/playback_waveform_seek_bar.dart';
 import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../settings/state/app_color_tint.dart';
@@ -35,6 +37,7 @@ import '../now_playing_seek_controls.dart';
 import '../now_playing_seek_slot.dart';
 import 'cover_swipe.dart';
 import 'lyrics_block_hold.dart';
+import 'now_playing_arc_column.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_cover.dart';
 import 'now_playing_deck.dart';
@@ -219,10 +222,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       nowPlayingProvider.select((n) => n.value?.entryId),
       (_, _) => _swipe.entryChanged(),
     );
-    // Everything full bleed on this page follows from this.
+    // Everything full bleed on this page follows from this; the round cover is
+    // one of those where it fits.
+    final kind = ref.watch(nowPlayingCoverProvider);
     final bleed =
-        ref.watch(nowPlayingCoverProvider) == NowPlayingCoverKind.bleed &&
-        NowPlayingBleed.drawnOn(context);
+        kind != NowPlayingCoverKind.square && NowPlayingBleed.drawnOn(context);
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
@@ -263,6 +267,99 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     final openInfo = trackId == null
         ? null
         : () => unawaited(_openInfo(trackId));
+    void openFormat() {
+      if (info == null) return;
+      unawaited(
+        openSongInfo(
+          context,
+          info,
+          group: 'audio',
+          beforeNavigate: widget.onClose,
+        ),
+      );
+    }
+
+    final blockUnderTitle = KPanelFade(
+      progress: widget.panelProgress,
+      fadeInStart: KPanelFeel.detailFadeInStart,
+      fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
+      child: NowPlayingLyricLine.underTitle(onOpenLyrics: widget.onOpenLyrics),
+    );
+    Widget titleRow(VoidCallback? onMore) => SwipeNeighbours(
+      swipe: _swipe,
+      builder: (context, previous, next) => NowPlayingTitleRow(
+        flight: widget.flight,
+        settled: widget.settled,
+        panelProgress: widget.panelProgress,
+        swipe: _swipe,
+        previous: previous,
+        next: next,
+        title: info?.title ?? '',
+        artist: info?.artist,
+        trackId: trackId,
+        onMore: onMore,
+        onTap: openInfo,
+      ),
+    );
+    final soundBar = [
+      const SizedBox(height: NowPlayingSoundBar.gap),
+      // Reaches past the column of the page on both sides.
+      const Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: KSpace.x6 - NowPlayingSoundBar.overhang,
+        ),
+        child: NowPlayingSoundBar(),
+      ),
+      const SizedBox(height: NowPlayingSoundBar.gap),
+    ];
+    final round = !bleed || kind != NowPlayingCoverKind.arc
+        ? null
+        : NowPlayingArcParts(
+            textHeight:
+                NowPlayingTitleRow.heightFor(context) +
+                KSpace.x2 +
+                KTimeRow.heightFor(context),
+            controlsHeight:
+                nowPlayingControlsHeight + NowPlayingSoundBar.blockHeight,
+            block: blockUnderTitle,
+            text: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                titleRow(null),
+                const SizedBox(height: KSpace.x2),
+                KPanelFade(
+                  progress: widget.panelProgress,
+                  fadeInStart: KPanelFeel.detailFadeInStart,
+                  fadeOutEnd: KPanelFeel.queueTimeFadeOutEnd,
+                  child: PlaybackTimeRow(times: false, onFormat: openFormat),
+                ),
+              ],
+            ),
+            column: KPanelFade(
+              progress: widget.panelProgress,
+              fadeInStart: KPanelFeel.detailFadeInStart,
+              child: NowPlayingArcColumn(trackId: trackId, onMore: openMenu),
+            ),
+            controls: Column(
+              children: [
+                _Padded(
+                  child: SizedBox(
+                    height: nowPlayingControlsHeight,
+                    child: NowPlayingControls(
+                      onSkip: holdForSkip,
+                      flight: widget.flight,
+                    ),
+                  ),
+                ),
+                ...soundBar,
+              ],
+            ),
+            bar: (context, geometry, onOut) =>
+                PlaybackWaveformSeekBar(arc: geometry, onArcOut: onOut),
+            coverFlying: widget.flight.hidden,
+            panelProgress: widget.panelProgress,
+          );
     return CoverTintBackground(
       palette: tint.palette,
       loading: tint.loading,
@@ -284,6 +381,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 lineHidden: lineHidden,
                 lyrics: place,
                 bleed: bleed,
+                arc: round,
                 scrim: scrim,
                 lyricsSideUp: lyricsSideUp,
                 topCovered: _topCovered,
@@ -293,9 +391,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   final twoSided = drawn == NowPlayingLyricsKind.cover;
                   // Its lyrics side is dark whatever the cover.
                   final dark = twoSided && lyricsSideUp;
+                  final arc = NowPlayingBleed.maybeOf(context)?.arc;
                   widget.flight.look = nowPlayingFlightLook(
                     Theme.of(context).textTheme,
-                    bleed: bleed,
+                    bleed: bleed && arc == null,
+                    arc: arc,
                     shade: !overPicture
                         ? null
                         : dark
@@ -336,39 +436,13 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     ),
                   ),
                 ),
-                title: _Padded(
-                  child: SwipeNeighbours(
-                    swipe: _swipe,
-                    builder: (context, previous, next) => NowPlayingTitleRow(
-                      flight: widget.flight,
-                      settled: widget.settled,
-                      panelProgress: widget.panelProgress,
-                      swipe: _swipe,
-                      previous: previous,
-                      next: next,
-                      title: info?.title ?? '',
-                      artist: info?.artist,
-                      trackId: trackId,
-                      onMore: openMenu,
-                      onTap: openInfo,
-                    ),
-                  ),
-                ),
+                title: _Padded(child: titleRow(openMenu)),
                 titleLineHeight: NowPlayingLyricLine.heightFor(
                   context,
                   translationSize,
                   underTitle: true,
                 ),
-                titleLine: _Padded(
-                  child: KPanelFade(
-                    progress: widget.panelProgress,
-                    fadeInStart: KPanelFeel.detailFadeInStart,
-                    fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
-                    child: NowPlayingLyricLine.underTitle(
-                      onOpenLyrics: widget.onOpenLyrics,
-                    ),
-                  ),
-                ),
+                titleLine: _Padded(child: blockUnderTitle),
                 below: Column(
                   children: [
                     _Padded(
@@ -387,17 +461,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                               skinBleed: seekSkinBleedPage,
                               // Always given: this page has no play strip,
                               // not even while a new song's info loads.
-                              onFormat: () {
-                                if (info == null) return;
-                                unawaited(
-                                  openSongInfo(
-                                    context,
-                                    info,
-                                    group: 'audio',
-                                    beforeNavigate: widget.onClose,
-                                  ),
-                                );
-                              },
+                              onFormat: openFormat,
                               controls: NowPlayingControls(
                                 onSkip: holdForSkip,
                                 flight: widget.flight,
@@ -407,15 +471,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                         ],
                       ),
                     ),
-                    const SizedBox(height: NowPlayingSoundBar.gap),
-                    // Reaches past the column of the page on both sides.
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: KSpace.x6 - NowPlayingSoundBar.overhang,
-                      ),
-                      child: NowPlayingSoundBar(),
-                    ),
-                    const SizedBox(height: NowPlayingSoundBar.gap),
+                    ...soundBar,
                   ],
                 ),
                 deckHeight: KBottomDeck.heightOf(

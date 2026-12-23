@@ -30,7 +30,7 @@ class NowPlayingTitleRow extends StatelessWidget {
     required this.artist,
     required this.trackId,
     this.onTap,
-    required this.onMore,
+    this.onMore,
   });
 
   final FlightSource flight;
@@ -46,8 +46,9 @@ class NowPlayingTitleRow extends StatelessWidget {
   /// Tap on the two-line text block (excluding ♥); null leaves it inert.
   final VoidCallback? onTap;
 
-  /// The ⋮ button, there with or without a song.
-  final VoidCallback onMore;
+  /// The ⋮ button, there with or without a song. Null draws neither ♥ nor ⋮:
+  /// the round cover keeps them in its column.
+  final VoidCallback? onMore;
 
   /// Height of the two reserved lines at the current text scale, never under
   /// the ⋮ button's touch target.
@@ -185,7 +186,7 @@ class NowPlayingTitleRow extends StatelessWidget {
               child: riding,
             ),
           ),
-          if (trackId != null)
+          if (trackId != null && onMore != null)
             // Centred vertically on the two-line block; never sets the height.
             KPanelFade(
               progress: panelProgress,
@@ -197,22 +198,23 @@ class NowPlayingTitleRow extends StatelessWidget {
                 ),
               ),
             ),
-          KPanelFade(
-            progress: panelProgress,
-            fadeInStart: KPanelFeel.detailFadeInStart,
-            child: Align(
-              child: KIconButton(
-                icon: KIcons.moreVert,
-                size: KIconSize.lg,
-                padding: const EdgeInsets.all(
-                  (kMinInteractiveDimension - KIconSize.lg) / 2,
+          if (onMore case final onMore?)
+            KPanelFade(
+              progress: panelProgress,
+              fadeInStart: KPanelFeel.detailFadeInStart,
+              child: Align(
+                child: KIconButton(
+                  icon: KIcons.moreVert,
+                  size: KIconSize.lg,
+                  padding: const EdgeInsets.all(
+                    (kMinInteractiveDimension - KIconSize.lg) / 2,
+                  ),
+                  tooltip: AppLocalizations.of(context).playbackMore,
+                  color: scheme.onSurface,
+                  onPressed: onMore,
                 ),
-                tooltip: AppLocalizations.of(context).playbackMore,
-                color: scheme.onSurface,
-                onPressed: onMore,
               ),
             ),
-          ),
         ],
       ),
     );

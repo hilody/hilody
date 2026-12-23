@@ -42,13 +42,15 @@ class NowPlayingCoverPage extends ConsumerWidget {
                     value: kind,
                     preview: LyricsPlacePreview(
                       place: LyricsNowPlayingPlace.card,
-                      bleed: kind == NowPlayingCoverKind.bleed,
+                      bleed: kind != NowPlayingCoverKind.square,
+                      arc: kind == NowPlayingCoverKind.arc,
                     ),
                     title: nowPlayingCoverName(l10n, kind),
                     caption: switch (kind) {
                       NowPlayingCoverKind.square =>
                         l10n.settingsCoverSquareDesc,
                       NowPlayingCoverKind.bleed => l10n.settingsCoverBleedDesc,
+                      NowPlayingCoverKind.arc => l10n.settingsCoverArcDesc,
                     },
                     fullPicture: true,
                   ),
