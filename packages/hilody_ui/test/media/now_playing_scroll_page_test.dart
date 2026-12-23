@@ -88,6 +88,7 @@ const _table = [
 const _c = NowPlayingLyricsKind.card;
 const _u = NowPlayingLyricsKind.under;
 const _t = NowPlayingLyricsKind.title;
+const _v = NowPlayingLyricsKind.cover;
 const _tall = [
   (
     _c,
@@ -209,6 +210,51 @@ const _tall = [
       (_t, 420, 40, 176),
     ],
   ),
+  (
+    _v,
+    Size(360, 640),
+    [(_v, 223, 8, 46), (_v, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _v,
+    Size(360, 800),
+    [
+      (_v, 269, 24, 144),
+      (_v, 256, 16, 141),
+      (_v, 256, 16, 131),
+      (_v, 256, 16, 117),
+    ],
+  ),
+  (
+    _v,
+    Size(393, 873),
+    [
+      (_v, 329, 37, 144),
+      (_v, 318, 24, 144),
+      (_v, 308, 24, 144),
+      (_v, 294, 24, 144),
+    ],
+  ),
+  (
+    _v,
+    Size(412, 915),
+    [
+      (_v, 348, 40, 164),
+      (_v, 348, 36, 144),
+      (_v, 348, 26, 144),
+      (_v, 336, 24, 144),
+    ],
+  ),
+  (
+    _v,
+    Size(800, 1280),
+    [
+      (_v, 420, 40, 176),
+      (_v, 420, 40, 176),
+      (_v, 420, 40, 176),
+      (_v, 420, 40, 176),
+    ],
+  ),
 ];
 
 const _viewportHeight = 500.0;
@@ -268,7 +314,7 @@ Future<_Live> _pump(
     host(
       NowPlayingScrollPage(
         reservedBelow: 200,
-        cover: (context, budget) => _Card(onInit: onCoverInit ?? () {}),
+        cover: (context, budget, _) => _Card(onInit: onCoverInit ?? () {}),
         // Too high for this window: the line does not show.
         lineHeight: 100,
         line: const Text('line'),
@@ -351,7 +397,7 @@ Future<void> _pumpModes(
     host(
       NowPlayingScrollPage(
         reservedBelow: reserved,
-        cover: (context, budget) => _Part(
+        cover: (context, budget, _) => _Part(
           'cover',
           built,
           child: NowPlayingCoverBox(
@@ -963,7 +1009,7 @@ void main() {
             child: NowPlayingScrollPage(
               controller: controller,
               reservedBelow: 200,
-              cover: (_, budget) =>
+              cover: (_, budget, _) =>
                   SizedBox.square(dimension: budget.clamp(0, 200)),
               line: const SizedBox.expand(),
               lineHeight: 88,

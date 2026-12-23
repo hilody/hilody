@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_now_playing_page.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/lyrics_cover_side_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
@@ -255,6 +258,29 @@ void main() {
       await _finish(tester);
     },
   );
+
+  testWidgets('with the lyrics on the cover the row turns it, hidden lyrics '
+      'or not', (tester) async {
+    final host = await _pump(tester, open: false);
+    // Hidden while the block stood under the cover.
+    await _openMenu(tester);
+    await tester.tap(find.text('Hide lyrics'));
+    await tester.pumpAndSettle();
+    await host.container
+        .read(lyricsNowPlayingPlaceProvider.notifier)
+        .set(LyricsNowPlayingPlace.cover);
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+    await tester.tap(find.text('Show lyrics'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(lyricsCoverSideProvider), isTrue);
+    await _openMenu(tester);
+    expect(find.text('Show lyrics'), findsNothing);
+    await tester.tap(find.text('Hide lyrics'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(lyricsCoverSideProvider), isFalse);
+    await _finish(tester);
+  });
 
   testWidgets('a cloud status that never answers does not hold the menu', (
     tester,

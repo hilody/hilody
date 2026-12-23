@@ -20,6 +20,10 @@ enum NowPlayingLyricsKind {
   /// A page of the bottom deck: nothing of them in the scrolled page.
   card,
 
+  /// The other side of the cover: nothing of them in the scrolled page, and
+  /// the deck has no page for them.
+  cover,
+
   /// The lyric line under the cover.
   under,
 
@@ -105,7 +109,7 @@ NowPlayingLayout nowPlayingLayout({
   }
 
   final block = switch (chosen) {
-    NowPlayingLyricsKind.card => null,
+    NowPlayingLyricsKind.card || NowPlayingLyricsKind.cover => null,
     NowPlayingLyricsKind.under => (line, NowPlayingCoverBox.lineMinSide),
     NowPlayingLyricsKind.title => (
       titleLine,
@@ -130,7 +134,11 @@ NowPlayingLayout nowPlayingLayout({
     gap: fit.gap,
     side: fit.side,
     row: fit.row,
-    lyrics: NowPlayingLyricsKind.card,
+    lyrics:
+        chosen == NowPlayingLyricsKind.cover &&
+            fit.side >= NowPlayingCoverBox.coverLyricsMinSide
+        ? NowPlayingLyricsKind.cover
+        : NowPlayingLyricsKind.card,
     deckPinned: pinned,
   );
 }
@@ -179,8 +187,13 @@ class NowPlayingScrollPage extends StatelessWidget {
   final double reservedBelow;
 
   /// The cover, given the height it may take (feed it to
-  /// [NowPlayingCoverBox.heightBudget]).
-  final Widget Function(BuildContext context, double heightBudget) cover;
+  /// [NowPlayingCoverBox.heightBudget]) and the kind that is drawn.
+  final Widget Function(
+    BuildContext context,
+    double heightBudget,
+    NowPlayingLyricsKind drawn,
+  )
+  cover;
 
   /// The kind the user chose.
   final NowPlayingLyricsKind lyrics;
@@ -306,7 +319,7 @@ class NowPlayingScrollPage extends StatelessWidget {
             child: Column(
               children: [
                 SizedBox(height: layout.gap),
-                cover(context, layout.side),
+                cover(context, layout.side, layout.lyrics),
                 const SizedBox(height: coverGap),
                 if (layout.lyrics == NowPlayingLyricsKind.under)
                   _block(context, line, lineHeight),

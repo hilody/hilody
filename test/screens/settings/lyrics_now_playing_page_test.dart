@@ -30,8 +30,15 @@ void main() {
     expect(find.byType(LyricsNowPlayingPage), findsOneWidget);
     expect(_selected(tester, 'Under the cover'), isTrue);
     expect(_selected(tester, 'Card'), isFalse);
-    // No kind that is not built.
-    expect(find.byType(KSeekStyleCard), findsNWidgets(3));
+    expect(find.byType(KSeekStyleCard), findsNWidgets(4));
+    expect(find.text('Tap the cover to see the lyrics'), findsOneWidget);
+
+    await tester.tap(_card('On the cover'));
+    await tester.pumpAndSettle();
+    expect(
+      h.container.read(lyricsNowPlayingPlaceProvider),
+      LyricsNowPlayingPlace.cover,
+    );
 
     await tester.tap(_card('Under the title'));
     await tester.pumpAndSettle();

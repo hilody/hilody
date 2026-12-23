@@ -10,6 +10,9 @@ enum KLyricsSurface {
 
   /// The mobile Now Playing card (three lines).
   card,
+
+  /// The lyrics side of the mobile Now Playing cover.
+  cover,
 }
 
 /// Sizes of one lyrics area, before the user's font scale (the caller
@@ -49,6 +52,9 @@ class KLyricsMetrics {
   static const double cardLineSize = 18;
   static const double cardPlainLineSize = 15;
 
+  /// Side padding of the lyrics over the cover.
+  static const double coverPadding = 20;
+
   /// The metrics of a [surface] [width] x [height] dp big. [coverColumnShown]
   /// matters on the desktop tab only.
   static KLyricsMetrics resolve({
@@ -64,6 +70,7 @@ class KLyricsMetrics {
       KLyricsSurface.tab when coverColumnShown => (28.0, 40.0),
       KLyricsSurface.tab => (36.0, width * hiddenColumnPaddingShare),
       KLyricsSurface.card => (cardLineSize, 0.0),
+      KLyricsSurface.cover => (cardLineSize, coverPadding),
     };
     return KLyricsMetrics(
       lineSize: size,

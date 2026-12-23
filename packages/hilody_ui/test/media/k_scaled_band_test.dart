@@ -40,7 +40,7 @@ void main() {
             height: 500,
             child: NowPlayingScrollPage(
               reservedBelow: 300,
-              cover: (context, b) {
+              cover: (context, b, _) {
                 budget = b;
                 return const SizedBox(height: 100);
               },

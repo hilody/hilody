@@ -144,7 +144,10 @@ final _states = <(String, TrackLyrics, String, String?)>[
 Finder get _line => find.byType(NowPlayingLyricLine);
 
 void main() {
-  for (final place in LyricsNowPlayingPlace.values) {
+  // The lyrics on the cover have their own file.
+  for (final place in LyricsNowPlayingPlace.values.where(
+    (p) => p != LyricsNowPlayingPlace.cover,
+  )) {
     for (final scale in [1.0, if (place != LyricsNowPlayingPlace.card) 2.0]) {
       testWidgets('${place.name}, text ×$scale: every state shows its words, '
           'action and Hide', (tester) async {

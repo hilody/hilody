@@ -27,6 +27,9 @@ class NowPlayingCoverBox extends StatelessWidget {
   /// The lyrics stand under the title only where the cover keeps this.
   static const double titleLineMinSide = 200;
 
+  /// The cover has a side for the lyrics only from this size on.
+  static const double coverLyricsMinSide = 192;
+
   /// Widest cover.
   static const double maxSide = 420;
 

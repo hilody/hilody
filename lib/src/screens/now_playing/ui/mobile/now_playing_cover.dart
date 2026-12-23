@@ -11,6 +11,7 @@ import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../../../../playback/ui/track_cover.dart';
 import 'cover_swiper.dart';
+import 'now_playing_cover_sides.dart';
 
 /// The page's cover: swipe to change track, and the piece that flies between
 /// player surfaces.
@@ -20,8 +21,16 @@ class NowPlayingCover extends ConsumerWidget {
     required this.flight,
     required this.heightBudget,
     required this.onSkip,
+    this.twoSided = false,
+    this.onOpenLyrics,
   });
   final VoidCallback onSkip;
+
+  /// Whether a tap turns the cover to the lyrics.
+  final bool twoSided;
+
+  /// The lyrics screen, from the lyrics side.
+  final VoidCallback? onOpenLyrics;
 
   final FlightSource flight;
   final double heightBudget;
@@ -68,11 +77,21 @@ class NowPlayingCover extends ConsumerWidget {
           piece: FlightPiece.cover,
           child: cover,
         ),
-        builder: (context, side) => TrackCover(
-          art: TrackArt.ofOrNone(loaded),
-          size: CoverSize.full,
-          dimension: side,
-        ),
+        builder: (context, side) {
+          final art = TrackArt.ofOrNone(loaded);
+          final cover = TrackCover(
+            art: art,
+            size: CoverSize.full,
+            dimension: side,
+          );
+          if (!twoSided) return cover;
+          return NowPlayingCoverSides(
+            art: cover,
+            trackArt: art,
+            side: side,
+            onOpenLyrics: onOpenLyrics,
+          );
+        },
       ),
     );
   }

@@ -10713,7 +10713,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceSmallScreens.
   ///
   /// In en, this message translates to:
-  /// **'On small screens, Under the cover and Under the title show as Card.'**
+  /// **'On small screens, On the cover, Under the cover and Under the title show as Card.'**
   String get lyricsPlaceSmallScreens;
 
   /// No description provided for @lyricsPlaceCard.
@@ -10721,6 +10721,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Card'**
   String get lyricsPlaceCard;
+
+  /// No description provided for @lyricsPlaceCover.
+  ///
+  /// In en, this message translates to:
+  /// **'On the cover'**
+  String get lyricsPlaceCover;
 
   /// No description provided for @lyricsPlaceUnder.
   ///
@@ -10739,6 +10745,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The line being sung and the next, on the card below the buttons'**
   String get lyricsPlaceCardDesc;
+
+  /// No description provided for @lyricsPlaceCoverDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the cover to see the lyrics'**
+  String get lyricsPlaceCoverDesc;
 
   /// No description provided for @lyricsPlaceUnderDesc.
   ///
