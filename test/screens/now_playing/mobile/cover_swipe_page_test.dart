@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_cover_side_provider.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
@@ -8,6 +11,7 @@ import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../playback/support/controller_harness.dart' show ctx;
@@ -21,15 +25,17 @@ final _named = trackInfoProvider.overrideWith(
     TrackInfo(
       id: id,
       title: 'Song $id',
+      artist: 'Band $id',
       status: TrackAvailability.present,
       relPath: 'song.flac',
     ),
   ),
 );
 
-Future<UiHost> _open(WidgetTester tester) async {
+Future<UiHost> _open(WidgetTester tester, {bool reduceMotion = false}) async {
   final host = await pumpPlayerPanel(
     tester,
+    reduceMotion: reduceMotion,
     shellBody: const Center(child: Text('home page')),
     overrides: [_named],
     size: const Size(390, 844),
@@ -47,6 +53,23 @@ Finder _inTitle(String text) => find.descendant(
   of: find.byType(NowPlayingTitleRow),
   matching: find.text(text),
 );
+
+/// A swipe to the next song, whose skip is not waited for.
+Future<void> _flick(WidgetTester tester, int at) async {
+  final g = await tester.startGesture(
+    tester.getCenter(find.byType(NowPlayingCover)),
+  );
+  await g.moveBy(const Offset(-200, 0), timeStamp: Duration(seconds: at));
+  await tester.pump();
+  await g.up(timeStamp: Duration(seconds: at + 1));
+}
+
+/// Lets the slide and the skip happen, inside [WidgetTester.runAsync].
+Future<void> _sent(WidgetTester tester, UiHost host) async {
+  await tester.pump(const Duration(milliseconds: 200));
+  await Future<void>.delayed(const Duration(milliseconds: 200));
+  await host.h.settle();
+}
 
 Future<TestGesture> _pull(WidgetTester tester, double dx) async {
   final g = await tester.startGesture(
@@ -110,8 +133,7 @@ void main() {
       final g = await _pull(tester, -200);
       await g.up(timeStamp: const Duration(seconds: 2));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await host.h.settle();
+      await _sent(tester, host);
     });
     await tester.pump();
     expect(host.h.c.queueState.current, 1);
@@ -138,8 +160,7 @@ void main() {
       await host.h.settle();
       await tester.pump();
       expect(_inTitle(second), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 200));
-      await host.h.settle();
+      await _sent(tester, host);
     });
     await tester.pumpAndSettle();
     await settleIo(tester);
@@ -161,8 +182,7 @@ void main() {
       final g = await _pull(tester, 200);
       await g.up(timeStamp: const Duration(seconds: 2));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await host.h.settle();
+      await _sent(tester, host);
     });
     await tester.pump();
     expect(host.h.c.queueState.current, 0);
@@ -202,13 +222,108 @@ void main() {
       final g = await _pull(tester, -200);
       await g.up(timeStamp: const Duration(seconds: 2));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await host.h.settle();
+      await _sent(tester, host);
     });
     await tester.pump();
     expect(host.h.c.queueState.current, 1);
     final swiper = tester.widget<CoverSwiper>(find.byType(CoverSwiper));
     expect((swiper.hasPrevious, swiper.hasNext), (true, false));
+    await tester.pumpAndSettle();
+    await settleIo(tester);
+  });
+
+  for (final gap in [60, 120]) {
+    testWidgets('two and three flicks $gap ms apart move as many songs', (
+      tester,
+    ) async {
+      final host = await _open(tester);
+      Future<void> flicks(int count) async {
+        await tester.runAsync(() async {
+          for (var i = 0; i < count; i++) {
+            await _flick(tester, 10 * i + 1);
+            await tester.pump(Duration(milliseconds: gap));
+            await Future<void>.delayed(Duration(milliseconds: gap));
+          }
+          await _sent(tester, host);
+        });
+        await tester.pumpAndSettle();
+        await settleIo(tester);
+      }
+
+      await flicks(2);
+      expect(host.h.c.queueState.current, 2);
+      await flicks(3);
+      expect(host.h.c.queueState.current, 5);
+    });
+  }
+
+  testWidgets('the lines of the neighbour are drawn like the current ones', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    final g = await _pull(tester, -156);
+    final artist = 'Band ${host.h.c.queueState.items[1].trackId}';
+    expect(
+      find.ancestor(of: _inTitle(artist), matching: find.byType(KMarqueeText)),
+      findsOneWidget,
+    );
+    await g.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the lines pass the page margin and stop before the heart', (
+    tester,
+  ) async {
+    await _open(tester);
+    final clip = find.descendant(
+      of: find.byType(NowPlayingTitleRow),
+      matching: find.byType(ClipRect),
+    );
+    final size = tester.getSize(clip);
+    expect(
+      tester.widget<ClipRect>(clip).clipper!.getClip(size),
+      Rect.fromLTRB(-24, 0, size.width, size.height),
+    );
+    expect(
+      tester.getRect(clip).right,
+      lessThanOrEqualTo(tester.getRect(find.byType(FavoriteButton)).left),
+    );
+  });
+
+  testWidgets('reduced motion fades the lines where they stand', (
+    tester,
+  ) async {
+    final host = await _open(tester, reduceMotion: true);
+    final current = _inTitle(_title(host, 0));
+    final rest = tester.getTopLeft(current);
+    final g = await _pull(tester, -156);
+    expect(tester.getTopLeft(current), rest);
+    expect(tester.getTopLeft(_inTitle(_title(host, 1))), rest);
+    await g.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('with the lyrics up the neighbour is the blurred picture', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    await host.run(tester, () async {
+      await host.container
+          .read(lyricsNowPlayingPlaceProvider.notifier)
+          .set(LyricsNowPlayingPlace.cover);
+    });
+    await settleIo(tester);
+    host.container.read(lyricsCoverSideProvider.notifier).turn();
+    await tester.pump(const Duration(seconds: 1));
+    Finder blurred() => find.descendant(
+      of: find.byType(NowPlayingCover),
+      matching: find.byType(KBlurredPicture, skipOffstage: false),
+      skipOffstage: false,
+    );
+    expect(blurred().evaluate().length, 2);
+    final g = await _pull(tester, -156);
+    expect(blurred().evaluate().length, 2);
+    await g.cancel();
     await tester.pumpAndSettle();
     await settleIo(tester);
   });

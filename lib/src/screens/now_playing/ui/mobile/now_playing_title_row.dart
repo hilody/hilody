@@ -136,19 +136,8 @@ class NowPlayingTitleRow extends StatelessWidget {
     );
     final swipe = this.swipe;
     Widget lines(SwipeNeighbour song) {
-      Widget line(String text, TextStyle? style, double height) => SizedBox(
-        height: height,
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            text,
-            style: style,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-          ),
-        ),
-      );
+      Widget line(String text, TextStyle? style, double height) =>
+          _OneLine(text: text, style: style, height: height, active: false);
       final artist = song.info?.artist;
       return ExcludeSemantics(
         child: Column(
@@ -166,6 +155,7 @@ class NowPlayingTitleRow extends StatelessWidget {
     final riding = swipe == null
         ? textBlock
         : ClipRect(
+            clipper: const _PastStartMargin(),
             child: Stack(
               fit: StackFit.passthrough,
               children: [
@@ -233,6 +223,19 @@ class NowPlayingTitleRow extends StatelessWidget {
       scaler.scale(style?.fontSize ?? _fallbackFontSize) * (style?.height ?? 1);
 
   static const double _fallbackFontSize = 14;
+}
+
+/// Lets a line leave through the page's margin at its start, and still stops
+/// it before the ♥.
+class _PastStartMargin extends CustomClipper<Rect> {
+  const _PastStartMargin();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-KSpace.x6, 0, size.width, size.height);
+
+  @override
+  bool shouldReclip(_PastStartMargin oldClipper) => false;
 }
 
 /// The lines of the song [place] pages from the current one, moved 75 % of

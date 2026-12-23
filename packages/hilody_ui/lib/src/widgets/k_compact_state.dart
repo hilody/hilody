@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/drawn_text_style.dart';
 import '../tokens/k_space.dart';
 import 'k_error_action.dart';
 
@@ -45,7 +46,7 @@ class KCompactState extends StatelessWidget {
         builder: (context, box) {
           double heightOf(String text, TextStyle style, double width) {
             final painter = TextPainter(
-              text: TextSpan(text: text, style: style),
+              text: TextSpan(text: text, style: drawnTextStyle(context, style)),
               textDirection: Directionality.of(context),
               textScaler: MediaQuery.textScalerOf(context),
               locale: Localizations.maybeLocaleOf(context),
