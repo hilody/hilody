@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 
+import '../skills/ai_skill.dart';
 import 'track_ref_snapshot.dart';
 
 /// One piece of a message. Stored as JSON by `parts_codec.dart`; a part type
@@ -574,4 +575,58 @@ class UnknownPart extends AiPart {
 
   @override
   int get hashCode => json.length.hashCode;
+}
+
+/// The skill a user message was sent with: a copy, so a later edit or delete
+/// of the skill changes nothing here.
+class SkillPart extends AiPart {
+  const SkillPart({
+    required this.source,
+    required this.id,
+    required this.name,
+    required this.tools,
+    this.content = const [],
+  });
+
+  final SkillSource source;
+  final String id;
+  final String name;
+
+  /// The tools the skill may use: null = every enabled tool, empty = none.
+  final List<String>? tools;
+
+  /// The filled instructions: [TextPart]s and [DataPart]s only.
+  final List<AiPart> content;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkillPart &&
+      other.source == source &&
+      other.id == id &&
+      other.name == name &&
+      const DeepCollectionEquality().equals(other.tools, tools) &&
+      const DeepCollectionEquality().equals(other.content, content);
+
+  @override
+  int get hashCode => Object.hash(source, id, name, content.length);
+}
+
+/// A skill, readable or not.
+bool _isSkill(AiPart p) =>
+    p is SkillPart || (p is UnknownPart && p.type == 'skill');
+
+/// The skill of a user message: null when it has none, or when what it has
+/// cannot be trusted (unreadable, or more than one).
+SkillPart? skillOf(Iterable<AiPart> parts) {
+  final found = parts.where(_isSkill).toList();
+  final only = found.length == 1 ? found.single : null;
+  return only is SkillPart ? only : null;
+}
+
+/// The tools a user message limits its turn to; null = no limit. Fails closed:
+/// a skill that cannot be read allows no tool.
+List<String>? skillToolScope(Iterable<AiPart> parts) {
+  if (!parts.any(_isSkill)) return null;
+  final skill = skillOf(parts);
+  return skill == null ? const [] : skill.tools;
 }

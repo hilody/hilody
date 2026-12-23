@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../skills/ai_skill.dart';
 import 'parts.dart';
 import 'track_ref_snapshot.dart';
 
@@ -170,6 +171,15 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
     if (part.tracks.isNotEmpty)
       'tracks': [for (final t in part.tracks) t.toJson()],
   },
+  SkillPart() => {
+    't': 'skill',
+    'src': part.source.name,
+    'id': part.id,
+    'name': part.name,
+    // Always written: a missing key reads as no tool, null as every tool.
+    'tools': part.tools,
+    'content': [for (final p in part.content) partToJson(p)],
+  },
   UnknownPart(:final json) => json,
 };
 
@@ -306,8 +316,34 @@ AiPart? _known(Map<String, Object?> j) {
         label: _optStr(j, 'label'),
         tracks: _snapshots(j['tracks']),
       );
+    case 'skill':
+      final source = _byName(SkillSource.values, j['src']);
+      if (source == null) return null;
+      return SkillPart(
+        source: source,
+        id: _str(j, 'id'),
+        name: _str(j, 'name'),
+        tools: _skillTools(j),
+        content: _skillContent(j['content']),
+      );
   }
   return null;
+}
+
+/// Anything but an explicit null or a list of strings is no tool.
+List<String>? _skillTools(Map<String, Object?> j) {
+  final raw = j['tools'];
+  if (raw == null && j.containsKey('tools')) return null;
+  return raw is List<Object?> && raw.every((e) => e is String)
+      ? List<String>.from(raw)
+      : const [];
+}
+
+/// Anything but a list of text and data parts is no content.
+List<AiPart> _skillContent(Object? raw) {
+  if (raw is! List<Object?>) return const [];
+  final parts = partsFromJsonList(raw);
+  return parts.every((p) => p is TextPart || p is DataPart) ? parts : const [];
 }
 
 String _str(Map<String, Object?> j, String key) {

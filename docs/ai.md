@@ -28,6 +28,13 @@ and AI Settings live in [ai-ui.md](ai-ui.md); DB tables in
   Unknown versions throw `UnsupportedPartsVersion`; bad envelopes throw
   `MalformedParts`. Individual unknown or damaged parts decode as `UnknownPart`
   preserving their raw JSON for forward compatibility.
+- **`SkillPart`:** the copy of the skill a user message was sent with (at most
+  one, before the chip and text parts). `skillToolScope` is the only reader of
+  its tool list and fails closed: a missing or damaged list, an unreadable
+  skill part or two of them allow no tool; only a stored `null` allows every
+  enabled tool. Damaged content reads as empty. A skill deleted or edited
+  later stays in the stored copy until the conversation is deleted, and a
+  retry of that turn sends it.
 - **No FK to `tracks`:** `ai_messages` never foreign-keys `tracks`; message
   parts store `TrackRefSnapshot` (`{trackId, title, artist, album?}`) snapshots.
   `ai_conversations` binds `(install_id, install_generation = plugins.installed_at, model)`
