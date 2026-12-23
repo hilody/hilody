@@ -24,8 +24,8 @@ String sanitizeText(String input, {bool keepLineBreaks = false}) {
   final out = StringBuffer();
   final units = input.codeUnits;
   var i = 0;
-  // Whether the last character written can take a variation selector.
-  var afterBase = false;
+  // The last character written, 0 when it cannot take a variation selector.
+  var previous = 0;
   while (i < units.length) {
     var u = units[i];
     i++;
@@ -44,19 +44,21 @@ String sanitizeText(String input, {bool keepLineBreaks = false}) {
       // CRLF is one break.
       if (i < units.length && units[i] == 0x0A) i++;
       _lineBreak(out, keepLineBreaks);
-      afterBase = false;
+      previous = 0;
     } else if (u == 0x0A || u == 0x85 || u == 0x2028 || u == 0x2029) {
       _lineBreak(out, keepLineBreaks);
-      afterBase = false;
+      previous = 0;
     } else if (u == 0x09) {
       out.writeCharCode(keepLineBreaks ? 0x09 : 0x20);
-      afterBase = false;
+      previous = 0;
     } else if (_isVariationSelector(u)) {
-      if (afterBase) out.writeCharCode(u);
-      afterBase = false;
+      if (previous != 0 && !_notABase.hasMatch(String.fromCharCode(previous))) {
+        out.writeCharCode(u);
+      }
+      previous = 0;
     } else if (!_isRemoved(u)) {
       out.writeCharCode(u);
-      afterBase = !_notABase.hasMatch(String.fromCharCode(u));
+      previous = u;
     }
   }
   return out.toString();
