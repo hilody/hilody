@@ -20416,6 +20416,282 @@ abstract class AppLocalizations {
   /// **'Keep editing'**
   String get aiSetSkillReloadKeep;
 
+  /// No description provided for @aiSetSkillImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from a file (.md)…'**
+  String get aiSetSkillImport;
+
+  /// No description provided for @aiSetSkillImpFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill files'**
+  String get aiSetSkillImpFileType;
+
+  /// No description provided for @aiSetSkillImpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import the skill “{name}”?'**
+  String aiSetSkillImpTitle(String name);
+
+  /// No description provided for @aiSetSkillImpFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get aiSetSkillImpFile;
+
+  /// No description provided for @aiSetSkillImpDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get aiSetSkillImpDesc;
+
+  /// No description provided for @aiSetSkillImpNoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'No description'**
+  String get aiSetSkillImpNoDesc;
+
+  /// No description provided for @aiSetSkillImpCut.
+  ///
+  /// In en, this message translates to:
+  /// **'The description in the file is longer than 1,024 characters, so it was cut.'**
+  String get aiSetSkillImpCut;
+
+  /// No description provided for @aiSetSkillImpInsBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill instructions'**
+  String get aiSetSkillImpInsBox;
+
+  /// No description provided for @aiSetSkillImpIns.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get aiSetSkillImpIns;
+
+  /// No description provided for @aiSetSkillImpVars.
+  ///
+  /// In en, this message translates to:
+  /// **'Variables in the instructions'**
+  String get aiSetSkillImpVars;
+
+  /// No description provided for @aiSetSkillImpNoVars.
+  ///
+  /// In en, this message translates to:
+  /// **'No variables'**
+  String get aiSetSkillImpNoVars;
+
+  /// No description provided for @aiSetSkillImpVarOff.
+  ///
+  /// In en, this message translates to:
+  /// **'tool is off'**
+  String get aiSetSkillImpVarOff;
+
+  /// No description provided for @aiSetSkillImpVarBad.
+  ///
+  /// In en, this message translates to:
+  /// **'not in Hilody: the skill is imported with a broken variable'**
+  String get aiSetSkillImpVarBad;
+
+  /// No description provided for @aiSetSkillImpVarInput.
+  ///
+  /// In en, this message translates to:
+  /// **'works in prompt templates only: the skill is imported with a broken variable'**
+  String get aiSetSkillImpVarInput;
+
+  /// No description provided for @aiSetSkillImpTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get aiSetSkillImpTools;
+
+  /// No description provided for @aiSetSkillImpAllTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Every tool that is on (the file has no allowed-tools line)'**
+  String get aiSetSkillImpAllTools;
+
+  /// No description provided for @aiSetSkillImpUnknownCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} names not in Hilody'**
+  String aiSetSkillImpUnknownCount(int count);
+
+  /// No description provided for @aiSetSkillImpUnknownTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} · not in Hilody'**
+  String aiSetSkillImpUnknownTools(String names);
+
+  /// No description provided for @aiSetSkillImpNoTool.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill cannot use any tool yet. Choose tools in the editor.'**
+  String get aiSetSkillImpNoTool;
+
+  /// No description provided for @aiSetSkillImpRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill named “{name}” already exists, so the name got “{suffix}”.'**
+  String aiSetSkillImpRenamed(String name, String suffix);
+
+  /// No description provided for @aiSetSkillImpInvisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden characters in the file were removed.'**
+  String get aiSetSkillImpInvisible;
+
+  /// No description provided for @aiSetSkillImpNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions only tell the AI what to do; every change still follows the chat permission.'**
+  String get aiSetSkillImpNote;
+
+  /// No description provided for @aiSetSkillImpConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get aiSetSkillImpConfirm;
+
+  /// No description provided for @aiSetSkillImpDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported “{name}”'**
+  String aiSetSkillImpDone(String name);
+
+  /// No description provided for @aiSetSkillImpErrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import the skill'**
+  String get aiSetSkillImpErrTitle;
+
+  /// No description provided for @aiSetSkillImpErrNotMd.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” is not an .md file.'**
+  String aiSetSkillImpErrNotMd(String file);
+
+  /// No description provided for @aiSetSkillImpErrRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read “{file}”.'**
+  String aiSetSkillImpErrRead(String file);
+
+  /// No description provided for @aiSetSkillImpErrBig.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” is larger than 64 KB, so Hilody does not read it.'**
+  String aiSetSkillImpErrBig(String file);
+
+  /// No description provided for @aiSetSkillImpErrUtf8.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” is not UTF-8 text, so Hilody cannot read it.'**
+  String aiSetSkillImpErrUtf8(String file);
+
+  /// No description provided for @aiSetSkillImpErrFront.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” does not have the header of a SKILL.md file: two “---” lines with name and description between them.'**
+  String aiSetSkillImpErrFront(String file);
+
+  /// No description provided for @aiSetSkillImpErrLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The header of “{file}” cannot be read (line {line}).'**
+  String aiSetSkillImpErrLine(String file, int line);
+
+  /// No description provided for @aiSetSkillImpErrMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” has no name or description in its header.'**
+  String aiSetSkillImpErrMissing(String file);
+
+  /// No description provided for @aiSetSkillImpErrEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” has no instructions.'**
+  String aiSetSkillImpErrEmpty(String file);
+
+  /// No description provided for @aiSetSkillImpErrLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The instructions in the file are {count} characters long, over the limit of 8,000 characters for a skill. Shorten the file, then import it again.'**
+  String aiSetSkillImpErrLong(String count);
+
+  /// No description provided for @aiSetSkillImpErrTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill with this name was added meanwhile. Import the file again.'**
+  String get aiSetSkillImpErrTaken;
+
+  /// No description provided for @aiSetSkillImpErrPicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the file dialog.'**
+  String get aiSetSkillImpErrPicker;
+
+  /// No description provided for @aiSetSkillImpErrOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. The skill was not imported.'**
+  String get aiSetSkillImpErrOther;
+
+  /// No description provided for @aiSetSkillExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to a file…'**
+  String get aiSetSkillExport;
+
+  /// No description provided for @aiSetSkillExpReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace “{name}”?'**
+  String aiSetSkillExpReplaceTitle(String name);
+
+  /// No description provided for @aiSetSkillExpReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is already in the folder you chose. Its old content will be lost.'**
+  String get aiSetSkillExpReplaceBody;
+
+  /// No description provided for @aiSetSkillExpReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get aiSetSkillExpReplace;
+
+  /// No description provided for @aiSetSkillExpDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported “{name}”'**
+  String aiSetSkillExpDone(String name);
+
+  /// No description provided for @aiSetSkillExpErrWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export “{name}”: cannot write to this folder'**
+  String aiSetSkillExpErrWrite(String name);
+
+  /// No description provided for @aiSetSkillExpErrPicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export “{name}”: the file dialog did not open'**
+  String aiSetSkillExpErrPicker(String name);
+
+  /// No description provided for @aiSetSkillExpErrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export the skill'**
+  String get aiSetSkillExpErrTitle;
+
+  /// No description provided for @aiSetSkillExpErrOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. “{name}” was not exported.'**
+  String aiSetSkillExpErrOther(String name);
+
   /// No description provided for @onlineTitle.
   ///
   /// In en, this message translates to:

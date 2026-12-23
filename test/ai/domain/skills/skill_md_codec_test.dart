@@ -430,4 +430,43 @@ void main() {
     expect(humaniseSkillSlug('--'), '');
     expect(humaniseSkillSlug('éo'), 'Éo');
   });
+
+  test('a scope key written another way is refused, not skipped', () {
+    SkillMdParse parse(String lines) =>
+        parseSkillMd('---\nname: a\ndescription: d\n$lines\n---\n\nDo it.\n');
+    for (final lines in [
+      'Allowed-Tools: get_queue',
+      'allowed_tools: Read',
+      'ALLOWED-TOOLS: none',
+      'Hilody_Tools: none',
+      'metadata:\n  Hilody-Tools: none',
+      'metadata:\n  hilody_tools: none',
+      'metadata:\n  Allowed_Tools: a',
+      '"Allowed-Tools": a',
+      'x: 1\n  Allowed_Tools: a',
+      'x: 1\n  allowedTools: a',
+      'allowedTools: Read',
+      'allowed.tools: Read',
+      'allowed--tools: Read',
+      'Metadata:\n  hilody-tools: none',
+    ]) {
+      final result = parse(lines);
+      expect(result, isA<SkillMdError>(), reason: lines);
+      expect((result as SkillMdError).kind, SkillMdErrorKind.badLine);
+    }
+    expect((parse('allowed-tools: a') as SkillMdResult).tools, ['a']);
+    expect(
+      (parse('metadata:\n  hilody-tools: none') as SkillMdResult).tools,
+      isEmpty,
+    );
+  });
+
+  test('a description key with no value counts as missing', () {
+    bool has(String line) => (parseSkillMd(
+      '---\nname: a\n$line\n---\n\nDo it.\n',
+    ) as SkillMdResult).hasDescription;
+    expect(has('description:'), isFalse);
+    expect(has('description:   '), isFalse);
+    expect(has('description: ""'), isTrue);
+  });
 }

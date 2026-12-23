@@ -184,8 +184,19 @@ saves immediately.
     and add/edit links; unknown templates from newer app versions stay in the
     stored list untouched.
 - **Skill page (`ai_skills_page.dart`):** the skills by name with the
-  "show in /" switch and a ⋮ menu (edit, duplicate, delete), then "new skill".
-  Loading and a failed load are rows of their own, never the empty note.
+  "show in /" switch and a ⋮ menu (edit, duplicate, export, delete), then "new
+  skill" and "import from a file". Loading and a failed load are rows of their
+  own, never the empty note. The import and export entries show only where
+  `documentPickerSupportedProvider` is true.
+- **Skill files (`skill_import_flow.dart`, `skill_import_dialog.dart`,
+  `skill_export_flow.dart`):** one `.md` (`skill_md_codec.dart`) through the
+  system dialogs. Import reads at most 64 KiB as strict UTF-8, shows exactly
+  what `SkillOps.importDraft` would store (name made free with " (n)",
+  description cut to its limit, tool scope as the file says) and stores it
+  with `importSkill`, which accepts unfillable variables. Export writes
+  `<slug>.md`, asks before replacing (Linux) and discards the target of a
+  failed write; the editor's row exports what is on screen without saving.
+  `skillFileGateProvider` allows one of these flows at a time.
 - **Skill editor page (`skill_editor_page.dart`,
   `skill_editor_sections.dart`):** routes `skills/new`, `skills/:id` and
   `skills/new?copy=:id` (the unsaved form travels as the route's `extra`). It
