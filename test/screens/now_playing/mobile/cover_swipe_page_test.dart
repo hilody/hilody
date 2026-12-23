@@ -124,6 +124,27 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a queue edit during the finish leaves the incoming song', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    final second = _title(host, 1);
+    await tester.runAsync(() async {
+      final g = await _pull(tester, -200);
+      await g.up(timeStamp: const Duration(seconds: 2));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await host.h.c.remove({host.h.c.queueState.items[1].entryId});
+      await host.h.settle();
+      await tester.pump();
+      expect(_inTitle(second), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      await host.h.settle();
+    });
+    await tester.pumpAndSettle();
+    await settleIo(tester);
+  });
+
   testWidgets('a swipe goes back a song where the button only restarts it', (
     tester,
   ) async {
