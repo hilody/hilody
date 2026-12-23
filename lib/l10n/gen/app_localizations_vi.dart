@@ -7449,6 +7449,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHideRow => 'Ẩn lời';
 
   @override
+  String get lyricsOpenScreen => 'Mở màn lời';
+
+  @override
   String get lyricsPlaceRow => 'Kiểu lời…';
 
   @override

@@ -2,6 +2,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/lyrics_display_prefs.dart';
 
+/// The least opacity a line that is not sung may have under this theme,
+/// whatever the dimming setting: over a picture it must stay readable.
+@immutable
+class LyricsDimFloor extends ThemeExtension<LyricsDimFloor> {
+  const LyricsDimFloor(this.alpha);
+
+  final double alpha;
+
+  @override
+  LyricsDimFloor copyWith() => this;
+
+  @override
+  LyricsDimFloor lerp(LyricsDimFloor? other, double t) => this;
+}
+
+/// Alpha of `onSurface` for a line that is not sung.
+double lyricsDimAlpha(BuildContext context, LyricsDim dim) {
+  final floor = Theme.of(context).extension<LyricsDimFloor>()?.alpha ?? 0;
+  return dim.alpha < floor ? floor : dim.alpha;
+}
+
 /// Synced line: every line has the same size and weight; only the colour and
 /// the scale (done by the line widget) tell the current one. Others are
 /// `onSurface` at the user's dim level.
@@ -19,7 +40,7 @@ TextStyle lyricsLineStyle(
     letterSpacing: 0,
     color: current
         ? scheme.onSurface
-        : scheme.onSurface.withValues(alpha: dim.alpha),
+        : scheme.onSurface.withValues(alpha: lyricsDimAlpha(context, dim)),
   );
 }
 

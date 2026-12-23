@@ -35,6 +35,13 @@ void main() {
     );
   });
 
+  testWidgets('the lyrics on the cover open nothing', (tester) async {
+    expect(
+      await openedBy(tester, const LyricsBody(surface: KLyricsSurface.cover)),
+      isEmpty,
+    );
+  });
+
   testWidgets('a hidden lyrics area opens nothing', (tester) async {
     expect(
       await openedBy(

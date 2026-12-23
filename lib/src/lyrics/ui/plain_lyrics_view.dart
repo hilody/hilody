@@ -33,6 +33,7 @@ class PlainLyricsView extends ConsumerWidget {
     required this.align,
     this.trackId,
     this.onDownloadDict,
+    this.dictPrompt = true,
   });
 
   final Lyrics lyrics;
@@ -49,6 +50,9 @@ class PlainLyricsView extends ConsumerWidget {
   /// Optional override callback when the user taps Download on the dictionary
   /// prompt; defaults to `dictCatalogProvider.download(lang)`.
   final void Function(ReadingLang lang)? onDownloadDict;
+
+  /// Whether the notice about a missing dictionary may take room here.
+  final bool dictPrompt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -102,11 +106,12 @@ class PlainLyricsView extends ConsumerWidget {
               ],
             ),
           ),
-          LyricsDictPrompt(
-            readingKey: readingKey,
-            sidePadding: sidePadding,
-            onDownload: onDownloadDict,
-          ),
+          if (dictPrompt)
+            LyricsDictPrompt(
+              readingKey: readingKey,
+              sidePadding: sidePadding,
+              onDownload: onDownloadDict,
+            ),
           Expanded(
             // Desktop platforms add a scrollbar; lyrics scroll without one.
             child: ScrollConfiguration(

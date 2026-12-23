@@ -391,7 +391,8 @@ the previous availability. Errors are reported through `DictStatus`.
   Hide turns the cover), `NowPlayingLyricLine` under the cover, its
   `underTitle` form (one start aligned line per part beside a bar, translation
   13 at most) under the title, or `DeckLyricLine` as a page of the bottom card.
-  The lyrics side counts as open lyrics (readings, translation) while it shows.
+  The lyrics side shows the saved AI readings and never asks for a new one;
+  translation works there as on the other places.
   A low screen draws the card whatever is chosen
   ([shell-and-navigation.md](shell-and-navigation.md)). States and their
   actions come from `NowPlayingLyricState`. Hiding the block

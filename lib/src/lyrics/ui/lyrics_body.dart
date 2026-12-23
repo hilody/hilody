@@ -54,7 +54,11 @@ class LyricsBody extends ConsumerWidget {
         : ref.watch(lyricsAutoReturnProvider);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
-    watchLyricsOpen(context, ref, trackId);
+    // The lyrics on the cover only show the saved readings: they never ask
+    // for a new one.
+    if (surface != KLyricsSurface.cover) {
+      watchLyricsOpen(context, ref, trackId);
+    }
     return switch (playing.lyrics) {
       LyricsLoading() => const SizedBox.expand(),
       LyricsShown(:final lyrics) => KLyricsMetricsBuilder(
@@ -101,6 +105,7 @@ class LyricsBody extends ConsumerWidget {
         sidePadding: metrics.sidePadding,
         align: align,
         trackId: playing.trackId,
+        dictPrompt: surface != KLyricsSurface.cover,
       );
     }
     return SyncedLyricsView(
@@ -113,6 +118,7 @@ class LyricsBody extends ConsumerWidget {
       align: align,
       autoReturn: autoReturn,
       trackId: playing.trackId,
+      dictPrompt: surface != KLyricsSurface.cover,
     );
   }
 }

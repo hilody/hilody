@@ -10680,6 +10680,12 @@ abstract class AppLocalizations {
   /// **'Hide lyrics'**
   String get lyricsHideRow;
 
+  /// No description provided for @lyricsOpenScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open lyrics screen'**
+  String get lyricsOpenScreen;
+
   /// No description provided for @lyricsPlaceRow.
   ///
   /// In en, this message translates to:

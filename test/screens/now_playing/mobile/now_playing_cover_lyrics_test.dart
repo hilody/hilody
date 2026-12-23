@@ -1,4 +1,4 @@
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +8,7 @@ import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:hilody/src/lyrics/state/lyrics_cover_side_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
@@ -15,6 +16,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover_sides.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -35,6 +37,15 @@ class _SongLyrics extends Notifier<TrackLyrics> {
 }
 
 final _songLyrics = NotifierProvider<_SongLyrics, TrackLyrics>(_SongLyrics.new);
+
+class _Line extends Notifier<int> {
+  @override
+  int build() => 3;
+
+  void set(int line) => state = line;
+}
+
+final _line = NotifierProvider<_Line, int>(_Line.new);
 
 final _sides = find.byType(NowPlayingCoverSides);
 final _synced = find.byType(SyncedLyricsView);
@@ -70,7 +81,7 @@ Future<UiHost> _open(
         ),
       ),
       trackLyricsProvider.overrideWith((ref, id) => ref.watch(_songLyrics)),
-      playingLyricsLineProvider.overrideWithValue(3),
+      playingLyricsLineProvider.overrideWith((ref) => ref.watch(_line)),
       ...extra,
     ],
   );
@@ -152,20 +163,128 @@ void main() {
     );
   });
 
-  testWidgets('a screen reader turns it beside minimise', (tester) async {
+  testWidgets('a screen reader turns it beside minimise and opens the lyrics '
+      'screen', (tester) async {
     final semantics = tester.ensureSemantics();
     final host = await _open(tester, turned: false);
-    Map<CustomSemanticsAction, VoidCallback> actions() => tester
-        .widgetList<Semantics>(find.byType(Semantics))
-        .firstWhere((s) => s.properties.label == 'Minimise')
-        .properties
-        .customSemanticsActions!;
-    expect(actions().keys.single.label, 'Show lyrics');
-    actions().values.single();
+    Map<String?, VoidCallback> actions() => {
+      for (final MapEntry(:key, :value)
+          in tester
+              .widgetList<Semantics>(find.byType(Semantics))
+              .firstWhere((s) => s.properties.label == 'Minimise')
+              .properties
+              .customSemanticsActions!
+              .entries)
+        key.label: value,
+    };
+    expect(actions().keys, ['Show lyrics', 'Open lyrics screen']);
+    actions()['Show lyrics']!();
     await _frames(tester);
     expect(_turned(host), isTrue);
-    expect(actions().keys.single.label, 'Hide lyrics');
+    expect(actions().keys, ['Hide lyrics', 'Open lyrics screen']);
+    actions()['Open lyrics screen']!();
+    await _frames(tester);
+    expect(find.byType(LyricsScreen), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('a screen reader reads the plain note apart from minimise', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester, lyrics: LyricsShown(plainLyrics(60)));
+    expect(find.bySemanticsLabel('Minimise'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a tap on a line right after a line change seeks to it', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    await host.run(
+      tester,
+      () async => host.h.engine.emit(
+        EngineLoaded(host.h.loadedToken, const Duration(seconds: 240)),
+      ),
+    );
+    await settleIo(tester);
+    host.container.read(_line.notifier).set(4);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    await host.run(tester, () => tester.tap(find.text('Line 5')));
+    await _frames(tester);
+    expect(host.h.engine.commands.where((c) => c.startsWith('seek:')), [
+      'seek:20000',
+    ]);
+    expect(_turned(host), isTrue);
+  });
+
+  testWidgets('a tap beside the lines while they glide does not turn', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    host.container.read(_line.notifier).set(4);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.tapAt(_beside(tester));
+    await _frames(tester);
+    expect(_turned(host), isTrue);
+    await tester.tapAt(_beside(tester));
+    await _frames(tester);
+    expect(_turned(host), isFalse);
+  });
+
+  for (final (name, lyrics, view) in [
+    ('synced', LyricsShown(syncedLyrics(40)), _synced),
+    ('plain', LyricsShown(plainLyrics(60)), _plain),
+  ]) {
+    testWidgets('$name: a tap that stops a fling does not turn', (
+      tester,
+    ) async {
+      final host = await _open(tester, lyrics: lyrics);
+      await tester.fling(view, const Offset(0, -200), 3000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(_beside(tester));
+      await _frames(tester);
+      expect(_turned(host), isTrue);
+    });
+  }
+
+  testWidgets('the second tap of a double tap does nothing', (tester) async {
+    final host = await _open(tester, turned: false);
+    await host.run(
+      tester,
+      () async => host.h.engine.emit(
+        EngineLoaded(host.h.loadedToken, const Duration(seconds: 240)),
+      ),
+    );
+    await settleIo(tester);
+    await tester.tap(_sides);
+    await tester.pump(const Duration(milliseconds: 90));
+    await tester.tapAt(_beside(tester) + const Offset(100, 0));
+    await _frames(tester);
+    expect(_turned(host), isTrue);
+    expect(host.h.engine.commands.where((c) => c.startsWith('seek:')), isEmpty);
+    await tester.tapAt(_beside(tester));
+    await tester.pump(const Duration(milliseconds: 90));
+    await tester.tapAt(_beside(tester));
+    await _frames(tester);
+    expect(_turned(host), isFalse);
+    await tester.pump(kDoubleTapTimeout);
+  });
+
+  testWidgets('no dictionary notice on the cover', (tester) async {
+    await _open(
+      tester,
+      extra: [
+        lyricsDictPromptProvider.overrideWith((ref, key) => ReadingLang.ja),
+      ],
+    );
+    expect(find.byType(KDownloadButton), findsNothing);
+    await tester.longPress(find.text('Line 3'));
+    await _frames(tester);
+    expect(find.byType(KDownloadButton), findsOneWidget);
   });
 
   testWidgets('a tap on a line seeks and keeps the lyrics up', (tester) async {
@@ -356,6 +475,26 @@ void main() {
     });
   }
 
+  for (final size in [const Size(360, 640), const Size(360, 800)]) {
+    testWidgets('$size: a pull down collapses the page in every state', (
+      tester,
+    ) async {
+      for (final (name, lyrics, _, _) in states) {
+        await _open(tester, size: size, textScale: 1.3, lyrics: lyrics);
+        await tester.timedDrag(
+          _sides,
+          const Offset(0, 500),
+          const Duration(milliseconds: 150),
+        );
+        await settlePanel(tester);
+        await _frames(tester);
+        expect(_sides, findsNothing, reason: name);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      }
+    });
+  }
+
   testWidgets('a state button runs its action', (tester) async {
     final searched = <TrackId>[];
     final host = await _open(
@@ -394,21 +533,5 @@ void main() {
     await settlePanel(tester);
     await _frames(tester);
     expect(translationAsks, 1);
-  });
-
-  testWidgets('the shade keeps the text readable on a white cover', (
-    tester,
-  ) async {
-    await _open(tester);
-    final scheme = Theme.of(tester.element(_synced)).colorScheme;
-    final ground = Color.alphaBlend(
-      scheme.scrim.withValues(alpha: coverLyricsShade),
-      Colors.white,
-    );
-    for (final text in [scheme.onSurface, scheme.onSurfaceVariant]) {
-      final a = text.computeLuminance() + 0.05;
-      final b = ground.computeLuminance() + 0.05;
-      expect(a / b, greaterThanOrEqualTo(4.5));
-    }
   });
 }

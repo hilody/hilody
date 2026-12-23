@@ -8253,6 +8253,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsHideRow => 'Hide lyrics';
 
   @override
+  String get lyricsOpenScreen => 'Open lyrics screen';
+
+  @override
   String get lyricsPlaceRow => 'Lyrics style…';
 
   @override

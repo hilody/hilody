@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,8 @@ import '../../../../lyrics/domain/lyrics_status.dart';
 import '../../../../lyrics/state/lyrics_cover_side_provider.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_body.dart';
-import '../../../../lyrics/ui/lyrics_searching_view.dart';
+import '../../../../lyrics/ui/lyrics_spinner.dart';
+import '../../../../lyrics/ui/lyrics_text_styles.dart';
 import '../../../../lyrics/ui/lyrics_state_view.dart';
 import '../../../../lyrics/ui/now_playing_lyric_state.dart';
 import '../../../../lyrics/ui/now_playing_lyric_tap.dart';
@@ -22,15 +24,16 @@ import '../../../../playback/ui/track_cover.dart';
 /// white cover.
 const double coverLyricsShade = 0.7;
 
-/// The cover is decoded this small for the lyrics side: drawn at full size it
-/// is blurred, once per song and at no cost per frame.
-const double _blurDecodeSize = 8;
+const double _blurSigma = 14;
+
+/// Keeps a line that is not sung at 3 : 1 on a white cover under the shade.
+const double _unsungAlpha = 0.55;
 
 /// The square of the phone's Now Playing cover with its two sides: [art], or
 /// the lyrics over the blurred cover. A tap turns it. On the lyrics side a
 /// hold opens the lyrics screen, and a tap that no line or button takes turns
 /// back.
-class NowPlayingCoverSides extends ConsumerWidget {
+class NowPlayingCoverSides extends ConsumerStatefulWidget {
   const NowPlayingCoverSides({
     super.key,
     required this.art,
@@ -45,43 +48,101 @@ class NowPlayingCoverSides extends ConsumerWidget {
   final VoidCallback? onOpenLyrics;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NowPlayingCoverSides> createState() =>
+      _NowPlayingCoverSidesState();
+}
+
+class _NowPlayingCoverSidesState extends ConsumerState<NowPlayingCoverSides> {
+  /// Running just after a tap turned the cover: the second tap of a double
+  /// tap must not reach what has come under the finger.
+  Timer? _justTurned;
+
+  /// Whether the lyrics are moving, and whether they were when the finger went
+  /// down: such a tap is about the scroll, never a turn.
+  bool _moving = false;
+  bool _downWhileMoving = false;
+
+  @override
+  void dispose() {
+    _justTurned?.cancel();
+    super.dispose();
+  }
+
+  void _turn() {
+    ref.read(lyricsCoverSideProvider.notifier).turn();
+    setState(() {
+      _justTurned = Timer(
+        kDoubleTapTimeout,
+        () => setState(() => _justTurned = null),
+      );
+    });
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is ScrollStartNotification) {
+      _moving = true;
+    } else if (notification is ScrollEndNotification) {
+      // The touch that stops a scroll ends it before this widget hears the
+      // same touch: forget the motion only after that.
+      scheduleMicrotask(() => _moving = false);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final lyricsSide = ref.watch(lyricsCoverSideProvider);
-    void turn() => ref.read(lyricsCoverSideProvider.notifier).turn();
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        GestureDetector(
-          // The named action of the cover speaks for the tap.
-          excludeFromSemantics: true,
-          onTap: turn,
-          child: art,
-        ),
-        AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : KMotion.fast,
-          // A lyrics side still fading out goes at once when a new one comes:
-          // two would share one scroll controller.
-          layoutBuilder: (current, previous) => Stack(
-            fit: StackFit.expand,
-            children: [if (!lyricsSide) ...previous, ?current],
+    return AbsorbPointer(
+      absorbing: _justTurned != null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            // The named action of the cover speaks for the tap.
+            excludeFromSemantics: true,
+            onTap: _turn,
+            child: widget.art,
           ),
-          child: lyricsSide
-              ? GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTap: turn,
-                  onLongPress: onOpenLyrics,
-                  child: _LyricsSide(
-                    trackArt: trackArt,
-                    side: side,
-                    onOpenLyrics: onOpenLyrics,
-                  ),
-                )
-              : null,
-        ),
-      ],
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : KMotion.fast,
+            // A lyrics side still fading out goes at once when a new one
+            // comes, so only one of them plays along.
+            layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.expand,
+              children: [if (!lyricsSide) ...previous, ?current],
+            ),
+            child: lyricsSide
+                // Apart from the cover's button, which would read the lyrics
+                // as part of its name.
+                ? Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: Listener(
+                      onPointerDown: (_) => _downWhileMoving = _moving,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: () {
+                          if (!_downWhileMoving) _turn();
+                        },
+                        onLongPress: widget.onOpenLyrics,
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: _onScroll,
+                          child: _LyricsSide(
+                            trackArt: widget.trackArt,
+                            side: widget.side,
+                            onOpenLyrics: widget.onOpenLyrics,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -135,18 +196,20 @@ class _LyricsSideState extends State<_LyricsSide> {
           displayColor: dark.onSurface,
         ),
         iconTheme: base.iconTheme.copyWith(color: dark.onSurfaceVariant),
+        extensions: [
+          ...base.extensions.values,
+          const LyricsDimFloor(_unsungAlpha),
+        ],
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
           ExcludeSemantics(
-            child: RepaintBoundary(
-              child: TrackCover(
-                art: widget.trackArt,
-                size: CoverSize.full,
-                dimension: widget.side,
-                decodeSize: _blurDecodeSize,
-              ),
+            child: TrackCover(
+              art: widget.trackArt,
+              size: CoverSize.full,
+              dimension: widget.side,
+              blurSigma: _blurSigma,
             ),
           ),
           ColoredBox(color: dark.scrim.withValues(alpha: coverLyricsShade)),
@@ -201,23 +264,32 @@ class _CoverLyricsState extends ConsumerState<_CoverLyrics> {
       playing,
     );
     if (state.text.isEmpty) return const SizedBox.expand();
-    final message = lyricStateMessage(context, lyrics);
-    if (state.searching) {
-      return LyricsSearchingView(title: state.text, message: message!);
-    }
     final action = state.action;
     final open = widget.onOpenLyrics;
-    return KEmpty(
-      icon: state.icon ?? KIcons.lyrics,
-      title: state.text,
-      message: message,
-      action: action == null || open == null
-          ? null
-          : KErrorAction(
-              label: action,
-              onPressed: () => unawaited(
-                _tap.run(context, ref, shown: playing, openLyrics: open),
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return KCompactState(
+      mark: state.searching
+          ? Padding(
+              padding: const EdgeInsets.all(KSpace.x1),
+              child: LyricsSpinner(
+                size: KCompactState.markSize - KSpace.x2,
+                strokeWidth: 3,
+                color: color,
+                label: state.text,
               ),
+            )
+          : Icon(
+              state.icon ?? KIcons.lyrics,
+              size: KCompactState.markSize,
+              color: color,
+            ),
+      title: state.text,
+      message: lyricStateMessage(context, lyrics),
+      actionLabel: action,
+      onAction: action == null || open == null
+          ? null
+          : () => unawaited(
+              _tap.run(context, ref, shown: playing, openLyrics: open),
             ),
     );
   }

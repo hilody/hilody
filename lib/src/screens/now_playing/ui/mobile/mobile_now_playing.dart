@@ -208,6 +208,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   return _CoverHandle(
                     onClose: widget.onClose,
                     twoSided: twoSided,
+                    onOpenLyrics: widget.onOpenLyrics,
                     child: NowPlayingCover(
                       onSkip: holdForSkip,
                       flight: widget.flight,
@@ -351,16 +352,19 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
 /// The cover as the page's handle: a mouse pull from it collapses the page
 /// (the scroll view swallows mouse drags), and a screen reader gets a button
-/// that does the same; with [twoSided], a named action that turns the cover.
+/// that does the same; with [twoSided], named actions that turn the cover and
+/// open the lyrics screen.
 class _CoverHandle extends ConsumerWidget {
   const _CoverHandle({
     required this.onClose,
     required this.twoSided,
+    required this.onOpenLyrics,
     required this.child,
   });
 
   final VoidCallback onClose;
   final bool twoSided;
+  final VoidCallback? onOpenLyrics;
   final Widget child;
 
   @override
@@ -378,6 +382,9 @@ class _CoverHandle extends ConsumerWidget {
                   : AppLocalizations.of(context).lyricsShowAgain,
             ): () =>
                 ref.read(lyricsCoverSideProvider.notifier).turn(),
+            CustomSemanticsAction(
+              label: AppLocalizations.of(context).lyricsOpenScreen,
+            ): ?onOpenLyrics,
           },
     child: KPullArea(
       devices: const {PointerDeviceKind.mouse},
