@@ -531,6 +531,24 @@ void main() {
     expect(position.pixels, greaterThan(0));
   });
 
+  testWidgets('Edit on the message asks an unsaved editor first', (
+    tester,
+  ) async {
+    await _open(tester, SkillDb(), _skill(_md()));
+    await _tapImport(tester);
+    await _confirm(tester);
+    await tester.tap(find.text('New skill'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Typed');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Typed'), findsOneWidget);
+  });
+
   testWidgets('MIME types are asked on Android only', (tester) async {
     for (final platform in [TargetPlatform.android, TargetPlatform.linux]) {
       debugDefaultTargetPlatformOverride = platform;

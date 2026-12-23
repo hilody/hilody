@@ -166,7 +166,8 @@ Future<void> _import(
     messenger,
     l10n.aiSetSkillImpDone(draft.name),
     actionLabel: l10n.aiSetSkillEdit,
-    onAction: () => router.push(SettingsPaths.aiSkill(written.id)),
+    // Not push: an open editor with unsaved text must ask first.
+    onAction: () => router.go(SettingsPaths.aiSkill(written.id)),
   );
 }
 
