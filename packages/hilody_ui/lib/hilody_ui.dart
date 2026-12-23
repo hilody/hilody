@@ -124,6 +124,7 @@ export 'src/widgets/media/k_blurred_picture.dart';
 export 'src/widgets/media/k_disc_cover.dart';
 export 'src/widgets/media/k_record.dart';
 export 'src/widgets/media/k_record_turner.dart';
+export 'src/widgets/media/k_tonearm.dart';
 export 'src/widgets/media/k_turntable_slab.dart';
 export 'src/widgets/media/media_widgets.dart';
 export 'src/widgets/media/now_playing_turntable_layout.dart';
