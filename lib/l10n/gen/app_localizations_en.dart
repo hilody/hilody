@@ -14977,6 +14977,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The description in the file is longer than 1,024 characters, so it was cut.';
 
   @override
+  String get aiSetSkillImpInsBox => 'Skill instructions';
+
+  @override
   String get aiSetSkillImpIns => 'Instructions';
 
   @override

@@ -582,6 +582,7 @@
   "aiSetSkillImpDesc": "Mô tả",
   "aiSetSkillImpNoDesc": "Không có mô tả",
   "aiSetSkillImpCut": "Mô tả trong tệp dài hơn 1.024 ký tự nên đã được cắt.",
+  "aiSetSkillImpInsBox": "Hướng dẫn của skill",
   "aiSetSkillImpIns": "Hướng dẫn",
   "aiSetSkillImpVars": "Biến dùng trong hướng dẫn",
   "aiSetSkillImpNoVars": "Không dùng biến",

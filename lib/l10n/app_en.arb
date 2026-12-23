@@ -11774,6 +11774,7 @@
   "aiSetSkillImpDesc": "Description",
   "aiSetSkillImpNoDesc": "No description",
   "aiSetSkillImpCut": "The description in the file is longer than 1,024 characters, so it was cut.",
+  "aiSetSkillImpInsBox": "Skill instructions",
   "aiSetSkillImpIns": "Instructions",
   "aiSetSkillImpVars": "Variables in the instructions",
   "aiSetSkillImpNoVars": "No variables",

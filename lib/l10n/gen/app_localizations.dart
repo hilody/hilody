@@ -20458,6 +20458,12 @@ abstract class AppLocalizations {
   /// **'The description in the file is longer than 1,024 characters, so it was cut.'**
   String get aiSetSkillImpCut;
 
+  /// No description provided for @aiSetSkillImpInsBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill instructions'**
+  String get aiSetSkillImpInsBox;
+
   /// No description provided for @aiSetSkillImpIns.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
@@ -439,6 +440,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.reads, 0);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('the instructions box takes Tab and scrolls by keys', (
+    tester,
+  ) async {
+    final body = 'Start.\n${'\n' * 60}End.';
+    await _open(tester, SkillDb(), _skill(_md(body: body)));
+    await _tapImport(tester);
+    final box = find
+        .ancestor(of: find.text(body), matching: find.byType(Scrollbar))
+        .first;
+    expect(tester.widget<Scrollbar>(box).thumbVisibility, isTrue);
+    expect(find.bySemanticsLabel('Skill instructions'), findsOneWidget);
+    final position = tester.widget<Scrollbar>(box).controller!.position;
+    KFocusRing ring() => tester.widget<KFocusRing>(
+      find.ancestor(of: box, matching: find.byType(KFocusRing)).first,
+    );
+    expect(ring().focused, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(ring().focused, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    final paged = position.pixels;
+    expect(paged, greaterThan(100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(position.pixels, paged + 40);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    expect(position.pixels, 0);
+  });
+
+  testWidgets('the dialog body scrolls by keys', (tester) async {
+    await _open(
+      tester,
+      SkillDb(),
+      _skill(_md(front: 'name: "mix"\ndescription: "${'d ' * 500}"')),
+      size: const Size(600, 500),
+    );
+    await tester.ensureVisible(find.text(_importRow));
+    await tester.pumpAndSettle();
+    await _tapImport(tester);
+    final position = Scrollable.of(tester.element(find.text('Description')))
+        .position;
+    expect(position.pixels, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    expect(position.pixels, greaterThan(0));
   });
 
   testWidgets('MIME types are asked on Android only', (tester) async {

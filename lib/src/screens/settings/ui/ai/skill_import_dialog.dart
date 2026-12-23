@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,39 +21,150 @@ Future<bool> confirmSkillImport(
   required SkillMdResult parsed,
   required SkillDraft draft,
 }) async {
+  // Where the dialog body scrolls, for its keys.
+  final body = GlobalKey();
   // reuse-ok: confirm-dialog: confirmAction is narrower and pops on every tap
   final agreed = await showKDialog<bool>(
     context,
     maxWidth: KLayout.dialogWide,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
-      return AlertDialog(
-        scrollable: true,
-        title: Text(l10n.aiSetSkillImpTitle(draft.name)),
-        content: _ImportDetails(file: file, parsed: parsed, draft: draft),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+      return Focus(
+        // Focused from the start, so the keys scroll before any Tab.
+        autofocus: true,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          final content = body.currentContext;
+          return _scrollKey(
+            event,
+            content == null ? null : Scrollable.maybeOf(content)?.position,
+          );
+        },
+        child: AlertDialog(
+          scrollable: true,
+          title: Text(l10n.aiSetSkillImpTitle(draft.name)),
+          content: _ImportDetails(
+            key: body,
+            file: file,
+            parsed: parsed,
+            draft: draft,
           ),
-          FilledButton(
-            // Once: the dialog is leaving after the first tap.
-            onPressed: () {
-              if (ModalRoute.of(context)?.isCurrent ?? false) {
-                Navigator.of(context).pop(true);
-              }
-            },
-            child: Text(l10n.aiSetSkillImpConfirm),
-          ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            FilledButton(
+              // Once: the dialog is leaving after the first tap.
+              onPressed: () {
+                if (ModalRoute.of(context)?.isCurrent ?? false) {
+                  Navigator.of(context).pop(true);
+                }
+              },
+              child: Text(l10n.aiSetSkillImpConfirm),
+            ),
+          ],
+        ),
       );
     },
   );
   return agreed ?? false;
 }
 
+/// Scrolls [position] with the arrow and page keys; ignored at its end, so an
+/// outer scroll or the focus takes the key.
+KeyEventResult _scrollKey(KeyEvent event, ScrollPosition? position) {
+  if (event is KeyUpEvent || position == null) return KeyEventResult.ignored;
+  final page = position.viewportDimension * 0.8;
+  final by = switch (event.logicalKey) {
+    LogicalKeyboardKey.arrowUp => -40.0,
+    LogicalKeyboardKey.arrowDown => 40.0,
+    LogicalKeyboardKey.pageUp => -page,
+    LogicalKeyboardKey.pageDown => page,
+    _ => 0.0,
+  };
+  final to = (position.pixels + by).clamp(
+    position.minScrollExtent,
+    position.maxScrollExtent,
+  );
+  if (to == position.pixels) return KeyEventResult.ignored;
+  position.jumpTo(to);
+  return KeyEventResult.handled;
+}
+
+/// A text from the file in a box of at most 200 that scrolls on its own, by
+/// drag, wheel or keys, with a bar while there is more.
+class _ScrollBox extends StatefulWidget {
+  const _ScrollBox({
+    required this.label,
+    required this.child,
+    this.color,
+    this.padding = EdgeInsets.zero,
+  });
+
+  /// Read by screen readers for the box.
+  final String label;
+  final Widget child;
+  final Color? color;
+  final EdgeInsets padding;
+
+  @override
+  State<_ScrollBox> createState() => _ScrollBoxState();
+}
+
+class _ScrollBoxState extends State<_ScrollBox> {
+  final _controller = ScrollController();
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: widget.label,
+    child: Focus(
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      onKeyEvent: (_, event) => _scrollKey(
+        event,
+        _controller.hasClients ? _controller.position : null,
+      ),
+      child: KFocusRing(
+        focused: _focused,
+        radius: KRadius.md,
+        child: Container(
+          constraints: const BoxConstraints(maxHeight: 200),
+          decoration: BoxDecoration(
+            color: widget.color,
+            borderRadius: KRadius.md,
+          ),
+          child: Scrollbar(
+            controller: _controller,
+            thumbVisibility: true,
+            thickness: 4,
+            child: ScrollConfiguration(
+              // The desktop would add a second bar.
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(scrollbars: false),
+              child: SingleChildScrollView(
+                controller: _controller,
+                padding: widget.padding,
+                child: widget.child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _ImportDetails extends ConsumerWidget {
   const _ImportDetails({
+    super.key,
     required this.file,
     required this.parsed,
     required this.draft,
@@ -155,15 +267,12 @@ class _ImportDetails extends ConsumerWidget {
         if (cut) Text(l10n.aiSetSkillImpCut, style: note),
         block(
           l10n.aiSetSkillImpIns,
-          Container(
-            constraints: const BoxConstraints(maxHeight: 200),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: KRadius.md,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(KSpace.x3),
-              // Selectable: the box can then be scrolled with the keyboard.
+          _ScrollBox(
+            label: l10n.aiSetSkillImpInsBox,
+            color: scheme.surfaceContainerHighest,
+            padding: const EdgeInsets.all(KSpace.x3),
+            // Selectable for copying only: Tab stops at the box, not here.
+            child: ExcludeFocusTraversal(
               child: SelectableText(draft.instructions),
             ),
           ),

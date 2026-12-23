@@ -13750,6 +13750,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mô tả trong tệp dài hơn 1.024 ký tự nên đã được cắt.';
 
   @override
+  String get aiSetSkillImpInsBox => 'Hướng dẫn của skill';
+
+  @override
   String get aiSetSkillImpIns => 'Hướng dẫn';
 
   @override
