@@ -133,10 +133,10 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     return KDeckPage(
       id: _lyricsPage,
       fade: false,
-      tall: (context, _, height) => DeckLyrics(
+      tall: (context, _, size) => DeckLyrics(
         playing: playing,
         state: state,
-        height: height,
+        size: size,
         visible: _shown == _lyricsPage,
       ),
       label: l10n.playbackLyricsCard,

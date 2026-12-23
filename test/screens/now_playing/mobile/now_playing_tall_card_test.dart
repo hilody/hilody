@@ -7,7 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
-import 'package:hilody/src/database/tables.dart' show SourceKind, TrackStatus;
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/info/song_details_query.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -450,9 +451,18 @@ void main() {
 
   testWidgets('the details are read only while the info page shows or is '
       'swiped to', (tester) async {
-    final (host, container) = await _open(tester);
-    bool read() =>
-        container.exists(songCardDetailsProvider(host.h.tracks.first));
+    var open = 0;
+    await _open(
+      tester,
+      extra: [
+        songCardDetailsProvider.overrideWith((ref, id) {
+          open++;
+          ref.onDispose(() => open--);
+          return watchSongDetails(ref.watch(appDatabaseProvider), id);
+        }),
+      ],
+    );
+    bool read() => open > 0;
     await _back(tester);
     expect(_deck(tester).page, 'next');
     expect(read(), isFalse);

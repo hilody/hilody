@@ -49,8 +49,9 @@ class KDeckPage {
   final Widget? content;
 
   /// What a row higher than the compact one shows: given the usual row and
-  /// the height, it draws the whole page. Null keeps the usual row at the top.
-  final Widget Function(BuildContext context, Widget row, double height)? tall;
+  /// the size of the page, it draws the whole page. Null keeps the usual row
+  /// at the top.
+  final Widget Function(BuildContext context, Widget row, Size size)? tall;
 
   /// Whether the lower edge of a [tall] page fades; a page that fits what it
   /// draws to the height turns it off.
@@ -405,7 +406,9 @@ class _KBottomDeckState extends State<KBottomDeck>
                                   child: ClipRect(
                                     child: _strip(
                                       rtl,
-                                      tall ? row : null,
+                                      tall
+                                          ? Size(constraints.maxWidth, row)
+                                          : null,
                                       compact,
                                       twoLines,
                                       ink,
@@ -438,7 +441,7 @@ class _KBottomDeckState extends State<KBottomDeck>
 
   Widget _strip(
     bool rtl,
-    double? tall,
+    Size? tall,
     double compact,
     bool twoLines,
     Color ink,

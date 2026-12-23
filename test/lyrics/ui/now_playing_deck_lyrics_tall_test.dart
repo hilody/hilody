@@ -69,7 +69,7 @@ Future<LyricsUiHost> _pump(
         child: DeckLyrics(
           playing: playing,
           state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
-          height: height,
+          size: Size(312, height),
           visible: true,
         ),
       ),

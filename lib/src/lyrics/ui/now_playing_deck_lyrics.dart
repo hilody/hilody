@@ -21,25 +21,26 @@ import 'translation/shown_translation.dart';
 import 'translation/translation_placeholder.dart';
 
 const double _top = 11;
+const double _side = 14;
 const double _labelHeight = 13 / 11;
 
 /// The deck's lyrics page with a tall row: the line being sung on up to two
 /// lines with its reading and translation, then the next line dimmed where
 /// there is room; or the state in words with its action under it. The whole
 /// page is one tap target, so the action only looks like a button. It draws to
-/// [height] and cuts nothing.
+/// [size] and cuts nothing.
 class DeckLyrics extends ConsumerWidget {
   const DeckLyrics({
     super.key,
     required this.playing,
     required this.state,
-    required this.height,
+    required this.size,
     required this.visible,
   });
 
   final PlayingLyrics playing;
   final NowPlayingLyricState state;
-  final double height;
+  final Size size;
 
   /// Whether this page of the deck is the one shown: only then is a
   /// translation asked for.
@@ -56,13 +57,21 @@ class DeckLyrics extends ConsumerWidget {
     final lyrics = playing.lyrics;
     final id = playing.trackId;
     final room =
-        height -
+        size.height -
         _top -
         // A line is laid out on whole pixels.
         (scaler.scale(label.fontSize!) * _labelHeight - 1e-6).ceilToDouble() -
         KSpace.x1;
+    final actionStyle = theme.textTheme.labelLarge!.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    var left = room;
+    if (state.action != null) {
+      final line = scaler.scale(actionStyle.fontSize!) * actionStyle.height!;
+      left -= (line - 1e-6).ceilToDouble() + 2 * KSpace.x1 + KSpace.x2;
+    }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(horizontal: _side),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -80,6 +89,7 @@ class DeckLyrics extends ConsumerWidget {
               trackId: id,
               lyrics: lyrics.lyrics,
               room: room,
+              width: size.width - 2 * _side,
               visible: visible,
             )
           else if (state.text.isNotEmpty)
@@ -90,18 +100,15 @@ class DeckLyrics extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Flexible(
-                    child: LayoutBuilder(
-                      builder: (context, box) => SungLineRow.line.deckText(
-                        context,
-                        state.text,
-                        color: theme.colorScheme.onSurface,
-                        maxLines:
-                            box.maxHeight + 0.001 >=
-                                2 * SungLineRow.line.heightIn(context)
-                            ? 2
-                            : 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    child: SungLineRow.line.deckText(
+                      context,
+                      state.text,
+                      color: theme.colorScheme.onSurface,
+                      maxLines:
+                          left + 0.001 >= 2 * SungLineRow.line.heightIn(context)
+                          ? 2
+                          : 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (state.action case final action?) ...[
@@ -122,12 +129,7 @@ class DeckLyrics extends ConsumerWidget {
                           ),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
-                              action,
-                              style: theme.textTheme.labelLarge!.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                            child: Text(action, style: actionStyle),
                           ),
                         ),
                       ),
@@ -148,12 +150,14 @@ class _Sung extends ConsumerStatefulWidget {
     required this.trackId,
     required this.lyrics,
     required this.room,
+    required this.width,
     required this.visible,
   });
 
   final TrackId trackId;
   final Lyrics lyrics;
   final double room;
+  final double width;
   final bool visible;
 
   @override
@@ -167,7 +171,7 @@ class _SungState extends ConsumerState<_Sung> {
 
   @override
   Widget build(BuildContext context) {
-    final _Sung(:trackId, :lyrics, :room, :visible) = widget;
+    final _Sung(:trackId, :lyrics, :room, :width, :visible) = widget;
     final index = ref.watch(playingLyricsLineProvider);
     final layout = ref.watch(translationLayoutProvider(trackId));
     final reading = ref
@@ -220,22 +224,22 @@ class _SungState extends ConsumerState<_Sung> {
     final drawn = replace ? translated : original;
 
     // The next line goes by what the sung one really takes.
-    bool showNext(double width) {
-      final taken = drawn == null
-          ? 1
-          : main.linesIn(
-              context,
-              drawn,
-              width: width,
-              maxLines: mainLines,
-              locale: replace ? null : locale,
-            );
-      return others +
-              taken * main.heightIn(context) +
-              KSpace.x1 +
-              SungLineRow.deckNext.heightIn(context) <=
-          room;
-    }
+    final taken = drawn == null
+        ? 1
+        : main.linesIn(
+            context,
+            drawn,
+            width: width,
+            maxLines: mainLines,
+            locale: replace ? null : locale,
+          );
+    final showNext =
+        next != null &&
+        others +
+                taken * main.heightIn(context) +
+                KSpace.x1 +
+                SungLineRow.deckNext.heightIn(context) <=
+            room;
 
     Widget mainText(String text, {TextDirection? direction, Locale? locale}) =>
         KGroundAccent(
@@ -294,20 +298,15 @@ class _SungState extends ConsumerState<_Sung> {
                 ),
               ),
             ),
-          if (next != null)
-            LayoutBuilder(
-              builder: (_, box) => !showNext(box.maxWidth)
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: KSpace.x1),
-                      child: SungLineRow.deckNext.deckText(
-                        context,
-                        next.text,
-                        color: scheme.onSurface.withValues(alpha: 0.4),
-                        locale: locale,
-                      ),
-                    ),
+          if (showNext) ...[
+            const SizedBox(height: KSpace.x1),
+            SungLineRow.deckNext.deckText(
+              context,
+              next.text,
+              color: scheme.onSurface.withValues(alpha: 0.4),
+              locale: locale,
             ),
+          ],
         ],
       ),
     );
