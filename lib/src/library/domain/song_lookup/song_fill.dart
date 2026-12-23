@@ -134,7 +134,7 @@ bool _isAlbum(
   List<String> albumArtists,
   ArtistSplitRules? rules,
 ) {
-  if (!albums.every((a) => songExactKey(a) == songExactKey(release.album))) {
+  if (!albums.every((a) => songAlbumKey(a) == songAlbumKey(release.album))) {
     return false;
   }
   if (release.wrong.contains(TrackEditField.albumArtist)) return true;
@@ -161,10 +161,10 @@ bool _isSameAlbum(
 /// the plugin's order, compilations last.
 List<SongRelease> _ordered(TagDraft draft, List<SongRelease> releases) {
   final albums = {
-    for (final a in _held(draft, TrackEditField.album)) songExactKey(a),
+    for (final a in _held(draft, TrackEditField.album)) songAlbumKey(a),
   };
   int rank(SongRelease r) =>
-      albums.contains(songExactKey(r.album)) ? 0 : (r.compilation ? 2 : 1);
+      albums.contains(songAlbumKey(r.album)) ? 0 : (r.compilation ? 2 : 1);
   return [
     for (var want = 0; want < 3; want++)
       for (final r in releases)

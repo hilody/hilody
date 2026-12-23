@@ -440,4 +440,32 @@ void main() {
     final d = draft({title: 'Yesterday ft X'})..type(title, '');
     expect(fill(d).rows.map((r) => r.ticked), [false, false]);
   });
+
+  test('a store suffix does not make another album', () {
+    for (final suffix in [' - Single', ' - EP', ' - single']) {
+      final release = SongRelease(album: 'Help!$suffix', trackNo: 1);
+      final f = fill(draft({album: 'Help!'}), releases: [release]);
+      expect(f.albumMode, SongAlbumMode.sameAlbum, reason: suffix);
+      final other = fill(draft({album: 'Help!$suffix'}), releases: [help]);
+      expect(other.albumMode, SongAlbumMode.sameAlbum, reason: suffix);
+    }
+  });
+
+  test('a store suffix does not lower a match', () {
+    final match = rankSongMatches(
+      query: const SongQuery(title: 'Yesterday', artist: 'The Beatles'),
+      durationMs: 200000,
+      albums: ['Help!'],
+      candidates: const [
+        SongCandidate(
+          id: 'a',
+          title: 'Yesterday',
+          artists: ['The Beatles'],
+          durationMs: 200000,
+          releases: [SongRelease(album: 'Help! - EP')],
+        ),
+      ],
+    ).single;
+    expect(match.level, SongMatchLevel.match);
+  });
 }

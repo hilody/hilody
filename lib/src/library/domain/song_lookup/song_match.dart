@@ -88,6 +88,15 @@ final _compareSeparators = RegExp(
   caseSensitive: false,
 );
 
+// Store suffixes of one release, not another album.
+final _releaseSuffix = RegExp(r' - (?:single|ep) ?$', caseSensitive: false);
+
+String _albumName(String album) =>
+    album.replaceAll(_spaces, ' ').replaceFirst(_releaseSuffix, '');
+
+/// [songExactKey] of an album name, without " - Single" or " - EP".
+String songAlbumKey(String album) => songExactKey(_albumName(album));
+
 /// The names in [value], split by the user's rules and further at `,` `&` `x`.
 List<String> splitForCompare(String value, ArtistSplitRules? rules) => [
   // Collapsed first: the separator patterns are quadratic on runs of spaces.
@@ -203,7 +212,7 @@ SongMatch _judge(
   final close = off != null && off <= _durationToleranceMs;
   final released = albumKeys.isEmpty
       ? const <String>{}
-      : {for (final r in c.releases) _looseKey(r.album)};
+      : {for (final r in c.releases) _looseKey(_albumName(r.album))};
   final otherAlbum = !released.containsAll(albumKeys);
   final reasons = [
     if (!titleFits) SongMatchReason.otherTitle,
@@ -251,7 +260,7 @@ List<SongMatch> rankSongMatches({
       : (durationMs - m.candidate.durationMs!).abs();
   final albumKeys = {
     for (final a in albums)
-      if (a.trim().isNotEmpty) _looseKey(a),
+      if (a.trim().isNotEmpty) _looseKey(_albumName(a)),
   };
   final matches = [
     for (final c in candidates)
