@@ -221,10 +221,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     );
     final bleed =
         ref.watch(nowPlayingCoverProvider) == NowPlayingCoverKind.bleed;
-    widget.flight.look = nowPlayingFlightLook(
-      Theme.of(context).textTheme,
-      bleed: bleed,
-    );
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
@@ -237,11 +233,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     final ink = picture == Brightness.light
         ? Brightness.dark
         : Brightness.light;
-    _report(
-      bleed && NowPlayingBleed.spansWindow(context) && !_topCovered.value
-          ? ink
-          : null,
-    );
+    final scrim = ink == Brightness.light ? Colors.black : Colors.white;
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final overPicture =
+        bleed && topInset > 0 && NowPlayingBleed.statusOverPicture(context);
     // The automatic search runs while the page is open, whether or not a
     // block of it shows the lyrics. Listened to, so a change rebuilds nothing
     // here.
@@ -253,6 +248,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       LyricsNowPlayingPlace.title => NowPlayingLyricsKind.title,
     };
     final translationSize = ref.watch(translationSizeProvider);
+    final lyricsSideUp =
+        place == NowPlayingLyricsKind.cover &&
+        ref.watch(lyricsCoverSideProvider);
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     void openMenu() => unawaited(
       openNowPlayingSongMenu(
@@ -285,12 +283,30 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 lineHidden: lineHidden,
                 lyrics: place,
                 bleed: bleed,
-                scrim: ink == Brightness.light ? Colors.black : Colors.white,
+                scrim: scrim,
+                lyricsSideUp: lyricsSideUp,
                 topCovered: _topCovered,
                 reservedBelow: _reservedBelow(context),
                 cover: (context, budget, drawn) {
                   _drawn = drawn;
                   final twoSided = drawn == NowPlayingLyricsKind.cover;
+                  // Its lyrics side is dark whatever the cover.
+                  final dark = twoSided && lyricsSideUp;
+                  widget.flight.look = nowPlayingFlightLook(
+                    Theme.of(context).textTheme,
+                    bleed: bleed,
+                    shade: !overPicture
+                        ? null
+                        : dark
+                        ? Colors.black
+                        : scrim,
+                    shadeHeight: topInset * 2,
+                  );
+                  _report(
+                    overPicture && !_topCovered.value
+                        ? (dark ? Brightness.light : ink)
+                        : null,
+                  );
                   return _CoverHandle(
                     onClose: widget.onClose,
                     twoSided: twoSided,

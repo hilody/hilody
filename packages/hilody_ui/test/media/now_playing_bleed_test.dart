@@ -145,6 +145,28 @@ NowPlayingLayout _layout(
   topInset: 24,
 );
 
+Widget _page() => MaterialApp(
+  theme: buildHilodyTheme(brightness: Brightness.light),
+  home: Scaffold(
+    body: NowPlayingScrollPage(
+      bleed: true,
+      scrim: const Color(0xFF000000),
+      reservedBelow: 288,
+      lyrics: NowPlayingLyricsKind.card,
+      cover: (context, budget, drawn) => NowPlayingCoverBox(
+        heightBudget: budget,
+        builder: (context, side) => const SizedBox.expand(key: ValueKey('art')),
+      ),
+      line: const SizedBox(),
+      lineHeight: 88,
+      title: const SizedBox(key: ValueKey('the title'), height: 48),
+      below: const SizedBox(height: 240),
+      deck: (context, drawn, row) => const SizedBox(height: 73),
+      deckHeight: 73,
+    ),
+  ),
+);
+
 void main() {
   for (final (chosen, size, cells) in _table) {
     test('${chosen.name} at ${size.width} x ${size.height}', () {
@@ -227,6 +249,10 @@ void main() {
       );
       expect(at(1).$1, greaterThan(240));
       expect(at(50).$1, inInclusiveRange(100, 155));
+      // The design's curve: 10 %, 50 % and 90 % covered at 0.81, 0.885 and
+      // 0.96 of a picture whose fade starts at 0.77.
+      expect(at(17).$2, inInclusiveRange(17, 36));
+      expect(at(82).$2, inInclusiveRange(219, 240));
       expect(at(98).$2, greaterThan(240));
       image.dispose();
     });
@@ -240,30 +266,7 @@ void main() {
     tester.view.viewPadding = const FakeViewPadding(top: 24);
     tester.view.padding = const FakeViewPadding(top: 24);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildHilodyTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: NowPlayingScrollPage(
-            bleed: true,
-            scrim: const Color(0xFF000000),
-            reservedBelow: 288,
-            lyrics: NowPlayingLyricsKind.card,
-            cover: (context, budget, drawn) => NowPlayingCoverBox(
-              heightBudget: budget,
-              builder: (context, side) =>
-                  const SizedBox.expand(key: ValueKey('art')),
-            ),
-            line: const SizedBox(),
-            lineHeight: 88,
-            title: const SizedBox(key: ValueKey('the title'), height: 48),
-            below: const SizedBox(height: 240),
-            deck: (context, drawn, row) => const SizedBox(height: 73),
-            deckHeight: 73,
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_page());
     final art = tester.getRect(find.byKey(const ValueKey('art')));
     final title = tester.getRect(find.byKey(const ValueKey('the title')));
     expect((art.left, art.top, art.width), (0, 0, 393));
@@ -274,4 +277,80 @@ void main() {
     expect(fade.height, closeTo(art.height * 0.23, 1));
     expect(tester.getRect(find.byType(KStatusScrim)).height, 48);
   });
+
+  testWidgets('the fade takes the colours of the ground under it', (
+    tester,
+  ) async {
+    const boundary = ValueKey('boundary');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        home: const Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: SizedBox(
+              width: 100,
+              height: 100,
+              child: CoverTintBackground(
+                palette: [Color(0xFFFF0000), Color(0xFF0000FF)],
+                base: Color(0xFF00FF00),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 50,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(color: Color(0xFFFFFFFF)),
+                          KGroundFade(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final render = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundary),
+      );
+      final image = await render.toImage();
+      final data = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!;
+      for (final x in [10, 50, 90]) {
+        for (var channel = 0; channel < 3; channel++) {
+          int at(int y) => data.getUint8((y * 100 + x) * 4 + channel);
+          expect(at(49), closeTo(at(50), 8), reason: 'x $x, $channel');
+        }
+      }
+      image.dispose();
+    });
+  });
+
+  for (final width in [393.0, 440.0, 600.0, 659.0, 660.0, 800.0]) {
+    testWidgets('the status bar shade at a window $width wide', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 873);
+      tester.view.viewPadding = const FakeViewPadding(top: 24);
+      tester.view.padding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_page());
+      final shade = find.byType(KStatusScrim);
+      // The sides hold the clock and the icons from 120 dp each.
+      if (width >= 660) {
+        expect(shade, findsNothing);
+        return;
+      }
+      final art = tester.getRect(find.byKey(const ValueKey('art')));
+      final rect = tester.getRect(shade);
+      expect((rect.left, rect.width, rect.height), (art.left, art.width, 48));
+    });
+  }
 }

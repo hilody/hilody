@@ -19,17 +19,22 @@ const _stripCoverRadius = BorderRadius.all(Radius.circular(8));
 const _nowPlayingCoverRadius = BorderRadius.all(Radius.circular(20));
 
 /// Default [FlightLook] of the Now Playing page.
-FlightLook nowPlayingFlightLook(TextTheme text, {bool bleed = false}) =>
-    FlightLook(
-      title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
-      artist: coverArtistStyle(text)
-          ?.copyWith(height: nowPlayingArtistLineHeight),
-      coverRadius: bleed ? BorderRadius.zero : _nowPlayingCoverRadius,
-      coverFade: bleed ? NowPlayingBleed.fade : 0,
-      prominentNext: true,
-      playIconSize: KIconSize.xl,
-      nextIconSize: KIconSize.lg,
-    );
+FlightLook nowPlayingFlightLook(
+  TextTheme text, {
+  bool bleed = false,
+  Color? shade,
+  double shadeHeight = 0,
+}) => FlightLook(
+  title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
+  artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
+  coverRadius: bleed ? BorderRadius.zero : _nowPlayingCoverRadius,
+  coverFade: bleed ? NowPlayingBleed.fade : 0,
+  coverShade: shade,
+  coverShadeHeight: shadeHeight,
+  prominentNext: true,
+  playIconSize: KIconSize.xl,
+  nextIconSize: KIconSize.lg,
+);
 
 const _stripMaxTextScale = 1.5;
 
@@ -108,20 +113,39 @@ class StripCover extends ConsumerWidget {
       ],
     );
     if (fade.depth == 0 || fade.strength == 0) return cover;
+    final stops = NowPlayingBleed.fadeStops(fade.depth);
     // Over what flies behind it: the ground is not at hand out here.
-    return ShaderMask(
+    final faded = ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (bounds) => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
           Colors.black,
-          Colors.black,
-          Colors.black.withValues(alpha: 1 - fade.strength),
+          for (final s in stops)
+            Colors.black.withValues(alpha: 1 - fade.strength * s.coverage),
         ],
-        stops: [0, 1 - fade.depth, 1],
+        stops: [0, for (final s in stops) s.stop],
       ).createShader(bounds),
       child: cover,
+    );
+    // The page draws its shade over its picture: the cover flying over the
+    // page draws the same one, coming and going with the fade.
+    final look = (to?.coverFade ?? 0) > 0 ? to : from;
+    final shade = look?.coverShade;
+    if (shade == null) return faded;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        faded,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: math.min(look!.coverShadeHeight, rect.height),
+          child: KStatusScrim(color: shade, strength: fade.strength),
+        ),
+      ],
     );
   }
 

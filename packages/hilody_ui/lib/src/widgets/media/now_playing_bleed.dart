@@ -26,10 +26,25 @@ class NowPlayingBleed extends InheritedWidget {
   /// Share of the picture's height that fades into the page ground.
   static const double fade = 0.23;
 
-  /// Whether the picture reaches both edges of the window of [context], so
-  /// the status bar's icons lie over it and not over the page ground.
-  static bool spansWindow(BuildContext context) =>
-      MediaQuery.sizeOf(context).width <= NowPlayingCoverBox.maxSide;
+  /// How much of the fade covers the picture at [t] (0 = where it starts,
+  /// 1 = the lower edge): slow to start and to end, so no line shows there.
+  static double coverage(double t) => t + 0.79 * (t * t * (3 - 2 * t) - t);
+
+  /// The stops of a gradient that draws the fade over the lower [depth] of a
+  /// picture, with the [coverage] at each.
+  static List<({double stop, double coverage})> fadeStops(double depth) => [
+    for (var i = 0; i <= 8; i++)
+      (stop: 1 - depth * (1 - i / 8), coverage: coverage(i / 8)),
+  ];
+
+  /// Room a side margin needs to hold the clock, or the status icons.
+  static const double _barSide = 120;
+
+  /// Whether the status bar's clock and icons in the window of [context] reach
+  /// over the picture: its side margins do not hold them.
+  static bool statusOverPicture(BuildContext context) =>
+      MediaQuery.sizeOf(context).width <
+      NowPlayingCoverBox.maxSide + 2 * _barSide;
 
   static NowPlayingBleed? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NowPlayingBleed>();
@@ -173,7 +188,7 @@ class _RenderFade extends RenderBox {
         positions[n * 2] = offset.dx + local.dx;
         positions[n * 2 + 1] = offset.dy + local.dy;
         colors[n] = at(local)
-            .withValues(alpha: _solid ? 1 : r / _rows)
+            .withValues(alpha: _solid ? 1 : NowPlayingBleed.coverage(r / _rows))
             .toARGB32();
         n++;
       }
@@ -203,9 +218,12 @@ class _RenderFade extends RenderBox {
 /// The soft shade behind the status bar, over the top of the picture: [color]
 /// at half strength, gone one bar height below it.
 class KStatusScrim extends StatelessWidget {
-  const KStatusScrim({super.key, required this.color});
+  const KStatusScrim({super.key, required this.color, this.strength = 1});
 
   final Color color;
+
+  /// How far the shade has come in (0 … 1).
+  final double strength;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -215,8 +233,8 @@ class KStatusScrim extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            color.withValues(alpha: 0.5),
-            color.withValues(alpha: 0.44),
+            color.withValues(alpha: 0.5 * strength),
+            color.withValues(alpha: 0.44 * strength),
             color.withValues(alpha: 0),
           ],
           stops: const [0, 0.375, 1],

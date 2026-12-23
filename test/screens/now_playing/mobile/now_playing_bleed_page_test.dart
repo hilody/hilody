@@ -1,30 +1,42 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/lyrics/state/lyrics_cover_side_provider.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/playback/domain/now_playing_cover.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/state/cover_top_color_provider.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover_sides.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/settings/state/display_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/support/ui_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/test_app_paths.dart';
 
 const _bar = 24.0;
 
@@ -45,6 +57,9 @@ Future<UiHost> _open(
   bool reduceMotion = false,
   NowPlayingCoverKind kind = NowPlayingCoverKind.bleed,
   LyricsNowPlayingPlace place = LyricsNowPlayingPlace.card,
+  ValueNotifier<Brightness>? brightness,
+  List<Override> overrides = const [],
+  bool readTop = true,
 }) async {
   tester.view.padding = const FakeViewPadding(top: _bar);
   tester.view.viewPadding = const FakeViewPadding(top: _bar);
@@ -55,12 +70,15 @@ Future<UiHost> _open(
     textScale: textScale,
     reduceMotion: reduceMotion,
     shellBody: const Center(child: Text('home page')),
+    brightness: brightness,
     overrides: [
-      coverTopColorProvider.overrideWith((ref, id) async => ref.watch(_top)),
+      if (readTop)
+        coverTopColorProvider.overrideWith((ref, id) async => ref.watch(_top)),
       playingLyricsLineProvider.overrideWithValue(3),
       playingLyricsProvider.overrideWithValue(
         PlayingLyrics(lyrics: LyricsShown(syncedLyrics(40))),
       ),
+      ...overrides,
     ],
   );
   await host.run(tester, () async {
@@ -100,6 +118,75 @@ Brightness? _icons(WidgetTester tester) {
       .widget<AnnotatedRegion<SystemUiOverlayStyle>>(region)
       .value
       .statusBarIconBrightness;
+}
+
+/// The pixels of the whole window at [points].
+Future<List<Color>> _pixels(WidgetTester tester, List<Offset> points) async {
+  final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final colors = await tester.runAsync(() async {
+    final image = await layer.toImage(Offset.zero & size);
+    final data = (await image.toByteData())!;
+    final out = [
+      for (final p in points)
+        () {
+          final i = (p.dy.floor() * image.width + p.dx.floor()) * 4;
+          return Color.fromARGB(
+            255,
+            data.getUint8(i),
+            data.getUint8(i + 1),
+            data.getUint8(i + 2),
+          );
+        }(),
+    ];
+    image.dispose();
+    return out;
+  });
+  return colors!;
+}
+
+int _channels(Color a, Color b) => [
+  (a.r - b.r).abs(),
+  (a.g - b.g).abs(),
+  (a.b - b.b).abs(),
+].map((d) => (d * 255).round()).reduce(math.max);
+
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
+/// Overrides under which every song has a plain white cover on disk.
+Future<List<Override>> _whiteCover(WidgetTester tester) async {
+  const key = 'ab/0123456789abcdef0123456789abcdef';
+  final cache = Directory.systemTemp.createTempSync('bleed_cover');
+  addTearDown(() => cache.deleteSync(recursive: true));
+  await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawColor(Colors.white, BlendMode.src);
+    final image = await recorder.endRecording().toImage(64, 64);
+    final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+    image.dispose();
+    for (final size in CoverSize.values) {
+      File(p.join(cache.path, coverRelativePath(key, size)))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(png.buffer.asUint8List());
+    }
+  });
+  return [
+    appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+    trackInfoProvider.overrideWith(
+      (ref, id) => Stream.value(
+        TrackInfo(
+          id: id,
+          title: 'Song',
+          status: TrackAvailability.present,
+          relPath: 'a.mp3',
+          coverKey: key,
+        ),
+      ),
+    ),
+  ];
 }
 
 void main() {
@@ -144,7 +231,7 @@ void main() {
     });
   }
 
-  for (final size in [const Size(800, 360), const Size(640, 360)]) {
+  for (final size in [const Size(800, 360), const Size(660, 360)]) {
     testWidgets('a low window $size scrolls the picture', (tester) async {
       await _open(tester, size: size);
       expect(tester.takeException(), isNull);
@@ -182,25 +269,54 @@ void main() {
     expect(_icons(tester), Brightness.dark);
   });
 
-  testWidgets('the bar is left alone under a dialog and under the queue', (
-    tester,
-  ) async {
-    final host = await _open(tester);
-    final context = tester.element(find.byType(NowPlayingCover));
-    unawaited(
-      showDialog<void>(context: context, builder: (_) => const Text('over')),
-    );
-    await tester.pumpAndSettle();
-    expect(_icons(tester), isNull);
-    Navigator.of(tester.element(find.text('over'))).pop();
-    await tester.pumpAndSettle();
-    expect(_icons(tester), Brightness.light);
-    host.container.read(nowPlayingPanelProvider.notifier).openQueue();
-    await tester.pump();
-    await settlePanel(tester, maxFrames: 120);
-    await settleIo(tester);
-    expect(_icons(tester), isNull);
-  });
+  testWidgets(
+    'the bar keeps the picture\'s icons under what leaves it in view, '
+    'not under a full height sheet or the queue',
+    (tester) async {
+      final host = await _open(tester);
+      Brightness? system() => SystemChrome.latestStyle?.statusBarIconBrightness;
+      Future<void> under(Future<void> Function() show, Brightness want) async {
+        unawaited(show());
+        await tester.pumpAndSettle();
+        expect(system(), want);
+        // Where the sheet or dialog leaves the picture in view, the page
+        // still asks for its own.
+        if (want == Brightness.light) expect(_icons(tester), want);
+        Navigator.of(tester.element(find.text('over'))).pop();
+        await tester.pumpAndSettle();
+        expect(system(), Brightness.light);
+      }
+
+      final context = tester.element(find.byType(NowPlayingCover));
+      expect(system(), Brightness.light);
+      await under(
+        () => showDialog<void>(
+          context: context,
+          builder: (_) => const Text('over'),
+        ),
+        Brightness.light,
+      );
+      await under(
+        () => showKSheet<void>(context, builder: (_) => const Text('over')),
+        Brightness.light,
+      );
+      await under(
+        () => showKSheet<void>(
+          context,
+          fixedHeight: true,
+          maxHeightFraction: 1,
+          builder: (_) => const Text('over'),
+        ),
+        // The light theme's own icons.
+        Brightness.dark,
+      );
+      host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+      await tester.pump();
+      await settlePanel(tester, maxFrames: 120);
+      await settleIo(tester);
+      expect(_icons(tester), isNull);
+    },
+  );
 
   testWidgets('the bar switches when the panel is half open', (tester) async {
     await _open(tester);
@@ -306,5 +422,228 @@ void main() {
     }
     expect(faded, findsNothing);
     await settlePanel(tester);
+  });
+
+  for (final width in [440.0, 600.0, 659.0]) {
+    testWidgets('the icons follow the picture in a window $width wide', (
+      tester,
+    ) async {
+      final host = await _open(tester, size: Size(width, 956));
+      expect(_icons(tester), Brightness.light);
+      expect(tester.getSize(find.byType(KStatusScrim)).width, 420);
+      expect(
+        tester.widget<KStatusScrim>(find.byType(KStatusScrim)).color,
+        Colors.black,
+      );
+      host.container.read(_top.notifier).set(Colors.white);
+      await tester.pumpAndSettle();
+      expect(_icons(tester), Brightness.dark);
+      expect(
+        tester.widget<KStatusScrim>(find.byType(KStatusScrim)).color,
+        Colors.white,
+      );
+    });
+  }
+
+  testWidgets('a window with room at the sides leaves the bar alone', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(660, 956));
+    expect(_icons(tester), isNull);
+    expect(find.byType(KStatusScrim), findsNothing);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('a song with no cover takes the placeholder\'s icons, '
+        '${brightness.name}', (tester) async {
+      await _open(
+        tester,
+        readTop: false,
+        brightness: ValueNotifier(brightness),
+        overrides: [coverTopColorProvider.overrideWith((ref, id) => null)],
+      );
+      final art = tester.widget<TrackCover>(
+        find
+            .descendant(
+              of: find.byType(CoverSwiper),
+              matching: find.byType(TrackCover),
+            )
+            .first,
+      );
+      final fill = KCoverPlaceholderColors.of(art.art.seed, brightness).fill;
+      expect(
+        _icons(tester),
+        ThemeData.estimateBrightnessForColor(fill) == Brightness.light
+            ? Brightness.dark
+            : Brightness.light,
+      );
+    });
+  }
+
+  testWidgets('the lyrics side of a white cover counts as dark at the top', (
+    tester,
+  ) async {
+    final host = await _open(
+      tester,
+      place: LyricsNowPlayingPlace.cover,
+      overrides: await _whiteCover(tester),
+    );
+    host.container.read(_top.notifier).set(Colors.white);
+    await tester.pumpAndSettle();
+    expect(_icons(tester), Brightness.dark);
+    host.container.read(lyricsCoverSideProvider.notifier).turn();
+    await tester.pump(const Duration(seconds: 1));
+    await settleIo(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_icons(tester), Brightness.light);
+    expect(
+      tester.widget<KStatusScrim>(find.byType(KStatusScrim)).color,
+      Colors.black,
+    );
+
+    final lyrics = find.descendant(
+      of: find.byType(NowPlayingCoverSides),
+      matching: find.byType(Scrollable),
+    );
+    final scheme = Theme.of(tester.element(lyrics)).colorScheme;
+    // Beside the text of the highest line.
+    final top = tester.getRect(lyrics).top;
+    final [ground] = await _pixels(tester, [Offset(6, top + 2)]);
+    Color over(double alpha) =>
+        Color.alphaBlend(scheme.onSurface.withValues(alpha: alpha), ground);
+    expect(_contrast(over(1), ground), greaterThanOrEqualTo(4.5));
+    expect(_contrast(over(0.55), ground), greaterThanOrEqualTo(3));
+
+    final g = await tester.startGesture(const Offset(200, 120));
+    await g.moveBy(const Offset(-150, 0));
+    await tester.pump();
+    await tester.pump();
+    expect(_icons(tester), Brightness.light);
+    await g.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the shade of the last frame of the flight is the page\'s', (
+    tester,
+  ) async {
+    await _open(tester);
+    const points = [Offset(4, 4), Offset(196, 4), Offset(300, 30)];
+    final rest = await _pixels(tester, points);
+    final g = await tester.startGesture(const Offset(200, 120));
+    await g.moveBy(const Offset(0, 40));
+    await g.moveBy(const Offset(0, -2));
+    await tester.pump();
+    await settleIo(tester);
+    expect(find.byType(StripCover), findsOneWidget);
+    expect(panelState(tester).value, greaterThan(0.99));
+    final flying = await _pixels(tester, points);
+    for (var i = 0; i < points.length; i++) {
+      expect(_channels(flying[i], rest[i]), lessThan(6), reason: '$points $i');
+    }
+    await g.up();
+    await settlePanel(tester);
+  });
+
+  testWidgets('the shade goes early on the way to the queue and the mini '
+      'player', (tester) async {
+    final host = await _open(tester);
+    final shade = find.descendant(
+      of: find.byType(StripCover),
+      matching: find.byType(KStatusScrim),
+    );
+    host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(shade, findsOneWidget);
+    var steps = 0;
+    while (panelState(tester).value < 1.5 && steps++ < 60) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(shade, findsNothing);
+    await settlePanel(tester, maxFrames: 120);
+    await settleIo(tester);
+  });
+
+  testWidgets('the flying cover starts with the picture\'s square corners', (
+    tester,
+  ) async {
+    await _open(tester);
+    collapsePlayer(tester);
+    await tester.pump();
+    final radius = tester
+        .widgetList<TrackCover>(
+          find.descendant(
+            of: find.byType(StripCover),
+            matching: find.byType(TrackCover),
+          ),
+        )
+        .first
+        .radius!;
+    // Still the page's corners in the first frame.
+    expect(radius.topLeft.x, lessThan(0.5));
+    await settlePanel(tester);
+  });
+
+  testWidgets('the cover sliding in has square corners too', (tester) async {
+    await _open(tester);
+    final g = await tester.startGesture(const Offset(200, 120));
+    await g.moveBy(const Offset(-150, 0));
+    await tester.pump();
+    final covers = tester.widgetList<TrackCover>(
+      find.descendant(
+        of: find.byType(CoverSwiper),
+        matching: find.byType(TrackCover),
+      ),
+    );
+    expect(covers.length, greaterThan(1));
+    for (final cover in covers) {
+      expect(cover.radius, BorderRadius.zero);
+    }
+    await g.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a slow drag is measured against the picture\'s width', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    Future<int?> drag(double dx) async {
+      await tester.runAsync(() async {
+        final g = await tester.startGesture(const Offset(300, 120));
+        await g.moveBy(Offset(dx, 0), timeStamp: const Duration(seconds: 1));
+        await g.up(timeStamp: const Duration(seconds: 2));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await host.h.settle();
+      });
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      return host.h.c.queueState.current;
+    }
+
+    // 23 % of the 393 dp picture, more than 25 % of the square cover.
+    expect(await drag(-90), 0);
+    expect(await drag(-118), 1);
+  });
+
+  testWidgets('a scrolled page brings its ground behind the bar and gives the '
+      'icons back', (tester) async {
+    await _open(tester, size: const Size(360, 420), textScale: 2);
+    expect(_icons(tester), Brightness.light);
+    final ground = find.byWidgetPredicate((w) => w is KGroundFade && w.solid);
+    expect(ground, findsNothing);
+    final scrollable = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(MobileNowPlaying),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(ground), const Rect.fromLTWH(0, 0, 360, _bar));
+    expect(_icons(tester), isNull);
   });
 }

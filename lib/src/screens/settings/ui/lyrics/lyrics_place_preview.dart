@@ -24,6 +24,7 @@ class LyricsPlacePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final fade = NowPlayingBleed.fadeStops(NowPlayingBleed.fade);
     final ink = scheme.onSurface.withValues(alpha: 0.22);
     Widget bar(double height, [Color? color]) => Container(
       height: height,
@@ -54,7 +55,7 @@ class LyricsPlacePreview extends StatelessWidget {
               decoration: BoxDecoration(
                 color: bleed ? null : scheme.primary.withValues(alpha: 0.55),
                 borderRadius: bleed ? null : KRadius.sm,
-                // Its lower part fades into the page.
+                // Its lower part fades into the page, as the picture does.
                 gradient: !bleed
                     ? null
                     : LinearGradient(
@@ -62,10 +63,12 @@ class LyricsPlacePreview extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [
                           scheme.primary.withValues(alpha: 0.55),
-                          scheme.primary.withValues(alpha: 0.55),
-                          scheme.primary.withValues(alpha: 0),
+                          for (final s in fade)
+                            scheme.primary.withValues(
+                              alpha: 0.55 * (1 - s.coverage),
+                            ),
                         ],
-                        stops: const [0, 0.7, 1],
+                        stops: [0, for (final s in fade) s.stop],
                       ),
               ),
               // The lyrics side of the cover: the sung line among its lines.

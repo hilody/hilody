@@ -222,6 +222,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     this.blockRow,
     this.bleed = false,
     this.scrim,
+    this.lyricsSideUp = false,
     this.topCovered,
   });
 
@@ -232,6 +233,10 @@ class NowPlayingScrollPage extends StatelessWidget {
 
   /// The colour shading the status bar over the picture; null draws none.
   final Color? scrim;
+
+  /// The cover shows its lyrics side, which is dark whatever the cover: where
+  /// that side is drawn the shade is black.
+  final bool lyricsSideUp;
 
   /// Set while the page is scrolled so far that its ground, not the picture,
   /// is behind the status bar.
@@ -377,13 +382,20 @@ class NowPlayingScrollPage extends StatelessWidget {
             child: const KGroundFade(),
           ),
           if (scrim case final color?
-              when topInset > 0 && NowPlayingBleed.spansWindow(context))
+              when topInset > 0 && NowPlayingBleed.statusOverPicture(context))
             Positioned(
               top: 0,
-              left: 0,
-              right: 0,
+              width: math.min(
+                NowPlayingCoverBox.maxSide,
+                MediaQuery.sizeOf(context).width,
+              ),
               height: topInset * 2,
-              child: KStatusScrim(color: color),
+              child: KStatusScrim(
+                color:
+                    lyricsSideUp && layout.lyrics == NowPlayingLyricsKind.cover
+                    ? Colors.black
+                    : color,
+              ),
             ),
         ],
       ),

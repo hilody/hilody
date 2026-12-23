@@ -700,9 +700,10 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                       child: IgnorePointer(child: _movingFlight()),
                     ),
                   ),
-                // From half open on, and not under the queue, a sheet or a
-                // page pushed over this one.
-                if (isUp && isCurrentRoute)
+                // From half open on, and not under the queue. A route over
+                // this one that covers the screen hides it or, as a full
+                // height sheet does, names the icons itself.
+                if (isUp)
                   _StatusInk(
                     ink: _statusInk,
                     animation: _animation,

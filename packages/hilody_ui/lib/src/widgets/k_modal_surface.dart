@@ -307,6 +307,7 @@ Future<T?> kShowBottomSheet<T>(
   final route = KStackedSheetRoute<T>(
     scheme: scheme,
     stacked: stacked,
+    coversScreen: fixedHeight && maxHeightFraction >= 1,
     capturedThemes: InheritedTheme.capture(
       from: context,
       to: navigator.context,
