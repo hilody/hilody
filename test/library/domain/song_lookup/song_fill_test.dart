@@ -468,4 +468,131 @@ void main() {
     ).single;
     expect(match.level, SongMatchLevel.match);
   });
+
+  group('one tap', () {
+    List<SongFillRow> rows(
+      TagDraft d, {
+      String name = 'Yesterday',
+      SongRelease? release = help,
+    }) {
+      final query = SongQuery(title: name, artist: 'The Beatles');
+      final match = rankSongMatches(
+        query: query,
+        candidates: [
+          SongCandidate(
+            id: 'a',
+            title: name,
+            artists: const ['The Beatles'],
+            releases: [?release],
+          ),
+        ],
+      ).single;
+      return songFillRows(d, match: match, query: query, release: release);
+    }
+
+    Map<TrackEditField, String?> filled(TagDraft d) => {
+      for (final f in TrackEditField.values)
+        if (d.changed(f)) f: d.shown(f),
+    };
+
+    const whole = {
+      album: 'Help!',
+      albumArtist: 'The Beatles',
+      date: '1965',
+      trackNo: '13',
+      trackTotal: '14',
+      discNo: '1',
+      discTotal: '1',
+    };
+
+    test('an empty song gets everything, match or not', () {
+      final d = draft({});
+      fillSong(d, rows(d));
+      expect(filled(d), {title: 'Yesterday', artist: 'The Beatles', ...whole});
+    });
+
+    test('text stays; a file name goes, unless in another script', () {
+      final d = draft({title: 'Mine', artist: 'Me'});
+      fillSong(d, rows(d));
+      expect(filled(d), whole);
+
+      final file = draft({title: 'y_01'}, locator: '/m/y_01.mp3');
+      fillSong(file, rows(file));
+      expect(file.shown(title), 'Yesterday');
+
+      final kana = draft({title: '花束を君に'}, locator: '/m/花束を君に.mp3');
+      fillSong(kana, rows(kana, name: 'Hanataba wo Kimi ni'));
+      expect(kana.shown(title), '花束を君に');
+    });
+
+    test('a missing artist is filled although it may move the album', () {
+      final d = draft({album: 'Help!'});
+      fillSong(d, rows(d));
+      expect(d.shown(artist), 'The Beatles');
+    });
+
+    test('the same album takes the whole set of one source', () {
+      final d = draft({album: 'Help!', trackNo: '2', date: '1990'});
+      fillSong(d, rows(d));
+      expect([d.shown(trackNo), d.shown(date)], ['13', '1965']);
+      // A second release of that album knows no date and no numbers.
+      fillSong(d, rows(d, release: const SongRelease(album: 'Help!')));
+      expect([d.shown(trackNo), d.shown(date)], ['2', '1990']);
+    });
+
+    test('another album clears what the source does not know', () {
+      final d = draft({album: 'Old', trackNo: '2', date: '1990'});
+      fillSong(d, rows(d, release: const SongRelease(album: 'Help!')));
+      expect(filled(d), {
+        title: 'Yesterday',
+        artist: 'The Beatles',
+        album: 'Help!',
+        trackNo: '',
+        date: '',
+      });
+    });
+
+    test('no release, no album field', () {
+      final d = draft({album: 'Old', date: '1990'});
+      fillSong(d, rows(d, release: null));
+      expect(d.changed(album) || d.changed(date), isFalse);
+    });
+
+    test('undo gives back what was typed or taken back before', () {
+      final d =
+          draft({album: 'Old', date: '1990', discNo: '3'}, saved: {discNo: '4'})
+            ..type(album, 'Typed')
+            ..undo(discNo);
+      final undo = fillSong(d, rows(d));
+      expect([d.shown(album), d.shown(discNo)], ['Help!', '1']);
+      undo();
+      expect(filled(d), {album: 'Typed', discNo: '4'});
+      expect(d.isReverted(discNo), isTrue);
+    });
+
+    test('undo keeps a field edited after the fill', () {
+      final d = draft({});
+      final undo = fillSong(d, rows(d));
+      d.type(album, 'Later');
+      undo();
+      expect(filled(d), {album: 'Later'});
+    });
+
+    test('two fills in a row, each undone in turn', () {
+      final d = draft({});
+      final first = fillSong(d, rows(d));
+      final second = fillSong(
+        d,
+        rows(
+          d,
+          release: const SongRelease(album: 'Other', date: '2000'),
+        ),
+      );
+      expect([d.shown(album), d.shown(trackNo)], ['Other', '']);
+      second();
+      expect([d.shown(album), d.shown(trackNo)], ['Help!', '13']);
+      first();
+      expect(d.changedCount, 0);
+    });
+  });
 }

@@ -181,6 +181,7 @@ SongFill buildSongFill(
   required SongQuery query,
   SongRelease? release,
   ArtistSplitRules? rules,
+  bool oneTap = false,
 }) {
   assert(!draft.multi, 'one song at a time');
   final candidate = match.candidate;
@@ -210,13 +211,16 @@ SongFill buildSongFill(
     );
   }
 
-  final preTick = mayPreTick(
-    match,
-    query: query,
-    songTitles: _held(draft, TrackEditField.title),
-    songArtists: _held(draft, TrackEditField.artist),
-    rules: rules,
-  );
+  // With one tap the user judged the result; only the field's rule is left.
+  final preTick =
+      oneTap ||
+      mayPreTick(
+        match,
+        query: query,
+        songTitles: _held(draft, TrackEditField.title),
+        songArtists: _held(draft, TrackEditField.artist),
+        rules: rules,
+      );
   bool empty(TrackEditField f) =>
       _shown(draft, f).trim().isEmpty &&
       draft.songs.single.value(f).trim().isEmpty &&
@@ -245,9 +249,13 @@ SongFill buildSongFill(
                     _sameScripts(title.from, candidate.title))),
       ),
     if (artist != null)
-      SongFillRow([
-        artist,
-      ], ticked: preTick && empty(TrackEditField.artist) && !artistMovesAlbum),
+      SongFillRow(
+        [artist],
+        ticked:
+            preTick &&
+            empty(TrackEditField.artist) &&
+            (oneTap || !artistMovesAlbum),
+      ),
   ];
 
   final releases = _ordered(draft, candidate.releases);
@@ -296,12 +304,14 @@ SongFill buildSongFill(
   void add(List<SongFillCell?> cells) {
     final changed = cells.nonNulls.toList();
     if (changed.isNotEmpty) {
-      albumRows.add(SongFillRow(changed, ticked: group));
+      albumRows.add(SongFillRow(changed, ticked: group || oneTap));
     }
   }
 
   void absent(List<TrackEditField> fields) {
-    if (!group) return;
+    // With one tap the whole album set comes from one source, so what an
+    // earlier fill left on the same album goes back too.
+    if (!group && !oneTap) return;
     // An unusable value never clears, not even another album's.
     final back = chosen!.wrong.contains(fields.first) ? restored : fallback;
     add([for (final f in fields) cell(f, back(f), counted: false)]);
@@ -364,6 +374,40 @@ SongFill buildSongFill(
     release: chosen,
     unchanged: unchanged,
   );
+}
+
+/// What one tap on a result fills: the whole album set of [release], and the
+/// title and artist only where the song has none (or the title is the file
+/// name, in the same script).
+List<SongFillRow> songFillRows(
+  TagDraft draft, {
+  required SongMatch match,
+  required SongQuery query,
+  SongRelease? release,
+  ArtistSplitRules? rules,
+}) {
+  final fill = buildSongFill(
+    draft,
+    match: match,
+    query: query,
+    release: release,
+    rules: rules,
+    oneTap: true,
+  );
+  return [...fill.rows.where((r) => r.ticked), ...fill.albumRows];
+}
+
+/// [applySongFill] that returns how to take it back: each filled field goes to
+/// what the draft held before, unless it was changed again since.
+void Function() fillSong(TagDraft draft, Iterable<SongFillRow> rows) {
+  final fields = {
+    for (final row in rows)
+      for (final cell in row.cells) cell.field,
+  };
+  final before = draft.snapshot(fields);
+  applySongFill(draft, rows);
+  final after = draft.snapshot(fields);
+  return () => draft.restore(before, unlessChangedSince: after);
 }
 
 /// Puts the chosen [rows] into [draft], as if typed by hand.

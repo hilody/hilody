@@ -162,6 +162,9 @@ class FieldOrigin {
   final String? value;
 }
 
+/// Per field, the text typed in a draft and whether a ↶ is on it.
+typedef TagDraftSnapshot = Map<TrackEditField, (String?, bool)>;
+
 /// The draft of the edit screen: nothing is written until [ops] is saved.
 class TagDraft {
   TagDraft(this.songs);
@@ -241,6 +244,26 @@ class TagDraft {
     } else {
       _reverted.remove(f);
       _typed.remove(f);
+    }
+  }
+
+  /// What this draft did to each of [fields], for [restore].
+  TagDraftSnapshot snapshot(Iterable<TrackEditField> fields) => {
+    for (final f in fields) f: (_typed[f], _reverted.contains(f)),
+  };
+
+  /// Puts the fields of [before] back, leaving those that no longer are as in
+  /// [unlessChangedSince].
+  void restore(
+    TagDraftSnapshot before, {
+    required TagDraftSnapshot unlessChangedSince,
+  }) {
+    final now = snapshot(before.keys);
+    for (final MapEntry(key: f, value: (typed, reverted)) in before.entries) {
+      if (now[f] != unlessChangedSince[f]) continue;
+      refused.remove(f);
+      typed == null ? _typed.remove(f) : _typed[f] = typed;
+      reverted ? _reverted.add(f) : _reverted.remove(f);
     }
   }
 
