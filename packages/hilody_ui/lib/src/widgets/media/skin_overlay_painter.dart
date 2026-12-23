@@ -95,12 +95,15 @@ class SkinOverlayPainter extends CustomPainter {
     final thumb = skin.thumb;
     final rect = thumbRect(size);
     if (thumb != null && rect != null && showThumb) {
-      final at = _head(size);
-      canvas
-        ..save()
-        ..translate(at.dx, at.dy)
-        ..rotate(turn)
-        ..translate(-at.dx, -at.dy);
+      canvas.save();
+      // Skipped when straight, so those bars paint exactly as without a turn.
+      if (turn != 0) {
+        final at = _head(size);
+        canvas
+          ..translate(at.dx, at.dy)
+          ..rotate(turn)
+          ..translate(-at.dx, -at.dy);
+      }
       thumb.paint(
         canvas,
         rect,
