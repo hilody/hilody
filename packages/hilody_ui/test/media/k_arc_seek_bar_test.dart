@@ -278,6 +278,74 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  for (final width in [360.0, 393.0, 412.0]) {
+    for (final pressedOut in [false, true]) {
+      testWidgets('a level drag from the right end to the left seeks, $width '
+          'wide, pressed ${pressedOut ? 'out' : 'at rest'}', (tester) async {
+        final log = _Log();
+        final g = ArcGeometry(width: width);
+        final track = g.track(pressedOut ? 1 : 0);
+        await tester.pumpWidget(_page(log, geometry: g));
+        if (pressedOut) {
+          await tester.tapAt(g.track(0).point(0.5));
+          await _travel(tester);
+        }
+        final from = track.point(0.97);
+        final finger = await tester.startGesture(from);
+        final to = track.point(0).dx;
+        for (var x = from.dx - 20; x > to; x -= 20) {
+          await finger.moveTo(Offset(x, from.dy));
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(find.text('Release to cancel'), findsNothing, reason: '$x');
+        }
+        await finger.moveTo(Offset(to, from.dy));
+        await finger.up();
+        await tester.pump();
+        expect(log.seeks.single, lessThan(const Duration(seconds: 15)));
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
+
+    testWidgets('following the track back to 0 seeks there, $width wide', (
+      tester,
+    ) async {
+      final log = _Log();
+      final g = ArcGeometry(width: width);
+      await tester.pumpWidget(_page(log, geometry: g));
+      final finger = await tester.startGesture(g.track(0).point(0.97));
+      for (var i = 9; i >= 0; i--) {
+        await finger.moveTo(g.track(1).point(i / 10));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await finger.up();
+      await tester.pump();
+      expect(log.seeks, [Duration.zero]);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets(
+      'a drag up cancels from the middle and both ends, $width wide',
+      (tester) async {
+        final log = _Log();
+        final g = ArcGeometry(width: width);
+        await tester.pumpWidget(_page(log, geometry: g));
+        for (final fraction in [0.03, 0.5, 0.97]) {
+          final track = g.track(0);
+          final finger = await tester.startGesture(track.point(fraction));
+          await finger.moveBy(_tangent(track, fraction) * 20);
+          await finger.moveBy(const Offset(0, -120));
+          await tester.pump();
+          expect(find.text('Release to cancel'), findsOneWidget);
+          await finger.up();
+          await tester.pump();
+          expect(log.seeks, isEmpty, reason: '$fraction');
+          await tester.pump(const Duration(seconds: 5));
+          await _travel(tester);
+        }
+      },
+    );
+  }
+
   testWidgets('a drag across the track is left to the page', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));

@@ -280,8 +280,15 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     }
   }
 
-  /// How far [p] is from the circle's centre: less is up, into the cover.
-  double _depth(Offset p) => (p - widget.geometry.centre).distance;
+  /// How far [p] went up from the press: into the circle and up the screen,
+  /// the smaller of the two. Either alone also grows on a way along the bar
+  /// (nearer the centre on a level line from the high end, higher on the
+  /// screen along the track), and that must not cancel.
+  double _lift(Offset p) {
+    final centre = widget.geometry.centre;
+    final inward = (_down - centre).distance - (p - centre).distance;
+    return math.min(inward, _down.dy - p.dy);
+  }
 
   void _dragStart(DragStartDetails d) {
     // The track changed between the press and the drag: not this one's time.
@@ -289,8 +296,9 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     _drag.start(
       fraction: _track.fractionAt(d.localPosition),
       track: widget.track,
-      originY: _depth(_down),
-      globalY: _depth(d.localPosition),
+      // The tracker measures a way up as origin minus y.
+      originY: 0,
+      globalY: -_lift(d.localPosition),
       cancelUp: widget.cancelLabel == null ? null : seekCancelUpDistance,
     );
     widget.onSeekStart?.call();
@@ -302,7 +310,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     if (!_drag.dragging) return;
     _drag.update(
       fraction: _track.fractionAt(d.localPosition),
-      globalY: _depth(d.localPosition),
+      globalY: -_lift(d.localPosition),
     );
     setState(() {});
     _reportScrub();
