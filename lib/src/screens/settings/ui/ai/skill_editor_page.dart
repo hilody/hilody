@@ -47,7 +47,8 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
   SkillEditorTarget? _target;
   ProviderSubscription<AsyncValue<SkillEditorState?>>? _loading;
 
-  /// The fields hold the loaded skill; false again to take the next load.
+  /// The fields hold the loaded skill; false again, and the form read-only,
+  /// until a reload has filled them.
   bool _filled = false;
   bool _everFilled = false;
   bool _asking = false;
@@ -113,16 +114,21 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
     final state = next.value;
     if (state == null) {
       // A stale link: the skill is not there any more.
+      if (_everFilled) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.go(SettingsPaths.aiSkills);
       });
       return;
     }
+    _setFields(state);
+    _filled = _everFilled = true;
+  }
+
+  void _setFields(SkillEditorState state) {
     // Not from a listener of a field: they write to the editor.
     _name.text = state.name;
     _description.text = state.description;
     _instructions.text = state.instructions;
-    _filled = _everFilled = true;
   }
 
   void _retry() {
@@ -131,10 +137,26 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
       ..invalidate(skillEditorProvider(_target!));
   }
 
-  /// Fills the form again from the stored skill.
-  void _reload() {
-    _filled = false;
-    _retry();
+  /// Fills the form again from the stored skill. The typed text stays when
+  /// that cannot be read.
+  Future<void> _reload(void Function(String) say) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _filled = false);
+    final List<AiSkill> skills;
+    try {
+      skills = await ref.refresh(aiSkillsProvider.future);
+    } on Object {
+      if (mounted) setState(() => _filled = true);
+      say(l10n.aiSetSkillSaveFailed);
+      return;
+    }
+    if (!mounted) return;
+    if (!skills.any((s) => s.id == widget.id)) {
+      setState(() => _filled = true);
+      say(l10n.aiSetSkillGone);
+      return;
+    }
+    ref.invalidate(skillEditorProvider(_target!));
   }
 
   Future<bool> _askDiscard() async {
@@ -156,12 +178,19 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
   bool get _dirty =>
       ref.read(skillEditorProvider(_target!)).value?.dirty ?? false;
 
-  /// The router asks before it leaves. On "Bỏ" the form goes back to what it
-  /// opened with: a page kept alive behind another branch comes back clean.
+  /// The router asks before it leaves; never while a write runs, which ends by
+  /// leaving on its own. On "Bỏ" the form goes back to what it opened with: a
+  /// page kept alive behind another branch comes back clean.
   Future<bool> _confirmLeave() async {
-    if (_leaving || !_dirty) return true;
+    if (_leaving) return true;
+    if (_writing) return false;
+    if (!_dirty) return true;
     final discard = await _askDiscard();
-    if (discard && mounted) _reload();
+    if (discard && mounted) {
+      _editor.reset();
+      final state = ref.read(skillEditorProvider(_target!)).value;
+      if (state != null) _setFields(state);
+    }
     return discard;
   }
 
@@ -291,7 +320,7 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
       confirmLabel: l10n.aiSetSkillReload,
       cancelLabel: l10n.aiSetSkillReloadKeep,
     );
-    if (reload && mounted) _reload();
+    if (reload && mounted) await _reload(say);
   }
 
   /// "Nhân bản": a new skill from what is on screen, which takes the unsaved
@@ -303,7 +332,7 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
   }
 
   void _insert(AiVariable variable) {
-    if (_writing) return;
+    if (_writing || !_filled) return;
     _instructions.insertAtCaret(variableToken(variable));
     _instructionsFocus.requestFocus();
   }
@@ -319,7 +348,7 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
         ? l10n.aiSetSkillEdTitleEdit
         : l10n.aiSetSkillEdTitleNew;
     return PopScope(
-      canPop: !(state?.dirty ?? false) || _leaving,
+      canPop: _leaving || !_writing && !(state?.dirty ?? false),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
@@ -349,7 +378,7 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
                           description: _description,
                           instructions: _instructions,
                           instructionsFocus: _instructionsFocus,
-                          readOnly: _writing,
+                          readOnly: _writing || !_filled,
                           onInsert: _insert,
                           onDuplicate: () => _duplicate(state),
                           onDelete: _delete,
@@ -358,7 +387,8 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
               ),
               PromptEditorFooter(
                 onCancel: _close,
-                onSave: state != null && state.canSave(issues) && !_busy
+                onSave:
+                    state != null && _filled && state.canSave(issues) && !_busy
                     ? _save
                     : null,
               ),

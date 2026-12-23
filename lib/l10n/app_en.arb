@@ -11729,6 +11729,14 @@
     }
   },
   "aiSetSkillToolsDamaged": "The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.",
+  "aiSetSkillToolsTooMany": "At most {max} tool names. Remove some to save.",
+  "@aiSetSkillToolsTooMany": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "aiSetSkillDeleteRow": "Delete skill",
   "aiSetSkillCopySuffix": "(copy)",
   "aiSetSkillSaved": "Saved “{name}” · type “/” in the chat to use it",

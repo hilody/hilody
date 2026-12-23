@@ -14893,6 +14893,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.';
 
   @override
+  String aiSetSkillToolsTooMany(int max) {
+    return 'At most $max tool names. Remove some to save.';
+  }
+
+  @override
   String get aiSetSkillDeleteRow => 'Delete skill';
 
   @override

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/skills/skill_validation.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
@@ -64,22 +65,6 @@ Future<SettingsHarness> _open(
   return h;
 }
 
-/// A save that waits for [gate], then fails as a broken database does.
-class _BrokenOps implements SkillOps {
-  _BrokenOps(this.gate);
-
-  final Completer<void> gate;
-
-  @override
-  Future<SkillWrite> create(SkillDraft draft) async {
-    await gate.future;
-    throw StateError('disk');
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 /// Another screen's edit, behind the open editor.
 Future<void> _change(SettingsHarness h, String id, String name) async {
   final skill = (await h.container.read(aiSkillStoreProvider).byId(id))!;
@@ -89,6 +74,15 @@ Future<void> _change(SettingsHarness h, String id, String name) async {
     instructions: skill.instructions,
     tools: skill.tools,
   ), expectedUpdatedAt: skill.updatedAt);
+}
+
+/// The store finding the name taken at the write.
+class _TakenOps implements SkillOps {
+  @override
+  Future<SkillWrite> create(SkillDraft draft) async => const SkillNameTaken();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -353,7 +347,7 @@ void main() {
       tester,
       SkillDb(),
       SettingsPaths.aiSkillNew,
-      ops: (_) => _BrokenOps(gate),
+      ops: (real) => GatedOps(real, gate, fail: true),
     );
     await tester.enterText(_name, 'Alpha');
     await tester.enterText(_instructions, 'x');
@@ -469,33 +463,407 @@ void main() {
           ('Esc', (t, _) => t.sendKeyEvent(LogicalKeyboardKey.escape)),
           ('a side jump', (_, h) async => h.router.go(SettingsPaths.root)),
         ]) {
-      testWidgets('$shell, $exit: asks only when edited', (tester) async {
+      for (final saved in [true, false]) {
+        final what = saved ? 'a saved skill' : 'a new skill';
+        testWidgets('$shell, $exit on $what: asks only when edited', (
+          tester,
+        ) async {
+          final db = SkillDb();
+          final id = await db.add('Alpha');
+          final h = await _open(
+            tester,
+            db,
+            saved ? SettingsPaths.aiSkill(id) : SettingsPaths.aiSkillNew,
+            size: size,
+          );
+          await tester.enterText(_name, 'Changed');
+          await tester.pump();
+          await leave(tester, h);
+          await tester.pumpAndSettle();
+          expect(find.text('Discard changes?'), findsOneWidget);
+          await tester.tap(find.text('Keep editing'));
+          await tester.pumpAndSettle();
+          expect(find.byType(AiSkillEditorPage), findsOneWidget);
+          expect(_text(tester, _name), 'Changed');
+          await tester.enterText(_name, saved ? 'Alpha' : '');
+          await tester.pump();
+          await leave(tester, h);
+          await tester.pumpAndSettle();
+          expect(find.text('Discard changes?'), findsNothing);
+          expect(find.byType(AiSkillEditorPage), findsNothing);
+        });
+      }
+    }
+  }
+
+  for (final (exit, leave)
+      in <(String, Future<void> Function(WidgetTester, SettingsHarness))>[
+        ('a side jump', (_, h) async => h.router.go(SettingsPaths.root)),
+        ('system Back', (t, _) => t.binding.handlePopRoute()),
+      ]) {
+    for (final write in ['Save', 'Delete']) {
+      testWidgets('$exit while $write runs: the write ends on the list', (
+        tester,
+      ) async {
         final db = SkillDb();
         final id = await db.add('Alpha');
+        final gate = Completer<void>();
         final h = await _open(
           tester,
           db,
           SettingsPaths.aiSkill(id),
-          size: size,
+          ops: (real) => GatedOps(real, gate),
         );
-        await tester.enterText(_name, 'Changed');
-        await tester.pump();
-        await leave(tester, h);
+        if (write == 'Save') {
+          await tester.enterText(_name, 'Changed');
+          await tester.pump();
+          await tester.tap(find.text('Save'));
+        } else {
+          await tester.tap(find.text('Delete skill'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(KDestructiveButton, 'Delete'));
+        }
         await tester.pumpAndSettle();
-        expect(find.text('Discard changes?'), findsOneWidget);
-        await tester.tap(find.text('Keep editing'));
-        await tester.pumpAndSettle();
-        expect(find.byType(AiSkillEditorPage), findsOneWidget);
-        expect(_text(tester, _name), 'Changed');
-        await tester.enterText(_name, 'Alpha');
-        await tester.pump();
         await leave(tester, h);
         await tester.pumpAndSettle();
         expect(find.text('Discard changes?'), findsNothing);
+        expect(_top(h), SettingsPaths.aiSkill(id));
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(_top(h), SettingsPaths.aiSkills);
         expect(find.byType(AiSkillEditorPage), findsNothing);
       });
     }
   }
+
+  testWidgets('"Discard" keeps the destination when the skill is gone', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    final id = await db.add('Alpha');
+    final h = await _open(tester, db, SettingsPaths.aiSkill(id));
+    await tester.enterText(_name, 'Changed');
+    final skill = (await db.stored(h)).single;
+    await h.container
+        .read(skillOpsProvider)
+        .delete(id, expectedUpdatedAt: skill.updatedAt);
+    await tester.pumpAndSettle();
+    h.router.go(SettingsPaths.root);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(_top(h), SettingsPaths.root);
+  });
+
+  testWidgets('"Discard" needs no list to drop the text', (tester) async {
+    var fail = false;
+    const skill = AiSkill(id: 'a', name: 'Alpha', instructions: 'Do it.');
+    final h = await openAiSettings(
+      tester,
+      location: SettingsPaths.aiSkills,
+      overrides: [
+        aiSkillsProvider.overrideWith(
+          (ref) async => fail ? throw StateError('no') : [skill],
+        ),
+      ],
+    );
+    unawaited(h.router.push(SettingsPaths.aiSkill('a')));
+    await tester.pumpAndSettle();
+    await tester.enterText(_name, 'Changed');
+    fail = true;
+    h.container.invalidate(aiSkillsProvider);
+    await tester.pumpAndSettle();
+    final guard = h.container.read(promptEditorGuardProvider);
+    final leave = guard.mayLeave();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(await leave, isTrue);
+    expect(_text(tester, _name), 'Alpha');
+  });
+
+  testWidgets('a discarded copy of unsaved text is clean until edited', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    final id = await db.add('Alpha');
+    final h = await _open(tester, db, SettingsPaths.aiSkill(id));
+    await tester.enterText(_instructions, 'Typed.');
+    await tester.tap(find.text('Duplicate'));
+    await tester.pumpAndSettle();
+    final guard = h.container.read(promptEditorGuardProvider);
+    final leave = guard.mayLeave();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(await leave, isTrue);
+    expect(await guard.mayLeave(), isTrue);
+    await tester.enterText(_name, 'Other');
+    unawaited(Future.value(guard.mayLeave()));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
+
+  for (final fails in [false, true]) {
+    final outcome = fails ? 'that fails keeps the text' : 'fills the form';
+    testWidgets('the form is read-only while a reload that $outcome', (
+      tester,
+    ) async {
+      final db = SkillDb();
+      final id = await db.add('Alpha', tools: []);
+      Completer<void>? gate;
+      final h = await openAiSettings(
+        tester,
+        location: SettingsPaths.aiSkills,
+        size: const Size(400, 4000),
+        overrides: [
+          ...db.overrides,
+          aiSkillsProvider.overrideWith((ref) async {
+            await gate?.future;
+            return ref.watch(aiSkillStoreProvider).all();
+          }),
+        ],
+      );
+      unawaited(h.router.push(SettingsPaths.aiSkill(id)));
+      await tester.pumpAndSettle();
+      await tester.enterText(_instructions, 'Typed.');
+      await _change(h, id, 'Renamed');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      gate = Completer<void>();
+      await tester.tap(find.text('Reload'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_name).enabled, isFalse);
+      expect(_saveOn(tester), isFalse);
+      await tester.tap(find.widgetWithText(KChip, '{{title}}'));
+      await tester.pump();
+      expect(_text(tester, _instructions), 'Typed.');
+      if (fails) {
+        gate!.completeError(StateError('no'));
+      } else {
+        gate!.complete();
+      }
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_name).enabled, isTrue);
+      expect(_saveOn(tester), isTrue);
+      expect(_text(tester, _instructions), fails ? 'Typed.' : 'Do it.');
+      expect(
+        find.text('The skill could not be saved'),
+        fails ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
+  testWidgets('while a save runs, nothing on the form acts', (tester) async {
+    final db = SkillDb();
+    final id = await db.add('Alpha', tools: ['web_search']);
+    final gate = Completer<void>();
+    await _open(
+      tester,
+      db,
+      SettingsPaths.aiSkill(id),
+      ops: (real) => GatedOps(real, gate),
+    );
+    await tester.enterText(_name, 'Changed');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(KChip, '{{title}}'));
+    await tester.pump();
+    expect(_text(tester, _instructions), 'Do it.');
+    for (final label in ['Duplicate', 'Delete skill']) {
+      expect(
+        tester
+            .widget<SetupRowFrame>(find.widgetWithText(SetupRowFrame, label))
+            .enabled,
+        isFalse,
+      );
+    }
+    expect(
+      tester
+          .widget<KIconButton>(
+            find.ancestor(
+              of: byIconButton('Remove web_search from the skill'),
+              matching: find.byType(KIconButton),
+              matchRoot: true,
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    gate.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a name taken at the write is said', (tester) async {
+    final db = SkillDb();
+    await _open(tester, db, SettingsPaths.aiSkillNew, ops: (_) => _TakenOps());
+    await tester.enterText(_name, 'Alpha');
+    await tester.enterText(_instructions, 'x');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A skill named “Alpha” already exists. Pick another name.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a link to another skill opens a fresh form', (tester) async {
+    final db = SkillDb();
+    final a = await db.add('Alpha');
+    final b = await db.add('Beta');
+    final h = await _open(tester, db, SettingsPaths.aiSkill(a));
+    h.router.go(SettingsPaths.aiSkill(b));
+    await tester.pumpAndSettle();
+    expect(_text(tester, _name), 'Beta');
+  });
+
+  testWidgets('typing keeps the caret where it is', (tester) async {
+    await _open(tester, SkillDb(), SettingsPaths.aiSkillNew);
+    await tester.showKeyboard(_name);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'abc',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_name).controller!.selection.baseOffset, 1);
+  });
+
+  testWidgets('a chip puts the caret back; an error hides the warning', (
+    tester,
+  ) async {
+    final store = MemorySettingsStore();
+    await store.write(AiToolGroup.lyrics.fullKey, false);
+    await _open(tester, SkillDb(), SettingsPaths.aiSkillNew, store: store);
+    await tester.tap(find.widgetWithText(KChip, '{{title}}'));
+    await tester.pump();
+    expect(tester.widget<TextField>(_instructions).focusNode!.hasFocus, isTrue);
+    await tester.enterText(_instructions, '{{lyrics}} {{weather}}');
+    await tester.pump();
+    expect(find.textContaining('does not exist'), findsOneWidget);
+    expect(find.textContaining('the skill cannot be sent'), findsNothing);
+  });
+
+  testWidgets('tick, dash, what a tool does, and the banner', (tester) async {
+    final db = SkillDb();
+    final registry = ProviderContainer();
+    final all = registry.read(aiToolRegistryProvider).all.toList();
+    registry.dispose();
+    final group = AiToolGroup.values.firstWhere(
+      (g) => all.where((t) => t.group == g).length > 1,
+    );
+    final part = await db.add(
+      'Part',
+      tools: [all.firstWhere((t) => t.group == group).name],
+    );
+    final broken = await db.add('Broken');
+    await db.db.customStatement(
+      "UPDATE ai_skills SET tools_json = 'nope' WHERE id = '$broken'",
+    );
+    final h = await _open(tester, db, SettingsPaths.aiSkill(part));
+    SelectionRow row() =>
+        tester.widget<SelectionRow>(find.byKey(ValueKey(group)));
+    expect((row().selected, row().partial), (false, true));
+    await tester.tap(find.byKey(ValueKey(group)));
+    await tester.pumpAndSettle();
+    expect((row().selected, row().partial), (true, false));
+    expect(find.text('Edits data'), findsWidgets);
+    expect(find.text('Read only'), findsWidgets);
+
+    h.router.go(SettingsPaths.aiSkills);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    unawaited(h.router.push(SettingsPaths.aiSkill(broken)));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(KIcons.warning), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey(group)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('is damaged'), findsNothing);
+  });
+
+  for (final (shell, size, edges, indent, padding) in const [
+    ('phone', Size(400, 4000), KRowEdges.fullBleed, 28.0, 0.0),
+    ('desktop', Size(1400, 4000), KRowEdges.inset, 20.0, 6.0),
+  ]) {
+    testWidgets('$shell: the shape of the tool block', (tester) async {
+      final db = SkillDb();
+      final id = await db.add('Alpha', tools: ['web_search']);
+      await _open(tester, db, SettingsPaths.aiSkill(id), size: size);
+      final rows = find.byType(SelectionRow);
+      for (final element in rows.evaluate()) {
+        expect(KRowEdgesScope.maybeOf(element), edges);
+      }
+      final box = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('web_search'),
+              matching: find.byType(Container),
+            )
+            .last,
+      );
+      final nested = tester
+          .widgetList<Container>(
+            find.ancestor(
+              of: find.text('web_search'),
+              matching: find.byType(Container),
+            ),
+          )
+          .firstWhere((c) => c.margin != null, orElse: () => box);
+      expect(nested.margin, EdgeInsets.only(left: indent, top: KSpace.x1));
+      expect(nested.padding, EdgeInsets.only(left: padding));
+      expect(
+        tester.widget<Text>(find.text('web_search')).style?.fontFamily,
+        KFont.mono,
+      );
+    });
+  }
+
+  testWidgets('only unknown names: the skill uses no tool', (tester) async {
+    final db = SkillDb();
+    final id = await db.add('Alpha', tools: ['web_search']);
+    await _open(tester, db, SettingsPaths.aiSkill(id));
+    expect(find.text('This skill uses no tool'), findsOneWidget);
+    expect(find.text('1 tool'), findsNothing);
+  });
+
+  testWidgets('too many tool names says how many are allowed', (tester) async {
+    final db = SkillDb();
+    final id = await db.add(
+      'Alpha',
+      tools: [for (var i = 0; i <= skillToolsMax; i++) 'tool_$i'],
+    );
+    await _open(
+      tester,
+      db,
+      SettingsPaths.aiSkill(id),
+      size: const Size(400, 9000),
+    );
+    final line = find.text(
+      'At most $skillToolsMax tool names. Remove some to save.',
+    );
+    expect(
+      tester.widget<Text>(line).style?.color,
+      Theme.of(tester.element(line)).colorScheme.error,
+    );
+    await tester.tap(byIconButton('Remove tool_0 from the skill'));
+    await tester.pumpAndSettle();
+    expect(line, findsNothing);
+  });
+
+  testWidgets('an unknown tool is read on its own', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final db = SkillDb();
+    final id = await db.add('Alpha', tools: ['web_search']);
+    await _open(tester, db, SettingsPaths.aiSkill(id));
+    final label = tester.getSemantics(find.text('web_search')).label;
+    expect(label, contains('web_search'));
+    expect(label, isNot(contains('Chosen tools')));
+    semantics.dispose();
+  });
 
   group('real font', () {
     setUpAll(loadAppFont);

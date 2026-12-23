@@ -11440,6 +11440,14 @@
     }
   },
   "aiSetSkillToolsDamaged": "Danh sách công cụ đã lưu của skill này bị hỏng nên skill đang không dùng công cụ nào. Chọn lại rồi Lưu.",
+  "aiSetSkillToolsTooMany": "Tối đa {max} tên công cụ. Bỏ bớt để lưu.",
+  "@aiSetSkillToolsTooMany": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "aiSetSkillDeleteRow": "Xoá skill",
   "aiSetSkillCopySuffix": "(bản sao)",
   "aiSetSkillSaved": "Đã lưu “{name}” · gõ “/” trong chat để dùng",

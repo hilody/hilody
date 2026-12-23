@@ -20314,6 +20314,12 @@ abstract class AppLocalizations {
   /// **'The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.'**
   String get aiSetSkillToolsDamaged;
 
+  /// No description provided for @aiSetSkillToolsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {max} tool names. Remove some to save.'**
+  String aiSetSkillToolsTooMany(int max);
+
   /// No description provided for @aiSetSkillDeleteRow.
   ///
   /// In en, this message translates to:

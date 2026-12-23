@@ -13668,6 +13668,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Danh sách công cụ đã lưu của skill này bị hỏng nên skill đang không dùng công cụ nào. Chọn lại rồi Lưu.';
 
   @override
+  String aiSetSkillToolsTooMany(int max) {
+    return 'Tối đa $max tên công cụ. Bỏ bớt để lưu.';
+  }
+
+  @override
   String get aiSetSkillDeleteRow => 'Xoá skill';
 
   @override

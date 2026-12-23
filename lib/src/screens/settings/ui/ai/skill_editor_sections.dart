@@ -125,7 +125,14 @@ List<Widget> skillEditorSections(
       hint: l10n.aiSetSkillToolsSectionHint,
       hintTooltip: l10n.settingsSectionHintTooltip(toolsTitle),
       hintTitle: toolsTitle,
-      children: [_Tools(target: target, state: state, readOnly: readOnly)],
+      children: [
+        _Tools(
+          target: target,
+          state: state,
+          readOnly: readOnly,
+          tooMany: issues.any((i) => i.kind == SkillIssueKind.tooManyTools),
+        ),
+      ],
     ),
     if (target.isEdit) ...[
       SetupCard(
@@ -244,20 +251,24 @@ class _Tools extends ConsumerWidget {
     required this.target,
     required this.state,
     required this.readOnly,
+    required this.tooMany,
   });
 
   final SkillEditorTarget target;
   final SkillEditorState state;
   final bool readOnly;
+  final bool tooMany;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final phone = FormFactor.of(context) == FormFactor.mobile;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final editor = ref.read(skillEditorProvider(target).notifier);
     final tools = ref.watch(skillEditorToolsProvider(target));
-    final count = state.chosenTools.length;
+    // Only the tools Hilody has: the other stored names give the skill nothing.
+    final count = tools.rows.fold(0, (n, row) => n + row.chosen);
     // Until the choice is changed, the damage is what the empty list means.
     final damaged =
         target.isEdit &&
@@ -272,18 +283,38 @@ class _Tools extends ConsumerWidget {
       if (!readOnly) editor.setAllTools(all);
     }
 
-    return Column(
+    final block = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (damaged)
           Container(
-            color: scheme.errorContainer,
-            padding: const EdgeInsets.all(KSpace.x4),
-            child: Text(
-              l10n.aiSetSkillToolsDamaged,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onErrorContainer,
-              ),
+            margin: const EdgeInsets.symmetric(
+              horizontal: KSpace.x4,
+              vertical: KSpace.x2,
+            ),
+            padding: const EdgeInsets.all(KSpace.x3),
+            decoration: BoxDecoration(
+              color: scheme.errorContainer,
+              borderRadius: KRadius.sm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  KIcons.warning,
+                  size: KIconSize.sm,
+                  color: scheme.onErrorContainer,
+                ),
+                const KGap(KSpace.x3),
+                Expanded(
+                  child: Text(
+                    l10n.aiSetSkillToolsDamaged,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         SelectionRow(
@@ -306,12 +337,24 @@ class _Tools extends ConsumerWidget {
           enabled: !readOnly,
           onTap: () => scope(all: false),
         ),
+        if (tooMany)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.x4,
+              vertical: KSpace.x1,
+            ),
+            child: Text(
+              l10n.aiSetSkillToolsTooMany(skillToolsMax),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ),
         if (!state.allTools)
           Semantics(
             container: true,
             label: l10n.aiSetSkillToolsGroupLabel,
             child: Container(
-              margin: const EdgeInsets.only(left: 28, top: KSpace.x1),
+              margin: EdgeInsets.only(left: phone ? 28 : 20, top: KSpace.x1),
+              padding: EdgeInsets.only(left: phone ? 0 : 6),
               decoration: BoxDecoration(
                 border: Border(
                   left: BorderSide(color: scheme.outlineVariant, width: 2),
@@ -342,23 +385,32 @@ class _Tools extends ConsumerWidget {
                       onTap: () => editor.toggleGroup(row.group),
                     ),
                   for (final name in tools.unknown)
-                    SetupRowFrame(
+                    Semantics(
                       key: ValueKey(name),
-                      leading: const Opacity(
-                        opacity: 0.5,
-                        child: KCheckMark(state: KCheckState.on),
-                      ),
-                      title: Text(
-                        name,
-                        style: TextStyle(color: scheme.onSurfaceVariant),
-                      ),
-                      subtitle: Text(l10n.aiSetSkillToolUnknown),
-                      trailing: KIconButton(
-                        tooltip: l10n.aiSetSkillToolRemove(name),
-                        icon: KIcons.close,
-                        onPressed: readOnly
-                            ? null
-                            : () => editor.removeTool(name),
+                      container: true,
+                      child: SetupRowFrame(
+                        // The check marks of the rows above start here.
+                        horizontalPadding: KSpace.x6,
+                        leading: const Opacity(
+                          opacity: 0.5,
+                          child: KCheckMark(state: KCheckState.on),
+                        ),
+                        title: Text(
+                          name,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontFamily: KFont.mono,
+                            fontFamilyFallback: KFont.monoFallback,
+                          ),
+                        ),
+                        subtitle: Text(l10n.aiSetSkillToolUnknown),
+                        trailing: KIconButton(
+                          tooltip: l10n.aiSetSkillToolRemove(name),
+                          icon: KIcons.close,
+                          onPressed: readOnly
+                              ? null
+                              : () => editor.removeTool(name),
+                        ),
                       ),
                     ),
                 ],
@@ -366,6 +418,10 @@ class _Tools extends ConsumerWidget {
             ),
           ),
       ],
+    );
+    return KRowEdgesScope(
+      edges: phone ? KRowEdges.fullBleed : KRowEdges.inset,
+      child: block,
     );
   }
 }

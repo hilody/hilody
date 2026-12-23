@@ -53,12 +53,14 @@ class SkillEditorState {
     required this.chosenTools,
     this.updatedAt = 0,
     this.done = false,
+    this.unsaved = false,
   });
 
   factory SkillEditorState.from(
     SkillEditorTarget target,
     SkillDraft draft, {
     int updatedAt = 0,
+    bool unsaved = false,
   }) => SkillEditorState(
     target: target,
     initial: draft,
@@ -68,6 +70,7 @@ class SkillEditorState {
     allTools: draft.tools == null,
     chosenTools: draft.tools ?? const [],
     updatedAt: updatedAt,
+    unsaved: unsaved,
   );
 
   final SkillEditorTarget target;
@@ -90,6 +93,10 @@ class SkillEditorState {
   /// Saved or deleted: nothing is left to lose or to write.
   final bool done;
 
+  /// A copy of unsaved text on another screen: unsaved work from the start,
+  /// until the user discards it.
+  final bool unsaved;
+
   /// The tools to store: null = every enabled tool.
   List<String>? get tools => allTools ? null : chosenTools;
 
@@ -100,10 +107,9 @@ class SkillEditorState {
     tools: tools,
   );
 
-  /// A copy of unsaved text on another screen is unsaved work from the start.
   bool get dirty =>
       !done &&
-      (target.shown != null ||
+      (unsaved ||
           name != initial.name ||
           description != initial.description ||
           instructions != initial.instructions ||
@@ -128,6 +134,7 @@ class SkillEditorState {
     chosenTools: chosenTools ?? this.chosenTools,
     updatedAt: updatedAt,
     done: done ?? this.done,
+    unsaved: unsaved,
   );
 }
 
@@ -169,6 +176,7 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
       target,
       draft,
       updatedAt: source?.updatedAt ?? 0,
+      unsaved: target.shown != null,
     );
   }
 
@@ -181,6 +189,11 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
     }
     return name;
   }
+
+  /// Back to what the editor opened with, which is clean from now on.
+  void reset() => _change(
+    (s) => SkillEditorState.from(target, s.initial, updatedAt: s.updatedAt),
+  );
 
   void setName(String value) =>
       _changeText(value, (s) => s.name, (s) => s.copyWith(name: value));
