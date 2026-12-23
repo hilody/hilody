@@ -126,6 +126,7 @@ export 'src/widgets/media/k_record.dart';
 export 'src/widgets/media/k_record_turner.dart';
 export 'src/widgets/media/k_turntable_slab.dart';
 export 'src/widgets/media/media_widgets.dart';
+export 'src/widgets/media/now_playing_turntable_layout.dart';
 export 'src/widgets/media/turntable_geometry.dart';
 export 'src/widgets/multi_selection_model.dart' show MultiSelectionFilter;
 export 'src/widgets/multi_selection_picker.dart';

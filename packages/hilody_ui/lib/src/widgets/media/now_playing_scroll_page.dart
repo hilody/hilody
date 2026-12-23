@@ -428,7 +428,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     NowPlayingLayout layout,
     double topInset,
   ) => SizedBox(
-    height: _bleedHeight(layout, topInset),
+    height: bleedHeight(layout, topInset),
     width: double.infinity,
     child: Align(
       alignment: Alignment.topCenter,
@@ -475,7 +475,7 @@ class NowPlayingScrollPage extends StatelessWidget {
 
   /// The room of the picture: the square cover's with its gaps, or what a
   /// grown picture takes.
-  static double _bleedHeight(NowPlayingLayout layout, double topInset) =>
+  static double bleedHeight(NowPlayingLayout layout, double topInset) =>
       math.max(
         topInset + layout.gap + layout.side + coverGap,
         layout.picture + lineGap,
@@ -587,7 +587,7 @@ class NowPlayingScrollPage extends StatelessWidget {
           height: topInset,
           // Where the first text reaches the bar.
           from:
-              (round?.textTop ?? _bleedHeight(layout, topInset)) -
+              (round?.textTop ?? bleedHeight(layout, topInset)) -
               topInset -
               KSpace.x8,
           covered: topCovered,
