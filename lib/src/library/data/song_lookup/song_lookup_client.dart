@@ -231,6 +231,8 @@ class SongLookupRound {
       if (row == null) {
         result = const SongLookupPluginRemoved();
       } else {
+        // Before the slot: a source waiting out its gap must not hold one.
+        await _client._gap(row, lookup);
         final slot = await _client._pacer.slots.acquire(abort: lookup.cancel);
         if (slot == null) return;
         try {
@@ -386,8 +388,7 @@ class SongLookupClient {
     _Lookup lookup, {
     SongLookupResult? Function()? refused,
   }) async {
-    final wait = _pacer.wait(row.installId);
-    if (wait > Duration.zero) await _delay(wait, lookup.cancel);
+    await _gap(row, lookup);
     final stopped = lookup.stopped ?? refused?.call();
     if (stopped != null) return stopped;
 
@@ -416,6 +417,12 @@ class SongLookupClient {
       if (lookup.stopped == null) _pacer.ended(row.installId);
     }
     return lookup.stopped ?? _read(query, row.installId, outcome);
+  }
+
+  /// Waits out the gap of [row]'s plugin.
+  Future<void> _gap(PluginRow row, _Lookup lookup) async {
+    final wait = _pacer.wait(row.installId);
+    if (wait > Duration.zero) await _delay(wait, lookup.cancel);
   }
 
   /// [time] passing, or [cancel].

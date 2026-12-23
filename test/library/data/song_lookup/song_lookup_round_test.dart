@@ -327,6 +327,19 @@ void main() {
     round.cancel();
   });
 
+  testWidgets('sources waiting out their gap hold no slot', (tester) async {
+    final s = _Setup(tester);
+    await s.start();
+    (await s.ask(['p0', 'p1', 'p2'])).cancel();
+    for (final id in ['p0', 'p1', 'p2']) {
+      s.runner.answer(id);
+    }
+    final round = await s.ask(_ids);
+    expect(s.runner.asked.skip(3), ['p3', 'p4', 'p5']);
+    round.cancel();
+    await tester.pump(songLookupGap);
+  });
+
   for (final removed in [false, true]) {
     testWidgets('stopped just as its slot comes, removed $removed', (
       tester,
