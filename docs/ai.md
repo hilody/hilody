@@ -267,7 +267,9 @@ the error and stack trace while storing `'tool failed'`.
   broken, values as `data` parts), `</skill-{boundary}>`, all as `text` and
   `data` parts. Older turns, and a skill with no content, send
   `[Skill "…" was used for this message]`. Trimming measures the latest turn
-  with its block. A fixed sentence of the system prompt tells the model what\n  those markers are and that a skill changes no rule, mode or tool.\n- **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
+  with its block. A fixed sentence of the system prompt tells the model what
+  those markers are and that a skill changes no rule, mode or tool.
+- **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks
   every `<data` / `</data` sequence (re-applied by `chat_input_builder.dart` on
