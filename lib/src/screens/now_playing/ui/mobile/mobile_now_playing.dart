@@ -16,6 +16,7 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../media/domain/track_info.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/now_playing_lyric_line.dart';
 import '../../../../playback/state/playback_providers.dart';
@@ -155,6 +156,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
     final lineHidden = watchLineHidden();
+    // The automatic search runs while the page is open, whether or not a
+    // block of it shows the lyrics. Listened to, so a change rebuilds nothing
+    // here.
+    ref.listen(playingLyricsProvider, (_, _) {});
     final place = switch (ref.watch(lyricsNowPlayingPlaceProvider)) {
       LyricsNowPlayingPlace.card => NowPlayingLyricsKind.card,
       LyricsNowPlayingPlace.under => NowPlayingLyricsKind.under,

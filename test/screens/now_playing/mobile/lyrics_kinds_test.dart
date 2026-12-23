@@ -10,6 +10,7 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
@@ -291,6 +292,106 @@ void main() {
     expect(lyricsDeck(), findsNothing);
     expect(tester.widget<KBottomDeck>(find.byType(KBottomDeck)).page, 'next');
     expect(find.byType(NowPlayingDeck), findsOneWidget);
+  });
+
+  // Lookups and translation starts, song by song.
+  for (final (name, place, arrange)
+      in <
+        (
+          String,
+          LyricsNowPlayingPlace,
+          Future<void> Function(WidgetTester, ProviderContainer),
+        )
+      >[
+        for (final place in [
+          LyricsNowPlayingPlace.under,
+          LyricsNowPlayingPlace.title,
+        ])
+          (
+            '${place.name}, the queue open',
+            place,
+            (tester, container) async {
+              container.read(nowPlayingPanelProvider.notifier).openQueue();
+              await tester.pump();
+              await settlePanel(tester);
+              expect(_line, findsNothing);
+            },
+          ),
+        (
+          'card, on another page',
+          LyricsNowPlayingPlace.card,
+          (tester, container) async => showNextPage(tester),
+        ),
+        (
+          'card, the queue open',
+          LyricsNowPlayingPlace.card,
+          (tester, container) async {
+            container.read(nowPlayingPanelProvider.notifier).openQueue();
+            await tester.pump();
+            await settlePanel(tester);
+          },
+        ),
+      ]) {
+    testWidgets('$name: the next song is still looked up and no translation '
+        'is asked for', (tester) async {
+      final looked = <TrackId>{};
+      final host = await pumpPlayerPanel(
+        tester,
+        size: const Size(412, 915),
+        shellBody: const SizedBox(),
+        overrides: [
+          trackLyricsProvider.overrideWith((ref, id) {
+            looked.add(id);
+            return LyricsShown(syncedLyrics(10));
+          }),
+          playingLyricsLineProvider.overrideWithValue(3),
+          ...translationOverrides(),
+        ],
+      );
+      final container = host.container;
+      await container.read(lyricsNowPlayingPlaceProvider.notifier).set(place);
+      await openNowPlaying(tester);
+      await arrange(tester, container);
+      await tester.runAsync(() => turnTranslationOn(container));
+      await tester.pump(const Duration(seconds: 1));
+      final before = looked.length;
+      await host.run(tester, host.h.c.next);
+      await tester.pump(const Duration(seconds: 1));
+      expect(looked.length, before + 1);
+      expect(translationAsks, 0);
+    });
+  }
+
+  testWidgets('a visible line asks for one translation', (tester) async {
+    final container = await _open(
+      tester,
+      LyricsNowPlayingPlace.under,
+      extra: [
+        playingLyricsLineProvider.overrideWithValue(3),
+        ...translationOverrides(),
+      ],
+    );
+    await tester.runAsync(() => turnTranslationOn(container));
+    await tester.pump(const Duration(seconds: 1));
+    expect(translationAsks, 1);
+  });
+
+  testWidgets('hidden lyrics ask for no translation', (tester) async {
+    final container = await _open(
+      tester,
+      LyricsNowPlayingPlace.under,
+      extra: [
+        playingLyricsLineProvider.overrideWithValue(3),
+        ...translationOverrides(),
+      ],
+    );
+    container
+        .read(lyricsHiddenProvider.notifier)
+        .hide(container.read(playingLyricsProvider), untilNextEntry: true);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => turnTranslationOn(container));
+    await tester.pump(const Duration(seconds: 1));
+    expect(translationAsks, 0);
   });
 
   // 360 x 560: the cover would be 71 beside the block under the title.
