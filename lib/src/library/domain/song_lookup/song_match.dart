@@ -97,6 +97,19 @@ List<String> splitForCompare(String value, ArtistSplitRules? rules) => [
     ...name.split(_compareSeparators).where((n) => n.isNotEmpty),
 ];
 
+/// What the search fields start with: the title without a "feat." part and the
+/// first artist the app's split rules find.
+SongQuery songLookupQuery(
+  String title,
+  String artist, {
+  ArtistSplitRules? rules,
+}) => SongQuery(
+  title: title.replaceAll(_spaces, ' ').replaceAll(_feat, '').trim(),
+  artist: artist.trim().isEmpty
+      ? ''
+      : splitArtists([artist], rules: rules).firstOrNull ?? '',
+);
+
 /// The names in [values] as compared with their accents.
 Set<String> songArtistKeys(Iterable<String> values, ArtistSplitRules? rules) =>
     {
