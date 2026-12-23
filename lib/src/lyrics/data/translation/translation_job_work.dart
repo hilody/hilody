@@ -159,8 +159,13 @@ class TranslationJobWork {
             orElse: () => failures.first,
           );
         }
-        if (outcomes.any((o) => o.$1 is JobDropped)) return const JobDropped();
         final progressed = outcomes.contains((null, null));
+        // A dropped waiter ends the job only when nobody wants it any more,
+        // or nothing was kept (so the loop always ends).
+        if (outcomes.any((o) => o.$1 is JobDropped) &&
+            !(progressed && _wanted(job))) {
+          return const JobDropped();
+        }
         final failed = JobFailedEnd(
           const TranslationFailure.server(),
           version: snap.version,

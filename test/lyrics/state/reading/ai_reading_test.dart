@@ -217,6 +217,38 @@ void main() {
       expect(sub.read().map.keys, _long);
     });
 
+    test('a waiting chunk dropped while another is in flight does not end '
+        'the run of lyrics shown again', () async {
+      final other = await t.song('b.flac', [for (final l in _long) 'の$l']);
+      final (_, first) = await inFlight();
+      first.close();
+      await t.settle();
+      final sub = watch(other);
+      t.open(other);
+      await t.run();
+      // One slot free: a chunk of the new song flies, the next one waits.
+      hand.answer(romanized);
+      await t.settle();
+      expect(t.runs, hasLength(3));
+      app(hidden);
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      expect(t.runs, hasLength(3), reason: 'the waiting chunk is dropped');
+      app(shown);
+      await t.run();
+      final lines = [for (final l in _long) 'の$l'];
+      hand.answer(romanized);
+      await t.run();
+      expect(sub.read().map.keys, lines.take(10));
+      while (hand.running.isNotEmpty) {
+        hand.answer(romanized);
+        await t.run();
+      }
+      expect(t.runs.skip(2).expand(sentLines), lines);
+      expect(sub.read().map.keys, lines);
+    });
+
     test('a window without focus still counts as open', () async {
       app([AppLifecycleState.inactive]);
       watch();
