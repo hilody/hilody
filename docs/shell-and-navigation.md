@@ -248,7 +248,22 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   a song and fade; ♥ and ⋮ stand still. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
-  ⋮ menu. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
+  ⋮ menu.
+
+  `appearance.now_playing_cover = bleed` (phone only) draws the cover from the
+  top edge of the screen, under the status bar, as wide as the window up to
+  420: `nowPlayingLayout` keeps a gap of 8 and places the title where the square
+  cover would, and the picture ends 8 above it (in a low window it is cropped
+  and scrolls with the page, and the page ground comes in behind the status
+  bar). `NowPlayingBleed` tells `NowPlayingCoverBox`, `CoverSwiper` and the
+  lyrics side of the cover; `KGroundFade` (the ground over the last 23 %) and
+  `KStatusScrim` stand still over the swiped pictures. The status bar's icons
+  follow the top of the cover (`coverTopColorProvider`): the page reports them
+  through `statusInk` and `MobilePlayerPanel` applies them while the panel is
+  between half open and half way to the queue and no route covers it. A window
+  wider than the picture leaves the bar to the theme. The flight to the mini
+  player or the queue strip starts from the whole picture and fades its lower
+  edge over the last 30 %. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
   `KPullPageRoute` on the root navigator and closes before collapse.
 - **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
   covers only the left region (sets `covered` after slide-in so left region
@@ -315,7 +330,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
-  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), desktop
+  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), on the phone
+  the Now Playing cover kind (`/settings/appearance/now-playing-cover`), desktop
   window-frame placeholder, and `LibraryTabsSection`.
 - **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,
   open-source licenses, and `nativeVersionsProvider`.
@@ -344,4 +360,5 @@ and `right_panel.dart` (`library.number_style` in
 | `app.pure_black` | `pureBlackSetting` / `pureBlackProvider` | `false` (AMOLED black base surface in dark mode) |
 | `app.motion` | `motionSetting` / `appMotionProvider` | `true` (`false` disables animations and transitions) |
 | `app.text_scale` | `textScaleSetting` / `appTextScaleProvider` | `100` (snapped to `textScaleSteps`: `80..150`) |
+| `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`; an unknown name is `square`) |
 | `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |
