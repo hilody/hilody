@@ -49,7 +49,6 @@ class KStatusLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
     final textStyle = base.copyWith(
-      fontSize: 14,
       fontWeight: FontWeight.w500,
       color: scheme.onSurfaceVariant,
     );

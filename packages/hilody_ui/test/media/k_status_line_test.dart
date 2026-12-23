@@ -30,6 +30,25 @@ Widget _line({
 
 void main() {
   setUpAll(loadBundledNunito);
+  testWidgets('the text takes the size of the theme role', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => Theme(
+            data: Theme.of(context).copyWith(
+              textTheme: Theme.of(context).textTheme.copyWith(
+                bodyMedium: const TextStyle(fontSize: 17),
+              ),
+            ),
+            child: const KStatusLine(text: 'No lyrics', action: 'Retry'),
+          ),
+        ),
+      ),
+    );
+    for (final text in ['No lyrics', 'Retry']) {
+      expect(tester.widget<Text>(find.text(text)).style!.fontSize, 17);
+    }
+  });
   for (final (scale, height, target) in [
     (1.0, 68.0, 48.0),
     (2.0, 104.0, 64.0),
