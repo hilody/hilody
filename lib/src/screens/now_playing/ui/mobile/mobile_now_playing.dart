@@ -104,10 +104,16 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   /// Keeps the deck's page when it moves between pinned and scrolled.
   final _deckKey = GlobalKey();
 
+  /// The song a tap for its info is waiting for.
+  TrackId? _infoWaitFor;
+
   /// Song info from the title or the deck. A song not read yet gets a short
-  /// wait and then says why nothing opens. [openSongInfo] keeps a second tap
-  /// from opening a second page.
+  /// wait and then says why nothing opens; a tap on it during that wait does
+  /// nothing. A song that is over by then opens nothing
+  /// and says nothing.
   Future<void> _openInfo(TrackId id) async {
+    if (_infoWaitFor == id) return;
+    _infoWaitFor = id;
     final l10n = AppLocalizations.of(context);
     final wanted = playerStillOpen(context);
     TrackInfo? info;
@@ -119,8 +125,12 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     } on Object catch (e, s) {
       _log.warning('reading the song for its info failed', e, s);
       failed = true;
+    } finally {
+      if (_infoWaitFor == id) _infoWaitFor = null;
     }
     if (!mounted || !wanted()) return;
+    // Its provider goes with it, which reads as a failure.
+    if (ref.read(nowPlayingProvider).value?.trackId != id) return;
     if (info == null) {
       showAppSnackBar(
         context,

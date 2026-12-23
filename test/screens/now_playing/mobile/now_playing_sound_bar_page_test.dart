@@ -47,7 +47,7 @@ Future<UiHost> _open(
 Rect _bar(WidgetTester tester) =>
     tester.getRect(find.byType(NowPlayingSoundBar));
 
-Rect _tiles(WidgetTester tester) => tester.getRect(find.byType(NowPlayingDeck));
+Rect _deck(WidgetTester tester) => tester.getRect(find.byType(NowPlayingDeck));
 
 Rect _cover(WidgetTester tester) => tester.getRect(
   find
@@ -84,10 +84,10 @@ void main() {
         );
         final play = tester.getRect(find.byType(PlayPauseButton));
         final bar = _bar(tester);
-        final tiles = _tiles(tester);
+        final deck = _deck(tester);
         expect(bar.top, play.bottom + 8);
         expect(bar.height, closeTo(48, 0.001));
-        expect(tiles.top, greaterThanOrEqualTo(bar.bottom + 8));
+        expect(deck.top, greaterThanOrEqualTo(bar.bottom + 8));
         final column = tester.getRect(find.byType(NowPlayingSeekControls));
         expect(bar.left, column.left - 12);
         expect(bar.right, column.right + 12);
@@ -274,8 +274,8 @@ void main() {
         expect(find.byType(LyricsCard), findsNothing);
         expect(_cover(tester).width, inInclusiveRange(192, 193));
         expect(_page(tester).maxScrollExtent, 0);
-        expect(_bar(tester).bottom, lessThanOrEqualTo(_tiles(tester).top));
-        expect(_tiles(tester).bottom, high);
+        expect(_bar(tester).bottom, lessThanOrEqualTo(_deck(tester).top));
+        expect(_deck(tester).bottom, high);
         // One dp lower: the card, and the page scrolls.
         await _resize(tester, Size(width, low));
         expect(_hasLine(tester), isFalse);
@@ -292,8 +292,8 @@ void main() {
     ) async {
       await _open(tester, size: const Size(360, 640));
       expect(_cover(tester).width, 199);
-      expect(_tiles(tester).bottom, 640);
-      expect(_tiles(tester).height, 73 + 24);
+      expect(_deck(tester).bottom, 640);
+      expect(_deck(tester).height, 73 + 24);
       expect(find.byType(LyricsCard), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -314,8 +314,8 @@ void main() {
       await _open(tester, size: const Size(360, 800));
       expect(_hasLine(tester), isTrue);
       expect(_cover(tester).width, 263);
-      expect(_bar(tester).bottom, lessThanOrEqualTo(_tiles(tester).top));
-      expect(_tiles(tester).bottom, 800);
+      expect(_bar(tester).bottom, lessThanOrEqualTo(_deck(tester).top));
+      expect(_deck(tester).bottom, 800);
       expect(tester.takeException(), isNull);
     });
 

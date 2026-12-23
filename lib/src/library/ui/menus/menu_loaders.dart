@@ -191,6 +191,7 @@ Future<MenuSpec> songMenuSpec(
         info,
         sourceName: links.sourceName,
         sourceRemoved: links.sourceRemoved,
+        limit: env.optionalLimit ?? const Duration(milliseconds: 500),
       ),
       openLyrics:
           openLyrics ??

@@ -1123,6 +1123,27 @@ void main() {
       });
     }
 
+    testWidgets('while the panel goes down and the song turns out gone', (
+      tester,
+    ) async {
+      final reads = StreamController<TrackInfo?>();
+      await _pump(
+        tester,
+        extra: [trackInfoProvider.overrideWith((ref, id) => reads.stream)],
+        open: false,
+      );
+      await tester.tap(byIconButton('More').first);
+      await tester.pump();
+      panelState(tester).goTo(0);
+      await tester.pump();
+      reads.add(null);
+      await settleIo(tester);
+      await settlePanel(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await _finish(tester);
+    });
+
     testWidgets('while the panel is still on its way down', (tester) async {
       final entry = _SlowEntry();
       await _pump(tester, lyrics: entry, open: false);

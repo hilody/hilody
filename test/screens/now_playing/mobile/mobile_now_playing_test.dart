@@ -1377,6 +1377,45 @@ void main() {
       });
     }
 
+    testWidgets('a second tap during the wait adds no second message', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()
+        ..stream = () => StreamController<TrackInfo?>().stream;
+      await _open(tester, overrides: [info.override]);
+      await title(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await title(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(failed), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(NowPlayingTitleRow)))
+          .removeCurrentSnackBar();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(failed), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    testWidgets('a song that ends during the wait says nothing', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()
+        ..stream = () => StreamController<TrackInfo?>().stream;
+      final host = await _open(tester, overrides: [info.override]);
+      final id = host.container.read(nowPlayingProvider).value!.trackId!;
+      await title(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      await host.run(tester, () => tester.tap(byIconButton('Next')));
+      await settleIo(tester);
+      expect(host.container.read(nowPlayingProvider).value!.trackId, isNot(id));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(failed), findsNothing);
+      expect(find.byType(SongInfoView), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+    });
+
     testWidgets('a player collapsed during the wait opens nothing', (
       tester,
     ) async {
