@@ -311,12 +311,13 @@ class SongLookupClient {
       // The switch got here before the list did.
       case RunCancelled(reason: RunCancelReason.pluginChanged):
         return const SongLookupPluginUpdated();
-      case RunCancelled(reason: RunCancelReason.caller):
-        return const SongLookupCancelled();
       case RunUnavailable(reason: RunUnavailableReason.notInstalled):
         return const SongLookupPluginRemoved();
-      // No config is allowed on a metadata plugin.
-      case RunUnavailable() || RunNeedsConfig():
+      // No config is allowed on a metadata plugin. A stopped lookup never gets
+      // here, so a cancel by the caller means the runtime was reset.
+      case RunCancelled(reason: RunCancelReason.caller) ||
+          RunUnavailable() ||
+          RunNeedsConfig():
         return const SongLookupPluginFailed();
     }
   }

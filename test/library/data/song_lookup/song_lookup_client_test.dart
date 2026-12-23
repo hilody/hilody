@@ -411,6 +411,12 @@ void main() {
       await s.answered(const RunCancelled(RunCancelReason.pluginChanged)),
       isA<SongLookupPluginUpdated>(),
     );
+    // Not stopped by the client: the runtime was reset, and the screen has to
+    // say something.
+    expect(
+      await s.answered(const RunCancelled(RunCancelReason.caller)),
+      isA<SongLookupPluginFailed>(),
+    );
   });
 
   testWidgets('dropped results are reported, the rest is found', (
