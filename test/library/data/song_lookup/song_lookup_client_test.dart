@@ -101,13 +101,21 @@ class _Setup {
 
   SongLookupClient get client => container.read(songLookupClientProvider);
 
-  Future<void> start({List<PluginRow>? plugins, bool enabled = true}) async {
+  /// [onPluginsIdle] runs when the plugin list loses its last listener.
+  Future<void> start({
+    List<PluginRow>? plugins,
+    bool enabled = true,
+    void Function()? onPluginsIdle,
+  }) async {
     container = ProviderContainer(
       overrides: [
         settingsStoreProvider.overrideWithValue(store),
         pluginRunnerProvider.overrideWithValue(runner),
         pluginRowsProvider.overrideWithValue(_Rows()),
-        installedPluginsProvider.overrideWith((ref) => rows.stream),
+        installedPluginsProvider.overrideWith((ref) {
+          if (onPluginsIdle != null) ref.onCancel(onPluginsIdle);
+          return rows.stream;
+        }),
         songLookupPacerProvider.overrideWithValue(
           SongLookupPacer(now: tester.binding.clock.now),
         ),
@@ -149,6 +157,9 @@ void main() {
     final s = _Setup(tester);
     await s.start(enabled: false);
     expect(s.container.read(songLookupEnabledProvider), isFalse);
+    await s.enable(true);
+    expect(s.store.read('library.song_lookup'), isTrue);
+    await s.enable(false);
     expect((await s.search()).single, isA<SongLookupOff>());
     // Again, with the plugin list already loaded: no change event helps.
     expect((await s.search()).single, isA<SongLookupOff>());
@@ -431,6 +442,18 @@ void main() {
     expect(s.runner.rejected.single, startsWith('mb song result #2: '));
   });
 
+  testWidgets('an answer of broken items says why for each', (tester) async {
+    final s = _Setup(tester);
+    await s.start();
+    expect(
+      await s.answered(const RunOk('[{"id":"2"}]')),
+      isA<SongLookupPluginFailed>(),
+    );
+    expect(s.runner.rejected, [
+      'mb song song output has no usable result; result #1: bad "title"',
+    ]);
+  });
+
   test('the wait stays within the gap when the clock is changed', () {
     var now = DateTime(2030, 1, 1, 12);
     final pacer = SongLookupPacer(now: () => now)..ended();
@@ -438,6 +461,26 @@ void main() {
     expect(pacer.wait, songLookupGap);
     now = now.add(const Duration(hours: 2));
     expect(pacer.wait, Duration.zero);
+  });
+
+  testWidgets('no listener is left behind, on the token or on the plugins', (
+    tester,
+  ) async {
+    final s = _Setup(tester);
+    var idle = false;
+    await s.start(onPluginsIdle: () => idle = true);
+    final cancel = RunCancel();
+    // The second one waits for its turn.
+    for (var i = 0; i < 2; i++) {
+      final got = await s.search(cancel: cancel);
+      await tester.pump(songLookupGap);
+      expect(s.runner.cancels.last.listenerCount, 0);
+      s.runner.answer(_found);
+      await tester.pump();
+      expect(got.single, isA<SongLookupFound>());
+    }
+    expect(cancel.listenerCount, 0);
+    expect(idle, isTrue);
   });
 
   testWidgets('a rebuilt client cancels its lookup, which stays harmless', (
@@ -459,5 +502,29 @@ void main() {
     s.runner.answer(_found);
     await tester.pump();
     expect(got.single, isA<SongLookupCancelled>());
+  });
+
+  testWidgets('the time of the last run is kept while nothing listens', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final pacer = container.read(songLookupPacerProvider);
+    await tester.pump();
+    expect(container.read(songLookupPacerProvider), same(pacer));
+  });
+
+  test('a lookup never throws', () async {
+    final runner = _Runner();
+    final client = SongLookupClient(
+      runner: runner,
+      pacer: SongLookupPacer(),
+      enabled: () => true,
+      plugins: () async => throw StateError('no database'),
+      manifestOf: _Rows().manifestOf,
+      watch: (_) => () {},
+    );
+    expect(await client.search(_query), isA<SongLookupPluginFailed>());
+    expect(runner.requests, isEmpty);
   });
 }

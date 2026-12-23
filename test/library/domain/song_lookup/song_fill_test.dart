@@ -388,6 +388,22 @@ void main() {
     });
   });
 
+  test('a song without any album keeps a typed value', () {
+    final d = draft({})..type(date, '1999');
+    final f = fill(d, releases: [love], picked: love);
+    expect(lines(f.albumRows), ['*album: >Love Songs']);
+  });
+
+  test('the same album name by another artist is another album', () {
+    final d = draft({album: 'Help!', albumArtist: 'Oasis', date: '2000'});
+    const undated = SongRelease(album: 'Help!', albumArtists: ['The Beatles']);
+    final f = fill(d, releases: [undated], picked: undated);
+    expect(lines(f.albumRows), [
+      '*albumArtist: Oasis>The Beatles',
+      '*releaseDate: 2000>∅',
+    ]);
+  });
+
   test('a value given back is not counted as agreeing', () {
     final d = draft({title: 'Yesterday', artist: 'The Beatles', date: '2000'});
     applySongFill(d, fill(d, picked: help).albumRows);
