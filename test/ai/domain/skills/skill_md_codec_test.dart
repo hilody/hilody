@@ -156,6 +156,28 @@ void main() {
     expect(read(file('name: a', 'x${tag}y')).instructions, 'xy');
   });
 
+  test('a U+FEFF at either end is a removal', () {
+    for (final text in [
+      file('name: a', '\uFEFFx'),
+      file('name: a', 'x\uFEFF'),
+      file('name: a\ndescription: x\uFEFF'),
+      file('name: a\ndescription: \uFEFFx'),
+      file('name: a\ndescription: "x\uFEFF"'),
+    ]) {
+      expect(read(text).removedInvisible, isTrue, reason: text);
+    }
+  });
+
+  test('line breaks, tabs and outer spaces are not a removal', () {
+    for (final text in [
+      file('name: a', 'x\u2028y\u0085z\u2029\tw'),
+      file('name: a\ndescription: "a\\nb\\tc"'),
+      file('name: " a "\ndescription:   b  ', '  x  '),
+    ]) {
+      expect(read(text).removedInvisible, isFalse, reason: text);
+    }
+  });
+
   test('frontmatter at the byte limit and one past it', () {
     // "k: " plus the line break are 4 bytes; "é" is 2.
     String sized(int bytes) => file('k: é${'a' * (bytes - 6)}');

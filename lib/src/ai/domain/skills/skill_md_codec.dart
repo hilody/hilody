@@ -82,6 +82,9 @@ const _displayNameKey = 'hilody-display-name';
 const _toolsKey = 'hilody-tools';
 
 final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
+
+/// Line breaks and tabs, which the cleaner rewrites but does not hide.
+final _spacing = RegExp(r'[\t\n\r \u0085\u2028\u2029]');
 final _toolSeparator = RegExp(r'[\s,]+');
 // Neighbouring parts never match the same spaces: that backtracks for minutes.
 final _flowItem = RegExp(
@@ -174,10 +177,12 @@ SkillMdResult _parse(String text) {
 
   var removed = false;
   String clean(String value, String Function(String) cleaner) {
-    final result = cleaner(value);
-    // Trimming alone is not a removal.
-    if (result.trim() != value.trim()) removed = true;
-    return result;
+    // Not judged on the result: Dart's trim also takes a U+FEFF away.
+    if (sanitizeText(value).replaceAll(_spacing, '') !=
+        value.replaceAll(_spacing, '')) {
+      removed = true;
+    }
+    return cleaner(value);
   }
 
   var shown = clean(displayName, cleanSkillLine);
@@ -243,7 +248,7 @@ Map<String, _Entry> _entries(List<(int, String)> lines) {
     final match = _keyLine.firstMatch(line);
     if (match == null) throw _Fail(SkillMdErrorKind.badLine, number);
     final key = match[1]!;
-    final value = (match[2] ?? '').trim();
+    final value = _trimSpaces(match[2] ?? '');
     if (entries.containsKey(key)) {
       throw _Fail(SkillMdErrorKind.duplicateKey, number);
     }
@@ -254,6 +259,19 @@ Map<String, _Entry> _entries(List<(int, String)> lines) {
     entries[key] = last = _Entry(key, value, number);
   }
   return entries;
+}
+
+/// Unlike [String.trim], keeps a U+FEFF, so that its removal is reported.
+String _trimSpaces(String value) {
+  var start = 0;
+  var end = value.length;
+  while (start < end && value[start] == ' ') {
+    start++;
+  }
+  while (end > start && value[end - 1] == ' ') {
+    end--;
+  }
+  return value.substring(start, end);
 }
 
 bool _isEmptyValue(String value) => value.isEmpty || value.startsWith('#');
