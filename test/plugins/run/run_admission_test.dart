@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/state/device_memory_provider.dart';
 import 'package:hilody/src/plugins/data/run/run_admission.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import '../data/install_test_support.dart' show turns;
@@ -230,10 +233,29 @@ void main() {
     });
   });
 
-  test('the app runs twelve plugins at once', () {
+  test('by default every runtime worker has a slot, none reserved', () {
     expect(runtimeWorkerCount, 12);
     expect(RunAdmission().slots, 12);
     expect(RunAdmission().reserved, 0);
+  });
+
+  test('a device with little or unknown memory runs eight at once', () {
+    expect(runSlotsFor(null), 8);
+    expect(runSlotsFor(3708), 8); // sold as 4 GB
+    expect(runSlotsFor(5119), 8);
+    expect(runSlotsFor(5120), 12);
+    expect(runSlotsFor(5500), 12); // sold as 6 GB
+  });
+
+  test('the app sizes its slots by memory and keeps one for playback', () {
+    for (final (memoryMb, slots) in [(3708, 8), (null, 8), (6000, 12)]) {
+      final c = ProviderContainer.test(
+        overrides: [deviceMemoryMbProvider.overrideWithValue(memoryMb)],
+      );
+      final admission = c.read(runAdmissionProvider);
+      expect(admission.slots, slots, reason: '$memoryMb MiB');
+      expect(admission.reserved, 1);
+    }
   });
 
   test('without a reserve every slot goes to ordinary runs', () async {

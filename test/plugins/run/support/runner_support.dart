@@ -62,7 +62,7 @@ class RunnerHarness {
     Duration spacing = Duration.zero,
     Duration grace = const Duration(milliseconds: 80),
     int slots = 4,
-    bool ownAdmission = false,
+    int reserved = 0,
     PluginConfigStore? config,
     PluginStorageStore? storage,
     DateTime Function()? clock,
@@ -74,7 +74,7 @@ class RunnerHarness {
   }) : engine = engine ?? FakePluginEngine(),
        handler = handler ?? RecordingFetchHandler(),
        pauses = PluginPauses(),
-       admission = RunAdmission(slots: slots),
+       admission = RunAdmission(slots: slots, reserved: reserved),
        streamAdmission = streamAdmission ?? RunAdmission(slots: 1) {
     runner = PluginRunner(
       engine: this.engine,
@@ -92,8 +92,7 @@ class RunnerHarness {
         storage: storage ?? h.storage,
         clock: clock,
       ),
-      // Null: the runner makes its own, as the app does.
-      admission: ownAdmission ? null : admission,
+      admission: admission,
       streamAdmission: this.streamAdmission,
       streamHandler: streamHandler ?? FakeStreamHandler(),
       streamTables: (cancel) {

@@ -15,7 +15,8 @@ void main() {
 
   Future<void> start({
     Duration urgentWait = const Duration(seconds: 5),
-    bool ownAdmission = false,
+    int slots = 1,
+    int reserved = 0,
   }) async {
     gates = {};
     engine = FakePluginEngine((request, _) async {
@@ -26,8 +27,8 @@ void main() {
     r = RunnerHarness(
       h,
       engine: engine,
-      slots: 1,
-      ownAdmission: ownAdmission,
+      slots: slots,
+      reserved: reserved,
       urgentWait: urgentWait,
     );
     await r.install();
@@ -89,7 +90,7 @@ void main() {
   });
 
   test('a playback run starts while eleven runs and the queue hold the rest', () async {
-    await start(ownAdmission: true);
+    await start(slots: 12, reserved: 1);
     // Setup reads the database: wait for the engine, not for a number of turns.
     Future<void> reached(int count) async {
       while (engine.requests.length < count) {

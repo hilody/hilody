@@ -13,6 +13,7 @@ import 'package:hilody/src/plugins/data/run/fetch_handler.dart';
 import 'package:hilody/src/plugins/data/run/plugin_limiter.dart';
 import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
+import 'package:hilody/src/plugins/data/run/run_admission.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/data/run/run_log_recorder.dart';
 import 'package:hilody/src/plugins/data/run/rust_plugin_engine.dart';
@@ -208,6 +209,7 @@ void main() {
       files: h.files,
       config: h.config,
       storage: h.storage,
+      admission: RunAdmission(reserved: 1),
       recorder: RunLogRecorder(
         log: h.logs,
         rows: h.rows,

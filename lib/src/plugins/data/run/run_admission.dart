@@ -6,6 +6,21 @@ import '../../../foundation/async/cancel_token.dart';
 /// Runtime workers: the most jobs the Rust side executes at once.
 const runtimeWorkerCount = 12;
 
+/// Runs at once on a device with little or unknown memory: on a 4 GB
+/// phone twelve large answers together stalled the UI just over the limit set
+/// for it, eight did not.
+const lowMemoryRunSlots = 8;
+
+/// Least total RAM for [runtimeWorkerCount] runs at once. A phone sold as 6 GB
+/// reports about 5.5 GiB, one sold as 4 GB less than 4.
+const fullRunSlotsMemoryMb = 5 * 1024;
+
+/// How many runs a device with [totalMemoryMb] of RAM does at once.
+int runSlotsFor(int? totalMemoryMb) =>
+    (totalMemoryMb ?? 0) >= fullRunSlotsMemoryMb
+    ? runtimeWorkerCount
+    : lowMemoryRunSlots;
+
 /// Longest wait of an urgent or playback run for a slot before it fails as
 /// busy.
 const urgentAdmissionWait = Duration(seconds: 5);

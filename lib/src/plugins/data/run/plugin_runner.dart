@@ -52,7 +52,7 @@ class PluginRunner {
     required this._config,
     required this._storage,
     required this._recorder,
-    RunAdmission? admission,
+    required this._admission,
     RunAdmission? streamAdmission,
     this._streamHandler,
     this._streamTables = StreamTable.new,
@@ -61,8 +61,7 @@ class PluginRunner {
     this._streamWait = streamAdmissionWait,
     this._urgentWait = urgentAdmissionWait,
     this._settle = streamSettle,
-  }) : _admission = admission ?? RunAdmission(reserved: 1),
-       _streamAdmission = streamAdmission ?? RunAdmission(slots: 1);
+  }) : _streamAdmission = streamAdmission ?? RunAdmission(slots: 1);
 
   final PluginEngine _engine;
   final PluginFetchHandler _handler;
