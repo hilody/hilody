@@ -109,6 +109,44 @@ class _SlowImport implements SkillOps {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Answers every write with [answer].
+class _Answer implements SkillOps {
+  _Answer(this.real, this.answer);
+
+  final SkillOps real;
+  final SkillWrite answer;
+
+  @override
+  Future<SkillDraft> importDraft(parsed) => real.importDraft(parsed);
+
+  @override
+  Future<SkillWrite> importSkill(SkillDraft draft) async => answer;
+
+  @override
+  Future<SkillWrite> edit(
+    String id,
+    SkillDraft draft, {
+    required int expectedUpdatedAt,
+  }) async => answer;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Override _answer(SkillWrite answer) => skillOpsProvider.overrideWith(
+  (ref) => _Answer(SkillOps(ref.watch(aiSkillStoreProvider)), answer),
+);
+
+/// The iOS picker, which saves a complete file through its own dialog.
+class _IosPicker extends FakeDocumentPicker {
+  _IosPicker(this.save) : super.inMemory();
+
+  final DocumentExport save;
+
+  @override
+  DocumentExport get exportDocument => save;
+}
+
 const _exportRow = 'Export to a file…';
 
 /// A save dialog that gives the suggested name; [exists] as on Linux.
@@ -551,6 +589,85 @@ void main() {
     expect(find.text('Typed'), findsOneWidget);
   });
 
+  testWidgets('a write the store refuses never says imported', (tester) async {
+    for (final (answer, message) in [
+      (const SkillNameTaken(), 'added meanwhile'),
+      (const SkillInvalid([]), 'The skill was not imported'),
+    ]) {
+      await _open(
+        tester,
+        SkillDb(),
+        _skill(_md()),
+        overrides: [_answer(answer)],
+      );
+      await _tapImport(tester);
+      await _confirm(tester);
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.textContaining('Imported'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the file name is shown without hidden characters', (
+    tester,
+  ) async {
+    final picker = _file(utf8.encode(_md()), name: 'a\u202Eb.md');
+    await _open(tester, SkillDb(), picker);
+    await _tapImport(tester);
+    expect(find.textContaining('ab.md · '), findsOneWidget);
+  });
+
+  testWidgets('a variable used often has one line', (tester) async {
+    await _open(
+      tester,
+      SkillDb(),
+      _skill(_md(body: '{{title}} {{title}} {{nope}} {{nope}}')),
+    );
+    await _tapImport(tester);
+    expect(find.text('{{title}} · Now playing'), findsOneWidget);
+    expect(find.textContaining('{{nope}} · not in Hilody'), findsOneWidget);
+  });
+
+  testWidgets('a system dialog already open is silent', (tester) async {
+    Never busy() =>
+        throw const DocumentPickerException(DocumentPickerFailure.busy);
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = FakeDocumentPicker.inMemory()
+      ..onOpen = ((_) async => busy())
+      ..onCreate = (_, _) async => busy();
+    await _open(tester, db, picker);
+    await _tapImport(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    await _export(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(picker.opens, 1);
+  });
+
+  testWidgets('iOS: the export is done, cancelled or failed', (tester) async {
+    for (final (save, said) in <(DocumentExport, String?)>[
+      ((_, _) async => 'mix.md', 'Exported “Mix”'),
+      ((_, _) async => null, null),
+      (
+        (_, _) async =>
+            throw const DocumentPickerException(DocumentPickerFailure.failed),
+        'did not open',
+      ),
+    ]) {
+      final db = SkillDb();
+      await db.add('Mix');
+      await _open(tester, db, _IosPicker(save));
+      await _export(tester);
+      expect(
+        find.byType(SnackBar),
+        said == null ? findsNothing : findsOneWidget,
+      );
+      if (said != null) expect(find.textContaining(said), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('MIME types are asked on Android only', (tester) async {
     for (final platform in [TargetPlatform.android, TargetPlatform.linux]) {
       debugDefaultTargetPlatformOverride = platform;
@@ -839,6 +956,78 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '');
     await tester.pumpAndSettle();
     expect(_rowEnabled(tester), isFalse);
+  });
+
+  testWidgets('the editor exports the tool scope and cleaned text', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    final id = await db.add('Mix', tools: ['get_queue']);
+    final picker = _saver();
+    await _open(tester, db, picker, location: SettingsPaths.aiSkill(id));
+    await tester.enterText(find.byType(TextField).at(1), ' De\u202Esc ');
+    await tester.enterText(find.byType(TextField).at(2), 'Do\u202E it.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_exportRow));
+    await tester.pumpAndSettle();
+    expect(picker.lastText, contains('description: "Desc"\n'));
+    expect(picker.lastText, contains('allowed-tools: "get_queue"\n'));
+    expect(picker.lastText, contains('\n\nDo it.\n'));
+  });
+
+  testWidgets('no export while the editor writes', (tester) async {
+    final db = SkillDb();
+    final id = await db.add('Mix');
+    final gate = Completer<void>();
+    await _open(
+      tester,
+      db,
+      FakeDocumentPicker(),
+      location: SettingsPaths.aiSkill(id),
+      overrides: [
+        skillOpsProvider.overrideWith(
+          (ref) => GatedOps(SkillOps(ref.watch(aiSkillStoreProvider)), gate),
+        ),
+      ],
+    );
+    await tester.enterText(find.byType(TextField).first, 'Typed');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(_rowEnabled(tester), isFalse);
+    gate.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('no export while the editor reloads', (tester) async {
+    final db = SkillDb();
+    final id = await db.add('Mix');
+    Completer<void>? reading;
+    await _open(
+      tester,
+      db,
+      FakeDocumentPicker(),
+      location: SettingsPaths.aiSkill(id),
+      overrides: [
+        _answer(const SkillStale()),
+        aiSkillsProvider.overrideWith((ref) async {
+          await reading?.future;
+          return ref.read(aiSkillStoreProvider).all();
+        }),
+      ],
+    );
+    await tester.enterText(find.byType(TextField).first, 'Typed');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    reading = Completer<void>();
+    await tester.tap(find.widgetWithText(FilledButton, 'Reload'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(_rowEnabled(tester), isFalse);
+    reading.complete();
+    await tester.pumpAndSettle();
+    expect(_rowEnabled(tester), isTrue);
   });
 
   testWidgets('a new skill has no export row', (tester) async {
