@@ -446,6 +446,35 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets('the details are read only while the info page shows or is '
+      'swiped to', (tester) async {
+    final (host, container) = await _open(tester);
+    bool read() =>
+        container.exists(songCardDetailsProvider(host.h.tracks.first));
+    await _back(tester);
+    expect(_deck(tester).page, 'next');
+    expect(read(), isFalse);
+
+    // Half a swipe: the page is on screen and already has its rows.
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byType(KBottomDeck)),
+    );
+    await drag.moveBy(const Offset(40, 0));
+    await drag.moveBy(const Offset(100, 0));
+    await _rest(tester);
+    expect(read(), isTrue);
+    expect(find.textContaining('Added to library'), findsOneWidget);
+    await drag.up();
+    await _rest(tester);
+    expect(_deck(tester).page, 'info');
+    expect(find.textContaining('Added to library'), findsOneWidget);
+
+    await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
+    await _rest(tester);
+    expect(read(), isFalse);
+    await _finish(tester);
+  });
+
   testWidgets('a song change keeps the lyrics page', (tester) async {
     final (host, _) = await _open(tester);
     await host.run(tester, host.h.c.next);

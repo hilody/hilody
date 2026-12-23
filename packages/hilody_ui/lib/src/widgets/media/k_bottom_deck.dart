@@ -97,6 +97,11 @@ class KBottomDeck extends StatefulWidget {
   final String previousLabel;
   final String nextLabel;
 
+  /// Whether the page around [context] is on screen: the shown one, or one a
+  /// swipe is bringing in. True outside a deck.
+  static bool pageShownOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PageShown>()?.shown ?? true;
+
   /// Side of the square at the start of a page.
   static const double leadingSize = 28;
 
@@ -179,6 +184,15 @@ class KBottomDeck extends StatefulWidget {
 
   @override
   State<KBottomDeck> createState() => _KBottomDeckState();
+}
+
+class _PageShown extends InheritedWidget {
+  const _PageShown({required this.shown, required super.child});
+
+  final bool shown;
+
+  @override
+  bool updateShouldNotify(_PageShown old) => shown != old.shown;
 }
 
 class _KBottomDeckState extends State<KBottomDeck>
@@ -476,7 +490,11 @@ class _KBottomDeckState extends State<KBottomDeck>
             FractionalTranslation(
               key: ValueKey(row.id),
               translation: Offset((i - _position.value) * (rtl ? -1 : 1), 0),
-              child: row.child,
+              // A page at rest beside the shown one is a whole page away.
+              child: _PageShown(
+                shown: (i - _position.value).abs() < 0.99,
+                child: row.child,
+              ),
             ),
         ],
       ),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/format/duration_clock.dart';
 import '../../../../library/domain/history/history_days.dart';
+import '../../../../library/domain/info/song_details.dart';
 import '../../../../library/state/info/song_details_providers.dart';
 import '../../../../library/ui/info/song_info_formats.dart';
 import '../../../../lyrics/domain/lyrics_status.dart';
@@ -302,17 +303,28 @@ String _listenDay(AppLocalizations l10n, int epochMs) {
 
 /// The further facts of the current song under the tall Info page, at most
 /// [count]; a fact the app does not have is left out.
-class _InfoRows extends ConsumerWidget {
+class _InfoRows extends ConsumerStatefulWidget {
   const _InfoRows({required this.count});
 
   final int count;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_InfoRows> createState() => _InfoRowsState();
+}
+
+class _InfoRowsState extends ConsumerState<_InfoRows> {
+  /// What the page last showed: the read stops while it is off screen.
+  SongDetails? _last;
+
+  @override
+  Widget build(BuildContext context) {
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     if (id == null) return const SizedBox.shrink();
-    final d = ref.watch(songCardDetailsProvider(id)).value;
-    if (d == null) return const SizedBox.shrink();
+    if (KBottomDeck.pageShownOf(context)) {
+      _last = ref.watch(songCardDetailsProvider(id)).value ?? _last;
+    }
+    final d = _last;
+    if (d == null || d.id != id) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final locale = l10n.localeName;
     final remote = d.remote;
@@ -347,7 +359,8 @@ class _InfoRows extends ConsumerWidget {
     }
     return Column(
       children: [
-        for (final fact in facts.nonNulls.take(count)) KDeckRow(text: fact),
+        for (final fact in facts.nonNulls.take(widget.count))
+          KDeckRow(text: fact),
       ],
     );
   }
