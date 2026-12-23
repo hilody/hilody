@@ -23,7 +23,8 @@ class HeldTokenStore<T> {
       _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
 
-  /// Holds [package] under [token] and drops the oldest ones beyond [maxHeldPackages].
+  /// Holds [package] under [token] and drops the oldest ones beyond
+  /// [maxHeldPackages].
   void put(String token, T package) {
     _expire();
     _held[token] = (package: package, at: _clock());
