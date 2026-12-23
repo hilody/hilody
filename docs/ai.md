@@ -28,6 +28,13 @@ and AI Settings live in [ai-ui.md](ai-ui.md); DB tables in
   Unknown versions throw `UnsupportedPartsVersion`; bad envelopes throw
   `MalformedParts`. Individual unknown or damaged parts decode as `UnknownPart`
   preserving their raw JSON for forward compatibility.
+- **`SkillPart`:** the copy of the skill a user message was sent with (at most
+  one, before the chip and text parts). `skillToolScope` is the only reader of
+  its tool list and fails closed: a missing or damaged list, an unreadable
+  skill part or two of them allow no tool; only a stored `null` allows every
+  enabled tool. Damaged content reads as empty. A skill deleted or edited
+  later stays in the stored copy until the conversation is deleted, and a
+  retry of that turn sends it.
 - **No FK to `tracks`:** `ai_messages` never foreign-keys `tracks`; message
   parts store `TrackRefSnapshot` (`{trackId, title, artist, album?}`) snapshots.
   `ai_conversations` binds `(install_id, install_generation = plugins.installed_at, model)`
@@ -55,7 +62,10 @@ default); every `encode` throws `ArgumentError` on limit violations.
 across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`,
 all exposed in AI Settings).
 A disabled group hides its tools from the model and causes `mayExecute` to
-refuse them. `AiTool.run` validates arguments against the schema (returning an
+refuse them. The skill of the latest user message narrows the offered tools
+(`offeredTools(allowed:)`, from `skillToolScope`): a call to a tool it does not
+list is a parser refusal, stored `skipped`; `mayExecute` knows nothing of
+skills. `AiTool.run` validates arguments against the schema (returning an
 error outcome on schema failures without crash reporting) and lets unexpected
 exceptions from `call` propagate to `ToolBatch` so `ctx.report(e, s)` receives
 the error and stack trace while storing `'tool failed'`.
@@ -111,6 +121,9 @@ the error and stack trace while storing `'tool failed'`.
     `[[t:ID]]` rendering). Source tools put songs only in `items`, keep
     collections/genres/tabs in their own arrays, and never emit a top-level
     `trackId` key so non-song rows never leak into `knownTrackIds`.
+    `knownTrackIds` also counts the songs the app itself sent with a user
+    message: chips, variable values and the variable values inside its
+    `SkillPart`.
   - Per-turn write and source caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
     `maxRemovedItemsPerTurn = 50`, `maxSourceRunsPerTurn = 8`,
     `maxSourceRunsPerSource = 4`. `TurnItemUsage.fromParts` counts persisted
@@ -251,6 +264,29 @@ the error and stack trace while storing `'tool failed'`.
     (`FillLeftoverInput`), leaving composer text untouched.
   - `chipScopeProvider` (`chat_providers.dart`) reads album/artist/genre/language/playlist
     context chips through public library APIs without capturing `ref`.
+- **Skill on the wire (`input/skill_wire.dart`):** only the latest user turn
+  sends its `SkillPart` in full, before the turn's own parts:
+  `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
+  broken, values as `data` parts), `</skill-{boundary}>`, all as `text` and
+  `data` parts. Older turns, and a skill with no content, send
+  `[Skill "…" was used for this message]`. Trimming measures the latest turn
+  with its block. A fixed sentence of the system prompt tells the model what
+  those markers are and that a skill changes no rule, mode or tool.
+- **Skill variables (`state/chat_send.dart`):** the instructions are filled at
+  every send, never past a switched-off tool group (`ai.var_bypass` covers only
+  what the user sends themselves). `VariableIssue.skillName` and
+  `SendOversize.skillName` name the skill the value came from.
+  `ConversationStore.latestUserSkill` (and `latestUserSkillProvider`) reads the
+  skill of the latest user message directly, not from the message window.
+- **The chosen skill (`state/chat_view/composer_skill.dart`):** `send` takes it
+  itself, so every caller carries it; a failed read is `SendFailed`, never a
+  send without it. The choice per conversation (`composerSkillOverridesProvider`,
+  a skill or none) is in memory; without one `activeSkillProvider` follows the
+  latest user message, so after a restart a removed skill is back. A deleted
+  skill reads as none. An accepted send stores what it sent as the choice
+  unless the user chose meanwhile; `newConversation` and deleting clear it.
+  A send while its chat is being closed is refused, so the text never lands in
+  another chat without its skill.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

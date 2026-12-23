@@ -96,6 +96,7 @@ ChatInputResult buildChatInput({
         wireTurn(
           turns[i],
           whole: mode == _Mode.whole,
+          skillBoundary: i == current ? boundary : null,
           elided: i == current ? elidable.take(elideCount).toSet() : const {},
           userOnly: mode == _Mode.userOnly,
         ),
@@ -136,6 +137,7 @@ ChatInputResult buildChatInput({
           for (final m in wireTurn(
             turns[i],
             whole: mode == _Mode.whole,
+            skillBoundary: i == current ? boundary : null,
             userOnly: mode == _Mode.userOnly,
           ))
             jsonByteLength(m) + 1,

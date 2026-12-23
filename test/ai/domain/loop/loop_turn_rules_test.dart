@@ -19,6 +19,7 @@ import 'package:hilody/src/ai/domain/loop/may_execute.dart';
 import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/state/stored_error_card.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
@@ -861,6 +862,69 @@ void main() {
         ChatCardKind.pluginError,
       );
     });
+  });
+
+  test('a tool outside the skill\'s list is stored skipped and never runs, '
+      'also after a restart', () async {
+    rig = await Rig.create(
+      permission: AiPermission.auto,
+      script: [
+        replies('', calls: [toolCall('write_a')]),
+        replies('after'),
+      ],
+    );
+    // Stop right after the reply is committed, before any tool runs.
+    rig.env.onPlugin = () async {
+      if ((await rig.cards()).isNotEmpty) throw StateError('crash');
+    };
+    final start = await rig.driver.send(const [
+      SkillPart(
+        source: SkillSource.user,
+        id: '1',
+        name: 'Reader',
+        tools: ['read_a'],
+      ),
+      TextPart('go'),
+    ]);
+    await (start as DriverStarted).done;
+
+    rig.env.onPlugin = null;
+    final restarted = rig.newDriver();
+    await ((await restarted.retry()) as DriverStarted).done;
+
+    final card = (await rig.cards()).single;
+    expect(card.state, AiMessageState.skipped);
+    expect(resultText(card), 'not run: unknown tool');
+    expect(rig.tool('write_a').runs, isEmpty);
+    expect(rig.runner.runs, 2);
+    for (final request in rig.runner.requests) {
+      expect(
+        [for (final t in request.input['tools']! as List) (t as Map)['name']],
+        ['read_a'],
+      );
+    }
+    await restarted.dispose();
+  });
+
+  test('an unreadable skill offers no tool and runs none', () async {
+    rig = await Rig.create(
+      permission: AiPermission.auto,
+      script: [
+        replies('', calls: [toolCall('write_a')]),
+        replies('after'),
+      ],
+    );
+    final start = await rig.driver.send(const [
+      UnknownPart({'t': 'skill'}),
+      TextPart('go'),
+    ]);
+    await (start as DriverStarted).done;
+
+    expect((await rig.cards()).single.state, AiMessageState.skipped);
+    expect(rig.tool('write_a').runs, isEmpty);
+    for (final request in rig.runner.requests) {
+      expect(request.input['tools'] ?? const [], isEmpty);
+    }
   });
 
   group('stored refusals and ask-mode write gate', () {

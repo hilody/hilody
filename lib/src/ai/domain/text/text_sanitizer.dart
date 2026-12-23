@@ -17,8 +17,9 @@
 /// U+2800 or those from U+13430, stay.
 ///
 /// A variation selector (U+180B-180D, U+180F, U+FE00-FE0F, U+E0100-E01EF)
-/// stays only right after a base character (not white space, a mark or a format
-/// character), so at most one per base. A subdivision flag emoji loses its
+/// stays only right after a base character (not white space, a mark, a format
+/// character, an ASCII letter or one of `<>/-`, where it could hide a data or
+/// skill marker), so at most one per base. A subdivision flag emoji loses its
 /// tags and shows as a plain black flag.
 ///
 /// Line breaks (LF, CR, CRLF, NEL, U+2028, U+2029) are kept as one `\n` when
@@ -68,7 +69,8 @@ String sanitizeText(String input, {bool keepLineBreaks = false}) {
   return out.toString();
 }
 
-final _notABase = RegExp(r'[\s\p{M}\p{Cf}]', unicode: true);
+/// ASCII digits, `#` and `*` stay bases: keycap emoji are built on them.
+final _notABase = RegExp(r'[\s\p{M}\p{Cf}A-Za-z<>/-]', unicode: true);
 
 bool _isVariationSelector(int u) =>
     (u >= 0x180B && u <= 0x180D) ||
