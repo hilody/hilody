@@ -38,6 +38,29 @@ void main() {
     });
   }
 
+  testWidgets('an add row is read apart from its section title', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        SetupSection(
+          title: const Text('Folders'),
+          children: [
+            SetupAddRow(
+              icon: KIcons.folderAdd,
+              label: const Text('Add folder'),
+              onTap: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSemantics(find.text('Add folder')).label, 'Add folder');
+    semantics.dispose();
+  });
+
   testWidgets('a value row without an icon has no leading slot', (
     tester,
   ) async {
