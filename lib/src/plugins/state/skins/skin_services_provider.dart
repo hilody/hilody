@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../../platform/state/document_picker_provider.dart';
 import '../../../platform/state/platform_providers.dart';
+import '../../data/install/package_sources.dart';
 import '../../data/install/write_queue.dart';
 import '../../data/skins/skin_actions.dart';
 import '../../data/skins/skin_activity.dart';
@@ -96,9 +97,11 @@ final skinServicesProvider = Provider<SkinServices>((ref) {
     queue: queue,
     sweeper: sweeper,
     held: SkinHeldPackages(
-      fetcher: fetcher,
-      guard: pluginServices.guard,
-      picker: ref.read(documentPickerProvider),
+      sources: PackageSources(
+        fetcher: fetcher,
+        guard: pluginServices.guard,
+        picker: ref.read(documentPickerProvider),
+      ),
       decoder: decoder,
       rows: rows,
       repoRows: repoRows,

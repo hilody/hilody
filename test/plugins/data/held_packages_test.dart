@@ -59,7 +59,7 @@ void main() {
   late FakeChecker checker;
   late FakeDocumentPicker picker;
   late HeldPackages held;
-  late HeldTokenStore tokens;
+  late HeldTokenStore<HeldPackage> tokens;
   var now = DateTime(2026);
   var resolved = [publicIp()];
   Uint8List zip = validZip();

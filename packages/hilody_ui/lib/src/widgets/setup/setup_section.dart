@@ -6,6 +6,7 @@ import '../k_gap.dart';
 import 'k_dependent_rows.dart';
 import 'setup_row_frame.dart' show SetupRowSlot;
 import '../k_help_icon.dart';
+import '../k_label_value_bar.dart';
 import 'setup_section_pulse.dart';
 
 /// A group of a setup page: a heading, an optional caption and a rounded
@@ -44,14 +45,16 @@ class SetupSection extends StatelessWidget {
   final String? hintTitle;
 
   /// A button beside the title (for example "Cập nhật tất cả"). From 1.5x
-  /// text scale it moves under the title, unless [inlineAction] is set.
+  /// text scale it moves under the title when both do not fit on one line,
+  /// unless [inlineAction] is set.
   final Widget? action;
 
   /// Keeps [action] beside the title at every text scale (an icon button
   /// that must not move the heading row).
   final bool inlineAction;
 
-  /// From this text scale [action] drops under the title.
+  /// From this text scale [action] drops under the title rather than squeeze
+  /// it.
   static const double _stackScale = 1.5;
 
   /// False when [children] bring their own card (the permission card).
@@ -149,12 +152,19 @@ class SetupSection extends StatelessWidget {
         ],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        titleRow,
-        Align(alignment: AlignmentDirectional.centerEnd, child: action),
-      ],
+    return KLabelValueBar(
+      spacing: 0,
+      label: titleRow,
+      valueAtEnd: true,
+      // Large text needs the room more than the padding does.
+      value: TextButtonTheme(
+        data: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+          ).merge(TextButtonTheme.of(context).style),
+        ),
+        child: action!,
+      ),
     );
   }
 }
