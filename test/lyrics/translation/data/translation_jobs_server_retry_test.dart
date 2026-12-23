@@ -182,17 +182,50 @@ void main() {
     expect((await rig.store.lookup(_cacheKey(key)))!.complete, isTrue);
   });
 
-  test('settings saved while waiting are the ones kept', () async {
-    rigOf(delay: const Duration(milliseconds: 50));
-    script([_serverError]);
+  test('a dropped chunk beside a resend that found no slot: the run goes '
+      'on', () async {
+    rigOf(parallel: 2, maxLines: 1);
+    final hand = HandRuns();
+    rig.runner.on(_a, 'translate', hand.call);
+    final other = keyOf(hashOf(['z']));
+    rig.jobs.request(other, const JobRequest(lines: ['z']), view);
+    await until(() => hand.running.length == 1);
     rig.jobs.request(key, const JobRequest(lines: lines), view);
-    await until(() => rig.runner.calls.length == 1);
+    await until(() => hand.running.length == 2);
+    // "b" waits behind "z" and is dropped when its turn comes.
+    rig.on = false;
+    hand.answer(translated);
     await pumpEventQueue();
-    rig.services.plugins[_a] = snapshotOf(_a, settings: '{"new":1}');
-    await rig.jobs.whenIdle();
-    final row = await rig.store.lookup(_cacheKey(key));
-    expect(row!.settingsJson, '{"new":1}');
+    rig.on = true;
+    hand.answer((_) => _serverError);
+    await until(() => hand.running.isNotEmpty);
+    hand.answer((_) => const RunBusy());
+    await answerRest(hand);
+    expect(rig.jobs.statuses, isEmpty);
+    expect((await rig.store.lookup(_cacheKey(key)))!.complete, isTrue);
   });
+
+  test(
+    'settings saved while waiting: the row still reads as differing',
+    () async {
+      final hand = handRig(delay: const Duration(milliseconds: 50));
+      await until(() => hand.running.length == 2);
+      hand.answer((_) => _serverError);
+      await pumpEventQueue();
+      rig.services.plugins[_a] = snapshotOf(
+        _a,
+        maxLines: 1,
+        settings: '{"new":1}',
+      );
+      await until(() => hand.running.length == 2);
+      // The one sent again comes back first.
+      hand.answer(translated, at: 1);
+      await pumpEventQueue();
+      await answerRest(hand);
+      final row = await rig.store.lookup(_cacheKey(key));
+      expect(row!.settingsJson, snapshotOf(_a).settingsJson);
+    },
+  );
 
   test('each chunk of a pass has its own resend', () async {
     rigOf(maxLines: 1);

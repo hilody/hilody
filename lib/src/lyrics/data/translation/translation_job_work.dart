@@ -173,9 +173,11 @@ class TranslationJobWork {
         }
         final progressed = outcomes.contains((null, null));
         // A dropped waiter ends the job only when nobody wants it any more,
-        // or nothing was kept (so the loop always ends).
+        // or nothing was kept or is to be asked again (each reason has its own
+        // limit, so the loop always ends).
+        final again = outcomes.any((o) => o.$2 != null);
         if (outcomes.any((o) => o.$1 is JobDropped) &&
-            !(progressed && _wanted(job))) {
+            !((progressed || again) && _wanted(job))) {
           return const JobDropped();
         }
         final failed = JobFailedEnd(
@@ -215,7 +217,6 @@ class TranslationJobWork {
     Completer<void> blocked,
   ) async {
     var resending = false;
-    var planned = snap;
     void block(TranslationFailure failure) {
       if (_userMustAct(failure) && !blocked.isCompleted) blocked.complete();
     }
@@ -223,7 +224,7 @@ class TranslationJobWork {
     Future<ChunkResult> send() => gate.run(
       () => _wanted(job) && !(resending && blocked.isCompleted),
       () async {
-        final result = await _send(job, planned, chunk);
+        final result = await _send(job, snap, chunk);
         // Before the slot passes on, so a resend queued behind sees it.
         if (result case ChunkFailed(:final failure)) block(failure);
         return result;
@@ -249,9 +250,6 @@ class TranslationJobWork {
         await Future.any([woke.future, blocked.future]);
         timer.cancel();
         if (blocked.isCompleted) return (null, RequeueReason.server);
-        // Settings saved during the wait are the ones this send uses.
-        final fresh = await services.snapshot(job.key.installId);
-        if (fresh != null && fresh.version == snap.version) planned = fresh;
         result = await send();
       }
       // A sent chunk is cached even when nobody wants the job any more;
@@ -259,15 +257,15 @@ class TranslationJobWork {
       if (!alive()) return const (JobDropped(), null);
       switch (result) {
         case ChunkDone(chunk: final answer):
-          job.partialVersion = planned.version;
+          job.partialVersion = snap.version;
           // The first chunk's settings stay for the whole run.
-          job.partialSettings ??= planned.settingsJson;
+          job.partialSettings ??= snap.settingsJson;
           job.detected.addAll(answer.detected);
-          final end = await _keep(job, planned, answer.texts);
+          final end = await _keep(job, snap, answer.texts);
           if (end case JobFailedEnd(:final failure)) block(failure);
           return (end, null);
         case ChunkFailed(:final failure):
-          return (JobFailedEnd(failure, version: planned.version), null);
+          return (JobFailedEnd(failure, version: snap.version), null);
         case ChunkRequeue(:final reason):
           return (null, reason);
         case ChunkCancelled():
