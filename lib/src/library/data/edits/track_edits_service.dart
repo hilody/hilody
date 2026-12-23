@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
 import '../../../foundation/result.dart';
+import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/scan/album_grouping.dart';
 import '../../domain/tags/extra_tags.dart';
@@ -11,6 +12,7 @@ import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../scan/album_resolve_pass.dart';
 import '../scan/scan_writer.dart' show hasStoredTags;
+import 'edited_albums.dart';
 import 'edited_covers.dart';
 import 'track_edits_store.dart';
 import 'track_rebuilder.dart';
@@ -46,9 +48,16 @@ class TrackEditsService {
   /// creates no edit, but typing the original into an edited field keeps the
   /// field locked: only [TrackEditOp.unlock] gives it back.
   ///
+  /// A song renamed into the name of an existing album joins it. When several
+  /// albums have that name, [albums] answers which (see [AlbumQuestion]).
+  ///
   /// Songs that cannot be edited are skipped and reported. Throws
-  /// [TrackEditRefused], or the database error, with nothing written.
-  Future<TrackEditsSaved> save(List<TrackEditOp> ops) async {
+  /// [TrackEditRefused], [TrackEditNeedsAlbum], or the database error, with
+  /// nothing written.
+  Future<TrackEditsSaved> save(
+    List<TrackEditOp> ops, {
+    Map<AlbumKey, String?> albums = const {},
+  }) async {
     final ids = {for (final op in ops) op.trackId.value};
     if (ids.length != ops.length) {
       throw ArgumentError('one operation per song');
@@ -56,6 +65,7 @@ class TrackEditsService {
     if (ops.isEmpty) return const TrackEditsSaved();
     final skipped = <TrackId, TrackEditSkip>{};
     final before = <StoredTags>[];
+    final songs = <EditedSong>[];
     final titles = <String>{};
     late Future<TrackEditsSaved> Function() saved;
     await db.transaction(() async {
@@ -77,11 +87,13 @@ class TrackEditsService {
       final rebuilds = <TrackRebuilder, List<TrackRebuild>>{};
       final reread = <int>[];
       final refetch = <int>[];
+      // Songs whose original album id is unknown, and their override so far.
+      final unknownIds = <int, ({String kind, String? albumId})>{};
       for (final op in ops) {
         final tags = stored[op.trackId.value];
         final source = sources[tags?.track.sourceId];
         final edit = edits[tags?.track.uid];
-        if (_skipOf(tags, source, edit) case final reason?) {
+        if (trackEditSkipOf(tags, source, edit) case final reason?) {
           skipped[op.trackId] = reason;
           continue;
         }
@@ -95,14 +107,72 @@ class TrackEditsService {
         );
         if (plan == null) continue;
         await _writeEdits(op.trackId, tags, source.kind, plan, now);
+        songs.add(
+          EditedSong(
+            tags: tags,
+            rebuilder: rebuilder,
+            originalAlbumId: plan.idUnknown
+                ? null
+                : plan.rebuild.base.mbAlbumId,
+            source: plan.source,
+            decidesAlbum: plan.decidesAlbum,
+            albumId: plan.edits.albumId,
+            saveAlbumId: (albumId) {
+              if (plan.idUnknown) {
+                unknownIds[tags.track.id] = (
+                  kind: source.kind,
+                  albumId: albumId,
+                );
+              }
+              return _writeEdits(
+                op.trackId,
+                tags,
+                source.kind,
+                plan.withAlbumId(albumId),
+                now,
+              );
+            },
+          ),
+        );
         (rebuilds[rebuilder] ??= []).add(plan.rebuild);
         if (plan.reread) reread.add(tags.track.id);
         if (plan.refetch) refetch.add(tags.track.id);
+        if (plan.idUnknown) {
+          unknownIds[tags.track.id] = (
+            kind: source.kind,
+            albumId: plan.edits.albumId,
+          );
+        }
         before.add(tags);
       }
       if (before.isEmpty) return;
       for (final e in rebuilds.entries) {
         await e.key.rebuild(db, e.value, now: now);
+      }
+      titles.addAll([for (final t in before) ?t.track.albumBaseTitleKey]);
+      for (final part in before.slices(500)) {
+        final title = db.tracks.albumBaseTitleKey;
+        final query = db.selectOnly(db.tracks, distinct: true)
+          ..addColumns([title])
+          ..where(db.tracks.id.isIn([for (final t in part) t.track.id]));
+        titles.addAll([for (final r in await query.get()) ?r.read(title)]);
+      }
+      final keys = await EditedCoverKeys.read(db, before, titles);
+      await assignAlbumIds(
+        db,
+        songs,
+        grouping: grouping(),
+        titles: titles,
+        choices: albums,
+        now: now,
+      );
+      // An override given up leaves the column empty: only a new read has the
+      // id of the tags.
+      for (final MapEntry(key: id, value: (:kind, :albumId))
+          in unknownIds.entries) {
+        if (albumId != null) continue;
+        if (!noFileNameKinds.contains(kind)) reread.add(id);
+        if (kind == SourceKind.subsonic) refetch.add(id);
       }
       for (final part in reread.slices(500)) {
         await (db.update(db.tracks)..where((t) => t.id.isIn(part))).write(
@@ -115,15 +185,6 @@ class TrackEditsService {
           const TracksCompanion(revision: Value(null)),
         );
       }
-      titles.addAll([for (final t in before) ?t.track.albumBaseTitleKey]);
-      for (final part in before.slices(500)) {
-        final title = db.tracks.albumBaseTitleKey;
-        final query = db.selectOnly(db.tracks, distinct: true)
-          ..addColumns([title])
-          ..where(db.tracks.id.isIn([for (final t in part) t.track.id]));
-        titles.addAll([for (final r in await query.get()) ?r.read(title)]);
-      }
-      final keys = await EditedCoverKeys.read(db, before, titles);
       // Inside the transaction: the rows hold base album keys until grouped,
       // and no later scan regroups files that did not change.
       await albumResolvePass(db, grouping: grouping(), baseTitleKeys: titles);
@@ -150,15 +211,6 @@ class TrackEditsService {
     return saved();
   }
 
-  TrackEditSkip? _skipOf(StoredTags? tags, Source? source, StoredTrackEdit? e) {
-    if (tags == null || source == null || source.deletedAt != null) {
-      return TrackEditSkip.gone;
-    }
-    if (tags.track.status == TrackStatus.missing) return TrackEditSkip.missing;
-    if (tags.track.lib != 1) return TrackEditSkip.notInLibrary;
-    return e is UnusableTrackEdit ? TrackEditSkip.unreadableEdits : null;
-  }
-
   /// The edits of one song after [op]; null when nothing changes.
   _Plan? _plan(
     TrackEditOp op,
@@ -177,16 +229,26 @@ class TrackEditsService {
 
     op.unlock.forEach(unlock);
     // Without a title a file shows its name; other songs have none to show.
-    final namedByFile = !_noFileName.contains(kind);
+    final namedByFile = !noFileNameKinds.contains(kind);
     for (final MapEntry(key: field, :value) in op.set.entries) {
       if (field == TrackEditField.title && value == null && !namedByFile) {
         unlock(field);
       } else if (fields.containsKey(field) ||
-          value != _currentValue(tags, field)) {
+          value != currentTrackValue(tags, field)) {
         fields[field] = value;
       }
     }
-    final next = TrackEdits(fields);
+    // Without a field that decides the album there is nothing to override.
+    final decidesAlbum = [
+      TrackEditField.album,
+      TrackEditField.albumArtist,
+      TrackEditField.artist,
+      if (grouping().byYear) TrackEditField.releaseDate,
+    ].any(fields.containsKey);
+    final next = TrackEdits(
+      fields,
+      albumId: decidesAlbum ? edit?.edits.albumId : null,
+    );
     if (next == (edit?.edits ?? const TrackEdits.empty())) return null;
 
     // The row holds no edits before the first save, so its columns are the
@@ -207,6 +269,8 @@ class TrackEditsService {
       if (edit == null && read && encodeTrackSource(base).isOk) source = base;
     }
     final lost = source == null ? unlocked : const <TrackEditField>{};
+    // Without the recorded source the column holds the override, not the tag.
+    final idUnknown = source == null && edit?.edits.albumId != null;
     return _Plan(
       edits: next,
       source: source,
@@ -220,10 +284,12 @@ class TrackEditsService {
           for (final f in lost)
             if (f != TrackEditField.title || namedByFile) f: null,
           ...next.fields,
-        }),
+        }, albumId: next.albumId ?? (idUnknown ? '' : null)),
       ),
       reread: lost.isNotEmpty && namedByFile,
       refetch: lost.isNotEmpty && kind == SourceKind.subsonic,
+      decidesAlbum: decidesAlbum,
+      idUnknown: idUnknown,
     );
   }
 
@@ -256,12 +322,19 @@ class TrackEditsService {
   }
 }
 
-/// Kinds whose locator is a server or plugin id, never a file name.
-const _noFileName = {
-  SourceKind.plugin,
-  SourceKind.subsonic,
-  SourceKind.jellyfin,
-};
+/// Why the edits of a song cannot be changed; null when they can.
+TrackEditSkip? trackEditSkipOf(
+  StoredTags? tags,
+  Source? source,
+  StoredTrackEdit? e,
+) {
+  if (tags == null || source == null || source.deletedAt != null) {
+    return TrackEditSkip.gone;
+  }
+  if (tags.track.status == TrackStatus.missing) return TrackEditSkip.missing;
+  if (tags.track.lib != 1) return TrackEditSkip.notInLibrary;
+  return e is UnusableTrackEdit ? TrackEditSkip.unreadableEdits : null;
+}
 
 class _Plan {
   const _Plan({
@@ -270,7 +343,14 @@ class _Plan {
     required this.rebuild,
     required this.reread,
     required this.refetch,
+    required this.decidesAlbum,
+    required this.idUnknown,
   });
+
+  final bool decidesAlbum;
+
+  /// The override is given up or replaced without knowing the tag's own id.
+  final bool idUnknown;
 
   final TrackEdits edits;
 
@@ -283,9 +363,20 @@ class _Plan {
 
   /// The same for a Subsonic song: only the server has it.
   final bool refetch;
+
+  _Plan withAlbumId(String? albumId) => _Plan(
+    edits: TrackEdits(edits.fields, albumId: albumId),
+    source: source,
+    rebuild: rebuild,
+    reread: reread,
+    refetch: refetch,
+    decidesAlbum: decidesAlbum,
+    idUnknown: idUnknown,
+  );
 }
 
-String? _currentValue(StoredTags tags, TrackEditField field) {
+/// The value of [field] as the row holds it now.
+String? currentTrackValue(StoredTags tags, TrackEditField field) {
   final t = tags.track;
   final extra = decodeExtraTags(tags.details?.extraTags);
   return switch (field) {
@@ -300,7 +391,8 @@ String? _currentValue(StoredTags tags, TrackEditField field) {
     TrackEditField.trackTotal => t.trackTotal?.toString(),
     TrackEditField.discNo => t.discNo?.toString(),
     TrackEditField.discTotal => t.discTotal?.toString(),
-    TrackEditField.language => t.language,
+    // A guess is not a tag.
+    TrackEditField.language => t.languageDetected == 1 ? null : t.language,
     TrackEditField.comment => tags.details?.comment,
     TrackEditField.description => extra.description,
   };

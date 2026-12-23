@@ -37,7 +37,8 @@ final queueTracksChangedProvider = StreamProvider<int>((ref) {
 /// Most infos kept at once; the oldest touched are dropped first.
 const int queueRowInfoCapacity = 1000;
 
-/// A `tracks` change reloads the window this long after the last change.
+/// The window reloads this long after the first `tracks` change not read yet:
+/// changes that keep coming (a scan) do not push it back.
 const Duration queueRowInfoReloadDelay = Duration(seconds: 1);
 
 /// Infos of the queue rows near the viewport. A 20 000-entry queue never
@@ -117,7 +118,7 @@ class QueueRowInfos extends Notifier<Map<TrackId, TrackInfo>> {
   }
 
   void _scheduleReload() {
-    _debounce?.cancel();
+    if (_debounce?.isActive ?? false) return;
     _debounce = Timer(queueRowInfoReloadDelay, _reload);
   }
 

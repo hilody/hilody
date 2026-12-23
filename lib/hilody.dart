@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:media_kit/media_kit.dart';
 
 import 'hilody_bootstrap.dart';
@@ -34,6 +35,7 @@ import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
 import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
+import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/ui/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
@@ -88,6 +90,8 @@ import 'src/router/state/router_provider.dart';
 import 'src/router/ui/hilody_app.dart';
 import 'src/screens/screens_extension.dart';
 import 'src/screens/settings/state/appearance_settings.dart';
+import 'src/screens/settings/ui/library/artist_split_page.dart';
+import 'src/screens/settings/ui/library/genre_split_page.dart';
 import 'src/shell/ui/ask_ai_entry_shell.dart';
 import 'src/shell/ui/chat_host_shell.dart';
 import 'src/shell/ui/playback_notice_listener.dart' as notice_listener;
@@ -218,6 +222,16 @@ final remoteCoversOverride = remoteCoversProvider.overrideWith(
 /// Tag edits of plugin songs are laid over their cards by the online module.
 final pluginTrackRebuilderOverride = pluginTrackRebuilderProvider.overrideWith(
   (ref) => ref.read(onlineTrackRebuilderProvider),
+);
+
+/// "Dấu tách" of the edit screen opens the split settings over the form, so
+/// its draft stays.
+final tagSplitPageOverride = tagSplitPageProvider.overrideWithValue(
+  (context, {required genre}) => Scaffold(
+    body: SafeArea(
+      child: genre ? const GenreSplitPage() : const ArtistSplitPage(),
+    ),
+  ),
 );
 
 /// Colours of plugin covers come from the online module, which computes and
@@ -353,6 +367,7 @@ Widget buildHilodyRoot({
       remoteCoversOverride,
       remoteCoverColorsOverride,
       pluginTrackRebuilderOverride,
+      tagSplitPageOverride,
       installedSkinSeekStylesOverride,
       ...overrides,
     ],

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
 
+import '../../domain/tags/track_edits.dart';
 import 'song_info_spec.dart';
 
 /// A link or "go to folder" was chosen: the opener closes the route and opens
@@ -17,6 +18,7 @@ class SongInfoRowActions {
     required this.goFolder,
     required this.reveal,
     required this.toggleFavorite,
+    required this.edit,
   });
 
   /// A link was chosen: the page closes and the library page opens.
@@ -34,4 +36,7 @@ class SongInfoRowActions {
 
   /// Sets the favorite mark to the given value.
   final ValueChanged<bool> toggleFavorite;
+
+  /// Opens the edit screen in [TrackEditField].
+  final ValueChanged<TrackEditField> edit;
 }

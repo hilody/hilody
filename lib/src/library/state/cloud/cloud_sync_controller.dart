@@ -389,6 +389,7 @@ class CloudSyncController implements AccountSync {
             db,
             provider as RemoteScanProvider,
             readRules: runner.readRules,
+            runLibraryPasses: runner.runLibraryPasses,
           ).run(
             uid,
             cancel,

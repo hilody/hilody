@@ -144,6 +144,7 @@ void main() {
       ]);
       expect(rowIds(spec.advanced), [
         MenuItemId.openOnSource,
+        MenuItemId.edit,
         MenuItemId.lyrics,
       ]);
       expect(spec.actionBar?.kind, MenuBarKind.song);
@@ -169,6 +170,7 @@ void main() {
       ]);
       expect(rowIds(spec.advanced), [
         MenuItemId.openOnSource,
+        MenuItemId.edit,
         MenuItemId.lyrics,
         MenuItemId.library,
       ]);
@@ -393,7 +395,11 @@ void main() {
       [MenuItemId.goTo, MenuItemId.copy],
       [MenuItemId.advanced],
     ]);
-    expect(rowIds(spec.advanced), [MenuItemId.lyrics, MenuItemId.library]);
+    expect(rowIds(spec.advanced), [
+      MenuItemId.edit,
+      MenuItemId.lyrics,
+      MenuItemId.library,
+    ]);
     expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
     expect(hasRow(spec, MenuItemId.radio), isFalse);
     expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');

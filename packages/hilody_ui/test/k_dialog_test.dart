@@ -35,6 +35,42 @@ const _wideBody = Dialog(
 
 void main() {
   group('showKDialog', () {
+    testWidgets('a sheet opened from its body keeps its own width', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1300, 900));
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (c) => showKDialog<void>(
+              c,
+              maxWidth: 760,
+              builder: (_) => Dialog(
+                child: _opener(
+                  (c) => showKSheet<void>(
+                    c,
+                    maxWidth: 460,
+                    builder: (_) => const SizedBox(
+                      key: Key('card'),
+                      width: double.infinity,
+                      height: 50,
+                    ),
+                  ),
+                  [],
+                ),
+              ),
+            ),
+            [],
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open').last);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byKey(const Key('card'))).width, 460);
+    });
+
     testWidgets('default width is capped at KLayout.dialog', (tester) async {
       useWindow(tester, const Size(1300, 900));
       await tester.pumpWidget(

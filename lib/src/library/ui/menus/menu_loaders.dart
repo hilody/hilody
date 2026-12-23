@@ -10,6 +10,7 @@ import '../../../database/state/database_providers.dart';
 import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../data/browse/detail_queries.dart';
@@ -25,6 +26,7 @@ import '../../domain/browse/folder_tree.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/selection_providers.dart';
+import '../../state/edit/track_edits_providers.dart';
 import '../../state/cloud/cloud_account_states_impl.dart'
     show readCloudAccountState;
 import '../../state/favorites_providers.dart';
@@ -209,20 +211,24 @@ Future<MenuSpec> albumMenuSpec(
     scope: scope,
   )).where((a) => a.key == encoded).firstOrNull;
   if (album == null) throw ItemGoneException('album $encoded');
+  // Play takes the songs in the sort the album page shows.
+  Future<List<TrackId>> idsNow() => songIds(
+    db,
+    scope,
+    container.read(
+      detailSortProvider((list: BrowseList.albumTracks, item: encoded)),
+    ),
+    '',
+  );
+  final ids = await idsNow();
   return buildAlbumMenu(
     AlbumMenuData(
       album: album,
       key: key,
       owners: await albumOwners(db, key),
-      // Play takes the songs in the sort the album page shows.
-      ids: await songIds(
-        db,
-        scope,
-        container.read(
-          detailSortProvider((list: BrowseList.albumTracks, item: encoded)),
-        ),
-        '',
-      ),
+      ids: ids,
+      canEdit: await container.read(tagEditorStoreProvider).anyEditable(ids),
+      editIds: idsNow,
       folders: await foldersOf(db, scope),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),

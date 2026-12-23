@@ -259,6 +259,9 @@ Future<T?> kShowDialogCard<T>(
           backgroundColor: surface,
           shape: KModal.dialogShape,
           clipBehavior: Clip.antiAlias,
+          // Dialog's own default: a card opened from a showKDialog body must
+          // not take that dialog's width from the theme.
+          constraints: const BoxConstraints(minWidth: 280),
           // Loose maxWidth unlike showKDialog's tight width: sheet and picker
           // bodies stretch to fill the card width themselves.
           child: ConstrainedBox(

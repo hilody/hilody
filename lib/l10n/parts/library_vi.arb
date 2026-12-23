@@ -515,6 +515,7 @@
   "libraryMenuFavoriteAll": "Thêm tất cả vào Yêu thích",
   "libraryMenuEditSong": "Sửa thông tin bài",
   "libraryMenuEditAlbum": "Sửa thông tin album",
+  "libraryMenuEditNotInLibrary": "Thêm vào Thư viện để sửa",
   "libraryMenuSelect": "Chọn",
   "libraryMenuDeselect": "Bỏ chọn",
   "libraryMenuAskAiSong": "Hỏi AI về bài này",
@@ -740,6 +741,15 @@
     }
   },
   "libraryInfoMissingTitle": "Không tìm thấy tệp",
+  "libraryInfoEditedTooltip": "Đã sửa trong Hilody · mở để sửa",
+  "libraryInfoEditedSpoken": "{label} đã sửa trong Hilody, mở để sửa",
+  "@libraryInfoEditedSpoken": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMissingBody": "Mất từ {date}. Bài vẫn trong thư viện với thông tin lần đọc cuối; sẽ có lại khi tệp quay về và quét lại.",
   "@libraryInfoMissingBody": {
     "placeholders": {

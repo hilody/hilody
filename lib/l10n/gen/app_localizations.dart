@@ -3058,6 +3058,12 @@ abstract class AppLocalizations {
   /// **'Edit album info'**
   String get libraryMenuEditAlbum;
 
+  /// No description provided for @libraryMenuEditNotInLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Library to edit'**
+  String get libraryMenuEditNotInLibrary;
+
   /// No description provided for @libraryMenuSelect.
   ///
   /// In en, this message translates to:
@@ -3651,6 +3657,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'File not found'**
   String get libraryInfoMissingTitle;
+
+  /// No description provided for @libraryInfoEditedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited in Hilody · open to edit'**
+  String get libraryInfoEditedTooltip;
+
+  /// No description provided for @libraryInfoEditedSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} edited in Hilody, open to edit'**
+  String libraryInfoEditedSpoken(String label);
 
   /// No description provided for @libraryInfoMissingBody.
   ///
@@ -5723,6 +5741,810 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Images'**
   String get coverLinuxDialogLabel;
+
+  /// Song info edit screen: Title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit song info'**
+  String get tagEditTitle;
+
+  /// Song info edit screen: TitleAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'Edit album info'**
+  String get tagEditTitleAlbum;
+
+  /// Song info edit screen: TitleMany
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Edit 1 song} other{Edit {count} songs}}'**
+  String tagEditTitleMany(int count);
+
+  /// Song info edit screen: SubtitleMany
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song selected} other{{count} songs selected}}'**
+  String tagEditSubtitleMany(int count);
+
+  /// Song info edit screen: SubtitleAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'{album} · {count, plural, one{1 song} other{{count} songs}}'**
+  String tagEditSubtitleAlbum(Object album, int count);
+
+  /// Song info edit screen: Songs
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song} other{{count} songs}}'**
+  String tagEditSongs(int count);
+
+  /// Song info edit screen: Save
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get tagEditSave;
+
+  /// Song info edit screen: Saving
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get tagEditSaving;
+
+  /// Song info edit screen: SavingStatus
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get tagEditSavingStatus;
+
+  /// Song info edit screen: SaveShortcut
+  ///
+  /// In en, this message translates to:
+  /// **'Save (Ctrl+S)'**
+  String get tagEditSaveShortcut;
+
+  /// Song info edit screen: Cancel
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get tagEditCancel;
+
+  /// Song info edit screen: Back
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get tagEditBack;
+
+  /// Song info edit screen: Nothing
+  ///
+  /// In en, this message translates to:
+  /// **'No song left to edit.'**
+  String get tagEditNothing;
+
+  /// Song info edit screen: LoadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the editor.'**
+  String get tagEditLoadFailed;
+
+  /// Song info edit screen: Skipped
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Skipped 1 song} other{Skipped {count} songs}}: {reasons}'**
+  String tagEditSkipped(int count, Object reasons);
+
+  /// Song info edit screen: SkipMissing
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song with a missing file} other{{count} songs with a missing file}}'**
+  String tagEditSkipMissing(int count);
+
+  /// Song info edit screen: SkipOutside
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song not in the Library} other{{count} songs not in the Library}}'**
+  String tagEditSkipOutside(int count);
+
+  /// Song info edit screen: SkipGone
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song no longer in the library} other{{count} songs no longer in the library}}'**
+  String tagEditSkipGone(int count);
+
+  /// Song info edit screen: SkipUnreadable
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song with unreadable edits} other{{count} songs with unreadable edits}}'**
+  String tagEditSkipUnreadable(int count);
+
+  /// Song info edit screen: GroupSong
+  ///
+  /// In en, this message translates to:
+  /// **'Song'**
+  String get tagEditGroupSong;
+
+  /// Song info edit screen: GroupAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get tagEditGroupAlbum;
+
+  /// Song info edit screen: GroupClass
+  ///
+  /// In en, this message translates to:
+  /// **'Classification'**
+  String get tagEditGroupClass;
+
+  /// Song info edit screen: GroupFile
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get tagEditGroupFile;
+
+  /// Song info edit screen: GroupSource
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get tagEditGroupSource;
+
+  /// Song info edit screen: GroupSongs
+  ///
+  /// In en, this message translates to:
+  /// **'Songs ({count})'**
+  String tagEditGroupSongs(Object count);
+
+  /// Song info edit screen: FieldTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get tagEditFieldTitle;
+
+  /// Song info edit screen: FieldArtist
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get tagEditFieldArtist;
+
+  /// Song info edit screen: FieldComposer
+  ///
+  /// In en, this message translates to:
+  /// **'Composer'**
+  String get tagEditFieldComposer;
+
+  /// Song info edit screen: FieldAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get tagEditFieldAlbum;
+
+  /// Song info edit screen: FieldAlbumArtist
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist'**
+  String get tagEditFieldAlbumArtist;
+
+  /// Song info edit screen: FieldYear
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get tagEditFieldYear;
+
+  /// Song info edit screen: FieldTrack
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get tagEditFieldTrack;
+
+  /// Song info edit screen: FieldDisc
+  ///
+  /// In en, this message translates to:
+  /// **'Disc'**
+  String get tagEditFieldDisc;
+
+  /// Song info edit screen: FieldTrackTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Total tracks'**
+  String get tagEditFieldTrackTotal;
+
+  /// Song info edit screen: FieldDiscTotal
+  ///
+  /// In en, this message translates to:
+  /// **'Total discs'**
+  String get tagEditFieldDiscTotal;
+
+  /// Song info edit screen: Total
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get tagEditTotal;
+
+  /// Song info edit screen: FieldGenre
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get tagEditFieldGenre;
+
+  /// Song info edit screen: FieldLanguage
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get tagEditFieldLanguage;
+
+  /// Song info edit screen: FieldComment
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get tagEditFieldComment;
+
+  /// Song info edit screen: FieldDescription
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get tagEditFieldDescription;
+
+  /// Song info edit screen: Multiple
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple values'**
+  String get tagEditMultiple;
+
+  /// Song info edit screen: Changed
+  ///
+  /// In en, this message translates to:
+  /// **'(changed)'**
+  String get tagEditChanged;
+
+  /// Song info edit screen: UndoSource
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the original value'**
+  String get tagEditUndoSource;
+
+  /// Song info edit screen: UndoKeep
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the edited value'**
+  String get tagEditUndoKeep;
+
+  /// Song info edit screen: UndoEach
+  ///
+  /// In en, this message translates to:
+  /// **'Keep each song\'s own value'**
+  String get tagEditUndoEach;
+
+  /// Song info edit screen: Undo
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the previous value'**
+  String get tagEditUndo;
+
+  /// Song info edit screen: WriteTo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Writes to 1 song} other{Writes to {count} songs}}'**
+  String tagEditWriteTo(int count);
+
+  /// Song info edit screen: ClearIn
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Clears it in 1 song} other{Clears it in {count} songs}}'**
+  String tagEditClearIn(int count);
+
+  /// Song info edit screen: KeepEach
+  ///
+  /// In en, this message translates to:
+  /// **'Each song keeps its own value'**
+  String get tagEditKeepEach;
+
+  /// Song info edit screen: TitleHint
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty: Hilody shows the file name'**
+  String get tagEditTitleHint;
+
+  /// Song info edit screen: AlbumArtistHint
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty: the album goes under the song\'s artist'**
+  String get tagEditAlbumArtistHint;
+
+  /// Song info edit screen: OriginFile
+  ///
+  /// In en, this message translates to:
+  /// **'In the file: {value}'**
+  String tagEditOriginFile(Object value);
+
+  /// Song info edit screen: OriginCloud
+  ///
+  /// In en, this message translates to:
+  /// **'On {source}: {value}'**
+  String tagEditOriginCloud(Object source, Object value);
+
+  /// Song info edit screen: OriginPlugin
+  ///
+  /// In en, this message translates to:
+  /// **'From {source}: {value}'**
+  String tagEditOriginPlugin(Object source, Object value);
+
+  /// Song info edit screen: OriginMixed
+  ///
+  /// In en, this message translates to:
+  /// **'Original: {value}'**
+  String tagEditOriginMixed(Object value);
+
+  /// Song info edit screen: OriginMany
+  ///
+  /// In en, this message translates to:
+  /// **'multiple values'**
+  String get tagEditOriginMany;
+
+  /// Song info edit screen: OriginEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get tagEditOriginEmpty;
+
+  /// Song info edit screen: ErrorDate
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a year (2017) or a date (2017-05-12)'**
+  String get tagEditErrorDate;
+
+  /// Song info edit screen: ErrorNumber
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers from 1 to 999 only'**
+  String get tagEditErrorNumber;
+
+  /// Song info edit screen: ErrorOverTrack
+  ///
+  /// In en, this message translates to:
+  /// **'Track number is above the total ({total})'**
+  String tagEditErrorOverTrack(Object total);
+
+  /// Song info edit screen: ErrorOverDisc
+  ///
+  /// In en, this message translates to:
+  /// **'Disc number is above the total ({total})'**
+  String tagEditErrorOverDisc(Object total);
+
+  /// Song info edit screen: ErrorTooLong
+  ///
+  /// In en, this message translates to:
+  /// **'The description is too long'**
+  String get tagEditErrorTooLong;
+
+  /// Song info edit screen: SplitArtists
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Shows as 1 artist} other{Shows as {count} artists}}'**
+  String tagEditSplitArtists(int count);
+
+  /// Song info edit screen: SplitAlbumArtists
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Shows as 1 album artist} other{Shows as {count} album artists}}'**
+  String tagEditSplitAlbumArtists(int count);
+
+  /// Song info edit screen: SplitComposers
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Shows as 1 composer} other{Shows as {count} composers}}'**
+  String tagEditSplitComposers(int count);
+
+  /// Song info edit screen: SplitGenres
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Shows as 1 genre} other{Shows as {count} genres}}'**
+  String tagEditSplitGenres(int count);
+
+  /// Song info edit screen: Separators
+  ///
+  /// In en, this message translates to:
+  /// **'Separators'**
+  String get tagEditSeparators;
+
+  /// Song info edit screen: SplitNote
+  ///
+  /// In en, this message translates to:
+  /// **'{marks, select, comma{“,” does not split names. Add separators in Settings if needed.} amp{“&” does not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.} other{“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.}}'**
+  String tagEditSplitNote(String marks);
+
+  /// Song info edit screen: InLibraryArtist
+  ///
+  /// In en, this message translates to:
+  /// **'Artists in the library'**
+  String get tagEditInLibraryArtist;
+
+  /// Song info edit screen: InLibraryAlbumArtist
+  ///
+  /// In en, this message translates to:
+  /// **'Album artists in the library'**
+  String get tagEditInLibraryAlbumArtist;
+
+  /// Song info edit screen: InLibraryComposer
+  ///
+  /// In en, this message translates to:
+  /// **'Composers in the library'**
+  String get tagEditInLibraryComposer;
+
+  /// Song info edit screen: InLibraryAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'Albums in the library'**
+  String get tagEditInLibraryAlbum;
+
+  /// Song info edit screen: InLibraryGenre
+  ///
+  /// In en, this message translates to:
+  /// **'Genres in the library'**
+  String get tagEditInLibraryGenre;
+
+  /// Song info edit screen: TopArtist
+  ///
+  /// In en, this message translates to:
+  /// **'Artists with the most songs'**
+  String get tagEditTopArtist;
+
+  /// Song info edit screen: TopAlbumArtist
+  ///
+  /// In en, this message translates to:
+  /// **'Album artists with the most songs'**
+  String get tagEditTopAlbumArtist;
+
+  /// Song info edit screen: TopComposer
+  ///
+  /// In en, this message translates to:
+  /// **'Composers with the most songs'**
+  String get tagEditTopComposer;
+
+  /// Song info edit screen: TopAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'Albums with the most songs'**
+  String get tagEditTopAlbum;
+
+  /// Song info edit screen: TopGenre
+  ///
+  /// In en, this message translates to:
+  /// **'Genres with the most songs'**
+  String get tagEditTopGenre;
+
+  /// Song info edit screen: LangUnset
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get tagEditLangUnset;
+
+  /// Song info edit screen: LangGuess
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody guesses: {language}'**
+  String tagEditLangGuess(Object language);
+
+  /// Song info edit screen: LangUnsetSub
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody detects it from the title and lyrics'**
+  String get tagEditLangUnsetSub;
+
+  /// Song info edit screen: LangUnsetGuessSub
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody detects it (now guessing: {language})'**
+  String tagEditLangUnsetGuessSub(Object language);
+
+  /// Song info edit screen: LangNone
+  ///
+  /// In en, this message translates to:
+  /// **'Instrumental'**
+  String get tagEditLangNone;
+
+  /// Song info edit screen: LangNoneSub
+  ///
+  /// In en, this message translates to:
+  /// **'zxx · instrumental, no more guessing'**
+  String get tagEditLangNoneSub;
+
+  /// Song info edit screen: LangKeep
+  ///
+  /// In en, this message translates to:
+  /// **'Keep each song\'s own language'**
+  String get tagEditLangKeep;
+
+  /// Song info edit screen: NoteMany
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in Hilody for {count} songs. “Multiple values” fields keep each song\'s own value; only the fields you edit are saved.'**
+  String tagEditNoteMany(Object count);
+
+  /// Song info edit screen: NoteAlbum
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in Hilody for all {count} songs of the album. “Multiple values” fields keep each song\'s own value; only the fields you edit are saved.'**
+  String tagEditNoteAlbum(Object count);
+
+  /// Song info edit screen: NoteUnread
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to read the info from {source}'**
+  String tagEditNoteUnread(Object source);
+
+  /// Song info edit screen: NoteUnreadBody
+  ///
+  /// In en, this message translates to:
+  /// **'The title comes from the file name. You can still edit; your fields stay when Hilody has read it.'**
+  String get tagEditNoteUnreadBody;
+
+  /// Song info edit screen: NoCover
+  ///
+  /// In en, this message translates to:
+  /// **'No cover yet'**
+  String get tagEditNoCover;
+
+  /// Song info edit screen: FootFiles
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in Hilody. Music files are not changed.'**
+  String get tagEditFootFiles;
+
+  /// Song info edit screen: FootPlugin
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in Hilody. The song on {source} is not changed.'**
+  String tagEditFootPlugin(Object source);
+
+  /// Song info edit screen: StatusClean
+  ///
+  /// In en, this message translates to:
+  /// **'No changes yet'**
+  String get tagEditStatusClean;
+
+  /// Song info edit screen: StatusDirty
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changed · saved in Hilody · Ctrl+S'**
+  String tagEditStatusDirty(Object count);
+
+  /// Song info edit screen: StatusDirtyMany
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changed · saved for {songs} songs · Ctrl+S'**
+  String tagEditStatusDirtyMany(Object count, Object songs);
+
+  /// Song info edit screen: StatusErrors
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Fix 1 field with errors first} other{Fix {count} fields with errors first}}'**
+  String tagEditStatusErrors(int count);
+
+  /// Song info edit screen: DiscardTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get tagEditDiscardTitle;
+
+  /// Song info edit screen: DiscardBody
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{You changed 1 field. This change is not saved.} other{You changed {count} fields. These changes are not saved.}}'**
+  String tagEditDiscardBody(int count);
+
+  /// Song info edit screen: DiscardKeep
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get tagEditDiscardKeep;
+
+  /// Song info edit screen: DiscardConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get tagEditDiscardConfirm;
+
+  /// Song info edit screen: FailedTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save'**
+  String get tagEditFailedTitle;
+
+  /// Song info edit screen: FailedBody
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody hit an error while saving, so nothing changed. Your edits are still here.'**
+  String get tagEditFailedBody;
+
+  /// Song info edit screen: FailedBodyMany
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody hit an error while saving, so none of the {count} songs changed. Your edits are still here.'**
+  String tagEditFailedBodyMany(Object count);
+
+  /// Song info edit screen: Close
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get tagEditClose;
+
+  /// Song info edit screen: Retry
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tagEditRetry;
+
+  /// Song info edit screen: Saved
+  ///
+  /// In en, this message translates to:
+  /// **'Song info saved'**
+  String get tagEditSaved;
+
+  /// Song info edit screen: SavedMany
+  ///
+  /// In en, this message translates to:
+  /// **'Info of {count} songs saved'**
+  String tagEditSavedMany(Object count);
+
+  /// Song info edit screen: Merged
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · The song joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
+  String tagEditMerged(Object album, int count);
+
+  /// Song info edit screen: MergedMany
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · {songs} songs joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
+  String tagEditMergedMany(Object songs, Object album, int count);
+
+  /// Song info edit screen: CoverMoved
+  ///
+  /// In en, this message translates to:
+  /// **'{message} · The custom album cover moved to the new name'**
+  String tagEditCoverMoved(Object message);
+
+  /// Song info edit screen: CoverKept
+  ///
+  /// In en, this message translates to:
+  /// **'{message} · The album split in 2; the custom cover stays on the old name'**
+  String tagEditCoverKept(Object message);
+
+  /// Song info edit screen: SavedNone
+  ///
+  /// In en, this message translates to:
+  /// **'No song was saved'**
+  String get tagEditSavedNone;
+
+  /// Song info edit screen: Unchanged
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song was already like that} other{{count} songs were already like that}}'**
+  String tagEditUnchanged(int count);
+
+  /// Song info edit screen: MergedPart
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, one{1 song} other{{songs} songs}} joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
+  String tagEditMergedPart(int songs, Object album, int count);
+
+  /// Song info edit screen: MergedTotal
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, one{1 song} other{{songs} songs}} joined {albums, plural, one{1 existing album} other{{albums} existing albums}}'**
+  String tagEditMergedTotal(int songs, int albums);
+
+  /// Song info edit screen: AlbumPickTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an album'**
+  String get tagEditAlbumPickTitle;
+
+  /// Song info edit screen: AlbumPickBody
+  ///
+  /// In en, this message translates to:
+  /// **'The library has {count} albums named “{album}”. Choose the one to join.'**
+  String tagEditAlbumPickBody(Object count, Object album);
+
+  /// Song info edit screen: AlbumPickBodyMany
+  ///
+  /// In en, this message translates to:
+  /// **'The library has {count} albums named “{album}”. Choose the one for the {songs} songs.'**
+  String tagEditAlbumPickBodyMany(Object count, Object album, Object songs);
+
+  /// Song info edit screen: AlbumOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Another album of the same name'**
+  String get tagEditAlbumOwn;
+
+  /// Song info edit screen: AlbumOwnSub
+  ///
+  /// In en, this message translates to:
+  /// **'The song becomes its own album'**
+  String get tagEditAlbumOwnSub;
+
+  /// Song info edit screen: AlbumOwnSubMany
+  ///
+  /// In en, this message translates to:
+  /// **'The {count} songs become their own album'**
+  String tagEditAlbumOwnSubMany(Object count);
+
+  /// Song info edit screen: RowPlugin
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin'**
+  String get tagEditRowPlugin;
+
+  /// Song info edit screen: RowSongCode
+  ///
+  /// In en, this message translates to:
+  /// **'Song ID'**
+  String get tagEditRowSongCode;
+
+  /// Song info edit screen: RowSource
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get tagEditRowSource;
+
+  /// Song info edit screen: RowPath
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get tagEditRowPath;
+
+  /// Song info edit screen: RowFormat
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get tagEditRowFormat;
+
+  /// Song info edit screen: RowBitrate
+  ///
+  /// In en, this message translates to:
+  /// **'Bitrate'**
+  String get tagEditRowBitrate;
+
+  /// Song info edit screen: RowSampleRate
+  ///
+  /// In en, this message translates to:
+  /// **'Sample rate'**
+  String get tagEditRowSampleRate;
+
+  /// Song info edit screen: RowBitDepth
+  ///
+  /// In en, this message translates to:
+  /// **'Bit depth'**
+  String get tagEditRowBitDepth;
+
+  /// Song info edit screen: RowSize
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get tagEditRowSize;
+
+  /// Song info edit screen: RowFile
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get tagEditRowFile;
+
+  /// Song info edit screen: Unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get tagEditUnknown;
+
+  /// Song info edit screen: CopyPath
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get tagEditCopyPath;
+
+  /// Song info edit screen: Copied
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied'**
+  String get tagEditCopied;
 
   /// No description provided for @settingsAbout.
   ///

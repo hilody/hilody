@@ -43,7 +43,8 @@ class SongInfoHero extends StatelessWidget {
         artists
       else
         l10n.libraryInfoUnknownArtist,
-      d?.album ?? info.album,
+      // An emptied album stays empty once the details are in.
+      d == null ? info.album : d.album,
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     final chips = d == null ? const <String>[] : _chips(d, l10n);
     return Row(

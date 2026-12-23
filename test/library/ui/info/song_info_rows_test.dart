@@ -88,8 +88,9 @@ void main() {
           artistText: 'The Weeknd',
         ),
       );
-      expect(find.text('The Weeknd · Blue'), findsOneWidget);
-      expect(find.text('The Weeknd'), findsOneWidget);
+      // The head and the row; the details have no album, so neither names one.
+      expect(find.text('The Weeknd'), findsNWidgets(2));
+      expect(find.textContaining('Blue'), findsNothing);
       expect(find.text('Unknown artist'), findsNothing);
       expect(find.text('Artist'), findsOneWidget);
     });

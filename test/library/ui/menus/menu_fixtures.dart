@@ -60,10 +60,11 @@ TrackInfo trackInfo({
   List<String> artists = const ['Miles'],
   String? album = 'Blue',
   AlbumKey? albumKey,
+  TrackAvailability status = TrackAvailability.present,
 }) => TrackInfo(
   id: TrackId(id),
   title: title,
-  status: TrackAvailability.present,
+  status: status,
   relPath: 'Blue/1.flac',
   artists: artists,
   album: album,
