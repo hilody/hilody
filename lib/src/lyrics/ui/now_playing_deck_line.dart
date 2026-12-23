@@ -12,11 +12,7 @@ import 'reading/reading_text_styles.dart' show readingLangLocale;
 /// style around it. It watches the line index itself. A break, and the time
 /// before the first line, show the mark of a gap.
 class DeckLyricLine extends ConsumerWidget {
-  const DeckLyricLine({
-    super.key,
-    required this.trackId,
-    required this.lyrics,
-  });
+  const DeckLyricLine({super.key, required this.trackId, required this.lyrics});
 
   final TrackId trackId;
   final Lyrics lyrics;

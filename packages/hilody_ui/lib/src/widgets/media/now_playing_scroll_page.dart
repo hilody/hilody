@@ -21,6 +21,9 @@ enum NowPlayingLyricsKind {
 
   /// The lyric line under the cover.
   under,
+
+  /// The lyrics between the title and the seek bar.
+  title,
 }
 
 /// How the phone Now Playing page is laid out: the cover's side, where the
@@ -34,8 +37,9 @@ typedef NowPlayingLayout = ({
 
 /// [width] and [height] are the page's, under the top bar; [bottomInset] is
 /// the bottom bar, counted here and nowhere else; [screenHeight] is the
-/// window's. [below] (title to sound bar), [line] and [deck] (without the
-/// bottom bar) are the fixed blocks at the current text size. [chosen] is
+/// window's. [below] (title to sound bar), [line] (under the cover),
+/// [titleLine] (under the title) and [deck] (without the bottom bar) are the
+/// fixed blocks at the current text size. [chosen] is
 /// drawn where the cover keeps enough beside its block, else the card.
 NowPlayingLayout nowPlayingLayout({
   required double width,
@@ -44,6 +48,7 @@ NowPlayingLayout nowPlayingLayout({
   required double screenHeight,
   required double below,
   required double line,
+  required double titleLine,
   required double deck,
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
 }) {
@@ -58,12 +63,21 @@ NowPlayingLayout nowPlayingLayout({
       deck +
       hair;
   final pinned = screenHeight >= _pinnedMinHeight;
-  if (chosen == NowPlayingLyricsKind.under) {
+  final block = switch (chosen) {
+    NowPlayingLyricsKind.card => null,
+    NowPlayingLyricsKind.under => (line, NowPlayingCoverBox.lineMinSide),
+    NowPlayingLyricsKind.title => (
+      titleLine,
+      NowPlayingCoverBox.titleLineMinSide,
+    ),
+  };
+  if (block != null) {
+    final (height, minSide) = block;
     final side = math.min(
-      (rest - line - NowPlayingScrollPage.lineGap).floorToDouble(),
+      (rest - height - NowPlayingScrollPage.lineGap).floorToDouble(),
       NowPlayingCoverBox.sideFor(width),
     );
-    if (side >= NowPlayingCoverBox.lineMinSide) {
+    if (side >= minSide) {
       return (side: side, lyrics: chosen, deckPinned: pinned);
     }
   }
@@ -95,6 +109,9 @@ class NowPlayingScrollPage extends StatelessWidget {
     this.lyrics = NowPlayingLyricsKind.under,
     required this.line,
     required this.lineHeight,
+    this.title = const SizedBox.shrink(),
+    this.titleLine = const SizedBox.shrink(),
+    this.titleLineHeight = 0,
     required this.below,
     required this.deck,
     required this.deckHeight,
@@ -109,10 +126,10 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// Gap between the cover and what follows it.
   static const double coverGap = KSpace.x6;
 
-  /// Gap between [line] and [below].
+  /// Gap under [line] and under [titleLine].
   static const double lineGap = KSpace.x2;
 
-  /// Height of [below].
+  /// Height of [title] and [below] together.
   final double reservedBelow;
 
   /// The cover, given the height it may take (feed it to
@@ -128,6 +145,21 @@ class NowPlayingScrollPage extends StatelessWidget {
 
   /// Collapse only the lyrics and gap. Keep the full cover budget calculation.
   final bool lineHidden;
+
+  Widget _block(BuildContext context, Widget child, double height) => _lyrics(
+    context,
+    Column(
+      children: [
+        // Tight: a new line lays out and paints in here alone.
+        SizedBox(
+          height: height,
+          width: double.infinity,
+          child: RepaintBoundary(child: child),
+        ),
+        const SizedBox(height: lineGap),
+      ],
+    ),
+  );
 
   // Animate the fraction only. Changes to the child's own size, including
   // text scaling and live card updates during a bounce, must stay immediate.
@@ -154,7 +186,14 @@ class NowPlayingScrollPage extends StatelessWidget {
         },
       );
 
-  /// From the title to the sound bar, [reservedBelow] high.
+  /// The title block, under the cover or its line.
+  final Widget title;
+
+  /// The lyrics under the title, in a box of exactly [titleLineHeight].
+  final Widget titleLine;
+  final double titleLineHeight;
+
+  /// From the seek bar to the sound bar.
   final Widget below;
 
   /// The bottom deck for the kind that is drawn, [deckHeight] high without the
@@ -182,6 +221,7 @@ class NowPlayingScrollPage extends StatelessWidget {
         screenHeight: MediaQuery.sizeOf(context).height,
         below: reservedBelow,
         line: lineHeight,
+        titleLine: titleLineHeight,
         deck: deckHeight,
         chosen: lyrics,
       );
@@ -204,21 +244,11 @@ class NowPlayingScrollPage extends StatelessWidget {
                 cover(context, layout.side),
                 const SizedBox(height: coverGap),
                 if (layout.lyrics == NowPlayingLyricsKind.under)
-                  _lyrics(
-                    context,
-                    Column(
-                      children: [
-                        // Tight: a new line lays out and paints in here alone.
-                        SizedBox(
-                          height: lineHeight,
-                          width: double.infinity,
-                          child: RepaintBoundary(child: line),
-                        ),
-                        const SizedBox(height: lineGap),
-                      ],
-                    ),
-                  ),
-                // The key keeps its state when the line goes or comes back.
+                  _block(context, line, lineHeight),
+                // The keys keep their state when a block goes or comes back.
+                KeyedSubtree(key: const ValueKey('title'), child: title),
+                if (layout.lyrics == NowPlayingLyricsKind.title)
+                  _block(context, titleLine, titleLineHeight),
                 KeyedSubtree(key: const ValueKey('below'), child: below),
                 if (!layout.deckPinned) drawnDeck,
               ],

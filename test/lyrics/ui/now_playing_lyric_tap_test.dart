@@ -18,12 +18,17 @@ const _network = LyricsLookupFailed(reason: LookupFailReason.network, asked: 1);
 const _miss = LyricsNotFound(asked: 1, off: 0);
 const _toast = 'Lyrics turned on for this song';
 
-/// The line and the deck's lyrics page do the same in every state.
+/// Both lines and the deck's lyrics page do the same in every state.
 final _blocks = <(String, Type, Widget Function(VoidCallback openLyrics))>[
   (
     'line',
     NowPlayingLyricLine,
     (open) => NowPlayingLyricLine(onOpenLyrics: open),
+  ),
+  (
+    'under title',
+    NowPlayingLyricLine,
+    (open) => NowPlayingLyricLine.underTitle(onOpenLyrics: open),
   ),
   (
     'deck',

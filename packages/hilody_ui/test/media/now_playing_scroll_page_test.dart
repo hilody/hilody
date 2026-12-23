@@ -441,6 +441,7 @@ void main() {
             // Title, gap, seek, time, controls, sound bar.
             below: scale == 1 ? 288 : 350.4,
             line: scale == 1 ? 88 : 176,
+            titleLine: scale == 1 ? 56 : 112,
             deck: 73,
           );
           expect(
@@ -475,6 +476,7 @@ void main() {
         screenHeight: 915,
         below: 200,
         line: 88,
+        titleLine: 56,
         deck: 73,
         chosen: NowPlayingLyricsKind.card,
       );
@@ -499,10 +501,36 @@ void main() {
           screenHeight: 915,
           below: 200,
           line: line,
+          titleLine: 56,
           deck: 73,
         );
         expect(at(height).lyrics, NowPlayingLyricsKind.under);
         expect(at(height).side, 192);
+        expect(at(height - 1).lyrics, NowPlayingLyricsKind.card);
+        expect(at(height - 1).side, cardSide);
+      });
+    }
+
+    // rest = height - 8 - 24 - 200 - 73; title needs rest - 56 - 8 >= 200,
+    // and at 200 % rest - 112 - 8 >= 200.
+    for (final (name, block, height, cardSide) in [
+      ('100 %', 56.0, 569.0, 263.0),
+      ('200 %', 112.0, 625.0, 319.0),
+    ]) {
+      test('under the title at its limit, text $name', () {
+        NowPlayingLayout at(double h) => nowPlayingLayout(
+          width: 412,
+          height: h,
+          bottomInset: 0,
+          screenHeight: 915,
+          below: 200,
+          line: 88,
+          titleLine: block,
+          deck: 73,
+          chosen: NowPlayingLyricsKind.title,
+        );
+        expect(at(height).lyrics, NowPlayingLyricsKind.title);
+        expect(at(height).side, 200);
         expect(at(height - 1).lyrics, NowPlayingLyricsKind.card);
         expect(at(height - 1).side, cardSide);
       });

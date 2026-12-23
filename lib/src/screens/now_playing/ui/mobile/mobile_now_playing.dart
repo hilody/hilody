@@ -157,9 +157,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     final lineHidden = watchLineHidden();
     final place = switch (ref.watch(lyricsNowPlayingPlaceProvider)) {
       LyricsNowPlayingPlace.card => NowPlayingLyricsKind.card,
-      LyricsNowPlayingPlace.under ||
-      LyricsNowPlayingPlace.title => NowPlayingLyricsKind.under,
+      LyricsNowPlayingPlace.under => NowPlayingLyricsKind.under,
+      LyricsNowPlayingPlace.title => NowPlayingLyricsKind.title,
     };
+    final translationSize = ref.watch(translationSizeProvider);
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     void openMenu() => unawaited(
       openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
@@ -197,7 +198,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 ),
                 lineHeight: NowPlayingLyricLine.heightFor(
                   context,
-                  ref.watch(translationSizeProvider),
+                  translationSize,
                 ),
                 line: _Padded(
                   child: KPanelFade(
@@ -209,21 +210,38 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     ),
                   ),
                 ),
+                title: _Padded(
+                  child: NowPlayingTitleRow(
+                    flight: widget.flight,
+                    settled: widget.settled,
+                    panelProgress: widget.panelProgress,
+                    title: info?.title ?? '',
+                    artist: info?.artist,
+                    trackId: trackId,
+                    onMore: openMenu,
+                    onTap: openInfo,
+                  ),
+                ),
+                titleLineHeight: NowPlayingLyricLine.heightFor(
+                  context,
+                  translationSize,
+                  underTitle: true,
+                ),
+                titleLine: _Padded(
+                  child: KPanelFade(
+                    progress: widget.panelProgress,
+                    fadeInStart: KPanelFeel.detailFadeInStart,
+                    fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
+                    child: NowPlayingLyricLine.underTitle(
+                      onOpenLyrics: widget.onOpenLyrics,
+                    ),
+                  ),
+                ),
                 below: Column(
                   children: [
                     _Padded(
                       child: Column(
                         children: [
-                          NowPlayingTitleRow(
-                            flight: widget.flight,
-                            settled: widget.settled,
-                            panelProgress: widget.panelProgress,
-                            title: info?.title ?? '',
-                            artist: info?.artist,
-                            trackId: trackId,
-                            onMore: openMenu,
-                            onTap: openInfo,
-                          ),
                           const SizedBox(height: _titleSeekGap),
                           // A fixed size: the bar and the time lay out again
                           // on every playback tick, and that stops here

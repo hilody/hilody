@@ -30,6 +30,45 @@ Widget _line({
 
 void main() {
   setUpAll(loadBundledNunito);
+  testWidgets('compact: the secondary button stands at the end, as high as '
+      'the block', (tester) async {
+    var hidden = 0;
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: SizedBox(
+            width: 297,
+            height: 56,
+            child: KStatusLine(
+              text: 'Lyrics are off for this song',
+              action: 'Turn on',
+              compact: true,
+              secondaryAction: (
+                text: 'Hide',
+                label: 'Hide lyrics',
+                icon: KIcons.eyeOff,
+                onPressed: () => hidden++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final box = tester.getRect(find.byType(KStatusLine));
+    final button = tester.getRect(find.byType(KPressDim));
+    expect(button.height, 56);
+    expect(button.width, greaterThanOrEqualTo(48));
+    expect(button.right, box.right);
+    expect(
+      tester.getRect(find.text('Turn on')).top,
+      greaterThanOrEqualTo(
+        tester.getRect(find.text('Lyrics are off for this song')).bottom,
+      ),
+    );
+    await tester.tapAt(Offset(button.center.dx, box.top + 1));
+    expect(hidden, 1);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('the text takes the size of the theme role', (tester) async {
     await tester.pumpWidget(
       host(

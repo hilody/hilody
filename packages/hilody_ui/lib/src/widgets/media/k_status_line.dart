@@ -18,6 +18,7 @@ class KStatusLine extends StatelessWidget {
     this.leading,
     this.action,
     this.centered = false,
+    this.compact = false,
     this.secondaryAction,
   });
 
@@ -31,6 +32,11 @@ class KStatusLine extends StatelessWidget {
 
   /// Centre the content when it is narrower than the row.
   final bool centered;
+
+  /// With a secondary action, for a block lower than the two rows: the
+  /// secondary button stands after the sentence and the action, as high as the
+  /// block. Needs a bounded height.
+  final bool compact;
 
   /// With a secondary action, the sentence sits above the actions. The
   /// enclosing primary button sits behind this row in a Stack.
@@ -100,58 +106,73 @@ class KStatusLine extends StatelessWidget {
       // Only the secondary button intercepts taps or contributes semantics.
       Widget passive(Widget child) =>
           ExcludeSemantics(child: IgnorePointer(child: child));
+      final sentence = passive(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _gap,
+          children: [
+            if (leading != null)
+              IconTheme.merge(
+                data: IconThemeData(
+                  size: iconSize,
+                  color: scheme.onSurfaceVariant,
+                ),
+                child: leading!,
+              ),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+          ],
+        ),
+      );
+      final primary = action == null
+          ? null
+          : passive(FittedBox(fit: BoxFit.scaleDown, child: face(action!)));
+      Widget hide({double? tall}) => KPressDim(
+        onPressed: secondary.onPressed,
+        semanticLabel: secondary.label,
+        radius: KRadius.sm,
+        child: SizedBox(
+          height: tall,
+          child: Center(
+            widthFactor: 1,
+            child: face(secondary.text, icon: secondary.icon),
+          ),
+        ),
+      );
+      if (compact) {
+        return Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [sentence, ?primary],
+              ),
+            ),
+            hide(tall: double.infinity),
+          ],
+        );
+      }
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: centered
             ? CrossAxisAlignment.center
             : CrossAxisAlignment.start,
         children: [
-          passive(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: _gap,
-              children: [
-                if (leading != null)
-                  IconTheme.merge(
-                    data: IconThemeData(
-                      size: iconSize,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    child: leading!,
-                  ),
-                Flexible(
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          sentence,
           Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              if (action != null)
-                Flexible(
-                  child: passive(
-                    FittedBox(fit: BoxFit.scaleDown, child: face(action!)),
-                  ),
-                ),
-              KPressDim(
-                onPressed: secondary.onPressed,
-                semanticLabel: secondary.label,
-                radius: KRadius.sm,
-                child: SizedBox(
-                  height: height,
-                  child: Center(
-                    widthFactor: 1,
-                    child: face(secondary.text, icon: secondary.icon),
-                  ),
-                ),
-              ),
+              if (primary != null) Flexible(child: primary),
+              hide(tall: height),
             ],
           ),
         ],

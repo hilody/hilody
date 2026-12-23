@@ -174,10 +174,18 @@ String lyricStateLabel(AppLocalizations l10n, NowPlayingLyricState state) {
 /// The row of a [NowPlayingLyricState] on the page. It takes
 /// the same height with and without words.
 class LyricStateRow extends ConsumerWidget {
-  const LyricStateRow(this.state, {super.key, this.centered = false});
+  const LyricStateRow(
+    this.state, {
+    super.key,
+    this.centered = false,
+    this.compact = false,
+  });
 
   final NowPlayingLyricState state;
   final bool centered;
+
+  /// See [KStatusLine.compact].
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -193,6 +201,7 @@ class LyricStateRow extends ConsumerWidget {
     }
     return KStatusLine(
       centered: centered,
+      compact: compact,
       secondaryAction: (
         text: l10n.lyricsHide,
         label: l10n.lyricsHideLabel,
