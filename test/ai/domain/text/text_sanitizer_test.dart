@@ -39,6 +39,11 @@ void main() {
       'a \ne${cp([0x301])}',
     ),
     (
+      'a selector after a tab or a break that follows a letter',
+      'a\t\uFE0Fa\n\uFE0Fa\r\uFE0F',
+      'a\ta\na\n',
+    ),
+    (
       'the tags of a flag sequence',
       cp([0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE007F]),
       cp([0x1F3F4]),

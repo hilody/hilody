@@ -70,6 +70,16 @@ void main() {
       issues(name: 'LỜI', existing: ['lời']),
       [SkillIssueKind.duplicateName],
     ),
+    (
+      'description is judged clean',
+      issues(description: '${e * 100}\u200B'),
+      [],
+    ),
+    (
+      'existing names are cleaned',
+      issues(name: 'Mix', existing: [' mix ']),
+      [SkillIssueKind.duplicateName],
+    ),
     ('tone marks differ', issues(name: 'Lời', existing: ['Lối']), []),
     (
       'everything at once',
@@ -102,6 +112,7 @@ void main() {
     expect(clipped, '${e * 30} (bản sao)');
     expect(clipped.runes.length, 40);
     expect(clipSkillName('Mix', ' (2)'), 'Mix (2)');
+    expect(clipSkillName('a' * 40, ' $e'), '${'a' * 38} $e');
     expect(clipSkillName('${'a' * 35} bcdef', ' (2)'), '${'a' * 35} (2)');
   });
 }

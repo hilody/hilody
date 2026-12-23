@@ -100,6 +100,7 @@ void main() {
     'allowed-tools: Read Bash(git:*)': ['Read', 'Bash(git:*)'],
     'allowed-tools:': [],
     'allowed-tools: []': [],
+    'allowed-tools: *': ['*'],
     'allowed-tools: [a] # note': ['a'],
     'allowed-tools: a # note': ['a'],
     'allowed-tools: "a" # note': ['a'],
@@ -148,6 +149,28 @@ void main() {
     expect(read(file('description: use C # here')).description, 'use C # here');
   });
 
+  test('a CR alone is a line break', () {
+    final back = read('---\rname: a\r---\rx');
+    expect((back.name, back.instructions), ('A', 'x'));
+  });
+
+  test('quoted values are read by their quote', () {
+    expect(read(file("name: 'it''s'")).name, "It's");
+    expect(read(file(r"description: 'a\nb'")).description, r'a\nb');
+    expect(read(file('description: "a" # c')).description, 'a');
+  });
+
+  test('a clipped display name ends in no space', () {
+    final back = read(file('name: ${'a' * 39} b'));
+    expect(back.name, 'A${'a' * 38}');
+  });
+
+  test('controls in a written name are escaped', () {
+    final written = writeSkillMd(skill(name: 'a\u007F\u0085\u009Fb'));
+    expect(written, contains(r'"a\u007f\u0085\u009fb"'));
+    expect(read(written).name, 'a b');
+  });
+
   test('hidden characters are removed and reported', () {
     final tag = String.fromCharCode(0xE0041);
     for (final text in [
@@ -189,6 +212,7 @@ void main() {
     read(sized(skillMdFrontmatterMaxBytes));
     final over = parseSkillMd(sized(skillMdFrontmatterMaxBytes + 1));
     expect((over as SkillMdError).kind, SkillMdErrorKind.frontmatterTooLarge);
+    expect(over.line, 2);
   });
 
   const k = SkillMdErrorKind.badValue;
@@ -219,6 +243,8 @@ void main() {
     (file('name: "open'), k, 2),
     (file('name: "a" b'), k, 2),
     (file(r'name: "\x41"'), k, 2),
+    (file(r'name: "\uZZZZ"'), k, 2),
+    (file('license: MIT\n- x'), SkillMdErrorKind.badLine, 3),
     (file(r'name: "\u00"'), k, 2),
     (file('name: [a]'), k, 2),
     (file('allowed-tools: [a'), k, 2),
