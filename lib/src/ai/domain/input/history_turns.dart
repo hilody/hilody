@@ -4,6 +4,7 @@ import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../text/text_sanitizer.dart';
 import 'byte_budget.dart';
+import 'skill_wire.dart';
 
 /// A stored message as the input builder reads it: the message and its
 /// provider blob text (kept out of [AiMessage] because the UI never needs it).
@@ -175,15 +176,23 @@ const elidedResultText = '[result omitted to fit the size limit]';
 /// One turn as wire messages, the whole turn or flattened ([userOnly]: just
 /// the user message). [elided] holds the
 /// ids of tool results whose content is replaced by [elidedResultText].
+/// [skillBoundary] is the request's boundary for the latest turn, which sends
+/// its skill in full; null for an older turn, which only names it.
 List<Map<String, Object?>> wireTurn(
   HistoryTurn turn, {
   required bool whole,
+  required String? skillBoundary,
   Set<String> elided = const {},
   bool userOnly = false,
 }) {
-  final user = turn.user.message.parts;
+  // Walked once: the parts are read twice below.
+  final user = [...turn.user.message.parts];
+  final skill = skillOf(user);
   final out = <Map<String, Object?>>[];
-  final userParts = wireParts(user);
+  final userParts = [
+    if (skill != null) ...skillWireParts(skill, boundary: skillBoundary),
+    ...wireParts(user),
+  ];
   if (userParts.isNotEmpty) out.add({'role': 'user', 'parts': userParts});
   if (userOnly) return out;
   if (!whole) {

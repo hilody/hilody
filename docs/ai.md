@@ -258,6 +258,13 @@ the error and stack trace while storing `'tool failed'`.
     (`FillLeftoverInput`), leaving composer text untouched.
   - `chipScopeProvider` (`chat_providers.dart`) reads album/artist/genre/language/playlist
     context chips through public library APIs without capturing `ref`.
+- **Skill on the wire (`input/skill_wire.dart`):** only the latest user turn
+  sends its `SkillPart` in full, before the turn's own parts:
+  `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
+  broken, values as `data` parts), `</skill-{boundary}>`, all as `text` and
+  `data` parts. Older turns, and a skill with no content, send
+  `[Skill "…" was used for this message]`. Trimming measures the latest turn
+  with its block.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks
