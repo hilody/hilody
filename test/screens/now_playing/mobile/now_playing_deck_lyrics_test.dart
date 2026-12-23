@@ -117,6 +117,18 @@ void main() {
     expect(find.byType(LyricsGapMark), findsOneWidget);
   });
 
+  testWidgets('the mark of a gap stands still while the song is not playing', (
+    tester,
+  ) async {
+    await _open(tester, LyricsShown(syncedLyrics(10)));
+    expect(
+      tester.widget<LyricsGapMark>(find.byType(LyricsGapMark)).active,
+      isFalse,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('loading: the title only, at the same height', (tester) async {
     final (host, _) = await _open(tester, const LyricsLoading());
     expect(_shows('Lyrics'), findsOneWidget);

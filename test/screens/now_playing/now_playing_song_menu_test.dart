@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
@@ -249,6 +252,31 @@ void main() {
       await _finish(tester);
     },
   );
+
+  testWidgets('a cloud status that never answers does not hold the menu', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      extra: [
+        _infoAs(cloudSourceUid: 'cloud-1'),
+        cloudAccountResolverProvider.overrideWithValue((_, _) => null),
+        cloudStatusProvider.overrideWith(
+          (ref, uid) => StreamController<CloudSyncStatus>().stream,
+        ),
+      ],
+      open: false,
+    );
+    await tester.tap(byIconButton('More').first);
+    await settleIo(tester);
+    // Past the wait for the status, short of the one for the whole menu.
+    await tester.pump(const Duration(milliseconds: 600));
+    await settleIo(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(MenuHeaderView), findsOneWidget);
+    expect(find.text('Add to playlist…'), findsOneWidget);
+    await _finish(tester);
+  });
 
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,

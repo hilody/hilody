@@ -126,7 +126,7 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// Gap between the cover and what follows it.
   static const double coverGap = KSpace.x6;
 
-  /// Gap under [line] and under [titleLine].
+  /// Gap under [line] and above [titleLine].
   static const double lineGap = KSpace.x2;
 
   /// Height of [title] and [below] together.
@@ -146,17 +146,23 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// Collapse only the lyrics and gap. Keep the full cover budget calculation.
   final bool lineHidden;
 
-  Widget _block(BuildContext context, Widget child, double height) => _lyrics(
+  Widget _block(
+    BuildContext context,
+    Widget child,
+    double height, {
+    bool gapAbove = false,
+  }) => _lyrics(
     context,
     Column(
       children: [
+        if (gapAbove) const SizedBox(height: lineGap),
         // Tight: a new line lays out and paints in here alone.
         SizedBox(
           height: height,
           width: double.infinity,
           child: RepaintBoundary(child: child),
         ),
-        const SizedBox(height: lineGap),
+        if (!gapAbove) const SizedBox(height: lineGap),
       ],
     ),
   );
@@ -248,7 +254,7 @@ class NowPlayingScrollPage extends StatelessWidget {
                 // The keys keep their state when a block goes or comes back.
                 KeyedSubtree(key: const ValueKey('title'), child: title),
                 if (layout.lyrics == NowPlayingLyricsKind.title)
-                  _block(context, titleLine, titleLineHeight),
+                  _block(context, titleLine, titleLineHeight, gapAbove: true),
                 KeyedSubtree(key: const ValueKey('below'), child: below),
                 if (!layout.deckPinned) drawnDeck,
               ],

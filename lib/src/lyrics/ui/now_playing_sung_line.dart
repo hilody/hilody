@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:intl/intl.dart' show Bidi;
@@ -24,9 +26,10 @@ class SungLineRow {
 
   SungLineRow.translation(TranslationSize size) : this._(size.card, 20, 0.25);
 
-  /// The translation in the block under the title, on a lower row.
+  /// The translation in the block under the title, on a lower row: 13 at
+  /// most, so tall marks are not clipped.
   SungLineRow.titleTranslation(TranslationSize size)
-    : this._(size.card, 16, 0.25);
+    : this._(math.min(size.card, 13), 16, 0.25);
 
   /// [SungLineRow.original] on the row height of the block under the title.
   factory SungLineRow.titleOriginal(TranslationSize size) {

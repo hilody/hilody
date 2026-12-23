@@ -123,18 +123,27 @@ class _NowPlayingLyricLineState extends ConsumerState<NowPlayingLyricLine> {
             ],
           );
     if (!underTitle) return block;
+    // The bar stands beside words only: none while lyrics load or before the
+    // first line.
+    final words =
+        state.hideable ||
+        (lyrics is LyricsShown &&
+            lyrics.lyrics.synced &&
+            ref.watch(playingLyricsLineProvider.select((i) => i >= 0)));
     return DecoratedBox(
       decoration: BoxDecoration(
         border: BorderDirectional(
           start: BorderSide(
-            color: Theme.of(context).colorScheme.primary,
+            color: words
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
             width: NowPlayingLyricLine._barWidth,
           ),
         ),
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
-          start: NowPlayingLyricLine._barWidth + KSpace.x2,
+          start: NowPlayingLyricLine._barWidth + KSpace.x3,
         ),
         child: block,
       ),

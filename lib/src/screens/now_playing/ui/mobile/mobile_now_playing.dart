@@ -111,8 +111,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   /// Song info from the title or the deck. A song not read yet gets a short
   /// wait and then says why nothing opens; a tap on it during that wait does
-  /// nothing. A song that is over by then opens nothing
-  /// and says nothing.
+  /// nothing. A song that is over by then opens nothing and says nothing.
   Future<void> _openInfo(TrackId id) async {
     if (_infoWaitFor == id) return;
     _infoWaitFor = id;

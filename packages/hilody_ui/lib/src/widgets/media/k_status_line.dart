@@ -8,7 +8,8 @@ import '../k_press_dim.dart';
 /// A status sentence and optional action label. By default they share a
 /// single row inside the primary button. Long sentences ellipsize first.
 ///
-/// With [secondaryAction], both actions sit below the sentence. Place the
+/// With [secondaryAction], both actions sit below the sentence (with [compact]
+/// the second one stands beside them). Place the
 /// primary button behind this widget in a Stack so the secondary button gets
 /// an independent hit target and spoken name.
 class KStatusLine extends StatelessWidget {
@@ -70,7 +71,7 @@ class KStatusLine extends StatelessWidget {
           decoration: BoxDecoration(
             color: primary
                 ? scheme.secondaryContainer
-                : centered
+                : centered || compact
                 ? scheme.surfaceContainerHigh
                 : scheme.onSurface.withValues(alpha: 0.08),
             borderRadius: KRadius.sm,

@@ -4,11 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
+import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
@@ -184,17 +187,27 @@ void main() {
   }
 
   testWidgets('under the title: between the artist and the seek bar, start '
-      'aligned beside a bar, 56 high and 8 above the seek block', (
-    tester,
-  ) async {
+      'aligned beside a bar, 56 high and 8 under the title', (tester) async {
     await _open(tester, LyricsNowPlayingPlace.title);
     final title = tester.getRect(find.byType(NowPlayingTitleRow));
     final block = tester.getRect(_line);
-    expect(block.top, title.bottom);
+    expect(block.top, title.bottom + 8);
     expect(block.height, 56);
     expect(
       tester.getRect(find.byType(NowPlayingSeekSlot)).top,
-      block.bottom + 16,
+      block.bottom + 8,
+    );
+    // The words start 12 after the bar.
+    final line = tester.getRect(
+      find.descendant(of: _line, matching: find.byType(Padding)).first,
+    );
+    expect(
+      tester
+          .getRect(
+            find.descendant(of: _line, matching: find.byType(Text)).first,
+          )
+          .left,
+      line.left + 15,
     );
     final border =
         (tester
@@ -250,6 +263,119 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final (size, font) in [
+    (TranslationSize.small, 11.0),
+    (TranslationSize.medium, 13.0),
+    (TranslationSize.large, 13.0),
+  ]) {
+    testWidgets('under the title: translation size ${size.name} is $font on '
+        'its row of 16', (tester) async {
+      final container = await _open(
+        tester,
+        LyricsNowPlayingPlace.title,
+        extra: [
+          playingLyricsLineProvider.overrideWithValue(3),
+          ...translationOverrides(),
+        ],
+      );
+      await container.read(translationSizeProvider.notifier).set(size);
+      container.read(viewBox.notifier).set(readyView({'Line 3': 'Dòng 3'}));
+      await tester.runAsync(() => turnTranslationOn(container));
+      await tester.pump(const Duration(seconds: 1));
+      final style = tester.widget<Text>(find.text('Dòng 3')).style!;
+      expect(style.fontSize, font);
+      expect(style.fontSize! * style.height!, closeTo(16, 1e-6));
+    });
+  }
+
+  testWidgets('under the title: the awaited translation bar is start aligned', (
+    tester,
+  ) async {
+    final container = await _open(
+      tester,
+      LyricsNowPlayingPlace.title,
+      extra: [
+        playingLyricsLineProvider.overrideWithValue(3),
+        ...translationOverrides(),
+      ],
+    );
+    container.read(viewBox.notifier).set(pendingView);
+    await tester.runAsync(() => turnTranslationOn(container));
+    await tester.pump(const Duration(seconds: 1));
+    final bar = tester.widget<TranslationPlaceholder>(
+      find.byType(TranslationPlaceholder),
+    );
+    expect(bar.centered, isFalse);
+    expect(
+      tester.getTopLeft(find.byType(TranslationPlaceholder)).dx,
+      tester.getTopLeft(find.text('Line 3')).dx,
+    );
+  });
+
+  testWidgets('under the title: a right to left translation reads so', (
+    tester,
+  ) async {
+    final container = await _open(
+      tester,
+      LyricsNowPlayingPlace.title,
+      extra: [
+        playingLyricsLineProvider.overrideWithValue(3),
+        ...translationOverrides(target: 'ar'),
+      ],
+    );
+    container.read(viewBox.notifier).set(readyView({'Line 3': 'T3'}));
+    await tester.runAsync(() => turnTranslationOn(container));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.widget<Text>(find.text('T3')).textDirection,
+      TextDirection.rtl,
+    );
+  });
+
+  testWidgets('under the title: no bar beside nothing, and Hide stands on the '
+      'ground of the page', (tester) async {
+    Color bar() =>
+        ((tester
+                            .widget<DecoratedBox>(
+                              find
+                                  .descendant(
+                                    of: _line,
+                                    matching: find.byType(DecoratedBox),
+                                  )
+                                  .first,
+                            )
+                            .decoration
+                        as BoxDecoration)
+                    .border!
+                as BorderDirectional)
+            .start
+            .color;
+    final container = await _open(
+      tester,
+      LyricsNowPlayingPlace.title,
+      lyrics: const LyricsLoading(),
+      extra: [playingLyricsLineProvider.overrideWithValue(-1)],
+    );
+    expect(bar(), Colors.transparent);
+    container.read(_songLyrics.notifier).set(LyricsShown(syncedLyrics(10)));
+    await tester.pump();
+    expect(bar(), Colors.transparent);
+    container.read(_songLyrics.notifier).set(const LyricsOff(null));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final scheme = Theme.of(tester.element(_line)).colorScheme;
+    expect(bar(), scheme.primary);
+    final hide = tester.widget<DecoratedBox>(
+      find
+          .ancestor(of: find.text('Hide'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect(
+      (hide.decoration as BoxDecoration).color,
+      scheme.surfaceContainerHigh,
+    );
+  });
 
   for (final (place, other) in [
     (LyricsNowPlayingPlace.under, 96.0),
