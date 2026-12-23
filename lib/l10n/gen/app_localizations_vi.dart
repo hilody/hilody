@@ -9719,6 +9719,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.';
 
   @override
+  String get pluginsPkgMetadataSends =>
+      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.';
+
+  @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
 
   @override

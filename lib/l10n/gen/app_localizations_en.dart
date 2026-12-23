@@ -10557,6 +10557,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
 
   @override
+  String get pluginsPkgMetadataSends =>
+      'When you look up information for a song, its title and artist are sent to the addresses above. Your music files and music list stay on this device.';
+
+  @override
   String get pluginsPkgFacts => 'Static facts';
 
   @override
