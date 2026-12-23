@@ -13864,6 +13864,44 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiSetSkillImpErrOther => 'Đã xảy ra lỗi. Skill chưa được nhập.';
 
   @override
+  String get aiSetSkillExport => 'Xuất ra tệp…';
+
+  @override
+  String aiSetSkillExpReplaceTitle(String name) {
+    return 'Thay “$name”?';
+  }
+
+  @override
+  String get aiSetSkillExpReplaceBody =>
+      'Tệp này đã có trong thư mục bạn chọn. Nội dung cũ của nó sẽ mất.';
+
+  @override
+  String get aiSetSkillExpReplace => 'Thay';
+
+  @override
+  String aiSetSkillExpDone(String name) {
+    return 'Đã xuất “$name”';
+  }
+
+  @override
+  String aiSetSkillExpErrWrite(String name) {
+    return 'Không xuất được “$name”: không ghi được vào thư mục này';
+  }
+
+  @override
+  String aiSetSkillExpErrPicker(String name) {
+    return 'Không xuất được “$name”: không mở được hộp lưu tệp';
+  }
+
+  @override
+  String get aiSetSkillExpErrTitle => 'Không xuất được skill';
+
+  @override
+  String aiSetSkillExpErrOther(String name) {
+    return 'Đã xảy ra lỗi. “$name” chưa được xuất.';
+  }
+
+  @override
   String get onlineTitle => 'Trực tuyến';
 
   @override

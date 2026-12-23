@@ -20626,6 +20626,60 @@ abstract class AppLocalizations {
   /// **'Something went wrong. The skill was not imported.'**
   String get aiSetSkillImpErrOther;
 
+  /// No description provided for @aiSetSkillExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to a file…'**
+  String get aiSetSkillExport;
+
+  /// No description provided for @aiSetSkillExpReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace “{name}”?'**
+  String aiSetSkillExpReplaceTitle(String name);
+
+  /// No description provided for @aiSetSkillExpReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is already in the folder you chose. Its old content will be lost.'**
+  String get aiSetSkillExpReplaceBody;
+
+  /// No description provided for @aiSetSkillExpReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get aiSetSkillExpReplace;
+
+  /// No description provided for @aiSetSkillExpDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported “{name}”'**
+  String aiSetSkillExpDone(String name);
+
+  /// No description provided for @aiSetSkillExpErrWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export “{name}”: cannot write to this folder'**
+  String aiSetSkillExpErrWrite(String name);
+
+  /// No description provided for @aiSetSkillExpErrPicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export “{name}”: the file dialog did not open'**
+  String aiSetSkillExpErrPicker(String name);
+
+  /// No description provided for @aiSetSkillExpErrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export the skill'**
+  String get aiSetSkillExpErrTitle;
+
+  /// No description provided for @aiSetSkillExpErrOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. “{name}” was not exported.'**
+  String aiSetSkillExpErrOther(String name);
+
   /// No description provided for @onlineTitle.
   ///
   /// In en, this message translates to:

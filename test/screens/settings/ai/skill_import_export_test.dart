@@ -10,6 +10,7 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_document_picker.dart';
@@ -103,6 +104,27 @@ class _SlowImport implements SkillOps {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+const _exportRow = 'Export to a file…';
+
+/// A save dialog that gives the suggested name; [exists] as on Linux.
+FakeDocumentPicker _saver({bool exists = false}) =>
+    FakeDocumentPicker.inMemory()
+      ..onCreate = (name, _) async =>
+          SaveTarget(name: name, handle: name, exists: exists);
+
+/// Exports the only skill of the list from its menu.
+Future<void> _export(WidgetTester tester) async {
+  await tester.tap(find.byType(KMoreButton));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(_exportRow));
+  await tester.pumpAndSettle();
+}
+
+/// The editor row, which is off when it has no tap.
+bool _rowEnabled(WidgetTester tester) => tester
+    .widget<SetupRowFrame>(find.widgetWithText(SetupRowFrame, _exportRow))
+    .enabled;
 
 void main() {
   testWidgets('a file is shown whole, then stored as shown', (tester) async {
@@ -471,5 +493,220 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an exported file imports back as the same skill', (
+    tester,
+  ) async {
+    for (final tools in [
+      null,
+      <String>[],
+      ['get_queue', 'web_search'],
+    ]) {
+      final db = SkillDb();
+      await db.add(
+        'Nhạc "tối": #1',
+        description: 'Một dòng: [x]',
+        instructions: '\n---\nDo {{queue}}.\n\n',
+        tools: tools,
+      );
+      final picker = _saver();
+      final h = await _open(tester, db, picker);
+      await _export(tester);
+      expect(picker.suggestedName, 'nhac-toi-1.md');
+      expect(picker.createFilter!.extensions, ['md']);
+      expect(find.text('Exported “Nhạc "tối": #1”'), findsOneWidget);
+      final before = (await db.stored(h)).single;
+      await tester.pumpWidget(const SizedBox());
+
+      final copy = SkillDb();
+      final h2 = await _open(tester, copy, _skill(picker.lastText!));
+      await _tapImport(tester);
+      await _confirm(tester);
+      final after = (await copy.stored(h2)).single;
+      expect(after.name, before.name);
+      expect(after.description, before.description);
+      expect(after.instructions, before.instructions);
+      expect(after.tools, before.tools);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('an existing file is replaced only after the question', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = _saver(exists: true);
+    await _open(tester, db, picker);
+    await _export(tester);
+    expect(find.text('Replace “mix.md”?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(picker.writes, isEmpty);
+    expect(find.textContaining('Exported'), findsNothing);
+    await _export(tester);
+    await tester.tap(find.text('Replace'));
+    await tester.pumpAndSettle();
+    expect(picker.writes, hasLength(1));
+    expect(picker.discarded, isEmpty);
+    expect(find.text('Exported “Mix”'), findsOneWidget);
+  });
+
+  testWidgets('a failed write is said and the empty document dropped', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = _saver()..writeResult = const Err(DocumentError.unwritable);
+    await _open(tester, db, picker);
+    await _export(tester);
+    expect(find.textContaining('cannot write to this folder'), findsOneWidget);
+    expect(find.textContaining('Exported'), findsNothing);
+    expect(picker.discarded, hasLength(1));
+  });
+
+  testWidgets('an unexpected write failure: a dialog, and dropped', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = _saver()..writeThrows = StateError('disk');
+    await _open(tester, db, picker);
+    await _export(tester);
+    expect(find.text('Could not export the skill'), findsOneWidget);
+    expect(picker.discarded, hasLength(1));
+  });
+
+  testWidgets('the save dialog fails', (tester) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = FakeDocumentPicker.inMemory()
+      ..onCreate = (_, _) async =>
+          throw const DocumentPickerException(DocumentPickerFailure.failed);
+    await _open(tester, db, picker);
+    await _export(tester);
+    expect(find.textContaining('did not open'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled save dialog: nothing', (tester) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = FakeDocumentPicker.inMemory()
+      ..onCreate = (_, _) async => null;
+    await _open(tester, db, picker);
+    await _export(tester);
+    expect(picker.writes, isEmpty);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('one export at a time', (tester) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picked = Completer<SaveTarget?>();
+    var dialogs = 0;
+    final picker = FakeDocumentPicker.inMemory()
+      ..onCreate = (_, _) {
+        dialogs++;
+        return picked.future;
+      };
+    await _open(tester, db, picker);
+    await _export(tester);
+    await _export(tester);
+    expect(dialogs, 1);
+    picked.complete(null);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('leaving while the save dialog is open: no question, no write', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picked = Completer<SaveTarget?>();
+    final picker = FakeDocumentPicker.inMemory()
+      ..onCreate = (_, _) => picked.future;
+    final h = await _open(tester, db, picker);
+    await _export(tester);
+    h.router.go(SettingsPaths.ai);
+    await tester.pumpAndSettle();
+    picked.complete(
+      const SaveTarget(name: 'mix.md', handle: 'm', exists: true),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(picker.writes, isEmpty);
+  });
+
+  testWidgets('no file dialog on this device: no export entry', (tester) async {
+    final db = SkillDb();
+    final id = await db.add('Mix');
+    await _open(tester, db, FakeDocumentPicker(), supported: false);
+    await tester.tap(find.byType(KMoreButton));
+    await tester.pumpAndSettle();
+    expect(find.text(_exportRow), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _open(
+      tester,
+      db,
+      FakeDocumentPicker(),
+      supported: false,
+      location: SettingsPaths.aiSkill(id),
+    );
+    expect(find.text('Duplicate'), findsOneWidget);
+    expect(find.text(_exportRow), findsNothing);
+  });
+
+  testWidgets('the editor exports what is on screen and stays unsaved', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    final id = await db.add('Mix');
+    final picker = _saver();
+    final h = await _open(
+      tester,
+      db,
+      picker,
+      location: SettingsPaths.aiSkill(id),
+    );
+    await tester.enterText(find.byType(TextField).first, '  Typed  ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_exportRow));
+    await tester.pumpAndSettle();
+    expect(picker.suggestedName, 'typed.md');
+    expect(picker.lastText, contains('hilody-display-name: "Typed"'));
+    expect(find.text('Exported “Typed”'), findsOneWidget);
+    expect((await db.stored(h)).single.name, 'Mix');
+    // The message covers the footer.
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
+
+  testWidgets('the editor row is off while Save would be', (tester) async {
+    final db = SkillDb();
+    final id = await db.add('Mix');
+    await _open(
+      tester,
+      db,
+      FakeDocumentPicker(),
+      location: SettingsPaths.aiSkill(id),
+    );
+    expect(_rowEnabled(tester), isTrue);
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+    expect(_rowEnabled(tester), isFalse);
+  });
+
+  testWidgets('a new skill has no export row', (tester) async {
+    await _open(
+      tester,
+      SkillDb(),
+      FakeDocumentPicker(),
+      location: SettingsPaths.aiSkillNew,
+    );
+    expect(find.text(_exportRow), findsNothing);
   });
 }

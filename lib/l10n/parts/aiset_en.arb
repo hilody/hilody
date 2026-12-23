@@ -751,5 +751,49 @@
   },
   "aiSetSkillImpErrTaken": "A skill with this name was added meanwhile. Import the file again.",
   "aiSetSkillImpErrPicker": "Could not open the file dialog.",
-  "aiSetSkillImpErrOther": "Something went wrong. The skill was not imported."
+  "aiSetSkillImpErrOther": "Something went wrong. The skill was not imported.",
+  "aiSetSkillExport": "Export to a file…",
+  "aiSetSkillExpReplaceTitle": "Replace “{name}”?",
+  "@aiSetSkillExpReplaceTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpReplaceBody": "This file is already in the folder you chose. Its old content will be lost.",
+  "aiSetSkillExpReplace": "Replace",
+  "aiSetSkillExpDone": "Exported “{name}”",
+  "@aiSetSkillExpDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrWrite": "Could not export “{name}”: cannot write to this folder",
+  "@aiSetSkillExpErrWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrPicker": "Could not export “{name}”: the file dialog did not open",
+  "@aiSetSkillExpErrPicker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrTitle": "Could not export the skill",
+  "aiSetSkillExpErrOther": "Something went wrong. “{name}” was not exported.",
+  "@aiSetSkillExpErrOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

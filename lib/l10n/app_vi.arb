@@ -11603,6 +11603,50 @@
   "aiSetSkillImpErrTaken": "Vừa có thêm skill trùng tên. Nhập lại tệp.",
   "aiSetSkillImpErrPicker": "Không mở được hộp chọn tệp.",
   "aiSetSkillImpErrOther": "Đã xảy ra lỗi. Skill chưa được nhập.",
+  "aiSetSkillExport": "Xuất ra tệp…",
+  "aiSetSkillExpReplaceTitle": "Thay “{name}”?",
+  "@aiSetSkillExpReplaceTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpReplaceBody": "Tệp này đã có trong thư mục bạn chọn. Nội dung cũ của nó sẽ mất.",
+  "aiSetSkillExpReplace": "Thay",
+  "aiSetSkillExpDone": "Đã xuất “{name}”",
+  "@aiSetSkillExpDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrWrite": "Không xuất được “{name}”: không ghi được vào thư mục này",
+  "@aiSetSkillExpErrWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrPicker": "Không xuất được “{name}”: không mở được hộp lưu tệp",
+  "@aiSetSkillExpErrPicker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrTitle": "Không xuất được skill",
+  "aiSetSkillExpErrOther": "Đã xảy ra lỗi. “{name}” chưa được xuất.",
+  "@aiSetSkillExpErrOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "onlineTitle": "Trực tuyến",
   "onlineSearchTooltip": "Tìm trên {source} hoặc dán link",
   "@onlineSearchTooltip": {

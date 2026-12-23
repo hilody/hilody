@@ -15093,6 +15093,44 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something went wrong. The skill was not imported.';
 
   @override
+  String get aiSetSkillExport => 'Export to a file…';
+
+  @override
+  String aiSetSkillExpReplaceTitle(String name) {
+    return 'Replace “$name”?';
+  }
+
+  @override
+  String get aiSetSkillExpReplaceBody =>
+      'This file is already in the folder you chose. Its old content will be lost.';
+
+  @override
+  String get aiSetSkillExpReplace => 'Replace';
+
+  @override
+  String aiSetSkillExpDone(String name) {
+    return 'Exported “$name”';
+  }
+
+  @override
+  String aiSetSkillExpErrWrite(String name) {
+    return 'Could not export “$name”: cannot write to this folder';
+  }
+
+  @override
+  String aiSetSkillExpErrPicker(String name) {
+    return 'Could not export “$name”: the file dialog did not open';
+  }
+
+  @override
+  String get aiSetSkillExpErrTitle => 'Could not export the skill';
+
+  @override
+  String aiSetSkillExpErrOther(String name) {
+    return 'Something went wrong. “$name” was not exported.';
+  }
+
+  @override
   String get onlineTitle => 'Online';
 
   @override
