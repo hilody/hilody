@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/nunito.dart';
 
 void main() {
   for (final (name, brightness, scale) in hostVariants) {
@@ -188,6 +189,44 @@ void main() {
       expect(button.top, greaterThanOrEqualTo(title.bottom - 1));
     },
   );
+
+  testWidgets('"update all" fits beside its title on a phone at 150 %', (
+    tester,
+  ) async {
+    await tester.runAsync(loadBundledNunito);
+    Future<(Rect, Rect)> rects(double width, double scale) async {
+      useWindow(tester, Size(width, 800));
+      await tester.pumpWidget(
+        host(
+          SetupSection(
+            title: const Text('Cập nhật (3)'),
+            hint: 'Có bản mới',
+            hintTooltip: 'Về cập nhật',
+            action: TextButton(
+              onPressed: () {},
+              child: const Text('Cập nhật tất cả (3)'),
+            ),
+            children: const [Text('row')],
+          ),
+          textScale: scale,
+        ),
+      );
+      return (
+        tester.getRect(find.text('Cập nhật (3)')),
+        tester.getRect(find.text('Cập nhật tất cả (3)')),
+      );
+    }
+
+    // The width a phone of 393 leaves between the page margins.
+    var (title, button) = await rects(361, 1.5);
+    expect(button.left, greaterThan(title.right));
+    expect((button.center.dy - title.center.dy).abs(), lessThan(6));
+    expect(button.right, closeTo(361 - 8, 1));
+    (title, button) = await rects(280, 2);
+    expect(button.top, greaterThanOrEqualTo(title.bottom - 1));
+    expect(button.right, closeTo(280 - 8, 1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('an icon action stays beside the title at 200 % text', (
     tester,

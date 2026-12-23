@@ -6,6 +6,7 @@ import '../k_gap.dart';
 import 'k_dependent_rows.dart';
 import 'setup_row_frame.dart' show SetupRowSlot;
 import '../k_help_icon.dart';
+import '../k_label_value_bar.dart';
 import 'setup_section_pulse.dart';
 
 /// A group of a setup page: a heading, an optional caption and a rounded
@@ -151,11 +152,19 @@ class SetupSection extends StatelessWidget {
         ],
       );
     }
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: KSpace.x2,
-      children: [titleRow, action!],
+    return KLabelValueBar(
+      spacing: 0,
+      label: titleRow,
+      valueAtEnd: true,
+      // Large text needs the room more than the padding does.
+      value: TextButtonTheme(
+        data: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+          ).merge(TextButtonTheme.of(context).style),
+        ),
+        child: action!,
+      ),
     );
   }
 }
