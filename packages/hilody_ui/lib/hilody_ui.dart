@@ -122,6 +122,7 @@ export 'src/widgets/k_tonal_toggle_button.dart';
 export 'src/widgets/hilody_logo.dart' show HilodyLogo;
 export 'src/widgets/media/k_blurred_picture.dart';
 export 'src/widgets/media/media_widgets.dart';
+export 'src/widgets/media/turntable_geometry.dart';
 export 'src/widgets/multi_selection_model.dart' show MultiSelectionFilter;
 export 'src/widgets/multi_selection_picker.dart';
 export 'src/widgets/page_header.dart';
