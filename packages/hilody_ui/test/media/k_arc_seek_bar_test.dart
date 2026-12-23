@@ -60,6 +60,7 @@ Widget _page(
   ArcGeometry? geometry,
   double? slop,
   bool gone = false,
+  Duration? length,
   double textScale = 1,
   String Function(Duration at)? timeLabel,
 }) => host(
@@ -89,6 +90,7 @@ Widget _page(
                 geometry: geometry ?? _g,
                 position: position,
                 duration: duration,
+                length: length,
                 track: track,
                 enabled: enabled,
                 playing: playing,
@@ -549,6 +551,19 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('Seek')),
       isSemantics(isSlider: true, isEnabled: false),
     );
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a known length is shown and does not make it seekable', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log, duration: null, length: _total));
+    await tester.dragFrom(_rest.point(0.3), const Offset(80, 0));
+    await _travel(tester);
+    expect(log.under, ['sideways']);
+    expect(log.seeks, isEmpty);
+    expect(log.times.last, _total);
     await tester.pump(const Duration(seconds: 2));
   });
 

@@ -32,21 +32,18 @@ void main() {
     WidgetTester tester, {
     required SeekStyleChoice main,
     SeekFallbackChoice? fallback,
+    PlaybackPosition playback = const PlaybackPosition(
+      entryId: 1,
+      position: Duration(seconds: 10),
+      duration: Duration(minutes: 4),
+    ),
   }) async {
     host = await pumpWithPlayer(
       tester,
       Align(child: PlaybackWaveformSeekBar(arc: ArcGeometry(width: 360))),
       seekStyles: FakeInstalledSeekStyles([_flatSkin]),
       overrides: [
-        playbackPositionProvider.overrideWith(
-          (ref) => Stream.value(
-            const PlaybackPosition(
-              entryId: 1,
-              position: Duration(seconds: 10),
-              duration: Duration(minutes: 4),
-            ),
-          ),
-        ),
+        playbackPositionProvider.overrideWith((ref) => Stream.value(playback)),
       ],
     );
     await host.container.read(seekStyleChoiceProvider.notifier).set(main);
@@ -79,6 +76,40 @@ void main() {
       const Duration(seconds: 100),
     );
   });
+
+  for (final (published, known) in [
+    // Not open yet, the player already says the length.
+    (const Duration(minutes: 4), const Duration(minutes: 4)),
+    // Not even that: the track's own.
+    (null, null),
+  ]) {
+    testWidgets('while a file opens it shows the length, not seekable '
+        '(published $published)', (tester) async {
+      final bar = await pump(
+        tester,
+        main: const BuiltinSeekStyle(SeekBarStyle.flat),
+        playback: PlaybackPosition(
+          entryId: 1,
+          position: Duration.zero,
+          duration: published,
+          seekable: false,
+        ),
+      );
+      expect(bar.duration, isNull);
+      await host.run(
+        tester,
+        () => host.h.db.customUpdate(
+          'UPDATE tracks SET duration_ms = 200000',
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
+      expect(
+        tester.widget<KArcSeekBar>(find.byType(KArcSeekBar)).length,
+        known ?? const Duration(seconds: 200),
+      );
+    });
+  }
 
   testWidgets('a flat skin is bent', (tester) async {
     final bar = await pump(tester, main: SkinSeekStyle(_flatId));

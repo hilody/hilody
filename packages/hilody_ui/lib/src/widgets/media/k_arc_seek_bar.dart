@@ -56,6 +56,7 @@ class KArcSeekBar extends StatefulWidget {
     required this.duration,
     required this.onSeek,
     required this.timeLabel,
+    this.length,
     this.track,
     this.enabled = true,
     this.look = const KFlatLook(),
@@ -78,6 +79,10 @@ class KArcSeekBar extends StatefulWidget {
 
   /// Null or zero: drawn, not seekable.
   final Duration? duration;
+
+  /// Shown as the end time while [duration] is null; never makes the bar
+  /// seekable.
+  final Duration? length;
 
   /// Identity of the playing item: a drag never seeks another one, and a new
   /// one brings the bar out.
@@ -565,9 +570,12 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                     at: widget.timeLabel(
                       _seekable ? _at(progress) : widget.position,
                     ),
-                    total: total > 0
-                        ? widget.timeLabel(widget.duration!)
-                        : null,
+                    total: switch (total > 0
+                        ? widget.duration
+                        : widget.length) {
+                      final length? => widget.timeLabel(length),
+                      null => null,
+                    },
                     style: style,
                     scaler: MediaQuery.textScalerOf(context),
                   ),

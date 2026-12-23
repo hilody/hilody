@@ -14,6 +14,7 @@ import '../domain/waveform.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import 'play_mark_for.dart';
+import 'playback_time_label.dart';
 import '../state/playback_scrub_provider.dart';
 import '../state/seek_bar_style_provider.dart';
 import '../state/seek_skin_providers.dart';
@@ -289,6 +290,7 @@ class _PlaybackWaveformSeekBarState
         // Also the settling target, so a release does not step back.
         position: shown,
         duration: duration,
+        length: watchPlayingLength(ref),
         look: render.flat(main),
         skin: render.skin,
         playing: started,
