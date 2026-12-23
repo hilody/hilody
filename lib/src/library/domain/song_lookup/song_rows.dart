@@ -44,7 +44,13 @@ class SongRow {
   List<SongRowEntry> get entries => List.unmodifiable(_entries);
 }
 
-typedef _Sortable = ({SongRowEntry entry, List<int> key});
+/// Group, title, artists, album and version note.
+typedef _Key = (SongRowGroup, String, String, String, String);
+
+typedef _Sortable = ({SongRowEntry entry, int key});
+
+// Above any count of sources, candidates or releases.
+const _span = 1 << 16;
 
 /// Filled as the sources answer; rows already there keep their places.
 class SongResults {
@@ -67,6 +73,9 @@ class SongResults {
   final ArtistSplitRules? rules;
 
   final _rows = <SongRow>[];
+  // Rows by what must be equal to merge, so only lengths and numbers are left
+  // to compare.
+  final _alike = <_Key, List<SongRow>>{};
   final _bySource = <String, List<SongRowEntry>>{};
 
   /// Every source together.
@@ -105,15 +114,17 @@ class SongResults {
           for (final (n, release) in _releases(match.candidate).indexed)
             (
               entry: SongRowEntry(id, match, release),
-              key: [
+              key: _sortKey(
                 songRowGroup(match).index,
-                release != null && own.contains(songAlbumKey(release.album))
+                own.isNotEmpty &&
+                        release != null &&
+                        own.contains(songAlbumKey(release.album))
                     ? 0
                     : (release?.compilation ?? false ? 2 : 1),
                 _order(id),
                 at,
                 n,
-              ],
+              ),
             ),
       ]..sort(_compare);
       _bySource[id] = [for (final s in mine) s.entry];
@@ -121,56 +132,60 @@ class SongResults {
     }
     batch.sort(_compare);
     final listed = <(String, String), int>{};
+    final songs = Map<SongCandidate, (String, String, String)>.identity();
     for (final (:entry, key: _) in batch) {
       final recording = (entry.sourceId, entry.match.candidate.id);
       final count = listed[recording] ?? 0;
       if (count >= maxSongRowsPerRecording) continue;
       listed[recording] = count + 1;
-      _merge(entry);
+      final c = entry.match.candidate;
+      final (title, artists, version) = songs[c] ??= (
+        songExactKey(c.title),
+        (songArtistKeys(c.artists, rules).toList()..sort()).join('\n'),
+        songExactKey(c.version),
+      );
+      _merge(entry, (
+        songRowGroup(entry.match),
+        title,
+        artists,
+        // No release has no album name, a release always has one.
+        songAlbumKey(entry.release?.album ?? ''),
+        version,
+      ));
     }
   }
 
   static List<SongRelease?> _releases(SongCandidate c) =>
       c.releases.isEmpty ? const [null] : c.releases;
 
-  static int _compare(_Sortable a, _Sortable b) {
-    for (var i = 0; i < a.key.length; i++) {
-      if (a.key[i] != b.key[i]) return a.key[i] - b.key[i];
-    }
-    return 0;
-  }
+  // One number, as thousands are sorted on the UI thread.
+  static int _sortKey(int group, int album, int source, int at, int n) =>
+      (((group * 3 + album) * _span + source) * _span + at) * _span + n;
 
-  void _merge(SongRowEntry entry) {
-    for (final row in _rows) {
+  static int _compare(_Sortable a, _Sortable b) => a.key - b.key;
+
+  void _merge(SongRowEntry entry, _Key key) {
+    final rows = _alike.putIfAbsent(key, () => []);
+    for (final row in rows) {
       if (row._entries.any((e) => e.sourceId == entry.sourceId)) continue;
-      if (row.group != songRowGroup(entry.match)) continue;
       // Against all of them: lengths must not drift along a chain.
-      if (!row._entries.every((e) => _sameRow(e, entry))) continue;
+      if (!row._entries.every((e) => _sameTake(e, entry))) continue;
       final order = _order(entry.sourceId);
       final at = row._entries.indexWhere((e) => _order(e.sourceId) > order);
       row._entries.insert(at < 0 ? row._entries.length : at, entry);
       return;
     }
-    _rows.add(SongRow._(songRowGroup(entry.match), entry));
+    final row = SongRow._(key.$1, entry);
+    rows.add(row);
+    _rows.add(row);
   }
 
-  bool _sameRow(SongRowEntry a, SongRowEntry b) {
-    final x = a.match.candidate;
-    final y = b.match.candidate;
-    final artists = songArtistKeys(x.artists, rules);
-    final others = songArtistKeys(y.artists, rules);
+  static bool _sameTake(SongRowEntry a, SongRowEntry b) {
+    final x = a.match.candidate.durationMs;
+    final y = b.match.candidate.durationMs;
     final trackA = a.release?.trackNo;
     final trackB = b.release?.trackNo;
-    return songExactKey(x.title) == songExactKey(y.title) &&
-        artists.length == others.length &&
-        artists.containsAll(others) &&
-        // No release has no album name, a release always has one.
-        songAlbumKey(a.release?.album ?? '') ==
-            songAlbumKey(b.release?.album ?? '') &&
-        songExactKey(x.version) == songExactKey(y.version) &&
-        (x.durationMs == null ||
-            y.durationMs == null ||
-            (x.durationMs! - y.durationMs!).abs() <= _sameLengthMs) &&
+    return (x == null || y == null || (x - y).abs() <= _sameLengthMs) &&
         (trackA == null || trackB == null || trackA == trackB);
   }
 }
