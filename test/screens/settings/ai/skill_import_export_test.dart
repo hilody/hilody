@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -512,6 +513,13 @@ void main() {
       expect(tester.getSize(box.first).height, lessThanOrEqualTo(200));
     }
     expect(find.text('60 names not in Hilody'), findsOneWidget);
+    // Said once: by the box, not by the text above it too.
+    for (final label in [
+      'Variables in the instructions',
+      '60 names not in Hilody',
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+    }
 
     await _confirm(tester);
     final row = tester.widget<Text>(find.textContaining('Variable {{'));
@@ -554,6 +562,106 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
     expect(position.pixels, 0);
   });
+
+  testWidgets('Tab takes the boxes in order, then the buttons', (tester) async {
+    await _open(
+      tester,
+      SkillDb(),
+      _skill(
+        _md(
+          front:
+              'name: "mix"\ndescription: "${'d ' * 500}"\n'
+              'allowed-tools: nope',
+          body: 'Start {{x}}',
+        ),
+      ),
+      size: const Size(600, 500),
+    );
+    await tester.ensureVisible(find.text(_importRow));
+    await tester.pumpAndSettle();
+    await _tapImport(tester);
+    final stops = <String>[];
+    for (var i = 0; i < 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final focus = find.byElementPredicate(
+        (e) => e == FocusManager.instance.primaryFocus!.context,
+      );
+      stops.add(
+        tester
+            .widgetList<RichText>(
+              find.descendant(of: focus, matching: find.byType(RichText)),
+            )
+            .map((t) => t.text.toPlainText())
+            .followedBy(
+              tester
+                  .widgetList<SelectableText>(
+                    find.descendant(
+                      of: focus,
+                      matching: find.byType(SelectableText),
+                    ),
+                  )
+                  .map((t) => t.data!),
+            )
+            .first
+            .split(' ')
+            .first,
+      );
+    }
+    expect(stops, ['Start', '{{x}}', 'nope', 'Cancel', 'Import', 'Start']);
+  });
+
+  testWidgets('Shift with the arrows selects text in the instructions', (
+    tester,
+  ) async {
+    final body = List.filled(40, 'line of text').join('\n');
+    await _open(tester, SkillDb(), _skill(_md(body: body)));
+    await _tapImport(tester);
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(SelectableText)) + const Offset(20, 5),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    final selection = tester
+        .state<EditableTextState>(find.byType(EditableText).last)
+        .textEditingValue
+        .selection;
+    expect(selection.end - selection.start, 'line of text\n'.length);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('one scroll bar a box, off its text, ring clear of it', (
+    tester,
+  ) async {
+    final long = 'z' * 60;
+    await _open(
+      tester,
+      SkillDb(),
+      _skill(_md(body: '{{${long}1}} {{${long}2}}')),
+    );
+    await _tapImport(tester);
+    // Two names cut to the same text are still two lines.
+    final lines = find.textContaining('…}} · not in Hilody');
+    expect(lines, findsNWidgets(2));
+    final box = find
+        .ancestor(of: lines, matching: find.byType(Scrollbar))
+        .first;
+    final ring = find
+        .ancestor(of: box, matching: find.byType(KFocusRing))
+        .first;
+    expect(
+      find.descendant(of: ring, matching: find.bySubtype<RawScrollbar>()),
+      findsOneWidget,
+    );
+    expect(
+      tester.getRect(lines.first).right,
+      lessThanOrEqualTo(tester.getRect(box).right - 4),
+    );
+    expect(tester.widget<KFocusRing>(ring).inset, greaterThanOrEqualTo(2));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('the dialog body scrolls by keys', (tester) async {
     await _open(

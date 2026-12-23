@@ -34,6 +34,7 @@ Future<bool> confirmSkillImport(
         // Focused from the start, so the keys scroll before any Tab.
         autofocus: true,
         skipTraversal: true,
+        includeSemantics: false,
         onKeyEvent: (_, event) {
           final content = body.currentContext;
           return _scrollKey(
@@ -44,11 +45,14 @@ Future<bool> confirmSkillImport(
         child: AlertDialog(
           scrollable: true,
           title: Text(l10n.aiSetSkillImpTitle(draft.name)),
-          content: _ImportDetails(
-            key: body,
-            file: file,
-            parsed: parsed,
-            draft: draft,
+          // Tab goes through the boxes first, also those out of sight.
+          content: FocusTraversalGroup(
+            child: _ImportDetails(
+              key: body,
+              file: file,
+              parsed: parsed,
+              draft: draft,
+            ),
           ),
           actions: [
             TextButton(
@@ -75,7 +79,12 @@ Future<bool> confirmSkillImport(
 /// Scrolls [position] with the arrow and page keys; ignored at its end, so an
 /// outer scroll or the focus takes the key.
 KeyEventResult _scrollKey(KeyEvent event, ScrollPosition? position) {
-  if (event is KeyUpEvent || position == null) return KeyEventResult.ignored;
+  // Shift with these keys selects text.
+  if (event is KeyUpEvent ||
+      position == null ||
+      HardwareKeyboard.instance.isShiftPressed) {
+    return KeyEventResult.ignored;
+  }
   final page = position.viewportDimension * 0.8;
   final by = switch (event.logicalKey) {
     LogicalKeyboardKey.arrowUp => -40.0,
@@ -96,18 +105,14 @@ KeyEventResult _scrollKey(KeyEvent event, ScrollPosition? position) {
 /// A text from the file in a box of at most 200 that scrolls on its own, by
 /// drag, wheel or keys, with a bar while there is more.
 class _ScrollBox extends StatefulWidget {
-  const _ScrollBox({
-    required this.label,
-    required this.child,
-    this.color,
-    this.padding = EdgeInsets.zero,
-  });
+  const _ScrollBox({required this.child, this.label, this.color});
 
   /// Read by screen readers for the box.
-  final String label;
+  final String? label;
   final Widget child;
+
+  /// The fill, with room for the text inside it; none without.
   final Color? color;
-  final EdgeInsets padding;
 
   @override
   State<_ScrollBox> createState() => _ScrollBoxState();
@@ -136,8 +141,11 @@ class _ScrollBoxState extends State<_ScrollBox> {
       child: KFocusRing(
         focused: _focused,
         radius: KRadius.md,
+        // Text without a fill reaches the edge: the ring stays off it.
+        inset: widget.color == null ? KSpace.x1 : 0,
         child: Container(
           constraints: const BoxConstraints(maxHeight: 200),
+          clipBehavior: widget.color == null ? Clip.none : Clip.antiAlias,
           decoration: BoxDecoration(
             color: widget.color,
             borderRadius: KRadius.md,
@@ -152,7 +160,10 @@ class _ScrollBoxState extends State<_ScrollBox> {
                   .copyWith(scrollbars: false),
               child: SingleChildScrollView(
                 controller: _controller,
-                padding: widget.padding,
+                // The right side is the scroll bar's.
+                padding: widget.color == null
+                    ? const EdgeInsets.only(right: KSpace.x3)
+                    : const EdgeInsets.all(KSpace.x3),
                 child: widget.child,
               ),
             ),
@@ -183,13 +194,17 @@ class _ImportDetails extends ConsumerWidget {
     final note = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
     );
-    Widget block(String label, Widget child) => Column(
+    // [named]: the child says [label] to screen readers itself.
+    Widget block(String label, Widget child, {bool named = false}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+        ExcludeSemantics(
+          excluding: named,
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
         child,
@@ -275,11 +290,7 @@ class _ImportDetails extends ConsumerWidget {
           _ScrollBox(
             label: l10n.aiSetSkillImpInsBox,
             color: scheme.surfaceContainerHighest,
-            padding: const EdgeInsets.all(KSpace.x3),
-            // Selectable for copying only: Tab stops at the box, not here.
-            child: ExcludeFocusTraversal(
-              child: SelectableText(draft.instructions),
-            ),
+            child: SelectableText(draft.instructions),
           ),
         ),
         block(
@@ -293,6 +304,7 @@ class _ImportDetails extends ConsumerWidget {
                     children: [...variables.values],
                   ),
                 ),
+          named: variables.isNotEmpty,
         ),
         block(
           l10n.aiSetSkillImpTools,
@@ -303,10 +315,14 @@ class _ImportDetails extends ConsumerWidget {
               if (chosen.isNotEmpty) Text(chosen.join(', ')),
               // The count stays in sight while the names scroll.
               if (unknown.length > 5)
-                Text(l10n.aiSetSkillImpUnknownCount(unknown.length)),
+                ExcludeSemantics(
+                  child: Text(l10n.aiSetSkillImpUnknownCount(unknown.length)),
+                ),
               if (unknown.isNotEmpty)
                 _ScrollBox(
-                  label: l10n.aiSetSkillImpTools,
+                  label: unknown.length > 5
+                      ? l10n.aiSetSkillImpUnknownCount(unknown.length)
+                      : null,
                   child: Text(
                     l10n.aiSetSkillImpUnknownTools(unknown.join(', ')),
                   ),
