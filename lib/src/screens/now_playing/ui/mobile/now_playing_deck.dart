@@ -100,7 +100,8 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     return KDeckPage(
       id: _lyricsPage,
       label: l10n.playbackLyricsCard,
-      text: state.text.isEmpty ? null : [state.text, ?state.action].join(' · '),
+      text: state.text.isEmpty ? null : state.text,
+      action: state.text.isEmpty ? null : state.action,
       content: synced && id != null
           ? DeckLyricLine(trackId: id, lyrics: lyrics.lyrics)
           : null,

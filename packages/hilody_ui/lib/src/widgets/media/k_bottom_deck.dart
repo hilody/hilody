@@ -19,6 +19,7 @@ class KDeckPage {
     required this.id,
     required this.label,
     required this.text,
+    this.action,
     this.icon,
     this.leading,
     this.content,
@@ -32,6 +33,10 @@ class KDeckPage {
   /// unless [content] is given.
   final String? text;
 
+  /// What a tap does, after [text] and a dot. It is always shown whole: where
+  /// both do not fit, [text] is cut.
+  final String? action;
+
   /// Drawn on a tinted tile; [leading] replaces the whole tile.
   final IconData? icon;
   final Widget? leading;
@@ -43,6 +48,8 @@ class KDeckPage {
 
   /// A tap or Enter on the page.
   final VoidCallback? onOpen;
+
+  String get _line => action == null ? text! : '$text · $action';
 }
 
 /// The card peeking over the bottom edge of a player page: dots, the card
@@ -297,7 +304,7 @@ class _KBottomDeckState extends State<KBottomDeck>
                             button: true,
                             label: page.text == null
                                 ? page.label
-                                : '${page.label}, ${page.text}',
+                                : '${page.label}, ${page._line}',
                             customSemanticsActions: {
                               if (previous)
                                 CustomSemanticsAction(
@@ -494,6 +501,34 @@ class _DeckRow extends StatelessWidget {
                       KBottomDeck._textHeight,
                     ),
                     child: DefaultTextStyle(style: main, child: content),
+                  )
+                else if ((page.text, page.action) case (
+                  final text?,
+                  final action?,
+                ))
+                  // The action takes its width first; only a row narrower
+                  // than the action alone scales it down.
+                  LayoutBuilder(
+                    builder: (context, box) => Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            text,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: main,
+                          ),
+                        ),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: box.maxWidth),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(' · $action', style: main),
+                          ),
+                        ),
+                      ],
+                    ),
                   )
                 else if (page.text case final text?)
                   Text(

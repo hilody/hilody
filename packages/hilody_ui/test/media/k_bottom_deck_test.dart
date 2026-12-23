@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/nunito.dart';
 
 /// The caller's side of the deck: the shown page and the list of pages.
 class _Live {
@@ -486,5 +488,92 @@ void main() {
     final row = tester.getRect(find.byType(KPressable));
     expect(row.width, 640);
     expect(row.center.dx, 450);
+  });
+
+  group('the action of a page, with the real font', () {
+    setUpAll(loadBundledNunito);
+
+    // The longest states of the lyrics page, 360 wide inside the page's 24.
+    const states = [
+      ('Chưa cài nguồn lời trực tuyến', 'Cài'),
+      ('Lời không chạy theo bài', 'Xem cả lời'),
+      ('Nguồn lời cần cấu hình', 'Mở cài đặt'),
+      ('Đã tìm, không thấy lời', 'Tìm thêm'),
+      ('Chưa có lời trong máy', 'Tìm trực tuyến'),
+      ('No online lyrics source yet', 'Install'),
+      ('Lyrics don’t follow the song', 'Show all'),
+      ('Lyrics sources need setup', 'Open settings'),
+      ('Network error while searching', 'Try again'),
+      ('Instrumental song', 'Not instrumental?'),
+    ];
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('is whole beside a cut sentence at ×$scale', (tester) async {
+        useWindow(tester, const Size(360, 800));
+        for (final (text, action) in states) {
+          await tester.pumpWidget(
+            host(
+              textScale: scale,
+              Center(
+                child: SizedBox(
+                  width: 312,
+                  child: KBottomDeck(
+                    pages: [
+                      KDeckPage(
+                        id: 'a',
+                        label: 'Lời bài hát',
+                        text: text,
+                        action: action,
+                        icon: KIcons.lyrics,
+                      ),
+                    ],
+                    page: 'a',
+                    onChanged: (_) {},
+                    fallback: 'a',
+                    bottomInset: 0,
+                    previousLabel: 'Previous page',
+                    nextLabel: 'Next page',
+                  ),
+                ),
+              ),
+            ),
+          );
+          final deck = tester.getRect(find.byType(KBottomDeck));
+          final words = find.text(' · $action');
+          final rect = tester.getRect(words);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: words, matching: find.byType(RichText)),
+          );
+          expect(
+            paragraph.size.width,
+            closeTo(paragraph.getMaxIntrinsicWidth(double.infinity), 0.5),
+            reason: '$action is cut',
+          );
+          expect(rect.left, greaterThanOrEqualTo(deck.left), reason: action);
+          expect(rect.right, lessThanOrEqualTo(deck.right), reason: action);
+          expect(tester.takeException(), isNull, reason: action);
+        }
+      });
+    }
+
+    testWidgets('a screen reader hears both', (tester) async {
+      useWindow(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        host(
+          KBottomDeck(
+            pages: const [
+              KDeckPage(id: 'a', label: 'L', text: 'S', action: 'Do'),
+            ],
+            page: 'a',
+            onChanged: (_) {},
+            fallback: 'a',
+            bottomInset: 0,
+            previousLabel: 'p',
+            nextLabel: 'n',
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('L, S · Do'), findsOneWidget);
+    });
   });
 }

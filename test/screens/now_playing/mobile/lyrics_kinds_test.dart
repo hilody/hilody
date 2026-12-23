@@ -154,8 +154,10 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           if (card) {
-            final words = action == null ? text : '$text · $action';
-            expect(find.text(words), findsOneWidget, reason: name);
+            expect(find.text(text), findsOneWidget, reason: name);
+            if (action != null) {
+              expect(find.text(' · $action'), findsOneWidget, reason: name);
+            }
             expect(find.text('Hide'), findsNothing, reason: name);
           } else {
             expect(find.text(text), findsOneWidget, reason: name);
