@@ -595,5 +595,11 @@ void main() {
       first();
       expect(d.changedCount, 0);
     });
+
+    test('a source without album artists does not make another album', () {
+      final d = draft({album: 'Help!', date: '1965', trackNo: '13'});
+      fillSong(d, rows(d, release: const SongRelease(album: 'Help!')));
+      expect([d.shown(date), d.shown(trackNo)], ['1965', '13']);
+    });
   });
 }

@@ -137,7 +137,11 @@ bool _isAlbum(
   if (!albums.every((a) => songAlbumKey(a) == songAlbumKey(release.album))) {
     return false;
   }
-  if (release.wrong.contains(TrackEditField.albumArtist)) return true;
+  // A source that names none says nothing about them.
+  if (release.albumArtists.isEmpty ||
+      release.wrong.contains(TrackEditField.albumArtist)) {
+    return true;
+  }
   final theirs = songArtistKeys([release.albumArtists.join('; ')], rules);
   return albumArtists.every((a) {
     final mine = songArtistKeys([a], rules);
