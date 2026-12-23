@@ -46,6 +46,7 @@ export 'k_status_line.dart';
 export 'k_ground_accent.dart';
 export 'k_toggle_icon_button.dart';
 export 'k_transport_row.dart';
+export 'now_playing_bleed.dart';
 export 'now_playing_cover_box.dart';
 export 'now_playing_scroll_page.dart';
 export 'now_playing_split_geometry.dart';

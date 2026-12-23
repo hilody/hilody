@@ -1,0 +1,221 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'page_ground.dart';
+
+/// The full-bleed cover of the phone Now Playing page: how high the picture
+/// is drawn from the top edge of the screen and how much of it lies under the
+/// status bar. `NowPlayingScrollPage` provides it to the cover, which then
+/// draws itself as this box instead of the rounded square.
+class NowPlayingBleed extends InheritedWidget {
+  const NowPlayingBleed({
+    super.key,
+    required this.height,
+    required this.topInset,
+    required super.child,
+  });
+
+  final double height;
+  final double topInset;
+
+  /// Share of the picture's height that fades into the page ground.
+  static const double fade = 0.23;
+
+  static NowPlayingBleed? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<NowPlayingBleed>();
+
+  @override
+  bool updateShouldNotify(NowPlayingBleed old) =>
+      old.height != height || old.topInset != topInset;
+}
+
+/// The page ground painted again over what lies below, so that it fades into
+/// the ground: clear at the top, the ground at the bottom ([solid]: the
+/// ground all over). A mesh of the ground's own colours with their alpha
+/// ramped: no layer of its own and no mask over the picture underneath.
+class KGroundFade extends StatelessWidget {
+  const KGroundFade({super.key, this.solid = false});
+
+  final bool solid;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: RepaintBoundary(
+      child: _Fade(
+        ground: KPageGround.maybeOf(context),
+        surface: Theme.of(context).colorScheme.surface,
+        scroll: Scrollable.maybeOf(context)?.position,
+        solid: solid,
+      ),
+    ),
+  );
+}
+
+class _Fade extends LeafRenderObjectWidget {
+  const _Fade({
+    required this.ground,
+    required this.surface,
+    required this.scroll,
+    required this.solid,
+  });
+
+  final KPageGroundPaint? ground;
+  final Color surface;
+  final Listenable? scroll;
+  final bool solid;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFade()..set(ground, surface, scroll, solid);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFade renderObject) =>
+      renderObject.set(ground, surface, scroll, solid);
+}
+
+class _RenderFade extends RenderBox {
+  KPageGroundPaint? _ground;
+  Color _surface = const Color(0x00000000);
+  Listenable? _scroll;
+  bool _solid = false;
+  RenderPageGround? _groundBox;
+
+  void set(
+    KPageGroundPaint? ground,
+    Color surface,
+    Listenable? scroll,
+    bool solid,
+  ) {
+    if (attached) _unlisten();
+    _ground = ground;
+    _surface = surface;
+    _scroll = scroll;
+    _solid = solid;
+    if (attached) _listen();
+    markNeedsPaint();
+  }
+
+  // Scrolling moves this box over the ground without repainting it.
+  void _listen() {
+    _ground?.addListener(markNeedsPaint);
+    _scroll?.addListener(markNeedsPaint);
+  }
+
+  void _unlisten() {
+    _ground?.removeListener(markNeedsPaint);
+    _scroll?.removeListener(markNeedsPaint);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _listen();
+    _groundBox = RenderPageGround.nearestAbove(this)?..addBar(this);
+  }
+
+  @override
+  void detach() {
+    _unlisten();
+    _groundBox?.removeBar(this);
+    _groundBox = null;
+    super.detach();
+  }
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  static const int _columns = 8;
+  static const int _rows = 16;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final ground = _ground;
+    final placement = ground != null && ground.drawn
+        ? RenderPageGround.placementOf(this, ground)
+        : null;
+    Color at(Offset local) {
+      if (ground == null || placement == null) return _surface;
+      final p = local + placement.origin;
+      final w = placement.size.width, h = placement.size.height;
+      // Where `pageGroundGradient` stands at this point.
+      final t = ((p.dx * w + p.dy * h) / (w * w + h * h)).clamp(0.0, 1.0);
+      final stops = ground.gradient.colors;
+      final x = t * (stops.length - 1);
+      final i = math.min(x.floor(), stops.length - 2);
+      return Color.alphaBlend(
+        Color.lerp(stops[i], stops[i + 1], x - i)!,
+        ground.base,
+      );
+    }
+
+    final positions = Float32List((_columns + 1) * (_rows + 1) * 2);
+    final colors = Int32List((_columns + 1) * (_rows + 1));
+    var n = 0;
+    for (var r = 0; r <= _rows; r++) {
+      for (var c = 0; c <= _columns; c++) {
+        final local = Offset(
+          size.width * c / _columns,
+          size.height * r / _rows,
+        );
+        positions[n * 2] = offset.dx + local.dx;
+        positions[n * 2 + 1] = offset.dy + local.dy;
+        colors[n] = at(local)
+            .withValues(alpha: _solid ? 1 : r / _rows)
+            .toARGB32();
+        n++;
+      }
+    }
+    final indices = Uint16List(_columns * _rows * 6);
+    var k = 0;
+    for (var r = 0; r < _rows; r++) {
+      for (var c = 0; c < _columns; c++) {
+        final a = r * (_columns + 1) + c;
+        final b = a + _columns + 1;
+        for (final v in [a, a + 1, b, a + 1, b + 1, b]) {
+          indices[k++] = v;
+        }
+      }
+    }
+    final vertices = ui.Vertices.raw(
+      VertexMode.triangles,
+      positions,
+      colors: colors,
+      indices: indices,
+    );
+    context.canvas.drawVertices(vertices, BlendMode.dst, Paint());
+    vertices.dispose();
+  }
+}
+
+/// The soft shade behind the status bar, over the top of the picture: [color]
+/// at half strength, gone one bar height below it.
+class KStatusScrim extends StatelessWidget {
+  const KStatusScrim({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            color.withValues(alpha: 0.5),
+            color.withValues(alpha: 0.44),
+            color.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.375, 1],
+        ),
+      ),
+    ),
+  );
+}

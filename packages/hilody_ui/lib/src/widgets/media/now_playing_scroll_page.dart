@@ -10,6 +10,7 @@ import '../pull/k_pull_area.dart';
 import '../pull/k_pull_controller.dart';
 import '../pull/k_pull_scope.dart';
 import 'k_bottom_deck.dart';
+import 'now_playing_bleed.dart';
 import 'now_playing_cover_box.dart';
 
 /// A window lower than this has no room to pin the deck.
@@ -41,6 +42,10 @@ typedef NowPlayingLayout = ({
   double row,
   NowPlayingLyricsKind lyrics,
   bool deckPinned,
+
+  /// The height of the full-bleed picture from the top of the screen; 0 for
+  /// the rounded square.
+  double picture,
 });
 
 /// Heights a tall deck row wants and the least it is worth.
@@ -69,6 +74,8 @@ NowPlayingLayout nowPlayingLayout({
   TallRow? cardRow,
   TallRow? blockRow,
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
+  bool bleed = false,
+  double topInset = 0,
 }) {
   // A sum of scaled heights may land a hair under a whole dp.
   const hair = 1e-6;
@@ -87,7 +94,31 @@ NowPlayingLayout nowPlayingLayout({
                 need +
                 hair)
             .floorToDouble();
-    if (tall != null && pinned && tall.min <= KBottomDeck.maxRowHeight) {
+    final grows =
+        tall != null && pinned && tall.min <= KBottomDeck.maxRowHeight;
+    if (bleed) {
+      // The picture starts at the top of the screen: no gap to grow, all the
+      // free height is the row's.
+      const gap = NowPlayingScrollPage.lineGap;
+      if (grows) {
+        final give = (tall.want + gap - (all - cap)).clamp(0.0, 40.0);
+        final left = all - cap + give;
+        if (left >= gap + tall.min) {
+          return (
+            gap: gap,
+            side: (cap - give).floorToDouble(),
+            row: math.min(left - gap, KBottomDeck.maxRowHeight),
+          );
+        }
+      }
+      final side = math.min(cap, all - compact - gap).floorToDouble();
+      return (
+        gap: gap,
+        side: math.max(side, math.min(NowPlayingCoverBox.minSide, cap)),
+        row: compact,
+      );
+    }
+    if (grows) {
       final give = (tall.want + 24 - (all - cap)).clamp(0.0, 40.0);
       final left = all - cap + give;
       if (left >= 16 + tall.min) {
@@ -108,6 +139,21 @@ NowPlayingLayout nowPlayingLayout({
     );
   }
 
+  // Ends 8 above the first text under it, which stands where the square
+  // cover would put it.
+  double picture(double gap, double side) => !bleed
+      ? 0
+      : math
+            .min(
+              math.min(NowPlayingCoverBox.maxSide, width),
+              topInset +
+                  gap +
+                  side +
+                  NowPlayingScrollPage.coverGap -
+                  NowPlayingScrollPage.lineGap,
+            )
+            .floorToDouble();
+
   final block = switch (chosen) {
     NowPlayingLyricsKind.card || NowPlayingLyricsKind.cover => null,
     NowPlayingLyricsKind.under => (line, NowPlayingCoverBox.lineMinSide),
@@ -126,6 +172,7 @@ NowPlayingLayout nowPlayingLayout({
         row: fit.row,
         lyrics: chosen,
         deckPinned: pinned,
+        picture: picture(fit.gap, fit.side),
       );
     }
   }
@@ -140,6 +187,7 @@ NowPlayingLayout nowPlayingLayout({
         ? NowPlayingLyricsKind.cover
         : NowPlayingLyricsKind.card,
     deckPinned: pinned,
+    picture: picture(fit.gap, fit.side),
   );
 }
 
@@ -172,7 +220,22 @@ class NowPlayingScrollPage extends StatelessWidget {
     required this.deckHeight,
     this.cardRow,
     this.blockRow,
+    this.bleed = false,
+    this.scrim,
+    this.topCovered,
   });
+
+  /// The cover is a picture from the top edge of the screen (see
+  /// [NowPlayingBleed]); the page is then given the status bar's strip too and
+  /// takes its height from `viewPadding`.
+  final bool bleed;
+
+  /// The colour shading the status bar over the picture; null draws none.
+  final Color? scrim;
+
+  /// Set while the page is scrolled so far that its ground, not the picture,
+  /// is behind the status bar.
+  final ValueNotifier<bool>? topCovered;
 
   /// Scroll controller for the page; null uses the primary controller.
   final ScrollController? controller;
@@ -277,6 +340,55 @@ class NowPlayingScrollPage extends StatelessWidget {
   final TallRow? cardRow;
   final TallRow? blockRow;
 
+  /// The picture with its fade and the status bar shade, in the room the
+  /// square cover and the gaps around it take.
+  Widget _bleed(
+    BuildContext context,
+    NowPlayingLayout layout,
+    double topInset,
+  ) => SizedBox(
+    height: topInset + layout.gap + layout.side + coverGap,
+    width: double.infinity,
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: layout.picture,
+            child: NowPlayingBleed(
+              height: layout.picture,
+              topInset: topInset,
+              // Below the provider, so the cover finds it.
+              child: Builder(
+                builder: (context) =>
+                    cover(context, layout.side, layout.lyrics),
+              ),
+            ),
+          ),
+          Positioned(
+            top: layout.picture * (1 - NowPlayingBleed.fade),
+            width: math.min(
+              NowPlayingCoverBox.maxSide,
+              MediaQuery.sizeOf(context).width,
+            ),
+            height: layout.picture * NowPlayingBleed.fade + 0.5,
+            child: const KGroundFade(),
+          ),
+          if (scrim case final color? when topInset > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: topInset * 2,
+              child: KStatusScrim(color: color),
+            ),
+        ],
+      ),
+    ),
+  );
+
   /// How far outside the viewport the page stays in the semantics tree, so a
   /// screen reader reaches its end. The default (250) loses it in landscape
   /// with large text, where a block can start about 330 below the fold of a
@@ -289,9 +401,12 @@ class NowPlayingScrollPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      final topInset = bleed ? MediaQuery.viewPaddingOf(context).top : 0.0;
       final layout = nowPlayingLayout(
         width: box.maxWidth,
-        height: box.maxHeight,
+        height: box.maxHeight - topInset,
+        bleed: bleed,
+        topInset: topInset,
         bottomInset: MediaQuery.viewPaddingOf(context).bottom,
         screenHeight: MediaQuery.sizeOf(context).height,
         below: reservedBelow,
@@ -318,9 +433,13 @@ class NowPlayingScrollPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                SizedBox(height: layout.gap),
-                cover(context, layout.side, layout.lyrics),
-                const SizedBox(height: coverGap),
+                if (bleed)
+                  _bleed(context, layout, topInset)
+                else ...[
+                  SizedBox(height: layout.gap),
+                  cover(context, layout.side, layout.lyrics),
+                  const SizedBox(height: coverGap),
+                ],
                 if (layout.lyrics == NowPlayingLyricsKind.under)
                   _block(context, line, lineHeight),
                 // The keys keep their state when a block goes or comes back.
@@ -343,6 +462,15 @@ class NowPlayingScrollPage extends StatelessWidget {
           child: scrollView,
         );
       }
+      if (bleed && topInset > 0) {
+        scrollView = _TopGround(
+          height: topInset,
+          // Where the first text reaches the bar.
+          from: layout.gap + layout.side + coverGap - KSpace.x8,
+          covered: topCovered,
+          child: scrollView,
+        );
+      }
       return Column(
         children: [
           Expanded(child: scrollView),
@@ -357,5 +485,71 @@ class NowPlayingScrollPage extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+/// The page ground coming in behind the status bar as the page scrolls past
+/// [from], so no text runs under the clock.
+class _TopGround extends StatefulWidget {
+  const _TopGround({
+    required this.height,
+    required this.from,
+    required this.covered,
+    required this.child,
+  });
+
+  final double height;
+  final double from;
+  final ValueNotifier<bool>? covered;
+  final Widget child;
+
+  @override
+  State<_TopGround> createState() => _TopGroundState();
+}
+
+class _TopGroundState extends State<_TopGround> {
+  double _offset = 0;
+
+  /// How far the ground has come in.
+  static const double _over = KSpace.x6;
+
+  bool _on(ScrollMetrics metrics, int depth) {
+    if (depth != 0 || metrics.axis != Axis.vertical) return false;
+    final offset = metrics.pixels;
+    if (offset == _offset) return false;
+    // A change of metrics is reported during layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _offset = offset);
+      widget.covered?.value = _opacity > 0.5;
+    });
+    return false;
+  }
+
+  double get _opacity => ((_offset - widget.from) / _over).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (n) => _on(n.metrics, n.depth),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) => _on(n.metrics, n.depth),
+          child: widget.child,
+        ),
+      ),
+      if (_opacity > 0)
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: widget.height,
+          child: Opacity(
+            opacity: _opacity,
+            child: const KGroundFade(solid: true),
+          ),
+        ),
+    ],
   );
 }

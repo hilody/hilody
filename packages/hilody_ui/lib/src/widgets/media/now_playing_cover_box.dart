@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import 'now_playing_bleed.dart';
 
 /// The big square cover of the mobile Now Playing page: `min(420, width - 64)`
 /// wide, radius 20, soft shadow. Its geometry lives here because reading the
@@ -67,8 +68,20 @@ class NowPlayingCoverBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bleed = NowPlayingBleed.maybeOf(context);
     return LayoutBuilder(
       builder: (context, box) {
+        if (bleed != null) {
+          // Edge to edge, without corners or shadow. [builder] gets the
+          // width; a box lower than that crops the picture.
+          final width = math.min(maxSide, box.maxWidth);
+          final picture = SizedBox(
+            width: width,
+            height: bleed.height,
+            child: ClipRect(child: builder(context, width)),
+          );
+          return Center(child: wrapCover?.call(picture) ?? picture);
+        }
         final side = sideWithin(box.maxWidth, heightBudget);
         final scheme = Theme.of(context).colorScheme;
         final cover = DecoratedBox(

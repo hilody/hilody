@@ -1,0 +1,277 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _insets = [0.0, 24.0, 34.0, 48.0];
+const _card = NowPlayingLyricsKind.card;
+const _under = NowPlayingLyricsKind.under;
+const _title = NowPlayingLyricsKind.title;
+
+/// Per chosen kind and window: drawn kind, cover side the texts are placed
+/// by, deck row and picture height, at the four bottom insets. Status bar 24.
+const _table = [
+  (
+    _card,
+    Size(360, 640),
+    [
+      (_card, 223, 46, 271),
+      (_card, 199, 46, 247),
+      (_card, 189, 46, 237),
+      (_card, 175, 46, 223),
+    ],
+  ),
+  (
+    _card,
+    Size(360, 800),
+    [
+      (_card, 285, 144, 333),
+      (_card, 261, 144, 309),
+      (_card, 256, 139, 304),
+      (_card, 256, 125, 304),
+    ],
+  ),
+  (
+    _card,
+    Size(393, 873),
+    [
+      (_card, 329, 173, 377),
+      (_card, 329, 149, 377),
+      (_card, 324, 144, 372),
+      (_card, 310, 144, 358),
+    ],
+  ),
+  (
+    _card,
+    Size(412, 915),
+    [
+      (_card, 348, 176, 396),
+      (_card, 348, 172, 396),
+      (_card, 348, 162, 396),
+      (_card, 348, 148, 396),
+    ],
+  ),
+  (
+    _card,
+    Size(800, 1280),
+    [
+      (_card, 420, 176, 420),
+      (_card, 420, 176, 420),
+      (_card, 420, 176, 420),
+      (_card, 420, 176, 420),
+    ],
+  ),
+  (
+    _under,
+    Size(360, 800),
+    [
+      (_under, 287, 46, 335),
+      (_under, 263, 46, 311),
+      (_under, 253, 46, 301),
+      (_under, 239, 46, 287),
+    ],
+  ),
+  (
+    _under,
+    Size(393, 873),
+    [
+      (_under, 324, 82, 372),
+      (_under, 300, 82, 348),
+      (_under, 290, 82, 338),
+      (_under, 312, 46, 360),
+    ],
+  ),
+  (
+    _under,
+    Size(412, 915),
+    [
+      (_under, 348, 100, 396),
+      (_under, 342, 82, 390),
+      (_under, 332, 82, 380),
+      (_under, 318, 82, 366),
+    ],
+  ),
+  (
+    _title,
+    Size(360, 800),
+    [
+      (_title, 283, 82, 331),
+      (_title, 259, 82, 307),
+      (_title, 285, 46, 333),
+      (_title, 271, 46, 319),
+    ],
+  ),
+  (
+    _title,
+    Size(393, 873),
+    [
+      (_title, 329, 109, 377),
+      (_title, 329, 85, 377),
+      (_title, 322, 82, 370),
+      (_title, 308, 82, 356),
+    ],
+  ),
+  (
+    _title,
+    Size(412, 915),
+    [
+      (_title, 348, 132, 396),
+      (_title, 348, 108, 396),
+      (_title, 348, 98, 396),
+      (_title, 348, 84, 396),
+    ],
+  ),
+];
+
+NowPlayingLayout _layout(
+  Size size,
+  NowPlayingLyricsKind chosen,
+  double inset,
+) => nowPlayingLayout(
+  width: size.width,
+  height: size.height - 24,
+  bottomInset: inset,
+  screenHeight: size.height,
+  below: 288,
+  line: 88,
+  titleLine: 56,
+  deck: 73,
+  cardRow: (want: 144, min: 96),
+  blockRow: (want: 82, min: 78),
+  chosen: chosen,
+  bleed: true,
+  topInset: 24,
+);
+
+void main() {
+  for (final (chosen, size, cells) in _table) {
+    test('${chosen.name} at ${size.width} x ${size.height}', () {
+      for (var i = 0; i < _insets.length; i++) {
+        final got = _layout(size, chosen, _insets[i]);
+        expect(got.gap, 8);
+        expect(
+          (got.lyrics, got.side, got.row, got.picture),
+          cells[i],
+          reason: 'bottom inset ${_insets[i]}',
+        );
+      }
+    });
+  }
+
+  test('a low window gives the picture the room of the smallest cover', () {
+    for (final width in [640.0, 800.0]) {
+      final got = _layout(Size(width, 360), _title, 0);
+      expect(
+        (got.lyrics, got.side, got.picture, got.deckPinned),
+        (_card, 140, 188, false),
+      );
+    }
+  });
+
+  test('the square cover has no picture', () {
+    final got = nowPlayingLayout(
+      width: 393,
+      height: 849,
+      bottomInset: 0,
+      screenHeight: 873,
+      below: 288,
+      line: 88,
+      titleLine: 56,
+      deck: 73,
+    );
+    expect(got.picture, 0);
+  });
+
+  testWidgets('the fade is clear at its top and the ground at its bottom', (
+    tester,
+  ) async {
+    const boundary = ValueKey('boundary');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        home: const Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: SizedBox(
+              width: 100,
+              height: 100,
+              child: CoverTintBackground(
+                palette: null,
+                base: Color(0xFF00FF00),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: Color(0xFFFF0000)),
+                    KGroundFade(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      final render = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundary),
+      );
+      final image = await render.toImage();
+      final data = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!;
+      (int, int) at(int y) => (
+        data.getUint8((y * 100 + 50) * 4),
+        data.getUint8((y * 100 + 50) * 4 + 1),
+      );
+      expect(at(1).$1, greaterThan(240));
+      expect(at(50).$1, inInclusiveRange(100, 155));
+      expect(at(98).$2, greaterThan(240));
+      image.dispose();
+    });
+  });
+
+  testWidgets('the page draws the picture from the top, over no text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: NowPlayingScrollPage(
+            bleed: true,
+            scrim: const Color(0xFF000000),
+            reservedBelow: 288,
+            lyrics: NowPlayingLyricsKind.card,
+            cover: (context, budget, drawn) => NowPlayingCoverBox(
+              heightBudget: budget,
+              builder: (context, side) =>
+                  const SizedBox.expand(key: ValueKey('art')),
+            ),
+            line: const SizedBox(),
+            lineHeight: 88,
+            title: const SizedBox(key: ValueKey('the title'), height: 48),
+            below: const SizedBox(height: 240),
+            deck: (context, drawn, row) => const SizedBox(height: 73),
+            deckHeight: 73,
+          ),
+        ),
+      ),
+    );
+    final art = tester.getRect(find.byKey(const ValueKey('art')));
+    final title = tester.getRect(find.byKey(const ValueKey('the title')));
+    expect((art.left, art.top, art.width), (0, 0, 393));
+    // The square cover would end where the title's gap starts.
+    expect(title.top, art.bottom + 8);
+    final fade = tester.getRect(find.byType(KGroundFade));
+    expect(fade.bottom, closeTo(art.bottom, 1));
+    expect(fade.height, closeTo(art.height * 0.23, 1));
+    expect(tester.getRect(find.byType(KStatusScrim)).height, 48);
+  });
+}
