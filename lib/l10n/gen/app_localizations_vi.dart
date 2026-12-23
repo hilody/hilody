@@ -122,6 +122,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadUnknown => 'Đang tải…';
 
   @override
+  String downloadPercent(int percent) {
+    return 'Đang tải $percent %';
+  }
+
+  @override
   String downloadRunning(int percent, String amount) {
     return 'Đang tải $percent % · $amount';
   }
@@ -1991,6 +1996,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuEditAlbum => 'Sửa thông tin album';
 
   @override
+  String get libraryMenuEditNotInLibrary => 'Thêm vào Thư viện để sửa';
+
+  @override
   String get libraryMenuSelect => 'Chọn';
 
   @override
@@ -2375,6 +2383,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryInfoMissingTitle => 'Không tìm thấy tệp';
+
+  @override
+  String get libraryInfoEditedTooltip => 'Đã sửa trong Hilody · mở để sửa';
+
+  @override
+  String libraryInfoEditedSpoken(String label) {
+    return '$label đã sửa trong Hilody, mở để sửa';
+  }
 
   @override
   String libraryInfoMissingBody(String date) {
@@ -4257,6 +4273,507 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get coverLinuxDialogLabel => 'Ảnh';
+
+  @override
+  String get tagEditTitle => 'Sửa thông tin bài';
+
+  @override
+  String get tagEditTitleAlbum => 'Sửa thông tin album';
+
+  @override
+  String tagEditTitleMany(int count) {
+    return 'Sửa $count bài';
+  }
+
+  @override
+  String tagEditSubtitleMany(int count) {
+    return '$count bài đã chọn';
+  }
+
+  @override
+  String tagEditSubtitleAlbum(Object album, int count) {
+    return '$album · $count bài';
+  }
+
+  @override
+  String tagEditSongs(int count) {
+    return '$count bài';
+  }
+
+  @override
+  String get tagEditSave => 'Lưu';
+
+  @override
+  String get tagEditSaving => 'Đang lưu';
+
+  @override
+  String get tagEditSavingStatus => 'Đang lưu…';
+
+  @override
+  String get tagEditSaveShortcut => 'Lưu (Ctrl+S)';
+
+  @override
+  String get tagEditCancel => 'Huỷ';
+
+  @override
+  String get tagEditBack => 'Quay lại';
+
+  @override
+  String get tagEditNothing => 'Không còn bài nào sửa được.';
+
+  @override
+  String get tagEditLoadFailed => 'Không mở được màn sửa thông tin.';
+
+  @override
+  String tagEditSkipped(int count, Object reasons) {
+    return 'Bỏ qua $count bài: $reasons';
+  }
+
+  @override
+  String tagEditSkipMissing(int count) {
+    return '$count bài không tìm thấy tệp';
+  }
+
+  @override
+  String tagEditSkipOutside(int count) {
+    return '$count bài chưa ở Thư viện';
+  }
+
+  @override
+  String tagEditSkipGone(int count) {
+    return '$count bài không còn trong thư viện';
+  }
+
+  @override
+  String tagEditSkipUnreadable(int count) {
+    return '$count bài có chỗ sửa không đọc được';
+  }
+
+  @override
+  String get tagEditGroupSong => 'Bài';
+
+  @override
+  String get tagEditGroupAlbum => 'Album';
+
+  @override
+  String get tagEditGroupClass => 'Phân loại';
+
+  @override
+  String get tagEditGroupFile => 'Tệp';
+
+  @override
+  String get tagEditGroupSource => 'Nguồn';
+
+  @override
+  String tagEditGroupSongs(Object count) {
+    return 'Các bài ($count)';
+  }
+
+  @override
+  String get tagEditFieldTitle => 'Tên bài';
+
+  @override
+  String get tagEditFieldArtist => 'Nghệ sĩ';
+
+  @override
+  String get tagEditFieldComposer => 'Nhà soạn nhạc';
+
+  @override
+  String get tagEditFieldAlbum => 'Album';
+
+  @override
+  String get tagEditFieldAlbumArtist => 'Nghệ sĩ album';
+
+  @override
+  String get tagEditFieldYear => 'Năm';
+
+  @override
+  String get tagEditFieldTrack => 'Bài số';
+
+  @override
+  String get tagEditFieldDisc => 'Đĩa số';
+
+  @override
+  String get tagEditFieldTrackTotal => 'Tổng số bài';
+
+  @override
+  String get tagEditFieldDiscTotal => 'Tổng số đĩa';
+
+  @override
+  String get tagEditTotal => 'Tổng';
+
+  @override
+  String get tagEditFieldGenre => 'Thể loại';
+
+  @override
+  String get tagEditFieldLanguage => 'Ngôn ngữ';
+
+  @override
+  String get tagEditFieldComment => 'Bình luận';
+
+  @override
+  String get tagEditFieldDescription => 'Mô tả';
+
+  @override
+  String get tagEditMultiple => 'Nhiều giá trị';
+
+  @override
+  String get tagEditChanged => '(đã thay đổi)';
+
+  @override
+  String get tagEditUndoSource => 'Trả về giá trị gốc';
+
+  @override
+  String get tagEditUndoKeep => 'Giữ giá trị đã sửa';
+
+  @override
+  String get tagEditUndoEach => 'Giữ giá trị riêng của từng bài';
+
+  @override
+  String get tagEditUndo => 'Trả lại giá trị cũ';
+
+  @override
+  String tagEditWriteTo(int count) {
+    return 'Ghi vào $count bài';
+  }
+
+  @override
+  String tagEditClearIn(int count) {
+    return 'Sẽ xoá ở $count bài';
+  }
+
+  @override
+  String get tagEditKeepEach => 'Giữ giá trị riêng của từng bài';
+
+  @override
+  String get tagEditTitleHint => 'Để trống: Hilody hiện tên tệp';
+
+  @override
+  String get tagEditAlbumArtistHint =>
+      'Để trống: album đứng tên nghệ sĩ của bài';
+
+  @override
+  String tagEditOriginFile(Object value) {
+    return 'Trong tệp: $value';
+  }
+
+  @override
+  String tagEditOriginCloud(Object source, Object value) {
+    return 'Trên $source: $value';
+  }
+
+  @override
+  String tagEditOriginPlugin(Object source, Object value) {
+    return 'Từ $source: $value';
+  }
+
+  @override
+  String tagEditOriginMixed(Object value) {
+    return 'Gốc: $value';
+  }
+
+  @override
+  String get tagEditOriginMany => 'nhiều giá trị';
+
+  @override
+  String get tagEditOriginEmpty => '(trống)';
+
+  @override
+  String get tagEditErrorDate => 'Nhập năm (2017) hoặc ngày (2017-05-12)';
+
+  @override
+  String get tagEditErrorNumber => 'Chỉ nhập số từ 1 đến 999';
+
+  @override
+  String tagEditErrorOverTrack(Object total) {
+    return 'Số bài lớn hơn tổng ($total)';
+  }
+
+  @override
+  String tagEditErrorOverDisc(Object total) {
+    return 'Số đĩa lớn hơn tổng ($total)';
+  }
+
+  @override
+  String get tagEditErrorTooLong => 'Mô tả quá dài';
+
+  @override
+  String tagEditSplitArtists(int count) {
+    return 'Hiện thành $count nghệ sĩ';
+  }
+
+  @override
+  String tagEditSplitAlbumArtists(int count) {
+    return 'Hiện thành $count nghệ sĩ album';
+  }
+
+  @override
+  String tagEditSplitComposers(int count) {
+    return 'Hiện thành $count nhà soạn nhạc';
+  }
+
+  @override
+  String tagEditSplitGenres(int count) {
+    return 'Hiện thành $count thể loại';
+  }
+
+  @override
+  String get tagEditSeparators => 'Dấu tách';
+
+  @override
+  String tagEditSplitNote(String marks) {
+    String _temp0 = intl.Intl.selectLogic(marks, {
+      'comma': 'Dấu “,” không tách tên. Thêm dấu trong Cài đặt nếu cần.',
+      'amp': 'Dấu “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.',
+      'other': 'Dấu “,” và “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get tagEditInLibraryArtist => 'Nghệ sĩ trong thư viện';
+
+  @override
+  String get tagEditInLibraryAlbumArtist => 'Nghệ sĩ album trong thư viện';
+
+  @override
+  String get tagEditInLibraryComposer => 'Nhà soạn nhạc trong thư viện';
+
+  @override
+  String get tagEditInLibraryAlbum => 'Album trong thư viện';
+
+  @override
+  String get tagEditInLibraryGenre => 'Thể loại trong thư viện';
+
+  @override
+  String get tagEditTopArtist => 'Nghệ sĩ nhiều bài nhất';
+
+  @override
+  String get tagEditTopAlbumArtist => 'Nghệ sĩ album nhiều bài nhất';
+
+  @override
+  String get tagEditTopComposer => 'Nhà soạn nhạc nhiều bài nhất';
+
+  @override
+  String get tagEditTopAlbum => 'Album nhiều bài nhất';
+
+  @override
+  String get tagEditTopGenre => 'Thể loại nhiều bài nhất';
+
+  @override
+  String get tagEditLangUnset => 'Không đặt';
+
+  @override
+  String tagEditLangGuess(Object language) {
+    return 'Hilody đoán: $language';
+  }
+
+  @override
+  String get tagEditLangUnsetSub => 'Hilody tự nhận diện từ tên bài và lời';
+
+  @override
+  String tagEditLangUnsetGuessSub(Object language) {
+    return 'Hilody tự nhận diện (đang đoán: $language)';
+  }
+
+  @override
+  String get tagEditLangNone => 'Không lời';
+
+  @override
+  String get tagEditLangNoneSub =>
+      'zxx · nhạc không lời, không đoán ngôn ngữ nữa';
+
+  @override
+  String get tagEditLangKeep => 'Giữ ngôn ngữ riêng của từng bài';
+
+  @override
+  String tagEditNoteMany(Object count) {
+    return 'Lưu trong Hilody cho $count bài. Ô “Nhiều giá trị” giữ nguyên giá trị riêng của từng bài; chỉ ô bạn sửa được lưu.';
+  }
+
+  @override
+  String tagEditNoteAlbum(Object count) {
+    return 'Lưu trong Hilody cho cả $count bài của album. Ô “Nhiều giá trị” giữ nguyên giá trị riêng của từng bài; chỉ ô bạn sửa được lưu.';
+  }
+
+  @override
+  String tagEditNoteUnread(Object source) {
+    return 'Đang chờ đọc thông tin từ $source';
+  }
+
+  @override
+  String get tagEditNoteUnreadBody =>
+      'Tên bài lấy từ tên tệp. Bạn vẫn sửa được; ô bạn sửa giữ nguyên khi Hilody đọc xong.';
+
+  @override
+  String get tagEditNoCover => 'Chưa có ảnh bìa';
+
+  @override
+  String get tagEditFootFiles => 'Lưu trong Hilody. Tệp nhạc không đổi.';
+
+  @override
+  String tagEditFootPlugin(Object source) {
+    return 'Lưu trong Hilody. Bài trên $source không đổi.';
+  }
+
+  @override
+  String get tagEditStatusClean => 'Chưa có thay đổi';
+
+  @override
+  String tagEditStatusDirty(Object count) {
+    return 'Đã sửa $count mục · lưu trong Hilody · Ctrl+S';
+  }
+
+  @override
+  String tagEditStatusDirtyMany(Object count, Object songs) {
+    return 'Đã sửa $count mục · lưu cho $songs bài · Ctrl+S';
+  }
+
+  @override
+  String tagEditStatusErrors(int count) {
+    return 'Sửa $count ô báo lỗi trước khi lưu';
+  }
+
+  @override
+  String get tagEditDiscardTitle => 'Bỏ các thay đổi?';
+
+  @override
+  String tagEditDiscardBody(int count) {
+    return 'Bạn đã sửa $count mục. Các thay đổi này chưa được lưu.';
+  }
+
+  @override
+  String get tagEditDiscardKeep => 'Tiếp tục sửa';
+
+  @override
+  String get tagEditDiscardConfirm => 'Bỏ thay đổi';
+
+  @override
+  String get tagEditFailedTitle => 'Không lưu được';
+
+  @override
+  String get tagEditFailedBody =>
+      'Hilody gặp lỗi khi lưu nên chưa đổi gì. Các ô bạn sửa vẫn còn.';
+
+  @override
+  String tagEditFailedBodyMany(Object count) {
+    return 'Hilody gặp lỗi khi lưu nên chưa đổi bài nào trong $count bài. Các ô bạn sửa vẫn còn.';
+  }
+
+  @override
+  String get tagEditClose => 'Đóng';
+
+  @override
+  String get tagEditRetry => 'Thử lại';
+
+  @override
+  String get tagEditSaved => 'Đã lưu thông tin bài';
+
+  @override
+  String tagEditSavedMany(Object count) {
+    return 'Đã lưu thông tin $count bài';
+  }
+
+  @override
+  String tagEditMerged(Object album, int count) {
+    return 'Đã lưu · Bài đã gộp vào album có sẵn “$album” ($count bài)';
+  }
+
+  @override
+  String tagEditMergedMany(Object songs, Object album, int count) {
+    return 'Đã lưu · $songs bài đã gộp vào album có sẵn “$album” ($count bài)';
+  }
+
+  @override
+  String tagEditCoverMoved(Object message) {
+    return '$message · Bìa riêng của album đi theo tên mới';
+  }
+
+  @override
+  String tagEditCoverKept(Object message) {
+    return '$message · Album tách thành 2; bìa riêng giữ ở tên cũ';
+  }
+
+  @override
+  String get tagEditSavedNone => 'Không lưu được bài nào';
+
+  @override
+  String tagEditUnchanged(int count) {
+    return '$count bài không đổi';
+  }
+
+  @override
+  String tagEditMergedPart(int songs, Object album, int count) {
+    return '$songs bài đã gộp vào album có sẵn “$album” ($count bài)';
+  }
+
+  @override
+  String tagEditMergedTotal(int songs, int albums) {
+    return '$songs bài gộp vào $albums album có sẵn';
+  }
+
+  @override
+  String get tagEditAlbumPickTitle => 'Chọn album';
+
+  @override
+  String tagEditAlbumPickBody(Object count, Object album) {
+    return 'Thư viện có $count album tên “$album”. Chọn album để gộp bài vào.';
+  }
+
+  @override
+  String tagEditAlbumPickBodyMany(Object count, Object album, Object songs) {
+    return 'Thư viện có $count album tên “$album”. Chọn album để gộp $songs bài vào.';
+  }
+
+  @override
+  String get tagEditAlbumOwn => 'Album khác cùng tên';
+
+  @override
+  String get tagEditAlbumOwnSub => 'Bài thành một album riêng, không gộp';
+
+  @override
+  String tagEditAlbumOwnSubMany(Object count) {
+    return '$count bài thành một album riêng, không gộp';
+  }
+
+  @override
+  String get tagEditRowPlugin => 'Plugin';
+
+  @override
+  String get tagEditRowSongCode => 'Mã bài';
+
+  @override
+  String get tagEditRowSource => 'Nguồn';
+
+  @override
+  String get tagEditRowPath => 'Đường dẫn';
+
+  @override
+  String get tagEditRowFormat => 'Định dạng';
+
+  @override
+  String get tagEditRowBitrate => 'Bitrate';
+
+  @override
+  String get tagEditRowSampleRate => 'Tần số lấy mẫu';
+
+  @override
+  String get tagEditRowBitDepth => 'Độ sâu bit';
+
+  @override
+  String get tagEditRowSize => 'Kích thước';
+
+  @override
+  String get tagEditRowFile => 'Tệp';
+
+  @override
+  String get tagEditUnknown => 'Không rõ';
+
+  @override
+  String get tagEditCopyPath => 'Sao chép đường dẫn';
+
+  @override
+  String get tagEditCopied => 'Đã chép đường dẫn';
 
   @override
   String get settingsAbout => 'Giới thiệu';
@@ -9214,20 +9731,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgClose => 'Đóng';
 
   @override
-  String get pluginsPkgLoading => 'Đang tải và kiểm gói…';
+  String get pluginsPkgCheckingTitle => 'Đang kiểm gói…';
 
   @override
-  String pluginsPkgProgress(int done, int total) {
-    return '$done / $total KB · kiểm plugin.json, tên tệp, host, script';
-  }
-
-  @override
-  String pluginsPkgProgressUnknown(int done) {
-    return '$done KB · kiểm plugin.json, tên tệp, host, script';
-  }
-
-  @override
-  String get pluginsPkgChecking => 'Kiểm plugin.json, tên tệp, host, script';
+  String get pluginsPkgChecking =>
+      'Kiểm tên tệp, trang được phép truy cập và script';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -14128,14 +14636,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsPreviewTitle => 'Xem thử';
-
-  @override
-  String skinsPreviewLoading(String size) {
-    return 'Đang tải skin · $size';
-  }
-
-  @override
-  String get skinsPreviewLoadingFile => 'Đang đọc tệp skin…';
 
   @override
   String get skinsPreviewLoadFailed => 'Không tải được skin để xem thử.';

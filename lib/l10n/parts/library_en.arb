@@ -515,6 +515,7 @@
   "libraryMenuFavoriteAll": "Add all to favorites",
   "libraryMenuEditSong": "Edit song info",
   "libraryMenuEditAlbum": "Edit album info",
+  "libraryMenuEditNotInLibrary": "Add to Library to edit",
   "libraryMenuSelect": "Select",
   "libraryMenuDeselect": "Deselect",
   "libraryMenuAskAiSong": "Ask AI about this song",
@@ -740,6 +741,15 @@
     }
   },
   "libraryInfoMissingTitle": "File not found",
+  "libraryInfoEditedTooltip": "Edited in Hilody · open to edit",
+  "libraryInfoEditedSpoken": "{label} edited in Hilody, open to edit",
+  "@libraryInfoEditedSpoken": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMissingBody": "Missing since {date}. The song stays in the library with what was read last; it returns when the file is back and scanned again.",
   "@libraryInfoMissingBody": {
     "placeholders": {

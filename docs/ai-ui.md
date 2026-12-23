@@ -97,6 +97,11 @@ so swaps are seamless:
     `ComposerTextController` preserves the IME underline inside painted
     `{{variable}}` spans. Desktop: Enter sends, Shift+Enter inserts newline.
     Mobile: Enter inserts newline (send button submits).
+  - **`{{` list:** `VariableList` (a `KSuggestionList`) floats above the whole
+    message box through `KSuggestionAnchor`, in the `Overlay` that
+    `ChatSurface` puts around its body and composer. It takes no focus; a tap
+    outside closes it and still lands; Esc closes only the list (`KEscClaim`).
+    Desktop tints the first row, mobile none until an arrow key.
 - **Cards (`lib/src/ai/ui/cards/`):**
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
     `UnknownResultCard`, `TurnNoticeCard`. `SkippedCard` derives its

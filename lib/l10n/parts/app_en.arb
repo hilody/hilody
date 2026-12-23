@@ -44,6 +44,14 @@
   "appDbRefusedCopied": "Technical details copied.",
   "downloadWaiting": "Waiting…",
   "downloadUnknown": "Downloading…",
+  "downloadPercent": "Downloading {percent} %",
+  "@downloadPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "downloadRunning": "Downloading {percent} % · {amount}",
   "@downloadRunning": {
     "placeholders": {

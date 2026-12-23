@@ -97,7 +97,9 @@ class MediaSessionBridge implements PlaybackFocus {
   LoadingKind _loadingKind = LoadingKind.none;
   bool _loadingShown = false;
 
-  // The track facts of the current entry, reloaded when the entry changes.
+  // The track facts of the current entry, reloaded when the entry changes or
+  // a track row does.
+  bool _stale = false;
   int? _infoEntry;
   MediaControlsItem? _baseItem;
 
@@ -153,6 +155,13 @@ class MediaSessionBridge implements PlaybackFocus {
         }),
       )
       ..add(controller.seeks.listen(_onSeek));
+    _schedule();
+  }
+
+  /// A track row changed (a tag edit, a scan): the current item is read again.
+  /// Only the system's metadata can change, never what plays or where.
+  void tracksChanged() {
+    _stale = true;
     _schedule();
   }
 
@@ -313,9 +322,12 @@ class MediaSessionBridge implements PlaybackFocus {
       _remoteArt?.clear();
       return null;
     }
-    if (_infoEntry != entry || _baseItem == null) {
+    if (_infoEntry != entry || _baseItem == null || _stale) {
+      // The same entry read again keeps its item while the read runs or fails.
+      final kept = _infoEntry == entry ? _baseItem : null;
+      _stale = false;
       _infoEntry = entry;
-      _baseItem = null;
+      _baseItem = kept;
       TrackInfo? info;
       try {
         info = await infoOf(track);
@@ -324,7 +336,9 @@ class MediaSessionBridge implements PlaybackFocus {
       }
       // _publish retries with the new entry.
       if (_now.entryId != entry) return null;
-      _baseItem = _buildItem(entry, info);
+      _baseItem = info == null && kept != null
+          ? kept
+          : _buildItem(entry, info, art: kept?.artUri);
       final remote = info?.remote;
       final key = info?.coverKey;
       if (remote != null && (key == null || !isCoverKey(key))) {
@@ -346,13 +360,14 @@ class MediaSessionBridge implements PlaybackFocus {
     );
   }
 
-  MediaControlsItem _buildItem(int entry, TrackInfo? info) {
+  /// [art] stands in while the item has no local cover of its own.
+  MediaControlsItem _buildItem(int entry, TrackInfo? info, {Uri? art}) {
     if (info == null) return MediaControlsItem(id: '$entry', title: '');
     final key = info.coverKey;
-    String? art;
+    String? path;
     if (key != null) {
       try {
-        art = artPathOf(key);
+        path = artPathOf(key);
       } on Object catch (e) {
         _log.fine('cover for the media controls: $e');
       }
@@ -367,7 +382,9 @@ class MediaSessionBridge implements PlaybackFocus {
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
-      artUri: art == null ? null : Uri.file(art),
+      artUri: path == null
+          ? (info.remote == null ? null : art)
+          : Uri.file(path),
     );
   }
 

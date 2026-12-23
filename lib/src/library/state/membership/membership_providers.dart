@@ -5,9 +5,13 @@ import '../../data/membership/membership_repository.dart';
 import '../../data/membership/saved_item_store.dart';
 import '../../domain/membership/library_membership.dart';
 import '../../domain/membership/saved_items.dart';
+import '../scan/album_grouping_settings.dart';
 
 final libraryMembershipProvider = Provider<LibraryMembership>(
-  (ref) => MembershipRepository(ref.watch(appDatabaseProvider)),
+  (ref) => MembershipRepository(
+    ref.watch(appDatabaseProvider),
+    grouping: () => ref.read(currentAlbumGroupingProvider),
+  ),
 );
 
 final savedItemsProvider = Provider<SavedItems>(

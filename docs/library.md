@@ -423,8 +423,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
     artist, and selection menus — local-only uses `excludeAndSay` (file delete
     stays `soonRow`), mixed uses `excludeOrRemoveAndSay` with
     `mixedHideSubtitle` and `kinds.local` file count, online-only shows one
-    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row;
-    `buildAlbumMenu` also omits `edit`). `selectionMenuSpec` counts
+    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row). `selectionMenuSpec` counts
     `remoteInLibrary` for remote kinds. `library/ui` never touches the platform
     file manager directly; "Open in file manager" uses `FileManager`
     ([platform.md](platform.md)).
@@ -437,6 +436,22 @@ trio). Readers always use stored columns and never recompute keys. Changing
   covers hold across re-reads. `watchDetailTint`, `watchCoverTint`, and
   `watchRemoteCoverTint` drive `CoverTintBackground`
   ([shell-and-navigation.md](shell-and-navigation.md)).
+
+### Tag edit screen (`ui/edit/`)
+
+- **Entry:** `openTagEditor` (`tag_editor.dart`) takes track ids, an album title
+  for the album form, and the field to start in. Callers: song menu, album menu,
+  the selection panel and the pencil of an edited Song info row. It returns true
+  when a save ran.
+- **Draft:** `TagDraft` (`domain/tags/tag_editor.dart`) holds typed and
+  taken-back fields and builds one `TrackEditOp` per song; only touched fields
+  are sent. How a save is stored: `library-scan.md`.
+- **Album choice:** a save that could join several albums throws
+  `TrackEditNeedsAlbum` with nothing written; the screen asks and saves again.
+- **Song outside the Library or without its file** cannot be edited: menu item
+  and pencil are dimmed, and a group save skips it with a reason.
+- **After a save:** `AlbumPage` follows its songs when an edit changes the album
+  key (`albumHoldingProvider`). Artist, genre and language pages do not.
 
 ## History and Most played
 

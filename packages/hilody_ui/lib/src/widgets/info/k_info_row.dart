@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,7 @@ class KInfoRow extends StatefulWidget {
     this.copyText,
     this.onCopied,
     this.trailing,
+    this.edit,
     this.missing = false,
   }) : assert(
          value != null ||
@@ -61,6 +63,10 @@ class KInfoRow extends StatefulWidget {
 
   /// Buttons at the end of the row (path actions).
   final Widget? trailing;
+
+  /// A button at the very end of the row (after copy), its target centred on
+  /// the first line of the value and reaching into the row padding.
+  final Widget? edit;
   final bool missing;
 
   @override
@@ -132,6 +138,24 @@ class _KInfoRowState extends State<KInfoRow> {
       labelWidth: box ? 148 : 112,
     );
     final showButton = copyable && _hover;
+    final edit = widget.edit;
+    // With an edit button the row aligns to the top, the first line of the
+    // value where a one-line row without a button has it. The bottom padding
+    // goes with the text, so the button does not make the row taller.
+    final target = desktop ? 40.0 : KLayout.minTarget;
+    final line = MediaQuery.textScalerOf(context).scale(20);
+    final top = math.max(KSpace.x2, (KLayout.minTarget - line) / 2);
+    Widget atFirstLine(double height, double offset, Widget child) =>
+        edit == null
+        ? child
+        : Padding(
+            padding: EdgeInsets.only(
+              top: math.max(0, top + offset + (line - height) / 2),
+            ),
+            child: child,
+          );
+    // Where the value starts under a label of its own line.
+    final valueOffset = stacked ? line + KSpace.x1 : 0.0;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -146,41 +170,59 @@ class _KInfoRowState extends State<KInfoRow> {
               ? scheme.onSurface.withValues(alpha: 0.04)
               : const Color(0x00000000),
           constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(
-            horizontal: KSpace.x4,
-            vertical: KSpace.x2,
-          ),
+          alignment: edit == null ? Alignment.centerLeft : Alignment.topLeft,
+          padding: edit == null
+              ? const EdgeInsets.symmetric(
+                  horizontal: KSpace.x4,
+                  vertical: KSpace.x2,
+                )
+              : EdgeInsets.only(
+                  left: KSpace.x4,
+                  right: desktop ? KSpace.x2 : KSpace.x1,
+                ),
           child: Opacity(
             opacity: widget.soon != null ? 0.5 : 1,
             child: Row(
+              crossAxisAlignment: edit == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Semantics(
-                    container: true,
-                    label: spoken == null ? null : '${widget.label}: $spoken',
-                    hint: copyable ? copyHint : null,
-                    onLongPress: copyable ? _copy : null,
-                    child: ExcludeSemantics(
-                      excluding: spoken != null,
-                      child: content,
+                  child: Padding(
+                    padding: edit == null
+                        ? EdgeInsets.zero
+                        : EdgeInsets.only(top: top, bottom: KSpace.x2),
+                    child: Semantics(
+                      container: true,
+                      label: spoken == null ? null : '${widget.label}: $spoken',
+                      hint: copyable ? copyHint : null,
+                      onLongPress: copyable ? _copy : null,
+                      child: ExcludeSemantics(
+                        excluding: spoken != null,
+                        child: content,
+                      ),
                     ),
                   ),
                 ),
                 if (widget.trailing != null) widget.trailing!,
                 if ((desktop && copyable) || showButton)
-                  SizedBox(
-                    width: 32,
-                    child: showButton
-                        ? KIconButton(
-                            tooltip: copyHint,
-                            icon: KIcons.copy,
-                            size: KIconSize.sm,
-                            padding: const EdgeInsets.all(6),
-                            onPressed: _copy,
-                          )
-                        : null,
+                  atFirstLine(
+                    32,
+                    valueOffset,
+                    SizedBox(
+                      width: 32,
+                      child: showButton
+                          ? KIconButton(
+                              tooltip: copyHint,
+                              icon: KIcons.copy,
+                              size: KIconSize.sm,
+                              padding: const EdgeInsets.all(6),
+                              onPressed: _copy,
+                            )
+                          : null,
+                    ),
                   ),
+                if (edit != null) atFirstLine(target, valueOffset, edit),
               ],
             ),
           ),

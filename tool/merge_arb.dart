@@ -25,6 +25,7 @@ const Map<String, String?> arbParts = {
   'pladd': 'plAdd',
   'm3u': 'm3u',
   'covers': 'cover',
+  'tagedit': 'tagEdit',
   'settings': 'settings',
   'sleep': 'sleepTimer',
   'history': 'history',

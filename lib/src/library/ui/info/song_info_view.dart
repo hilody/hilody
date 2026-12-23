@@ -15,6 +15,7 @@ import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/info/song_details.dart';
 import '../../state/info/song_details_providers.dart';
+import '../edit/tag_editor.dart';
 import '../menus/link_rows.dart' show folderLocation;
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_actions.dart';
@@ -37,6 +38,7 @@ class SongInfoView extends ConsumerWidget {
     super.key,
     required this.info,
     required this.onOpen,
+    this.onSaved,
     this.group,
   });
 
@@ -45,6 +47,9 @@ class SongInfoView extends ConsumerWidget {
   /// A link or "go to folder" was chosen: the opener closes the route and
   /// opens the page at this location.
   final SongInfoOpenCallback onOpen;
+
+  /// An edit opened from a pencil was saved.
+  final VoidCallback? onSaved;
 
   /// Id of the group the page stands at once the details are shown; null or
   /// unknown: the top.
@@ -78,6 +83,7 @@ class SongInfoView extends ConsumerWidget {
         details: async.value!,
         page: page,
         onOpen: onOpen,
+        onSaved: onSaved,
         group: group,
       );
     }
@@ -151,6 +157,7 @@ class _Loaded extends ConsumerStatefulWidget {
     required this.details,
     required this.page,
     required this.onOpen,
+    required this.onSaved,
     required this.group,
   });
 
@@ -158,6 +165,7 @@ class _Loaded extends ConsumerStatefulWidget {
   final SongDetails details;
   final bool page;
   final SongInfoOpenCallback onOpen;
+  final VoidCallback? onSaved;
   final String? group;
 
   @override
@@ -214,6 +222,14 @@ class _LoadedState extends ConsumerState<_Loaded> {
       },
       toggleFavorite: (on) =>
           runner.run(MenuAction.favorite([details.id], on: on)),
+      edit: (field) async {
+        final saved = await openTagEditor(
+          context,
+          trackIds: [details.id],
+          focus: field,
+        );
+        if (saved) widget.onSaved?.call();
+      },
     );
     final side = page ? KSpace.x4 : KSpace.x6;
     // A full page runs under the system navigation bar (its frame leaves the
@@ -249,6 +265,10 @@ class _LoadedState extends ConsumerState<_Loaded> {
                 SongInfoRow(
                   key: ValueKey(r.id),
                   spec: r,
+                  editField: editedFieldOf(r.id, details.editedFields),
+                  canEdit:
+                      details.status != SongFileStatus.missing &&
+                      details.inLibrary,
                   trackId: details.id,
                   actions: actions,
                 ),

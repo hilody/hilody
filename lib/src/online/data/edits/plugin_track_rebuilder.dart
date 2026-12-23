@@ -29,6 +29,20 @@ class PluginTrackRebuilder implements TrackRebuilder {
   );
 
   @override
+  (String?, String?) albumBaseKeys(StoredTags stored, TrackSource base) {
+    final row = applyCardEdits(
+      const TracksCompanion(),
+      base: base,
+      edits: const TrackEdits.empty(),
+      rules: _readRules(),
+      grouping: _grouping(),
+      sourceId: stored.track.sourceId,
+      locator: stored.track.locator,
+    ).row;
+    return (row.albumBaseArtistKey.value, row.albumBaseTitleKey.value);
+  }
+
+  @override
   Future<void> rebuild(
     AppDatabase db,
     List<TrackRebuild> items, {

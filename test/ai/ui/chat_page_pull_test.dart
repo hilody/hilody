@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
@@ -10,6 +11,7 @@ import 'package:hilody/src/ai/ui/chat_header_title.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/ai/ui/composer/composer_field.dart';
+import 'package:hilody/src/ai/ui/composer/variable_list.dart';
 import 'package:hilody/src/ai/ui/empty_states.dart';
 import 'package:hilody/src/ai/ui/history_page.dart';
 import 'package:hilody/src/ai/ui/message_list.dart';
@@ -111,10 +113,14 @@ void main() {
           await t.pumpAndSettle();
           expect(_value(t), 1);
 
+          await t.enterText(find.byType(TextField), '{{');
+          await t.pumpAndSettle();
+          expect(find.byType(VariableList), findsOneWidget);
           final long = await _drag(t, _title, _distance + 1);
           await long.up();
           await t.pumpAndSettle();
           _closed(c);
+          expect(find.byType(VariableList), findsNothing);
           await t.tap(byIconButton('AI chat'));
           await t.pumpAndSettle();
           expect(_page, findsOneWidget);
@@ -191,6 +197,39 @@ void main() {
         });
       }
 
+      testWidgets('the variable list stays through a pull and a scroll', (
+        t,
+      ) async {
+        final c = await _open(t, width);
+        c.read(fakeChatMessagesProvider.notifier).set([
+          for (var i = 1; i <= 40; i++)
+            chatMessage(
+              i,
+              role: AiMessageRole.user,
+              parts: [TextPart('Question $i')],
+            ),
+        ]);
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField), '{{');
+        await t.pumpAndSettle();
+        final list = find.byType(VariableList);
+        final rest = t.getTopLeft(list);
+
+        final finger = await _drag(t, _title, 50);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(t.getTopLeft(list), rest + const Offset(0, 50));
+        await finger.up();
+        await t.pumpAndSettle();
+        expect(t.getTopLeft(list), rest);
+
+        await t.dragFrom(
+          t.getTopLeft(find.byType(ChatMessageList)) + const Offset(20, 20),
+          const Offset(0, 100),
+        );
+        await t.pumpAndSettle();
+        expect(list, findsOneWidget);
+      });
+
       testWidgets('History pulls the whole chat, Back leaves only History', (
         t,
       ) async {
@@ -237,9 +276,11 @@ void main() {
         'the keyboard leaves pull distance and composer focus intact until pop',
         (t) async {
           final c = await _open(t, width);
-          final field = find.byType(ComposerField);
-          final focus = t.widget<ComposerField>(field).focusNode;
-          await t.tap(field);
+          final focus = t
+              .widget<ComposerField>(find.byType(ComposerField))
+              .focusNode;
+          // ComposerField is the whole message box; the tap goes to the field.
+          await t.tap(find.byType(TextField));
           t.view.viewInsets = FakeViewPadding(
             bottom: 300 * t.view.devicePixelRatio,
           );

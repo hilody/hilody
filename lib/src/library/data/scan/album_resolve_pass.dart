@@ -35,12 +35,13 @@ class _TrackRow {
     required this.status,
     required this.lib,
     required this.dir,
-    required this.hasAlbumArtistTag,
-    required this.baseArtistKey,
+    required this.albumArtist,
+    required this.storedBaseArtistKey,
     required this.baseTitleKey,
     required this.albumArtistKey,
     required this.albumTitleKey,
     required this.year,
+    required this.mbAlbumId,
     required this.mbidKey,
   });
 
@@ -50,12 +51,15 @@ class _TrackRow {
   final String status;
   final int lib;
   final String dir;
-  final bool hasAlbumArtistTag;
-  final String baseArtistKey;
+  final String? albumArtist;
+  bool get hasAlbumArtistTag => albumArtist?.trim().isNotEmpty ?? false;
+  final String? storedBaseArtistKey;
+  String get baseArtistKey => storedBaseArtistKey ?? '';
   final String baseTitleKey;
   final String? albumArtistKey;
   final String? albumTitleKey;
   final int? year;
+  final String? mbAlbumId;
   final String? mbidKey;
 
   bool get isR1Eligible =>
@@ -70,7 +74,13 @@ class _TrackRow {
       !hasAlbumArtistTag && !isVaArtistKey(baseArtistKey);
 }
 
-typedef _TrackUpdate = ({int id, String artistKey, String titleKey});
+/// New final keys of [read], with its new album artists when they change.
+typedef _TrackUpdate = ({
+  _TrackRow read,
+  String artistKey,
+  String titleKey,
+  List<TrackName>? owners,
+});
 
 /// Derives final `album_artist_key`, `album_title_key` and (for R1-affected
 /// tracks) `track_album_artists` from the stored base keys and track columns.
@@ -93,86 +103,81 @@ Future<AlbumResolveResult> albumResolvePass(
   final pause = yielder ?? ScanYield();
 
   final trackUpdates = <_TrackUpdate>[];
-  final ownerEntries = <TrackNamesEntry>[];
 
   if (baseTitleKeys == null) {
     final rows = await _loadAllTracks(db);
-    await _resolveGrouped(
-      db,
-      rows,
-      grouping,
-      trackUpdates,
-      ownerEntries,
-      pause,
-    );
+    await _resolveGrouped(db, rows, grouping, trackUpdates, pause);
   } else {
     final keys = baseTitleKeys.toList();
     for (var i = 0; i < keys.length; i += _titleChunk) {
       final end = i + _titleChunk > keys.length ? keys.length : i + _titleChunk;
       final rows = await _loadTracksForTitles(db, keys.sublist(i, end));
-      await _resolveGrouped(
-        db,
-        rows,
-        grouping,
-        trackUpdates,
-        ownerEntries,
-        pause,
-      );
+      await _resolveGrouped(db, rows, grouping, trackUpdates, pause);
       await pause.tick();
     }
   }
 
-  if (trackUpdates.isEmpty && ownerEntries.isEmpty) {
-    return const AlbumResolveResult();
-  }
+  if (trackUpdates.isEmpty) return const AlbumResolveResult();
 
+  var tracksUpdated = 0;
+  var ownersUpdated = 0;
   for (var i = 0; i < trackUpdates.length; i += _writeChunk) {
     final end = i + _writeChunk > trackUpdates.length
         ? trackUpdates.length
         : i + _writeChunk;
     final chunk = trackUpdates.sublist(i, end);
     await db.transaction(() async {
+      final owners = <TrackNamesEntry>[];
       for (final u in chunk) {
-        await db.customUpdate(
+        // A row saved since it was read keeps what that save gave it.
+        final written = await db.customUpdate(
           'UPDATE tracks SET album_artist_key = ?1, album_title_key = ?2 '
-          'WHERE id = ?3',
+          'WHERE id = ?3 AND album_base_artist_key IS ?4 '
+          'AND album_base_title_key IS ?5 AND album_artist_key IS ?6 '
+          'AND album_title_key IS ?7 AND year IS ?8 AND mb_album_id IS ?9 '
+          'AND album_artist IS ?10',
           variables: [
             Variable.withString(u.artistKey),
             Variable.withString(u.titleKey),
-            Variable.withInt(u.id),
+            Variable.withInt(u.read.id),
+            Variable<String>(u.read.storedBaseArtistKey),
+            Variable.withString(u.read.baseTitleKey),
+            Variable<String>(u.read.albumArtistKey),
+            Variable<String>(u.read.albumTitleKey),
+            Variable<int>(u.read.year),
+            Variable<String>(u.read.mbAlbumId),
+            Variable<String>(u.read.albumArtist),
           ],
         );
+        if (written == 0) continue;
+        tracksUpdated++;
+        if (u.owners case final names?) {
+          owners.add((
+            trackId: u.read.id,
+            names: TrackNames({TrackNameTable.albumArtists: names}),
+            fresh: false,
+          ));
+        }
       }
+      await writeTrackNamesBatch(
+        db,
+        owners,
+        tables: const [TrackNameTable.albumArtists],
+      );
+      ownersUpdated += owners.length;
     });
     await pause.tick();
   }
 
-  if (ownerEntries.isNotEmpty) {
-    for (var i = 0; i < ownerEntries.length; i += _writeChunk) {
-      final end = i + _writeChunk > ownerEntries.length
-          ? ownerEntries.length
-          : i + _writeChunk;
-      final chunk = ownerEntries.sublist(i, end);
-      await db.transaction(() async {
-        await writeTrackNamesBatch(
-          db,
-          chunk,
-          tables: const [TrackNameTable.albumArtists],
-        );
-      });
-      await pause.tick();
-    }
-  }
-
   final notify = <TableUpdate>{
-    if (trackUpdates.isNotEmpty) const TableUpdate('tracks'),
-    if (ownerEntries.isNotEmpty) const TableUpdate('track_album_artists'),
+    if (tracksUpdated > 0) const TableUpdate('tracks'),
+    if (ownersUpdated > 0) const TableUpdate('track_album_artists'),
   };
   if (notify.isNotEmpty) db.notifyUpdates(notify);
 
   return AlbumResolveResult(
-    tracksUpdated: trackUpdates.length,
-    ownersUpdated: ownerEntries.length,
+    tracksUpdated: tracksUpdated,
+    ownersUpdated: ownersUpdated,
   );
 }
 
@@ -211,7 +216,6 @@ Future<List<_TrackRow>> _loadTracksForTitles(
 }
 
 _TrackRow _parseRow(QueryRow r) {
-  final rawAlbumArtist = r.readNullable<String>('album_artist');
   final rawMbid = r.readNullable<String>('mb_album_id');
   final mbid = rawMbid == null ? null : groupKey(rawMbid);
   return _TrackRow(
@@ -221,13 +225,13 @@ _TrackRow _parseRow(QueryRow r) {
     status: r.read<String>('status'),
     lib: r.read<int>('lib'),
     dir: folderKeyOf(r.read<String>('rel_path')),
-    hasAlbumArtistTag:
-        rawAlbumArtist != null && rawAlbumArtist.trim().isNotEmpty,
-    baseArtistKey: r.readNullable<String>('album_base_artist_key') ?? '',
+    albumArtist: r.readNullable<String>('album_artist'),
+    storedBaseArtistKey: r.readNullable<String>('album_base_artist_key'),
     baseTitleKey: r.read<String>('album_base_title_key'),
     albumArtistKey: r.readNullable<String>('album_artist_key'),
     albumTitleKey: r.readNullable<String>('album_title_key'),
     year: r.readNullable<int>('year'),
+    mbAlbumId: rawMbid,
     mbidKey: mbid == null || mbid.isEmpty ? null : mbid,
   );
 }
@@ -237,7 +241,6 @@ Future<void> _resolveGrouped(
   List<_TrackRow> sortedRows,
   AlbumGrouping grouping,
   List<_TrackUpdate> trackUpdates,
-  List<TrackNamesEntry> ownerEntries,
   ScanYield pause,
 ) async {
   if (sortedRows.isEmpty) return;
@@ -381,30 +384,26 @@ Future<void> _resolveGrouped(
         year: t.year,
         mbAlbumId: useMbid,
       );
-      if (t.albumArtistKey != aKey || t.albumTitleKey != tKey) {
-        trackUpdates.add((id: t.id, artistKey: aKey, titleKey: tKey));
-      }
+      // Owners only change together with the artist key.
+      if (t.albumArtistKey == aKey && t.albumTitleKey == tKey) continue;
+      List<TrackName>? owners;
       if (t.albumArtistKey != aKey) {
         if (r1Owners.containsKey(t.id)) {
-          ownerEntries.add((
-            trackId: t.id,
-            names: TrackNames({TrackNameTable.albumArtists: r1Owners[t.id]!}),
-            fresh: false,
-          ));
+          owners = r1Owners[t.id];
         } else if (t.canRestoreBaseOwner &&
             t.albumArtistKey != t.baseArtistKey) {
           // Previously overridden by R1 (or byAlbumArtist off), now reverting:
           // ensure track_album_artists matches the first track artist.
           final artists = artistsByTrack[t.id] ?? const <TrackName>[];
-          ownerEntries.add((
-            trackId: t.id,
-            names: TrackNames({
-              TrackNameTable.albumArtists: artists.take(1).toList(),
-            }),
-            fresh: false,
-          ));
+          owners = artists.take(1).toList();
         }
       }
+      trackUpdates.add((
+        read: t,
+        artistKey: aKey,
+        titleKey: tKey,
+        owners: owners,
+      ));
     }
     if (g % 500 == 499) await pause.tick();
   }

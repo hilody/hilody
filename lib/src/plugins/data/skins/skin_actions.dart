@@ -1,3 +1,4 @@
+import '../install/update_downloads.dart';
 import '../install/write_queue.dart';
 import '../repos/catalog_cache.dart';
 import '../store/plugin_repo_rows.dart';
@@ -22,6 +23,7 @@ class SkinActions {
     required PluginRepoRows repoRows,
     required SkinFiles files,
     required SkinHeldPackages held,
+    required UpdateDownloads downloads,
     required CatalogCache catalogs,
     required Future<List<SkinRestoreCandidate>?> startupRestore,
     required Future<List<SkinRestoreCandidate>?> Function() findMissing,
@@ -44,6 +46,7 @@ class SkinActions {
       held: held,
       installer: installer,
       activity: activity,
+      downloads: downloads,
     );
     updateAll = SkinUpdateAll(
       rows: rows,

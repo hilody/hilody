@@ -315,7 +315,7 @@ void main() {
     await tester.tap(find.text('Advanced'));
     await pumpMenu(tester);
     expect(find.text('Coming soon'), findsWidgets);
-    await tester.tap(find.text('Edit song info'));
+    await tester.tap(find.text('Move files to Trash'));
     await pumpMenu(tester);
     // Root sheet + stacked Advanced sub-sheet stay open when tapping a soon row.
     expect(_sheet(), findsNWidgets(2));

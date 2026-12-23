@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
 import '../../platform/domain/document_picker.dart';
@@ -23,6 +24,8 @@ import 'updates_provider.dart';
 export '../data/install/plugin_activity.dart'
     show UpdateAllState, UpdateOutcome;
 export '../data/install/remover.dart' show RemoveResult;
+
+final _log = Logger('plugin_install_ops');
 
 /// What the remove dialog says about a plugin.
 class RemovePreview {
@@ -85,8 +88,12 @@ abstract interface class InstallOps {
   /// Updates [installId] in place; a package that adds hosts is not written.
   Future<UpdateRun> update(String installId);
 
-  /// Updates every plugin without new hosts, one after the other.
-  Future<UpdateAllState> updateAll();
+  /// Updates every plugin without new hosts, one after the other; [onStart]
+  /// and [onDone] follow each one.
+  Future<UpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  });
 
   /// Brings the package folder of [installId] back from its own origin (a
   /// repository or link). The same version is written again only when its
@@ -157,12 +164,21 @@ class _ServiceInstallOps implements InstallOps {
       keepForReview: false,
     );
     if (result is! Installed) return UpdateRun(result);
-    final row = await _ref.read(pluginRowsProvider).liveById(installId);
-    return UpdateRun(result, version: row?.version);
+    try {
+      final row = await _ref.read(pluginRowsProvider).liveById(installId);
+      return UpdateRun(result, version: row?.version);
+    } on Object catch (error) {
+      // The new version is written; only its number is unknown.
+      _log.warning('Reading the updated version failed: ${error.runtimeType}');
+      return UpdateRun(result);
+    }
   }
 
   @override
-  Future<UpdateAllState> updateAll() => _actions.updateAll.run();
+  Future<UpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  }) => _actions.updateAll.run(onStart: onStart, onDone: onDone);
 
   @override
   Future<InstallResult> repair(String installId) async {
