@@ -142,7 +142,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       final angle = _g.angleOf(0.9) - _g.angleOf(0.1);
-      final finger = await _turn(tester, _onArm(0.1, along), angle, steps: 12);
+      // Beside the tube, where the finger's own angle is not the arm's.
+      final press = _turned(_onArm(0.1, along), 0.06);
+      final finger = await _turn(tester, press, angle, steps: 12);
       expect(log.seeks, isEmpty);
       expect(log.scrubs.last!.inSeconds, closeTo(180, 1));
       // It set out from the arm's place, not from the finger's own.
@@ -202,6 +204,9 @@ void main() {
     await tester.pumpWidget(_page(log));
     final finger = await _turn(tester, _onArm(0.5), 0.1);
     await tester.pumpWidget(_page(log, track: 'b'));
+    await tester.pump();
+    // The drag is gone with its song.
+    expect(log.scrubs.last, isNull);
     await finger.moveTo(_turned(_onArm(0.5), 0.15));
     await finger.up();
     await tester.pumpAndSettle();
