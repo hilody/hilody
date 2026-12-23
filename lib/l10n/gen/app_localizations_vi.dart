@@ -13551,6 +13551,154 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiSetSkillWriteFailed => 'Không lưu được thay đổi';
 
   @override
+  String get aiSetSkillEdTitleEdit => 'Sửa skill';
+
+  @override
+  String get aiSetSkillEdTitleNew => 'Skill mới';
+
+  @override
+  String get aiSetSkillName => 'Tên';
+
+  @override
+  String get aiSetSkillNamePlaceholder => 'vd. Playlist chạy bộ';
+
+  @override
+  String get aiSetSkillNameHelp => 'Hiện trong danh sách “/” và trên tin nhắn';
+
+  @override
+  String aiSetSkillNameTaken(String name) {
+    return 'Đã có skill tên “$name”. Chọn tên khác.';
+  }
+
+  @override
+  String get aiSetSkillDesc => 'Mô tả ngắn';
+
+  @override
+  String get aiSetSkillDescPlaceholder => 'Một dòng: skill này làm gì';
+
+  @override
+  String get aiSetSkillDescHelp => 'Dòng phụ trong danh sách “/”';
+
+  @override
+  String get aiSetSkillInsTitle => 'Hướng dẫn cho AI';
+
+  @override
+  String aiSetSkillInsSectionHint(String input) {
+    return 'Lời dặn cho AI, gửi kèm tin nhắn khi bạn chọn skill. Biến do Hilody điền lúc gửi; biến thiếu dữ liệu thì chưa gửi gì và ô nhập báo lý do. Không có biến tự tạo, không có $input.';
+  }
+
+  @override
+  String get aiSetSkillIns => 'Hướng dẫn';
+
+  @override
+  String get aiSetSkillInsPlaceholder =>
+      'vd. Khi mình tả một buổi chạy, tìm 10 bài nhịp nhanh trong thư viện…';
+
+  @override
+  String get aiSetSkillInsHelp =>
+      'Gửi kèm tin nhắn khi bạn chọn skill này. Biến do Hilody điền lúc gửi.';
+
+  @override
+  String aiSetSkillInputVar(String input, String allowed) {
+    return '$input chỉ dùng trong prompt mẫu, không dùng được trong skill. Dùng được: $allowed';
+  }
+
+  @override
+  String aiSetSkillGroupOff(String names, String groups, String setting) {
+    return '$names cần công cụ $groups, đang tắt. Vẫn lưu được, nhưng skill sẽ chưa gửi được tới khi bật lại công cụ (skill không dùng “$setting”).';
+  }
+
+  @override
+  String get aiSetSkillToolsTitle => 'Công cụ skill được dùng';
+
+  @override
+  String get aiSetSkillToolsSectionHint =>
+      'Chỉ thu hẹp được: công cụ tắt trong Cài đặt vẫn tắt, và mọi thay đổi vẫn theo quyền của cuộc trò chuyện.';
+
+  @override
+  String get aiSetSkillToolsAll => 'Mọi công cụ đang bật';
+
+  @override
+  String get aiSetSkillToolsAllDesc => 'Theo Cài đặt › Trò chuyện AI › Công cụ';
+
+  @override
+  String get aiSetSkillToolsPick => 'Chỉ các công cụ chọn dưới đây';
+
+  @override
+  String aiSetSkillToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count công cụ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillToolsNone => 'Skill này không dùng công cụ nào';
+
+  @override
+  String get aiSetSkillToolsGroupLabel => 'Công cụ được chọn';
+
+  @override
+  String get aiSetSkillToolRead => 'Chỉ đọc';
+
+  @override
+  String get aiSetSkillToolWrite => 'Sửa dữ liệu';
+
+  @override
+  String get aiSetSkillToolOff =>
+      'Đang tắt trong Cài đặt · skill chưa dùng được';
+
+  @override
+  String aiSetSkillToolPart(int chosen, int total) {
+    return '$chosen / $total công cụ';
+  }
+
+  @override
+  String get aiSetSkillToolUnknown => 'Không có trong Hilody';
+
+  @override
+  String aiSetSkillToolRemove(String name) {
+    return 'Bỏ $name khỏi skill';
+  }
+
+  @override
+  String get aiSetSkillToolsDamaged =>
+      'Danh sách công cụ đã lưu của skill này bị hỏng nên skill đang không dùng công cụ nào. Chọn lại rồi Lưu.';
+
+  @override
+  String get aiSetSkillDeleteRow => 'Xoá skill';
+
+  @override
+  String get aiSetSkillCopySuffix => '(bản sao)';
+
+  @override
+  String aiSetSkillSaved(String name) {
+    return 'Đã lưu “$name” · gõ “/” trong chat để dùng';
+  }
+
+  @override
+  String get aiSetSkillDiscardBody => 'Thay đổi của skill này chưa được lưu.';
+
+  @override
+  String get aiSetSkillSaveFailed => 'Không lưu được skill';
+
+  @override
+  String get aiSetSkillGone =>
+      'Skill này đã bị xoá ở nơi khác. Dùng “Nhân bản” để lưu nội dung đang gõ thành skill mới.';
+
+  @override
+  String get aiSetSkillReloadBody =>
+      'Tải bản đã lưu thì phần bạn đang sửa sẽ mất.';
+
+  @override
+  String get aiSetSkillReload => 'Tải lại';
+
+  @override
+  String get aiSetSkillReloadKeep => 'Tiếp tục sửa';
+
+  @override
   String get onlineTitle => 'Trực tuyến';
 
   @override

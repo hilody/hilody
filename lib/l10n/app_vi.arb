@@ -11348,6 +11348,114 @@
   },
   "aiSetSkillStale": "Skill này đã được thay đổi ở nơi khác",
   "aiSetSkillWriteFailed": "Không lưu được thay đổi",
+  "aiSetSkillEdTitleEdit": "Sửa skill",
+  "aiSetSkillEdTitleNew": "Skill mới",
+  "aiSetSkillName": "Tên",
+  "aiSetSkillNamePlaceholder": "vd. Playlist chạy bộ",
+  "aiSetSkillNameHelp": "Hiện trong danh sách “/” và trên tin nhắn",
+  "aiSetSkillNameTaken": "Đã có skill tên “{name}”. Chọn tên khác.",
+  "@aiSetSkillNameTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDesc": "Mô tả ngắn",
+  "aiSetSkillDescPlaceholder": "Một dòng: skill này làm gì",
+  "aiSetSkillDescHelp": "Dòng phụ trong danh sách “/”",
+  "aiSetSkillInsTitle": "Hướng dẫn cho AI",
+  "aiSetSkillInsSectionHint": "Lời dặn cho AI, gửi kèm tin nhắn khi bạn chọn skill. Biến do Hilody điền lúc gửi; biến thiếu dữ liệu thì chưa gửi gì và ô nhập báo lý do. Không có biến tự tạo, không có {input}.",
+  "@aiSetSkillInsSectionHint": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillIns": "Hướng dẫn",
+  "aiSetSkillInsPlaceholder": "vd. Khi mình tả một buổi chạy, tìm 10 bài nhịp nhanh trong thư viện…",
+  "aiSetSkillInsHelp": "Gửi kèm tin nhắn khi bạn chọn skill này. Biến do Hilody điền lúc gửi.",
+  "aiSetSkillInputVar": "{input} chỉ dùng trong prompt mẫu, không dùng được trong skill. Dùng được: {allowed}",
+  "@aiSetSkillInputVar": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      },
+      "allowed": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillGroupOff": "{names} cần công cụ {groups}, đang tắt. Vẫn lưu được, nhưng skill sẽ chưa gửi được tới khi bật lại công cụ (skill không dùng “{setting}”).",
+  "@aiSetSkillGroupOff": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "groups": {
+        "type": "String"
+      },
+      "setting": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillToolsTitle": "Công cụ skill được dùng",
+  "aiSetSkillToolsSectionHint": "Chỉ thu hẹp được: công cụ tắt trong Cài đặt vẫn tắt, và mọi thay đổi vẫn theo quyền của cuộc trò chuyện.",
+  "aiSetSkillToolsAll": "Mọi công cụ đang bật",
+  "aiSetSkillToolsAllDesc": "Theo Cài đặt › Trò chuyện AI › Công cụ",
+  "aiSetSkillToolsPick": "Chỉ các công cụ chọn dưới đây",
+  "aiSetSkillToolsCount": "{count, plural, other{{count} công cụ}}",
+  "@aiSetSkillToolsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillToolsNone": "Skill này không dùng công cụ nào",
+  "aiSetSkillToolsGroupLabel": "Công cụ được chọn",
+  "aiSetSkillToolRead": "Chỉ đọc",
+  "aiSetSkillToolWrite": "Sửa dữ liệu",
+  "aiSetSkillToolOff": "Đang tắt trong Cài đặt · skill chưa dùng được",
+  "aiSetSkillToolPart": "{chosen} / {total} công cụ",
+  "@aiSetSkillToolPart": {
+    "placeholders": {
+      "chosen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillToolUnknown": "Không có trong Hilody",
+  "aiSetSkillToolRemove": "Bỏ {name} khỏi skill",
+  "@aiSetSkillToolRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillToolsDamaged": "Danh sách công cụ đã lưu của skill này bị hỏng nên skill đang không dùng công cụ nào. Chọn lại rồi Lưu.",
+  "aiSetSkillDeleteRow": "Xoá skill",
+  "aiSetSkillCopySuffix": "(bản sao)",
+  "aiSetSkillSaved": "Đã lưu “{name}” · gõ “/” trong chat để dùng",
+  "@aiSetSkillSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDiscardBody": "Thay đổi của skill này chưa được lưu.",
+  "aiSetSkillSaveFailed": "Không lưu được skill",
+  "aiSetSkillGone": "Skill này đã bị xoá ở nơi khác. Dùng “Nhân bản” để lưu nội dung đang gõ thành skill mới.",
+  "aiSetSkillReloadBody": "Tải bản đã lưu thì phần bạn đang sửa sẽ mất.",
+  "aiSetSkillReload": "Tải lại",
+  "aiSetSkillReloadKeep": "Tiếp tục sửa",
   "onlineTitle": "Trực tuyến",
   "onlineSearchTooltip": "Tìm trên {source} hoặc dán link",
   "@onlineSearchTooltip": {

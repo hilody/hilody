@@ -14775,6 +14775,156 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSetSkillWriteFailed => 'The change could not be saved';
 
   @override
+  String get aiSetSkillEdTitleEdit => 'Edit skill';
+
+  @override
+  String get aiSetSkillEdTitleNew => 'New skill';
+
+  @override
+  String get aiSetSkillName => 'Name';
+
+  @override
+  String get aiSetSkillNamePlaceholder => 'e.g. Running playlist';
+
+  @override
+  String get aiSetSkillNameHelp => 'Shown in the “/” list and on messages';
+
+  @override
+  String aiSetSkillNameTaken(String name) {
+    return 'A skill named “$name” already exists. Pick another name.';
+  }
+
+  @override
+  String get aiSetSkillDesc => 'Short description';
+
+  @override
+  String get aiSetSkillDescPlaceholder => 'One line: what this skill does';
+
+  @override
+  String get aiSetSkillDescHelp => 'Second line in the “/” list';
+
+  @override
+  String get aiSetSkillInsTitle => 'Instructions for the AI';
+
+  @override
+  String aiSetSkillInsSectionHint(String input) {
+    return 'What the AI is told, sent with your message when you pick the skill. Hilody fills variables when sending; if one has no data, nothing is sent and the input says why. No custom variables and no $input.';
+  }
+
+  @override
+  String get aiSetSkillIns => 'Instructions';
+
+  @override
+  String get aiSetSkillInsPlaceholder =>
+      'e.g. When I describe a run, find 10 fast songs in my library…';
+
+  @override
+  String get aiSetSkillInsHelp =>
+      'Sent with your message when you pick this skill. Hilody fills variables when sending.';
+
+  @override
+  String aiSetSkillInputVar(String input, String allowed) {
+    return '$input works in prompt templates only, not in a skill. You can use: $allowed';
+  }
+
+  @override
+  String aiSetSkillGroupOff(String names, String groups, String setting) {
+    return '$names needs the tool $groups, which is off. You can still save, but the skill cannot be sent until the tool is on again (skills ignore “$setting”).';
+  }
+
+  @override
+  String get aiSetSkillToolsTitle => 'Tools the skill may use';
+
+  @override
+  String get aiSetSkillToolsSectionHint =>
+      'This can only narrow: a tool turned off in Settings stays off, and every change still follows the chat permission.';
+
+  @override
+  String get aiSetSkillToolsAll => 'Every tool that is on';
+
+  @override
+  String get aiSetSkillToolsAllDesc => 'Follows Settings › AI chat › Tools';
+
+  @override
+  String get aiSetSkillToolsPick => 'Only the tools chosen below';
+
+  @override
+  String aiSetSkillToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillToolsNone => 'This skill uses no tool';
+
+  @override
+  String get aiSetSkillToolsGroupLabel => 'Chosen tools';
+
+  @override
+  String get aiSetSkillToolRead => 'Read only';
+
+  @override
+  String get aiSetSkillToolWrite => 'Edits data';
+
+  @override
+  String get aiSetSkillToolOff =>
+      'Off in Settings · the skill cannot use it yet';
+
+  @override
+  String aiSetSkillToolPart(int chosen, int total) {
+    return '$chosen / $total tools';
+  }
+
+  @override
+  String get aiSetSkillToolUnknown => 'Not in Hilody';
+
+  @override
+  String aiSetSkillToolRemove(String name) {
+    return 'Remove $name from the skill';
+  }
+
+  @override
+  String get aiSetSkillToolsDamaged =>
+      'The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.';
+
+  @override
+  String get aiSetSkillDeleteRow => 'Delete skill';
+
+  @override
+  String get aiSetSkillCopySuffix => '(copy)';
+
+  @override
+  String aiSetSkillSaved(String name) {
+    return 'Saved “$name” · type “/” in the chat to use it';
+  }
+
+  @override
+  String get aiSetSkillDiscardBody =>
+      'The changes to this skill are not saved.';
+
+  @override
+  String get aiSetSkillSaveFailed => 'The skill could not be saved';
+
+  @override
+  String get aiSetSkillGone =>
+      'This skill was deleted somewhere else. Use “Duplicate” to save what you typed as a new skill.';
+
+  @override
+  String get aiSetSkillReloadBody =>
+      'Loading the stored skill drops what you changed.';
+
+  @override
+  String get aiSetSkillReload => 'Reload';
+
+  @override
+  String get aiSetSkillReloadKeep => 'Keep editing';
+
+  @override
   String get onlineTitle => 'Online';
 
   @override

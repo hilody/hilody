@@ -158,16 +158,20 @@ void main() {
     expect(find.text('No skills yet.'), findsOneWidget);
   });
 
-  for (final (shell, size) in const [
-    ('phone', Size(320, 6000)),
-    ('desktop', Size(1400, 6000)),
-  ]) {
-    testWidgets('200 % text on $shell: no overflow', (tester) async {
-      final db = SkillDb();
-      await db.add('N' * 40, description: 'Words ' * 100);
-      await db.add('Weather', instructions: '{{weather}}');
-      await _open(tester, db, size: size, textScale: 2);
-      expect(tester.takeException(), isNull);
-    });
-  }
+  group('real font', () {
+    setUpAll(loadAppFont);
+
+    for (final (shell, size) in const [
+      ('phone', Size(320, 6000)),
+      ('desktop', Size(1400, 6000)),
+    ]) {
+      testWidgets('200 % text on $shell: no overflow', (tester) async {
+        final db = SkillDb();
+        await db.add('N' * 40, description: 'Words ' * 100);
+        await db.add('Weather', instructions: '{{weather}}');
+        await _open(tester, db, size: size, textScale: 2);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

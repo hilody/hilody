@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +12,17 @@ import 'package:hilody/src/database/state/database_providers.dart';
 
 import '../../../database/support/test_db.dart';
 import '../support/settings_host.dart';
+
+/// The test font is far wider than the bundled one: widths are judged with the
+/// real face.
+Future<void> loadAppFont() async {
+  final loader = FontLoader('Nunito');
+  for (final f in ['Regular', 'Medium', 'Bold']) {
+    final bytes = File('assets/fonts/Nunito-$f.ttf').readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(bytes)));
+  }
+  await loader.load();
+}
 
 /// A real skill store over an in-memory database, for the pages that read it.
 /// [open] the database in the test body; the pumped app holds [overrides].

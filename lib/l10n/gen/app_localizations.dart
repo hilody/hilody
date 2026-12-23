@@ -20128,6 +20128,246 @@ abstract class AppLocalizations {
   /// **'The change could not be saved'**
   String get aiSetSkillWriteFailed;
 
+  /// No description provided for @aiSetSkillEdTitleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit skill'**
+  String get aiSetSkillEdTitleEdit;
+
+  /// No description provided for @aiSetSkillEdTitleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New skill'**
+  String get aiSetSkillEdTitleNew;
+
+  /// No description provided for @aiSetSkillName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get aiSetSkillName;
+
+  /// No description provided for @aiSetSkillNamePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Running playlist'**
+  String get aiSetSkillNamePlaceholder;
+
+  /// No description provided for @aiSetSkillNameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the “/” list and on messages'**
+  String get aiSetSkillNameHelp;
+
+  /// No description provided for @aiSetSkillNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill named “{name}” already exists. Pick another name.'**
+  String aiSetSkillNameTaken(String name);
+
+  /// No description provided for @aiSetSkillDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Short description'**
+  String get aiSetSkillDesc;
+
+  /// No description provided for @aiSetSkillDescPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'One line: what this skill does'**
+  String get aiSetSkillDescPlaceholder;
+
+  /// No description provided for @aiSetSkillDescHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Second line in the “/” list'**
+  String get aiSetSkillDescHelp;
+
+  /// No description provided for @aiSetSkillInsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions for the AI'**
+  String get aiSetSkillInsTitle;
+
+  /// No description provided for @aiSetSkillInsSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What the AI is told, sent with your message when you pick the skill. Hilody fills variables when sending; if one has no data, nothing is sent and the input says why. No custom variables and no {input}.'**
+  String aiSetSkillInsSectionHint(String input);
+
+  /// No description provided for @aiSetSkillIns.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get aiSetSkillIns;
+
+  /// No description provided for @aiSetSkillInsPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. When I describe a run, find 10 fast songs in my library…'**
+  String get aiSetSkillInsPlaceholder;
+
+  /// No description provided for @aiSetSkillInsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent with your message when you pick this skill. Hilody fills variables when sending.'**
+  String get aiSetSkillInsHelp;
+
+  /// No description provided for @aiSetSkillInputVar.
+  ///
+  /// In en, this message translates to:
+  /// **'{input} works in prompt templates only, not in a skill. You can use: {allowed}'**
+  String aiSetSkillInputVar(String input, String allowed);
+
+  /// No description provided for @aiSetSkillGroupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} needs the tool {groups}, which is off. You can still save, but the skill cannot be sent until the tool is on again (skills ignore “{setting}”).'**
+  String aiSetSkillGroupOff(String names, String groups, String setting);
+
+  /// No description provided for @aiSetSkillToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools the skill may use'**
+  String get aiSetSkillToolsTitle;
+
+  /// No description provided for @aiSetSkillToolsSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This can only narrow: a tool turned off in Settings stays off, and every change still follows the chat permission.'**
+  String get aiSetSkillToolsSectionHint;
+
+  /// No description provided for @aiSetSkillToolsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every tool that is on'**
+  String get aiSetSkillToolsAll;
+
+  /// No description provided for @aiSetSkillToolsAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows Settings › AI chat › Tools'**
+  String get aiSetSkillToolsAllDesc;
+
+  /// No description provided for @aiSetSkillToolsPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the tools chosen below'**
+  String get aiSetSkillToolsPick;
+
+  /// No description provided for @aiSetSkillToolsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String aiSetSkillToolsCount(int count);
+
+  /// No description provided for @aiSetSkillToolsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill uses no tool'**
+  String get aiSetSkillToolsNone;
+
+  /// No description provided for @aiSetSkillToolsGroupLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chosen tools'**
+  String get aiSetSkillToolsGroupLabel;
+
+  /// No description provided for @aiSetSkillToolRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get aiSetSkillToolRead;
+
+  /// No description provided for @aiSetSkillToolWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Edits data'**
+  String get aiSetSkillToolWrite;
+
+  /// No description provided for @aiSetSkillToolOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in Settings · the skill cannot use it yet'**
+  String get aiSetSkillToolOff;
+
+  /// No description provided for @aiSetSkillToolPart.
+  ///
+  /// In en, this message translates to:
+  /// **'{chosen} / {total} tools'**
+  String aiSetSkillToolPart(int chosen, int total);
+
+  /// No description provided for @aiSetSkillToolUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in Hilody'**
+  String get aiSetSkillToolUnknown;
+
+  /// No description provided for @aiSetSkillToolRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from the skill'**
+  String aiSetSkillToolRemove(String name);
+
+  /// No description provided for @aiSetSkillToolsDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The stored tool list of this skill is damaged, so the skill uses no tool. Choose again, then Save.'**
+  String get aiSetSkillToolsDamaged;
+
+  /// No description provided for @aiSetSkillDeleteRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete skill'**
+  String get aiSetSkillDeleteRow;
+
+  /// No description provided for @aiSetSkillCopySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'(copy)'**
+  String get aiSetSkillCopySuffix;
+
+  /// No description provided for @aiSetSkillSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved “{name}” · type “/” in the chat to use it'**
+  String aiSetSkillSaved(String name);
+
+  /// No description provided for @aiSetSkillDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The changes to this skill are not saved.'**
+  String get aiSetSkillDiscardBody;
+
+  /// No description provided for @aiSetSkillSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The skill could not be saved'**
+  String get aiSetSkillSaveFailed;
+
+  /// No description provided for @aiSetSkillGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill was deleted somewhere else. Use “Duplicate” to save what you typed as a new skill.'**
+  String get aiSetSkillGone;
+
+  /// No description provided for @aiSetSkillReloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the stored skill drops what you changed.'**
+  String get aiSetSkillReloadBody;
+
+  /// No description provided for @aiSetSkillReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get aiSetSkillReload;
+
+  /// No description provided for @aiSetSkillReloadKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get aiSetSkillReloadKeep;
+
   /// No description provided for @onlineTitle.
   ///
   /// In en, this message translates to:

@@ -126,7 +126,7 @@ class _ToolRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final provider = aiToolGroupProvider(group);
-    final (:icon, :title, :desc) = _texts(l10n, group);
+    final (:icon, :title, :desc) = aiToolGroupTexts(l10n, group);
     return KSwitchRow(
       leading: Icon(icon),
       title: Text(title),
@@ -147,11 +147,11 @@ class _ToolRow extends ConsumerWidget {
   }
 }
 
-typedef _ToolTexts = ({IconData icon, String title, String? desc});
+typedef AiToolTexts = ({IconData icon, String title, String? desc});
 
 /// Title, icon and the line under it for each group (what it reads or does,
 /// and the variables it fills).
-_ToolTexts _texts(AppLocalizations l10n, AiToolGroup group) {
+AiToolTexts aiToolGroupTexts(AppLocalizations l10n, AiToolGroup group) {
   String vars(Iterable<AiVariable> v) => v.map(variableToken).join(', ');
   return switch (group) {
     AiToolGroup.nowPlaying => (
