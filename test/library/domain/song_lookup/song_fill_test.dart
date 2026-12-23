@@ -363,6 +363,24 @@ void main() {
       expect(after(values, [help, mine]), after(values, []));
     });
 
+    test('an unusable field, on a song without an album', () {
+      const broken = SongRelease(
+        album: 'Love Songs',
+        wrong: {date, trackNo, trackTotal},
+      );
+      final values = {date: '2000'};
+      expect(after(values, [help, broken]), after(values, [broken]));
+    });
+
+    test('an unusable field, on the album it opened with', () {
+      const broken = SongRelease(
+        album: 'Mine',
+        wrong: {albumArtist, date, trackNo, trackTotal, discNo, discTotal},
+      );
+      final values = {album: 'Mine', date: '2000'};
+      expect(after(values, [help, broken]), after(values, [broken]));
+    });
+
     test('a number without a total, on the album it opened with', () {
       const numbered = SongRelease(album: 'Mine', trackNo: 7);
       final values = {album: 'Mine', trackNo: '5', trackTotal: '9'};

@@ -280,14 +280,16 @@ SongFill buildSongFill(
         [if (openedArtist.trim().isNotEmpty) openedArtist],
         rules,
       );
-  // Where a field the source knows nothing about goes. Another album's values
-  // do not carry over. Otherwise the song gets back what it opened with, which
-  // undoes an earlier fill; a song without any album keeps its value.
-  String? fallback(TrackEditField f) {
-    if (otherAlbum) return null;
+  // What the song opened with, which undoes an earlier fill; a song without
+  // any album keeps its value.
+  String? restored(TrackEditField f) {
     final value = hasAlbum ? opened.value(f) : _shown(draft, f);
     return value.isEmpty ? null : value;
   }
+
+  // Where a field the source knows nothing about goes: another album's values
+  // do not carry over.
+  String? fallback(TrackEditField f) => otherAlbum ? null : restored(f);
 
   final albumRows = <SongFillRow>[];
   void add(List<SongFillCell?> cells) {
@@ -298,8 +300,10 @@ SongFill buildSongFill(
   }
 
   void absent(List<TrackEditField> fields) {
-    if (!group || chosen!.wrong.contains(fields.first)) return;
-    add([for (final f in fields) cell(f, fallback(f), counted: false)]);
+    if (!group) return;
+    // An unusable value never clears, not even another album's.
+    final back = chosen!.wrong.contains(fields.first) ? restored : fallback;
+    add([for (final f in fields) cell(f, back(f), counted: false)]);
   }
 
   void single(TrackEditField f, String? to, {bool names = false}) {
