@@ -411,10 +411,7 @@ void main() {
       expect(find.text('May be another version'), findsOneWidget);
       expect(find.text('Shake It Off · live'), findsOneWidget);
       expect(
-        find.textContaining(
-          '2014 · track 6/13 · 3:55 (16 seconds off)',
-          findRichText: true,
-        ),
+        find.text('2014 · track 6/13 · 3:55 (16 seconds off) · '),
         findsOneWidget,
       );
       expect(find.text('Searching…'), findsNothing);
@@ -759,7 +756,7 @@ void main() {
         ]),
       );
       expect(
-        find.textContaining('track 6/13', findRichText: true).evaluate().length,
+        find.textContaining('track 6/13').evaluate().length,
         lessThan(40),
       );
       expect(tester.takeException(), isNull);

@@ -354,7 +354,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
                   alignment: PlaceholderAlignment.middle,
                   child: avatar,
                 ),
-                const TextSpan(text: '\u00a0'),
+                const TextSpan(text: ' '),
               ],
               TextSpan(text: text),
             ],
@@ -483,24 +483,26 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
                   ].where((t) => t.isNotEmpty).join(' · '),
                   style: theme.textTheme.bodySmall,
                 ),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      if (details.isNotEmpty)
-                        TextSpan(text: '${details.join(' · ')} · '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: SongSourceAvatar(
-                          entry.sourceId,
-                          source,
-                          size: 16,
-                        ),
+                // A wrap, so the icon never parts from its name.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (details.isNotEmpty)
+                      Text(
+                        '${details.join(' · ')} · ',
+                        style: theme.textTheme.bodySmall,
                       ),
-                      // No break between the icon and its name.
-                      TextSpan(text: '\u00a0$source'),
-                    ],
-                  ),
-                  style: theme.textTheme.bodySmall,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: KSpace.x1,
+                      children: [
+                        SongSourceAvatar(entry.sourceId, source, size: 16),
+                        Flexible(
+                          child: Text(source, style: theme.textTheme.bodySmall),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),
