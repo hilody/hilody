@@ -1,10 +1,15 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/tables.dart' show SourceKind;
+import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
@@ -229,6 +234,37 @@ void main() {
     expect(_deck(tester).page, 'info');
     expect(find.textContaining('Added to library'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await _finish(tester);
+  });
+
+  testWidgets('a Subsonic song: the card asks the server for nothing, song '
+      'info still does', (tester) async {
+    final asked = <TrackId>[];
+    final (host, container) = await _open(
+      tester,
+      extra: [
+        cloudSubsonicSongRefreshProvider.overrideWithValue(asked.add),
+      ],
+    );
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.sources)
+          .write(const SourcesCompanion(kind: Value(SourceKind.subsonic))),
+    );
+    await _rest(tester);
+    await _back(tester);
+    await _back(tester);
+    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(asked, isEmpty);
+
+    final page = container.listen(
+      songDetailsProvider(host.h.tracks.first),
+      (_, _) {},
+    );
+    await _rest(tester);
+    expect(asked, [host.h.tracks.first]);
+    page.close();
     await _finish(tester);
   });
 

@@ -299,7 +299,7 @@ class _InfoRows extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     if (id == null) return const SizedBox.shrink();
-    final d = ref.watch(songDetailsProvider(id)).value;
+    final d = ref.watch(songCardDetailsProvider(id)).value;
     if (d == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final locale = l10n.localeName;
