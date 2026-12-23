@@ -51,9 +51,9 @@ class UiHost {
   }
 }
 
-/// As the app lists them: the generated ones lack `material_ui`'s.
+/// The generated delegates lack `material_ui`'s, which a `vi` test needs.
 const _delegates = [
-  AppLocalizations.delegate,
+  ...AppLocalizations.localizationsDelegates,
   ...GlobalMaterialLocalizations.delegates,
 ];
 
