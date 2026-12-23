@@ -82,7 +82,6 @@ const _displayNameKey = 'hilody-display-name';
 const _toolsKey = 'hilody-tools';
 
 final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
-final _toolName = RegExp(r'^[A-Za-z0-9_.:*()/-]{1,64}$');
 final _toolSeparator = RegExp(r'[\s,]+');
 // Neighbouring parts never match the same spaces: that backtracks for minutes.
 final _flowItem = RegExp(
@@ -357,7 +356,7 @@ List<String> _tools(_Entry entry) {
   for (final (number, value) in values) {
     for (final name in value.split(_toolSeparator)) {
       if (name.isEmpty) continue;
-      if (!_toolName.hasMatch(name)) {
+      if (!skillToolName.hasMatch(name)) {
         throw _Fail(SkillMdErrorKind.badToolName, number);
       }
       if (names.length == skillToolsMax) {

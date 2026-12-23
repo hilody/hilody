@@ -12,7 +12,9 @@ enum SkillIssueKind {
   instructionsEmpty,
   instructionsTooLong,
   tooManyTools,
-  toolNameTooLong,
+
+  /// A tool name that is empty, too long or has a character no name has.
+  badToolName,
 
   /// The instructions hold `{{input}}`, which nothing fills in a skill.
   inputVariable,
@@ -76,8 +78,8 @@ List<SkillIssue> validateSkill({
 
   if (tools != null) {
     if (tools.length > skillToolsMax) add(SkillIssueKind.tooManyTools);
-    if (tools.any((t) => t.runes.length > skillToolNameMaxChars)) {
-      add(SkillIssueKind.toolNameTooLong);
+    if (!tools.every(skillToolName.hasMatch)) {
+      add(SkillIssueKind.badToolName);
     }
   }
 

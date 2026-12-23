@@ -47,17 +47,18 @@ void main() {
       [SkillIssueKind.instructionsTooLong],
     ),
     ('CRLF counts once', issues(instructions: '${'a' * 7999}\r\n'), []),
-    ('64 tools of 64', issues(tools: List.filled(64, e * 64)), []),
+    ('64 tools of 64', issues(tools: List.filled(64, 'a' * 64)), []),
     (
       '65 tools',
       issues(tools: List.filled(65, 'a')),
       [SkillIssueKind.tooManyTools],
     ),
-    (
-      'tool name over',
-      issues(tools: [e * 65]),
-      [SkillIssueKind.toolNameTooLong],
-    ),
+    for (final name in ['a' * 65, 'x search', '🎵', 'é', ''])
+      (
+        'tool name "$name"',
+        issues(tools: ['x', name]),
+        [SkillIssueKind.badToolName],
+      ),
     (
       'input variable',
       issues(instructions: 'Read {{ input }}'),

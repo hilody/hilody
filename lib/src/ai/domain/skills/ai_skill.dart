@@ -15,6 +15,11 @@ const int skillToolsMax = 64;
 /// Longest tool name, in characters (code points).
 const int skillToolNameMaxChars = 64;
 
+/// A tool name a skill can hold, and so can a skill file.
+final skillToolName = RegExp(
+  '^[A-Za-z0-9_.:*()/-]{1,$skillToolNameMaxChars}\$',
+);
+
 /// Where a skill comes from.
 enum SkillSource { user, store }
 
