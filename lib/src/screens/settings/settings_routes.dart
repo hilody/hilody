@@ -201,9 +201,9 @@ GoRoute buildSettingsRoute() => GoRoute(
   ],
 );
 
-/// Leaving the prompt or skill editor by any route change (a sidebar item, the top bar,
-/// a link) asks "Bỏ thay đổi?" when the editor holds unsaved edits; the open
-/// editor page answers.
+/// Leaving the prompt or skill editor by any route change (a sidebar item, the
+/// top bar, a link) asks "Bỏ thay đổi?" when the editor holds unsaved edits;
+/// the open editor page answers.
 Future<bool> _askBeforeLeavingEditor(BuildContext context, GoRouterState _) {
   final guard = ProviderScope.containerOf(
     context,

@@ -310,51 +310,59 @@ class _Tools extends ConsumerWidget {
           Semantics(
             container: true,
             label: l10n.aiSetSkillToolsGroupLabel,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final row in tools.rows)
-                  SelectionRow(
-                    key: ValueKey(row.group),
-                    multi: true,
-                    title: Text(aiToolGroupTexts(l10n, row.group).title),
-                    subtitle: Text(
-                      [
-                        if (row.choice == SkillToolChoice.part)
-                          l10n.aiSetSkillToolPart(row.chosen, row.total),
-                        !row.enabled
-                            ? l10n.aiSetSkillToolOff
-                            : row.group.isWrite
-                            ? l10n.aiSetSkillToolWrite
-                            : l10n.aiSetSkillToolRead,
-                      ].join(' · '),
+            child: Container(
+              margin: const EdgeInsets.only(left: 28, top: KSpace.x1),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: scheme.outlineVariant, width: 2),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final row in tools.rows)
+                    SelectionRow(
+                      key: ValueKey(row.group),
+                      multi: true,
+                      title: Text(aiToolGroupTexts(l10n, row.group).title),
+                      subtitle: Text(
+                        [
+                          if (row.choice == SkillToolChoice.part)
+                            l10n.aiSetSkillToolPart(row.chosen, row.total),
+                          !row.enabled
+                              ? l10n.aiSetSkillToolOff
+                              : row.group.isWrite
+                              ? l10n.aiSetSkillToolWrite
+                              : l10n.aiSetSkillToolRead,
+                        ].join(' · '),
+                      ),
+                      selected: row.choice == SkillToolChoice.all,
+                      partial: row.choice == SkillToolChoice.part,
+                      enabled: !readOnly,
+                      onTap: () => editor.toggleGroup(row.group),
                     ),
-                    selected: row.choice == SkillToolChoice.all,
-                    partial: row.choice == SkillToolChoice.part,
-                    enabled: !readOnly,
-                    onTap: () => editor.toggleGroup(row.group),
-                  ),
-                for (final name in tools.unknown)
-                  SetupRowFrame(
-                    key: ValueKey(name),
-                    leading: const Opacity(
-                      opacity: 0.5,
-                      child: KCheckMark(state: KCheckState.on),
+                  for (final name in tools.unknown)
+                    SetupRowFrame(
+                      key: ValueKey(name),
+                      leading: const Opacity(
+                        opacity: 0.5,
+                        child: KCheckMark(state: KCheckState.on),
+                      ),
+                      title: Text(
+                        name,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                      subtitle: Text(l10n.aiSetSkillToolUnknown),
+                      trailing: KIconButton(
+                        tooltip: l10n.aiSetSkillToolRemove(name),
+                        icon: KIcons.close,
+                        onPressed: readOnly
+                            ? null
+                            : () => editor.removeTool(name),
+                      ),
                     ),
-                    title: Text(
-                      name,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                    subtitle: Text(l10n.aiSetSkillToolUnknown),
-                    trailing: KIconButton(
-                      tooltip: l10n.aiSetSkillToolRemove(name),
-                      icon: KIcons.close,
-                      onPressed: readOnly
-                          ? null
-                          : () => editor.removeTool(name),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
       ],
