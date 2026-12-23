@@ -52,6 +52,10 @@ class KLyricsMetrics {
   static const double cardLineSize = 18;
   static const double cardPlainLineSize = 15;
 
+  /// Synced line size over a cover narrower than [smallCover].
+  static const double smallCoverLineSize = 16;
+  static const double smallCover = 260;
+
   /// Side padding of the lyrics over the cover.
   static const double coverPadding = 20;
 
@@ -70,7 +74,10 @@ class KLyricsMetrics {
       KLyricsSurface.tab when coverColumnShown => (28.0, 40.0),
       KLyricsSurface.tab => (36.0, width * hiddenColumnPaddingShare),
       KLyricsSurface.card => (cardLineSize, 0.0),
-      KLyricsSurface.cover => (cardLineSize, coverPadding),
+      KLyricsSurface.cover => (
+        width < smallCover ? smallCoverLineSize : cardLineSize,
+        coverPadding,
+      ),
     };
     return KLyricsMetrics(
       lineSize: size,

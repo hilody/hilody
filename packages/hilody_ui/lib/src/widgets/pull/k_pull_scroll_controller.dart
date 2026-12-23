@@ -55,6 +55,25 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
   bool get atTop =>
       pixels <= minScrollExtent + math.max(precisionErrorTolerance, 1e-7);
 
+  /// [animateTo] that leaves the content tappable: a tap during the move
+  /// reaches what it lands on. [to] must differ from the current offset.
+  Future<void> glideTo(
+    double to, {
+    required Duration duration,
+    required Curve curve,
+  }) {
+    final activity = _Glide(
+      this,
+      from: pixels,
+      to: to,
+      duration: duration,
+      curve: curve,
+      vsync: context.vsync,
+    );
+    beginActivity(activity);
+    return activity.done;
+  }
+
   bool get fits => maxScrollExtent <= minScrollExtent;
   bool get atEnd =>
       pixels >= maxScrollExtent - math.max(precisionErrorTolerance, 1e-7);
@@ -211,4 +230,18 @@ class KPullScrollPosition extends ScrollPositionWithSingleContext {
     _cancelPull();
     super.dispose();
   }
+}
+
+class _Glide extends DrivenScrollActivity {
+  _Glide(
+    super.delegate, {
+    required super.from,
+    required super.to,
+    required super.duration,
+    required super.curve,
+    required super.vsync,
+  });
+
+  @override
+  bool get shouldIgnorePointer => false;
 }
