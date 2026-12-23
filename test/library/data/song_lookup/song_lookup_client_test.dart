@@ -150,6 +150,8 @@ void main() {
     await s.start(enabled: false);
     expect(s.container.read(songLookupEnabledProvider), isFalse);
     expect((await s.search()).single, isA<SongLookupOff>());
+    // Again, with the plugin list already loaded: no change event helps.
+    expect((await s.search()).single, isA<SongLookupOff>());
     expect(s.runner.requests, isEmpty);
   });
 
