@@ -18,8 +18,8 @@
 ///
 /// A variation selector (U+180B-180D, U+180F, U+FE00-FE0F, U+E0100-E01EF)
 /// stays only right after a base character (not white space, a mark or a format
-/// character), so at most one per base. A subdivision flag emoji loses its tags and shows as a plain
-/// black flag.
+/// character), so at most one per base. A subdivision flag emoji loses its
+/// tags and shows as a plain black flag.
 ///
 /// Line breaks (LF, CR, CRLF, NEL, U+2028, U+2029) are kept as one `\n` when
 /// [keepLineBreaks] is true (a tab is kept too), otherwise they and tabs
