@@ -169,22 +169,26 @@ class _NowPlayingArcStackState extends State<NowPlayingArcStack> {
             top: place.textTop,
             left: KSpace.x6,
             width: nowPlayingArcTextWidth(geometry.width),
-            child: ValueListenableBuilder<double>(
-              valueListenable: _out,
-              builder: (context, out, child) => Transform.translate(
-                offset: Offset(0, nowPlayingArcBarOut * (still ? 1 : out)),
-                child: child,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ?widget.block,
-                  SizedBox(
-                    height: widget.block == null ? KSpace.x4 : KSpace.x2,
-                  ),
-                  parts.text,
-                ],
+            // Its own layer: moving it leaves the cover's clip and shadow as
+            // they are painted.
+            child: RepaintBoundary(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _out,
+                builder: (context, out, child) => Transform.translate(
+                  offset: Offset(0, nowPlayingArcBarOut * (still ? 1 : out)),
+                  child: child,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?widget.block,
+                    SizedBox(
+                      height: widget.block == null ? KSpace.x4 : KSpace.x2,
+                    ),
+                    parts.text,
+                  ],
+                ),
               ),
             ),
           ),
@@ -192,7 +196,12 @@ class _NowPlayingArcStackState extends State<NowPlayingArcStack> {
             top: place.columnTop,
             right: nowPlayingArcColumnRight,
             width: nowPlayingArcColumnWidth,
-            child: parts.column,
+            // Read as one group, its four buttons together.
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: parts.column,
+            ),
           ),
           Positioned(
             top: 0,
