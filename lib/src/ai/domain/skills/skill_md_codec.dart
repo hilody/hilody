@@ -87,10 +87,23 @@ const _toolsKey = 'hilody-tools';
 
 final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
 
-/// A scope key, also behind a quote, a dash or a hidden character.
+/// A scope key however it is cased or joined, also behind a quote, a dash or
+/// a hidden character.
 final _scopeKey = RegExp(
-  r'(?:^|[^A-Za-z0-9_.-])(?:allowed-tools|hilody-tools)[^A-Za-z0-9_.-]*:',
+  r'(?:^|[^A-Za-z0-9_.-])(?:allowed[-_]tools|hilody[-_]tools)[^A-Za-z0-9_.-]*:',
+  caseSensitive: false,
 );
+
+/// Refuses a scope key written another way, such as `Allowed_Tools`: skipped
+/// as unknown, it would give the skill every tool.
+void _refuseMiswrittenScope(Iterable<_Entry> entries) {
+  for (final entry in entries) {
+    final key = entry.key.toLowerCase().replaceAll('_', '-');
+    if (entry.key != key && (key == 'allowed-tools' || key == _toolsKey)) {
+      throw _Fail(SkillMdErrorKind.badLine, entry.line);
+    }
+  }
+}
 
 /// `|` or `>`, without an indentation digit.
 final _blockHeader = RegExp(r'^[|>][+-]?(?: +#.*)?$');
@@ -167,6 +180,7 @@ SkillMdResult _parse(String text) {
   var noTools = false;
   var noToolsLine = 0;
   List<String>? declared;
+  _refuseMiswrittenScope(entries.values);
   for (final entry in entries.values) {
     switch (entry.key) {
       case 'name':
@@ -179,6 +193,7 @@ SkillMdResult _parse(String text) {
         throw _Fail(SkillMdErrorKind.badLine, entry.line);
       case 'metadata':
         final metadata = _metadata(entry);
+        _refuseMiswrittenScope(metadata.values);
         final misplaced = metadata['allowed-tools'];
         if (misplaced != null) {
           throw _Fail(SkillMdErrorKind.badLine, misplaced.line);
