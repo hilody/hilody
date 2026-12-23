@@ -387,6 +387,31 @@ void main() {
       },
     );
 
+    testWidgets('under the title the reading has a row of its own', (
+      tester,
+    ) async {
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(_jaSynced()),
+        line: 0,
+        extra: [romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap))],
+      );
+      await host.pump(
+        tester,
+        Center(child: NowPlayingLyricLine.underTitle(onOpenLyrics: () {})),
+        size: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+
+      final line = find.text(_jaLine1);
+      final reading = find.text('yozora ni hikaru hoshi');
+      expect(tester.getSize(line).height, 24);
+      expect(tester.getSize(reading).height, 16);
+      expect(tester.getTopLeft(reading).dy, tester.getBottomLeft(line).dy);
+      expect(tester.widget<Text>(reading).maxLines, 1);
+      expect(tester.widget<Text>(reading).textAlign, TextAlign.start);
+      expect(tester.getSize(find.byType(NowPlayingLyricLine)).height, 56);
+    });
+
     testWidgets(
       'the deck line has no ruby and no reading row, and keeps its height',
       (tester) async {
