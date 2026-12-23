@@ -279,6 +279,13 @@ the error and stack trace while storing `'tool failed'`.
 - Name, description and instructions are cleaned with `sanitizeText` before
   they are validated (`validateSkill`) and when a file is parsed
   (`removedInvisible` reports a removal).
+- **Storage** (`SkillStore` on `ai_skills`, `SkillOps` above it): the store
+  checks the name (case ignored) and picks a copy's suffix inside the write
+  transaction. Edit and delete take the `updated_at` the form read and are
+  refused as stale otherwise; `updated_at` always grows, and the slash-list
+  switch leaves it. A damaged `tools_json` reads as no tools and is logged
+  without skill text. `SkillWrite` tells written, name taken, stale and
+  invalid apart.
 
 ## Turn loop, storage, security gates, and crash recovery
 
