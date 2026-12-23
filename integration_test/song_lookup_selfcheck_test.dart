@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:hilody/src/plugins/data/run/fetch_handler.dart';
 import 'package:hilody/src/plugins/data/run/plugin_limiter.dart';
 import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/data/run/run_log_recorder.dart';
 import 'package:hilody/src/plugins/data/run/rust_plugin_engine.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -43,7 +45,11 @@ function execute(input) {
     var res = fetch('https://musicbrainz.org/ws/2/recording', {
       queries: { query: input.title }
     });
-    if (res.ok) return Response.success(res.json());
+    if (res.ok) {
+      try { return Response.success(res.json()); }
+      // A kind of its own, to tell this from any other error of the script.
+      catch (e) { return Response.error('not JSON', { kind: 'unsupported' }); }
+    }
     if (res.status !== 503 || tries++ >= 3) {
       return Response.error('busy', { kind: 'rateLimited', retryAfterSec: 5 });
     }
@@ -118,6 +124,8 @@ typedef _Answer = ({int status, String body});
 
 const _drop = (status: 0, body: '');
 const _busy = (status: 503, body: 'busy');
+// Never answered; the server's close drops it.
+const _hold = (status: -1, body: '');
 _Answer _ok(String body) => (status: 200, body: body);
 
 class _Server {
@@ -126,6 +134,9 @@ class _Server {
   final HttpServer server;
   final paths = <String>[];
   var answers = <_Answer>[];
+
+  /// Completes when a request is being held.
+  final held = Completer<void>();
 
   static Future<_Server> start() async {
     final context = SecurityContext()
@@ -145,6 +156,10 @@ class _Server {
     final answer = answers.isEmpty
         ? (status: 500, body: 'unplanned')
         : answers.removeAt(0);
+    if (answer == _hold) {
+      held.complete();
+      return;
+    }
     if (answer == _drop) {
       (await response.detachSocket(writeHeaders: false)).destroy();
       return;
@@ -236,6 +251,7 @@ void main() {
   void cases({
     required String Function() script,
     required String Function() found,
+    required String foundTitle,
     required String empty,
     required int emptyAnswers,
     required SongQuery query,
@@ -252,7 +268,8 @@ void main() {
     List<_Answer> none() => List.filled(emptyAnswers, _ok(empty));
 
     test('results', () async {
-      expect(await look([_ok(found())]), isA<SongLookupFound>());
+      final result = await look([_ok(found())]);
+      expect((result as SongLookupFound).candidates.first.title, foundTitle);
     });
 
     test('a 503, then results', () async {
@@ -278,6 +295,21 @@ void main() {
       expect(await look([_drop]), isA<SongLookupNoConnection>());
     });
 
+    test('cancelled mid-run: back at once, nothing more is asked', () async {
+      await build(script());
+      server.answers = [_hold, _ok(found())];
+      final cancel = RunCancel();
+      final result = client.search(query, cancel: cancel);
+      await server.held.future.timeout(const Duration(seconds: 10));
+      cancel.cancel();
+      expect(
+        await result.timeout(const Duration(seconds: 3)),
+        isA<SongLookupCancelled>(),
+      );
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(server.paths, hasLength(1));
+    });
+
     test('a body that is not JSON: a plugin fault', () async {
       expect(await look([_ok('<html>')]), isA<SongLookupPluginFailed>());
     });
@@ -287,10 +319,19 @@ void main() {
     cases(
       script: () => _script,
       found: () => '[{"id":"1","title":"Hello","artists":["Band"]}]',
+      foundTitle: 'Hello',
       empty: '[]',
       emptyAnswers: 1,
       query: const SongQuery(title: 'Hello', artist: 'Band'),
     );
+
+    test('a body that is not JSON is what failed', () async {
+      await build(_script);
+      server.answers = [_ok('<html>')];
+      await client.search(const SongQuery(title: 'Hello'));
+      final events = await PluginLogReader(h.logs).readLog(installId);
+      expect(events.single.kind, 'unsupported');
+    });
 
     test('neither log holds what the script wrote or asked', () async {
       final lines = <String>[];
@@ -312,7 +353,8 @@ void main() {
       expect(event.console, isEmpty);
       expect(event.message, isNull);
       expect(event.stack, isNull);
-      expect([for (final r in event.requests) r.host], contains(_host));
+      // The host outside the manifest is noted without its name.
+      expect([for (final r in event.requests) r.host], [_host, '']);
       expect(
         jsonEncode(event.toJson()).toLowerCase(),
         isNot(contains('hello')),
@@ -336,6 +378,7 @@ void main() {
     cases(
       script: () => read('src/metadata/musicbrainz/src/song.js'),
       found: () => read('tools/fixtures/musicbrainz/vietnamese.json'),
+      foundTitle: 'Muộn Màng Là Từ Lúc',
       empty: '{"recordings":[]}',
       // It asks once more, without leaving live takes out.
       emptyAnswers: 2,
