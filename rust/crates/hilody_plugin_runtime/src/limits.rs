@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 /// Threads running JS at the same time.
-pub const WORKER_THREADS: usize = 4;
+pub const WORKER_THREADS: usize = 12;
 /// Jobs that may wait for a free worker; the next one is `Busy`.
 pub const QUEUE_CAPACITY: usize = 16;
 /// Stack of every JS worker thread (and of the compile-check thread).
@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn constants_match_the_documented_limits() {
         const MIB: usize = 1024 * 1024;
-        assert_eq!(WORKER_THREADS, 4);
+        assert_eq!(WORKER_THREADS, 12);
         assert_eq!(QUEUE_CAPACITY, 16);
         assert_eq!(THREAD_STACK_BYTES, 8 * MIB);
         assert_eq!(MEMORY_LIMIT_BYTES, 32 * MIB);

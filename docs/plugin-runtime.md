@@ -29,7 +29,7 @@ joined). The cost is one idle streaming thread with an 8 MiB virtual stack
 
 | Thread | Count | Started by | Notes |
 |---|---|---|---|
-| `plugin-js-N` | 4 (`WORKER_THREADS`) | `PluginRuntime::new` | Normal JS workers, 8 MiB stack, queue of 16 (`QUEUE_CAPACITY`) |
+| `plugin-js-N` | 12 (`WORKER_THREADS`) | `PluginRuntime::new` | Normal JS workers, 8 MiB stack, queue of 16 (`QUEUE_CAPACITY`) |
 | `plugin-js-stream-N` | 1 (`STREAM_WORKER_THREADS`) | `PluginRuntime::new` | Streaming JS worker, 8 MiB stack, queue 0 (`STREAM_QUEUE_CAPACITY`) |
 | `plugin-js-check` | 1 per `check_script` | `check_script` call | Dedicated thread so syntax checks never wait for or take a worker; 8 MiB stack because parser recurses; call blocks until finished |
 | `plugin-late-answers` | 1 | First abandoned host future | Drains abandoned host futures (`LateDrain`) |
