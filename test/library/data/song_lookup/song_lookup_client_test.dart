@@ -3,13 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/song_lookup/song_lookup_client.dart';
 import 'package:hilody/src/library/domain/song_lookup/song_match.dart';
 import 'package:hilody/src/library/state/song_lookup/song_lookup_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
-import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';

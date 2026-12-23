@@ -57,6 +57,7 @@ class KInlineNotice extends StatelessWidget {
     required this.icon,
     required this.message,
     this.title,
+    this.messageSemanticsLabel,
     this.emphasis,
     this.tone = KInlineNoticeTone.normal,
     this.actionLabel,
@@ -105,6 +106,10 @@ class KInlineNotice extends StatelessWidget {
   final IconData icon;
   final String message;
   final String? title;
+
+  /// Said instead of [message], for a message that changes on its own (a
+  /// countdown) and must not be read again at each change.
+  final String? messageSemanticsLabel;
 
   /// A name inside [message] to show in bold (every whole-word occurrence: not
   /// inside a longer word). Ignored when null, empty or not found; the
@@ -233,6 +238,7 @@ class KInlineNotice extends StatelessWidget {
           if (message.isNotEmpty)
             Text.rich(
               _messageSpan(message, emphasis),
+              semanticsLabel: messageSemanticsLabel,
               style: textTheme?.copyWith(color: foreground),
             ),
         ],

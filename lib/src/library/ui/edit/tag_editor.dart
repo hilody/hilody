@@ -11,11 +11,14 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
+import '../../domain/song_lookup/song_fill.dart';
 import '../../domain/tags/tag_editor.dart';
 import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/edit/track_edits_providers.dart';
+import '../../state/song_lookup/song_lookup_providers.dart';
+import 'song_lookup_sheet.dart';
 import 'tag_album_sheet.dart';
 import 'tag_editor_form.dart';
 import 'tag_editor_texts.dart';
@@ -101,6 +104,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   final _dock = ValueNotifier<DockedSuggestions?>(null);
   bool _saving = false;
   bool _asking = false;
+  bool _looking = false;
 
   List<EditorSong> get _songs => widget.data.songs;
 
@@ -122,6 +126,38 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   void _undo(TrackEditField f) {
     setState(() => _draft.undo(f));
     _controllers[f]!.text = _draft.shown(f) ?? '';
+  }
+
+  /// The lookup sheet only returns what was chosen; it goes into the draft
+  /// like typed text.
+  Future<void> _lookUp() async {
+    if (_saving || _looking) return;
+    _looking = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final rows = await showSongLookup(context, draft: _draft);
+    _looking = false;
+    if (!mounted || _saving || rows == null) return;
+    setState(() => applySongFill(_draft, rows));
+    for (final row in rows) {
+      for (final cell in row.cells) {
+        _controllers[cell.field]!.text = _draft.shown(cell.field) ?? '';
+      }
+    }
+  }
+
+  /// Only for one song, with a plugin that can look it up.
+  Widget? _lookupButton(AppLocalizations l10n) {
+    if (_draft.multi || ref.watch(songLookupPluginProvider) == null) {
+      return null;
+    }
+    final button = FilledButton.tonalIcon(
+      onPressed: _saving ? null : () => unawaited(_lookUp()),
+      icon: const Icon(KIcons.search),
+      label: Text(l10n.tagEditLookupButton, textAlign: TextAlign.center),
+    );
+    return MediaQuery.textScalerOf(context).scale(1) > 1.3
+        ? button
+        : Align(alignment: AlignmentDirectional.centerStart, child: button);
   }
 
   Future<void> _close() async {
@@ -367,6 +403,12 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
             ],
           ),
         ),
+      if (cover)
+        if (_lookupButton(l10n) case final button?)
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.x2),
+            child: button,
+          ),
       if (skipped != null)
         Padding(
           padding: const EdgeInsets.only(top: KSpace.x2),
@@ -655,6 +697,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                           children: [
                             TagCovers(songs: _songs, size: 200),
                             if (_draft.multi) _coverText(l10n),
+                            ?_lookupButton(l10n),
                           ],
                         ),
                       ),
