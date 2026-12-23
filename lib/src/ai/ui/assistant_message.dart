@@ -54,7 +54,8 @@ class AssistantMessage extends ConsumerWidget {
           AssistantBlocks(text: text, streaming: streaming),
           if (running) const _Dots(),
           if (message.state == AiMessageState.stopped) const _Stopped(),
-          if (!streaming) _Footer(message: message, text: text),
+          if (!streaming)
+            _Footer(message: message, text: text, skillName: item.skillName),
         ],
       ),
     );
@@ -100,11 +101,15 @@ class _Stopped extends StatelessWidget {
   }
 }
 
+/// Widest a model name gets next to a skill name in the footer.
+const double _modelMaxWidth = 160;
+
 class _Footer extends ConsumerWidget {
-  const _Footer({required this.message, required this.text});
+  const _Footer({required this.message, required this.text, this.skillName});
 
   final AiMessage message;
   final String text;
+  final String? skillName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,21 +119,63 @@ class _Footer extends ConsumerWidget {
     final known = ChatKnownTracks.of(context);
     // Read before the copy awaits: the footer may be gone by then.
     final loader = ref.read(trackRowLoaderProvider);
+    final skill = skillName;
+    Widget dot() => ExcludeSemantics(child: Text(' · ', style: style));
+    Widget line(String text) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final time = MessageTime(at: message.createdAt);
+    final copy = MessageCopyButton(
+      textBuilder: () => _plainText(loader, known),
+    );
+    final hasModel = model != null && model.isNotEmpty;
+    Widget skillPart(String name) => Tooltip(
+      message: AppLocalizations.of(context).aiChatSkillUsed(name),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dot(),
+          Icon(KIcons.skillSlash, size: KIconSize.xs, color: style?.color),
+          const SizedBox(width: KSpace.x1),
+          Flexible(child: line(name)),
+        ],
+      ),
+    );
+    // Large text: the parts go on to a second line instead of being cut.
+    if (skill != null && MediaQuery.textScalerOf(context).scale(10) >= 15) {
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          time,
+          if (hasModel)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                dot(),
+                Flexible(child: line(model)),
+              ],
+            ),
+          skillPart(skill),
+          copy,
+        ],
+      );
+    }
     return Row(
       children: [
-        MessageTime(at: message.createdAt),
-        if (model != null && model.isNotEmpty) ...[
-          ExcludeSemantics(child: Text(' · ', style: style)),
-          Flexible(
-            child: Text(
-              model,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
+        time,
+        if (hasModel) ...[
+          dot(),
+          // With a skill the model keeps its width, so the skill's name is
+          // the one cut first.
+          if (skill == null)
+            Flexible(child: line(model))
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _modelMaxWidth),
+              child: line(model),
             ),
-          ),
         ],
-        MessageCopyButton(textBuilder: () => _plainText(loader, known)),
+        if (skill != null) Flexible(child: skillPart(skill)),
+        copy,
       ],
     );
   }

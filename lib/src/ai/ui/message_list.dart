@@ -6,6 +6,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../domain/conversation/ai_message.dart';
+import '../state/chat_view/composer_skill.dart';
 import '../state/chat_messages_provider.dart';
 import '../state/chat_providers.dart';
 import '../state/chat_view/card_view.dart';
@@ -70,6 +72,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   Set<int> _known = const {};
   List<dynamic>? _derivedFrom;
   TurnNoticeKind? _derivedNotice;
+  String? _derivedSkill;
   bool _hasDerived = false;
 
   @override
@@ -87,18 +90,25 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     super.dispose();
   }
 
-  void _derive(TurnNoticeKind? notice) {
+  void _derive(TurnNoticeKind? notice, String? leadingSkill) {
     final messages = widget.messages.messages;
     if (_hasDerived &&
         identical(_derivedFrom, messages) &&
-        _derivedNotice == notice) {
+        _derivedNotice == notice &&
+        _derivedSkill == leadingSkill) {
       return;
     }
     _hasDerived = true;
     final sameMessages = identical(_derivedFrom, messages);
     _derivedFrom = messages;
     _derivedNotice = notice;
-    _items = chatItemsOf(messages, turnNotice: notice, deriveNotice: false);
+    _derivedSkill = leadingSkill;
+    _items = chatItemsOf(
+      messages,
+      turnNotice: notice,
+      deriveNotice: false,
+      leadingSkillName: leadingSkill,
+    );
     if (!sameMessages) {
       _known = knownTrackIds(messages, cache: _knownCache);
     }
@@ -223,7 +233,17 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   @override
   Widget build(BuildContext context) {
     final notice = ref.watch(chatTurnNoticeProvider(widget.conversationId));
-    _derive(notice);
+    final first = widget.messages.messages.firstOrNull;
+    // The window starts inside a turn: its skill is on a row above it.
+    final leadingSkill = first == null || first.role == AiMessageRole.user
+        ? null
+        : ref
+              .watch(
+                latestUserSkillProvider((widget.conversationId, first.seq)),
+              )
+              .value
+              ?.name;
+    _derive(notice, leadingSkill);
     final items = _items;
     var centre = items.indexWhere((i) => i.message.id >= _centerId);
     if (centre < 0) centre = items.length;

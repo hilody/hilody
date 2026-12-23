@@ -30,7 +30,10 @@ final class ChatUserItem extends ChatItem {
 
 /// The text of a model round (streaming, finished or stopped).
 final class ChatAssistantItem extends ChatItem {
-  const ChatAssistantItem(super.message);
+  const ChatAssistantItem(super.message, {this.skillName});
+
+  /// The skill the turn's user message was sent with.
+  final String? skillName;
 }
 
 /// A foldable tool card: a tool that runs, or a read that finished.
@@ -242,12 +245,17 @@ List<ChatItem> chatItemsOf(
   List<AiMessage> messages, {
   TurnNoticeKind? turnNotice,
   bool deriveNotice = true,
+  String? leadingSkillName,
 }) {
   final items = <ChatItem>[];
+  // Rows above the first user message belong to a turn that started before
+  // the loaded window.
+  var skillName = leadingSkillName;
   for (var i = 0; i < messages.length; i++) {
     final m = messages[i];
     switch (m.role) {
       case AiMessageRole.user:
+        skillName = skillOf(m.parts)?.name;
         items.add(ChatUserItem(m));
       case AiMessageRole.assistant:
         final live = m.state == AiMessageState.streaming;
@@ -261,7 +269,7 @@ List<ChatItem> chatItemsOf(
         final hasText = displayText(m).trim().isNotEmpty;
         // A round that only called tools has no text to draw.
         if (live || m.state == AiMessageState.stopped || hasText) {
-          items.add(ChatAssistantItem(m));
+          items.add(ChatAssistantItem(m, skillName: skillName));
         }
         if (failed) items.add(ChatCardItem(m));
       case AiMessageRole.tool:

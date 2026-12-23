@@ -19,6 +19,7 @@ class UserMessage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = messageText(item.message);
     final chips = item.message.parts.whereType<ChipPart>().toList();
+    final skill = skillOf(item.message.parts);
     return MessageHoverScope(
       child: Align(
         alignment: AlignmentDirectional.centerEnd,
@@ -50,14 +51,29 @@ class UserMessage extends StatelessWidget {
                   ),
                 ),
               ),
-              if (chips.isNotEmpty)
+              if (chips.isNotEmpty || skill != null)
                 Padding(
                   padding: const EdgeInsets.only(top: KSpace.x1),
                   child: Wrap(
                     alignment: WrapAlignment.end,
                     spacing: KSpace.x1,
                     runSpacing: KSpace.x1,
-                    children: [for (final c in chips) _SentChip(chip: c)],
+                    children: [
+                      if (skill != null)
+                        _SentChip(
+                          icon: KIcons.skillSlash,
+                          label: skill.name,
+                          color: scheme.tertiaryContainer,
+                          ink: scheme.onTertiaryContainer,
+                        ),
+                      for (final c in chips)
+                        _SentChip(
+                          icon: chipIcon(c.kind),
+                          label: chipLabel(AppLocalizations.of(context), c),
+                          color: scheme.secondaryContainer,
+                          ink: scheme.onSecondaryContainer,
+                        ),
+                    ],
                   ),
                 ),
               Row(
@@ -124,21 +140,25 @@ class _BubbleText extends StatelessWidget {
   }
 }
 
-/// A chip the message was sent with: small, tonal, not interactive.
+/// What a message was sent with (its skill, a chip): small, tonal, not
+/// interactive.
 class _SentChip extends StatelessWidget {
-  const _SentChip({required this.chip});
+  const _SentChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.ink,
+  });
 
-  final ChipPart chip;
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final label = chipLabel(AppLocalizations.of(context), chip);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: KRadius.xs,
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: KRadius.xs),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: KSpace.x2,
@@ -147,11 +167,7 @@ class _SentChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              chipIcon(chip.kind),
-              size: KIconSize.xs,
-              color: scheme.onSecondaryContainer,
-            ),
+            Icon(icon, size: KIconSize.xs, color: ink),
             const SizedBox(width: KSpace.x1),
             Flexible(
               child: Text(
@@ -159,7 +175,7 @@ class _SentChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: scheme.onSecondaryContainer),
+                    ?.copyWith(color: ink),
               ),
             ),
           ],
