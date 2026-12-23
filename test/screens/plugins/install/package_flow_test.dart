@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
-import 'package:flutter/widgets.dart' show BuildContext, Size;
+import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
 import 'package:material_ui/material_ui.dart'
     show Dialog, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +70,14 @@ void main() {
             ),
           );
         await pumpFlowHost(tester, ops: ops, onTap: (c) => _open(c, ops));
-        expect(find.textContaining(_sends), shown);
+        final sentence = find.textContaining(_sends);
+        expect(sentence, shown);
+        if (shown == findsOneWidget) {
+          expect(
+            tester.widget<Text>(sentence).style?.fontWeight,
+            FontWeight.w700,
+          );
+        }
       });
     }
   });

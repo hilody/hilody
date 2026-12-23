@@ -10196,8 +10196,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsKindMetadata => 'Metadata';
 
   @override
-  String get pluginsKindHelpMetadata =>
-      'Finds song information to fill into tags.';
+  String get pluginsKindHelpMetadata => 'Finds song info to fill in tags.';
 
   @override
   String get pluginsAuthorUnknown => 'Unknown author';
@@ -10558,7 +10557,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPkgMetadataSends =>
-      'When you look up information for a song, its title and artist are sent to the addresses above. Your music files and music list stay on this device.';
+      'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';

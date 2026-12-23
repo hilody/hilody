@@ -13754,7 +13754,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsKindHelpMetadata.
   ///
   /// In en, this message translates to:
-  /// **'Finds song information to fill into tags.'**
+  /// **'Finds song info to fill in tags.'**
   String get pluginsKindHelpMetadata;
 
   /// No description provided for @pluginsAuthorUnknown.
@@ -14294,7 +14294,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgMetadataSends.
   ///
   /// In en, this message translates to:
-  /// **'When you look up information for a song, its title and artist are sent to the addresses above. Your music files and music list stay on this device.'**
+  /// **'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.'**
   String get pluginsPkgMetadataSends;
 
   /// No description provided for @pluginsPkgFacts.

@@ -26,7 +26,9 @@ void main() {
   });
 
   test('#metadata names the metadata kind and opens from its route', () {
-    expect(parseStoreSearch('#metadata').kinds, {PluginKind.metadata});
+    for (final tag in ['#metadata', '#artist', '#info']) {
+      expect(parseStoreSearch(tag).kinds, {PluginKind.metadata}, reason: tag);
+    }
     expect(storeSearchForKind('metadata'), '#metadata ');
   });
 

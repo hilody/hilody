@@ -7214,7 +7214,7 @@
   "pluginsKindAiChat": "AI chat",
   "pluginsKindHelpAiChat": "Connects an AI service you can chat with.",
   "pluginsKindMetadata": "Metadata",
-  "pluginsKindHelpMetadata": "Finds song information to fill into tags.",
+  "pluginsKindHelpMetadata": "Finds song info to fill in tags.",
   "pluginsAuthorUnknown": "Unknown author",
   "pluginsFooterNewer": "{count, plural, one{1 plugin needs a newer Hilody} other{{count} plugins need a newer Hilody}}",
   "@pluginsFooterNewer": {
@@ -7479,7 +7479,7 @@
   "pluginsPkgNewBadge": "NEW",
   "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.",
   "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.",
-  "pluginsPkgMetadataSends": "When you look up information for a song, its title and artist are sent to the addresses above. Your music files and music list stay on this device.",
+  "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",
