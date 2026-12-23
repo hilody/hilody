@@ -261,6 +261,22 @@ void main() {
     expect(host.container.read(lyricsCoverSideProvider), isTrue);
   });
 
+  testWidgets('a tap on the bar does not turn the cover', (tester) async {
+    final host = await _open(tester, place: LyricsNowPlayingPlace.cover);
+    final spot = _arc(tester)!.track(0).point(0.5);
+    for (final up in [false, true]) {
+      if (up) host.container.read(lyricsCoverSideProvider.notifier).turn();
+      await _frames(tester);
+      await tester.tapAt(spot);
+      await _frames(tester);
+      expect(host.container.read(lyricsCoverSideProvider), up);
+    }
+    // Under the lyrics and off the band, a tap still turns it.
+    await tester.tapAt(const Offset(60, 320));
+    await _frames(tester);
+    expect(host.container.read(lyricsCoverSideProvider), isFalse);
+  });
+
   testWidgets('the flight starts and ends on the round edge', (tester) async {
     await _open(tester);
     final look = nowPlayingFlightLook(
