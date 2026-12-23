@@ -121,6 +121,9 @@ the error and stack trace while storing `'tool failed'`.
     `[[t:ID]]` rendering). Source tools put songs only in `items`, keep
     collections/genres/tabs in their own arrays, and never emit a top-level
     `trackId` key so non-song rows never leak into `knownTrackIds`.
+    `knownTrackIds` also counts the songs the app itself sent with a user
+    message: chips, variable values and the variable values inside its
+    `SkillPart`.
   - Per-turn write and source caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
     `maxRemovedItemsPerTurn = 50`, `maxSourceRunsPerTurn = 8`,
     `maxSourceRunsPerSource = 4`. `TurnItemUsage.fromParts` counts persisted

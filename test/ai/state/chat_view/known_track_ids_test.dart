@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/tools/tool_rows.dart';
@@ -34,6 +35,23 @@ void main() {
       ]),
     ]);
     expect(ids, {234});
+  });
+
+  test('a song a skill variable sent is known', () {
+    final ids = knownTrackIds([
+      _user(1, const [
+        SkillPart(
+          source: SkillSource.user,
+          id: '1',
+          name: 'DJ',
+          tools: null,
+          content: [
+            DataPart(source: DataSource.nowPlaying, text: '77|Song|A|B|2017'),
+          ],
+        ),
+      ]),
+    ]);
+    expect(ids, {77});
   });
 
   test('ids of a queue variable and a list chip are known', () {

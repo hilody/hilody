@@ -311,7 +311,7 @@ typedef KnownIdsEntry = ({List<AiPart> parts, Set<int> ids});
 
 /// Track ids this conversation has seen: song rows of tool results, songs a
 /// write tool changed, songs the user attached, songs the app itself sent
-/// through a variable or chip value. `[[t:ID]]` in an answer is a
+/// through a variable or chip value, the message's skill included. `[[t:ID]]` in an answer is a
 /// track row only for one of these; the model cannot make up a song row.
 ///
 /// Only the loaded messages are read: an id seen on an older page that is not
@@ -354,6 +354,11 @@ Set<int> _idsOfMessage(AiMessage m) {
         ids.addAll(p.tracks.map((t) => t.trackId));
       case DataPart():
         ids.addAll(_idsOfData(p));
+      case SkillPart():
+        // Songs a variable of the skill sent.
+        for (final d in p.content.whereType<DataPart>()) {
+          ids.addAll(_idsOfData(d));
+        }
       default:
     }
   }
