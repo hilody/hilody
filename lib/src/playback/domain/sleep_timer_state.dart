@@ -25,6 +25,16 @@ const sleepTimerMaxMinutes = 720;
 const sleepTimerMinTracks = 1;
 const sleepTimerMaxTracks = 20;
 
+/// The next moment the clock shows [hour]:[minute], strictly after [now]: a time
+/// already passed (or equal) is tomorrow's. Built from local calendar fields,
+/// so a daylight saving change does not shift it.
+DateTime nextClockTime(DateTime now, int hour, int minute) {
+  final local = now.toLocal();
+  final today = DateTime(local.year, local.month, local.day, hour, minute);
+  if (today.isAfter(local)) return today;
+  return DateTime(local.year, local.month, local.day + 1, hour, minute);
+}
+
 const Object _keep = Object();
 
 /// What the sleep timer shows. Session only: never saved.
