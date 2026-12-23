@@ -53,6 +53,7 @@ class _Top extends Notifier<Color> {
 
 final _top = NotifierProvider<_Top, Color>(_Top.new);
 
+/// [plainCover]: every song has a cover file of that color, drawn on return.
 Future<UiHost> _open(
   WidgetTester tester, {
   Size size = const Size(393, 873),
@@ -63,6 +64,7 @@ Future<UiHost> _open(
   ValueNotifier<Brightness>? brightness,
   List<Override> overrides = const [],
   bool readTop = true,
+  Color? plainCover,
 }) async {
   tester.view.padding = const FakeViewPadding(top: _bar);
   tester.view.viewPadding = const FakeViewPadding(top: _bar);
@@ -81,6 +83,7 @@ Future<UiHost> _open(
       playingLyricsProvider.overrideWithValue(
         PlayingLyrics(lyrics: LyricsShown(syncedLyrics(40))),
       ),
+      if (plainCover != null) ...await _plainCover(tester, plainCover),
       ...overrides,
     ],
   );
@@ -92,6 +95,23 @@ Future<UiHost> _open(
   });
   await openNowPlaying(tester);
   await settleIo(tester);
+  if (plainCover != null) {
+    // The cover is read from disk, which takes as long as it takes.
+    await pumpUntil(tester, () {
+      final images = tester.widgetList<RawImage>(
+        find.descendant(
+          of: find
+              .descendant(
+                of: find.byType(CoverSwiper),
+                matching: find.byType(TrackCover),
+              )
+              .first,
+          matching: find.byType(RawImage),
+        ),
+      );
+      return images.isNotEmpty && images.every((i) => i.image != null);
+    }, what: 'the cover');
+  }
   await tester.pump(const Duration(seconds: 1));
   await tester.pump();
   return host;
@@ -169,10 +189,7 @@ double _contrast(Color a, Color b) {
 }
 
 /// Overrides under which every song has a plain [color] cover on disk.
-Future<List<Override>> _plainCover(
-  WidgetTester tester, [
-  Color color = Colors.white,
-]) async {
+Future<List<Override>> _plainCover(WidgetTester tester, Color color) async {
   const key = 'ab/0123456789abcdef0123456789abcdef';
   final cache = Directory.systemTemp.createTempSync('bleed_cover');
   addTearDown(() => cache.deleteSync(recursive: true));
@@ -478,7 +495,7 @@ void main() {
     final host = await _open(
       tester,
       place: LyricsNowPlayingPlace.cover,
-      overrides: await _plainCover(tester),
+      plainCover: Colors.white,
     );
     host.container.read(_top.notifier).set(Colors.white);
     await tester.pumpAndSettle();
@@ -540,11 +557,7 @@ void main() {
           '${toQueue ? 'queue' : 'mini player'} is the page at rest, $size', (
         tester,
       ) async {
-        final host = await _open(
-          tester,
-          size: size,
-          overrides: await _plainCover(tester, Colors.black),
-        );
+        final host = await _open(tester, size: size, plainCover: Colors.black);
         final height = _picture(tester).height;
         // Under the bar, and where the fade covers 10 % and 90 %.
         final points = [
@@ -681,7 +694,8 @@ void main() {
         );
       });
       await tester.pumpAndSettle();
-    });
+      // A skip on the fake clock hangs the end of the test when it is red.
+    }, timeout: const Timeout(Duration(minutes: 1)));
   }
 
   testWidgets('a scrolled page brings its ground behind the bar and gives the '
@@ -713,11 +727,7 @@ void main() {
       final name = cover == Colors.black ? 'black' : 'white';
       testWidgets('an upright window $size draws a $name cover from edge to '
           'edge', (tester) async {
-        final host = await _open(
-          tester,
-          size: size,
-          overrides: await _plainCover(tester, cover),
-        );
+        final host = await _open(tester, size: size, plainCover: cover);
         host.container.read(_top.notifier).set(cover);
         await tester.pumpAndSettle();
         final picture = _picture(tester);
@@ -755,11 +765,7 @@ void main() {
 
   testWidgets('a picture 800 wide at 2x is decoded once, the same for the '
       'page and the flight', (tester) async {
-    await _open(
-      tester,
-      size: const Size(800, 1280),
-      overrides: await _plainCover(tester),
-    );
+    await _open(tester, size: const Size(800, 1280), plainCover: Colors.white);
     tester.view.devicePixelRatio = 2;
     tester.view.physicalSize = const Size(1600, 2560);
     tester.view.viewPadding = const FakeViewPadding(top: _bar * 2);

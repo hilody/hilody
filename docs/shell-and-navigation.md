@@ -271,8 +271,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   status bar. An opaque page over the whole screen hides the panel and takes
   them back. The flight to the mini player or the queue strip starts from the
   whole picture with its shade; fade and shade go over the first 30 % of that
-  way, and come in over the last 30 % of the way back. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
-  `KPullPageRoute` on the root navigator and closes before collapse.
+  way, and come in over the last 30 % of the way back. `LyricsScreen`
+  (`lyrics_screen_route.dart`) pushes as `KPullPageRoute` on the root navigator and closes before collapse.
 - **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
   covers only the left region (sets `covered` after slide-in so left region
   goes `Offstage` + `ExcludeFocus`). `DesktopNowPlaying` cycles three
