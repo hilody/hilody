@@ -37,6 +37,32 @@ player bar always draw plain `KSeekBar` and never read seek styles or waveforms.
   `thumb`), `FlatSeekOptions` (`thickness`, `stroke` `solid`/`dots`/`dashes`,
   `thumb`, `effect` `off`/`shine`/`comet`/`sparks`).
 
+## The bar bent along a round cover
+
+`PlaybackWaveformSeekBar(arc: ArcGeometry(...))` draws `KArcSeekBar`; no page
+passes `arc` yet. Only flat styles bend (`seekArcDrawProvider`): the main style
+(random pick included, the pick itself unchanged) when it is flat, else the ★
+when that one is, else the built-in flat bar with the user's options. Nothing is
+said about the change, and no waveform is decoded.
+
+- **Geometry (`arc_geometry.dart`):** the cover's lower edge is a circle from
+  97 % of the width at the left to 77 % at the right, centre x at 0.13 W, plus
+  the spare height. The track is concentric: radius − 15 and ends 26 from the
+  sides at rest, radius + 22 and ends 72 / 64 when out.
+- **Drawing:** thickness, stroke, thumb, colours and glow of the flat look; a
+  skin keeps its colours and particles, a sprite thumb turns with the slope and
+  any other thumb stays upright. Flat effects (shine, comet, sparks) and the
+  skin's baseline shift are not drawn.
+- **Rest and out:** at rest a faint white line on the cover. A touch, a new song
+  or play brings it out with the two times (3 s, 1.4 s after a finger lifts,
+  never under one or under keyboard focus). `onArcOut` tells the page how far
+  out it is (0 … 1). Reduced motion cross fades, and reports only 0 and 1.
+- **Gestures:** only the 48 dp band around the drawn track, and pointers pass
+  through to what lies under. A tap does not seek. Along or across is decided
+  from the slope at the touch point at half the touch slop: along seeks on
+  release (a drag 48 dp into the circle cancels), across is left to the page.
+  Left/Right seek 5 s; the semantics are a slider.
+
 ## Waveform decode, cache, and loader
 
 - **Rust decode (`rust/crates/hilody_media/src/waveform/`):** symphonia decodes
