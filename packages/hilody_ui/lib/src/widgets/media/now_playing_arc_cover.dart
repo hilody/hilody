@@ -34,12 +34,21 @@ class ArcCoverShadowPainter extends CustomPainter {
   final Color color;
 
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    geometry.coverClip().shift(const Offset(0, KSpace.x2)),
-    Paint()
-      ..color = color.withValues(alpha: 0.35)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, KSpace.x2),
-  );
+  void paint(Canvas canvas, Size size) {
+    // The whole circle: a path cut at the sides would fade out there. Nothing
+    // is drawn above the picture or beside it.
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTWH(0, 0, size.width, size.height + KSpace.x8))
+      ..drawCircle(
+        geometry.centre.translate(0, KSpace.x2),
+        geometry.radius,
+        Paint()
+          ..color = color.withValues(alpha: 0.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, KSpace.x2),
+      )
+      ..restore();
+  }
 
   @override
   bool shouldRepaint(ArcCoverShadowPainter old) =>
