@@ -190,7 +190,7 @@ saves immediately.
   `skill_editor_sections.dart`):** routes `skills/new`, `skills/:id` and
   `skills/new?copy=:id` (the unsaved form travels as the route's `extra`). It
   shares the prompt editor's guard, footer and `LimitedController`. The form is
-  read-only while a write runs. A skill changed elsewhere offers a reload; one
+  read-only while a write or a reload runs. A skill changed elsewhere offers a reload; one
   deleted elsewhere leaves the typed text for "duplicate" to save.
 - **Shared built-in text helpers:** `lib/src/ai/ui/ai_builtin_texts.dart`
   provides localized titles/descriptions for built-in prompt templates and

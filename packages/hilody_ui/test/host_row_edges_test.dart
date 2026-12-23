@@ -173,6 +173,10 @@ void main() {
         KRowEdgesScope.maybeOf(tester.element(find.byType(SelectionRow))),
         edges,
       );
+      final row = tester.getRect(find.byType(SelectionRow));
+      final block = tester.getRect(find.byType(SetupChoices));
+      expect(row.top - block.top, 6);
+      expect(block.bottom - row.bottom, 6);
     });
   }
 

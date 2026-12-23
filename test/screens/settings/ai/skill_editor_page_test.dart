@@ -86,6 +86,45 @@ Future<void> _change(SettingsHarness h, String id, String name) async {
   ), expectedUpdatedAt: skill.updatedAt);
 }
 
+/// An edited skill that changed elsewhere, saved, with "Reload" tapped; every
+/// list read from then on waits for the gate.
+Future<({SettingsHarness h, SkillDb db, Completer<void> gate})> _reloading(
+  WidgetTester tester, {
+  bool saves = true,
+  bool tapReload = true,
+}) async {
+  final db = SkillDb();
+  final id = await db.add('Alpha');
+  final gate = Completer<void>();
+  var gated = false;
+  final h = await openAiSettings(
+    tester,
+    location: SettingsPaths.aiSkills,
+    size: const Size(400, 4000),
+    overrides: [
+      ...db.overrides,
+      aiSkillsProvider.overrideWith((ref) async {
+        if (gated) await gate.future;
+        return ref.watch(aiSkillStoreProvider).all();
+      }),
+    ],
+  );
+  unawaited(h.router.push(SettingsPaths.aiSkill(id)));
+  await tester.pumpAndSettle();
+  await tester.enterText(_instructions, 'Typed.');
+  await _change(h, id, 'Renamed');
+  if (saves) {
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+  }
+  gated = true;
+  if (saves && tapReload) {
+    await tester.tap(find.text('Reload'));
+    await tester.pumpAndSettle();
+  }
+  return (h: h, db: db, gate: gate);
+}
+
 /// The store finding the name taken at the write.
 class _TakenOps implements SkillOps {
   @override
@@ -507,6 +546,11 @@ void main() {
       in <(String, Future<void> Function(WidgetTester, SettingsHarness))>[
         ('a side jump', (_, h) async => h.router.go(SettingsPaths.root)),
         ('system Back', (t, _) => t.binding.handlePopRoute()),
+        // Its text is long: on the phone it opens as a sheet over the page.
+        (
+          'the instructions help',
+          (t, _) => t.tap(find.byType(KHelpIcon).first),
+        ),
       ]) {
     for (final write in ['Save', 'Delete']) {
       testWidgets('$exit while $write runs: the write ends on the list', (
@@ -660,6 +704,70 @@ void main() {
       );
     });
   }
+
+  testWidgets('"Discard" ends a reload that still reads', (tester) async {
+    final r = await _reloading(tester);
+    final leave = r.h.container.read(promptEditorGuardProvider).mayLeave();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(await leave, isTrue);
+    // Kept alive behind another tab, the form is typed in before the list is
+    // there.
+    await tester.enterText(_name, 'Mine');
+    r.gate.complete();
+    await tester.pumpAndSettle();
+    expect(_text(tester, _name), 'Mine');
+    // Still the version of before: a save offers the reload again.
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('This skill was changed somewhere else'), findsOneWidget);
+    await tester.tap(find.text('Reload'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, _name), 'Renamed');
+  });
+
+  testWidgets('"Discard", then the reload fails: nothing is said', (
+    tester,
+  ) async {
+    final r = await _reloading(tester);
+    unawaited(
+      Future.value(r.h.container.read(promptEditorGuardProvider).mayLeave()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    r.gate.completeError(StateError('no'));
+    await tester.pumpAndSettle();
+    expect(find.text('The skill could not be saved'), findsNothing);
+  });
+
+  testWidgets('a skill deleted while the reload is offered keeps the text', (
+    tester,
+  ) async {
+    final r = await _reloading(tester, tapReload: false);
+    final skill = (await r.db.stored(r.h)).single;
+    await r.h.container
+        .read(skillOpsProvider)
+        .delete(skill.id, expectedUpdatedAt: skill.updatedAt);
+    r.gate.complete();
+    await tester.tap(find.text('Reload'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('deleted somewhere else'), findsOneWidget);
+    expect(_text(tester, _instructions), 'Typed.');
+    expect(tester.widget<TextField>(_name).enabled, isTrue);
+  });
+
+  testWidgets('a stale save whose list cannot be read says so', (tester) async {
+    final r = await _reloading(tester, saves: false);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    r.gate.completeError(StateError('no'));
+    await tester.pumpAndSettle();
+    expect(find.text('The skill could not be saved'), findsOneWidget);
+    expect(_text(tester, _instructions), 'Typed.');
+    expect(_saveOn(tester), isTrue);
+  });
 
   testWidgets('while a save runs, nothing on the form acts', (tester) async {
     final db = SkillDb();

@@ -237,13 +237,17 @@ class _SlashSwitchState extends ConsumerState<_SlashSwitch> {
     _writes++;
     try {
       await ref.read(skillOpsProvider).toggleSlash(widget.skill.id, show: show);
-      if (mounted) {
-        final _ = await ref.refresh(aiSkillsProvider.future);
-      }
     } on Object catch (e, st) {
       // Without the error text: it can carry what the user wrote.
       _log.warning('switching a skill failed: ${e.runtimeType}', null, st);
       _toast(messenger, failed);
+    }
+    try {
+      if (mounted) {
+        final _ = await ref.refresh(aiSkillsProvider.future);
+      }
+    } on Object catch (e, st) {
+      _log.warning('reading the skills failed: ${e.runtimeType}', null, st);
     }
     if (--_writes == 0 && mounted) setState(() => _writing = null);
   }

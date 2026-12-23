@@ -45,13 +45,18 @@ void main() {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(
       host(
-        SetupSection(
-          title: const Text('Folders'),
+        // As on a page: a list makes one node of each of its children.
+        ListView(
           children: [
-            SetupAddRow(
-              icon: KIcons.folderAdd,
-              label: const Text('Add folder'),
-              onTap: () {},
+            SetupSection(
+              title: const Text('Folders'),
+              children: [
+                SetupAddRow(
+                  icon: KIcons.folderAdd,
+                  label: const Text('Add folder'),
+                  onTap: () {},
+                ),
+              ],
             ),
           ],
         ),

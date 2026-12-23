@@ -114,7 +114,6 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
     final state = next.value;
     if (state == null) {
       // A stale link: the skill is not there any more.
-      if (_everFilled) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.go(SettingsPaths.aiSkills);
       });
@@ -146,11 +145,13 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
     try {
       skills = await ref.refresh(aiSkillsProvider.future);
     } on Object {
-      if (mounted) setState(() => _filled = true);
+      if (!mounted || _filled) return;
+      setState(() => _filled = true);
       say(l10n.aiSetSkillSaveFailed);
       return;
     }
-    if (!mounted) return;
+    // Filled meanwhile: "Bỏ" ended the reload with the text of before.
+    if (!mounted || _filled) return;
     if (!skills.any((s) => s.id == widget.id)) {
       setState(() => _filled = true);
       say(l10n.aiSetSkillGone);
@@ -207,7 +208,8 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
     }
   }
 
-  /// Back to the Skill page. Once.
+  /// Back to the Skill page. Once. Not a pop: that would close a sheet opened
+  /// over the page instead.
   void _leave() {
     if (_popping) return;
     _popping = true;
@@ -216,12 +218,7 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
       _busy = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(SettingsPaths.aiSkills);
-      }
+      if (mounted) context.go(SettingsPaths.aiSkills);
     });
   }
 
@@ -304,7 +301,7 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
     try {
       skills = await ref.refresh(aiSkillsProvider.future);
     } on Object {
-      say(l10n.aiSetSkillSaveFailed);
+      if (mounted) say(l10n.aiSetSkillSaveFailed);
       return;
     }
     if (!mounted) return;

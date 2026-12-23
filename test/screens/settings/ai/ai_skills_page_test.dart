@@ -33,6 +33,24 @@ Future<SettingsHarness> _open(
   ],
 );
 
+/// Each tap on the switch waits for its own gate.
+class _GatePerTap implements SkillOps {
+  _GatePerTap(this.real, this.gates, this.next);
+
+  final SkillOps real;
+  final List<Completer<void>> gates;
+  final int Function() next;
+
+  @override
+  Future<bool> toggleSlash(String id, {required bool show}) async {
+    await gates[next()].future;
+    return real.toggleSlash(id, show: show);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   testWidgets('the card row counts skills and marks those to fix', (
     tester,
@@ -258,6 +276,54 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitch>(find.byType(KSwitch)).value, isFalse);
+  });
+
+  testWidgets(
+    'two taps: the switch keeps the last one until both are written',
+    (tester) async {
+      final db = SkillDb();
+      await db.add('Alpha');
+      final gates = [Completer<void>(), Completer<void>()];
+      var calls = 0;
+      await _open(
+        tester,
+        db,
+        ops: (real) => _GatePerTap(real, gates, () => calls++),
+      );
+      await tester.tap(find.byType(KSwitch));
+      await tester.pump();
+      await tester.tap(find.byType(KSwitch));
+      await tester.pump();
+      gates.first.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<KSwitch>(find.byType(KSwitch)).value, isTrue);
+      gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<KSwitch>(find.byType(KSwitch)).value, isTrue);
+    },
+  );
+
+  testWidgets('a switch that was written is not called failed', (tester) async {
+    final db = SkillDb();
+    await db.add('Alpha');
+    var fail = false;
+    final h = await openAiSettings(
+      tester,
+      location: SettingsPaths.aiSkills,
+      overrides: [
+        ...db.overrides,
+        aiSkillsProvider.overrideWith(
+          (ref) async => fail
+              ? throw StateError('no')
+              : ref.watch(aiSkillStoreProvider).all(),
+        ),
+      ],
+    );
+    fail = true;
+    await tester.tap(find.byType(KSwitch));
+    await tester.pumpAndSettle();
+    expect((await db.stored(h)).single.showInSlash, isFalse);
+    expect(find.text('The change could not be saved'), findsNothing);
   });
 
   testWidgets('a failed switch and a failed delete are said', (tester) async {

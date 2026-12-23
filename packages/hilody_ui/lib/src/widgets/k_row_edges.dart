@@ -45,7 +45,7 @@ bool kHostIsSheet(BuildContext context) {
 }
 
 /// The choice rows of a setup card: tint across the card on the phone, inset and
-/// rounded on desktop.
+/// rounded on desktop, off the card's top and bottom edges.
 class SetupChoices extends StatelessWidget {
   const SetupChoices({super.key, required this.child});
 
@@ -56,7 +56,10 @@ class SetupChoices extends StatelessWidget {
     edges: FormFactor.of(context) == FormFactor.mobile
         ? KRowEdges.card
         : KRowEdges.inset,
-    child: child,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: child,
+    ),
   );
 }
 
