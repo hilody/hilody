@@ -401,7 +401,6 @@
   "playbackFavoriteAdd": "Add to favorites",
   "playbackFavoriteRemove": "Remove from favorites",
   "playbackSleepTimer": "Sleep timer",
-  "playbackSleepCaption": "Sleep",
   "playbackLyrics": "Lyrics",
   "playbackVolume": "Volume",
   "playbackMute": "Mute",
@@ -540,18 +539,6 @@
   "playbackPickArtist": "Choose an artist",
   "playbackLyricsCard": "Lyrics",
   "playbackAddToPlaylist": "Add to playlist",
-  "playbackPlaylistCaption": "Playlist",
-  "playbackQueuePosition": "Queue, song {index} of {total}",
-  "@playbackQueuePosition": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "playbackLyricsSource": "Lyrics source",
   "playbackTranslateLyrics": "Translate lyrics…",
   "playbackVisualEffects": "Visual effects",
@@ -876,6 +863,19 @@
       }
     }
   },
+  "playbackDeckInfo": "Song info",
+  "playbackDeckNext": "Next up",
+  "playbackDeckPlays": "{count, plural, =1{played once} other{played {count} times}}",
+  "@playbackDeckPlays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckReshuffle": "Reshuffles from the start",
+  "playbackDeckPreviousPage": "Previous page",
+  "playbackDeckNextPage": "Next page",
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",

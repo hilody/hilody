@@ -438,12 +438,16 @@ class MenuSpec {
 /// What a builder needs besides its data.
 class MenuEnv {
   const MenuEnv({
+    this.optionalLimit,
     required this.l10n,
     required this.canReveal,
     required this.pathOf,
     this.trash = false,
     this.askAi,
   });
+
+  /// Shorter limit for the reads a menu can open without; null = their own.
+  final Duration? optionalLimit;
 
   final AppLocalizations l10n;
 

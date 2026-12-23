@@ -199,12 +199,17 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   mini player (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
   cover/title/Play/Next via `FlightSource`. `PanelCoveredLayer` keeps pages
   mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
-  `MobileNowPlaying` chooses inline lyric line or scrolled `LyricsCard`
-  (building only one so hidden lyrics never trigger translation), `CoverSwiper`,
-  `NowPlayingSeekControls`, `NowPlayingSoundBar`, and `NowPlayingButtonRow`
-  with tiles in order **`[SleepTimerTile, AskAi, Playlist, Queue]`** (Ask AI is
-  live via `askAiEntryProvider`). `LyricsScreen` (`lyrics_screen_route.dart`)
-  pushes as `KPullPageRoute` on the root navigator and closes before collapse.
+  `MobileNowPlaying` has no header: a pull or the cover's screen reader button
+  collapses it. `NowPlayingScrollPage` shows `CoverSwiper`, the inline lyric
+  line or the scrolled `LyricsCard` (building only one so hidden lyrics never
+  trigger translation), the title row with the heart and ⋮,
+  `NowPlayingSeekControls`, `NowPlayingSoundBar`, and `NowPlayingDeck` (a
+  `KBottomDeck`: "Next up" opens the queue, "Song info" the info page), pinned
+  at the bottom, or the last scrolled block on a window under 480 high. A song
+  not read yet gets a short wait on a tap for its info, then a toast. Sleep
+  timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
+  ⋮ menu. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
+  `KPullPageRoute` on the root navigator and closes before collapse.
 - **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
   covers only the left region (sets `covered` after slide-in so left region
   goes `Offstage` + `ExcludeFocus`). `DesktopNowPlaying` cycles three
@@ -217,7 +222,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   wraps `openSongMenu` with live `MenuItemId.sleepTimer` before lyrics and live
   `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
   desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; go-to rows
-  close Now Playing via `beforeNavigate`.
+  close Now Playing via `beforeNavigate`. It always opens: without the song's
+  data within a second it holds only the rows that need none, and a player
+  collapsed during the wait gets no menu.
 - **Shared Queue UI (`lib/src/playback/ui/queue/`, `lib/src/screens/now_playing/ui/queue_*.dart`):**
   `QueuePanel(host: QueueHost.sheet | QueueHost.panel)` receives
   `QueueRowMenu`, `QueueRowFavorite`, and `QueueRowSelection` hooks so

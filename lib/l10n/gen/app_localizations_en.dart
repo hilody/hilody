@@ -746,9 +746,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackSleepTimer => 'Sleep timer';
 
   @override
-  String get playbackSleepCaption => 'Sleep';
-
-  @override
   String get playbackLyrics => 'Lyrics';
 
   @override
@@ -954,14 +951,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackAddToPlaylist => 'Add to playlist';
-
-  @override
-  String get playbackPlaylistCaption => 'Playlist';
-
-  @override
-  String playbackQueuePosition(int index, int total) {
-    return 'Queue, song $index of $total';
-  }
 
   @override
   String get playbackLyricsSource => 'Lyrics source';
@@ -1265,6 +1254,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String playbackSoundOpenSpeed(String speed) {
     return 'Open Sound, speed $speed';
   }
+
+  @override
+  String get playbackDeckInfo => 'Song info';
+
+  @override
+  String get playbackDeckNext => 'Next up';
+
+  @override
+  String playbackDeckPlays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'played $count times',
+      one: 'played once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get playbackDeckReshuffle => 'Reshuffles from the start';
+
+  @override
+  String get playbackDeckPreviousPage => 'Previous page';
+
+  @override
+  String get playbackDeckNextPage => 'Next page';
 
   @override
   String get libraryTabSongs => 'Songs';

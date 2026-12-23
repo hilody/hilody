@@ -26,17 +26,11 @@ Finder byMenuAction(String tooltip, {bool skipOffstage = true}) =>
       skipOffstage: skipOffstage,
     );
 
-/// Finds the action tile that exposes [label] to screen readers.
-Finder byActionTile(Pattern label) => find.ancestor(
-  of: find.bySemanticsLabel(label),
-  matching: find.byType(KActionTile),
-);
-
-/// Finds the queue tile of the Now Playing button row. Its tooltip names the
-/// song's place in the queue, so it is found by what it opens.
-Finder byQueueTile() => find.byWidgetPredicate(
-  (widget) => widget is KActionTile && widget.icon == KIcons.queueMusic,
-  description: 'KActionTile of the queue',
+/// Finds the shown page of the Now Playing deck, which opens the queue on its
+/// opening page.
+Finder byQueueCard() => find.descendant(
+  of: find.byType(KBottomDeck),
+  matching: find.byType(KPressable),
 );
 
 /// What a test needs to know of an icon button that can be either the light

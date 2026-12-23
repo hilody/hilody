@@ -6,9 +6,14 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/menus/menu_page_presenter.dart' show menuLoadLimit;
+import '../../../library/domain/ask_ai_target.dart';
+import '../../../library/ui/menus/ask_ai_entry.dart';
+import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_items.dart';
 import '../../../library/ui/menus/menu_model.dart';
+import '../../../library/ui/menus/menu_page_presenter.dart';
+import '../../../library/ui/menus/menu_presenter.dart';
+import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../library/ui/menus/open_menu.dart';
 import '../../../library/ui/menus/song_lyrics_entry.dart';
 import '../../../lyrics/state/lyrics_hidden_provider.dart';
@@ -17,6 +22,7 @@ import '../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../lyrics/ui/translation/translate_entry.dart';
 import '../../../lyrics/ui/translation/translate_labels.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/state/now_playing_panel.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../playback/state/track_info_providers.dart';
@@ -26,13 +32,19 @@ import 'desktop/now_playing_chrome.dart';
 
 final _log = Logger('NowPlayingSongMenu');
 
+/// A second tap during that wait opens nothing.
+bool _opening = false;
+
 /// Opens the ⋮ menu of Now Playing: the menu of the playing song, with
 /// "Sleep timer" before the lyrics row and "Translate lyrics…" and
 /// "Visual effects" (Pro) after it. Both shells call this one function.
+/// On mobile an app with a chat also gets "Ask AI" there, for every kind of
+/// song, in place of the song menu's own ask row.
 ///
 /// The menu keeps the song it was opened for, even if the queue moves on while
-/// it is open. A song that is not in the library (or nothing playing) shows the
-/// "not in your library" toast. [closeNowPlaying] closes Now Playing before a
+/// it is open. It always opens: without the song's data (not in the library,
+/// removed, nothing playing, a failed or slow read) it holds only the rows
+/// that need none. [closeNowPlaying] closes Now Playing before a
 /// "Go to" row opens its page. [chrome] (desktop) keeps the header shown for
 /// as long as the menu, and any dialog opened from it, is up, whichever way it
 /// ends; [returnFocus] gets focus back when the sleep timer closes.
@@ -73,6 +85,16 @@ Future<void> openNowPlayingSongMenu(
   }
 }
 
+/// Asked after a read: is the player the tap came from still up? A collapsed
+/// one wants nothing over what is behind it.
+bool Function() playerStillOpen(BuildContext context) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final wasOpen = container.read(nowPlayingPanelProvider).open;
+  return () =>
+      context.mounted &&
+      (!wasOpen || container.read(nowPlayingPanelProvider).open);
+}
+
 Future<void> _open(
   BuildContext context, {
   required VoidCallback? closeNowPlaying,
@@ -80,33 +102,30 @@ Future<void> _open(
   required bool viaKeyboard,
   required bool keyHints,
 }) async {
+  if (_opening) return;
   final container = ProviderScope.containerOf(context, listen: false);
-  final root = Navigator.of(context, rootNavigator: true).context;
   final l10n = AppLocalizations.of(context);
   final texts = SleepTimerTexts.of(context);
+  final wanted = playerStillOpen(context);
 
-  final TrackInfo? info;
+  TrackInfo? info;
+  _opening = true;
   try {
     final id = container.read(nowPlayingProvider).value?.trackId;
     info = id == null
         ? null
-        // A failing read is retried for about 38 s: stop at the menus' limit.
+        // A failing read is retried for about 38 s: do not wait for it.
         : await container
               .read(trackInfoProvider(id).future)
-              .timeout(menuLoadLimit);
+              .timeout(menuFallbackLimit);
   } on Object catch (e, s) {
     _log.warning('reading the playing song failed', e, s);
-    if (root.mounted) showAppSnackBar(root, l10n.libraryMenuLoadFailed);
-    return;
+  } finally {
+    _opening = false;
   }
-  if (info == null) {
-    if (root.mounted) showAppSnackBar(root, l10n.libraryNotFoundMessage);
-    return;
-  }
-  if (!context.mounted) return;
+  if (!context.mounted || !wanted()) return;
 
   final sleepLabel = _SleepTimerLabel(container, texts);
-  final translateSubtitle = _TranslateSubtitle(container, l10n);
   // A "Go to" row closes Now Playing first: focus must not go back then.
   var navigated = false;
   final VoidCallback? beforeNavigate = closeNowPlaying == null
@@ -115,14 +134,58 @@ Future<void> _open(
           navigated = true;
           closeNowPlaying();
         };
+  // Desktop has its own button in the header.
+  final askAi = keyHints ? null : container.read(askAiEntryProvider);
+  final factless = <MenuItemSpec>[
+    MenuItemSpec(
+      MenuItemId.sleepTimer,
+      icon: KIcons.sleepTimer,
+      title: l10n.playbackSleepTimer,
+      liveTitle: sleepLabel,
+      action: MenuAction.runOver((ctx) => showSleepTimer(ctx, stacked: true)),
+    ),
+    if (askAi != null)
+      MenuItemSpec(
+        MenuItemId.ai,
+        icon: KIcons.ai,
+        title: l10n.playbackAskAi,
+        action: MenuAction.run(
+          (ctx) => askAi.ask(ctx, const AskAiTarget.nowPlaying()),
+        ),
+      ),
+    if (!keyHints && container.read(lyricsBlockHiddenProvider))
+      showLyricsRow(l10n, container.read(lyricsHiddenProvider.notifier).show),
+  ];
+  MenuSpec shortMenu() => MenuSpec(
+    header: const MenuHeader(image: MenuImage.tile, title: ''),
+    groups: [factless],
+  );
+  _TranslateSubtitle? translate;
   try {
+    if (info == null) {
+      await _openFactless(
+        context,
+        shortMenu(),
+        viaKeyboard: viaKeyboard,
+        cleanup: sleepLabel.stopWatching,
+        onMenuDisposed: sleepLabel.dispose,
+      );
+      return;
+    }
+    final translateSubtitle = translate = _TranslateSubtitle(container, l10n);
     await openSongMenu(
       context,
       info,
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
+      stillWanted: wanted,
+      fallback: () {
+        translateSubtitle.stopWatching();
+        return shortMenu();
+      },
       selectRow: false,
       queueButtons: false,
+      askRow: askAi == null,
       // The lyrics row follows the playing song, as the source button does.
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null
@@ -131,22 +194,10 @@ Future<void> _open(
               container,
               beforeNavigate: beforeNavigate,
             ),
-      // Context group: Sleep timer · [Show lyrics] · Translate · Visual effects.
+      // Context group: Sleep timer · [Ask AI] · [Show lyrics] · Translate ·
+      // Visual effects.
       leadingGroup: [
-        MenuItemSpec(
-          MenuItemId.sleepTimer,
-          icon: KIcons.sleepTimer,
-          title: l10n.playbackSleepTimer,
-          liveTitle: sleepLabel,
-          action: MenuAction.runOver(
-            (ctx) => showSleepTimer(ctx, stacked: true),
-          ),
-        ),
-        if (!keyHints && container.read(lyricsBlockHiddenProvider))
-          showLyricsRow(
-            l10n,
-            container.read(lyricsHiddenProvider.notifier).show,
-          ),
+        ...factless,
         MenuItemSpec(
           MenuItemId.translate,
           icon: KIcons.language,
@@ -185,7 +236,7 @@ Future<void> _open(
     );
   } finally {
     sleepLabel.stopWatching();
-    translateSubtitle.stopWatching();
+    translate?.stopWatching();
     // Esc / a finished row action: focus goes back to the ⋮ button (desktop).
     if (!navigated &&
         context.mounted &&
@@ -195,6 +246,27 @@ Future<void> _open(
       returnFocus.requestFocus();
     }
   }
+}
+
+/// The menu without a song: [spec] without its header.
+Future<void> _openFactless(
+  BuildContext context,
+  MenuSpec spec, {
+  required bool viaKeyboard,
+  required VoidCallback cleanup,
+  required VoidCallback onMenuDisposed,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return presentMenuPage(
+    context,
+    (container, root) async {
+      final runner = MenuActionRunner(container, root);
+      return (renderMenu(spec, l10n, runner, showHeader: false), runner);
+    },
+    viaKeyboard: viaKeyboard,
+    cleanup: cleanup,
+    onMenuDisposed: onMenuDisposed,
+  );
 }
 
 Future<bool> _openLyricsOfPlaying(

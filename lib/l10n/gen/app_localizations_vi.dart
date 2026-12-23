@@ -677,9 +677,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackSleepTimer => 'Hẹn giờ ngủ';
 
   @override
-  String get playbackSleepCaption => 'Hẹn giờ';
-
-  @override
   String get playbackLyrics => 'Lời bài';
 
   @override
@@ -879,14 +876,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackAddToPlaylist => 'Thêm vào playlist';
-
-  @override
-  String get playbackPlaylistCaption => 'Playlist';
-
-  @override
-  String playbackQueuePosition(int index, int total) {
-    return 'Hàng đợi, bài $index trên $total';
-  }
 
   @override
   String get playbackLyricsSource => 'Nguồn lời bài';
@@ -1176,6 +1165,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String playbackSoundOpenSpeed(String speed) {
     return 'Mở Âm thanh, tốc độ $speed';
   }
+
+  @override
+  String get playbackDeckInfo => 'Thông tin bài';
+
+  @override
+  String get playbackDeckNext => 'Bài tiếp theo';
+
+  @override
+  String playbackDeckPlays(int count) {
+    return 'đã nghe $count lần';
+  }
+
+  @override
+  String get playbackDeckReshuffle => 'Trộn lại từ đầu';
+
+  @override
+  String get playbackDeckPreviousPage => 'Trang trước';
+
+  @override
+  String get playbackDeckNextPage => 'Trang sau';
 
   @override
   String get libraryTabSongs => 'Bài hát';

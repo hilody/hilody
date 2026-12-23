@@ -1,25 +1,39 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Provider, ProviderContainer;
+import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
+import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,12 +44,72 @@ import '../../lyrics/ui/translation/translation_ui_host.dart'
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../library/ui/info/song_info_harness.dart' show link;
+import '../../shell/support/desktop_now_playing_host.dart';
 import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
 
-import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
+class _Ask implements AskAiEntry {
+  final targets = <AskAiTarget>[];
+
+  @override
+  Future<void> ask(BuildContext context, AskAiTarget target) async =>
+      targets.add(target);
+}
+
+/// A lyrics entry whose label arrives when the test says, counting watches.
+class _SlowEntry implements SongLyricsEntry {
+  final gate = Completer<String?>();
+  int watches = 0;
+  int stops = 0;
+
+  @override
+  Future<String?> label(_, _, _, _) => gate.future;
+
+  @override
+  VoidCallback watchLabel(_, _, _, _, _) {
+    watches++;
+    return () => stops++;
+  }
+
+  @override
+  Future<bool> open(
+    BuildContext context,
+    TrackId id, {
+    VoidCallback? beforeNavigate,
+  }) async => false;
+}
+
+/// A plugin source that never says where its song links to.
+class _StuckLinks implements OnlineSongEntry {
+  @override
+  ProviderListenable<OnlineSongLinks> linksOf(OnlineSongKey song) =>
+      Provider((_) => const OnlineSongLinks());
+
+  @override
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  ) => Completer<OnlineSongLinks>().future;
+}
+
+const _plugin = RemoteTrackInfo(sourceId: 1, installId: 'audius', locator: 'x');
+
+/// The playing song read as a song of another kind.
+Override _infoAs({RemoteTrackInfo? remote, String? cloudSourceUid}) =>
+    trackInfoProvider.overrideWith(
+      (ref, id) => Stream.value(
+        TrackInfo(
+          id: id,
+          title: 'T0',
+          status: TrackAvailability.remote,
+          relPath: 'x.mp3',
+          remote: remote,
+          cloudSourceUid: cloudSourceUid,
+        ),
+      ),
+    );
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -63,6 +137,8 @@ Future<UiHost> _pump(
   bool inLibrary = true,
   bool loadFails = false,
   bool loadHangs = false,
+  SongLyricsEntry lyrics = const LyricsSongEntry(),
+  List<Override> extra = const [],
 }) async {
   final host = await pumpPlayerPanel(
     tester,
@@ -74,7 +150,7 @@ Future<UiHost> _pump(
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
       ...sleepEstimates(),
       ...translationOverrides(),
-      songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+      songLyricsEntryProvider.overrideWithValue(lyrics),
       if (!inLibrary)
         trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
       if (loadHangs)
@@ -88,6 +164,7 @@ Future<UiHost> _pump(
       trackLyricsProvider.overrideWith(
         (ref, id) => off ? const LyricsOff(null) : LyricsShown(syncedLyrics(2)),
       ),
+      ...extra,
     ],
   );
   await host.run(tester, () async {
@@ -107,24 +184,25 @@ Future<UiHost> _pump(
   await tester.pump();
   await settleIo(tester);
   await openNowPlaying(tester);
-  if (open) {
-    await _openMenu(
-      tester,
-      until: inLibrary && !loadFails
-          ? null
-          : find.text(loadFails ? _loadFailed : _notInLibrary),
-    );
-  }
+  if (open) await _openMenu(tester);
   return host;
 }
 
 Future<void> _openMenu(WidgetTester tester, {Finder? until}) async {
-  await tester.tap(byIconButton('More'));
+  await tester.tap(byIconButton('More').first);
   await menuLoads(tester, until: until);
 }
 
-const _notInLibrary = 'This is no longer in your library.';
-const _loadFailed = 'Could not open the menu';
+/// The menu without the song's facts: the sleep timer and nothing about a song.
+void _expectFactless(WidgetTester tester) {
+  expect(find.byType(BottomSheet), findsOneWidget);
+  expect(find.text('Sleep timer'), findsOneWidget);
+  expect(find.byType(MenuHeaderView), findsNothing);
+  expect(find.text('Translate lyrics…'), findsNothing);
+  expect(find.text('Add to playlist…'), findsNothing);
+  expect(find.text('Could not open the menu'), findsNothing);
+  expect(find.text('This is no longer in your library.'), findsNothing);
+}
 
 FakeSleepTimer _timer(UiHost host) =>
     host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
@@ -175,15 +253,17 @@ void main() {
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
   ) async {
-    await _pump(tester, size: const Size(360, 780), open: false);
-    final more = byIconButton('More');
+    await _pump(tester, size: const Size(360, 584), open: false);
+    final more = byIconButton('More').first;
     final page = Scrollable.of(tester.element(more)).position;
     expect(page.maxScrollExtent, greaterThan(56));
     page.jumpTo(page.maxScrollExtent);
     await tester.pump();
-    expect(more.hitTestable(), findsNothing);
     // Scroll back to the top without dragging past commitDistance.
-    await tester.dragFrom(const Offset(180, 300), const Offset(0, 90));
+    await tester.dragFrom(
+      const Offset(180, 300),
+      Offset(0, page.maxScrollExtent + kDragSlopDefault),
+    );
     await settlePanel(tester);
     await tester.pumpAndSettle();
     expect(page.pixels, 0);
@@ -417,18 +497,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('a read of the song that hangs gives up at the menus\' limit', (
-    tester,
-  ) async {
+  testWidgets('a slow read: the short menu after one second, and a second '
+      'tap in the wait never opens another', (tester) async {
     await _pump(tester, loadHangs: true, open: false);
-    await tester.tap(byIconButton('More'));
-    await tester.pump();
-    expect(find.text(_loadFailed), findsNothing);
-    await tester.pump(menuLoadLimit);
-    await tester.pump();
-    expect(find.text(_loadFailed), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(byIconButton('More').first);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(byIconButton('More').first);
+    await tester.pump(const Duration(milliseconds: 100));
+    await menuLoads(tester);
+    _expectFactless(tester);
+    // Closed before the second tap's own wait would end.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await _finish(tester);
   });
 
   testWidgets('Go to album closes Now Playing and opens the album', (
@@ -489,17 +574,22 @@ void main() {
     },
   );
 
-  testWidgets('a song that is not in the library shows the toast, no menu', (
-    tester,
-  ) async {
-    await _pump(tester, inLibrary: false);
-    expect(find.text(_notInLibrary), findsOneWidget);
-    expect(find.text('Sleep timer'), findsNothing);
+  testWidgets('a song that is not in the library: the rows that need none, '
+      'with the live timer', (tester) async {
+    final host = await _pump(tester, inLibrary: false);
+    _expectFactless(tester);
+    _timer(host).set(runningMinutes());
+    await tester.pump();
+    expect(find.text('Sleep timer · 23:41 left'), findsOneWidget);
+    _timer(
+      host,
+    ).set(runningMinutes(remaining: const Duration(minutes: 23, seconds: 40)));
+    await tester.pump();
+    expect(find.text('Sleep timer · 23:40 left'), findsOneWidget);
+    await _finish(tester);
   });
 
-  testWidgets('nothing playing shows the not-in-library toast, no menu', (
-    tester,
-  ) async {
+  testWidgets('nothing playing opens the same short menu', (tester) async {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
@@ -511,18 +601,24 @@ void main() {
       ],
     );
     unawaited(openNowPlayingSongMenu(tester.element(find.text('home'))));
-    await menuLoads(tester, until: find.text(_notInLibrary));
-    expect(find.text(_notInLibrary), findsOneWidget);
-    expect(find.text('Sleep timer'), findsNothing);
-    expect(host.container.read(nowPlayingProvider).value, isNull);
+    await menuLoads(tester);
+    _expectFactless(tester);
+    expect(host.container.read(nowPlayingProvider).value?.trackId, isNull);
+    await _finish(tester);
   });
 
-  testWidgets('a failed read shows the load-failed toast, no menu', (
-    tester,
-  ) async {
-    await _pump(tester, loadFails: true);
-    expect(find.text(_loadFailed), findsOneWidget);
-    expect(find.text('Sleep timer'), findsNothing);
+  testWidgets('a failed read opens the short menu, with Show lyrics while '
+      'the block is hidden', (tester) async {
+    await _pump(tester, loadFails: true, off: true, open: false);
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(byIconButton('More').first);
+    await tester.pump(const Duration(seconds: 1));
+    await menuLoads(tester);
+    _expectFactless(tester);
+    expect(find.text('Show lyrics'), findsOneWidget);
+    await _finish(tester);
   });
 
   testWidgets('the menu keeps the song it opened for when the queue moves on', (
@@ -605,7 +701,7 @@ void main() {
       final node = Focus.of(
         tester.element(
           find.descendant(
-            of: byIconButton('More'),
+            of: byIconButton('More').first,
             matching: find.byType(Icon),
           ),
         ),
@@ -822,5 +918,338 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 1));
     });
+  });
+
+  group('Ask AI in the mobile menu', () {
+    for (final (name, kind, inLibrary) in <(String, Override?, bool)>[
+      ('a library song', null, true),
+      ('a plugin song', _infoAs(remote: _plugin), true),
+      ('a cloud song', _infoAs(cloudSourceUid: 'cloud-1'), true),
+      ('a song that is gone', null, false),
+    ]) {
+      testWidgets('$name has one row, about what is playing', (tester) async {
+        final ask = _Ask();
+        await _pump(
+          tester,
+          inLibrary: inLibrary,
+          extra: [askAiEntryProvider.overrideWithValue(ask), ?kind],
+        );
+        // A plugin or cloud song outside the library keeps its full menu.
+        if (inLibrary) {
+          expect(find.byType(MenuHeaderView), findsOneWidget);
+          expect(find.text('Add to playlist…'), findsOneWidget);
+        }
+        expect(find.text('Ask AI'), findsOneWidget);
+        expect(find.text('Ask AI about this song'), findsNothing);
+        expect(_y(tester, 'Ask AI'), greaterThan(_y(tester, 'Sleep timer')));
+        await tester.tap(find.text('Ask AI'));
+        await tester.pumpAndSettle();
+        expect(ask.targets.single, isA<AskAiNowPlaying>());
+        expect(find.byType(BottomSheet), findsNothing);
+        await _finish(tester);
+      });
+    }
+
+    testWidgets('desktop keeps the song menu\'s own row only', (tester) async {
+      final host = await pumpDesktopShell(
+        tester,
+        overrides: [askAiEntryProvider.overrideWithValue(_Ask())],
+      );
+      host.container.read(nowPlayingPanelProvider.notifier).open();
+      await tester.pump();
+      await settleSlide(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DesktopNowPlayingHeader),
+          matching: find.byIcon(KIcons.moreVert),
+        ),
+      );
+      await menuLoads(tester);
+      expect(find.text('Ask AI'), findsNothing);
+      expect(find.text('Ask AI about this song'), findsOneWidget);
+    });
+  });
+
+  group('the song is known but its menu cannot load', () {
+    final failing = favoriteTrackIdsProvider.overrideWith(
+      (ref) => Stream.error(StateError('read failed')),
+    );
+    final hanging = favoriteTrackIdsProvider.overrideWith(
+      (ref) => StreamController<Set<TrackId>>().stream,
+    );
+
+    testWidgets('a failing link read opens the short menu', (tester) async {
+      final host = await _pump(tester, open: false);
+      await host.run(
+        tester,
+        () => host.h.db.customStatement('DROP TABLE source_mounts'),
+      );
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await menuLoads(tester);
+      _expectFactless(tester);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+
+    testWidgets('a hanging read: the short menu after one second, and one '
+        'menu only', (tester) async {
+      await _pump(tester, extra: [hanging], open: false);
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      await menuLoads(tester);
+      _expectFactless(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      // The abandoned load still holds its own longer limits.
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+
+    testWidgets('a row just removed opens the short menu', (tester) async {
+      final host = await _pump(tester, open: false);
+      await host.run(
+        tester,
+        () => host.h.db.customStatement('UPDATE tracks SET dup_hidden = 1'),
+      );
+      await _openMenu(tester);
+      _expectFactless(tester);
+      await _finish(tester);
+    });
+
+    testWidgets('desktop opens it too', (tester) async {
+      final host = await pumpDesktopShell(tester, overrides: [failing]);
+      host.container.read(nowPlayingPanelProvider.notifier).open();
+      await tester.pump();
+      await settleSlide(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DesktopNowPlayingHeader),
+          matching: find.byIcon(KIcons.moreVert),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await menuLoads(tester);
+      expect(find.text('Sleep timer'), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.text('Add to playlist…'), findsNothing);
+      expect(find.text('Could not open the menu'), findsNothing);
+    });
+  });
+
+  group('a short menu gives up the load behind it', () {
+    testWidgets('a lyrics label arriving later starts no watch, menu open or '
+        'closed', (tester) async {
+      for (final closeFirst in [false, true]) {
+        final entry = _SlowEntry();
+        await _pump(tester, lyrics: entry, open: false);
+        await tester.tap(byIconButton('More').first);
+        await settleIo(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await menuLoads(tester);
+        _expectFactless(tester);
+        if (closeFirst) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+        entry.gate.complete('Lyrics');
+        await settleIo(tester);
+        expect(entry.watches, 0, reason: 'closed first: $closeFirst');
+        expect(tester.takeException(), isNull);
+        await tester.pump(menuLoadLimit);
+        await _finish(tester);
+      }
+    });
+
+    testWidgets('a watch already running stops with the fallback', (
+      tester,
+    ) async {
+      final entry = _SlowEntry();
+      await _pump(
+        tester,
+        lyrics: entry,
+        open: false,
+        extra: [
+          _infoAs(remote: _plugin),
+          onlineSongEntryProvider.overrideWithValue(_StuckLinks()),
+        ],
+      );
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      // Late enough that the links read after it cannot end in time.
+      await tester.pump(const Duration(milliseconds: 800));
+      entry.gate.complete('Lyrics');
+      await settleIo(tester);
+      expect(entry.watches, 1);
+      await tester.pump(const Duration(milliseconds: 200));
+      await menuLoads(tester);
+      _expectFactless(tester);
+      expect(entry.stops, 1);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+  });
+
+  group('collapsing the player before the menu is ready opens none', () {
+    final slowFavorites = favoriteTrackIdsProvider.overrideWith(
+      (ref) => StreamController<Set<TrackId>>().stream,
+    );
+    for (final (name, infoHangs) in [
+      ('while the song info is read', true),
+      ('while the menu data is read', false),
+    ]) {
+      testWidgets(name, (tester) async {
+        await _pump(
+          tester,
+          loadHangs: infoHangs,
+          extra: [if (!infoHangs) slowFavorites],
+          open: false,
+        );
+        await tester.tap(byIconButton('More').first);
+        await settleIo(tester);
+        panelState(tester).goTo(0);
+        await settlePanel(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await settleIo(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        await tester.pump(menuLoadLimit);
+        await _finish(tester);
+      });
+    }
+
+    testWidgets('while the panel goes down and the song turns out gone', (
+      tester,
+    ) async {
+      final reads = StreamController<TrackInfo?>();
+      await _pump(
+        tester,
+        extra: [trackInfoProvider.overrideWith((ref, id) => reads.stream)],
+        open: false,
+      );
+      await tester.tap(byIconButton('More').first);
+      await tester.pump();
+      panelState(tester).goTo(0);
+      await tester.pump();
+      reads.add(null);
+      await settleIo(tester);
+      await settlePanel(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await _finish(tester);
+    });
+
+    testWidgets('while the panel is still on its way down', (tester) async {
+      final entry = _SlowEntry();
+      await _pump(tester, lyrics: entry, open: false);
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      panelState(tester).goTo(0);
+      await tester.pump();
+      entry.gate.complete('Lyrics');
+      await settleIo(tester);
+      await settlePanel(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await _finish(tester);
+    });
+  });
+
+  group('slow optional reads leave the full menu', () {
+    final stuckFolders = musicFoldersProvider.overrideWith(
+      (ref) => StreamController<List<MusicFolder>>().stream,
+    );
+
+    testWidgets('music folders', (tester) async {
+      await _pump(tester, extra: [stuckFolders], open: false);
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await menuLoads(tester);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.text('Add to playlist…'), findsOneWidget);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+
+    testWidgets('music folders and plugin facts together', (tester) async {
+      await _pump(
+        tester,
+        open: false,
+        extra: [
+          stuckFolders,
+          _infoAs(remote: _plugin),
+          onlineSongEntryProvider.overrideWithValue(_StuckLinks()),
+        ],
+      );
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await menuLoads(tester);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.text('Add to playlist…'), findsOneWidget);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+  });
+
+  testWidgets('the timer row names what a running timer waits for', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    for (final (state, label) in [
+      (runningTracks(), 'Sleep timer · 3 tracks left'),
+      (
+        runningEndOf(SleepTimerMode.endOfTrack),
+        'Sleep timer · end of this track',
+      ),
+      (
+        runningEndOf(SleepTimerMode.endOfAlbum),
+        'Sleep timer · end of this album',
+      ),
+      (
+        runningEndOf(SleepTimerMode.endOfQueue),
+        'Sleep timer · end of the queue',
+      ),
+      (
+        runningMinutes(remaining: const Duration(hours: 12)),
+        'Sleep timer · 12:00:00 left',
+      ),
+    ]) {
+      _timer(host).set(state);
+      await tester.pump();
+      expect(find.text(label), findsOneWidget);
+    }
+    await _finish(tester);
+  });
+
+  testWidgets('a ⋮ with a 48 target beside the heart opens the same menu', (
+    tester,
+  ) async {
+    await _pump(tester, open: false);
+    final more = find.descendant(
+      of: find.byType(NowPlayingTitleRow),
+      matching: byIconButton('More'),
+    );
+    final heart = tester.getRect(find.byType(FavoriteButton));
+    final target = tester.getRect(more);
+    expect(target.size, const Size(48, 48));
+    expect(target.left, greaterThanOrEqualTo(heart.right));
+    expect(target.center.dy, closeTo(heart.center.dy, 0.5));
+    final icon = tester.widget<Icon>(
+      find.descendant(of: more, matching: find.byType(Icon)),
+    );
+    expect(icon.size, KIconSize.lg);
+    await tester.tap(more);
+    await menuLoads(tester);
+    expect(find.text('Lyrics source'), findsOneWidget);
+    await _finish(tester);
   });
 }

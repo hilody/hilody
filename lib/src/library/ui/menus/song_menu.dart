@@ -316,6 +316,7 @@ MenuSpec withSongPageRows(
   bool favoriteRow = true,
   bool selectRow = true,
   bool queueButtons = true,
+  bool askRow = true,
   List<MenuItemSpec> leadingGroup = const [],
   MenuItemSpec? selectReplacement,
   List<MenuItemSpec> tailGroup = const [],
@@ -324,6 +325,7 @@ MenuSpec withSongPageRows(
       favoriteRow &&
       selectRow &&
       queueButtons &&
+      askRow &&
       leadingGroup.isEmpty &&
       selectReplacement == null &&
       tailGroup.isEmpty) {
@@ -358,8 +360,10 @@ MenuSpec withSongPageRows(
           if (favoriteRow) saveRows.add(item);
         case MenuItemId.playlist || MenuItemId.library:
           saveRows.add(item);
-        case MenuItemId.lyrics || MenuItemId.ai:
+        case MenuItemId.lyrics:
           itemRows.add(item);
+        case MenuItemId.ai:
+          if (askRow) itemRows.add(item);
         case MenuItemId.select:
           if (selectRow) itemRows.add(selectReplacement ?? item);
         case MenuItemId.goTo ||

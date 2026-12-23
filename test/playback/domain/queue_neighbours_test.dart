@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/queue_logic.dart';
 import 'package:hilody/src/playback/domain/queue_neighbours.dart';
-import 'package:hilody/src/playback/domain/repeat_mode.dart';
 
 import '../support/controller_harness.dart';
 import '../support/queue_fixtures.dart';
@@ -52,6 +52,81 @@ void main() {
           expect(nb.previous, isA<NoNeighbour>());
           expect(nb.next, isA<NoNeighbour>());
         }
+      }
+    });
+  });
+
+  group('upNextOf', () {
+    test('agrees with the automatic advance wherever that is known', () {
+      for (final repeat in RepeatMode.values) {
+        for (final times in [0, 2]) {
+          for (final size in [1, 2, 3]) {
+            for (var cur = 0; cur < size; cur++) {
+              final s = makeQueue(size, current: cur, repeat: repeat);
+              final auto = nextIndex(s, auto: true, loops: times);
+              final got = upNextOf(s.items, cur, repeat, repeatTimes: times);
+              final why = '$repeat, $times more, $size entries, at $cur';
+              if (auto != null) {
+                expect(got, KnownNeighbour(s.items[auto]), reason: why);
+              } else if (repeat == RepeatMode.allShuffled && size == 1) {
+                expect(got, KnownNeighbour(s.items[0]), reason: why);
+              } else if (repeat == RepeatMode.allShuffled) {
+                expect(got, isA<UnknownNeighbour>(), reason: why);
+              } else {
+                expect(got, isA<NoNeighbour>(), reason: why);
+              }
+            }
+          }
+        }
+      }
+    });
+
+    // repeat, queue size, current, extra plays, up next
+    final cases = <(RepeatMode, int, int, int, Object)>[
+      (RepeatMode.off, 1, 0, 0, 'none'),
+      (RepeatMode.all, 1, 0, 0, 0),
+      (RepeatMode.one, 1, 0, 0, 0),
+      (RepeatMode.allShuffled, 1, 0, 0, 0),
+      (RepeatMode.off, 3, 2, 0, 'none'),
+      (RepeatMode.all, 3, 2, 0, 0),
+      (RepeatMode.one, 3, 2, 0, 2),
+      (RepeatMode.allShuffled, 3, 2, 0, 'unknown'),
+      (RepeatMode.off, 3, 2, 1, 2),
+      (RepeatMode.allShuffled, 3, 2, 1, 2),
+    ];
+    for (final (repeat, n, cur, times, next) in cases) {
+      test('$repeat, $n entries, at $cur, $times more', () {
+        final s = makeQueue(n, current: cur, repeat: repeat);
+        final ids = [for (final i in s.items) i.entryId];
+        final got = upNextOf(s.items, cur, repeat, repeatTimes: times);
+        expect(_show(got, ids), next);
+      });
+    }
+
+    test('the same song twice is followed by its other entry', () {
+      final first = makeQueue(2).items.first;
+      final items = [first, first.withEntryId(9)];
+      final got = upNextOf(items, 0, RepeatMode.off);
+      expect((got as KnownNeighbour).item.entryId, 9);
+    });
+
+    test('a removal or a reorder changes what is up next', () {
+      final s = makeQueue(3, current: 0);
+      Neighbour of(QueueState q) => upNextOf(q.items, q.current, q.repeat);
+      expect(of(s), KnownNeighbour(s.items[1]));
+      final removed = remove(s, {s.items[1].entryId}).next;
+      expect(of(removed), KnownNeighbour(s.items[2]));
+      final moved = move(s, s.items[2].entryId, 1, KeyGen()).next;
+      expect((of(moved) as KnownNeighbour).item.entryId, s.items[2].entryId);
+    });
+
+    test('nothing current has nothing up next', () {
+      final s = makeQueue(3);
+      for (final current in [null, -1, 7]) {
+        expect(
+          upNextOf(s.items, current, RepeatMode.one, repeatTimes: 1),
+          isA<NoNeighbour>(),
+        );
       }
     });
   });

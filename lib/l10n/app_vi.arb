@@ -363,7 +363,6 @@
   "playbackFavoriteAdd": "Thêm vào yêu thích",
   "playbackFavoriteRemove": "Bỏ khỏi yêu thích",
   "playbackSleepTimer": "Hẹn giờ ngủ",
-  "playbackSleepCaption": "Hẹn giờ",
   "playbackLyrics": "Lời bài",
   "playbackVolume": "Âm lượng",
   "playbackMute": "Tắt tiếng",
@@ -502,18 +501,6 @@
   "playbackPickArtist": "Chọn nghệ sĩ",
   "playbackLyricsCard": "Lời bài hát",
   "playbackAddToPlaylist": "Thêm vào playlist",
-  "playbackPlaylistCaption": "Playlist",
-  "playbackQueuePosition": "Hàng đợi, bài {index} trên {total}",
-  "@playbackQueuePosition": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "playbackLyricsSource": "Nguồn lời bài",
   "playbackTranslateLyrics": "Dịch lời…",
   "playbackVisualEffects": "Hiệu ứng hình ảnh",
@@ -838,6 +825,19 @@
       }
     }
   },
+  "playbackDeckInfo": "Thông tin bài",
+  "playbackDeckNext": "Bài tiếp theo",
+  "playbackDeckPlays": "đã nghe {count} lần",
+  "@playbackDeckPlays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckReshuffle": "Trộn lại từ đầu",
+  "playbackDeckPreviousPage": "Trang trước",
+  "playbackDeckNextPage": "Trang sau",
   "libraryTabSongs": "Bài hát",
   "libraryTabAlbums": "Album",
   "libraryShelfSeeAll": "Xem tất cả",

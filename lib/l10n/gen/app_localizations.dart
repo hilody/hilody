@@ -1160,12 +1160,6 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get playbackSleepTimer;
 
-  /// No description provided for @playbackSleepCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Sleep'**
-  String get playbackSleepCaption;
-
   /// No description provided for @playbackLyrics.
   ///
   /// In en, this message translates to:
@@ -1507,18 +1501,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add to playlist'**
   String get playbackAddToPlaylist;
-
-  /// No description provided for @playbackPlaylistCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Playlist'**
-  String get playbackPlaylistCaption;
-
-  /// No description provided for @playbackQueuePosition.
-  ///
-  /// In en, this message translates to:
-  /// **'Queue, song {index} of {total}'**
-  String playbackQueuePosition(int index, int total);
 
   /// No description provided for @playbackLyricsSource.
   ///
@@ -1905,6 +1887,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Sound, speed {speed}'**
   String playbackSoundOpenSpeed(String speed);
+
+  /// No description provided for @playbackDeckInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Song info'**
+  String get playbackDeckInfo;
+
+  /// No description provided for @playbackDeckNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next up'**
+  String get playbackDeckNext;
+
+  /// No description provided for @playbackDeckPlays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{played once} other{played {count} times}}'**
+  String playbackDeckPlays(int count);
+
+  /// No description provided for @playbackDeckReshuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reshuffles from the start'**
+  String get playbackDeckReshuffle;
+
+  /// No description provided for @playbackDeckPreviousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get playbackDeckPreviousPage;
+
+  /// No description provided for @playbackDeckNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get playbackDeckNextPage;
 
   /// No description provided for @libraryTabSongs.
   ///

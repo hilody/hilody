@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -77,6 +78,45 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(done, isTrue);
+  });
+
+  testWidgets('Alt+Enter runs the header action of a full menu only', (
+    tester,
+  ) async {
+    final context = await _pump(tester);
+    var taps = 0;
+    final spec = MenuSpec(
+      header: _header,
+      groups: [
+        [
+          MenuItemSpec(
+            MenuItemId.sleepTimer,
+            icon: KIcons.lyrics,
+            title: 'Timer',
+            action: MenuAction.run((_) async {}),
+          ),
+        ],
+      ],
+    );
+    for (final fails in [false, true]) {
+      unawaited(
+        presentMenu(
+          context,
+          (_, _) async => fails ? throw StateError('no data') : spec,
+          viaKeyboard: true,
+          onHeaderTap: (_, _) => taps++,
+          fallback: () => spec,
+        ),
+      );
+      await pumpMenu(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await pumpMenu(tester);
+      expect(taps, 1, reason: 'fallback: $fails');
+      await tester.binding.handlePopRoute();
+      await pumpMenu(tester);
+    }
   });
 
   group('renderMenu', () {

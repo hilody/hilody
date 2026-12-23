@@ -7,7 +7,6 @@ import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -140,9 +139,9 @@ void main() {
       await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
 
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await tester.pump();
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -166,7 +165,6 @@ void main() {
         tester.widget<MiniPlayer>(find.byType(MiniPlayer)).flight!.hidden.value,
         isFalse,
       );
-      expect(find.byType(NowPlayingHeader), findsNothing);
     },
   );
 
@@ -191,9 +189,9 @@ void main() {
       expect(panelState(tester).stage, 1);
 
       // Open queue sheet and expand selection panel inside it.
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await tester.pump();
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));

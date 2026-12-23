@@ -24,7 +24,6 @@ FlightLook nowPlayingFlightLook(TextTheme text) => FlightLook(
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
   coverRadius: _nowPlayingCoverRadius,
   prominentNext: true,
-  artistIcon: true,
   playIconSize: KIconSize.xl,
   nextIconSize: KIconSize.lg,
 );
@@ -37,7 +36,6 @@ FlightLook stripFlightLook(TextTheme text) => FlightLook(
   artist: stripArtistStyle(text),
   coverRadius: _stripCoverRadius,
   prominentNext: false,
-  artistIcon: false,
   maxTextScale: _stripMaxTextScale,
   playIconSize: KIconSize.lg,
   nextIconSize: KIconSize.md,
@@ -160,12 +158,6 @@ class StripText extends ConsumerWidget {
         coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight);
     final toArtist = to?.artist ?? stripArtistStyle(text);
 
-    final iconPresence = lerpDouble(
-      (from?.artistIcon ?? true) ? 1 : 0,
-      (to?.artistIcon ?? false) ? 1 : 0,
-      progress,
-    )!;
-
     final media = MediaQuery.of(context);
     final rawScale = media.textScaler.scale(1);
     final fromScale = from?.maxTextScale != null
@@ -193,8 +185,6 @@ class StripText extends ConsumerWidget {
             _StripArtistLine(
               artist: info.artist!,
               style: toArtist?.copyWith(color: scheme.onSurfaceVariant),
-              iconColor: scheme.onSurfaceVariant,
-              iconPresence: iconPresence,
             ),
         ],
       );
@@ -242,8 +232,6 @@ class StripText extends ConsumerWidget {
                     toArtist,
                     progress,
                   )?.copyWith(color: scheme.onSurfaceVariant),
-                  iconColor: scheme.onSurfaceVariant,
-                  iconPresence: iconPresence,
                 ),
             ],
           ),
@@ -253,50 +241,16 @@ class StripText extends ConsumerWidget {
   }
 }
 
-/// Horizontal indent of the artist text on Now Playing: icon + gap.
-const double _artistIconIndent = KIconSize.xs + KSpace.x1;
-
-/// Artist line of [StripText]. When either end draws a leading icon, the text
-/// slides smoothly between indented and flush as the icon fades.
+/// Artist line of [StripText].
 class _StripArtistLine extends StatelessWidget {
-  const _StripArtistLine({
-    required this.artist,
-    required this.style,
-    required this.iconColor,
-    required this.iconPresence,
-  });
+  const _StripArtistLine({required this.artist, required this.style});
 
   final String artist;
   final TextStyle? style;
-  final Color iconColor;
-  final double iconPresence;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Text(
-      artist,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: style,
-    );
-    if (iconPresence <= 0) return text;
-    final p = iconPresence.clamp(0.0, 1.0);
-    return Stack(
-      alignment: AlignmentDirectional.centerStart,
-      children: [
-        Opacity(
-          opacity: p,
-          child: ExcludeSemantics(
-            child: Icon(KIcons.artists, size: KIconSize.xs, color: iconColor),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsetsDirectional.only(start: _artistIconIndent * p),
-          child: text,
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
 }
 
 /// The disc and glyph scale together between the two play controls.

@@ -129,7 +129,8 @@ class _RenderTransportRow extends RenderBox
     _scale = _scaleFor(width, natural.width);
     size = constraints.constrain(Size(width, natural.height * _scale));
     // Laid out at the width the scale undoes, so the scaled row is `width`.
-    final design = width / _scale;
+    // No width at all scales to nothing; keep the offsets finite.
+    final design = _scale == 0 ? natural.width : width / _scale;
     final height = natural.height;
     final side = (design - _cluster.size.width) / 2 + _clusterInset;
     double middle(RenderBox child) => (height - child.size.height) / 2;
@@ -151,6 +152,7 @@ class _RenderTransportRow extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (_scale == 0) return;
     if (_scale == 1) {
       defaultPaint(context, offset);
       return;

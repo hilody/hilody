@@ -15,12 +15,7 @@ import 'sleep_timer_modal_host.dart';
 /// the number must follow the queue by itself.
 Future<UiHost> _pump(WidgetTester tester, {bool play = true}) => pumpWithPlayer(
   tester,
-  const Row(
-    children: [
-      SleepTimerDesktopEntry(),
-      SizedBox(width: 160, child: SleepTimerTile()),
-    ],
-  ),
+  const Row(children: [SleepTimerDesktopEntry()]),
   play: play,
   size: const Size(1300, 800),
   overrides: [sleepTimerProvider.overrideWith(FakeSleepTimer.new)],
@@ -36,24 +31,19 @@ Future<void> _startQueue(WidgetTester tester, UiHost host) async {
 
 String _pill(WidgetTester tester) =>
     tester.widget<KPill>(find.byType(KPill)).label;
-String _tile(WidgetTester tester) =>
-    tester.widget<KActionTile>(find.byType(KActionTile)).caption!;
-
 void main() {
-  testWidgets('tile and pill show the songs left, and follow the queue', (
+  testWidgets('the pill shows the songs left, and follows the queue', (
     tester,
   ) async {
     final host = await _pump(tester);
     await _startQueue(tester, host);
-    expect(_tile(tester), '6 tracks');
-    expect(_pill(tester), _tile(tester));
+    expect(_pill(tester), '6 tracks');
 
     await host.run(tester, host.h.c.next);
-    expect(_tile(tester), '5 tracks');
     expect(_pill(tester), '5 tracks');
 
     await host.run(tester, () => host.h.c.enqueue([host.h.tracks[0]]));
-    expect(_tile(tester), '6 tracks');
+    expect(_pill(tester), '6 tracks');
   });
 
   testWidgets('shuffle off puts the loaded song back at its own place, and the '
@@ -63,10 +53,9 @@ void main() {
     await host.run(tester, () => host.h.c.setShuffle(true));
     await host.run(tester, host.h.c.next);
     await host.run(tester, host.h.c.next);
-    expect(_tile(tester), '4 tracks');
+    expect(_pill(tester), '4 tracks');
     await host.run(tester, () => host.h.c.setShuffle(false));
-    expect(_tile(tester), '2 tracks');
-    expect(_pill(tester), _tile(tester));
+    expect(_pill(tester), '2 tracks');
   });
 
   testWidgets('the last song reads "1 track"', (tester) async {
@@ -75,7 +64,6 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await host.run(tester, host.h.c.next);
     }
-    expect(_tile(tester), '1 track');
     expect(_pill(tester), '1 track');
   });
 
@@ -84,10 +72,9 @@ void main() {
     final host = await _pump(tester);
     await _startQueue(tester, host);
     await host.run(tester, () => host.h.c.setRepeat(RepeatMode.one));
-    expect(_tile(tester), 'Queue end');
     expect(_pill(tester), 'Queue end');
     await host.run(tester, () => host.h.c.setRepeat(RepeatMode.off));
-    expect(_tile(tester), '6 tracks');
+    expect(_pill(tester), '6 tracks');
   });
 
   testWidgets('the real repeat-one provider follows the queue, and the bar '
@@ -110,12 +97,12 @@ void main() {
     expect(host.container.read(queueRepeatsOneProvider), isFalse);
   });
 
-  testWidgets('no count known: the end-of-queue word', (tester) async {
+  testWidgets('with no song there is no count and no pill', (tester) async {
     final host = await _pump(tester, play: false);
     _timer(host).set(runningEndOf(SleepTimerMode.endOfQueue));
     await tester.pump();
     expect(host.container.read(queueEndShortProvider)?.left, isNull);
-    expect(_tile(tester), 'Queue end');
+    expect(find.byType(KPill), findsNothing);
   });
 
   testWidgets('semantics name the kind and add the number', (tester) async {
@@ -123,16 +110,12 @@ void main() {
     final host = await _pump(tester);
     await _startQueue(tester, host);
     expect(
-      tester.getSemantics(find.byType(KActionTile)).label,
-      'Sleep timer: end of the queue, 6 tracks left',
-    );
-    expect(
       tester.widget<KPill>(find.byType(KPill)).semanticLabel,
       'Sleep timer: end of the queue, 6 tracks left',
     );
     await host.run(tester, () => host.h.c.setRepeat(RepeatMode.one));
     expect(
-      tester.widget<KActionTile>(find.byType(KActionTile)).semanticLabel,
+      tester.widget<KPill>(find.byType(KPill)).semanticLabel,
       'Sleep timer: end of the queue',
     );
     handle.dispose();
@@ -145,7 +128,7 @@ void main() {
     final seconds = _Seconds.provider;
     final host = await pumpWithPlayer(
       tester,
-      const SleepTimerTile(),
+      const SleepTimerDesktopEntry(),
       overrides: [
         sleepTimerProvider.overrideWith(FakeSleepTimer.new),
         queueLeftProvider.overrideWith((ref) {
@@ -169,7 +152,7 @@ void main() {
     }
     expect(left, 3);
     expect(short, 0);
-    expect(_tile(tester), '6 tracks');
+    expect(_pill(tester), '6 tracks');
     await host.run(tester, host.h.c.next);
     expect(short, 1);
   });

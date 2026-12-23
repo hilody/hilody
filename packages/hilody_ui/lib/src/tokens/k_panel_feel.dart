@@ -42,7 +42,7 @@ abstract final class KPanelFeel {
   /// Panel value where the Now Playing seek bar begins fading in (0.75..1). Starting value to tune on the phone.
   static const double seekFadeInStart = 0.75;
 
-  /// Panel value where the row of four tiles begins fading in (0.80..1). Starting value to tune on the phone.
+  /// Panel value where the bottom deck begins fading in (0.80..1). Starting value to tune on the phone.
   static const double tilesFadeInStart = 0.80;
 
   /// Panel value where heart, time labels and lyric line begin fading in (0.90..1). Starting value to tune on the phone.

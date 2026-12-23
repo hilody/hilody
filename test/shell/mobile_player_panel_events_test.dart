@@ -3,8 +3,8 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -29,9 +29,9 @@ void main() {
       addTearDown(brightness.dispose);
       final host = await pumpPlayerPanel(tester, brightness: brightness);
       await openNowPlaying(tester);
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await settlePanel(tester);
       await settleIo(tester);
       final panel = panelState(tester);
@@ -94,8 +94,8 @@ void main() {
       }
       expect(npState, isNotNull);
 
-      // Tap chevron to close: unmounts once on arrival at 0.
-      await tester.tap(byIconButton('Minimise'));
+      // Close: unmounts once on arrival at 0.
+      collapsePlayer(tester);
       var unmounted = false;
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -180,9 +180,9 @@ void main() {
       await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
 
-      // First finger pulls down from header.
+      // First finger pulls down from the cover.
       final first = await tester.startGesture(
-        tester.getCenter(find.byType(NowPlayingHeader)),
+        tester.getCenter(find.byType(NowPlayingCover)),
       );
       for (var i = 1; i <= 4; i++) {
         await first.moveBy(
@@ -228,7 +228,7 @@ void main() {
   );
 
   testWidgets(
-    'pointer cancelled after a fast 150 dp move returns to stage before (card, header, body, scrolled body)',
+    'pointer cancelled after a fast 150 dp move returns to stage before (card, cover, swiper, scrolled body)',
     (tester) async {
       await pumpPlayerPanel(tester, size: const Size(390, 844));
 
@@ -251,22 +251,22 @@ void main() {
       // Open to stage 1.
       await openNowPlaying(tester);
 
-      // 2. Header drag down cancelled after fast 150 dp move -> returns to 1.
-      final headerDrag = await tester.startGesture(
-        tester.getCenter(find.byType(NowPlayingHeader)),
+      // 2. Cover drag down cancelled after fast 150 dp move -> returns to 1.
+      final topDrag = await tester.startGesture(
+        tester.getCenter(find.byType(NowPlayingCover)),
       );
       for (var i = 1; i <= 5; i++) {
-        await headerDrag.moveBy(
+        await topDrag.moveBy(
           const Offset(0, 30),
           timeStamp: Duration(milliseconds: i * 10),
         );
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await headerDrag.cancel();
+      await topDrag.cancel();
       await settlePanel(tester);
       expect(panelState(tester).stage, 1);
 
-      // 3. Body (cover) drag down cancelled -> returns to 1.
+      // 3. Swiper drag down cancelled -> returns to 1.
       final bodyDrag = await tester.startGesture(
         tester.getCenter(find.byType(CoverSwiper)),
       );
@@ -282,7 +282,7 @@ void main() {
       expect(panelState(tester).stage, 1);
 
       // 4. Scrolled body drag down past top then cancelled -> returns to 1.
-      final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
           .position;
       page.jumpTo(page.maxScrollExtent);
       await tester.pump();
@@ -302,7 +302,7 @@ void main() {
     },
   );
 
-  testWidgets('393x873: pull on cover, title block and tiles closes from top', (
+  testWidgets('393x873: pull on cover, title block and deck closes from top', (
     tester,
   ) async {
     await pumpPlayerPanel(tester, size: const Size(393, 873));
@@ -310,7 +310,7 @@ void main() {
     for (final finder in [
       find.byType(CoverSwiper),
       find.text('T0'),
-      find.byType(NowPlayingButtonRow),
+      find.byType(NowPlayingDeck),
     ]) {
       await openNowPlaying(tester);
       final g = await tester.startGesture(tester.getCenter(finder.first));
@@ -328,23 +328,93 @@ void main() {
     }
   });
 
+  testWidgets('from the pinned deck: a pull up at the end opens the queue, a '
+      'pull down halfway closes', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await openNowPlaying(tester);
+    final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+        .position;
+    expect(page.maxScrollExtent, greaterThan(0));
+
+    page.jumpTo(page.maxScrollExtent);
+    await tester.pump();
+    await tester.drag(find.byType(NowPlayingDeck), const Offset(0, -150));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 1);
+
+    // Outside the scroll view, the deck pulls the panel whatever the offset.
+    page.jumpTo(page.maxScrollExtent / 2);
+    await tester.pump();
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(NowPlayingDeck)),
+    );
+    for (var i = 1; i <= 6; i++) {
+      await g.moveBy(
+        Offset(0, (KPanelFeel.commitDistance + 20) / 6),
+        timeStamp: Duration(milliseconds: i * 80),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up(timeStamp: const Duration(milliseconds: 520));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 0);
+  });
+
+  testWidgets('a pull up on the deck opens the queue; a sideways drag turns '
+      'its page and leaves the panel', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(393, 873));
+    await openNowPlaying(tester);
+    final deck = find.byType(NowPlayingDeck);
+    String shown() => tester.widget<KBottomDeck>(find.byType(KBottomDeck)).page;
+    expect(shown(), 'next');
+
+    await tester.drag(deck, const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), 'info');
+    expect(panelState(tester).value, 1);
+
+    await tester.drag(deck, const Offset(0, -200));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    // The vertical pull turned nothing.
+    expect(shown(), 'info');
+  });
+
+  testWidgets('on a page not at its end, a pull up on the deck does nothing; '
+      'a tap still opens the queue', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await openNowPlaying(tester);
+    final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+        .position;
+    expect(page.maxScrollExtent, greaterThan(0));
+    await tester.drag(find.byType(NowPlayingDeck), const Offset(0, -200));
+    await settlePanel(tester);
+    expect(panelState(tester).value, 1);
+    expect(page.pixels, 0);
+    await tester.tap(byQueueCard());
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+  });
+
   testWidgets(
     'scrolled halfway, one drag down past top closes; next opening starts at top; swipe up at end opens the queue',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await pumpPlayerPanel(tester, size: const Size(360, 584));
       await openNowPlaying(tester);
 
-      final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
           .position;
       expect(page.maxScrollExtent, greaterThan(0));
 
       // A fresh swipe at the end opens the queue.
       page.jumpTo(page.maxScrollExtent);
       await tester.pump();
-      await tester.dragFrom(
-        tester.getCenter(find.byType(CoverSwiper)),
-        const Offset(0, -150),
-      );
+      await tester.dragFrom(const Offset(180, 300), const Offset(0, -150));
       await settlePanel(tester);
       expect(panelState(tester).stage, 2);
       await tester.binding.handlePopRoute();
@@ -373,7 +443,7 @@ void main() {
       // Reopen: starts at scroll offset 0.
       await openNowPlaying(tester);
       final newPage = Scrollable.of(
-        tester.element(find.byType(NowPlayingHeader)),
+        tester.element(find.byType(NowPlayingCover)),
       ).position;
       expect(newPage.pixels, 0);
     },
@@ -416,16 +486,16 @@ void main() {
       final seekCenter = tester.getCenter(find.byType(NowPlayingSeekSlot));
       final coverCenter = tester.getCenter(find.byType(CoverSwiper));
 
-      // Start closing via chevron, wait until halfway down, then catch on the
+      // Start closing by the collapse action, wait until halfway down, then catch on the
       // cover and drag up past commitDistance.
-      await tester.tap(byIconButton('Minimise'));
+      collapsePlayer(tester);
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(panelState(tester).settled.value, isFalse);
 
       final catchCover = await tester.startGesture(
-        Offset(coverCenter.dx, coverCenter.dy + 200),
+        Offset(coverCenter.dx, coverCenter.dy + 256),
       );
       for (var i = 1; i <= 6; i++) {
         await catchCover.moveBy(
@@ -443,7 +513,7 @@ void main() {
       );
 
       // Start closing again, catch on seek band and drag up -> returns to 1.
-      await tester.tap(byIconButton('Minimise'));
+      collapsePlayer(tester);
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -463,7 +533,7 @@ void main() {
       tester.view.padding = const FakeViewPadding(top: 44);
       addTearDown(tester.view.resetPadding);
       await tester.pump();
-      await tester.tap(byIconButton('Minimise'));
+      collapsePlayer(tester);
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -526,11 +596,11 @@ void main() {
   testWidgets(
     'scrolled 40 dp: hard downward fling stays open, drag past top by commitDistance + 1 closes; at top: short fast fling closes',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await pumpPlayerPanel(tester, size: const Size(360, 584));
       await openNowPlaying(tester);
 
       ScrollPosition pagePos() =>
-          Scrollable.of(tester.element(find.byType(NowPlayingHeader))).position;
+          Scrollable.of(tester.element(find.byType(NowPlayingCover))).position;
 
       // Ensure the page can scroll at least 40 dp.
       expect(pagePos().maxScrollExtent, greaterThanOrEqualTo(40));

@@ -38,6 +38,9 @@ Future<void> openMenu(
 /// [openLyrics] replaces what the lyrics row opens. The returned future waits
 /// for any `MenuAction.run` chosen in the menu to finish.
 ///
+/// [fallback] builds the menu shown when the song's data cannot be read (see
+/// [presentMenu]). [stillWanted] as there.
+///
 /// A menu opened over the song info ([headerCloses]) has a `›` that only
 /// closes the menu (the info is right under it), and [beforeNavigate] runs
 /// before a "Go to" row opens its page so the info can close first.
@@ -53,16 +56,25 @@ Future<void> openSongMenu(
   VoidCallback? beforeNavigate,
   bool selectRow = true,
   bool queueButtons = true,
+  bool askRow = true,
   List<MenuItemSpec> leadingGroup = const [],
   MenuItemSpec? selectReplacement,
   List<MenuItemSpec> tailGroup = const [],
   Future<bool> Function(BuildContext context)? openLyrics,
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
+  MenuSpec Function()? fallback,
+  bool Function()? stillWanted,
 }) {
   final liveLyrics = ValueNotifier<String>('');
   var stopped = false;
   VoidCallback? stopLyrics;
+  // Also stops the load still running behind a short menu.
+  void abandon() {
+    stopped = true;
+    stopLyrics?.call();
+    stopLyrics = null;
+  }
 
   return presentMenu(
     context,
@@ -81,31 +93,31 @@ Future<void> openSongMenu(
         beforeNavigate: beforeNavigate,
         useActionBar: queueButtons,
         liveLyricsLabel: liveLyrics,
-        onLyricsWatch: (stop) {
-          if (stopped) {
-            stop();
-          } else {
-            stopLyrics?.call();
-            stopLyrics = stop;
-          }
-        },
+        onLyricsWatch: (stop) => stopLyrics = stop,
+        abandoned: () => stopped,
       ),
       l10n: env.l10n,
       playlistGroup: playlistGroup,
       favoriteRow: favoriteRow,
       selectRow: selectRow,
       queueButtons: queueButtons,
+      askRow: askRow,
       leadingGroup: leadingGroup,
       selectReplacement: selectReplacement,
       tailGroup: tailGroup,
     ),
     viaKeyboard: viaKeyboard,
+    fallback: fallback == null
+        ? null
+        : () {
+            abandon();
+            return fallback();
+          },
+    stillWanted: stillWanted,
     beforeNavigate: beforeNavigate,
     favoriteOf: favoriteRow ? info.id : null,
     cleanup: () {
-      stopped = true;
-      stopLyrics?.call();
-      stopLyrics = null;
+      abandon();
       cleanup?.call();
     },
     onMenuDisposed: () {
