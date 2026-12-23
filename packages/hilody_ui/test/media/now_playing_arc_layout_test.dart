@@ -25,8 +25,8 @@ NowPlayingLayout _layout(
   below: 200,
   line: 96 * scale,
   titleLine: 56 * scale,
-  // A row of text grows with it.
-  deck: scale >= 2 ? 101 : 73,
+  // The page's deck: the same at every text size.
+  deck: 73,
   cardRow: (want: 144, min: 96),
   blockRow: (want: 82, min: 78),
   chosen: chosen,
@@ -115,7 +115,7 @@ void main() {
 
   for (final (name, window, scale) in const [
     ('a short window', Size(360, 640), 1.0),
-    ('large text', Size(360, 800), 2.0),
+    ('large text', Size(360, 700), 2.0),
   ]) {
     test('gives way to the full bleed in $name', () {
       final at = _layout(window, scale: scale);
@@ -123,6 +123,12 @@ void main() {
       expect(at.picture, greaterThan(0));
     });
   }
+
+  test('200 % text at 360 × 800 keeps the arc, its lyrics on the card', () {
+    final at = _layout(const Size(360, 800), scale: 2);
+    expect(at.arc, isNotNull);
+    expect(at.lyrics, NowPlayingLyricsKind.card);
+  });
 
   test('is not drawn in a window that is not upright', () {
     expect(_layout(const Size(873, 393), bleed: false).arc, isNull);

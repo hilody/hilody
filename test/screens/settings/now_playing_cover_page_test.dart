@@ -39,6 +39,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.container.read(nowPlayingCoverProvider), NowPlayingCoverKind.arc);
     expect(tester.widget<KSeekStyleCard>(_card('Arc')).selected, isTrue);
+    // Only the arc card draws the round edge.
+    Finder edge(String name) => find.descendant(
+      of: _card(name),
+      matching: find.byType(ClipPath, skipOffstage: false),
+    );
+    expect(edge('Arc'), findsOneWidget);
+    expect(edge('Full bleed'), findsNothing);
   });
 
   testWidgets('a desktop window has no row', (tester) async {

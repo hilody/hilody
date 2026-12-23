@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
@@ -9,6 +10,9 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/playback/domain/now_playing_cover.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/cover_top_color_provider.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
@@ -27,6 +31,7 @@ import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
+import 'support/now_playing_cover_pixels.dart';
 
 const _top = 24.0;
 const _bottom = 24.0;
@@ -47,6 +52,7 @@ Future<UiHost> _open(
   LyricsNowPlayingPlace place = LyricsNowPlayingPlace.under,
   TrackLyrics? lyrics,
   List<Override> overrides = const [],
+  Color? plainCover,
 }) async {
   tester.view.padding = const FakeViewPadding(top: _top, bottom: _bottom);
   tester.view.viewPadding = const FakeViewPadding(top: _top, bottom: _bottom);
@@ -62,6 +68,7 @@ Future<UiHost> _open(
       playingLyricsProvider.overrideWithValue(
         PlayingLyrics(lyrics: lyrics ?? LyricsShown(syncedLyrics(40))),
       ),
+      if (plainCover != null) ...await plainCoverOverrides(tester, plainCover),
       ...overrides,
     ],
   );
@@ -73,6 +80,7 @@ Future<UiHost> _open(
   });
   await openNowPlaying(tester);
   await settleIo(tester);
+  if (plainCover != null) await waitForPlainCover(tester);
   await tester.pump(const Duration(seconds: 1));
   await tester.pump();
   return host;
@@ -93,6 +101,59 @@ ArcGeometry? _arc(WidgetTester tester) => _bar.evaluate().isEmpty
 
 Rect _title(WidgetTester tester) =>
     tester.getRect(find.byType(NowPlayingTitleRow));
+
+/// What a finger exploring [at] is told: the semantics tree asked last
+/// painted first, as Android does.
+SemanticsNode? _explore(WidgetTester tester, Offset at) {
+  SemanticsNode? find(SemanticsNode node, Offset point) {
+    final transform = node.transform;
+    final local = transform == null
+        ? point
+        : MatrixUtils.transformPoint(Matrix4.inverted(transform), point);
+    final children = node.debugListChildrenInOrder(
+      DebugSemanticsDumpOrder.inverseHitTest,
+    );
+    for (final child in children.reversed) {
+      if (find(child, local) case final hit?) return hit;
+    }
+    final data = node.getSemanticsData();
+    final says =
+        data.label.isNotEmpty ||
+        data.tooltip.isNotEmpty ||
+        data.flagsCollection.isSlider;
+    return says && node.rect.contains(local) ? node : null;
+  }
+
+  final root = tester.binding.renderViews.single.owner!.semanticsOwner!;
+  return find(root.rootSemanticsNode!, at * tester.view.devicePixelRatio);
+}
+
+String _said(SemanticsNode? node) {
+  final data = node?.getSemanticsData();
+  return '${data?.label} ${data?.tooltip}'.trim();
+}
+
+/// The cover's painters are not part of the package's API.
+Finder _painter(String type) => find.byWidgetPredicate(
+  (w) => w is CustomPaint && '${w.painter.runtimeType}' == type,
+  skipOffstage: false,
+);
+
+Finder _button(IconData icon) =>
+    find.ancestor(of: find.byIcon(icon), matching: find.byType(KIconButton));
+
+/// Pulls the page down until the panel's value is under [value].
+Future<TestGesture> _pullTo(WidgetTester tester, double value) async {
+  final g = await tester.startGesture(const Offset(200, 560));
+  var steps = 0;
+  while (panelState(tester).value > value && steps++ < 200) {
+    await g.moveBy(const Offset(0, 6));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  return g;
+}
+
+double _light(Color color) => color.computeLuminance();
 
 void main() {
   for (final size in const [Size(393, 873), Size(360, 800)]) {
@@ -179,11 +240,7 @@ void main() {
     await _open(tester, overrides: [askAiEntryProvider.overrideWithValue(ask)]);
     expect(tester.getCenter(find.byIcon(KIcons.sleepTimer)), timer);
     for (final icon in [KIcons.ai, KIcons.sleepTimer, KIcons.moreVert]) {
-      final button = find.ancestor(
-        of: find.byIcon(icon),
-        matching: find.byType(KIconButton),
-      );
-      expect(tester.getSize(button), const Size(48, 48));
+      expect(tester.getSize(_button(icon)), const Size(48, 48));
     }
     await tester.tap(find.byIcon(KIcons.ai));
     await tester.pump();
@@ -195,19 +252,17 @@ void main() {
       tester,
       overrides: [sleepTimerProvider.overrideWith(FakeSleepTimer.new)],
     );
-    KIconButton button() => tester.widget(
-      find.ancestor(
-        of: find.byIcon(KIcons.sleepTimer),
-        matching: find.byType(KIconButton),
-      ),
-    );
+    KIconButton button() => tester.widget(_button(KIcons.sleepTimer));
+    final primary = Theme.of(tester.element(_bar)).colorScheme.primary;
     expect(button().badgeDot, isFalse);
+    expect(button().color, isNot(primary));
     final off = button().tooltip;
     (host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer).set(
       runningMinutes(),
     );
     await tester.pump();
     expect(button().badgeDot, isTrue);
+    expect(button().color, primary);
     expect(button().tooltip, isNot(off));
   });
 
@@ -234,6 +289,227 @@ void main() {
     // It already leaves the room of the bar that comes out.
     final arc = _arc(tester)!;
     expect(rest, greaterThanOrEqualTo(arc.lowestOver(24, 293) + 16 + 34));
+  });
+
+  for (final size in const [Size(393, 873), Size(360, 800)]) {
+    testWidgets('explore by touch finds the heart and the lyrics, $size', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      // The engine fake reports no length; the slider needs one to seek.
+      final host = await _open(
+        tester,
+        size: size,
+        overrides: [
+          playbackPositionProvider.overrideWith(
+            (ref) => Stream.value(
+              const PlaybackPosition(
+                entryId: 1,
+                position: Duration(seconds: 100),
+                duration: Duration(minutes: 4),
+              ),
+            ),
+          ),
+        ],
+      );
+      final slider = find.semantics.byFlag(SemanticsFlag.isSlider).evaluate();
+      final bar = slider.singleWhere((n) => n.label == 'Playback position');
+      for (final target in [
+        find.byType(FavoriteButton),
+        find.byType(NowPlayingLyricLine),
+      ]) {
+        final node = _explore(tester, tester.getCenter(target));
+        expect(node, isNotNull);
+        expect(node!.flagsCollection.isSlider, isFalse, reason: _said(node));
+      }
+      expect(
+        _said(_explore(tester, tester.getCenter(find.byType(FavoriteButton)))),
+        contains('favorites'),
+      );
+      // Over the track, it is the slider that answers.
+      final onTrack = _arc(tester)!.track(0).point(0.5);
+      expect(_explore(tester, onTrack)?.id, bar.id);
+      // And it still seeks both ways.
+      for (final action in [
+        SemanticsAction.increase,
+        SemanticsAction.decrease,
+      ]) {
+        final before = bar.value;
+        await host.run(tester, () async {
+          tester.binding.renderViews.single.owner!.semanticsOwner!
+              .performAction(bar.id, action);
+        });
+        await _frames(tester);
+        expect(bar.value, isNot(before), reason: '$action');
+      }
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('the column is read after the text, its buttons together', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(
+      tester,
+      overrides: [askAiEntryProvider.overrideWithValue(_Ask())],
+    );
+    final read = [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        '${node.label} ${node.getSemanticsData().tooltip}'.trim(),
+    ];
+    int at(String text) {
+      final i = read.indexWhere((s) => s.contains(text));
+      expect(i, isNonNegative, reason: '$text in $read');
+      return i;
+    }
+
+    final first = at('favorites');
+    expect(
+      [at('Ask AI'), at('Sleep timer'), at('More')],
+      [first + 1, first + 2, first + 3],
+      reason: '$read',
+    );
+    final title = tester.widget<NowPlayingTitleRow>(
+      find.byType(NowPlayingTitleRow),
+    );
+    expect(at(title.title), lessThan(first), reason: '$read');
+    semantics.dispose();
+  });
+
+  testWidgets('the travelling text does not repaint the cover\'s layer', (
+    tester,
+  ) async {
+    await _open(tester);
+    final shadow = tester.renderObject(_painter('ArcCoverShadowPainter'));
+    final clip = tester.renderObject(
+      find.byWidgetPredicate(
+        (w) => w is ClipPath && '${w.clipper.runtimeType}' == 'ArcCoverClipper',
+      ),
+    );
+    final rest = _title(tester).top;
+    await tester.tapAt(_arc(tester)!.track(0).point(0.5));
+    var paints = 0;
+    final previous = debugOnProfilePaint;
+    try {
+      debugOnProfilePaint = (object) {
+        if (object == shadow || object == clip) paints++;
+      };
+      await _frames(tester);
+    } finally {
+      debugOnProfilePaint = previous;
+    }
+    expect(_title(tester).top, rest + 34);
+    expect(paints, 0);
+  });
+
+  testWidgets('the cover at rest has its round edge, rim and shadow', (
+    tester,
+  ) async {
+    await _open(tester, plainCover: Colors.white);
+    final arc = _arc(tester)!;
+    // Right of the column, where nothing else is drawn.
+    final edge = arc.edgeAt(388);
+    final [inside, rim, shaded, ground] = await windowPixels(tester, [
+      const Offset(250, 100),
+      Offset(388, edge - 3),
+      Offset(388, edge + 4),
+      Offset(388, edge + 60),
+    ]);
+    expect(_light(inside), greaterThan(0.9));
+    expect(_light(rim), lessThan(_light(inside) - 0.15));
+    expect(_light(shaded), lessThan(_light(ground) - 0.05));
+    // Round: the picture's box goes on below the edge.
+    expect(edge + 60, lessThan(arc.coverHeight));
+  });
+
+  testWidgets('the flying cover keeps the round edge, the rim and the shade', (
+    tester,
+  ) async {
+    await _open(tester, plainCover: Colors.white);
+    final arc = _arc(tester)!;
+    final edge = arc.edgeAt(388);
+    final g = await tester.startGesture(const Offset(200, 120));
+    await g.moveBy(const Offset(0, 40));
+    await g.moveBy(const Offset(0, -2));
+    await tester.pump();
+    await settleIo(tester);
+    expect(panelState(tester).value, closeTo(1, 0.01));
+    expect(
+      find.descendant(
+        of: find.byType(StripCover),
+        matching: find.byType(KStatusScrim),
+      ),
+      findsOneWidget,
+    );
+    // The page's own rim and shadow are gone with its picture.
+    expect(_painter('ArcRimPainter'), findsNothing);
+    expect(_painter('ArcCoverShadowPainter'), findsNothing);
+    final [inside, rim, below] = await windowPixels(tester, [
+      const Offset(250, 100),
+      Offset(388, edge - 3),
+      Offset(388, edge + 30),
+    ]);
+    expect(_light(inside), greaterThan(0.9));
+    expect(_light(rim), lessThan(_light(inside) - 0.15));
+    expect(_light(below), greaterThan(_light(rim) + 0.1));
+    expect(_light(below), isNot(closeTo(_light(inside), 0.001)));
+    await g.up();
+    await settlePanel(tester, maxFrames: 120);
+    await settleIo(tester);
+  });
+
+  testWidgets('the bar is gone at 0.6 of the way to the mini player', (
+    tester,
+  ) async {
+    await _open(tester);
+    double opacity() {
+      var found = 1.0;
+      tester.element(_bar).visitAncestorElements((e) {
+        final own = KPanelFade.opacityOfRenderObject(e.renderObject);
+        if (own != null) found = own;
+        return own == null;
+      });
+      return found;
+    }
+
+    expect(opacity(), 1);
+    final g = await _pullTo(tester, 0.6);
+    expect(opacity(), 0);
+    await g.cancel();
+    await _frames(tester);
+  });
+
+  for (final (cover, icons) in const [
+    (Colors.white, Brightness.dark),
+    (Colors.black, Brightness.light),
+  ]) {
+    testWidgets('over a cover topped $cover the status icons are $icons', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        overrides: [
+          coverTopColorProvider.overrideWith((ref, id) async => cover),
+        ],
+      );
+      expect(statusBarIcons(tester), icons);
+    });
+  }
+
+  testWidgets('⋮ opens the menu of the song', (tester) async {
+    await _open(tester);
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(find.byIcon(KIcons.moreVert));
+    await settleIo(tester);
+    await _frames(tester);
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets('the format line has no times', (tester) async {
+    await _open(tester);
+    final row = tester.widget<KTimeRow>(find.byType(KTimeRow));
+    expect((row.start, row.end), (null, null));
   });
 
   testWidgets('a hold on the bar never opens the lyrics of the cover', (
