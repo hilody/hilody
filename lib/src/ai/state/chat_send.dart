@@ -1,6 +1,7 @@
 import '../domain/conversation/parts.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/settings/tool_groups.dart';
+import '../domain/skills/ai_skill.dart';
 import '../domain/tools/tool_env.dart';
 import '../domain/variables/chip_ref.dart';
 import '../domain/variables/chip_resolver.dart';
@@ -15,9 +16,12 @@ sealed class SendIssue {
 /// A `{{variable}}` the app could not fill (missing data, group off, a
 /// leftover `{{input}}`).
 final class VariableIssue extends SendIssue {
-  const VariableIssue(this.issue);
+  const VariableIssue(this.issue, {this.skillName});
 
   final FillIssue issue;
+
+  /// The skill whose instructions hold the variable; null for the field.
+  final String? skillName;
 }
 
 /// An attached chip whose data is not available now.
@@ -62,9 +66,12 @@ final class SendMissingData extends SendResult {
 /// `shortVersion: true` to send the short version of [variables] (the
 /// "send the short version" offer); nothing was sent.
 final class SendOversize extends SendResult {
-  const SendOversize(this.variables);
+  const SendOversize(this.variables, {this.skillName});
 
   final List<AiVariable> variables;
+
+  /// The skill, when one of [variables] is in its instructions.
+  final String? skillName;
 }
 
 /// The chat cannot send through its plugin now (no key, no model, removed).
@@ -99,9 +106,10 @@ class PreparedMessage {
   final SendResult? failure;
 }
 
-/// Resolves the chips and fills the variables of [text]. Chip parts come
-/// first (each followed by its fenced data), then the user's text with its
-/// variable data interleaved.
+/// Resolves the chips and fills the variables of [text] and of [skill]. The
+/// skill comes first, then the chips (each followed by its fenced data), then
+/// the user's text with its variable data interleaved. The skill's variables
+/// never pass a switched-off group, whatever [varBypass] says.
 Future<PreparedMessage> prepareMessage({
   required String text,
   required List<ChipPart> chips,
@@ -110,6 +118,7 @@ Future<PreparedMessage> prepareMessage({
   required ToolGroupSwitches groupEnabled,
   required bool varBypass,
   required bool shortVersion,
+  AiSkill? skill,
 }) async {
   final resolver = ChipResolver(
     env: env,
@@ -146,19 +155,49 @@ Future<PreparedMessage> prepareMessage({
     varBypass: varBypass,
     shortVersion: shortVersion,
   );
-  switch (fill) {
-    case FillBlocked(issues: final blocked):
-      issues.addAll(blocked.map(VariableIssue.new));
-    case FillOversize(:final variables):
-      if (issues.isEmpty) {
-        return PreparedMessage.failed(SendOversize(variables));
-      }
-    case FillDone():
-      break;
+  final skillFill = skill == null
+      ? null
+      : await fillVariables(
+          text: skill.instructions,
+          env: env,
+          groupEnabled: groupEnabled,
+          varBypass: false,
+          shortVersion: shortVersion,
+        );
+  final oversize = <AiVariable>{};
+  String? oversizeSkill;
+  for (final (result, skillName) in [(skillFill, skill?.name), (fill, null)]) {
+    switch (result) {
+      case FillBlocked(issues: final blocked):
+        issues.addAll([
+          for (final i in blocked) VariableIssue(i, skillName: skillName),
+        ]);
+      case FillOversize(:final variables):
+        oversize.addAll(variables);
+        oversizeSkill ??= skillName;
+      case FillDone() || null:
+        break;
+    }
   }
   if (issues.isNotEmpty) {
     return PreparedMessage.failed(SendMissingData(issues));
   }
+  if (oversize.isNotEmpty) {
+    return PreparedMessage.failed(
+      SendOversize([...oversize], skillName: oversizeSkill),
+    );
+  }
   final done = fill as FillDone;
-  return PreparedMessage.ok([...chipParts, ...done.parts], done.displayText);
+  return PreparedMessage.ok([
+    if (skill != null)
+      SkillPart(
+        source: skill.source,
+        id: skill.id,
+        name: skill.name,
+        tools: skill.tools,
+        content: (skillFill! as FillDone).parts,
+      ),
+    ...chipParts,
+    ...done.parts,
+  ], done.displayText);
 }

@@ -269,6 +269,10 @@ the error and stack trace while storing `'tool failed'`.
   `[Skill "…" was used for this message]`. Trimming measures the latest turn
   with its block. A fixed sentence of the system prompt tells the model what
   those markers are and that a skill changes no rule, mode or tool.
+- **Skill variables (`state/chat_send.dart`):** the instructions are filled at
+  every send, never past a switched-off tool group (`ai.var_bypass` covers only
+  what the user sends themselves). `VariableIssue.skillName` and
+  `SendOversize.skillName` name the skill the value came from.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks
