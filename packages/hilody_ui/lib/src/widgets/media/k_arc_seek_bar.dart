@@ -139,7 +139,10 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   double _reported = 0;
   bool _reduce = false;
 
-  /// The first finger on the band, from down to up.
+  /// Every finger on the band: the bar stays out under any of them.
+  final _fingers = <int>{};
+
+  /// The first of them, the one that can drag.
   int? _finger;
   Offset _down = Offset.zero;
   Object? _downTrack;
@@ -216,7 +219,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
       _out.forward();
       _reportOut();
     }
-    if (_finger != null || _keyboard) return;
+    if (_fingers.isNotEmpty || _keyboard) return;
     _back = Timer(hold, () {
       _back = null;
       setState(() => _wantOut = false);
@@ -230,7 +233,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     setState(() {});
     if (_keyboard) {
       _show(arcTouchHold);
-    } else if (_wantOut && _back == null && _finger == null) {
+    } else if (_wantOut && _back == null && _fingers.isEmpty) {
       _show(arcTouchHold);
     }
   }
@@ -269,17 +272,20 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     // A bar that left the tree still gets the rest of its finger's events.
     if (!mounted) return;
     if (event is PointerDownEvent) {
-      if (_finger != null) return;
+      _fingers.add(event.pointer);
+      if (_finger != null) return _show(arcTouchHold);
       _finger = event.pointer;
       _down = event.localPosition;
       _downTrack = widget.track;
       _cancelled = false;
       _focus.pointerDown();
       _show(arcTouchHold);
-    } else if ((event is PointerUpEvent || event is PointerCancelEvent) &&
-        event.pointer == _finger) {
-      _finger = null;
-      _cancelled = event is PointerCancelEvent;
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _fingers.remove(event.pointer);
+      if (event.pointer == _finger) {
+        _finger = null;
+        _cancelled = event is PointerCancelEvent;
+      }
       _show(arcTouchHold);
     }
   }

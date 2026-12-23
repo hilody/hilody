@@ -307,6 +307,22 @@ void main() {
     });
   }
 
+  testWidgets('never goes back under a second finger', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final first = await tester.startGesture(_rest.point(0.3));
+    await _travel(tester);
+    final second = await tester.startGesture(_out.point(0.7));
+    await first.up();
+    await tester.pump(const Duration(seconds: 5));
+    await _travel(tester);
+    expect(log.out.last, 1);
+    await second.up();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await _travel(tester);
+    expect(log.out.last, 0);
+  });
+
   testWidgets('a drag along the track seeks on release', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));
