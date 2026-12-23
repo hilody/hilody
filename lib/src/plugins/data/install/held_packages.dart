@@ -176,7 +176,8 @@ class HeldPackages {
     if (entry.needsNewerApp) return const Err(EntryNeedsNewerApp());
     final bytes = await _sources.fromRepo(
       repo,
-      entry,
+      entry.path,
+      entry.size,
       cancel: cancel,
       onProgress: _downloading(emit),
     );

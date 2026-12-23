@@ -8,8 +8,6 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/result.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../domain/install/prepare_result.dart';
-import '../../domain/net/address_rules.dart';
-import '../../domain/net/fetch_failure.dart';
 import '../../domain/net/net_policy.dart';
 import '../../domain/package/package_problem.dart';
 import '../../domain/skins/catalog_skin_entry.dart';
@@ -20,10 +18,8 @@ import '../../domain/skins/skin_limits.dart';
 import '../../domain/skins/skin_package.dart';
 import '../../domain/skins/skin_package_reader.dart';
 import '../install/held_token_store.dart';
-import '../install/package_sources.dart' show ProgressCallback, fileReadTimeout;
-import '../net/fetcher.dart';
+import '../install/package_sources.dart';
 import '../repos/catalog_cache.dart';
-import '../repos/repo_address_guard.dart';
 import '../store/plugin_repo_rows.dart';
 import 'skin_rows.dart';
 
@@ -42,29 +38,23 @@ typedef _Emit = void Function(PrepareProgress progress);
 /// under a short-lived token. Nothing is written to disk or DB here.
 class SkinHeldPackages {
   SkinHeldPackages({
-    required this._fetcher,
-    required this._guard,
-    required this._picker,
+    required this._sources,
     required this._decoder,
     required this._rows,
     required this._repoRows,
     required this._catalogs,
     HeldTokenStore<HeldSkinPackage>? tokens,
     Future<Result<SkinPackage, PackageProblem>> Function(Uint8List)? reader,
-    this._fileTimeout = fileReadTimeout,
   }) : _tokens = tokens ?? HeldTokenStore(),
        _reader = reader ?? readSkinPackageInIsolate;
 
-  final HttpFetcher _fetcher;
-  final RepoAddressGuard _guard;
-  final DocumentPicker _picker;
+  final PackageSources _sources;
   final SkinAssetDecoder _decoder;
   final SkinRows _rows;
   final PluginRepoRows _repoRows;
   final CatalogCache _catalogs;
   final HeldTokenStore<HeldSkinPackage> _tokens;
   final Future<Result<SkinPackage, PackageProblem>> Function(Uint8List) _reader;
-  final Duration _fileTimeout;
 
   HeldSkinPackage? take(String token) => _tokens.take(token);
   HeldSkinPackage? peek(String token) => _tokens.peek(token);
@@ -94,7 +84,7 @@ class SkinHeldPackages {
       capturedGen = skinRowGenerationOf(await _rows.byId(expectedInstallId));
     }
     if (cancel.isCancelled) return const Err(PrepareCancelled());
-    final bytes = await _readFile(doc);
+    final bytes = await _sources.fromFile(doc, maxBytes: maxSkinPackageBytes);
     return _build(
       bytes,
       FileSkinSource(doc.name),
@@ -139,23 +129,14 @@ class SkinHeldPackages {
     final capturedGen = expectedGeneration ?? skinRowGenerationOf(beforeRow);
     if (cancel.isCancelled) return const Err(PrepareCancelled());
 
-    final kindResult = await _guard.kindFor(repo);
-    if (kindResult case Err(:final error)) {
-      return Err(_fetchFailed(error));
-    }
-    final kind = (kindResult as Ok<AddressKind, FetchFailure>).value;
-    final got = await _fetcher.get(
+    final bytes = await _sources.fromRepo(
+      repo,
       entry.path,
-      NetPolicy.skinPackage,
-      catalogKind: kind,
-      expectedSize: entry.size,
+      entry.size,
+      policy: NetPolicy.skinPackage,
       cancel: cancel,
       onProgress: _downloading(emit),
     );
-    final Result<Uint8List, PrepareFailure> bytes = switch (got) {
-      Ok(:final value) => Ok(value.bytes),
-      Err(:final error) => Err(_fetchFailed(error)),
-    };
     return _build(
       bytes,
       RepoSkinSource(repoId: repo.id, repoUrl: repo.url, skinId: skinId),
@@ -169,40 +150,6 @@ class SkinHeldPackages {
           : null,
       repoGeneration: repoGen,
     );
-  }
-
-  Future<Result<Uint8List, PrepareFailure>> _readFile(
-    PickedDocument doc,
-  ) async {
-    if (!doc.name.toLowerCase().endsWith('.zip')) {
-      return const Err(FileUnreadable(DocumentError.notAFile));
-    }
-    final done = Completer<Result<Uint8List, PrepareFailure>>();
-    final timer = Timer(_fileTimeout, () {
-      if (!done.isCompleted) done.complete(const Err(FileTimedOut()));
-    });
-    _picker
-        .read(doc, maxBytes: maxSkinPackageBytes + 1)
-        .then(
-          (read) {
-            if (done.isCompleted) return;
-            done.complete(switch (read) {
-              Ok(:final value) when value.length > maxSkinPackageBytes =>
-                const Err(FileUnreadable(DocumentError.tooLarge)),
-              Ok(:final value) => Ok(value),
-              Err(:final error) => Err(FileUnreadable(error)),
-            });
-          },
-          onError: (Object error) {
-            _log.warning('Skin file read failed: ${error.runtimeType}');
-            if (!done.isCompleted) {
-              done.complete(
-                const Err(FileUnreadable(DocumentError.unreadable)),
-              );
-            }
-          },
-        );
-    return done.future.whenComplete(timer.cancel);
   }
 
   Future<Result<HeldSkinPackage, PrepareFailure>> _build(
@@ -310,9 +257,4 @@ class SkinHeldPackages {
       (received, total) => emit(
         PrepareProgress(PrepareStage.downloading, done: received, total: total),
       );
-
-  PrepareFailure _fetchFailed(FetchFailure failure) =>
-      failure.kind == FetchFailureKind.cancelled
-      ? const PrepareCancelled()
-      : DownloadFailed(failure);
 }
