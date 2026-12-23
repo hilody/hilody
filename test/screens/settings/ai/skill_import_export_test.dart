@@ -46,12 +46,14 @@ Future<SettingsHarness> _open(
   Size size = const Size(400, 4000),
   double textScale = 1,
   bool supported = true,
+  bool shell = false,
   List<Override> overrides = const [],
 }) => openAiSettings(
   tester,
   location: location,
   size: size,
   textScale: textScale,
+  shell: shell,
   overrides: [
     ...db.overrides,
     documentPickerProvider.overrideWithValue(picker),
@@ -744,6 +746,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(AlertDialog), findsNothing);
+    expect(picker.writes, isEmpty);
+  });
+
+  testWidgets('a menu left open after its page does nothing', (tester) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = FakeDocumentPicker.inMemory();
+    final h = await _open(tester, db, picker, shell: true);
+    await tester.tap(find.byType(KMoreButton));
+    await tester.pumpAndSettle();
+    h.router.go(SettingsPaths.ai);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_exportRow));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(picker.writes, isEmpty);
+  });
+
+  testWidgets('the replace question left open after its page writes nothing', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    await db.add('Mix');
+    final picker = _saver(exists: true);
+    final h = await _open(tester, db, picker, shell: true);
+    await _export(tester);
+    h.router.go(SettingsPaths.ai);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Replace'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(picker.writes, isEmpty);
   });
 

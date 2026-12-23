@@ -24,6 +24,8 @@ Future<void> exportSkillFile(
   WidgetRef ref,
   AiSkill skill,
 ) async {
+  // A menu can outlive its page, and the page's [ref] with it.
+  if (!context.mounted) return;
   final gate = ref.read(skillFileGateProvider);
   if (gate.busy) return;
   gate.busy = true;
@@ -97,7 +99,8 @@ Future<void> _export(
       confirmLabel: l10n.aiSetSkillExpReplace,
       destructive: true,
     );
-    if (!replace) return;
+    // The question can outlive the page: nothing is written unsaid.
+    if (!replace || !context.mounted) return;
   }
   var written = false;
   try {

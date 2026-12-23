@@ -61,6 +61,10 @@ Future<SettingsHarness> pumpSettings(
   /// one).
   bool scaffold = false,
 
+  /// Puts the Settings pages in their own navigator below the root one, as
+  /// the app shells do: a menu or dialog then outlives a route change.
+  bool shell = false,
+
   /// The page at `/`, for tests that start elsewhere and navigate.
   Widget home = const SizedBox.shrink(),
 
@@ -98,7 +102,13 @@ Future<SettingsHarness> pumpSettings(
     initialLocation: location,
     routes: [
       GoRoute(path: '/', builder: (_, _) => home),
-      buildSettingsRoute(),
+      if (shell)
+        ShellRoute(
+          builder: (_, _, child) => child,
+          routes: [buildSettingsRoute()],
+        )
+      else
+        buildSettingsRoute(),
     ],
   );
   addTearDown(router.dispose);
