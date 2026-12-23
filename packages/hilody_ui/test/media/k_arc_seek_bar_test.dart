@@ -60,10 +60,13 @@ Widget _page(
   ArcGeometry? geometry,
   double? slop,
   bool gone = false,
+  double textScale = 1,
+  String Function(Duration at)? timeLabel,
 }) => host(
   reduceMotion: reduceMotion,
   _slop(
     slop,
+    textScale,
     SizedBox(
       width: (geometry ?? _g).width,
       height: 500,
@@ -95,10 +98,12 @@ Widget _page(
                 onSeekEnd: () => log.events.add('end'),
                 onScrub: log.scrubs.add,
                 onOut: log.out.add,
-                timeLabel: (at) {
-                  log.times.add(at);
-                  return '${at.inSeconds}s';
-                },
+                timeLabel:
+                    timeLabel ??
+                    (at) {
+                      log.times.add(at);
+                      return '${at.inSeconds}s';
+                    },
                 cancelLabel: 'Release to cancel',
                 semanticLabel: 'Seek',
                 semanticValue: '0:20 of 1:40',
@@ -111,16 +116,72 @@ Widget _page(
 );
 
 /// [child] at the top left, under a touch slop of [slop] (8 on many phones).
-Widget _slop(double? slop, Widget child) => Builder(
+Widget _slop(double? slop, double textScale, Widget child) => Builder(
   builder: (context) => MediaQuery(
     data: MediaQuery.of(context).copyWith(
       gestureSettings: slop == null
           ? null
           : DeviceGestureSettings(touchSlop: slop),
+      textScaler: TextScaler.linear(textScale),
     ),
     child: Align(alignment: Alignment.topLeft, child: child),
   ),
 );
+
+/// The times as they are painted: the middle, turn and size of each box.
+List<({Offset centre, double turn, Size size})> _timeBoxes(
+  WidgetTester tester,
+) {
+  final times = tester
+      .widgetList<CustomPaint>(find.byType(CustomPaint))
+      .where((p) => '${p.painter.runtimeType}' == '_TimesPainter')
+      .single;
+  final canvas = _BoxCanvas();
+  times.painter!.paint(canvas, tester.getSize(find.byType(KArcSeekBar)));
+  return canvas.boxes;
+}
+
+/// Reads each time's box while its paragraph is still alive.
+class _BoxCanvas extends TestRecordingCanvas {
+  final boxes = <({Offset centre, double turn, Size size})>[];
+  var _centre = Offset.zero;
+  var _turn = 0.0;
+  var _fit = 1.0;
+
+  @override
+  void noSuchMethod(Invocation call) {
+    final args = call.positionalArguments;
+    if (call.memberName == #translate) {
+      _centre = Offset(args[0] as double, args[1] as double);
+      _fit = 1;
+    } else if (call.memberName == #rotate) {
+      _turn = args[0] as double;
+    } else if (call.memberName == #scale) {
+      _fit = args[0] as double;
+    } else if (call.memberName == #drawParagraph) {
+      final text = args[0] as ui.Paragraph;
+      boxes.add((
+        centre: _centre,
+        turn: _turn,
+        size: Size(text.longestLine, text.height) * _fit,
+      ));
+    }
+  }
+}
+
+/// How far a turned box reaches left and right of its middle.
+double _reach(double turn, Size size) =>
+    (size.width * math.cos(turn).abs() + size.height * math.sin(turn).abs()) /
+    2;
+
+String _clock(Duration at) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  final minutes = at.inMinutes % 60;
+  final seconds = two(at.inSeconds % 60);
+  return at.inHours > 0
+      ? '${at.inHours}:${two(minutes)}:$seconds'
+      : '$minutes:$seconds';
+}
 
 /// Lets the travel finish (250 out, 400 back).
 Future<void> _travel(WidgetTester tester) async {
@@ -344,6 +405,61 @@ void main() {
         }
       },
     );
+  }
+
+  for (final width in [360.0, 412.0]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('long times stay on the screen and off the track, '
+          '$width wide at $scale', (tester) async {
+        final g = ArcGeometry(width: width);
+        final track = g.track(1);
+        for (final length in const [
+          Duration(minutes: 2, seconds: 29),
+          Duration(minutes: 12, seconds: 34),
+          Duration(hours: 10, minutes: 48, seconds: 37),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            _page(
+              _Log(),
+              geometry: g,
+              textScale: scale,
+              position: length,
+              duration: length,
+              timeLabel: _clock,
+            ),
+          );
+          await tester.tapAt(g.track(0).point(0.5));
+          await tester.pump();
+          // All the way out, the slide in included.
+          for (var i = 0; i < 9; i++) {
+            await tester.pump(const Duration(milliseconds: 30));
+            if (find.byType(Opacity).evaluate().isEmpty) continue;
+            for (final box in _timeBoxes(tester)) {
+              // Nothing is drawn while its place is still past the side.
+              if (box.size.isEmpty) continue;
+              final reach = _reach(box.turn, box.size);
+              expect(box.centre.dx - reach, greaterThanOrEqualTo(-0.01));
+              expect(box.centre.dx + reach, lessThanOrEqualTo(width + 0.01));
+            }
+          }
+          final boxes = _timeBoxes(tester);
+          expect(boxes, hasLength(2));
+          for (final (i, box) in boxes.indexed) {
+            // Along the box's own axis, clear of the end and its round thumb.
+            final end = track.point(i.toDouble()) - box.centre;
+            final along =
+                end.dx * math.cos(box.turn) + end.dy * math.sin(box.turn);
+            expect(
+              along.abs() - box.size.width / 2,
+              greaterThanOrEqualTo(8),
+              reason: '${_clock(length)} end $i',
+            );
+          }
+          await tester.pump(const Duration(seconds: 2));
+        }
+      });
+    }
   }
 
   testWidgets('a drag across the track is left to the page', (tester) async {

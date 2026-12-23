@@ -29,6 +29,10 @@ const Duration arcTouchHold = Duration(milliseconds: 1400);
 const Duration _travelOut = Duration(milliseconds: 250);
 const Duration _travelBack = Duration(milliseconds: 400);
 
+/// The widest a painted time may be: it stands 34 past an end of the track,
+/// where a round thumb reaches 8.
+const double _timeWidth = 50;
+
 /// The flat seek bar bent along the lower edge of a round cover
 /// ([geometry]), in a box as wide as the cover and [ArcGeometry.barHeight]
 /// tall, laid over the cover's top left corner.
@@ -847,11 +851,11 @@ class _TimesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (shown <= 0) return;
-    _time(canvas, at, atEnd: false);
-    if (total case final total?) _time(canvas, total, atEnd: true);
+    _time(canvas, size, at, atEnd: false);
+    if (total case final total?) _time(canvas, size, total, atEnd: true);
   }
 
-  void _time(Canvas canvas, String text, {required bool atEnd}) {
+  void _time(Canvas canvas, Size size, String text, {required bool atEnd}) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
@@ -863,10 +867,22 @@ class _TimesPainter extends CustomPainter {
     // They slide the last 10 in as they appear.
     final angle = track.timeAngle(atEnd: atEnd, extra: 10 * (1 - shown));
     final at = track.pointAt(angle);
+    // Long or large text is scaled down, and more while it slides in from
+    // near a side of the screen.
+    final reach =
+        (painter.width * math.cos(angle).abs() +
+            painter.height * math.sin(angle).abs()) /
+        2;
+    final room = math.max(0.0, math.min(at.dx, size.width - at.dx));
+    final fit = math.min(
+      1.0,
+      math.min(_timeWidth / painter.width, room / reach),
+    );
     canvas
       ..save()
       ..translate(at.dx, at.dy)
-      ..rotate(-angle);
+      ..rotate(-angle)
+      ..scale(fit);
     painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
     canvas.restore();
     painter.dispose();
