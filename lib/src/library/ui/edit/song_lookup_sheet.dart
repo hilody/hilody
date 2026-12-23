@@ -354,7 +354,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
                   alignment: PlaceholderAlignment.middle,
                   child: avatar,
                 ),
-                const TextSpan(text: ' '),
+                const TextSpan(text: '\u00a0'),
               ],
               TextSpan(text: text),
             ],
@@ -496,7 +496,8 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
                           size: 16,
                         ),
                       ),
-                      TextSpan(text: ' $source'),
+                      // No break between the icon and its name.
+                      TextSpan(text: '\u00a0$source'),
                     ],
                   ),
                   style: theme.textTheme.bodySmall,
