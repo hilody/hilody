@@ -18898,6 +18898,165 @@ abstract class AppLocalizations {
   /// **'Because the AI just read results from an online source.'**
   String get aiChatCardAutoAfterSource;
 
+  /// No description provided for @aiChatSkillButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill for the message'**
+  String get aiChatSkillButton;
+
+  /// No description provided for @aiChatSkillButtonActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill: {name}'**
+  String aiChatSkillButtonActive(String name);
+
+  /// No description provided for @aiChatSkillPickerCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent with this message and the next ones, until you take the skill off.'**
+  String get aiChatSkillPickerCaption;
+
+  /// No description provided for @aiChatSkillNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No skill'**
+  String get aiChatSkillNone;
+
+  /// No description provided for @aiChatSkillManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage skills'**
+  String get aiChatSkillManage;
+
+  /// No description provided for @aiChatSkillManageMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage skills…'**
+  String get aiChatSkillManageMore;
+
+  /// No description provided for @aiChatSkillBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Bad variable · fix it in Settings'**
+  String get aiChatSkillBroken;
+
+  /// No description provided for @aiChatSkillListLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a skill'**
+  String get aiChatSkillListLabel;
+
+  /// No description provided for @aiChatSkillListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill'**
+  String get aiChatSkillListTitle;
+
+  /// No description provided for @aiChatSkillListTitleQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill · “/{query}”'**
+  String aiChatSkillListTitleQuery(String query);
+
+  /// No description provided for @aiChatSkillKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'↑ ↓ select · Enter use · Esc close'**
+  String get aiChatSkillKeyHint;
+
+  /// No description provided for @aiChatSkillKeyHintSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter sends as a message · Esc close'**
+  String get aiChatSkillKeyHintSend;
+
+  /// No description provided for @aiChatSkillNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No skill matches “/{query}”.'**
+  String aiChatSkillNoMatch(String query);
+
+  /// No description provided for @aiChatSkillRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skill {name}'**
+  String aiChatSkillRemove(String name);
+
+  /// No description provided for @aiChatSkillStruckHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill cannot be sent yet'**
+  String get aiChatSkillStruckHint;
+
+  /// No description provided for @aiChatSkillDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skill'**
+  String get aiChatSkillDrop;
+
+  /// No description provided for @aiChatSkillUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill used: {name}'**
+  String aiChatSkillUsed(String name);
+
+  /// No description provided for @aiChatSkillNoticeLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} needs {variable} but the playing song has no lyrics. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeLyrics(String skill, String variable);
+
+  /// No description provided for @aiChatSkillNoticePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} needs {variable} but nothing is playing. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticePlaying(String skill, String variable);
+
+  /// No description provided for @aiChatSkillNoticeQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} needs {variable} but the queue is empty. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeQueue(String skill, String variable);
+
+  /// No description provided for @aiChatSkillNoticeGroupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} needs {variable} but the “{group}” tool is off. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeGroupOff(String skill, String variable, String group);
+
+  /// No description provided for @aiChatSkillNoticeInput.
+  ///
+  /// In en, this message translates to:
+  /// **'{variable} cannot be filled in skill {skill}. Fix the skill in Settings. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeInput(String skill, String variable);
+
+  /// No description provided for @aiChatSkillNoticeOversize.
+  ///
+  /// In en, this message translates to:
+  /// **'{variables} of skill {skill} is too large to send to {model}.'**
+  String aiChatSkillNoticeOversize(
+    String variables,
+    String skill,
+    String model,
+  );
+
+  /// No description provided for @aiChatSkillNoticeOversizeQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'{variable} of skill {skill} has {count} songs, over the limit {model} accepts.'**
+  String aiChatSkillNoticeOversizeQueue(
+    String variable,
+    String skill,
+    int count,
+    String model,
+  );
+
+  /// No description provided for @aiChatSkillNoticeTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeTooLarge(String skill, String model);
+
   /// No description provided for @aiSetServicesTitle.
   ///
   /// In en, this message translates to:
