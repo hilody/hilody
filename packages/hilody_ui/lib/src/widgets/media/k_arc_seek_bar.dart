@@ -417,13 +417,14 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                 ),
               ),
             ),
-            // The slider a screen reader finds: the strip the track lies in,
-            // not the whole cover.
+            // The slider a screen reader finds: the strip of the cover the
+            // track rests in. It ends at the cover's foot: the page's buttons
+            // and lyrics stand below it, under the bar that is out.
             Positioned(
               left: 0,
               right: 0,
               top: g.edgeAt(g.width) - arcBandHalf,
-              bottom: 0,
+              bottom: g.barHeight - g.coverHeight,
               child: Semantics(
                 container: true,
                 slider: true,
