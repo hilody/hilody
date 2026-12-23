@@ -166,6 +166,11 @@ extension _InsertMissingWrites on OnlineTrackWriter {
       ]);
       wroteRefs = await _writeRefs(states, insertedById, edits);
       await _writeEdited(overlay, insertedById, const {}, stamp);
+      await albumResolvePass(
+        _db,
+        grouping: grouping,
+        baseTitleKeys: overlay.regroup,
+      );
       checkCancelled();
       inserted = true;
       final allIds = {...existing, ...insertedById};

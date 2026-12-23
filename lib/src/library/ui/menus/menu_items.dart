@@ -5,9 +5,11 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../media/domain/track_info.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/membership/library_membership.dart';
 import '../../domain/playlists/playlist_models.dart';
+import '../edit/tag_editor.dart';
 import '../membership/exclude_flow.dart';
 import '../membership/membership_texts.dart';
 import '../membership/remove_from_library_flow.dart';
@@ -29,6 +31,30 @@ MenuItemSpec soonRow(
   soon: true,
   danger: danger,
 );
+
+/// "Edit song info": dimmed with the reason for a song whose file is gone or
+/// that is not in the Library.
+MenuItemSpec editSongRow(
+  AppLocalizations l10n,
+  TrackInfo info, {
+  required bool inLibrary,
+}) {
+  final reason = switch (info.status) {
+    TrackAvailability.missing => l10n.libraryInfoMissingTitle,
+    _ when !inLibrary => l10n.libraryMenuEditNotInLibrary,
+    _ => null,
+  };
+  return MenuItemSpec(
+    MenuItemId.edit,
+    icon: KIcons.edit,
+    title: l10n.libraryMenuEditSong,
+    subtitle: reason,
+    enabled: reason == null,
+    action: MenuAction.run(
+      (context) => openTagEditor(context, trackIds: [info.id]),
+    ),
+  );
+}
 
 MenuItemSpec showLyricsRow(AppLocalizations l10n, void Function() show) =>
     MenuItemSpec(

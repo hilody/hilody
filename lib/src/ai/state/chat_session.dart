@@ -206,14 +206,21 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       final start = await driver.send(prepared.parts);
       switch (start) {
         case DriverStarted(:final done, :final userMessageId):
-          // Only the chips that went with this message: one attached while
-          // it was being prepared stays for the next.
-          ref.read(chatAttachmentsProvider.notifier).clearAttached(attached);
-          if (first && conversation.titleAuto) {
-            await _store.setAutoTitle(
-              id,
-              conversationTitle(prepared.displayText),
-            );
+          // The message is stored and running: a failure from here on must
+          // not report `SendFailed`, or a retry would send it twice.
+          try {
+            // Only the chips that went with this message: one attached while
+            // it was being prepared stays for the next.
+            ref.read(chatAttachmentsProvider.notifier).clearAttached(attached);
+            if (first && conversation.titleAuto) {
+              await _store.setAutoTitle(
+                id,
+                conversationTitle(prepared.displayText),
+              );
+            }
+          } on Object catch (e, s) {
+            _log.warning('after send failed: ${e.runtimeType}', e, s);
+            _log.fine('after send failed, detail: $e', e, s);
           }
           return SendSent(done, userMessageId: userMessageId);
         case DriverBusy():

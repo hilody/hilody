@@ -249,6 +249,9 @@ catalog the Japanese and Chinese estimates are 10 MB and 5 MB. Later estimates
 come from the cached catalog. Korean needs no package. The lyrics prompt asks
 once per language (`dictionariesPublished`); it stays through a download,
 showing its progress, and returns after a failed one.
+A download goes through waiting, downloading and installing; it can be
+cancelled from Settings or the prompt until installing starts, and a cancelled
+one reports no error.
 
 The catalog lives at
 `https://github.com/hilody/hilody/releases/download/dicts-v1/dicts.json`.

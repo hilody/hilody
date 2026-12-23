@@ -63,6 +63,7 @@ class TrackLinks {
     this.filePath,
     this.sourceName,
     this.sourceRemoved = false,
+    this.inLibrary = true,
   });
 
   /// Null when the track has no album.
@@ -86,6 +87,9 @@ class TrackLinks {
 
   /// Whether the track's `sources` row is soft-deleted (`deleted_at IS NOT NULL`).
   final bool sourceRemoved;
+
+  /// Whether the track is listed in the Library (`tracks.lib`).
+  final bool inLibrary;
 }
 
 /// A genre named on a track.

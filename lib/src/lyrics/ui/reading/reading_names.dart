@@ -94,13 +94,5 @@ bool readingSourceAvailable(ReadingSourceMode mode) =>
 IconData readingSourceIcon(ReadingSourceMode mode) =>
     mode == ReadingSourceMode.onDeviceOnly ? KIcons.phone : KIcons.extension;
 
-/// "Downloading…" with the percentage once it is known.
-String readingDictBusyLabel(AppLocalizations l, double? progress) =>
-    progress == null || !progress.isFinite
-    ? l.lyricsReadingDictBusy
-    : '${l.lyricsReadingDictBusy} ${l.settingsPercent((100 * progress).round())}';
-
 String readingDictErrorLabel(AppLocalizations l, DictErrorKind kind) =>
-    kind == DictErrorKind.network
-    ? l.lyricsReadingDictNetworkError
-    : l.lyricsReadingDictError;
+    kind == DictErrorKind.network ? l.downloadFailed : l.lyricsReadingDictError;

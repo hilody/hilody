@@ -92,6 +92,34 @@ void main() {
     expect(calls, 3);
   });
 
+  testWidgets('changes that keep coming do not hold the reload back', (
+    tester,
+  ) async {
+    final changes = StreamController<int>();
+    addTearDown(changes.close);
+    var title = 'a';
+    final c = ProviderContainer(
+      overrides: [
+        queueTracksChangedProvider.overrideWith((_) => changes.stream),
+        queueRowInfoLoaderProvider.overrideWithValue(
+          (ids) async => [for (final id in ids) _info(id, title)],
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(queueRowInfosProvider, (_, _) {});
+    c.read(queueRowInfosProvider.notifier).ensure(const [TrackId(1)]);
+    await tester.pump();
+    title = 'b';
+    // A scan: a change every half delay, for three delays.
+    for (var i = 1; i <= 6; i++) {
+      changes.add(i);
+      await tester.pump(queueRowInfoReloadDelay ~/ 2);
+    }
+    expect(c.read(queueRowInfosProvider)[const TrackId(1)]?.title, 'b');
+    await tester.pump(queueRowInfoReloadDelay);
+  });
+
   testWidgets(
     'stale reload keeps the new window cached and schedules its reload',
     (tester) async {

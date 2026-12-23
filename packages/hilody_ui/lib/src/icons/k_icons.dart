@@ -55,6 +55,9 @@ abstract final class KIcons {
   static const IconData mostPlayed = FluentIcons.data_histogram_24_regular;
   static const IconData rescan = FluentIcons.arrow_sync_24_regular;
 
+  /// Take one change back.
+  static const IconData undo = FluentIcons.arrow_undo_24_regular;
+
   /// Restore defaults (not [history], which means listening history).
   static const IconData reset = FluentIcons.arrow_reset_24_regular;
   static const IconData keymap = FluentIcons.keyboard_24_regular;
@@ -213,6 +216,11 @@ abstract final class KIcons {
       FluentIcons.text_bullet_list_square_edit_24_regular;
   static const IconData playlistRemove = FluentIcons.subtract_circle_24_regular;
   static const IconData musicOff = FluentIcons.music_note_off_2_24_regular;
+
+  /// A skill of the AI chat: its row, and the "/" mark of its chip.
+  static const IconData skill = FluentIcons.lightbulb_filament_24_regular;
+  static const IconData skillSlash = FluentIcons.slash_forward_24_regular;
+
   static const IconData fileImport = FluentIcons.arrow_import_24_regular;
   static const IconData fileExport = FluentIcons.arrow_export_ltr_24_regular;
   static const IconData duplicate = FluentIcons.copy_add_24_regular;

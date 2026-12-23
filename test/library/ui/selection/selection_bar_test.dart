@@ -22,15 +22,6 @@ import '../../../support/icon_button_finders.dart';
 
 Finder _button(String tooltip) => byIconButton(tooltip);
 
-KIconButton _iconButton(WidgetTester tester, String tooltip) => tester
-    .widget<KIconButton>(find.widgetWithIcon(KIconButton, _icon(tooltip)));
-
-// The panel icon behind a tooltip, for dimmed checks.
-IconData _icon(String tooltip) => switch (tooltip) {
-  'Edit info · Coming soon' => KIcons.edit,
-  _ => throw ArgumentError(tooltip),
-};
-
 void main() {
   testWidgets('no panel without a selection, one with it', (tester) async {
     final h = await pumpSelection(tester);
@@ -43,9 +34,7 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('the top row has every control, the unbuilt ones dimmed', (
-    tester,
-  ) async {
+  testWidgets('the top row has every control', (tester) async {
     final h = await pumpSelection(tester);
     h.selection.addRange((await allIds(h)).take(2));
     await tester.pump();
@@ -58,7 +47,10 @@ void main() {
     ]) {
       expect(_button(tooltip), findsOneWidget, reason: tooltip);
     }
-    expect(_iconButton(tester, 'Edit info · Coming soon').onPressed, isNull);
+    expect(
+      tester.widget<KIconButton>(_button('Edit info')).onPressed,
+      isNotNull,
+    );
     expect(
       tester.widget<KIconButton>(_button('Add to playlist…')).onPressed,
       isNotNull,

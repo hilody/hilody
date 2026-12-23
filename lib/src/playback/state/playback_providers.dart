@@ -91,7 +91,9 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   replayGain.watch(controller.queueView);
   ref.onDispose(replayGain.dispose);
   ref.listen<AsyncValue<int>>(queueTracksChangedProvider, (_, next) {
-    if (next is AsyncData<int>) replayGain.tracksChanged();
+    if (next is! AsyncData<int>) return;
+    replayGain.tracksChanged();
+    ref.read(mediaSessionBridgeProvider).tracksChanged();
   });
   ref.listen(
     mediaSessionBridgeProvider,

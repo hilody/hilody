@@ -56,6 +56,56 @@ Future<TestGesture> _hover(WidgetTester tester, Finder at) async {
 }
 
 void main() {
+  for (final (name, size) in const [('phone', _phone), ('desktop', _desktop)]) {
+    testWidgets('$name: an edit button does not move the text of a row', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      Future<(double, double)> measure({Widget? edit}) async {
+        await tester.pumpWidget(
+          host(
+            // A column gives the row its own height.
+            Column(
+              children: [
+                KInfoRow(
+                  label: 'Artist',
+                  valueWidget: Wrap(
+                    children: [KTextLink(text: 'Ed Sheeran', onTap: () {})],
+                  ),
+                  edit: edit,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final row = tester.getRect(find.byType(KInfoRow));
+        return (
+          row.height,
+          tester.getTopLeft(find.text('Ed Sheeran')).dy - row.top,
+        );
+      }
+
+      final plain = await measure();
+      final edited = await measure(
+        edit: KIconButton(
+          icon: KIcons.edit,
+          tooltip: 'Edit',
+          size: KIconSize.sm,
+          padding: EdgeInsets.all(
+            ((size == _phone ? 48 : 40) - KIconSize.sm) / 2,
+          ),
+          onPressed: () {},
+        ),
+      );
+      expect(edited, plain);
+      expect(
+        tester.getSize(find.byType(KIconButton)),
+        Size.square(size == _phone ? 48 : 40),
+      );
+    });
+  }
+
   testWidgets('label, value, at least 48 tall, spoken as "label: value"', (
     tester,
   ) async {

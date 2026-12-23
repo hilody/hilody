@@ -39,29 +39,32 @@ Future<Set<int>> conversationIdsMatching(
   final found = {...alreadyMatched};
   const page = 500;
   var afterId = 0;
+  final m = db.aiMessages;
   while (true) {
+    // Only what is read: a whole row carries up to 256 KiB of provider blob.
     final rows =
-        await (db.select(db.aiMessages)
+        await (db.selectOnly(m)
+              ..addColumns([m.id, m.conversationId, m.partsJson, m.liveText])
               ..where(
-                (m) =>
-                    m.id.isBiggerThanValue(afterId) &
-                    m.role.isIn(const ['user', 'assistant']) &
-                    m.conversationId.isNotIn(found),
+                m.id.isBiggerThanValue(afterId) &
+                    m.role.isIn(const ['user', 'assistant']),
               )
-              ..orderBy([(m) => OrderingTerm.asc(m.id)])
+              ..orderBy([OrderingTerm.asc(m.id)])
               ..limit(page))
             .get();
     if (rows.isEmpty) return found;
     for (final r in rows) {
-      afterId = r.id;
-      if (found.contains(r.conversationId)) continue;
-      if (_textOf(r.partsJson, r.liveText).toLowerCase().contains(needle)) {
-        found.add(r.conversationId);
-      }
+      afterId = r.read(m.id)!;
+      final conversationId = r.read(m.conversationId)!;
+      if (found.contains(conversationId)) continue;
+      final text = _textOf(r.read(m.partsJson)!, r.read(m.liveText));
+      if (text.toLowerCase().contains(needle)) found.add(conversationId);
     }
   }
 }
 
+/// The text the chat shows of a message. Parts that cannot be decoded are not
+/// searched: the raw JSON holds text the user never saw.
 String _textOf(String partsJson, String? liveText) {
   final b = StringBuffer(liveText ?? '');
   try {
@@ -69,7 +72,7 @@ String _textOf(String partsJson, String? liveText) {
       if (p is TextPart) b.write('\n${p.text}');
     }
   } on AiPartsException {
-    b.write('\n$partsJson');
+    // Live text only.
   }
   return b.toString();
 }

@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';
+import '../../../media/domain/track_id.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -22,10 +27,15 @@ import 'detail_header.dart';
 import 'detail_tint.dart';
 import 'detail_songs.dart';
 
+final _log = Logger('library.album_page');
+
 /// Album page: cover, name, artist link with the year, counts and buttons (a
 /// left column on a wide page), then the album's songs in track order with
 /// their numbers. The page takes a soft tint from the cover it shows.
-class AlbumPage extends ConsumerWidget {
+///
+/// When an edit moves all its songs to another album key, the page replaces
+/// its address with that of the album holding most of them.
+class AlbumPage extends ConsumerStatefulWidget {
   const AlbumPage({super.key, required this.albumId});
 
   /// The encoded `AlbumKey` of the location.
@@ -34,16 +44,76 @@ class AlbumPage extends ConsumerWidget {
   static final String _fallback = LibraryLocations.list(LibraryTab.albums);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AlbumPage> createState() => _AlbumPageState();
+}
+
+class _AlbumPageState extends ConsumerState<AlbumPage> {
+  /// The songs the album last had; kept when it empties.
+  List<TrackId> _songIds = const [];
+  bool _following = false;
+
+  /// The songs did not move to another album: they are gone.
+  bool _gone = false;
+
+  @override
+  void didUpdateWidget(AlbumPage old) {
+    super.didUpdateWidget(old);
+    if (old.albumId == widget.albumId) return;
+    _songIds = const [];
+    _following = false;
+    _gone = false;
+  }
+
+  Future<void> _follow(GoRouter router, LocalKey page) async {
+    AlbumKey? next;
+    try {
+      next = await ref.read(albumHoldingProvider)(_songIds);
+    } on Object catch (e, st) {
+      _log.warning('finding where the album went failed', e, st);
+    }
+    if (!mounted) return;
+    if (next == null || next.encode() == widget.albumId) {
+      // Gone for real: removed songs, not moved ones.
+      setState(() => _gone = true);
+    } else if (router.state.pageKey == page) {
+      unawaited(router.replace<void>(LibraryLocations.album(next)));
+    } else {
+      // Covered meanwhile: tried again when this page is on top.
+      _following = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final albumId = widget.albumId;
+    final fallback = AlbumPage._fallback;
     final key = AlbumKey.decode(albumId);
-    if (key == null) return DetailNotFound(fallback: _fallback);
+    if (key == null) return DetailNotFound(fallback: fallback);
     final detail = ref.watch(albumDetailProvider(key));
     final album = detail.value;
+    final ids = ref.watch(albumSongIdsProvider(key)).value;
+    if (ids != null && ids.isNotEmpty) _songIds = ids;
     if (album == null) {
-      return detail.hasValue
-          ? DetailNotFound(fallback: _fallback)
-          : DetailPending(fallback: _fallback, failed: detail.hasError);
+      if (!detail.hasValue) {
+        return DetailPending(fallback: fallback, failed: detail.hasError);
+      }
+      if (_gone || _songIds.isEmpty) return DetailNotFound(fallback: fallback);
+      // `replace` acts on the page on top: wait until that is this one.
+      final router = GoRouter.of(context);
+      final page = GoRouterState.of(context).pageKey;
+      return ListenableBuilder(
+        listenable: router.routerDelegate,
+        builder: (context, _) {
+          if (!_following && router.state.pageKey == page) {
+            _following = true;
+            unawaited(_follow(router, page));
+          }
+          return DetailPending(fallback: fallback, failed: false);
+        },
+      );
     }
+    _following = false;
+    _gone = false;
     final coverKey = album.coverKey;
     final tint = watchDetailTint(ref, (
       kind: CustomCoverKind.album,
@@ -58,9 +128,10 @@ class AlbumPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     return DetailFrame(
       title: album.title,
-      fallback: _fallback,
+      fallback: fallback,
       tint: tint,
       child: DetailSongsHost(
+        key: ValueKey(albumId),
         list: BrowseList.albumTracks,
         item: albumId,
         scope: scope,

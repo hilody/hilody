@@ -8,6 +8,7 @@ import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/fonts/data/font_storage.dart';
 import 'package:hilody/src/fonts/data/zip_font_extractor.dart';
 import 'package:hilody/src/fonts/domain/font_catalog.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/net/fetcher.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
@@ -16,6 +17,7 @@ import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 
 import '../plugins/fixtures/zip_builders.dart';
+import '../plugins/net/net_test_support.dart';
 import '../support/test_app_paths.dart';
 
 /// Serves [bytes] (or [failure]) and remembers what was asked.
@@ -46,6 +48,24 @@ class _FakeFetcher extends HttpFetcher {
       ),
     );
   }
+}
+
+/// [_FakeFetcher]'s font, served by a loopback server.
+class _ServedFont extends CatalogFont {
+  _ServedFont(CatalogFont of, this.downloadUri)
+    : super(
+        id: of.id,
+        label: of.label,
+        family: of.family,
+        designer: of.designer,
+        license: of.license,
+        filename: of.filename,
+        sizeBytes: of.sizeBytes,
+        sha256: of.sha256,
+      );
+
+  @override
+  final Uri downloadUri;
 }
 
 void main() {
@@ -100,7 +120,7 @@ void main() {
       expect(loaded, ['Lato']);
       final (uri, policy, cap) = fetcher.calls.single;
       expect(uri, font.downloadUri);
-      expect(policy, NetPolicy.package);
+      expect(policy, NetPolicy.dictionary);
       expect(cap, font.sizeBytes * 2);
       expect(storage.licenseFiles(font.asAppFont), hasLength(1));
     },
@@ -178,6 +198,96 @@ void main() {
       expect(storage.installedCatalogIds(), {'lato'});
     },
   );
+
+  group('over a real connection', () {
+    late TestServer server;
+    setUp(() async => server = await TestServer.start(secure: true));
+    tearDown(() => server.close());
+
+    FontDownloader served({Duration total = const Duration(seconds: 10)}) =>
+        FontDownloader(
+          fetcher: HttpFetcher(
+            resolver: FakeResolver({
+              'repo.example.test': [fakePublicIp],
+            }).call,
+            dialer: RecordingDialer((_, port) => port).call,
+            context: trustingTestCert(),
+            totalLimit: total,
+          ),
+          storage: storage,
+          registrar: registrar,
+          extractor: (zip) async => extractFontZip(zip),
+        );
+
+    CatalogFont servedFont() => _ServedFont(
+      font,
+      Uri.parse('https://repo.example.test:${server.port}/lato.zip'),
+    );
+
+    /// Sends the zip in four pieces, [gap] apart.
+    void trickle(Duration gap) {
+      final zip = fetcher.bytes;
+      final step = (zip.length / 4).ceil();
+      server.handler = (r) async {
+        r.response.bufferOutput = false;
+        for (var i = 0; i < zip.length; i += step) {
+          r.response.add(zip.sublist(i, (i + step).clamp(0, zip.length)));
+          await r.response.flush();
+          // reuse-ok: test-real-sleep: clock-under-test: a slow link on real sockets.
+          await Future<void>.delayed(gap);
+        }
+        await r.response.close();
+      };
+    }
+
+    test('a cancel while fetching stops it and leaves nothing', () async {
+      server.handler = (r) async {
+        r.response.bufferOutput = false;
+        r.response.add(fetcher.bytes.sublist(0, 10));
+        await r.response.flush();
+      };
+      final token = CancelToken();
+      await expectLater(
+        served()
+            .download(
+              servedFont(),
+              cancel: token,
+              onProgress: (_) => token.cancel(),
+            )
+            .timeout(const Duration(seconds: 3)),
+        throwsA(isA<FontDownloadException>()),
+      );
+      expect(leftovers(), isEmpty);
+    });
+
+    test('progress grows, then says installing', () async {
+      trickle(const Duration(milliseconds: 20));
+      final seen = <DownloadProgress>[];
+      await served().download(servedFont(), onProgress: seen.add);
+      expect(seen.last, const DownloadProgress.installing());
+      final got = [for (final p in seen.take(seen.length - 1)) p.received];
+      expect(got.length, greaterThan(1));
+      expect(got, orderedEquals([...got]..sort()));
+      expect(got.last, font.sizeBytes);
+      expect(seen.first.total, font.sizeBytes);
+    });
+
+    test('a link slower than the total limit still installs', () async {
+      trickle(const Duration(milliseconds: 150));
+      await served(total: const Duration(milliseconds: 250))
+          .download(servedFont());
+      expect(storage.installedCatalogIds(), {'lato'});
+    });
+  });
+
+  test('a cancel after the last byte still installs nothing', () async {
+    final token = CancelToken()..cancel();
+    await expectLater(
+      downloader().download(font, cancel: token),
+      throwsA(isA<FontDownloadException>()),
+    );
+    expect(leftovers(), isEmpty);
+  });
 
   test('installedCatalogIds ignores staging and empty folders', () {
     Directory('${storage.catalogDir.path}/lora.tmp')

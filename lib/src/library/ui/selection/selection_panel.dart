@@ -13,10 +13,12 @@ import '../../../media/domain/track_id.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/track_window.dart';
+import '../../state/edit/track_edits_providers.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/library_labels.dart';
 import '../browse/play_actions.dart';
+import '../edit/tag_editor.dart';
 import '../menus/open_menu.dart';
 import '../songs/song_row_placeholder.dart';
 import 'selection_back.dart';
@@ -25,7 +27,7 @@ import 'selection_row.dart';
 /// The floating panel of the selected songs, in both shells' selection slot.
 ///
 /// Top row: clear, `N songs` (and the length when open), then play all,
-/// edit (not built: dimmed) and add to playlist, the selection's menu, select
+/// edit (dimmed when no song can be edited) and add to playlist, the selection's menu, select
 /// all songs of the screen, and open / collapse. Open, it lists the selected
 /// songs in play order, which can be dragged to reorder.
 class SelectionPanel extends ConsumerWidget {
@@ -84,6 +86,8 @@ class _PanelHeader extends ConsumerWidget {
     final canSelectAll = ref.watch(
       activeTrackListProvider.select((ids) => ids != null && ids.isNotEmpty),
     );
+    // While it is read the screen itself still says why nothing opens.
+    final editable = ref.watch(selectionEditableProvider).value ?? true;
     return SizedBox(
       height: KSelectionPanel.headerHeight,
       child: Row(
@@ -129,10 +133,20 @@ class _PanelHeader extends ConsumerWidget {
             tooltip: l10n.libraryPanelPlayAll,
             onPressed: () => _playAll(ref, context, l10n),
           ),
-          // Not built yet: dimmed and inert.
           _Button(
             icon: KIcons.edit,
-            tooltip: '${l10n.libraryPanelEdit} · ${l10n.appComingSoon}',
+            tooltip: editable
+                ? l10n.libraryPanelEdit
+                : '${l10n.libraryPanelEdit} · ${l10n.tagEditNothing}',
+            // In the order picked; the selection stays.
+            onPressed: editable
+                ? () => unawaited(
+                    openTagEditor(
+                      context,
+                      trackIds: ref.read(librarySelectionProvider).ids,
+                    ),
+                  )
+                : null,
           ),
           _Button(
             icon: KIcons.playlistAdd,

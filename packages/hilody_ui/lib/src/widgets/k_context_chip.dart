@@ -22,10 +22,14 @@ enum KContextChipState {
   struck,
 }
 
+/// What a [KContextChip] stands for: a piece of context, or the skill picked
+/// for the message (its own colour, so the two are told apart).
+enum KContextChipTone { context, skill }
+
 /// A piece of context the user can send along with a chat message.
 ///
 /// Intent only: the chip picks height (32 on the mobile shell, 28 on the
-/// desktop one), corner radius 8 and colours from [state]. The label is one
+/// desktop one), corner radius 8 and colours from [state] and [tone]. The label is one
 /// line cut with "…" and the chip is never wider than its parent; at large
 /// text scales the label grows, the icon and the × keep their size.
 ///
@@ -43,6 +47,7 @@ class KContextChip extends StatefulWidget {
     this.onRemove,
     this.removeLabel,
     this.struckHint,
+    this.tone = KContextChipTone.context,
   }) : assert(
          onRemove == null || removeLabel != null,
          'a removable chip needs removeLabel',
@@ -68,6 +73,9 @@ class KContextChip extends StatefulWidget {
   /// tắt").
   final String? struckHint;
 
+  /// Fill and ink while attached or struck.
+  final KContextChipTone tone;
+
   static const double _heightMobile = 32;
   static const double _heightDesktop = 28;
   static const double _dimmed = 0.45;
@@ -88,9 +96,17 @@ class _KContextChipState extends State<KContextChip> {
     final height = FormFactor.of(context) == FormFactor.desktop
         ? KContextChip._heightDesktop
         : KContextChip._heightMobile;
-    final foreground = suggested
-        ? scheme.onSurfaceVariant
-        : scheme.onSecondaryContainer;
+    final (fill, ink) = switch (widget.tone) {
+      KContextChipTone.context => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+      ),
+      KContextChipTone.skill => (
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+    };
+    final foreground = suggested ? scheme.onSurfaceVariant : ink;
 
     final label = Text(
       suggested ? '+ ${widget.label}' : widget.label,
@@ -159,7 +175,7 @@ class _KContextChipState extends State<KContextChip> {
 
     final shape = KShape.of(KRadius.xs);
     Widget chip = Material(
-      color: suggested ? Colors.transparent : scheme.secondaryContainer,
+      color: suggested ? Colors.transparent : fill,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: row,

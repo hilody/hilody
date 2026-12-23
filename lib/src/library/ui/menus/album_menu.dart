@@ -12,6 +12,7 @@ import '../../domain/playlists/playlist_models.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
 import '../browse/library_labels.dart';
 import '../covers/pick_custom_cover.dart';
+import '../edit/tag_editor.dart';
 import '../library_locations.dart';
 import 'copy_menu.dart';
 import 'favorite_all.dart';
@@ -30,6 +31,8 @@ class AlbumMenuData {
     required this.ids,
     required this.folders,
     this.kinds,
+    this.canEdit = true,
+    this.editIds,
   });
 
   final AlbumSummary album;
@@ -45,6 +48,13 @@ class AlbumMenuData {
 
   /// Local vs remote track counts in this album; null when not loaded.
   final SongKinds? kinds;
+
+  /// Whether any song of the album can be edited.
+  final bool canEdit;
+
+  /// The album's songs as they are when the edit row is chosen; [ids] when
+  /// null.
+  final Future<List<TrackId>> Function()? editIds;
 }
 
 /// Menu of an album in the fixed group order.
@@ -112,22 +122,26 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ref: album.key,
     label: album.title,
   );
-  final onlineOnly =
-      data.kinds != null && data.kinds!.local == 0 && data.kinds!.remote > 0;
   final hasRemote = (data.kinds?.remote ?? 0) > 0;
   final aiRow = askAiRow(
     env,
     l10n.libraryMenuAskAiAlbum,
     AskAiTarget.album(data.key.encode(), album.title),
   );
-  final editRow = onlineOnly
-      ? null
-      : soonRow(
-          MenuItemId.edit,
-          KIcons.edit,
-          l10n.libraryMenuEditAlbum,
-          subtitle: l10n.librarySongCount(album.trackCount),
-        );
+  final editRow = MenuItemSpec(
+    MenuItemId.edit,
+    icon: KIcons.edit,
+    title: l10n.libraryMenuEditAlbum,
+    subtitle: data.canEdit
+        ? l10n.librarySongCount(album.trackCount)
+        : l10n.tagEditNothing,
+    enabled: data.canEdit,
+    action: MenuAction.run((ctx) async {
+      final ids = await data.editIds?.call() ?? data.ids;
+      if (!ctx.mounted) return;
+      await openTagEditor(ctx, trackIds: ids, albumTitle: album.title);
+    }),
+  );
   final remove = removeRows(
     env,
     data.ids.length,
@@ -137,7 +151,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   );
   // Advanced: A3 Edit · A4 Remove / Delete (always last).
   final advanced = <List<MenuItemSpec>>[
-    if (editRow != null || aiRow.soon) [?editRow, if (aiRow.soon) aiRow],
+    [editRow, if (aiRow.soon) aiRow],
     if (remove.isNotEmpty) remove,
   ];
 

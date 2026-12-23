@@ -18,7 +18,7 @@ String _lastSegment(String key) => key.substring(key.lastIndexOf('/') + 1);
 Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   final row = await db
       .customSelect(
-        'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
+        'SELECT t.source_id, t.lib, s.uid AS source_uid, s.name AS source_name, '
         's.deleted_at IS NOT NULL AS source_removed, '
         't.album, t.album_artist, t.album_display_artist, t.album_artist_key, t.album_title_key, '
         '(SELECT aa.artist_key FROM track_album_artists aa '
@@ -75,6 +75,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   final path = row.read<String>('rel_path');
   final siblings = path.isEmpty ? 0 : await _directCount(db, sourceId, dir);
   return TrackLinks(
+    inLibrary: row.read<int>('lib') == 1,
     albumKey: titleKey == null || aKey == null
         ? null
         : AlbumKey(aKey, titleKey),

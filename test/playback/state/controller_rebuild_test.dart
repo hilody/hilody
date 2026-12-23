@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show TableUpdate;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/media/domain/remote_covers.dart'
     show RemoteCoverNone;
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/domain/media_controls.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/play_log_writer.dart';
@@ -52,6 +54,31 @@ class _GatedQueueRepository extends QueueRepository {
   }
 }
 
+class _Controls implements MediaControls {
+  @override
+  Stream<MediaCommand> get commands => const Stream.empty();
+
+  @override
+  void updatePosition(Duration position) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SpyBridge extends MediaSessionBridge {
+  _SpyBridge()
+    : super(
+        controls: _Controls(),
+        infoOf: (_) async => null,
+        artPathOf: (_) => null,
+      );
+
+  int reads = 0;
+
+  @override
+  void tracksChanged() => reads++;
+}
+
 void main() {
   late AppDatabase db;
   late List<TrackId> tracks;
@@ -82,6 +109,23 @@ void main() {
     container.dispose();
     await pumpEventQueue();
     await db.close();
+  });
+
+  test('a track change reaches the system controls', () async {
+    final spy = _SpyBridge();
+    final c = ProviderContainer(
+      overrides: [
+        ...overrides(focusA),
+        mediaSessionBridgeProvider.overrideWithValue(spy),
+      ],
+    );
+    addTearDown(c.dispose);
+    // Watched, as the app does: an unwatched provider pauses its listeners.
+    c.listen(playerControllerProvider, (_, _) {});
+    await pumpEventQueue();
+    db.notifyUpdates({const TableUpdate('tracks')});
+    await pumpEventQueue();
+    expect(spy.reads, 1);
   });
 
   test('the controller survives a change of the focus provider', () async {

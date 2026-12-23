@@ -41,5 +41,44 @@
   "appDbRefusedDeleteFailed": "Could not delete the database files. Try again or check file permissions.",
   "appDbRefusedTechTitle": "Technical details",
   "appDbRefusedCopyButton": "Copy",
-  "appDbRefusedCopied": "Technical details copied."
+  "appDbRefusedCopied": "Technical details copied.",
+  "downloadWaiting": "Waiting…",
+  "downloadUnknown": "Downloading…",
+  "downloadRunning": "Downloading {percent} % · {amount}",
+  "@downloadRunning": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadInstalling": "Installing…",
+  "downloadInstallingNamed": "Installing {name}",
+  "@downloadInstallingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadCancel": "Cancel download of {name}",
+  "@downloadCancel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadRetry": "Try again: {name}",
+  "@downloadRetry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFailed": "Download failed. Check your network and try again."
 }

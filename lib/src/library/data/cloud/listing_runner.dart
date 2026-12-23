@@ -52,13 +52,21 @@ class ListingRunner {
     this.db,
     this.provider, {
     this.readRules,
+    this.runLibraryPasses,
     this.maxEntries = 250000,
     this.maxNodes = 100000,
   });
   final AppDatabase db;
   final RemoteScanProvider provider;
   final LibraryReadRules Function()? readRules;
+
+  /// Regroups the albums of the given base titles, for rows a rename rebuilt
+  /// without a new read of their tags.
+  final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
   final int maxEntries, maxNodes;
+
+  /// Base titles of the rows rebuilt by this run.
+  final _rebuiltTitles = <String>{};
 
   Future<int> run(
     String uid,
@@ -303,6 +311,7 @@ class ListingRunner {
         }
         check();
       });
+      await _regroup();
       written += ready.length;
       progress?.call(listed, written);
     }
@@ -417,8 +426,20 @@ class ListingRunner {
       }
       await save(finished: true);
     });
+    await _regroup();
     progress?.call(listed, written);
     return written;
+  }
+
+  Future<void> _regroup() async {
+    if (_rebuiltTitles.isEmpty) return;
+    final titles = {..._rebuiltTitles};
+    _rebuiltTitles.clear();
+    try {
+      await runLibraryPasses?.call(titles);
+    } on Exception catch (e) {
+      _log.warning('album grouping pass failed (${e.runtimeType})');
+    }
   }
 
   Future<void> _write(
@@ -565,6 +586,9 @@ class ListingRunner {
         forceWriteDetails: storedEdit.touchesDetails,
         editedDescription: storedEdit.editsDescription,
       );
+      if (built.row.albumBaseTitleKey.value case final title?) {
+        _rebuiltTitles.add(title);
+      }
       await upsertTrackSnapshot(
         db,
         db.tracks,

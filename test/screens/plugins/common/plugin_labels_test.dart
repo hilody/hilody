@@ -5,6 +5,12 @@ import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/screens/plugins/common/plugin_labels.dart';
 
 void main() {
+  test('a package size rounds to the nearest KB, at least 1', () {
+    expect(formatPackageSize(18 * 1024 + 100), '18 KB');
+    expect(formatPackageSize(18 * 1024 + 600), '19 KB');
+    expect(formatPackageSize(1), '1 KB');
+  });
+
   test('ai-chat row has the Trò chuyện AI chip', () async {
     final vi = await AppLocalizations.delegate.load(const Locale('vi'));
     final en = await AppLocalizations.delegate.load(const Locale('en'));

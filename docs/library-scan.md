@@ -45,6 +45,38 @@ non-Library songs are skipped with a reason.
   leaves a row on its base album keys (a later scan does not regroup unchanged
   files). `AlbumGroupingRunner` runs the pass once more after the commit, over
   a pass that was already running with the old rows.
+- **Renaming into an existing album** (`data/edits/edited_albums.dart`).
+  `edits` may hold `albumId`, an override of the tag's album id that the app
+  chooses: absent = the tag's own id, `""` = no id. It is not an edited field;
+  older app versions ignore the key. `applyTrackEdits` and the plugin card
+  edits put it in `tracks.mb_album_id`, so rescans, server reads and card
+  refreshes group the song as the save did.
+  - A song **moves** when its target changes: final artist key, base title and
+    (by year) year. The id part of a key does not count. Songs that do not move
+    keep their override and id, and are ordinary members of their album, saved
+    or not. Only a save can tell, so `albumResolvePass` runs first; there is no
+    second copy of its rules.
+  - The override goes when no field that decides the album is edited any more
+    (album, album artist, artist; by year also release date), or the song
+    moves back to the album of its original. Without a recorded original the
+    column is left empty and the song is read again, like other lost originals.
+  - Otherwise the candidates are the shown albums of the target, without the
+    moving songs. They differ by album id only. One: the song takes its id, or
+    `""` when it has none. None: the id stays; several ids among the moving
+    songs give `""`. Where that leaves no id and the other albums of the name
+    (any year) are split by theirs, the songs share a `hilody:` id instead, so
+    they do not pull those albums together.
+  - Several: `save` writes nothing and throws `TrackEditNeedsAlbum`. Save again
+    with `albums[question.target]` = a candidate's key, or null for an album of
+    its own (an id starting with `hilody:`, never to be written into a file).
+    A candidate is named by the key its album had, which finds its custom
+    cover; albums this save splits shared one, so the others get their new key.
+  - To find the candidates, the moving songs briefly get an id of their own and
+    `albumResolvePass` runs again.
+  - Other writes that rebuild or show a song run the pass over its title: a
+    plugin write of a song with an override (after the song is in the Library),
+    adding a song with an album id to the Library, and a cloud listing that
+    renames a file of an edited song.
 - `EditedCoverKeys` (also inside the transaction) moves a custom album or
   artist cover only when all its songs went to one new key that has no cover.
   Other covers stay and are reported. History and saved queues keep the old
@@ -189,6 +221,8 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
   - **R2 (MusicBrainz):** per `(finalArtist, baseTitleKey)`, if all visible
     tracks have `mb_album_id` with `>= 2` distinct IDs, append `\u001Fm<mbid>`
     to `album_title_key`.
+  A row changed since the pass read it is left as it is (keys and album
+  artists are written together).
 - **Duplicate hiding (`duplicate_hiding.dart`, `track_duplicates.dart`):**
   serialised `applyDuplicateHiding` reads `dedupByFileNameProvider` at start.
   Display-only `dup_hidden` per `name_key` (`present` only): best by lossless

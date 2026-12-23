@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -26,8 +27,14 @@ class _Catalog extends FakeDictCatalog {
   _Catalog() : super(const {});
   final actions = <String>[];
   @override
-  Future<void> download(ReadingLang lang) async {
+  Future<bool> download(ReadingLang lang) async {
     actions.add('download ${lang.name}');
+    return false;
+  }
+
+  @override
+  Future<void> cancel(ReadingLang lang) async {
+    actions.add('cancel ${lang.name}');
   }
 
   @override
@@ -73,28 +80,18 @@ void main() {
     );
   });
 
+  Finder button(String tooltip) =>
+      find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == tooltip);
+  final downloadJa = button('Download Japanese dictionary');
+
   testWidgets('cancelled dictionary returns to the missing state', (
     tester,
   ) async {
     await _open(tester, ja: const DictError(DictErrorKind.cancelled));
-    final missing = find.text(
-      'Not downloaded · only kana can be transliterated',
-    );
+    final missing = find.text('only kana can be transliterated');
     expect(tester.widget<Text>(missing).style?.color, isNull);
-    expect(find.text('Download'), findsNWidgets(2));
+    expect(downloadJa, findsOneWidget);
   });
-
-  for (final progress in [
-    null,
-    double.nan,
-    double.infinity,
-    double.negativeInfinity,
-  ]) {
-    testWidgets('unknown progress $progress omits percentage', (tester) async {
-      await _open(tester, ja: DictDownloading(progress: progress));
-      expect(find.text('Downloading…'), findsOneWidget);
-    });
-  }
 
   testWidgets(
     'Lyrics opens transliteration, disabling hides every dependent section and updates the summary',
@@ -210,39 +207,83 @@ void main() {
         zh: const DictDownloaded(sizeBytes: 8388608),
       );
       expect(
-        find.text(
-          'Not downloaded · about 10.0 MB · only kana can be transliterated',
-        ),
+        find.text('10.0 MB · only kana can be transliterated'),
         findsOneWidget,
       );
       expect(find.text('Downloaded · 8.0 MB'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Download Japanese dictionary'),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel('Clear Chinese dictionary'), findsOneWidget);
-      await tester.tap(find.text('Download'));
-      await tester.tap(find.text('Clear').first);
+      await tester.tap(downloadJa);
+      await tester.tap(button('Clear Chinese dictionary'));
       expect(catalog.actions, ['download ja', 'remove zh']);
     },
   );
 
-  testWidgets('a download shows progress and a failed download can retry', (
+  testWidgets('a running download shows its amount and can be cancelled', (
     tester,
   ) async {
     final catalog = _Catalog();
     await _open(
       tester,
       catalog: catalog,
-      ja: const DictDownloading(progress: .42),
+      ja: const DictDownloading(
+        DownloadProgress.downloading(4613735, 10905190),
+      ),
+    );
+    expect(find.text('Downloading 42 % · 4.4 / 10.4 MB'), findsOneWidget);
+    await tester.tap(button('Cancel download of Japanese dictionary'));
+    expect(catalog.actions, ['cancel ja']);
+  });
+
+  testWidgets('an installing dictionary cannot be cancelled', (tester) async {
+    final catalog = _Catalog();
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.reading,
+      size: const Size(400, 2800),
+      reduceMotion: true,
+      overrides: [
+        readingCacheProvider.overrideWithValue(_Cache()),
+        dictCatalogProvider.overrideWithValue(catalog),
+        dictStatusProvider.overrideWith(
+          (ref, lang) => Stream.value(
+            lang == ReadingLang.ja
+                ? const DictDownloading(DownloadProgress.installing())
+                : const DictNotDownloaded(),
+          ),
+        ),
+      ],
+    );
+    expect(find.text('Installing…'), findsOneWidget);
+    expect(find.byIcon(KIcons.close), findsNothing);
+    await tester.tap(
+      button('Installing Japanese dictionary'),
+      warnIfMissed: false,
+    );
+    expect(catalog.actions, isEmpty);
+  });
+
+  testWidgets('a failed download can be tried again', (tester) async {
+    final catalog = _Catalog();
+    await _open(
+      tester,
+      catalog: catalog,
       zh: const DictError(DictErrorKind.network),
     );
-    expect(find.text('Downloading… 42 %'), findsOneWidget);
+    final failed = find.text(
+      'Download failed. Check your network and try again.',
+    );
     expect(
-      find.text('Download failed. Check your network and try again.'),
+      tester.widget<Text>(failed).style?.color,
+      Theme.of(tester.element(failed)).colorScheme.error,
+    );
+    expect(tester.getSemantics(failed), isSemantics(isLiveRegion: true));
+    expect(
+      find.descendant(
+        of: button('Try again: Chinese dictionary'),
+        matching: find.byIcon(KIcons.refresh),
+      ),
       findsOneWidget,
     );
-    await tester.tap(find.text('Download'));
+    await tester.tap(button('Try again: Chinese dictionary'));
     expect(catalog.actions, ['download zh']);
   });
 }

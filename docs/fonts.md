@@ -58,7 +58,10 @@ only, response capped at 2x declared size), checks SHA-256 against
 (`extractFontZipInIsolate` in `lib/src/fonts/data/zip_font_extractor.dart`,
 rejecting `..`, absolute/drive paths, duplicate names, missing fonts, and
 archives over `maxFontZipBytes` = 32 MiB), stages to `<id>.tmp`, renames,
-registers, and cleans up on error.
+registers, and cleans up on error. The row shows the percentage and a cancel
+button (no cancel once installing); the download goes on when the page is
+closed. The download times out after 30 seconds without a byte or 30 minutes
+in total.
 
 - **ZIP extraction note:** `extractFontZip` checks header `entry.size` against
   `maxFontZipBytes` before reading `entry.content` rather than stream-capping

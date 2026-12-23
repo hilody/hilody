@@ -127,4 +127,68 @@ void main() {
     );
     expect(byIconButton('Bỏ thẻ Bài đang phát'), findsNothing);
   });
+
+  testWidgets('the skill tone fills with tertiaryContainer', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.topLeft,
+          child: KContextChip(
+            label: 'Dịch',
+            icon: KIcons.skillSlash,
+            state: KContextChipState.attached,
+            tone: KContextChipTone.skill,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.text('Dịch'))).colorScheme;
+    final material = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(KContextChip),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(material.color, scheme.tertiaryContainer);
+    final icon = tester.widget<Icon>(find.byIcon(KIcons.skillSlash));
+    expect(icon.color, scheme.onTertiaryContainer);
+  });
+
+  testWidgets('the skill tone says the same as the default one', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Future<String> said(KContextChipTone tone) async {
+      await tester.pumpWidget(
+        host(
+          Align(
+            alignment: Alignment.topLeft,
+            child: KContextChip(
+              label: 'Dịch',
+              icon: KIcons.skillSlash,
+              state: KContextChipState.attached,
+              tone: tone,
+              onTap: () {},
+              onRemove: () {},
+              removeLabel: 'Bỏ',
+            ),
+          ),
+        ),
+      );
+      final data = tester
+          .getSemantics(find.bySemanticsLabel('Dịch'))
+          .getSemanticsData();
+      return '${data.label}|${data.hint}|${data.value}|${data.flagsCollection}|'
+          '${data.actions}';
+    }
+
+    expect(
+      await said(KContextChipTone.skill),
+      await said(KContextChipTone.context),
+    );
+    handle.dispose();
+  });
 }

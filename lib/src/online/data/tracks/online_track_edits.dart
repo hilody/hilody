@@ -19,6 +19,14 @@ TracksCompanion _albumColumnsOf(TracksCompanion row) => TracksCompanion(
   albumBaseArtistKey: row.albumBaseArtistKey,
 );
 
+/// [applyCardEdits] cannot tell whether albums of one name are split by their
+/// ids: a song with an id of its own needs the library pass over its title.
+void _noteRegroup(Set<String> titles, TrackEdits edits, TracksCompanion row) {
+  if (edits.albumId?.isNotEmpty ?? false) {
+    if (row.albumBaseTitleKey.value case final title?) titles.add(title);
+  }
+}
+
 /// Lays saved edits over the rows of one write. The card itself, and with it
 /// the stored artist and album ids, keeps the plugin's values.
 class _CardOverlay {
@@ -41,6 +49,9 @@ class _CardOverlay {
   /// Name lists of the edited songs, and their new original values.
   final Map<String, TrackNames> names = {};
   final Map<String, TrackSource> originals = {};
+
+  /// Base album titles whose final keys also depend on an album id.
+  final Set<String> regroup = {};
 
   TracksCompanion apply(OnlineCard card, TracksCompanion row) {
     final edit = edits[card.id];
@@ -77,6 +88,7 @@ class _CardOverlay {
       locator: card.id,
     );
     names[card.id] = edited.names;
+    _noteRegroup(regroup, edit.edits, edited.row);
     return edited.row;
   }
 }

@@ -18,7 +18,7 @@ Widget _dockSlot({required bool docked}) => Padding(
 const _tooltips = [
   'Clear selection',
   'Play all selected',
-  'Edit info · Coming soon',
+  'Edit info',
   'Add to playlist…',
   'Options for the selection',
   'Select all songs on this screen',

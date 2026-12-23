@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/browse/folder_tree.dart';
+import '../../state/browse/song_list_providers.dart'
+    show trackRowLoaderProvider;
 import '../info/open_song_info.dart' show showSongInfo;
 import 'menu_loaders.dart';
 import 'menu_model.dart';
@@ -50,6 +52,7 @@ Future<void> openSongMenu(
   List<MenuItemSpec> playlistGroup = const [],
   bool favoriteRow = true,
   bool headerCloses = false,
+  bool reread = false,
   VoidCallback? beforeNavigate,
   bool selectRow = true,
   bool queueButtons = true,
@@ -79,7 +82,12 @@ Future<void> openSongMenu(
       await songMenuSpec(
         container,
         env,
-        info,
+        // [info] may predate an edit saved since the caller read it.
+        reread
+            ? (await container.read(trackRowLoaderProvider)([info.id]))
+                      .firstOrNull ??
+                  info
+            : info,
         origin,
         openLyrics: openLyrics,
         beforeNavigate: beforeNavigate,

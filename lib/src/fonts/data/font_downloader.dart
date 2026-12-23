@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/cancel_token.dart';
+import '../../foundation/async/download_progress.dart';
 import '../../plugins/data/net/fetcher.dart';
 import '../../plugins/domain/net/address_rules.dart';
 import '../../plugins/domain/net/net_policy.dart';
@@ -49,13 +51,19 @@ class FontDownloader {
   final ZipExtractor _extractor;
   final DirectoryMover _mover;
 
-  /// Installs [font]. Throws [FontDownloadException] on any failure.
-  Future<void> download(CatalogFont font) async {
+  /// Installs [font]. Throws [FontDownloadException] on any failure, a
+  /// [cancel] while fetching included. [onProgress] ends with `installing`,
+  /// from where a cancel is too late.
+  Future<void> download(
+    CatalogFont font, {
+    CancelToken? cancel,
+    void Function(DownloadProgress)? onProgress,
+  }) async {
     final staging = _storage.stagingDir(font.id);
     final target = _storage.fontDir(font.asAppFont.kind, font.id);
     var moved = false;
     try {
-      final zip = await _fetch(font);
+      final zip = await _fetch(font, cancel, onProgress);
       final files = await _extractor(zip);
       _stage(staging, files);
       _install(font, staging, target);
@@ -72,13 +80,21 @@ class FontDownloader {
     registerCatalogLicense(font, _storage, _registrar);
   }
 
-  Future<Uint8List> _fetch(CatalogFont font) async {
+  Future<Uint8List> _fetch(
+    CatalogFont font,
+    CancelToken? cancel,
+    void Function(DownloadProgress)? onProgress,
+  ) async {
     final result = await _fetcher.get(
       font.downloadUri,
-      NetPolicy.package,
+      // Idle limit instead of a total one: a slow link must still finish.
+      NetPolicy.dictionary,
       catalogKind: AddressKind.public,
       maxBytes: font.sizeBytes * 2,
       expectedSize: font.sizeBytes,
+      cancel: cancel,
+      onProgress: (received, total) =>
+          onProgress?.call(DownloadProgress.downloading(received, total)),
     );
     final bytes = result.fold(
       (ok) => ok.bytes,
@@ -88,6 +104,11 @@ class FontDownloader {
     if (sha256.convert(bytes).toString() != font.sha256) {
       throw const FontDownloadException('checksum mismatch');
     }
+    // A cancel that came after the last byte still counts.
+    if (cancel?.isCancelled ?? false) {
+      throw const FontDownloadException('cancelled');
+    }
+    onProgress?.call(const DownloadProgress.installing());
     return bytes;
   }
 
