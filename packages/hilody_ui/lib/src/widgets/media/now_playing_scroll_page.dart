@@ -376,7 +376,8 @@ class NowPlayingScrollPage extends StatelessWidget {
             height: layout.picture * NowPlayingBleed.fade + 0.5,
             child: const KGroundFade(),
           ),
-          if (scrim case final color? when topInset > 0)
+          if (scrim case final color?
+              when topInset > 0 && NowPlayingBleed.spansWindow(context))
             Positioned(
               top: 0,
               left: 0,

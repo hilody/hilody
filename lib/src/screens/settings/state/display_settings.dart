@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart' show KRowNumberStyle;
 
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
+import '../../../playback/domain/now_playing_cover.dart';
 
 /// Text scale steps in percent, as offered by the Settings page.
 const List<int> textScaleSteps = [80, 90, 100, 110, 125, 150];
@@ -44,6 +45,14 @@ final Setting<bool> pureBlackSetting = Setting(
   encode: (v) => v,
 );
 
+/// Settings key `appearance.now_playing_cover`, default the square.
+final Setting<NowPlayingCoverKind> nowPlayingCoverSetting = Setting(
+  'appearance.now_playing_cover',
+  NowPlayingCoverKind.square,
+  decode: (j) => enumByName(NowPlayingCoverKind.values, j),
+  encode: (v) => v.name,
+);
+
 /// Settings key `app.motion`, default true: true follows the system, false
 /// turns animations off app-wide.
 final Setting<bool> motionSetting = Setting(
@@ -78,6 +87,11 @@ final Setting<KRowNumberStyle> numberStyleSetting = Setting(
 final pureBlackProvider = NotifierProvider<SettingNotifier<bool>, bool>(
   () => SettingNotifier(pureBlackSetting),
 );
+
+final nowPlayingCoverProvider =
+    NotifierProvider<SettingNotifier<NowPlayingCoverKind>, NowPlayingCoverKind>(
+      () => SettingNotifier(nowPlayingCoverSetting),
+    );
 
 final appMotionProvider = NotifierProvider<SettingNotifier<bool>, bool>(
   () => SettingNotifier(motionSetting),

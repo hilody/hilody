@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'now_playing_cover_box.dart';
 import 'page_ground.dart';
 
 /// The full-bleed cover of the phone Now Playing page: how high the picture
@@ -24,6 +25,11 @@ class NowPlayingBleed extends InheritedWidget {
 
   /// Share of the picture's height that fades into the page ground.
   static const double fade = 0.23;
+
+  /// Whether the picture reaches both edges of the window of [context], so
+  /// the status bar's icons lie over it and not over the page ground.
+  static bool spansWindow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width <= NowPlayingCoverBox.maxSide;
 
   static NowPlayingBleed? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NowPlayingBleed>();

@@ -19,14 +19,17 @@ const _stripCoverRadius = BorderRadius.all(Radius.circular(8));
 const _nowPlayingCoverRadius = BorderRadius.all(Radius.circular(20));
 
 /// Default [FlightLook] of the Now Playing page.
-FlightLook nowPlayingFlightLook(TextTheme text) => FlightLook(
-  title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
-  artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-  coverRadius: _nowPlayingCoverRadius,
-  prominentNext: true,
-  playIconSize: KIconSize.xl,
-  nextIconSize: KIconSize.lg,
-);
+FlightLook nowPlayingFlightLook(TextTheme text, {bool bleed = false}) =>
+    FlightLook(
+      title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
+      artist: coverArtistStyle(text)
+          ?.copyWith(height: nowPlayingArtistLineHeight),
+      coverRadius: bleed ? BorderRadius.zero : _nowPlayingCoverRadius,
+      coverFade: bleed ? NowPlayingBleed.fade : 0,
+      prominentNext: true,
+      playIconSize: KIconSize.xl,
+      nextIconSize: KIconSize.lg,
+    );
 
 const _stripMaxTextScale = 1.5;
 
@@ -79,9 +82,12 @@ class StripCover extends ConsumerWidget {
           t.clamp(0.0, 1.0),
         ) ??
         _stripCoverRadius;
+    final fade = _fadeAt(t);
+    final bleed = (from?.coverFade ?? 0) > 0 || (to?.coverFade ?? 0) > 0;
     final fullDecode =
-        decodeSize ?? NowPlayingCoverBox.fullDecodeSizeOf(context);
-    return Stack(
+        decodeSize ??
+        NowPlayingCoverBox.fullDecodeSizeOf(context, bleed: bleed);
+    final cover = Stack(
       fit: StackFit.passthrough,
       children: [
         TrackCover(
@@ -101,6 +107,33 @@ class StripCover extends ConsumerWidget {
         ),
       ],
     );
+    if (fade.depth == 0 || fade.strength == 0) return cover;
+    // Over what flies behind it: the ground is not at hand out here.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.black,
+          Colors.black,
+          Colors.black.withValues(alpha: 1 - fade.strength),
+        ],
+        stops: [0, 1 - fade.depth, 1],
+      ).createShader(bounds),
+      child: cover,
+    );
+  }
+
+  /// The faded share of the cover and how far that fade has come in: it
+  /// builds over the last 30 % towards a look that has it.
+  ({double depth, double strength}) _fadeAt(double t) {
+    const span = 0.3;
+    final start = from?.coverFade ?? 0, end = to?.coverFade ?? 0;
+    if (end > 0) {
+      return (depth: end, strength: ((t - 1 + span) / span).clamp(0.0, 1.0));
+    }
+    return (depth: start, strength: (1 - t / span).clamp(0.0, 1.0));
   }
 }
 

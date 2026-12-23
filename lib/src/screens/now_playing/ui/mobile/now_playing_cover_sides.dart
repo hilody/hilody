@@ -208,6 +208,14 @@ class _LyricsSideState extends State<_LyricsSide> {
     final base = Theme.of(context);
     final dark = hilodyColorScheme(base.colorScheme.primary, Brightness.dark);
     final outer = KPullScope.maybeOf(context);
+    // Full bleed: the text stays out of the status bar and above the fade.
+    final bleed = NowPlayingBleed.maybeOf(context);
+    final inset = bleed == null
+        ? EdgeInsets.zero
+        : EdgeInsets.only(
+            top: bleed.topInset,
+            bottom: bleed.height * NowPlayingBleed.fade,
+          );
     // A pull down at the top of the lyrics collapses the page, when the page
     // itself has nothing left to scroll back.
     KPullDrag onStart() {
@@ -235,22 +243,25 @@ class _LyricsSideState extends State<_LyricsSide> {
         fit: StackFit.expand,
         children: [
           CoverLyricsGround(art: widget.trackArt, side: widget.side),
-          DefaultTextStyle.merge(
-            style: TextStyle(color: dark.onSurface),
-            // The box is inside the page: the system bar is not its own.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: KPullScope(
-                onStart: onStart,
-                pulling: outer?.pulling,
-                child: PrimaryScrollController(
-                  controller: _scroll,
-                  automaticallyInheritForPlatforms: const {
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                  },
-                  child: _CoverLyrics(onOpenLyrics: widget.onOpenLyrics),
+          Padding(
+            padding: inset,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: dark.onSurface),
+              // The box is inside the page: the system bar is not its own.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: KPullScope(
+                  onStart: onStart,
+                  pulling: outer?.pulling,
+                  child: PrimaryScrollController(
+                    controller: _scroll,
+                    automaticallyInheritForPlatforms: const {
+                      TargetPlatform.android,
+                      TargetPlatform.iOS,
+                    },
+                    child: _CoverLyrics(onOpenLyrics: widget.onOpenLyrics),
+                  ),
                 ),
               ),
             ),

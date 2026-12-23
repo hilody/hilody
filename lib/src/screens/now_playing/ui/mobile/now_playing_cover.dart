@@ -50,6 +50,9 @@ class NowPlayingCover extends ConsumerWidget {
     final loaded = trackId == null
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
+    final radius = NowPlayingBleed.maybeOf(context) == null
+        ? null
+        : BorderRadius.zero;
     // Read now: a skip can be sent after this element is gone.
     final player = ref.read(playerControllerProvider);
     final lyricsUp = twoSided && ref.watch(lyricsCoverSideProvider);
@@ -65,6 +68,7 @@ class NowPlayingCover extends ConsumerWidget {
                 art: art,
                 size: CoverSize.full,
                 dimension: side,
+                radius: radius,
               );
             },
           );
@@ -99,6 +103,7 @@ class NowPlayingCover extends ConsumerWidget {
               art: art,
               size: CoverSize.full,
               dimension: side,
+              radius: radius,
             );
             if (!twoSided) return cover;
             return NowPlayingCoverSides(

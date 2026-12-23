@@ -21,11 +21,15 @@ import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/now_playing_lyric_line.dart';
+import '../../../../media/domain/track_art.dart';
+import '../../../../playback/domain/now_playing_cover.dart';
+import '../../../../playback/state/cover_top_color_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../settings/state/app_color_tint.dart';
+import '../../../settings/state/display_settings.dart';
 import '../now_playing_song_menu.dart';
 import '../now_playing_seek_controls.dart';
 import '../now_playing_seek_slot.dart';
@@ -74,6 +78,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
     this.scrollController,
     this.settled,
     this.panelProgress,
+    this.statusInk,
   });
 
   final VoidCallback onClose;
@@ -97,6 +102,10 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// Panel value (0 = mini, 1 = Now Playing, 2 = queue) for staggered fades.
   final ValueListenable<double>? panelProgress;
 
+  /// Told which brightness the status bar's icons need over the picture of
+  /// the full-bleed cover; null where the page leaves the bar to the theme.
+  final ValueNotifier<Brightness?>? statusInk;
+
   /// Optional test hook wrapping the real [NowPlayingScrollPage] body.
   @visibleForTesting
   static Widget Function(Widget child)? debugBodyWrapper;
@@ -115,6 +124,48 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   /// The lyrics kind the page last drew.
   NowPlayingLyricsKind _drawn = NowPlayingLyricsKind.card;
+
+  /// Set while the page is scrolled so far that its ground is under the
+  /// status bar.
+  final _topCovered = ValueNotifier(false);
+
+  /// The colour at the top of the picture last read, kept while the next
+  /// song's is being read.
+  Color? _top;
+
+  @override
+  void initState() {
+    super.initState();
+    _topCovered.addListener(() => setState(() {}));
+  }
+
+  /// Hands [ink] to the host after this frame, which may be laying it out.
+  void _report(Brightness? ink) {
+    final host = widget.statusInk;
+    if (host == null || host.value == ink) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) host.value = ink;
+    });
+  }
+
+  /// The brightness of the picture's top: its cover's, or the placeholder's.
+  Brightness? _pictureTop(TrackId? id, TrackInfo? info) {
+    if (id != null) {
+      final read = ref.watch(coverTopColorProvider(id));
+      if (read.value case final color?) {
+        _top = color;
+      } else if (!read.isLoading) {
+        _top = info == null
+            ? null
+            : KCoverPlaceholderColors.of(
+                TrackArt.ofOrNone(info).seed,
+                Theme.of(context).brightness,
+              ).fill;
+      }
+    }
+    final top = _top;
+    return top == null ? null : ThemeData.estimateBrightnessForColor(top);
+  }
 
   /// The song a tap for its info is waiting for.
   TrackId? _infoWaitFor;
@@ -157,6 +208,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   @override
   void dispose() {
+    _topCovered.dispose();
     _swipe.dispose();
     super.dispose();
   }
@@ -167,7 +219,12 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       nowPlayingProvider.select((n) => n.value?.entryId),
       (_, _) => _swipe.entryChanged(),
     );
-    widget.flight.look = nowPlayingFlightLook(Theme.of(context).textTheme);
+    final bleed =
+        ref.watch(nowPlayingCoverProvider) == NowPlayingCoverKind.bleed;
+    widget.flight.look = nowPlayingFlightLook(
+      Theme.of(context).textTheme,
+      bleed: bleed,
+    );
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
@@ -175,6 +232,16 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
     final lineHidden = watchLineHidden();
+    final picture = bleed ? _pictureTop(trackId, info) : null;
+    // Dark icons over a light picture, and the shade that goes with them.
+    final ink = picture == Brightness.light
+        ? Brightness.dark
+        : Brightness.light;
+    _report(
+      bleed && NowPlayingBleed.spansWindow(context) && !_topCovered.value
+          ? ink
+          : null,
+    );
     // The automatic search runs while the page is open, whether or not a
     // block of it shows the lyrics. Listened to, so a change rebuilds nothing
     // here.
@@ -209,6 +276,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         // The deck runs under the bottom bar; the page counts it once, from
         // `viewPadding`, which a keyboard does not take away.
         body: SafeArea(
+          top: !bleed,
           bottom: false,
           child: holdPointers(
             child: _wrapBody(
@@ -216,6 +284,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 controller: widget.scrollController,
                 lineHidden: lineHidden,
                 lyrics: place,
+                bleed: bleed,
+                scrim: ink == Brightness.light ? Colors.black : Colors.white,
+                topCovered: _topCovered,
                 reservedBelow: _reservedBelow(context),
                 cover: (context, budget, drawn) {
                   _drawn = drawn;
