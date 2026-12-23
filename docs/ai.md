@@ -258,6 +258,39 @@ the error and stack trace while storing `'tool failed'`.
   outbound assembly) so untrusted metadata cannot break out of the plugin's
   data fence.
 
+- **Text cleaner (`lib/src/ai/domain/text/text_sanitizer.dart`):** `sanitizeText`
+  drops controls, bidi and zero-width characters, tag characters, Hangul
+  fillers and the other invisible ranges listed in its doc comment (a fixed
+  list, not every invisible character). A variation selector stays only right
+  after a base character, one per base; a subdivision flag emoji shows as a
+  black flag.
+
+## Skills: model and `SKILL.md` text (`lib/src/ai/domain/skills/`)
+
+- `AiSkill.tools`: null = every enabled tool, `[]` = no tool; names the app
+  does not know are kept.
+- **The tool scope fails closed.** A stored list that is not a JSON array of
+  strings reads as `[]` with a damaged flag (`readSkillTools`). `parseSkillMd`
+  gives null only when the file has neither `allowed-tools` nor
+  `metadata.hilody-tools`; a tool list it cannot read in full (bad name, over
+  64 names, both keys) is an error, never cut. So is a scope key in the wrong
+  place: a top-level `hilody-tools`, `allowed-tools` under `metadata`, or
+  either one indented below a line that already has a value.
+- A top-level `|` or `>` value (`+` / `-`, a comment) is read: the blank and
+  indented lines after it are its text, joined to one line, and hold no keys.
+  Refused on `allowed-tools`, `metadata`, a key under `metadata`, and with an
+  indentation digit.
+- Name, description and instructions are cleaned with `sanitizeText` before
+  they are validated (`validateSkill`) and when a file is parsed
+  (`removedInvisible` reports a removal).
+- **Storage** (`SkillStore` on `ai_skills`, `SkillOps` above it): the store
+  checks the name (case ignored) and picks a copy's suffix inside the write
+  transaction. Edit and delete take the `updated_at` the form read and are
+  refused as stale otherwise; `updated_at` always grows, and the slash-list
+  switch leaves it. A damaged `tools_json` reads as no tools and is logged
+  without skill text. `SkillWrite` tells written, name taken, stale and
+  invalid apart.
+
 ## Turn loop, storage, security gates, and crash recovery
 
 - **Pure turn state machine (`lib/src/ai/domain/loop/chat_loop.dart`):**
