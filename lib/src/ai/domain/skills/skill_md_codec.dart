@@ -81,11 +81,12 @@ class SkillMdError extends SkillMdParse {
 const _displayNameKey = 'hilody-display-name';
 const _toolsKey = 'hilody-tools';
 
-final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ]+(.*))?$');
+final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
 final _toolName = RegExp(r'^[A-Za-z0-9_.:*()/-]{1,64}$');
 final _toolSeparator = RegExp(r'[\s,]+');
+// Neighbouring parts never match the same spaces: that backtracks for minutes.
 final _flowItem = RegExp(
-  r'''[ ]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,"'\[\]{}]*)[ ]*(,|$)''',
+  r'''[ ]*(?:("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')[ ]*|([^ ,"'\[\]{}][^,"'\[\]{}]*)?)(,|$)''',
 );
 
 /// One `key: value` with the lines that belong to it.
@@ -341,7 +342,7 @@ Iterable<(int, String)> _flowList(String value, int line) sync* {
   while (at < inner.length) {
     final match = _flowItem.matchAsPrefix(inner, at);
     if (match == null) throw _Fail(SkillMdErrorKind.badValue, line);
-    yield (line, _scalar(match[1]!.trim(), line));
+    yield (line, _scalar((match[1] ?? match[2] ?? '').trim(), line));
     at = match.end;
   }
 }

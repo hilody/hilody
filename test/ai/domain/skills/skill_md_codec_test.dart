@@ -228,6 +228,22 @@ void main() {
     });
   }
 
+  final gap = ' ' * 16000;
+  final slow = <String>[
+    'allowed-tools: [a,$gap[]',
+    'allowed-tools: [a$gap[]',
+    'allowed-tools: [a,$gap"x]',
+    'k:$gap\u2028',
+    'a:$gap\u2028x',
+  ];
+  for (final (i, line) in slow.indexed) {
+    test('a long run of spaces is refused quickly $i', () {
+      final watch = Stopwatch()..start();
+      expect(parseSkillMd(file(line)), isA<SkillMdError>());
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+  }
+
   test('64 tools are the limit', () {
     final names = List.filled(64, 'a').join(' ');
     expect(read(file('allowed-tools: $names')).tools, hasLength(64));
