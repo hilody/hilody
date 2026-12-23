@@ -198,17 +198,6 @@ class _NowPlayingArcStackState extends State<NowPlayingArcStack> {
             ),
           ),
           Positioned(
-            top: place.columnTop,
-            right: nowPlayingArcColumnRight,
-            width: nowPlayingArcColumnWidth,
-            // Read as one group, its four buttons together.
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              child: parts.column,
-            ),
-          ),
-          Positioned(
             top: 0,
             left: 0,
             width: geometry.width,
@@ -218,6 +207,18 @@ class _NowPlayingArcStackState extends State<NowPlayingArcStack> {
               fadeInStart: 1 - arcRimSpan,
               fadeOutEnd: 1 + arcRimSpan,
               child: parts.bar(context, geometry, (out) => _out.value = out),
+            ),
+          ),
+          Positioned(
+            top: place.columnTop,
+            right: nowPlayingArcColumnRight,
+            width: nowPlayingArcColumnWidth,
+            // After the bar, so that a screen reader finds the buttons over it.
+            // Read as one group, its four buttons together.
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: parts.column,
             ),
           ),
         ],

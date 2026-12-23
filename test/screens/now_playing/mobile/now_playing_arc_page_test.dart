@@ -10,6 +10,7 @@ import 'package:hilody/src/lyrics/state/lyrics_cover_side_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/now_playing_cover.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/state/cover_top_color_provider.dart';
@@ -67,7 +68,11 @@ Future<UiHost> _open(
     overrides: [
       playingLyricsLineProvider.overrideWithValue(3),
       playingLyricsProvider.overrideWithValue(
-        PlayingLyrics(lyrics: lyrics ?? LyricsShown(syncedLyrics(40))),
+        PlayingLyrics(
+          entryId: 1,
+          trackId: const TrackId(1),
+          lyrics: lyrics ?? LyricsShown(syncedLyrics(40)),
+        ),
       ),
       if (plainCover != null) ...await plainCoverOverrides(tester, plainCover),
       ...overrides,
@@ -157,27 +162,6 @@ Future<TestGesture> _pullTo(WidgetTester tester, double value) async {
 double _light(Color color) => color.computeLuminance();
 
 void main() {
-  for (final (name, still, out) in const [
-    ('the bar at rest', false, false),
-    ('the bar out', false, true),
-    ('reduced motion', true, false),
-  ]) {
-    testWidgets('a tap on the format line opens the song info, $name', (
-      tester,
-    ) async {
-      await _open(tester, reduceMotion: still);
-      if (out) {
-        await tester.tapAt(_arc(tester)!.track(0).point(0.5));
-        await _frames(tester);
-      }
-      await tester.tapAt(tester.getCenter(find.byType(KTimeRow)));
-      await tester.pump();
-      await settleIo(tester);
-      await _frames(tester);
-      expect(find.byType(SongInfoView), findsOneWidget);
-    });
-  }
-
   for (final size in const [Size(393, 873), Size(360, 800)]) {
     for (final scale in const [1.0, 1.3, 2.0]) {
       testWidgets('is drawn at $size, text $scale', (tester) async {
@@ -313,7 +297,28 @@ void main() {
     expect(rest, greaterThanOrEqualTo(arc.lowestOver(24, 293) + 16 + 34));
   });
 
-  for (final size in const [Size(393, 873), Size(360, 800)]) {
+  for (final (name, still, out) in const [
+    ('the bar at rest', false, false),
+    ('the bar out', false, true),
+    ('reduced motion', true, false),
+  ]) {
+    testWidgets('a tap on the format line opens the song info, $name', (
+      tester,
+    ) async {
+      await _open(tester, reduceMotion: still);
+      if (out) {
+        await tester.tapAt(_arc(tester)!.track(0).point(0.5));
+        await _frames(tester);
+      }
+      await tester.tapAt(tester.getCenter(find.byType(KTimeRow)));
+      await tester.pump();
+      await settleIo(tester);
+      await _frames(tester);
+      expect(find.byType(SongInfoView), findsOneWidget);
+    });
+  }
+
+  for (final size in const [Size(393, 873), Size(360, 800), Size(800, 1280)]) {
     testWidgets('explore by touch finds the heart and the lyrics, $size', (
       tester,
     ) async {
@@ -348,6 +353,18 @@ void main() {
         _said(_explore(tester, tester.getCenter(find.byType(FavoriteButton)))),
         contains('favorites'),
       );
+      String lyricsSaid() => _said(
+        _explore(tester, tester.getCenter(find.byType(NowPlayingLyricLine))),
+      );
+      expect(lyricsSaid(), contains('Lyrics'));
+      // The lyrics answer where they stand with the bar out too.
+      final rest = _title(tester).top;
+      await tester.tapAt(_arc(tester)!.track(0).point(0.5));
+      await _frames(tester);
+      expect(_title(tester).top, rest + 34);
+      expect(lyricsSaid(), contains('Lyrics'));
+      await tester.pump(const Duration(seconds: 2));
+      await _frames(tester);
       // Over the track, it is the slider that answers.
       final onTrack = _arc(tester)!.track(0).point(0.5);
       expect(_explore(tester, onTrack)?.id, bar.id);
