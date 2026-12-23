@@ -607,14 +607,18 @@ void main() {
     tester,
   ) async {
     final host = await _open(tester);
-    Future<int?> drag(double dx) async {
+    Future<int?> drag(double dx, int current) async {
       await tester.runAsync(() async {
         final g = await tester.startGesture(const Offset(300, 120));
         await g.moveBy(Offset(dx, 0), timeStamp: const Duration(seconds: 1));
         await g.up(timeStamp: const Duration(seconds: 2));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await until(
+          () => host.h.c.queueState.current == current,
+          what: 'queue position $current',
+        );
+        // A skip that should not happen is queued by now; this waits for it.
         await host.h.settle();
       });
       await tester.pumpAndSettle();
@@ -623,8 +627,8 @@ void main() {
     }
 
     // 23 % of the 393 dp picture, more than 25 % of the square cover.
-    expect(await drag(-90), 0);
-    expect(await drag(-118), 1);
+    expect(await drag(-90, 0), 0);
+    expect(await drag(-118, 1), 1);
   });
 
   testWidgets('a scrolled page brings its ground behind the bar and gives the '
