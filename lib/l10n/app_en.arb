@@ -4554,6 +4554,8 @@
   "settingsCoverSquareDesc": "Rounded picture in the middle",
   "settingsCoverBleed": "Full bleed",
   "settingsCoverBleedDesc": "To the screen edges, fading into the page",
+  "settingsCoverArc": "Arc",
+  "settingsCoverArcDesc": "Round lower edge with the seek bar along it",
   "settingsAppearanceSeekBar": "Seek bar",
   "settingsAppearanceWindowFrame": "System window frame",
   "settingsSeekBarStyleBars": "Bars",

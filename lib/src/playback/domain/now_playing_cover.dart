@@ -5,4 +5,8 @@ enum NowPlayingCoverKind {
 
   /// The picture from the top edge of the screen, fading into the page.
   bleed,
+
+  /// The picture from the top edge with a round lower edge, the seek bar
+  /// bent along it.
+  arc,
 }

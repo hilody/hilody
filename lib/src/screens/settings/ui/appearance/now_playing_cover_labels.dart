@@ -5,4 +5,5 @@ String nowPlayingCoverName(AppLocalizations l10n, NowPlayingCoverKind kind) =>
     switch (kind) {
       NowPlayingCoverKind.square => l10n.settingsCoverSquare,
       NowPlayingCoverKind.bleed => l10n.settingsCoverBleed,
+      NowPlayingCoverKind.arc => l10n.settingsCoverArc,
     };

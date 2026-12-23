@@ -5261,6 +5261,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsCoverBleedDesc => 'Tới mép màn, mờ dần vào nền';
 
   @override
+  String get settingsCoverArc => 'Cong';
+
+  @override
+  String get settingsCoverArcDesc => 'Mép dưới cong, thanh tua chạy theo mép';
+
+  @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
 
   @override
