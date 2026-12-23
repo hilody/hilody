@@ -96,7 +96,8 @@ deletes the row).
   allowing at most one translate chunk in flight at a time (no priority). When a
   waiter reaches the front, it checks `stillWanted()`; if unwatched, translation
   is off, or the chosen service changed (`_mayRun`), it throws
-  `TranslationSuperseded` without billing a run.
+  `TranslationSuperseded` without billing a run. The reading engine has its own
+  gate with two slots ([AI plugin readings](lyrics.md#ai-plugin-readings)).
 - **In-flight completion invariant:** A chunk already sent to `TranslateRunner`
   is never cancelled when views unmount: it finishes and writes to cache unless
   the whole engine is disposed (`!alive()`). Unsent chunks drop immediately when

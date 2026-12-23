@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/data/translation/romanize_script.dart';
 import 'package:hilody/src/lyrics/data/translation/translate_runner.dart';
@@ -5,6 +7,8 @@ import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart'
 import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_gate.dart';
 
 import '../support/translation_test_support.dart';
 
@@ -118,6 +122,137 @@ void main() {
         const JobFailed(TranslationFailure.tooLong(), version: 1),
       );
     });
+  });
+
+  group('two chunks at a time', () {
+    late EngineRig two;
+    late HandRuns hand;
+    final lines = ['a', 'b', 'c', 'd', 'e', 'f'];
+    setUp(() {
+      two = EngineRig(parallel: 2);
+      two.services.plugins[_a] = snapshotOf(_a, maxLines: 2);
+      hand = HandRuns();
+      two.runner.on(_a, 'translate', hand.call);
+    });
+    tearDown(() => two.dispose());
+
+    Future<void> answer(
+      RunOutcome Function(PluginRunRequest) outcome, {
+      int at = 0,
+    }) async {
+      hand.answer(outcome, at: at);
+      await pumpEventQueue();
+    }
+
+    Future<void> start({bool forced = false}) async {
+      two.jobs.request(_key, _req(lines), w1, forced: forced);
+      await pumpEventQueue();
+    }
+
+    test('translation itself still sends one', () async {
+      rig.runner.on(_a, 'translate', hand.call);
+      rig.jobs.request(_key, _req(lines), w1);
+      await pumpEventQueue();
+      expect(hand.running, hasLength(1));
+    });
+
+    for (final first in [0, 1]) {
+      test('a plugin switch with two in flight, answer $first first: the kept '
+          'chunk stays as the old version, the other goes again', () async {
+        await start();
+        two.services.plugins[_a] = snapshotOf(
+          _a,
+          version: 2,
+          maxLines: 2,
+          settings: '{"pluginVersion":2}',
+        );
+        RunOutcome switched(PluginRunRequest _) =>
+            const RunCancelled(RunCancelReason.pluginChanged);
+        await answer(first == 0 ? translated : switched);
+        await answer(first == 0 ? switched : translated);
+        expect(hand.running.map(sentLines), [
+          if (first == 0) ['c', 'd'] else ['a', 'b'],
+          ['e', 'f'],
+        ]);
+        await answer(translated);
+        await answer(translated);
+        await two.jobs.whenIdle();
+        final saved = (await two.store.lookup(_cacheKey))!;
+        expect(saved.lines.keys.toSet(), lines.toSet());
+        expect(saved.complete, isTrue);
+        expect(saved.settingsJson, '{"pluginVersion":1}');
+      });
+    }
+
+    for (final (reason, sends) in [('switched', 6), ('busy', 4)]) {
+      test('$reason counts once per round', () async {
+        await start();
+        final RunOutcome outcome = reason == 'busy'
+            ? const RunBusy()
+            : const RunCancelled(RunCancelReason.pluginChanged);
+        while (hand.running.isNotEmpty) {
+          await answer((_) => outcome);
+        }
+        await two.jobs.whenIdle();
+        expect(two.runner.calls, hasLength(sends));
+        expect(two.jobs.statuses[_key], isA<JobFailed>());
+      });
+    }
+
+    test('both fail: the one the user must act on is reported', () async {
+      final until = DateTime.utc(2026, 11, 24, 13);
+      await start();
+      await answer((_) => const RunOk('not json'));
+      await answer((_) => RunPaused(until));
+      await two.jobs.whenIdle();
+      expect(
+        two.jobs.statuses[_key],
+        JobFailed(TranslationFailure.rateLimited(until), version: 1),
+      );
+    });
+
+    test('a cancelled forced run stops both and writes nothing', () async {
+      await start(forced: true);
+      two.jobs.cancelForced(_key);
+      await answer(translated);
+      await answer(translated);
+      await two.jobs.whenIdle();
+      expect(two.runner.calls, hasLength(2));
+      expect(await two.store.lookup(_cacheKey), isNull);
+      expect(two.jobs.statuses, isEmpty);
+    });
+  });
+
+  group('the gate with two slots', () {
+    test(
+      'lets two through in order and gives a slot back on a throw',
+      () async {
+        final gate = TranslationGate(2);
+        final started = <int>[];
+        final done = [for (var i = 0; i < 4; i++) Completer<void>()];
+        final runs = [
+          for (var i = 0; i < 4; i++)
+            gate.run(() => true, () {
+              started.add(i);
+              return done[i].future;
+            }),
+        ];
+        final failed = expectLater(runs[1], throwsStateError);
+        await pumpEventQueue();
+        expect(started, [0, 1]);
+        done[1].completeError(StateError('boom'));
+        await failed;
+        await pumpEventQueue();
+        expect(started, [0, 1, 2]);
+        done[0].complete();
+        await pumpEventQueue();
+        expect(started, [0, 1, 2, 3]);
+        done[2].complete();
+        done[3].complete();
+        await Future.wait([runs[0], runs[2], runs[3]]);
+        expect(gate.waiting, 0);
+      },
+    );
   });
 
   group('an unsupported target', () {

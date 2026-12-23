@@ -69,6 +69,10 @@ class TrackTranslation extends Notifier<TranslationView> {
   @protected
   TranslationPlan? readPlan() => readTranslationPlan(ref, trackId);
 
+  /// Whether a run shows the lines it has saved before it ends.
+  @protected
+  bool get showsPartial => false;
+
   /// The complete saved row of [key] is now on screen.
   @protected
   void onSaved(JobKey key) {}
@@ -310,11 +314,25 @@ class TrackTranslation extends Notifier<TranslationView> {
   void _emitJob(JobStatus? status, JobKey key) {
     final forced = isForcedJob(status);
     final view = jobTranslationView(status, base: forced ? _shown : null);
+    if (showsPartial &&
+        !forced &&
+        status is JobRunning &&
+        status.linesDone > 0) {
+      // Not emitted bare first: the lines on screen would blink.
+      unawaited(_addPartial(view, key, running: status));
+      return;
+    }
     _emit(view, keepShown: forced);
     if (status is JobFailed && !forced) unawaited(_addPartial(view, key));
   }
 
-  Future<void> _addPartial(TranslationView failed, JobKey key) async {
+  /// Adds the saved lines to [view]: after a failure, or (when [running] is
+  /// the status still in force) while the run goes.
+  Future<void> _addPartial(
+    TranslationView view,
+    JobKey key, {
+    JobRunning? running,
+  }) async {
     final gen = _gen;
     try {
       final row = await cacheStore.lookup((
@@ -322,14 +340,23 @@ class TrackTranslation extends Notifier<TranslationView> {
         installId: key.installId,
         targetLang: key.target,
       ));
-      if (row == null || row.complete || row.lines.isEmpty) return;
-      // Still the same failure of the same input, and nothing newer shown.
-      if (!_isCurrent(gen) || _held != key || state != failed) return;
+      // Still the same input, and nothing newer shown.
+      if (!_isCurrent(gen) || _held != key) return;
+      if (running == null
+          ? state != view
+          : ref.read(jobsProvider)[key] != running) {
+        return;
+      }
       final total = readPlan()?.lines.length ?? 0;
-      if (total == 0) return;
-      _emit(partialFailureView(failed, row, total));
+      final none =
+          row == null || row.complete || row.lines.isEmpty || total == 0;
+      if (!none) {
+        _emit(partialFailureView(view, row, total));
+      } else if (running != null) {
+        _emit(view);
+      }
     } on Object catch (e) {
-      // The failure itself stays on screen; only the saved lines are missing.
+      // The status itself stays on screen; only the saved lines are missing.
       _log.warning('Partial translation read failed: ${e.runtimeType}');
     }
   }

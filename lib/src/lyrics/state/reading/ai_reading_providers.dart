@@ -249,6 +249,9 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
     services: ref.read(readingServicesProvider),
     mayRun: _maySend,
     keepSent: true,
+    // The plugin runtime has four slots: two readings and one translation
+    // still leave one for music.
+    parallel: 2,
     now: ref.read(lyricsClockProvider),
     onChange: onChange,
   );
@@ -297,6 +300,9 @@ class TrackAiReading extends TrackTranslation {
 
   @override
   AiReadingPlan? readPlan() => ref.read(aiReadingPlanProvider(trackId));
+
+  @override
+  bool get showsPartial => true;
 
   @override
   void onSaved(JobKey key) {

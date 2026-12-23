@@ -132,8 +132,8 @@ TranslationView jobTranslationView(
   madeAt: base?.madeAt,
 );
 
-/// The view of a failed run that left [row] half done (its chunks are saved,
-/// `complete` is false): the translated lines stay on screen and the counts
+/// The view of a failed (or, for a reading, still running) run whose [row] is
+/// half done (`complete` is false): the translated lines stay on screen and the counts
 /// say how many are there.
 TranslationView partialFailureView(
   TranslationView failed,

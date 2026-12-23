@@ -28,8 +28,13 @@ import '../../translation/support/translation_test_support.dart';
 
 const _lines = ['夜空の星', 'きみの声'];
 
-/// Two chunks at the smallest chunk size.
-final _long = [for (var i = 1; i <= 12; i++) 'そら${'あ' * i}'];
+/// Three chunks at the smallest chunk size: two go together, one waits.
+final _long = [for (var i = 1; i <= 22; i++) 'そら${'あ' * i}'];
+final _chunks = [
+  _long.sublist(0, 10),
+  _long.sublist(10, 20),
+  _long.sublist(20),
+];
 
 /// The read that follows a counter reset works, the one after it throws.
 class _FailsSecondRead extends AiReadingStore {
@@ -181,7 +186,7 @@ void main() {
     late AiPluginChoice small;
     late HandRuns hand;
 
-    /// The first of two chunks is in flight.
+    /// The first two of three chunks are in flight.
     Future<(ProviderSubscription<TranslationView>, ProviderSubscription<void>)>
     inFlight() async {
       small = await t.install(3, maxLines: 10);
@@ -201,13 +206,14 @@ void main() {
       app(hidden);
       await t.settle();
       hand.answer(romanized);
+      hand.answer(romanized);
       await t.run();
-      expect(t.runs, hasLength(1));
+      expect(t.runs, hasLength(2));
       app(shown);
       await t.run();
       hand.answer(romanized);
       await t.run();
-      expect(t.runs.map(sentLines), [_long.sublist(0, 10), _long.sublist(10)]);
+      expect(t.runs.map(sentLines), _chunks);
       expect(sub.read().map.keys, _long);
     });
 
@@ -227,7 +233,7 @@ void main() {
     for (final change in ['hidden', 'on another plugin', 'closed']) {
       test('the run in hand is not wanted the moment it is $change', () async {
         final (_, view) = await inFlight();
-        final wanted = t.runs.single.stillWanted!;
+        final wanted = t.runs.first.stillWanted!;
         expect(wanted(), isTrue);
         switch (change) {
           case 'hidden':
@@ -269,6 +275,7 @@ void main() {
           'is $change', () async {
         final (sub, view) = await inFlight();
         hand.answer(romanized);
+        hand.answer(romanized);
         await t.settle();
         hand.answer(romanized);
         await t.settle();
@@ -287,8 +294,9 @@ void main() {
         }
         await t.settle();
         hand.answer(romanized);
+        hand.answer(romanized);
         await t.settle();
-        expect(t.runs, hasLength(3));
+        expect(t.runs, hasLength(5));
       });
     }
 
@@ -297,16 +305,18 @@ void main() {
       () async {
         final (_, view) = await inFlight();
         hand.answer((_) => const RunOk('not json'));
+        hand.answer((_) => const RunOk('not json'));
         await t.settle();
         t.c.read(trackAiReadingProvider(id).notifier).retry();
         await t.settle();
         view.close();
         await t.settle();
         hand.answer(romanized);
+        hand.answer(romanized);
         await t.settle();
         hand.answer(romanized);
         await t.settle();
-        expect(t.runs, hasLength(3));
+        expect(t.runs, hasLength(5));
       },
     );
   });
@@ -480,18 +490,19 @@ void main() {
       final sub = watch();
       final view = t.open(id);
       await t.run();
-      expect(t.runs, hasLength(1));
+      expect(t.runs, hasLength(2));
       view.close();
       await t.settle();
       hand.answer(romanized);
+      hand.answer(romanized);
       await t.settle();
-      expect(t.runs, hasLength(1), reason: 'chunk 2 not sent');
-      expect(sub.read().map.keys, _long.take(10));
+      expect(t.runs, hasLength(2), reason: 'chunk 3 not sent');
+      expect(sub.read().map.keys, _long.take(20));
 
       t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
       t.open(id);
       await t.run();
-      expect(t.runs.map(sentLines), [_long.sublist(0, 10), _long.sublist(10)]);
+      expect(t.runs.map(sentLines), _chunks);
       expect(sub.read().map.keys, _long);
     });
 
@@ -511,8 +522,9 @@ void main() {
             .set(ReadingSourceMode.auto);
         await t.settle();
         hand.answer(romanized);
+        hand.answer(romanized);
         await t.settle();
-        expect(t.runs, hasLength(1));
+        expect(t.runs, hasLength(2));
         final row = (await t.db.select(t.db.lyricsReadings).get()).single;
         expect((row.source, row.complete), (small.installId, false));
       },
@@ -531,8 +543,9 @@ void main() {
       await t.c.read(readingAiPluginProvider.notifier).set(plugin);
       await t.settle();
       hand.answer(romanized);
+      hand.answer(romanized);
       await t.run();
-      expect(t.runs.where((r) => r.installId == small.installId), hasLength(1));
+      expect(t.runs.where((r) => r.installId == small.installId), hasLength(2));
       expect(sub.read().installId, plugin.installId);
       final saved = await t.db.select(t.db.lyricsReadings).get();
       expect(saved.map((r) => r.source).toSet(), {
@@ -554,8 +567,9 @@ void main() {
       await rows.remove(small.installId);
       await t.install(3, maxLines: 10);
       hand.answer(romanized);
+      hand.answer(romanized);
       await t.run();
-      expect(t.runs, hasLength(1));
+      expect(t.runs, hasLength(2));
     });
 
     for (final midRun in [false, true]) {
@@ -573,6 +587,7 @@ void main() {
           await t.run();
           if (!midRun) {
             hand.answer((_) => const RunOk('not json'));
+            hand.answer((_) => const RunOk('not json'));
             await t.settle();
           }
           await t.c.read(pluginRowsProvider).remove(small.installId);
@@ -582,12 +597,12 @@ void main() {
           await t.run();
           if (midRun) {
             hand.answer(romanized);
+            hand.answer(romanized);
             await t.run();
           }
           expect(sub.read().map.keys, _long);
-          // The old install's chunk, then the new one's two: it was planned
-          // while the old chunk was still in flight.
-          expect(t.runs, hasLength(3));
+          // The old install's two chunks, then the new one's three.
+          expect(t.runs, hasLength(5));
         },
       );
     }
@@ -622,10 +637,11 @@ void main() {
         sub.close();
         await t.settle();
         hand.answer(romanized);
+        hand.answer(romanized);
         await t.settle();
         hand.answer(romanized);
         await t.settle();
-        expect(t.runs, hasLength(4));
+        expect(t.runs, hasLength(6));
       },
     );
 
@@ -666,6 +682,54 @@ void main() {
       expect(t.runs, hasLength(1));
     });
 
+    test('two chunks go together and the second back shows at once', () async {
+      final small = await t.install(3, maxLines: 10);
+      await t.useAi(small);
+      t.show(id, _long);
+      final hand = HandRuns();
+      t.h.runner.on(small.installId, 'romanize', hand.call);
+      final sub = watch();
+      t.open(id);
+      await t.run();
+      expect(t.runs.map(sentLines), _chunks.take(2));
+      hand.answer(romanized, at: 1);
+      await t.settle();
+      expect(sub.read().status, const TranslationStatus.loading(1, 3));
+      expect(sub.read().map.keys.toSet(), _chunks[1].toSet());
+      expect(t.runs, hasLength(2), reason: 'the third waits for the round');
+      hand.answer(romanized);
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      expect(sub.read().status, const TranslationStatus.ready());
+      for (final line in _long) {
+        expect(sub.read().map[line], contains('"${aiText(line)}"'));
+      }
+    });
+
+    test('one chunk fails, one is kept; a retry sends only the rest', () async {
+      final small = await t.install(3, maxLines: 10);
+      await t.useAi(small);
+      t.show(id, _long);
+      final hand = HandRuns();
+      t.h.runner.on(small.installId, 'romanize', hand.call);
+      final sub = watch();
+      t.open(id);
+      await t.run();
+      hand.answer((_) => const RunOk('not json'));
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      expect(sub.read().status, isA<StatusFailed>());
+      expect(sub.read().map.keys, _chunks[1]);
+      expect(t.runs, hasLength(2));
+      t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
+      t.c.read(trackAiReadingProvider(id).notifier).retry();
+      await t.run();
+      expect(t.runs.skip(2).expand(sentLines), [..._chunks[0], ..._chunks[2]]);
+      expect(sub.read().map.keys.toSet(), _long.toSet());
+    });
+
     test('a cache cleared mid run sends no line again', () async {
       final small = await t.install(3, maxLines: 10);
       await t.useAi(small);
@@ -675,13 +739,15 @@ void main() {
       final sub = watch();
       t.open(id);
       await t.run();
-      hand.answer(romanized);
+      hand.answer(romanized, at: 1);
       await t.settle();
       await t.db.delete(t.db.lyricsReadings).go();
       hand.answer(romanized);
+      await t.settle();
+      hand.answer(romanized);
       await t.run();
-      expect(t.runs, hasLength(2));
-      expect(sub.read().map.keys, _long);
+      expect(t.runs, hasLength(3));
+      expect(sub.read().map.keys.toSet(), _long.toSet());
       final row = (await t.db.select(t.db.lyricsReadings).get()).single;
       expect(row.complete, isTrue);
       expect(row.linesJson, contains(aiText(_long.first)));
@@ -702,6 +768,7 @@ void main() {
           view.close();
           await t.settle();
           hand.answer(romanized);
+          hand.answer(romanized);
           await t.settle();
         }
         await t.c
@@ -713,12 +780,13 @@ void main() {
           await t.run();
         } else {
           hand.answer(romanized);
+          hand.answer(romanized);
           await t.settle();
         }
         await t.db.delete(t.db.lyricsReadings).go();
         hand.answer(romanized);
         await t.run();
-        expect(t.runs, hasLength(2));
+        expect(t.runs, hasLength(3));
         expect(sub.read().map.keys, _long);
         expect(sub.read().settingsDiffer, isTrue);
       });
