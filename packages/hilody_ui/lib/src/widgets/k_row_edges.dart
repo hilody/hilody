@@ -12,6 +12,10 @@ enum KRowEdges {
   /// Tint is rounded and kept [KSpace.x2] away from both side edges (dialogs,
   /// anchored panels, desktop menus).
   inset,
+
+  /// Like [fullBleed], with the content on the card's own 16 dp column (choice
+  /// rows in a setup card on the phone, see [SetupChoices]).
+  card,
 }
 
 /// Tells the rows below which [KRowEdges] mode their surface wants. Provided
@@ -40,6 +44,22 @@ bool kHostIsSheet(BuildContext context) {
   return FormFactor.of(context) == FormFactor.mobile;
 }
 
+/// The choice rows of a setup card: tint across the card on the phone, inset and
+/// rounded on desktop.
+class SetupChoices extends StatelessWidget {
+  const SetupChoices({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => KRowEdgesScope(
+    edges: FormFactor.of(context) == FormFactor.mobile
+        ? KRowEdges.card
+        : KRowEdges.inset,
+    child: child,
+  );
+}
+
 /// What a row does with the mode its host gave it (null = no host).
 extension KRowEdgesLook on KRowEdges? {
   /// Gap between the row's tint and each side edge.
@@ -54,7 +74,11 @@ extension KRowEdgesLook on KRowEdges? {
   /// whose text must sit on that axis use it as their inner padding.
   double get axisInset => KSpace.x4 - sideGap;
 
-  /// [rounded] for inset rows and rows without a host, square when full-bleed.
+  /// Whether the tint touches both side edges.
+  bool get bleeds => this == KRowEdges.fullBleed || this == KRowEdges.card;
+
+  /// [rounded] for inset rows and rows without a host, square when the tint
+  /// [bleeds].
   BorderRadius corners(BorderRadius rounded) =>
-      this == KRowEdges.fullBleed ? BorderRadius.zero : rounded;
+      bleeds ? BorderRadius.zero : rounded;
 }

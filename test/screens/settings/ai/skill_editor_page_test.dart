@@ -805,9 +805,9 @@ void main() {
     expect(find.textContaining('is damaged'), findsNothing);
   });
 
-  for (final (shell, size, edges, indent, padding) in const [
-    ('phone', Size(400, 4000), KRowEdges.fullBleed, 28.0, 0.0),
-    ('desktop', Size(1400, 4000), KRowEdges.inset, 20.0, 6.0),
+  for (final (shell, size, edges, indent, padding, column) in const [
+    ('phone', Size(400, 4000), KRowEdges.card, 28.0, 0.0, 16.0),
+    ('desktop', Size(1400, 4000), KRowEdges.inset, 20.0, 6.0, 24.0),
   ]) {
     testWidgets('$shell: the shape of the tool block', (tester) async {
       final db = SkillDb();
@@ -846,6 +846,12 @@ void main() {
       };
       expect(marks.evaluate().length, greaterThan(1));
       expect(left, hasLength(1));
+      // The two choices above start on the same column of the card.
+      final card = tester.getTopLeft(find.byType(SetupChoices)).dx;
+      expect(
+        tester.getTopLeft(find.byType(KCheckMark).first).dx - card,
+        column,
+      );
       expect(
         tester.widget<Text>(find.text('web_search')).style?.fontFamily,
         KFont.mono,

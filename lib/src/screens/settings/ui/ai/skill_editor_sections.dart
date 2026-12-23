@@ -390,7 +390,7 @@ class _Tools extends ConsumerWidget {
                       container: true,
                       child: SetupRowFrame(
                         // The check marks of the rows above start here.
-                        horizontalPadding: KSpace.x6,
+                        horizontalPadding: phone ? KSpace.x4 : KSpace.x6,
                         leading: const Opacity(
                           opacity: 0.5,
                           child: KCheckMark(state: KCheckState.on),
@@ -419,9 +419,6 @@ class _Tools extends ConsumerWidget {
           ),
       ],
     );
-    return KRowEdgesScope(
-      edges: phone ? KRowEdges.fullBleed : KRowEdges.inset,
-      child: block,
-    );
+    return SetupChoices(child: block);
   }
 }
