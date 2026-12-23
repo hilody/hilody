@@ -316,6 +316,28 @@ class ConversationStore {
     return [for (final r in rows) messageFromRow(r)];
   }
 
+  /// The skill of the latest user message, of those below [beforeSeq] when
+  /// given; null when that message has no readable skill.
+  Future<SkillPart?> latestUserSkill(
+    int conversationId, {
+    int? beforeSeq,
+  }) async {
+    final rows = await selectMessagesNoBlob(
+      _db,
+      where:
+          "conversation_id = ? AND role = 'user'"
+          '${beforeSeq == null ? '' : ' AND seq < ?'}',
+      variables: [
+        Variable.withInt(conversationId),
+        if (beforeSeq != null) Variable.withInt(beforeSeq),
+      ],
+      descLimit: 1,
+    );
+    return rows.isEmpty
+        ? null
+        : skillOf(messageFromRow(rows.single).message.parts);
+  }
+
   /// The tool rows of the whole chat that are still `pending` or `allowed`,
   /// without provider blobs.
   Future<List<StoredMessage>> openToolCards(int conversationId) async {

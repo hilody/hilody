@@ -189,7 +189,7 @@ void main() {
         // wireTurn accepts the quarantined row and tells the model it did not run.
         final history = await spy.history(rig.conv.id);
         final turns = groupTurns(history);
-        final wired = wireTurn(turns.single, whole: true);
+        final wired = wireTurn(turns.single, whole: true, skillBoundary: null);
         final toolWire = wired.firstWhere((m) => m['role'] == 'tool');
         final toolParts = toolWire['parts']! as List<Object?>;
         final resultWire = toolParts.single! as Map<String, Object?>;
@@ -255,7 +255,7 @@ void main() {
         // wireTurn accepts the quarantined row.
         final history = await spy.history(rig.conv.id);
         final turns = groupTurns(history);
-        final wired = wireTurn(turns.single, whole: true);
+        final wired = wireTurn(turns.single, whole: true, skillBoundary: null);
         final toolWire = wired.firstWhere((m) => m['role'] == 'tool');
         final toolParts = toolWire['parts']! as List<Object?>;
         final resultWire = toolParts.single! as Map<String, Object?>;

@@ -48,6 +48,9 @@ class ChatHarness {
   late final ScriptedChatEngine engine;
   late final RecordingLogReader logs;
   late final ProviderContainer container;
+
+  /// Close it to run the session while no screen listens.
+  late final ProviderSubscription<ChatSessionState> sessionListener;
   late final FakePlaybackWrite playbackWrite;
   final settings = MemorySettingsStore();
   final installId = fileInstallId('Chat', 'someone');
@@ -58,6 +61,7 @@ class ChatHarness {
     List<AiTool> tools = const [],
     FakePlaybackWrite? playbackWrite,
     FakeLibrary? library,
+    FakePlayback? playback,
     ConversationStore Function(AppDatabase db)? makeStore,
   }) async {
     final c = ChatHarness._();
@@ -89,7 +93,11 @@ class ChatHarness {
         pluginPausesProvider.overrideWithValue(c.r.pauses),
         pluginLogReaderProvider.overrideWithValue(c.logs),
         toolEnvFactoryProvider.overrideWithValue(
-          (_) => fakeEnv(library: library, playbackWrite: c.playbackWrite),
+          (_) => fakeEnv(
+            library: library,
+            playback: playback,
+            playbackWrite: c.playbackWrite,
+          ),
         ),
         aiToolRegistryProvider.overrideWithValue(
           AiToolRegistry([
@@ -101,7 +109,7 @@ class ChatHarness {
       ],
     );
     // Keep the session alive like the app does.
-    c.container.listen(chatSessionProvider, (_, _) {});
+    c.sessionListener = c.container.listen(chatSessionProvider, (_, _) {});
     await c.container.read(installedPluginsProvider.future);
     return c;
   }

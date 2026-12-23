@@ -30,8 +30,13 @@ void main() {
     ('a tag run', 'a${tags}b', 'ab'),
     (
       'extra selectors after one letter',
-      'a${cp([0xFE00, 0xFE0F, 0xE0100, 0xE01EF])}b',
-      'a${cp([0xFE00])}b',
+      '漢${cp([0xFE00, 0xFE0F, 0xE0100, 0xE01EF])}b',
+      '漢${cp([0xFE00])}b',
+    ),
+    (
+      'a selector after an ASCII letter or a marker sign',
+      'a\uFE0Fz\uFE00<\uFE0F/\uFE0F-\uFE0F>\uFE0F',
+      'az</->',
     ),
     (
       'selectors with no base',
@@ -40,8 +45,8 @@ void main() {
     ),
     (
       'a selector after a tab or a break that follows a letter',
-      'a\t\uFE0Fa\n\uFE0Fa\r\uFE0F',
-      'a\ta\na\n',
+      '漢\t\uFE0F漢\n\uFE0F漢\r\uFE0F',
+      '漢\t漢\n漢\n',
     ),
     (
       'the tags of a flag sequence',
@@ -61,8 +66,8 @@ void main() {
     ),
     (
       'extra Mongolian selectors after one letter',
-      'a${cp([0x180B, 0x180C, 0x180D, 0x180F])}b ${cp([0x180F])}',
-      'a${cp([0x180B])}b ',
+      '\u1820${cp([0x180B, 0x180C, 0x180D, 0x180F])}b ${cp([0x180F])}',
+      '\u1820${cp([0x180B])}b ',
     ),
   ];
   for (final (name, input, expected) in hidden) {

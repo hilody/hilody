@@ -6,6 +6,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/database/tables/ai_tables.dart';
 
 const _song = TrackRefSnapshot(
@@ -114,6 +115,112 @@ final _allParts = <AiPart>[
 ];
 
 void main() {
+  group('skill part', () {
+    const skill = SkillPart(
+      source: SkillSource.user,
+      id: '12',
+      name: 'DJ',
+      tools: ['search_library'],
+      content: [
+        TextPart('be a DJ'),
+        DataPart(source: DataSource.queue, text: 'q'),
+      ],
+    );
+    Map<String, Object?> json([Map<String, Object?> over = const {}]) => {
+      ...partToJson(skill),
+      ...over,
+    };
+    SkillPart read(Map<String, Object?> j) => partFromJson(j) as SkillPart;
+
+    test('round trips, with a list, no tool and every tool', () {
+      for (final tools in [
+        ['a', 'b'],
+        <String>[],
+        null,
+      ]) {
+        final part = SkillPart(
+          source: SkillSource.store,
+          id: '1',
+          name: 'n',
+          tools: tools,
+          content: skill.content,
+        );
+        final back = decodeParts(encodeParts([part])).single;
+        expect(back, part);
+        expect(skillToolScope([back]), tools);
+      }
+    });
+
+    test('skills with other tools or content are not equal', () {
+      SkillPart part({List<String>? tools, String text = 'a'}) => SkillPart(
+        source: SkillSource.user,
+        id: '1',
+        name: 'n',
+        tools: tools,
+        content: [TextPart(text)],
+      );
+      expect(part(), part());
+      expect(part(), isNot(part(tools: const [])));
+      expect(part(), isNot(part(text: 'b')));
+    });
+
+    test('damaged tools read as no tool, never every tool', () {
+      for (final bad in <Object?>[
+        'search_library',
+        1,
+        {'a': 1},
+        ['a', 2],
+      ]) {
+        expect(read(json({'tools': bad})).tools, isEmpty, reason: '$bad');
+      }
+      expect(read(json()..remove('tools')).tools, isEmpty);
+    });
+
+    test('damaged content reads as no content', () {
+      for (final bad in <Object?>[
+        null,
+        'text',
+        [
+          {'t': 'text', 'text': 'a'},
+          {'t': 'text'},
+        ],
+        [json()],
+        [
+          {'t': 'chip', 'kind': 'nowPlaying'},
+        ],
+      ]) {
+        expect(read(json({'content': bad})).content, isEmpty, reason: '$bad');
+      }
+    });
+
+    test('an unreadable or doubled skill allows no tool', () {
+      for (final bad in [
+        {'t': 'skill'},
+        json({'src': 'elsewhere'}),
+        json({'id': 1}),
+        json()..remove('name'),
+      ]) {
+        final part = partFromJson(bad);
+        expect(part, isA<UnknownPart>(), reason: '$bad');
+        expect(partToJson(part), bad);
+        expect(skillToolScope([part]), isEmpty, reason: '$bad');
+        expect(skillOf([part]), isNull);
+      }
+      for (final two in [
+        [skill, skill],
+        [
+          skill,
+          partFromJson({'t': 'skill'}),
+        ],
+      ]) {
+        expect(skillToolScope(two), isEmpty);
+        expect(skillOf(two), isNull);
+      }
+      expect(skillOf(const [TextPart('a'), skill]), skill);
+      expect(skillToolScope(const [TextPart('a')]), isNull);
+    });
+  });
+
   group('parts codec', () {
     test('every part round-trips through JSON', () {
       final back = decodeParts(encodeParts(_allParts));
