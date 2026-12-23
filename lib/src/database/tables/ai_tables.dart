@@ -114,3 +114,20 @@ class AiMessages extends Table {
   TextColumn get usageJson => text().nullable()();
   IntColumn get createdAt => integer()();
 }
+
+/// Instructions the user saved for the model. Per device.
+///
+/// Times are epoch milliseconds.
+@DataClassName('AiSkillRow')
+class AiSkills extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get description => text()();
+  TextColumn get instructions => text()();
+
+  /// JSON array of tool names; NULL = every enabled tool.
+  TextColumn get toolsJson => text().nullable()();
+  BoolColumn get showInSlash => boolean().withDefault(const Constant(true))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+}

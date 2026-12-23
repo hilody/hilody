@@ -69,6 +69,21 @@ void main() {
     await expectLater(_message(db, 999, 0), throwsConstraint('FOREIGN KEY'));
   });
 
+  test('a skill is shown in the slash list unless told otherwise, and its '
+      'id is never used again', () async {
+    Future<int> insert() => db.customInsert(
+      'INSERT INTO ai_skills '
+      '(name, description, instructions, created_at, updated_at) '
+      "VALUES ('a', '', 'b', 1, 1)",
+    );
+    final first = await insert();
+    final row = await db.customSelect('SELECT * FROM ai_skills').getSingle();
+    expect(row.data['show_in_slash'], 1);
+    expect(row.data['tools_json'], isNull);
+    await db.customStatement('DELETE FROM ai_skills');
+    expect(await insert(), greaterThan(first));
+  });
+
   test('fresh database passes the schema guard', () async {
     final dir = await Directory.systemTemp.createTemp('hilody-ai-tables');
     addTearDown(() => dir.delete(recursive: true));

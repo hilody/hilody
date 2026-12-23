@@ -150,6 +150,7 @@ void main() {
           'index:lyrics_readings_lookup',
           'table:track_reading_prefs',
           'table:track_edits',
+          'table:ai_skills',
         };
         const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
         final expectedMinusLater = {
