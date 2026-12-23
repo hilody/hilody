@@ -10644,6 +10644,66 @@ abstract class AppLocalizations {
   /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
   String get lyricsHiddenNotice;
 
+  /// No description provided for @lyricsPlaceSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics in Now Playing'**
+  String get lyricsPlaceSetting;
+
+  /// No description provided for @lyricsPlaceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get lyricsPlaceSection;
+
+  /// No description provided for @lyricsPlaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.'**
+  String get lyricsPlaceHint;
+
+  /// No description provided for @lyricsPlaceSmallScreens.
+  ///
+  /// In en, this message translates to:
+  /// **'On small screens, Under the cover and Under the title show as Card.'**
+  String get lyricsPlaceSmallScreens;
+
+  /// No description provided for @lyricsPlaceCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get lyricsPlaceCard;
+
+  /// No description provided for @lyricsPlaceUnder.
+  ///
+  /// In en, this message translates to:
+  /// **'Under the cover'**
+  String get lyricsPlaceUnder;
+
+  /// No description provided for @lyricsPlaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Under the title'**
+  String get lyricsPlaceTitle;
+
+  /// No description provided for @lyricsPlaceCardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line, on the card below'**
+  String get lyricsPlaceCardDesc;
+
+  /// No description provided for @lyricsPlaceUnderDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line, centred'**
+  String get lyricsPlaceUnderDesc;
+
+  /// No description provided for @lyricsPlaceTitleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line, after the title'**
+  String get lyricsPlaceTitleDesc;
+
   /// No description provided for @lyricsUndoHide.
   ///
   /// In en, this message translates to:

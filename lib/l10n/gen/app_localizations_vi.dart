@@ -7419,6 +7419,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
 
   @override
+  String get lyricsPlaceSetting => 'Lời ở Đang phát';
+
+  @override
+  String get lyricsPlaceSection => 'Kiểu';
+
+  @override
+  String get lyricsPlaceHint =>
+      'Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.';
+
+  @override
+  String get lyricsPlaceSmallScreens =>
+      'Trên máy màn nhỏ, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
+
+  @override
+  String get lyricsPlaceCard => 'Thẻ';
+
+  @override
+  String get lyricsPlaceUnder => 'Dưới bìa';
+
+  @override
+  String get lyricsPlaceTitle => 'Dưới tên';
+
+  @override
+  String get lyricsPlaceCardDesc => 'Một câu, trên thẻ ở dưới';
+
+  @override
+  String get lyricsPlaceUnderDesc => 'Một câu, căn giữa';
+
+  @override
+  String get lyricsPlaceTitleDesc => 'Một câu, sau tên bài';
+
+  @override
   String get lyricsUndoHide => 'Hiện lại';
 
   @override

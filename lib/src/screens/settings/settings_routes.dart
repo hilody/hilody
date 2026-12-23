@@ -21,6 +21,7 @@ import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
 import 'ui/library/library_settings_page.dart';
 import 'ui/library/removed_songs_page.dart';
+import 'ui/lyrics/lyrics_now_playing_page.dart';
 import 'ui/lyrics/lyrics_settings_page.dart';
 import 'ui/lyrics/reading_settings_page.dart';
 import '../../playback/ui/playback_settings_link.dart';
@@ -28,7 +29,8 @@ import 'ui/playback/playback_settings_page.dart';
 import 'ui/root/settings_root_page.dart';
 
 /// Locations of the Settings pages. A page's header back arrow leads to its
-/// parent: [fonts] and [seekBar] to [appearance], [reading] to [lyrics], for example.
+/// parent: [fonts] and [seekBar] to [appearance], [reading] and
+/// [lyricsNowPlaying] to [lyrics], for example.
 /// The plugin store and its repositories live in `PluginPaths`.
 abstract final class SettingsPaths {
   static const root = '/settings';
@@ -43,6 +45,7 @@ abstract final class SettingsPaths {
   static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
   static const reading = lyricsReadingSettingsLocation;
+  static const lyricsNowPlaying = lyricsNowPlayingSettingsLocation;
   static const ai = aiSettingsLocation;
   static const aiTools = aiSettingsToolsLocation;
   static const aiPrompts = '$aiSettingsLocation/prompts';
@@ -105,6 +108,10 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'reading',
           pageBuilder: (_, s) => _page(s, const ReadingSettingsPage()),
+        ),
+        GoRoute(
+          path: 'now-playing',
+          pageBuilder: (_, s) => _page(s, const LyricsNowPlayingPage()),
         ),
       ],
     ),

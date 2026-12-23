@@ -5,6 +5,10 @@ const String lyricsSettingsLocation = '/settings/lyrics';
 /// Settings › Lyrics › Transliteration.
 const String lyricsReadingSettingsLocation = '$lyricsSettingsLocation/reading';
 
+/// Settings › Lyrics › Lyrics in Now Playing.
+const String lyricsNowPlayingSettingsLocation =
+    '$lyricsSettingsLocation/now-playing';
+
 /// The plugin store filtered to lyrics plugins (`?kind=lyrics`), where "Thêm
 /// nguồn lời trực tuyến" leads. Same reason as [lyricsSettingsLocation]: the
 /// store route belongs to `screens/plugins`, which this module cannot import.

@@ -8224,6 +8224,38 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lyrics hidden until the next song. Reopen in ⋮.';
 
   @override
+  String get lyricsPlaceSetting => 'Lyrics in Now Playing';
+
+  @override
+  String get lyricsPlaceSection => 'Style';
+
+  @override
+  String get lyricsPlaceHint =>
+      'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.';
+
+  @override
+  String get lyricsPlaceSmallScreens =>
+      'On small screens, Under the cover and Under the title show as Card.';
+
+  @override
+  String get lyricsPlaceCard => 'Card';
+
+  @override
+  String get lyricsPlaceUnder => 'Under the cover';
+
+  @override
+  String get lyricsPlaceTitle => 'Under the title';
+
+  @override
+  String get lyricsPlaceCardDesc => 'One line, on the card below';
+
+  @override
+  String get lyricsPlaceUnderDesc => 'One line, centred';
+
+  @override
+  String get lyricsPlaceTitleDesc => 'One line, after the title';
+
+  @override
   String get lyricsUndoHide => 'Show again';
 
   @override
