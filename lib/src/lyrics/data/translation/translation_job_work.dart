@@ -167,10 +167,12 @@ class TranslationJobWork {
           );
         }
         final progressed = outcomes.contains((null, null));
+        final server = outcomes.any((o) => o.$2 == RequeueReason.server);
         // A dropped waiter ends the job only when nobody wants it any more,
-        // or nothing was kept (so the loop always ends).
+        // or nothing was kept or is to be sent again (once per line, so the
+        // loop always ends).
         if (outcomes.any((o) => o.$1 is JobDropped) &&
-            !(progressed && _wanted(job))) {
+            !((progressed || server) && _wanted(job))) {
           return const JobDropped();
         }
         final failed = JobFailedEnd(
@@ -190,7 +192,9 @@ class TranslationJobWork {
         }
         // Outside the gate: other jobs send while this one waits, and the next
         // round asks again whether this one still may.
-        if (outcomes.any((o) => o.$2 == RequeueReason.server)) {
+        if (server) {
+          // What the other chunk brought shows during the wait.
+          progress();
           await Future<void>.delayed(serverRetryDelay!);
         }
       }
@@ -227,8 +231,8 @@ class TranslationJobWork {
           job.detected.addAll(answer.detected);
           return (await _keep(job, snap, answer.texts), null);
         case ChunkFailed(:final failure):
-          // Only here: a server failure of this app's own (the catch below, a
-          // cache write) is not the service's and is never sent again.
+          // Only here: the catch below and a failed cache write are not the
+          // service's, and a new send would not help them.
           if (failure is ServerFailure &&
               serverRetryDelay != null &&
               !chunk.any(serverRetried.contains)) {

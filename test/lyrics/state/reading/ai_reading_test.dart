@@ -21,6 +21,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
+import '../../../support/async_settle.dart';
 import '../../support/ai_reading_harness.dart';
 import '../../translation/support/translation_harness.dart'
     show lyricsBoxProvider;
@@ -265,6 +266,42 @@ void main() {
       }
       expect(t.runs.skip(2).expand(sentLines), lines);
       expect(sub.read().map.keys, lines);
+    });
+
+    test('a server error beside a dropped chunk is sent again, not lost, for '
+        'lyrics shown again', () async {
+      final other = await t.song('b.flac', [for (final l in _long) 'の$l']);
+      final (_, first) = await inFlight();
+      first.close();
+      await t.settle();
+      final sub = watch(other);
+      t.open(other);
+      await t.run();
+      hand.answer(romanized);
+      await t.settle();
+      app(hidden);
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      app(shown);
+      await t.run();
+      final failed = sentLines(t.runs.last);
+      hand.answer((_) => const RunScriptError(RunErrorKind.server, 'x'));
+      // The real wait of the reading engine before it asks again.
+      await until(
+        () => hand.running.isNotEmpty,
+        timeout: const Duration(seconds: 10),
+      );
+      expect(sub.read().status, isA<StatusLoading>());
+      while (hand.running.isNotEmpty) {
+        hand.answer(romanized);
+        await t.run();
+      }
+      expect(
+        t.runs.skip(2).map(sentLines).where((l) => '$l' == '$failed'),
+        hasLength(2),
+      );
+      expect(sub.read().map.keys, [for (final l in _long) 'の$l']);
     });
 
     test('a window without focus still counts as open', () async {

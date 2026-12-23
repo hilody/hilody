@@ -75,6 +75,18 @@ void main() {
     expect(rig.jobs.statuses, isEmpty);
   });
 
+  test('the chunk that came back shows while the other one waits', () async {
+    rigOf(parallel: 2, maxLines: 1, delay: const Duration(milliseconds: 200));
+    script([_serverError]);
+    rig.jobs.request(key, const JobRequest(lines: lines), view);
+    await until(() {
+      final status = rig.jobs.statuses[key];
+      return status is JobRunning && status.linesDone == 1;
+    });
+    expect(rig.runner.calls, hasLength(2), reason: 'not sent again yet');
+    await rig.jobs.whenIdle();
+  });
+
   test('each chunk of a pass has its own resend', () async {
     rigOf(maxLines: 1);
     script([_serverError, null, _serverError]);
