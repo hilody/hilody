@@ -228,6 +228,24 @@ void main() {
     expect(log.out.last, 0);
   });
 
+  for (final dragging in [false, true]) {
+    testWidgets('removed under a ${dragging ? 'dragging' : 'resting'} finger '
+        'it does nothing more', (tester) async {
+      final log = _Log();
+      await tester.pumpWidget(_page(log));
+      final finger = await tester.startGesture(_rest.point(0.3));
+      if (dragging) await finger.moveBy(_tangent(_rest, 0.3) * 30);
+      await _travel(tester);
+      await tester.pumpWidget(_page(log, gone: true));
+      await finger.moveBy(const Offset(10, 0));
+      await finger.up();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(log.seeks, isEmpty);
+      // A timer left behind fails the test when it ends.
+    });
+  }
+
   testWidgets('a drag along the track seeks on release', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));

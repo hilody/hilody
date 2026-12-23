@@ -262,6 +262,8 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   }
 
   void _pointer(PointerEvent event) {
+    // A bar that left the tree still gets the rest of its finger's events.
+    if (!mounted) return;
     if (event is PointerDownEvent) {
       if (_finger != null) return;
       _finger = event.pointer;
