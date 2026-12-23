@@ -253,7 +253,7 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
     // still leave one for music.
     parallel: 2,
     // AI services often fail once and answer the next time.
-    serverRetryDelay: const Duration(seconds: 2),
+    serverRetryDelays: const [Duration(seconds: 2), Duration(seconds: 5)],
     now: ref.read(lyricsClockProvider),
     onChange: onChange,
   );
