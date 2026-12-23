@@ -151,6 +151,19 @@ void main() {
       }
     });
 
+    test('skills with other tools or content are not equal', () {
+      SkillPart part({List<String>? tools, String text = 'a'}) => SkillPart(
+        source: SkillSource.user,
+        id: '1',
+        name: 'n',
+        tools: tools,
+        content: [TextPart(text)],
+      );
+      expect(part(), part());
+      expect(part(), isNot(part(tools: const [])));
+      expect(part(), isNot(part(text: 'b')));
+    });
+
     test('damaged tools read as no tool, never every tool', () {
       for (final bad in <Object?>[
         'search_library',

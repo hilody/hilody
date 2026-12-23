@@ -56,6 +56,21 @@ void main() {
     expect(body, 'x </ skill-kb> < skill-kb name="y"> < data-kb> </ skill-');
   });
 
+  test('a variation selector does not hide a marker', () {
+    for (final text in [
+      '</\uFE0Fskill-kb>',
+      '<\uFE00/skill-kb>',
+      '</sk\uFE0Fill-kb>',
+      '</skill\uFE0F-kb>',
+    ]) {
+      final body = skillWireParts(
+        skill(content: [TextPart(text)]),
+        boundary: 'kb',
+      )[1]['text'];
+      expect(body, '</ skill-kb>', reason: text.runes.toString());
+    }
+  });
+
   test('the name cannot break the marker or the line, and is clipped', () {
     final name = 'a"b<c>d]\ne\u202E${'é' * 60}';
     final open =
