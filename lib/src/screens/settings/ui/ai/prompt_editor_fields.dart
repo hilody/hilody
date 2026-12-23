@@ -6,6 +6,7 @@ import '../../../../ai/domain/settings/prompt_template.dart';
 import '../../../../ai/domain/variables/variable_catalog.dart';
 import '../../../../ai/ui/ai_builtin_texts.dart';
 import 'prompt_editor_text.dart';
+import 'variable_chip_row.dart';
 
 /// A text controller that never holds more than [maxChars] code points: an
 /// edit or a paste that would pass the limit is dropped and the text and
@@ -84,8 +85,6 @@ class PromptBodyField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final shown = line;
     return Padding(
       padding: const EdgeInsets.all(KSpace.x4),
@@ -107,43 +106,7 @@ class PromptBodyField extends StatelessWidget {
             warning: shown is PromptLineWarning ? shown.text : null,
           ),
           const KGap(KSpace.x3),
-          Semantics(
-            container: true,
-            label: l10n.aiSetEdVars,
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      KIcons.variable,
-                      size: KIconSize.xs,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: KSpace.x1),
-                    Text(
-                      '${l10n.aiSetEdVars}:',
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-                for (final v in variableCatalog)
-                  Tooltip(
-                    message: variableDescription(l10n, v),
-                    child: KChip.token(
-                      label: Text(variableToken(v)),
-                      semanticLabel: variableToken(v),
-                      onTap: () => onInsert(v),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          VariableChipRow(onInsert: onInsert),
         ],
       ),
     );

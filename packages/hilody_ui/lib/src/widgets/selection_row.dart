@@ -299,7 +299,7 @@ class SelectionRow extends StatelessWidget {
               ? KSpace.x6 - KMediaCard.sidePadding
               : 0,
           style: switch (edges) {
-            KRowEdges.fullBleed => KMediaCardStyle.flat,
+            KRowEdges.fullBleed || KRowEdges.card => KMediaCardStyle.flat,
             KRowEdges.inset => KMediaCardStyle.card,
             null => KMediaCardStyle.auto,
           },

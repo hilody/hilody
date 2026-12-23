@@ -621,6 +621,7 @@ void main() {
   for (final (edges, label) in [
     (KRowEdges.fullBleed, 'full-bleed'),
     (KRowEdges.inset, 'inset'),
+    (KRowEdges.card, 'card'),
   ]) {
     testWidgets('tint edges under a $label host', (tester) async {
       useWindow(tester, const Size(400, 800));
@@ -643,7 +644,7 @@ void main() {
                   .shape
               as RoundedRectangleBorder;
       final radius = shape.borderRadius as BorderRadius;
-      if (edges == KRowEdges.fullBleed) {
+      if (edges != KRowEdges.inset) {
         expect(rect.left, 0);
         expect(rect.right, 400);
         expect(radius, BorderRadius.zero);
@@ -655,7 +656,9 @@ void main() {
     });
   }
 
-  testWidgets('content lines up at 24 dp in both modes', (tester) async {
+  testWidgets('content sits at 24 dp in a modal, at 16 dp in a card', (
+    tester,
+  ) async {
     useWindow(tester, const Size(400, 800));
     final lefts = <double>[];
     for (final edges in KRowEdges.values) {
@@ -673,7 +676,7 @@ void main() {
       );
       lefts.add(tester.getTopLeft(find.byIcon(Icons.add)).dx);
     }
-    expect(lefts, [24, 24]);
+    expect(lefts, [24, 24, 16]);
   });
 
   _pickerTintTest();

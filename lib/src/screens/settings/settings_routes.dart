@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../ai/state/skill_ops.dart';
 import '../../ai/ui/ai_settings_link.dart';
 import '../../lyrics/ui/lyrics_settings_link.dart';
 import '../plugins/plugin_routes.dart';
@@ -11,8 +12,10 @@ import 'ui/about/about_settings_page.dart';
 import 'state/ai_prompt_editor_guard.dart';
 import 'ui/ai/ai_prompts_page.dart';
 import 'ui/ai/ai_settings_page.dart';
+import 'ui/ai/ai_skills_page.dart';
 import 'ui/ai/ai_tools_page.dart';
 import 'ui/ai/prompt_editor_page.dart';
+import 'ui/ai/skill_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
@@ -53,6 +56,14 @@ abstract final class SettingsPaths {
 
   /// The prompt editor of the template at [index] of the stored list.
   static String aiPrompt(int index) => '$aiPrompts/$index';
+  static const aiSkills = aiSettingsSkillsLocation;
+  static const aiSkillNew = '$aiSkills/new';
+
+  static String aiSkill(String id) => '$aiSkills/${Uri.encodeComponent(id)}';
+
+  /// A new skill filled from the skill [id].
+  static String aiSkillCopy(String id) =>
+      '$aiSkillNew?copy=${Uri.encodeQueryComponent(id)}';
   static const about = '/settings/about';
 }
 
@@ -124,13 +135,46 @@ GoRoute buildSettingsRoute() => GoRoute(
           pageBuilder: (_, s) => _page(s, const AiToolsPage()),
         ),
         GoRoute(
+          path: 'skills',
+          pageBuilder: (_, s) => _page(s, const AiSkillsPage()),
+          routes: [
+            GoRoute(
+              path: 'new',
+              pageBuilder: (_, s) => _page(
+                s,
+                AiSkillEditorPage(
+                  key: ValueKey(s.uri.query),
+                  id: s.uri.queryParameters['copy'],
+                  copy: s.uri.queryParameters.containsKey('copy'),
+                  shown: switch (s.extra) {
+                    final SkillDraft draft => draft,
+                    _ => null,
+                  },
+                ),
+              ),
+              onExit: _askBeforeLeavingEditor,
+            ),
+            GoRoute(
+              path: ':id',
+              pageBuilder: (_, s) => _page(
+                s,
+                AiSkillEditorPage(
+                  key: ValueKey(s.pathParameters['id']),
+                  id: s.pathParameters['id'],
+                ),
+              ),
+              onExit: _askBeforeLeavingEditor,
+            ),
+          ],
+        ),
+        GoRoute(
           path: 'prompts',
           pageBuilder: (_, s) => _page(s, const AiPromptsPage()),
           routes: [
             GoRoute(
               path: 'new',
               pageBuilder: (_, s) => _page(s, const AiPromptEditorPage()),
-              onExit: _askBeforeLeavingPrompt,
+              onExit: _askBeforeLeavingEditor,
             ),
             GoRoute(
               path: ':index',
@@ -142,7 +186,7 @@ GoRoute buildSettingsRoute() => GoRoute(
                   index: int.tryParse(s.pathParameters['index'] ?? '') ?? -1,
                 ),
               ),
-              onExit: _askBeforeLeavingPrompt,
+              onExit: _askBeforeLeavingEditor,
             ),
           ],
         ),
@@ -157,10 +201,10 @@ GoRoute buildSettingsRoute() => GoRoute(
   ],
 );
 
-/// Leaving the prompt editor by any route change (a sidebar item, the top bar,
-/// a link) asks "Bỏ thay đổi?" when the editor holds unsaved edits; the open
-/// editor page answers.
-Future<bool> _askBeforeLeavingPrompt(BuildContext context, GoRouterState _) {
+/// Leaving the prompt or skill editor by any route change (a sidebar item, the
+/// top bar, a link) asks "Bỏ thay đổi?" when the editor holds unsaved edits;
+/// the open editor page answers.
+Future<bool> _askBeforeLeavingEditor(BuildContext context, GoRouterState _) {
   final guard = ProviderScope.containerOf(
     context,
     listen: false,

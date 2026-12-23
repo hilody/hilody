@@ -484,7 +484,7 @@ void main() {
       size: const Size(400, 1600),
     );
     expect(
-      find.text('AI services, permissions, tools, prompts, history'),
+      find.text('AI services, permissions, tools, skills, prompts, history'),
       findsOneWidget,
     );
     await tester.tap(find.text('AI chat'));

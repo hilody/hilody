@@ -28,6 +28,7 @@ import '../test/screens/plugins/support/install_fixtures.dart';
 import '../test/screens/plugins/support/page_fixtures.dart';
 import '../test/screens/plugins/support/plugin_fixtures.dart';
 import '../test/screens/settings/ai/ai_settings_host.dart';
+import '../test/screens/settings/ai/ai_skills_host.dart';
 import '../test/screens/settings/support/settings_host.dart'
     show SettingsHarness;
 import '../test/support/memory_settings_store.dart';
@@ -86,9 +87,13 @@ MemorySettingsStore _promptStore(List<PromptTemplate> list) {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async => _l = await loadViStrings());
+
+  // The phone's own keyboard would open and cover part of the small window.
+  setUp(binding.testTextInput.register);
+  tearDown(binding.testTextInput.unregister);
 
   for (final MapEntry(key: shell, value: size) in aiSettingsShells.entries) {
     Future<void> shot(WidgetTester t, String name) =>
@@ -324,6 +329,60 @@ void main() {
         expect(h.store.read('ai.prompts'), isNotNull);
         await shot(tester, '07d-prompts-restored-toast');
         await tester.pumpAndSettle(const Duration(seconds: 6));
+      });
+
+      testWidgets('13a skills: rows, one to fix, and the card row', (
+        tester,
+      ) async {
+        final db = SkillDb();
+        await db.add(
+          'DJ buổi tối',
+          description: 'Xếp hàng đợi nhịp chậm dần cho buổi tối',
+        );
+        await db.add(
+          'Nhạc theo thời tiết',
+          instructions: 'Gợi ý nhạc hợp {{weather}}.',
+        );
+        await open(tester, overrides: db.overrides);
+        await aiSettingsReveal(tester, find.text(_l.aiSetSkillsTitle));
+        expect(find.byType(KAlertDot), findsOneWidget);
+        await shot(tester, '13a-skill-card-row');
+        await tester.tap(find.text(_l.aiSetSkillsTitle));
+        await tester.pumpAndSettle();
+        expect(find.text(_l.aiSetSkillBadLine('{{weather}}')), findsOneWidget);
+        await shot(tester, '13b-skills');
+      });
+
+      testWidgets('13c skills: empty', (tester) async {
+        await open(
+          tester,
+          location: SettingsPaths.aiSkills,
+          overrides: SkillDb().overrides,
+        );
+        expect(find.text(_l.aiSetSkillsEmpty), findsOneWidget);
+        await shot(tester, '13c-skills-empty');
+      });
+
+      testWidgets('14 skill editor: saved skill and chosen tools', (
+        tester,
+      ) async {
+        final db = SkillDb();
+        final id = await db.add(
+          'Playlist theo mood',
+          description: 'Tạo playlist từ thư viện theo tâm trạng bạn tả',
+          instructions: 'Gợi ý bài hợp nghe sau {{title}}.',
+          tools: const [],
+        );
+        await open(
+          tester,
+          location: SettingsPaths.aiSkill(id),
+          overrides: db.overrides,
+        );
+        expect(find.text(_l.aiSetSkillEdTitleEdit), findsOneWidget);
+        await aiSettingsReveal(tester, find.text(_l.aiSetSkillToolsNone));
+        await shot(tester, '14a-skill-editor-tools');
+        await aiSettingsReveal(tester, find.text(_l.aiSetSkillDeleteRow));
+        await shot(tester, '14b-skill-editor-bottom');
       });
 
       testWidgets('08a history: N conversations', (tester) async {

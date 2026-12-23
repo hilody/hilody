@@ -69,7 +69,7 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
     final reason = widget.disabledReason;
     final active = widget.enabled && reason == null && widget.onTap != null;
     final edges = KRowEdgesScope.maybeOf(context);
-    final bleed = !widget.running && edges == KRowEdges.fullBleed;
+    final bleed = !widget.running && edges.bleeds;
     final radius = widget.dense
         ? edges.corners(KRadius.md)
         : desktop
