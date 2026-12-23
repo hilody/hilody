@@ -441,6 +441,12 @@ void main() {
     expect(_light(inside), greaterThan(0.9));
     expect(_light(rim), lessThan(_light(inside) - 0.15));
     expect(_light(shaded), lessThan(_light(ground) - 0.05));
+    // The shadow does not fade towards the side of the screen.
+    final [side, near] = await windowPixels(tester, [
+      Offset(0, arc.edgeAt(0) + 4),
+      Offset(3, arc.edgeAt(3) + 4),
+    ]);
+    expect(_light(side), closeTo(_light(near), 0.01));
     // Round: the picture's box goes on below the edge.
     expect(edge + 60, lessThan(arc.coverHeight));
   });
