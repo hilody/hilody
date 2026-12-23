@@ -1,0 +1,186 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+
+import '../../../support/async_settle.dart';
+import '../support/translation_test_support.dart';
+
+const _a = 'plugin-a';
+const _serverError = RunScriptError(RunErrorKind.server, 'x');
+const _serverFailed = JobFailed(TranslationFailure.server(), version: 1);
+
+/// The one automatic resend of a chunk the service answered with a server
+/// error.
+void main() {
+  const lines = ['a', 'b'];
+  final key = keyOf(hashOf(lines));
+  final view = Object();
+  late EngineRig rig;
+
+  EngineRig rigOf({
+    Duration? delay = const Duration(milliseconds: 1),
+    int parallel = 1,
+    int maxLines = 50,
+  }) {
+    final r = EngineRig(serverRetryDelay: delay, parallel: parallel);
+    r.services.plugins[_a] = snapshotOf(_a, maxLines: maxLines);
+    addTearDown(r.dispose);
+    return rig = r;
+  }
+
+  /// Answers the runs in order; past the end of [fail] they translate.
+  void script(List<RunOutcome?> fail) {
+    var run = 0;
+    rig.runner.on(_a, 'translate', (request, _) {
+      final i = run++;
+      return (i < fail.length ? fail[i] : null) ?? translated(request);
+    });
+  }
+
+  List<List<String>> sent() => rig.runner.calls.map(sentLines).toList();
+
+  Future<void> finish([List<String> of = lines]) async {
+    rig.jobs.request(key, JobRequest(lines: of), view);
+    await rig.jobs.whenIdle();
+  }
+
+  test('a server error then an answer: sent once more, no failure', () async {
+    rigOf();
+    script([_serverError]);
+    await finish();
+    expect(sent(), [lines, lines]);
+    expect(rig.jobs.statuses, isEmpty);
+    expect(rig.seen.expand((s) => s.values).whereType<JobFailed>(), isEmpty);
+  });
+
+  test('two server errors: the failure, after exactly two sends', () async {
+    rigOf();
+    script([_serverError, _serverError]);
+    await finish();
+    expect(sent(), [lines, lines]);
+    expect(rig.jobs.statuses[key], _serverFailed);
+  });
+
+  test('one of two chunks fails: only that one is sent again', () async {
+    rigOf(parallel: 2, maxLines: 1);
+    script([_serverError]);
+    await finish();
+    expect(sent(), [
+      ['a'],
+      ['b'],
+      ['a'],
+    ]);
+    expect(rig.jobs.statuses, isEmpty);
+  });
+
+  test('each chunk of a pass has its own resend', () async {
+    rigOf(maxLines: 1);
+    script([_serverError, null, _serverError]);
+    await finish();
+    expect(sent(), [
+      ['a'],
+      ['a'],
+      ['b'],
+      ['b'],
+    ]);
+    expect(rig.jobs.statuses, isEmpty);
+  });
+
+  for (final (name, outcome, delay) in <(String, RunOutcome, Duration?)>[
+    ('429', const RunScriptError(RunErrorKind.rateLimited, 'x'), Duration.zero),
+    ('quota', const RunScriptError(RunErrorKind.quota, 'x'), Duration.zero),
+    ('network', const RunFailed(RunFailReason.timeout), Duration.zero),
+    ('no delay (translation)', _serverError, null),
+  ]) {
+    test('$name: one send, failed at once', () async {
+      rigOf(delay: delay);
+      script([outcome]);
+      await finish();
+      expect(sent(), [lines]);
+      expect(rig.jobs.statuses[key], isA<JobFailed>());
+    });
+  }
+
+  test("the other chunk's error the user must act on does not wait", () async {
+    rigOf(delay: const Duration(hours: 1), parallel: 2, maxLines: 1);
+    script([_serverError, const RunScriptError(RunErrorKind.auth, 'x')]);
+    await finish();
+    expect(rig.runner.calls, hasLength(2));
+    expect(
+      rig.jobs.statuses[key],
+      const JobFailed(TranslationFailure.badKey(), version: 1),
+    );
+  });
+
+  test('while waiting: still running, and the gate is free', () async {
+    rigOf(delay: const Duration(milliseconds: 100));
+    script([_serverError]);
+    rig.jobs.request(key, const JobRequest(lines: lines), view);
+    await until(() => rig.runner.calls.length == 1);
+    final other = keyOf(hashOf(['z']));
+    rig.jobs.request(other, const JobRequest(lines: ['z']), view);
+    await until(() => rig.runner.calls.length == 2);
+    expect(sent().last, ['z']);
+    expect(rig.jobs.statuses[key], isA<JobRunning>());
+    await rig.jobs.whenIdle();
+    expect(sent().last, lines);
+  });
+
+  for (final (name, stop) in <(String, void Function())>[
+    ('the last view leaves', () => rig.jobs.release(key, view)),
+    ('the job may no longer send', () => rig.on = false),
+    ('the engine is disposed', () => rig.jobs.dispose()),
+  ]) {
+    test('$name while waiting: nothing is sent again', () async {
+      rigOf(delay: const Duration(milliseconds: 50));
+      script([_serverError]);
+      rig.jobs.request(key, const JobRequest(lines: lines), view);
+      await until(() => rig.runner.calls.length == 1);
+      await pumpEventQueue();
+      stop();
+      await rig.jobs.whenIdle();
+      expect(sent(), [lines]);
+      expect(rig.jobs.statuses, isEmpty);
+    });
+  }
+
+  test('a re-run cancelled while waiting is not sent again', () async {
+    rigOf(delay: const Duration(milliseconds: 50));
+    script([_serverError]);
+    rig.jobs.request(key, const JobRequest(lines: lines), view, forced: true);
+    await until(() => rig.runner.calls.length == 1);
+    await pumpEventQueue();
+    rig.jobs.cancelForced(key);
+    await rig.jobs.whenIdle();
+    expect(sent(), [lines]);
+    expect(rig.jobs.statuses, isEmpty);
+  });
+
+  test('an answer the store cannot keep is not sent again', () async {
+    final r = EngineRig(
+      cache: _NoWriteStore.new,
+      serverRetryDelay: Duration.zero,
+    );
+    r.services.plugins[_a] = snapshotOf(_a);
+    addTearDown(r.dispose);
+    rig = r;
+    script([]);
+    await finish();
+    expect(sent(), [lines]);
+    expect(rig.jobs.statuses[key], _serverFailed);
+  });
+}
+
+class _NoWriteStore extends TranslationCacheStore {
+  _NoWriteStore(super.db);
+
+  @override
+  Future<TranslationWrite> mergeChunk(
+    TranslationKey key,
+    Map<String, String> lines, {
+    required String settingsJson,
+    required int now,
+  }) async => TranslationWrite.failed;
+}

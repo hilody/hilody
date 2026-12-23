@@ -252,6 +252,8 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
     // The plugin runtime has four slots: two readings and one translation
     // still leave one for music.
     parallel: 2,
+    // AI services often fail once and answer the next time.
+    serverRetryDelay: const Duration(seconds: 2),
     now: ref.read(lyricsClockProvider),
     onChange: onChange,
   );

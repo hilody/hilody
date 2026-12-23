@@ -276,7 +276,9 @@ script and `AiReadingStore`.
   drops the old install's job and failure.
 - **Two at a time.** A run sends two chunks together (`parallel: 2`), keeps each
   answer as it arrives, shows it at once, and judges the round when both are in. Two readings and
-  one translation leave one of the four runtime slots for music.
+  one translation leave one of the four runtime slots for music. A chunk the
+  service answers with a server error is sent once more after 2 s, once per
+  chunk in a run (translation reports it at once).
 - **What.** The unique lines of the song's own language, bracketed readings
   taken out; lines holding both kana and Hangul are left to the engine; no
   title or artist. Nothing for reading off, the style "off", or a `yue` tag of

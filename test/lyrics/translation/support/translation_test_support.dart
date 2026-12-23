@@ -122,6 +122,7 @@ class EngineRig {
     TranslationCacheStore Function(AppDatabase)? cache,
     this.script = const TranslateScript(),
     this.parallel = 1,
+    this.serverRetryDelay,
   }) {
     db = openTestDb();
     store = cache?.call(db) ?? TranslationCacheStore(db);
@@ -130,6 +131,7 @@ class EngineRig {
 
   final ChunkScript script;
   final int parallel;
+  final Duration? serverRetryDelay;
   late final AppDatabase db;
   late final TranslationCacheStore store;
   final runner = FakePluginRunner();
@@ -153,6 +155,7 @@ class EngineRig {
     mayRun: (key, _) => on && service == key.installId,
     now: () => clock.millisecondsSinceEpoch,
     parallel: parallel,
+    serverRetryDelay: serverRetryDelay,
     onChange: () {
       changes++;
       seen.add(jobs.statuses);

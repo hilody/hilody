@@ -35,6 +35,10 @@ enum RequeueReason {
 
   /// The plugin was switched (update, repair, remove) while the chunk ran.
   pluginChanged,
+
+  /// The service answered with a server error and the job asks once more. The
+  /// job's own reading of a [ChunkFailed]; the runner never sends it.
+  server,
 }
 
 /// Nothing usable came back and nothing is wrong: ask again.

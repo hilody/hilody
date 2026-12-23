@@ -28,11 +28,16 @@ class TranslationJobWork {
     required this.alive,
     this.keepSent = false,
     this.parallel = 1,
+    this.serverRetryDelay,
   });
 
   /// A normal run remembers the lines it has: a cache cleared under it sends
   /// none of them again and gets them back with the next chunk.
   final bool keepSent;
+
+  /// A chunk the service answered with a server error is sent once more after
+  /// this wait; null fails at once.
+  final Duration? serverRetryDelay;
 
   /// Chunks of one job in flight at once; a round ends when all have answered.
   final int parallel;
@@ -59,6 +64,8 @@ class TranslationJobWork {
   Future<JobEnd> run(JobState job, void Function(JobStatus) onProgress) async {
     var busyRetried = false;
     var switches = 0;
+    // Lines already sent again after a server error: one more send per pass.
+    final serverRetried = <String>{};
     try {
       while (true) {
         if (!alive()) return const JobDropped();
@@ -131,7 +138,7 @@ class TranslationJobWork {
         // chunk sent has answered.
         final outcomes = await Future.wait([
           for (final chunk in batch)
-            _chunk(job, snap, chunk).then((outcome) {
+            _chunk(job, snap, chunk, serverRetried).then((outcome) {
               pending--;
               if (outcome == (null, null)) {
                 kept++;
@@ -181,6 +188,11 @@ class TranslationJobWork {
           if (busyRetried) return failed;
           busyRetried = true;
         }
+        // Outside the gate: other jobs send while this one waits, and the next
+        // round asks again whether this one still may.
+        if (outcomes.any((o) => o.$2 == RequeueReason.server)) {
+          await Future<void>.delayed(serverRetryDelay!);
+        }
       }
     } on Object catch (e) {
       // Only the type: the message of a plugin or database error may hold
@@ -197,6 +209,7 @@ class TranslationJobWork {
     JobState job,
     ServiceSnapshot snap,
     List<String> chunk,
+    Set<String> serverRetried,
   ) async {
     try {
       final result = await gate.run(
@@ -214,6 +227,14 @@ class TranslationJobWork {
           job.detected.addAll(answer.detected);
           return (await _keep(job, snap, answer.texts), null);
         case ChunkFailed(:final failure):
+          // Only here: a server failure of this app's own (the catch below, a
+          // cache write) is not the service's and is never sent again.
+          if (failure is ServerFailure &&
+              serverRetryDelay != null &&
+              !chunk.any(serverRetried.contains)) {
+            serverRetried.addAll(chunk);
+            return (null, RequeueReason.server);
+          }
           return (JobFailedEnd(failure, version: snap.version), null);
         case ChunkRequeue(:final reason):
           return (null, reason);

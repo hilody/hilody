@@ -32,6 +32,7 @@ class TranslationJobs {
     required this.onChange,
     bool keepSent = false,
     int parallel = 1,
+    Duration? serverRetryDelay,
   }) {
     _work = TranslationJobWork(
       runner: runner,
@@ -39,6 +40,7 @@ class TranslationJobs {
       services: services,
       gate: TranslationGate(parallel),
       parallel: parallel,
+      serverRetryDelay: serverRetryDelay,
       now: now,
       mayRun: mayRun,
       alive: () => !_disposed,
