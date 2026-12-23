@@ -275,6 +275,13 @@ the error and stack trace while storing `'tool failed'`.
   `SendOversize.skillName` name the skill the value came from.
   `ConversationStore.latestUserSkill` (and `latestUserSkillProvider`) reads the
   skill of the latest user message directly, not from the message window.
+- **The chosen skill (`state/chat_view/composer_skill.dart`):** `send` takes it
+  itself, so every caller carries it; a failed read is `SendFailed`, never a
+  send without it. The choice per conversation (`composerSkillOverridesProvider`,
+  a skill or none) is in memory; without one `activeSkillProvider` follows the
+  latest user message, so after a restart a removed skill is back. A deleted
+  skill reads as none. An accepted send stores what it sent as the choice
+  unless the user chose meanwhile; `newConversation` and deleting clear it.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

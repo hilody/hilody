@@ -25,4 +25,4 @@ final aiSkillsProvider = FutureProvider<List<AiSkill>>((ref) async {
     // List.sort is not stable: "Lời" and "Lối" would swap places.
     return byFold != 0 ? byFold : a.name.compareTo(b.name);
   });
-});
+}, retry: (_, _) => null);

@@ -31,6 +31,7 @@ import 'chat_session_env.dart';
 import 'chat_session_plugin.dart';
 import 'chat_session_replay.dart';
 import 'chat_session_state.dart';
+import 'chat_view/composer_skill.dart';
 
 export 'chat_send.dart';
 export 'chat_session_state.dart';
@@ -97,6 +98,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     if (current != null &&
         await _store.conversation(current) != null &&
         await _store.latestSeq(current) == 0) {
+      _skillChoices.remove(current);
       return current;
     }
     await _closeDriver();
@@ -118,6 +120,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         empty.id,
         ref.read(aiDefaultPermissionProvider),
       );
+      _skillChoices.remove(empty.id);
       await _start(empty.id);
       return empty.id;
     }
@@ -148,6 +151,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     final wasOpen = state.conversationId == id;
     if (wasOpen) await _closeDriver();
     await _store.delete(id);
+    _skillChoices.remove(id);
     _recoveredConversations.remove(id);
     _liveSaveFailedConversations.remove(id);
     _stopDebt.clear(id);
@@ -159,6 +163,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> deleteAll() => _exclusive(() async {
     await _closeDriver();
     await _store.deleteAll();
+    _skillChoices.clear();
     _recoveredConversations.clear();
     _liveSaveFailedConversations.clear();
     _stopDebt.clearAll();
@@ -174,15 +179,23 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   // ── The turn ───────────────────────────────────────────────────────────
 
-  /// Sends [text] (variables filled, attached chips resolved) and runs the
-  /// turn. Attachments are cleared only when the send is accepted.
+  /// Sends [text] (variables filled, attached chips resolved) with the active
+  /// skill and runs the turn. Attachments are cleared only when the send is
+  /// accepted.
   Future<SendResult> send(String text, {bool shortVersion = false}) async {
     final attached = ref.read(chatAttachmentsProvider).attached;
     if (text.trim().isEmpty && attached.isEmpty) return const SendFailed();
+    final choices = ref.read(composerSkillOverridesProvider);
     try {
-      if (_driver == null) await newConversation();
+      final opens = _driver == null;
+      if (opens) await newConversation();
       final driver = _driver;
       final id = state.conversationId;
+      // What the choice must still be for an accepted send to replace it
+      // (opening the conversation here has just cleared it).
+      final expected = opens
+          ? ref.read(composerSkillOverridesProvider)[id]
+          : choices[id];
       final conversation = id == null ? null : await _store.conversation(id);
       if (driver == null || id == null || conversation == null) {
         return const SendFailed();
@@ -190,6 +203,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       final readiness = await readChatReadiness(ref, conversation);
       if (readiness is! ChatReady) return SendBlocked(readiness);
 
+      final skill = await readSkillFor(ref, id, choices[id]);
       final settings = await _env.settings();
       final prepared = await prepareMessage(
         text: text,
@@ -199,6 +213,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         groupEnabled: settings.groupEnabled,
         varBypass: ref.read(aiVarBypassProvider),
         shortVersion: shortVersion,
+        skill: skill,
       );
       if (prepared.failure != null) return prepared.failure!;
 
@@ -209,6 +224,11 @@ class ChatSessionController extends Notifier<ChatSessionState> {
           // The message is stored and running: a failure from here on must
           // not report `SendFailed`, or a retry would send it twice.
           try {
+            _skillChoices.chooseIfStill(
+              id,
+              expected,
+              skill == null ? SkillChoice.none : SkillChoice.skill(skill.id),
+            );
             // Only the chips that went with this message: one attached while
             // it was being prepared stays for the next.
             ref.read(chatAttachmentsProvider.notifier).clearAttached(attached);
@@ -327,6 +347,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   // ── Internals ──────────────────────────────────────────────────────────
 
   ConversationStore get _store => ref.read(aiConversationStoreProvider);
+
+  ComposerSkillOverrides get _skillChoices =>
+      ref.read(composerSkillOverridesProvider.notifier);
 
   /// Built per call so each driver binds to the current [ref] and captures
   /// app-scoped trackers while [ref] is valid.
