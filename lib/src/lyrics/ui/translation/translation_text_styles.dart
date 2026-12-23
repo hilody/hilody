@@ -63,16 +63,3 @@ TextStyle plainReplacedOriginalStyle(
   size.plainReplacedOriginal,
   Theme.of(context).colorScheme.onSurfaceVariant,
 ).copyWith(fontWeight: plain.fontWeight);
-
-/// The translation of the sung line on the Now Playing card.
-TextStyle cardTranslationStyle(
-  BuildContext context,
-  TextStyle line,
-  TranslationSize size,
-) => line.copyWith(
-  fontSize: size.card,
-  fontWeight: FontWeight.w500,
-  height: size.cardLineHeight / size.card,
-  color: Theme.of(context).colorScheme.onSurface
-      .withValues(alpha: _currentAlpha),
-);

@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show Provider, ProviderContainer;
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_now_playing_page.dart';
+import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
+import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
@@ -38,6 +43,7 @@ import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/lyrics_block.dart';
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../lyrics/ui/translation/translation_ui_host.dart'
     show translationOverrides;
@@ -130,7 +136,7 @@ final _routes = <RouteBase>[
 /// Mobile Now Playing over a playing, tagged song; [open] taps ⋮.
 Future<UiHost> _pump(
   WidgetTester tester, {
-  Size size = const Size(390, 900),
+  Size size = const Size(390, 1100),
   bool tagged = true,
   bool off = false,
   bool open = true,
@@ -250,10 +256,118 @@ void main() {
     },
   );
 
+  testWidgets('a cloud status that never answers does not hold the menu', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      extra: [
+        _infoAs(cloudSourceUid: 'cloud-1'),
+        cloudAccountResolverProvider.overrideWithValue((_, _) => null),
+        cloudStatusProvider.overrideWith(
+          (ref, uid) => StreamController<CloudSyncStatus>().stream,
+        ),
+      ],
+      open: false,
+    );
+    await tester.tap(byIconButton('More').first);
+    await settleIo(tester);
+    // Past the wait for the status, short of the one for the whole menu.
+    await tester.pump(const Duration(milliseconds: 600));
+    await settleIo(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(MenuHeaderView), findsOneWidget);
+    expect(find.text('Add to playlist…'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('Hide lyrics hides synced lyrics too, and Show lyrics brings '
+      'them back', (tester) async {
+    final host = await _pump(tester, open: false);
+    await _openMenu(tester);
+    await tester.tap(find.text('Hide lyrics'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(lyricsHiddenProvider)?.stays, isTrue);
+    expect(lyricsBlock(), findsNothing);
+    expect(
+      find.text('Lyrics hidden until the next song. Reopen in ⋮.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Show again'));
+    await tester.pumpAndSettle();
+    expect(lyricsBlock(), findsOneWidget);
+    await _openMenu(tester);
+    await tester.tap(find.text('Hide lyrics'));
+    await tester.pumpAndSettle();
+    await _openMenu(tester);
+    expect(find.text('Hide lyrics'), findsNothing);
+    await tester.tap(find.text('Show lyrics'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(lyricsHiddenProvider), isNull);
+    expect(lyricsBlock(), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('Lyrics style follows Translate, names the style in use and '
+      'opens its page over Now Playing', (tester) async {
+    final host = await _pump(tester);
+    tester.view.padding = const FakeViewPadding(top: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    expect(
+      _y(tester, 'Lyrics style…'),
+      greaterThan(_y(tester, 'Translate lyrics…')),
+    );
+    expect(_y(tester, 'Lyrics style…'), lessThan(_y(tester, 'Visual effects')));
+    expect(find.text('Under the cover'), findsOneWidget);
+    await tester.tap(find.text('Lyrics style…'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsNowPlayingPage), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    // The page stands on a ground of its own, below the status bar.
+    expect(
+      find.ancestor(
+        of: find.byType(LyricsNowPlayingPage),
+        matching: find.byType(Scaffold),
+      ),
+      findsWidgets,
+    );
+    expect(
+      tester.getTopLeft(find.text('Lyrics in Now Playing')).dy,
+      greaterThanOrEqualTo(40),
+    );
+    await tester.tap(byIconButton('Back').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsNowPlayingPage), findsNothing);
+    expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+    await _openMenu(tester);
+    await tester.tap(find.text('Lyrics style…'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsNowPlayingPage), findsNothing);
+    expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+    await _finish(tester);
+  });
+
+  testWidgets('a failed read keeps Hide lyrics and Lyrics style', (
+    tester,
+  ) async {
+    await _pump(tester, loadFails: true, open: false);
+    await tester.tap(byIconButton('More').first);
+    await tester.pump(const Duration(seconds: 1));
+    await menuLoads(tester);
+    _expectFactless(tester);
+    expect(find.text('Hide lyrics'), findsOneWidget);
+    expect(find.text('Lyrics style…'), findsOneWidget);
+    await _finish(tester);
+  });
+
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
   ) async {
-    await _pump(tester, size: const Size(360, 584), open: false);
+    await _pump(tester, size: const Size(360, 470), open: false);
     final more = byIconButton('More').first;
     final page = Scrollable.of(tester.element(more)).position;
     expect(page.maxScrollExtent, greaterThan(56));
@@ -562,6 +676,7 @@ void main() {
       LibraryLocations.artist(ArtistKey(groupKey('Art One'))),
     );
     await tester.pump(const Duration(seconds: 1));
+    await _finish(tester);
   });
 
   testWidgets(
@@ -603,6 +718,8 @@ void main() {
     unawaited(openNowPlayingSongMenu(tester.element(find.text('home'))));
     await menuLoads(tester);
     _expectFactless(tester);
+    expect(find.text('Hide lyrics'), findsNothing);
+    expect(find.text('Lyrics style…'), findsOneWidget);
     expect(host.container.read(nowPlayingProvider).value?.trackId, isNull);
     await _finish(tester);
   });
@@ -660,7 +777,7 @@ void main() {
   group('returnFocus', () {
     Future<(UiHost, FocusNode)> pumpFocus(
       WidgetTester tester, {
-      Size size = const Size(390, 900),
+      Size size = const Size(390, 1100),
     }) async {
       final node = FocusNode(debugLabel: 'more');
       addTearDown(node.dispose);
@@ -967,6 +1084,8 @@ void main() {
       await menuLoads(tester);
       expect(find.text('Ask AI'), findsNothing);
       expect(find.text('Ask AI about this song'), findsOneWidget);
+      expect(find.text('Hide lyrics'), findsNothing);
+      expect(find.text('Lyrics style…'), findsNothing);
     });
   });
 

@@ -9,6 +9,13 @@ import '../../data/info/song_details_query.dart';
 import '../../domain/info/song_details.dart';
 import '../cloud/cloud_play_touch.dart';
 
+/// The same details for the Now Playing card. Showing it asks no server for
+/// anything: only the info page refreshes.
+final songCardDetailsProvider = StreamProvider.autoDispose
+    .family<SongDetails?, TrackId>(
+      (ref, id) => watchSongDetails(ref.watch(appDatabaseProvider), id),
+    );
+
 /// Live details of one track for the info page; lives as long as the page.
 /// Null while the track is gone, hidden or remote.
 final songDetailsProvider = StreamProvider.autoDispose

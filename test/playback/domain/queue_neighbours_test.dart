@@ -131,6 +131,99 @@ void main() {
     });
   });
 
+  group('upcomingOf', () {
+    List<int> at(
+      int n,
+      int cur,
+      RepeatMode repeat, {
+      int times = 0,
+      int limit = 10,
+    }) {
+      final s = makeQueue(n, current: cur, repeat: repeat);
+      final ids = [for (final i in s.items) i.entryId];
+      return [
+        for (final i in upcomingOf(
+          s.items,
+          cur,
+          repeat,
+          repeatTimes: times,
+          limit: limit,
+        ))
+          ids.indexOf(i.entryId),
+      ];
+    }
+
+    test('runs to the end, wraps one round, repeats and stops', () {
+      expect(at(4, 1, RepeatMode.off), [2, 3]);
+      expect(at(4, 3, RepeatMode.off), isEmpty);
+      expect(at(3, 1, RepeatMode.all), [2, 0, 1]);
+      expect(at(1, 0, RepeatMode.all), [0]);
+      expect(at(3, 1, RepeatMode.one), [1]);
+      expect(at(3, 0, RepeatMode.off, times: 2), [0, 0, 1, 2]);
+      // The order of the next pass is not known.
+      expect(at(3, 1, RepeatMode.allShuffled), [2]);
+      expect(at(3, 2, RepeatMode.allShuffled), isEmpty);
+      expect(at(1, 0, RepeatMode.allShuffled), [0]);
+      expect(at(9, 0, RepeatMode.off, limit: 3), [1, 2, 3]);
+      expect(at(3, 0, RepeatMode.off, times: 5, limit: 2), [0, 0]);
+    });
+
+    test('its first entry is the one up next', () {
+      for (final repeat in RepeatMode.values) {
+        for (final size in [1, 2, 3]) {
+          for (var cur = 0; cur < size; cur++) {
+            for (final times in [0, 1]) {
+              final s = makeQueue(size, current: cur, repeat: repeat);
+              final next = upNextOf(s.items, cur, repeat, repeatTimes: times);
+              final list = upcomingOf(
+                s.items,
+                cur,
+                repeat,
+                repeatTimes: times,
+                limit: 4,
+              );
+              expect(
+                list.firstOrNull,
+                next is KnownNeighbour ? next.item : null,
+                reason: '$repeat, $size at $cur, $times',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('a removed entry leaves the list, the same song twice stays', () {
+      final s = makeQueue(4, current: 0);
+      final removed = remove(s, {s.items[2].entryId}).next;
+      expect(upcomingOf(removed.items, 0, RepeatMode.off, limit: 9), [
+        s.items[1],
+        s.items[3],
+      ]);
+      final twice = enqueue(s, [s.items[1].trackId], KeyGen()).next;
+      expect(
+        upcomingOf(
+          twice.items,
+          0,
+          RepeatMode.off,
+          limit: 9,
+        ).map((i) => i.trackId),
+        [
+          s.items[1].trackId,
+          s.items[2].trackId,
+          s.items[3].trackId,
+          s.items[1].trackId,
+        ],
+      );
+    });
+
+    test('nothing current has nothing coming', () {
+      final s = makeQueue(3);
+      expect(upcomingOf(s.items, null, RepeatMode.all, limit: 3), isEmpty);
+      expect(upcomingOf(s.items, 7, RepeatMode.one, limit: 3), isEmpty);
+    });
+  });
+
   group('agrees with the controller', () {
     for (final repeat in RepeatMode.values) {
       for (final size in [1, 2, 3]) {

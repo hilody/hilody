@@ -31,6 +31,11 @@ String formatInfoDate(int epochMs, String locale) =>
         .add_Hm()
         .format(DateTime.fromMillisecondsSinceEpoch(epochMs));
 
+/// The day of a moment alone, as `8 thg 6, 2025`, local time.
+String formatInfoDay(int epochMs, String locale) =>
+    DateFormat.yMMMd(locale)
+        .format(DateTime.fromMillisecondsSinceEpoch(epochMs));
+
 /// `2018`, `2018-03` or `2018-03-09`: what the tag gave, nothing invented.
 String formatReleaseDate(ReleaseDate date) {
   final b = StringBuffer('${date.year}');

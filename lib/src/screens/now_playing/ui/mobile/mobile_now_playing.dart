@@ -14,8 +14,10 @@ import '../../../../library/ui/info/open_song_info.dart';
 import '../../../../library/ui/menus/menu_presenter.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../media/domain/track_info.dart';
+import '../../../../lyrics/domain/lyrics_display_prefs.dart';
+import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
-import '../../../../lyrics/ui/lyrics_card.dart';
 import '../../../../lyrics/ui/now_playing_lyric_line.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
@@ -54,8 +56,8 @@ double _reservedBelow(BuildContext context) =>
     NowPlayingSoundBar.blockHeight;
 
 /// The mobile Now Playing page: cover, the line being sung, title, seek,
-/// controls and the sound bar over the bottom deck, on the cover's tint.
-/// Where the line has no room, the lyrics card stands under the sound bar
+/// controls and the sound bar over the bottom deck, on the cover's tint. The
+/// lyrics stand where the user chose, or in the deck where that has no room
 /// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
 /// value, only narrow selects.
 class MobileNowPlaying extends ConsumerStatefulWidget {
@@ -75,7 +77,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
   /// Opens the queue from the deck; null leaves it inert.
   final VoidCallback? onQueue;
 
-  /// The lyric line or card: opens the lyrics screen; null leaves it inert.
+  /// The lyrics: opens the lyrics screen; null leaves it inert.
   final VoidCallback? onOpenLyrics;
 
   /// The pieces that fly between player surfaces.
@@ -109,8 +111,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   /// Song info from the title or the deck. A song not read yet gets a short
   /// wait and then says why nothing opens; a tap on it during that wait does
-  /// nothing. A song that is over by then opens nothing
-  /// and says nothing.
+  /// nothing. A song that is over by then opens nothing and says nothing.
   Future<void> _openInfo(TrackId id) async {
     if (_infoWaitFor == id) return;
     _infoWaitFor = id;
@@ -154,6 +155,16 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
     final lineHidden = watchLineHidden();
+    // The automatic search runs while the page is open, whether or not a
+    // block of it shows the lyrics. Listened to, so a change rebuilds nothing
+    // here.
+    ref.listen(playingLyricsProvider, (_, _) {});
+    final place = switch (ref.watch(lyricsNowPlayingPlaceProvider)) {
+      LyricsNowPlayingPlace.card => NowPlayingLyricsKind.card,
+      LyricsNowPlayingPlace.under => NowPlayingLyricsKind.under,
+      LyricsNowPlayingPlace.title => NowPlayingLyricsKind.title,
+    };
+    final translationSize = ref.watch(translationSizeProvider);
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     void openMenu() => unawaited(
       openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
@@ -179,6 +190,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
               NowPlayingScrollPage(
                 controller: widget.scrollController,
                 lineHidden: lineHidden,
+                lyrics: place,
                 reservedBelow: _reservedBelow(context),
                 cover: (context, budget) => _CoverHandle(
                   onClose: widget.onClose,
@@ -190,7 +202,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 ),
                 lineHeight: NowPlayingLyricLine.heightFor(
                   context,
-                  ref.watch(translationSizeProvider),
+                  translationSize,
                 ),
                 line: _Padded(
                   child: KPanelFade(
@@ -202,22 +214,38 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     ),
                   ),
                 ),
-                card: _Padded(child: LyricsCard(onOpen: widget.onOpenLyrics)),
+                title: _Padded(
+                  child: NowPlayingTitleRow(
+                    flight: widget.flight,
+                    settled: widget.settled,
+                    panelProgress: widget.panelProgress,
+                    title: info?.title ?? '',
+                    artist: info?.artist,
+                    trackId: trackId,
+                    onMore: openMenu,
+                    onTap: openInfo,
+                  ),
+                ),
+                titleLineHeight: NowPlayingLyricLine.heightFor(
+                  context,
+                  translationSize,
+                  underTitle: true,
+                ),
+                titleLine: _Padded(
+                  child: KPanelFade(
+                    progress: widget.panelProgress,
+                    fadeInStart: KPanelFeel.detailFadeInStart,
+                    fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
+                    child: NowPlayingLyricLine.underTitle(
+                      onOpenLyrics: widget.onOpenLyrics,
+                    ),
+                  ),
+                ),
                 below: Column(
                   children: [
                     _Padded(
                       child: Column(
                         children: [
-                          NowPlayingTitleRow(
-                            flight: widget.flight,
-                            settled: widget.settled,
-                            panelProgress: widget.panelProgress,
-                            title: info?.title ?? '',
-                            artist: info?.artist,
-                            trackId: trackId,
-                            onMore: openMenu,
-                            onTap: openInfo,
-                          ),
                           const SizedBox(height: _titleSeekGap),
                           // A fixed size: the bar and the time lay out again
                           // on every playback tick, and that stops here
@@ -267,14 +295,28 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   text: Theme.of(context).textTheme,
                   bottomInset: 0,
                 ),
-                deck: KPanelFade(
+                cardRow: KBottomDeck.tallRowHeights(
+                  scaler: MediaQuery.textScalerOf(context),
+                  text: Theme.of(context).textTheme,
+                  lyrics: true,
+                ),
+                blockRow: KBottomDeck.tallRowHeights(
+                  scaler: MediaQuery.textScalerOf(context),
+                  text: Theme.of(context).textTheme,
+                  lyrics: false,
+                ),
+                deck: (context, drawn, row) => KPanelFade(
                   key: _deckKey,
                   progress: widget.panelProgress,
                   fadeInStart: KPanelFeel.tilesFadeInStart,
                   child: _Padded(
                     child: NowPlayingDeck(
+                      row: row,
                       onQueue: widget.onQueue ?? () {},
                       onInfo: () => openInfo?.call(),
+                      lyricsPage:
+                          drawn == NowPlayingLyricsKind.card && !lineHidden,
+                      onOpenLyrics: widget.onOpenLyrics,
                     ),
                   ),
                 ),

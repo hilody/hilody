@@ -21,6 +21,7 @@ import '../../../playback/support/ui_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/test_app_paths.dart';
+import '../support/lyrics_block.dart';
 
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -192,8 +193,9 @@ void main() {
     testWidgets(
       'card-mode page scrolled to its end clips the cover at the viewport top in frame 1 and shows the whole cover on the strip',
       (tester) async {
-        await pumpPlayerPanel(tester, size: const Size(360, 640), textScale: 2);
+        await pumpPlayerPanel(tester, size: const Size(360, 470));
         await openNowPlaying(tester);
+        await showNextPage(tester);
         final page = find.byType(MobileNowPlaying);
         final source = tester.widget<MobileNowPlaying>(page).flight;
         final scrollable = tester.state<ScrollableState>(

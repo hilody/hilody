@@ -1187,6 +1187,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackDeckNextPage => 'Trang sau';
 
   @override
+  String playbackDeckNextLeft(int count) {
+    return 'Tiếp theo · còn $count bài';
+  }
+
+  @override
+  String playbackDeckLastPlayed(String date) {
+    return 'Nghe lần cuối $date';
+  }
+
+  @override
+  String playbackDeckYear(String year) {
+    return 'Năm $year';
+  }
+
+  @override
+  String playbackDeckAdded(String date) {
+    return 'Thêm vào thư viện $date';
+  }
+
+  @override
+  String playbackDeckSource(String name) {
+    return 'Nguồn $name';
+  }
+
+  @override
+  String playbackDeckPublished(String date) {
+    return 'Đăng $date';
+  }
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override
@@ -7378,12 +7408,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsLabelNone => 'Không có lời';
 
   @override
-  String get lyricsLabelShortTag => 'Trong tag';
-
-  @override
-  String get lyricsLabelShortLrc => 'Tệp .lrc';
-
-  @override
   String get lyricsPlainNote =>
       'Lời thường, không có mốc thời gian: không tự cuộn.';
 
@@ -7419,10 +7443,49 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHideLabel => 'Ẩn lời tới bài sau';
 
   @override
-  String get lyricsShowAgain => 'Hiện lời';
+  String get lyricsShowAgain => 'Xem lời';
+
+  @override
+  String get lyricsHideRow => 'Ẩn lời';
+
+  @override
+  String get lyricsPlaceRow => 'Kiểu lời…';
 
   @override
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
+
+  @override
+  String get lyricsPlaceSetting => 'Lời ở Đang phát';
+
+  @override
+  String get lyricsPlaceSection => 'Kiểu';
+
+  @override
+  String get lyricsPlaceHint =>
+      'Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.';
+
+  @override
+  String get lyricsPlaceSmallScreens =>
+      'Trên máy màn nhỏ, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
+
+  @override
+  String get lyricsPlaceCard => 'Thẻ';
+
+  @override
+  String get lyricsPlaceUnder => 'Dưới bìa';
+
+  @override
+  String get lyricsPlaceTitle => 'Dưới tên';
+
+  @override
+  String get lyricsPlaceCardDesc =>
+      'Câu đang hát và câu sau, trong thẻ dưới các nút';
+
+  @override
+  String get lyricsPlaceUnderDesc => 'Một câu, căn giữa';
+
+  @override
+  String get lyricsPlaceTitleDesc => 'Một câu, sau tên bài';
 
   @override
   String get lyricsUndoHide => 'Hiện lại';

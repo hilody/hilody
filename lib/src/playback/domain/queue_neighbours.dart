@@ -98,3 +98,38 @@ Neighbour upNextOf(
   }
   return neighboursOf(items, current, repeat).next;
 }
+
+/// The entries that play after the current one by itself, in order and at most
+/// [limit], under the rules of [upNextOf]: a counted repeat plays the current
+/// one again first, repeat all wraps for one round, repeat one shows its one
+/// entry once, and a reshuffled pass ends the list at its last entry.
+List<QueueItem> upcomingOf(
+  List<QueueItem> items,
+  int? current,
+  RepeatMode repeat, {
+  int repeatTimes = 0,
+  required int limit,
+}) {
+  if (current == null || current < 0 || current >= items.length || limit <= 0) {
+    return const [];
+  }
+  if (repeat == RepeatMode.one) return [items[current]];
+  final wraps =
+      repeat == RepeatMode.all ||
+      (repeat == RepeatMode.allShuffled && items.length == 1);
+  final out = [
+    for (var i = 0; i < repeatTimes && i < limit; i++) items[current],
+  ];
+  var at = current;
+  while (out.length < limit) {
+    var next = at + 1;
+    if (next >= items.length) {
+      if (!wraps) break;
+      next = 0;
+    }
+    out.add(items[next]);
+    if (next == current) break;
+    at = next;
+  }
+  return out;
+}

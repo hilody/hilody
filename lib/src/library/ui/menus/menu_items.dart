@@ -64,6 +64,29 @@ MenuItemSpec showLyricsRow(AppLocalizations l10n, void Function() show) =>
       action: MenuAction.run((_) async => show()),
     );
 
+MenuItemSpec hideLyricsRow(
+  AppLocalizations l10n,
+  void Function(BuildContext context) hide,
+) => MenuItemSpec(
+  MenuItemId.hideLyrics,
+  icon: KIcons.eyeOff,
+  title: l10n.lyricsHideRow,
+  action: MenuAction.run((context) async => hide(context)),
+);
+
+/// "Lyrics style…" of Now Playing, with [current] as the place in use.
+MenuItemSpec lyricsPlaceRow(
+  AppLocalizations l10n,
+  String current,
+  void Function(BuildContext context) open,
+) => MenuItemSpec(
+  MenuItemId.lyricsPlace,
+  icon: KIcons.textSize,
+  title: l10n.lyricsPlaceRow,
+  subtitle: current,
+  action: MenuAction.run((context) async => open(context)),
+);
+
 /// "Lyrics source": opens the lyrics modal of the song over the open menu
 /// through [open] with [label] as subtitle. Without [open] (no lyrics module)
 /// it is a soon row at the same place.

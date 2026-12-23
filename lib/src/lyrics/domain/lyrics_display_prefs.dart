@@ -39,3 +39,8 @@ enum LyricsDim {
   /// Alpha of `onSurface` for the other lines.
   final double alpha;
 }
+
+/// Where the phone Now Playing page puts the lyrics: in the bottom card,
+/// under the cover, or under the title. A window too small for the last two
+/// draws the card.
+enum LyricsNowPlayingPlace { card, under, title }

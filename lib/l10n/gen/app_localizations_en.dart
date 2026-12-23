@@ -1282,6 +1282,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackDeckNextPage => 'Next page';
 
   @override
+  String playbackDeckNextLeft(int count) {
+    return 'Next up · $count left';
+  }
+
+  @override
+  String playbackDeckLastPlayed(String date) {
+    return 'Last played $date';
+  }
+
+  @override
+  String playbackDeckYear(String year) {
+    return 'Year $year';
+  }
+
+  @override
+  String playbackDeckAdded(String date) {
+    return 'Added to library $date';
+  }
+
+  @override
+  String playbackDeckSource(String name) {
+    return 'Source $name';
+  }
+
+  @override
+  String playbackDeckPublished(String date) {
+    return 'Published $date';
+  }
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override
@@ -8181,12 +8211,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsLabelNone => 'No lyrics';
 
   @override
-  String get lyricsLabelShortTag => 'In tag';
-
-  @override
-  String get lyricsLabelShortLrc => 'LRC file';
-
-  @override
   String get lyricsPlainNote =>
       'Plain lyrics, no time marks: they do not scroll by themselves.';
 
@@ -8226,8 +8250,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsShowAgain => 'Show lyrics';
 
   @override
+  String get lyricsHideRow => 'Hide lyrics';
+
+  @override
+  String get lyricsPlaceRow => 'Lyrics style…';
+
+  @override
   String get lyricsHiddenNotice =>
       'Lyrics hidden until the next song. Reopen in ⋮.';
+
+  @override
+  String get lyricsPlaceSetting => 'Lyrics in Now Playing';
+
+  @override
+  String get lyricsPlaceSection => 'Style';
+
+  @override
+  String get lyricsPlaceHint =>
+      'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.';
+
+  @override
+  String get lyricsPlaceSmallScreens =>
+      'On small screens, Under the cover and Under the title show as Card.';
+
+  @override
+  String get lyricsPlaceCard => 'Card';
+
+  @override
+  String get lyricsPlaceUnder => 'Under the cover';
+
+  @override
+  String get lyricsPlaceTitle => 'Under the title';
+
+  @override
+  String get lyricsPlaceCardDesc =>
+      'The line being sung and the next, on the card below the buttons';
+
+  @override
+  String get lyricsPlaceUnderDesc => 'One line, centred';
+
+  @override
+  String get lyricsPlaceTitleDesc => 'One line, below the title and artist';
 
   @override
   String get lyricsUndoHide => 'Show again';

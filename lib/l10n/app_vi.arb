@@ -838,6 +838,54 @@
   "playbackDeckReshuffle": "Trộn lại từ đầu",
   "playbackDeckPreviousPage": "Trang trước",
   "playbackDeckNextPage": "Trang sau",
+  "playbackDeckNextLeft": "Tiếp theo · còn {count} bài",
+  "@playbackDeckNextLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckLastPlayed": "Nghe lần cuối {date}",
+  "@playbackDeckLastPlayed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckYear": "Năm {year}",
+  "@playbackDeckYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckAdded": "Thêm vào thư viện {date}",
+  "@playbackDeckAdded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckSource": "Nguồn {name}",
+  "@playbackDeckSource": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckPublished": "Đăng {date}",
+  "@playbackDeckPublished": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "libraryTabSongs": "Bài hát",
   "libraryTabAlbums": "Album",
   "libraryShelfSeeAll": "Xem tất cả",
@@ -5693,8 +5741,6 @@
   "lyricsLabelLrcPlain": "Tệp .lrc · Thường",
   "lyricsLabelOff": "Tắt lời",
   "lyricsLabelNone": "Không có lời",
-  "lyricsLabelShortTag": "Trong tag",
-  "lyricsLabelShortLrc": "Tệp .lrc",
   "lyricsPlainNote": "Lời thường, không có mốc thời gian: không tự cuộn.",
   "lyricsNoneMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài.",
   "lyricsOffMessageDesktop": "Chuột phải nút lời để bật lại nhanh.",
@@ -5712,8 +5758,20 @@
   "lyricsGapLabel": "Khoảng nhạc không lời",
   "lyricsHide": "Ẩn",
   "lyricsHideLabel": "Ẩn lời tới bài sau",
-  "lyricsShowAgain": "Hiện lời",
+  "lyricsShowAgain": "Xem lời",
+  "lyricsHideRow": "Ẩn lời",
+  "lyricsPlaceRow": "Kiểu lời…",
   "lyricsHiddenNotice": "Đã ẩn lời tới bài sau. Mở lại ở ⋮.",
+  "lyricsPlaceSetting": "Lời ở Đang phát",
+  "lyricsPlaceSection": "Kiểu",
+  "lyricsPlaceHint": "Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.",
+  "lyricsPlaceSmallScreens": "Trên máy màn nhỏ, Dưới bìa và Dưới tên tự hiện thành Thẻ.",
+  "lyricsPlaceCard": "Thẻ",
+  "lyricsPlaceUnder": "Dưới bìa",
+  "lyricsPlaceTitle": "Dưới tên",
+  "lyricsPlaceCardDesc": "Câu đang hát và câu sau, trong thẻ dưới các nút",
+  "lyricsPlaceUnderDesc": "Một câu, căn giữa",
+  "lyricsPlaceTitleDesc": "Một câu, sau tên bài",
   "lyricsUndoHide": "Hiện lại",
   "lyricsCardOpenHint": "Mở màn lời",
   "lyricsCardLabel": "{title} · {source}",

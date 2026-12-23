@@ -876,6 +876,54 @@
   "playbackDeckReshuffle": "Reshuffles from the start",
   "playbackDeckPreviousPage": "Previous page",
   "playbackDeckNextPage": "Next page",
+  "playbackDeckNextLeft": "Next up · {count} left",
+  "@playbackDeckNextLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckLastPlayed": "Last played {date}",
+  "@playbackDeckLastPlayed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckYear": "Year {year}",
+  "@playbackDeckYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckAdded": "Added to library {date}",
+  "@playbackDeckAdded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckSource": "Source {name}",
+  "@playbackDeckSource": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckPublished": "Published {date}",
+  "@playbackDeckPublished": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",
@@ -5766,8 +5814,6 @@
   "lyricsLabelLrcPlain": "LRC file · Plain",
   "lyricsLabelOff": "Lyrics off",
   "lyricsLabelNone": "No lyrics",
-  "lyricsLabelShortTag": "In tag",
-  "lyricsLabelShortLrc": "LRC file",
   "lyricsPlainNote": "Plain lyrics, no time marks: they do not scroll by themselves.",
   "lyricsNoneMessage": "No lyrics in the file or in an .lrc file next to the song.",
   "lyricsOffMessageDesktop": "Right-click the lyrics button to turn them back on.",
@@ -5786,7 +5832,19 @@
   "lyricsHide": "Hide",
   "lyricsHideLabel": "Hide lyrics until the next song",
   "lyricsShowAgain": "Show lyrics",
+  "lyricsHideRow": "Hide lyrics",
+  "lyricsPlaceRow": "Lyrics style…",
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
+  "lyricsPlaceSetting": "Lyrics in Now Playing",
+  "lyricsPlaceSection": "Style",
+  "lyricsPlaceHint": "Only the phone's Now Playing changes. The lyrics screen stays as it is.",
+  "lyricsPlaceSmallScreens": "On small screens, Under the cover and Under the title show as Card.",
+  "lyricsPlaceCard": "Card",
+  "lyricsPlaceUnder": "Under the cover",
+  "lyricsPlaceTitle": "Under the title",
+  "lyricsPlaceCardDesc": "The line being sung and the next, on the card below the buttons",
+  "lyricsPlaceUnderDesc": "One line, centred",
+  "lyricsPlaceTitleDesc": "One line, below the title and artist",
   "lyricsUndoHide": "Show again",
   "lyricsCardOpenHint": "Open the lyrics screen",
   "lyricsCardLabel": "{title} · {source}",

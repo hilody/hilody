@@ -14,8 +14,6 @@ import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card_lines.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
@@ -23,6 +21,10 @@ import 'package:hilody/src/lyrics/ui/song_info/full_lyrics_lines.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/queue_neighbours.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/up_next_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/text/domain/dict_status.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
@@ -40,6 +42,15 @@ import '../translation/translation_ui_host.dart';
 final _downloadButton = find.byWidgetPredicate(
   (w) => w is KIconButton && w.tooltip == 'Download Japanese dictionary',
 );
+
+/// What the deck reads beside the lyrics.
+final _deckOverrides = [
+  nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+  upNextProvider.overrideWithValue(const NoNeighbour()),
+];
+
+NowPlayingDeck _deck() =>
+    NowPlayingDeck(onQueue: () {}, onInfo: () {}, lyricsPage: true);
 
 /// Frames for a change to show; a spinning ring never settles.
 Future<void> _frames(WidgetTester tester) async {
@@ -376,8 +387,33 @@ void main() {
       },
     );
 
+    testWidgets('under the title the reading has a row of its own', (
+      tester,
+    ) async {
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(_jaSynced()),
+        line: 0,
+        extra: [romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap))],
+      );
+      await host.pump(
+        tester,
+        Center(child: NowPlayingLyricLine.underTitle(onOpenLyrics: () {})),
+        size: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+
+      final line = find.text(_jaLine1);
+      final reading = find.text('yozora ni hikaru hoshi');
+      expect(tester.getSize(line).height, 24);
+      expect(tester.getSize(reading).height, 16);
+      expect(tester.getTopLeft(reading).dy, tester.getBottomLeft(line).dy);
+      expect(tester.widget<Text>(reading).maxLines, 1);
+      expect(tester.widget<Text>(reading).textAlign, TextAlign.start);
+      expect(tester.getSize(find.byType(NowPlayingLyricLine)).height, 56);
+    });
+
     testWidgets(
-      'omits ruby on LyricsCard and keeps height stable between ruby and non-ruby lines',
+      'the deck line has no ruby and no reading row, and keeps its height',
       (tester) async {
         const kanaLine = 'さよなら また あした';
         const mixedLyrics = Lyrics(
@@ -393,6 +429,7 @@ void main() {
           lyrics: LyricsShown(mixedLyrics),
           line: 0,
           extra: [
+            ..._deckOverrides,
             romanizerProvider.overrideWithValue(
               _MapRomanizer({
                 ..._sampleMap,
@@ -402,29 +439,18 @@ void main() {
           ],
         );
 
-        await host.pump(
-          tester,
-          LyricsCard(onOpen: () {}),
-          size: const Size(390, 844),
-        );
+        await host.pump(tester, _deck(), size: const Size(390, 844));
         await tester.pumpAndSettle();
 
-        // Card keeps the reading line and omits ruby annotations.
         expect(find.text('よぞら'), findsNothing);
         expect(find.text(_jaLine1), findsOneWidget);
-        expect(find.text('yozora ni hikaru hoshi'), findsOneWidget);
-        final heightOnRubyLine = tester
-            .getSize(find.byType(CardSyncedLines))
-            .height;
+        expect(find.text('yozora ni hikaru hoshi'), findsNothing);
+        final heightOnRubyLine = tester.getSize(find.byType(KBottomDeck));
 
-        // Moving to a kana-only line without ruby keeps the exact card height.
         host.setLine(1);
         await tester.pumpAndSettle();
-        expect(find.text('sayonara mata ashita'), findsOneWidget);
-        final heightOnKanaLine = tester
-            .getSize(find.byType(CardSyncedLines))
-            .height;
-        expect(heightOnKanaLine, heightOnRubyLine);
+        expect(find.text(kanaLine), findsOneWidget);
+        expect(tester.getSize(find.byType(KBottomDeck)), heightOnRubyLine);
       },
     );
 
@@ -1064,6 +1090,7 @@ void main() {
           lyrics: LyricsShown(_jaSynced()),
           line: 0,
           extra: [
+            ..._deckOverrides,
             romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap)),
           ],
         );
@@ -1108,7 +1135,7 @@ void main() {
                   selectable: false,
                 ),
               ),
-              LyricsCard(onOpen: () {}),
+              _deck(),
               NowPlayingLyricLine(onOpenLyrics: () {}),
             ],
           ),

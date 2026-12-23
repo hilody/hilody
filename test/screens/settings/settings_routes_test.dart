@@ -40,6 +40,7 @@ void main() {
         'playback',
         'lyrics',
         'reading',
+        'now-playing',
         'about',
         'plugins',
         'repositories',

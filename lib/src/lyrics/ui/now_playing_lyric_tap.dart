@@ -21,7 +21,7 @@ import 'online/open_lyrics_plugin_store.dart';
 
 final _log = Logger('now_playing_lyric_tap');
 
-/// Runs the taps of one lyrics block of Now Playing (the line or the card).
+/// Runs the taps of one lyrics block of Now Playing (on the page or in the deck).
 /// Its State keeps it, so an action that is still going is not started twice.
 class LyricTap {
   bool _running = false;

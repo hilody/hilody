@@ -24,6 +24,7 @@ void main() {
     expect(c.read(lyricsAutoReturnProvider), LyricsAutoReturn.off);
     expect(c.read(lyricsDimProvider), LyricsDim.light);
     expect(c.read(lyricsLocalFirstProvider), LocalFirst.tag);
+    expect(c.read(lyricsNowPlayingPlaceProvider), LyricsNowPlayingPlace.under);
   });
 
   test('keys', () {
@@ -32,6 +33,23 @@ void main() {
     expect(lyricsAutoReturnSetting.key, 'lyrics.auto_return');
     expect(lyricsDimSetting.key, 'lyrics.dim');
     expect(lyricsLocalFirstSetting.key, 'lyrics.local_first');
+    expect(lyricsNowPlayingPlaceSetting.key, 'lyrics.now_playing_place');
+  });
+
+  test('the place of the lyrics round trips; "cover" is not offered', () async {
+    await c
+        .read(lyricsNowPlayingPlaceProvider.notifier)
+        .set(LyricsNowPlayingPlace.title);
+    expect(store.read('lyrics.now_playing_place'), 'title');
+    await store.write('lyrics.now_playing_place', 'cover');
+    final again = ProviderContainer(
+      overrides: [settingsStoreProvider.overrideWithValue(store)],
+    );
+    addTearDown(again.dispose);
+    expect(
+      again.read(lyricsNowPlayingPlaceProvider),
+      LyricsNowPlayingPlace.under,
+    );
   });
 
   test('unknown or mistyped stored values fall back to the default', () async {

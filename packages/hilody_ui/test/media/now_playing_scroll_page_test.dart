@@ -83,6 +83,134 @@ const _table = [
   ),
 ];
 
+/// The taller card under a 24 status bar, for the bottom insets 0, 24, 34
+/// and 48: the kind chosen and drawn, the cover, the gap over it, the row.
+const _c = NowPlayingLyricsKind.card;
+const _u = NowPlayingLyricsKind.under;
+const _t = NowPlayingLyricsKind.title;
+const _tall = [
+  (
+    _c,
+    Size(360, 640),
+    [(_c, 223, 8, 46), (_c, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _c,
+    Size(360, 800),
+    [
+      (_c, 269, 24, 144),
+      (_c, 256, 16, 141),
+      (_c, 256, 16, 131),
+      (_c, 256, 16, 117),
+    ],
+  ),
+  (
+    _c,
+    Size(393, 873),
+    [
+      (_c, 329, 37, 144),
+      (_c, 318, 24, 144),
+      (_c, 308, 24, 144),
+      (_c, 294, 24, 144),
+    ],
+  ),
+  (
+    _c,
+    Size(412, 915),
+    [
+      (_c, 348, 40, 164),
+      (_c, 348, 36, 144),
+      (_c, 348, 26, 144),
+      (_c, 336, 24, 144),
+    ],
+  ),
+  (
+    _c,
+    Size(800, 1280),
+    [
+      (_c, 420, 40, 176),
+      (_c, 420, 40, 176),
+      (_c, 420, 40, 176),
+      (_c, 420, 40, 176),
+    ],
+  ),
+  (
+    _u,
+    Size(360, 640),
+    [(_c, 223, 8, 46), (_c, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _u,
+    Size(360, 800),
+    [(_u, 287, 8, 46), (_u, 263, 8, 46), (_u, 253, 8, 46), (_u, 239, 8, 46)],
+  ),
+  (
+    _u,
+    Size(393, 873),
+    [(_u, 308, 24, 82), (_u, 289, 19, 82), (_u, 326, 8, 46), (_u, 312, 8, 46)],
+  ),
+  (
+    _u,
+    Size(412, 915),
+    [
+      (_u, 348, 26, 82),
+      (_u, 326, 24, 82),
+      (_u, 316, 24, 82),
+      (_u, 308, 18, 82),
+    ],
+  ),
+  (
+    _u,
+    Size(800, 1280),
+    [
+      (_u, 420, 40, 176),
+      (_u, 420, 40, 176),
+      (_u, 420, 40, 176),
+      (_u, 420, 40, 176),
+    ],
+  ),
+  (
+    _t,
+    Size(360, 640),
+    [(_c, 223, 8, 46), (_c, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _t,
+    Size(360, 800),
+    [(_t, 267, 24, 82), (_t, 295, 8, 46), (_t, 285, 8, 46), (_t, 271, 8, 46)],
+  ),
+  (
+    _t,
+    Size(393, 873),
+    [
+      (_t, 329, 35, 82),
+      (_t, 316, 24, 82),
+      (_t, 306, 24, 82),
+      (_t, 292, 24, 82),
+    ],
+  ),
+  (
+    _t,
+    Size(412, 915),
+    [
+      (_t, 348, 40, 100),
+      (_t, 348, 34, 82),
+      (_t, 348, 24, 82),
+      (_t, 334, 24, 82),
+    ],
+  ),
+  (
+    _t,
+    Size(800, 1280),
+    [
+      (_t, 420, 40, 176),
+      (_t, 420, 40, 176),
+      (_t, 420, 40, 176),
+      (_t, 420, 40, 176),
+    ],
+  ),
+];
+
 const _viewportHeight = 500.0;
 const _ios = TargetPlatformVariant({TargetPlatform.iOS});
 const _mobile = TargetPlatformVariant({
@@ -141,15 +269,15 @@ Future<_Live> _pump(
       NowPlayingScrollPage(
         reservedBelow: 200,
         cover: (context, budget) => _Card(onInit: onCoverInit ?? () {}),
-        // Too high for this window: the card shows.
+        // Too high for this window: the line does not show.
         lineHeight: 100,
         line: const Text('line'),
-        below: ValueListenableBuilder(
-          valueListenable: live.time,
-          builder: (context, time, _) => Text(time),
-        ),
-        card: Column(
+        below: Column(
           children: [
+            ValueListenableBuilder(
+              valueListenable: live.time,
+              builder: (context, time, _) => Text(time),
+            ),
             ValueListenableBuilder(
               valueListenable: live.cardHeight,
               builder: (context, height, _) => SizedBox(
@@ -168,7 +296,7 @@ Future<_Live> _pump(
             ),
           ],
         ),
-        deck: const SizedBox.shrink(),
+        deck: (context, drawn, row) => const SizedBox.shrink(),
         deckHeight: 0,
       ),
     ),
@@ -179,7 +307,6 @@ Future<_Live> _pump(
 const _coverKey = Key('cover');
 const _lineKey = Key('line');
 const _belowKey = Key('buttons');
-const _cardKey = Key('modes card');
 const _deckKey = Key('deck');
 
 /// The blocks of the real page at 100 % text.
@@ -253,20 +380,15 @@ Future<void> _pumpModes(
             width: double.infinity,
           ),
         ),
-        card: _Part(
-          'card',
-          built,
-          key: _cardKey,
-          child: const SizedBox(height: 130, child: Text('card')),
-        ),
-        deck: _Part(
+        deck: (context, drawn, row) => _Part(
           'deck',
           built,
           key: GlobalObjectKey(tester),
-          child: const SizedBox(
+          child: SizedBox(
             key: _deckKey,
             height: _deck,
             width: double.infinity,
+            child: Text(drawn.name),
           ),
         ),
         deckHeight: _deck,
@@ -293,8 +415,8 @@ Future<TestGesture> _hold(WidgetTester tester, double dy) async {
 
 final _relayouts = <(String, void Function(_Live))>[
   ('a text of the same size changes', (live) => live.time.value = '0:39'),
-  ('a card grows', (live) => live.cardHeight.value += 40),
-  ('a card shrinks', (live) => live.cardHeight.value -= 40),
+  ('a block grows', (live) => live.cardHeight.value += 40),
+  ('a block shrinks', (live) => live.cardHeight.value -= 40),
 ];
 
 void main() {
@@ -435,7 +557,47 @@ void main() {
     await tester.pumpAndSettle();
   }, variant: _mobile);
 
-  group('the lyric line or the card', () {
+  group('where the lyrics go', () {
+    for (final (chosen, size, cells) in _tall) {
+      test('tall card, ${chosen.name} at ${size.width} x ${size.height}', () {
+        for (var i = 0; i < _insets.length; i++) {
+          final got = nowPlayingLayout(
+            width: size.width,
+            height: size.height - 24,
+            bottomInset: _insets[i],
+            screenHeight: size.height,
+            below: 288,
+            line: 88,
+            titleLine: 56,
+            deck: 73,
+            cardRow: (want: 144, min: 96),
+            blockRow: (want: 82, min: 78),
+            chosen: chosen,
+          );
+          expect(
+            (got.lyrics, got.side, got.gap, got.row),
+            cells[i],
+            reason: 'bottom inset ${_insets[i]}',
+          );
+        }
+      });
+    }
+
+    testWidgets('the tall row heights follow the text size', (tester) async {
+      await tester.pumpWidget(host(const SizedBox()));
+      final text = Theme.of(tester.element(find.byType(SizedBox))).textTheme;
+      TallRow rows(double scale, {required bool lyrics}) =>
+          KBottomDeck.tallRowHeights(
+            scaler: TextScaler.linear(scale),
+            text: text,
+            lyrics: lyrics,
+          );
+      expect(rows(1, lyrics: true), (want: 144.0, min: 96.0));
+      expect(rows(1, lyrics: false), (want: 82.0, min: 78.0));
+      expect(rows(2, lyrics: true), (want: 176.0, min: 175.0));
+      expect(rows(2, lyrics: false), (want: 134.0, min: 130.0));
+    });
+
     for (final (size, scale, cells) in _table) {
       test('${size.width} x ${size.height}, text ×$scale', () {
         for (var i = 0; i < _insets.length; i++) {
@@ -447,10 +609,11 @@ void main() {
             // Title, gap, seek, time, controls, sound bar.
             below: scale == 1 ? 288 : 350.4,
             line: scale == 1 ? 88 : 176,
+            titleLine: scale == 1 ? 56 : 112,
             deck: 73,
           );
           expect(
-            (layout.side, layout.line),
+            (layout.side, layout.lyrics == NowPlayingLyricsKind.under),
             cells[i],
             reason: 'bottom inset ${_insets[i]}',
           );
@@ -467,14 +630,86 @@ void main() {
       tester.view.physicalSize = const Size(360, fixed + 191.5);
       await tester.pump();
       expect(find.text('line'), findsNothing);
+      // The deck is told to take the lyrics.
       expect(find.text('card'), findsOneWidget);
     });
+
+    testWidgets('a chosen card gets no line however large the window', (
+      tester,
+    ) async {
+      final layout = nowPlayingLayout(
+        width: 412,
+        height: 891,
+        bottomInset: 0,
+        screenHeight: 915,
+        below: 200,
+        line: 88,
+        titleLine: 56,
+        deck: 73,
+        chosen: NowPlayingLyricsKind.card,
+      );
+      expect(layout.lyrics, NowPlayingLyricsKind.card);
+      // 891 - 8 - 24 - 200 - 73 = 586, capped at the width's 348.
+      expect(layout.side, 348);
+    });
+
+    // rest = height - 8 - 24 - 200 - 73; under needs rest - 88 - 8 >= 192,
+    // and at 200 % rest - 176 - 8 >= 192.
+    // Below the limit the card gets the line's room back, up to the width's
+    // 348.
+    for (final (name, line, height, cardSide) in [
+      ('100 %', 88.0, 593.0, 287.0),
+      ('200 %', 176.0, 681.0, 348.0),
+    ]) {
+      test('under at its limit, text $name', () {
+        NowPlayingLayout at(double h) => nowPlayingLayout(
+          width: 412,
+          height: h,
+          bottomInset: 0,
+          screenHeight: 915,
+          below: 200,
+          line: line,
+          titleLine: 56,
+          deck: 73,
+        );
+        expect(at(height).lyrics, NowPlayingLyricsKind.under);
+        expect(at(height).side, 192);
+        expect(at(height - 1).lyrics, NowPlayingLyricsKind.card);
+        expect(at(height - 1).side, cardSide);
+      });
+    }
+
+    // rest = height - 8 - 24 - 200 - 73; title needs rest - 56 - 8 >= 200,
+    // and at 200 % rest - 112 - 8 >= 200.
+    for (final (name, block, height, cardSide) in [
+      ('100 %', 56.0, 569.0, 263.0),
+      ('200 %', 112.0, 625.0, 319.0),
+    ]) {
+      test('under the title at its limit, text $name', () {
+        NowPlayingLayout at(double h) => nowPlayingLayout(
+          width: 412,
+          height: h,
+          bottomInset: 0,
+          screenHeight: 915,
+          below: 200,
+          line: 88,
+          titleLine: block,
+          deck: 73,
+          chosen: NowPlayingLyricsKind.title,
+        );
+        expect(at(height).lyrics, NowPlayingLyricsKind.title);
+        expect(at(height).side, 200);
+        expect(at(height - 1).lyrics, NowPlayingLyricsKind.card);
+        expect(at(height - 1).side, cardSide);
+      });
+    }
 
     testWidgets('the deck is pinned at the bottom: blocks in order, nothing '
         'to scroll', (tester) async {
       await _pumpModes(tester, const Size(360, 800));
       final cover = tester.getRect(find.byKey(_coverKey));
-      expect(cover.top, 8);
+      // 23 of the room over the cover is left to the gap.
+      expect(cover.top, 23);
       expect(cover.size, const Size.square(296));
       final line = tester.getRect(find.byKey(_lineKey));
       expect(line.top, cover.bottom + 24);
@@ -492,7 +727,7 @@ void main() {
       expect(tester.getRect(find.byKey(_deckKey)).top, greaterThan(360));
       expect(
         tester.getRect(find.byKey(_deckKey)).top,
-        tester.getRect(find.byKey(_cardKey)).bottom,
+        tester.getRect(find.byKey(_belowKey)).bottom,
       );
       _position(tester).jumpTo(_position(tester).maxScrollExtent);
       await tester.pump();
@@ -509,11 +744,12 @@ void main() {
       tester.view.physicalSize = const Size(360, 470);
       await tester.pump();
       expect(find.text('line'), findsNothing);
-      expect(built, ['card']);
+      expect(find.text('card'), findsOneWidget);
+      expect(built, isEmpty);
       tester.view.physicalSize = const Size(360, 800);
       await tester.pump();
       expect(find.text('card'), findsNothing);
-      expect(built, ['card', 'line']);
+      expect(built, ['line']);
       expect(tester.state(find.byType(Scrollable)), same(scroll));
     });
 
@@ -611,7 +847,7 @@ void main() {
     expect(primary.position, same(_position(tester)));
   }, variant: _mobile);
 
-  testWidgets('a card far below the fold comes into view when asked to', (
+  testWidgets('a block far below the fold comes into view when asked to', (
     tester,
   ) async {
     final focus = FocusNode();
@@ -676,7 +912,7 @@ void main() {
       semantics.dispose();
     }, variant: _mobile);
 
-    testWidgets('a card far below the fold is hidden, focusable, and scrolls '
+    testWidgets('a block far below the fold is hidden, focusable, and scrolls '
         'into view when the reader goes to it', (tester) async {
       final semantics = tester.ensureSemantics();
       final focus = FocusNode();
@@ -732,8 +968,7 @@ void main() {
               line: const SizedBox.expand(),
               lineHeight: 88,
               below: const SizedBox(height: 200),
-              card: const SizedBox(height: 120),
-              deck: const SizedBox.shrink(),
+              deck: (context, drawn, row) => const SizedBox.shrink(),
               deckHeight: 0,
             ),
           ),

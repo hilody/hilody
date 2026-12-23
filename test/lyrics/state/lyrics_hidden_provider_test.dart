@@ -58,4 +58,34 @@ void main() {
       expect(hidden(), isFalse);
     });
   }
+
+  test('hidden until the next entry: synced lyrics do not bring it back', () {
+    final synced = LyricsShown(syncedLyrics(2));
+    final container = ProviderContainer.test(
+      overrides: [playingLyricsProvider.overrideWithValue(song(-1))],
+    );
+    final controller = container.read(lyricsHiddenProvider.notifier);
+    bool hidden() => container.read(lyricsBlockHiddenProvider);
+    void play(PlayingLyrics playing) => container.updateOverrides([
+      playingLyricsProvider.overrideWithValue(playing),
+    ]);
+    expect(controller.hide(song(-1), untilNextEntry: true), isTrue);
+    // Synced lyrics, the durable id and the same entry again leave it.
+    play(song(-1, lyrics: synced));
+    expect(hidden(), isTrue);
+    play(song(7, lyrics: synced));
+    expect(hidden(), isTrue);
+    play(song(7, lyrics: const LyricsLoading()));
+    expect(hidden(), isTrue);
+    play(song(7, lyrics: synced));
+    expect(hidden(), isTrue);
+    play(song(8, lyrics: synced));
+    expect(hidden(), isFalse);
+    // Asked on synced lyrics, it hides them too.
+    expect(
+      controller.hide(song(8, lyrics: synced), untilNextEntry: true),
+      isTrue,
+    );
+    expect(hidden(), isTrue);
+  });
 }

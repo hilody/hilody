@@ -26,6 +26,7 @@ import '../../../support/async_settle.dart';
 import '../../../support/app_color_tint.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart' show menuLoads;
+import '../support/lyrics_block.dart';
 
 Future<void> _frames(WidgetTester tester, [int n = 8]) async {
   for (var i = 0; i < n; i++) {
@@ -65,6 +66,7 @@ Future<UiHost> _openFromNowPlaying(
     ],
   );
   await openNowPlaying(tester);
+  await showNextPage(tester);
   await tester.ensureVisible(byQueueCard());
   await tester.pump();
   await tester.tap(byQueueCard());

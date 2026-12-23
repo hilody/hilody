@@ -12,6 +12,9 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/queue_neighbours.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/up_next_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -100,6 +103,9 @@ class LyricBlockHost {
         }),
         playingLyricsLineProvider.overrideWithValue(0),
         trackLyricsProvider.overrideWith((ref, id) => const LyricsNone()),
+        // What the deck reads beside the lyrics.
+        nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+        upNextProvider.overrideWithValue(const NoNeighbour()),
         lyricsRetryProvider.overrideWithValue(retried.add),
         lyricsChoiceCommandsProvider.overrideWithValue(choices),
         ...onlineUiOverrides(sources: [lyricsSource('netease')]),

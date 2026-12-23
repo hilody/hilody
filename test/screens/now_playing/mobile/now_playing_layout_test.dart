@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -92,7 +91,9 @@ const _card = Size(360, 584);
 void _checkFold(WidgetTester tester, double height, [double bottom = 0]) {
   final deck = tester.getRect(find.byType(NowPlayingDeck));
   expect(deck.bottom, height);
-  expect(deck.height, closeTo(73 + bottom, .001));
+  // What is painted is what the layout reserved for the row.
+  final row = tester.widget<KBottomDeck>(find.byType(KBottomDeck)).row!;
+  expect(deck.height, closeTo(27 + row + bottom, .001));
   expect(
     tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
     lessThanOrEqualTo(deck.top + .000001),
@@ -102,18 +103,18 @@ void _checkFold(WidgetTester tester, double height, [double bottom = 0]) {
 
 void main() {
   for (final (size, bars, scale, line, side) in [
-    (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
+    (const Size(412, 915), (24.0, 24.0), 1.0, true, 326.0),
     (const Size(360, 800), (24.0, 24.0), 1.0, true, 263.0),
     (const Size(390, 844), (47.0, 34.0), 1.0, true, 274.0),
     (const Size(375, 667), (20.0, 0.0), 1.0, false, 254.0),
     (const Size(360, 640), (24.0, 24.0), 1.0, false, 199.0),
-    (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
+    (const Size(393, 873), (24.0, 24.0), 1.0, true, 289.0),
     (const Size(412, 915), (24.0, 24.0), 2.0, true, 227.0),
     (const Size(393, 873), (24.0, 24.0), 2.0, false, 329.0),
     (const Size(393, 873), (24.0, 13.5), 2.0, true, 196.0),
     (const Size(360, 800), (24.0, 24.0), 2.0, false, 296.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
-    (const Size(600, 960), (24.0, 24.0), 1.0, true, 420.0),
+    (const Size(600, 960), (24.0, 24.0), 1.0, true, 380.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
     (const Size(900, 700), (0.0, 0.0), 1.0, true, 211.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
@@ -126,25 +127,39 @@ void main() {
         find.byType(NowPlayingLyricLine),
         line ? findsOneWidget : findsNothing,
       );
-      expect(find.byType(LyricsCard), line ? findsNothing : findsOneWidget);
+      expect(lyricsDeck(), line ? findsNothing : findsOneWidget);
       expect(_cover(tester).width, closeTo(side, 1));
       expect(_cover(tester).height, closeTo(_cover(tester).width, 0.001));
-      if (line) {
+      // Under 480 high the deck scrolls with the page; at the smallest cover
+      // the page may be a little longer than the window.
+      if (size.height < 480) {
+        expect(_page(tester).maxScrollExtent, greaterThan(0));
+      } else if (side > 140) {
         _checkFold(tester, size.height, bars.$2);
       } else {
+        // The deck stays pinned and the sound bar scrolls up to above it.
+        final deck = tester.getRect(find.byType(KBottomDeck));
+        expect(deck.bottom, closeTo(size.height, 0.001));
         expect(_page(tester).maxScrollExtent, greaterThan(0));
+        _page(tester).jumpTo(_page(tester).maxScrollExtent);
+        await tester.pump();
+        expect(tester.getRect(find.byType(KBottomDeck)), deck);
+        expect(
+          tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
+          lessThanOrEqualTo(deck.top + 0.001),
+        );
       }
     });
   }
 
-  testWidgets('a body drag scrolls to the card, a cover swipe keeps the '
+  testWidgets('a body drag scrolls a low page, a cover swipe keeps the '
       'offset and reopening starts at the top', (tester) async {
     final host = await _open(
       tester,
-      size: const Size(360, 640),
+      size: const Size(360, 470),
       bars: (24, 24),
     );
-    await tester.drag(find.byType(NowPlayingCoverBox), const Offset(0, -120));
+    await tester.drag(find.byType(NowPlayingCoverBox), const Offset(0, -40));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     final offset = _page(tester).pixels;
@@ -189,7 +204,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(NowPlayingLyricLine), findsOneWidget);
-    expect(find.byType(LyricsCard), findsNothing);
+    expect(lyricsDeck(), findsNothing);
     expect(_cover(tester), cover);
     expect(tester.getRect(find.byType(KMarqueeText).first), title);
     expect(tester.getRect(find.byType(PlayPauseButton)), controls);
@@ -219,6 +234,8 @@ void main() {
             _checkFold(tester, height);
           }
         }
+        // A row that shrank let go of its queries: their zero timers.
+        await tester.pump(const Duration(milliseconds: 1));
         expect(lines, greaterThan(0));
         expect(cards, greaterThan(0));
         expect(tester.takeException(), isNull);
@@ -263,31 +280,34 @@ void main() {
         }
       });
 
-      testWidgets('a translation that is turned on, awaited and shown keeps '
-          'every block in place', (tester) async {
-        final host = await _open(
-          tester,
-          size: size,
-          extra: [
-            playingLyricsLineProvider.overrideWithValue(3),
-            ...translationOverrides(target: 'vi'),
-          ],
-        );
-        final first = rects(tester);
-        expect(find.text('Dòng 3'), findsNothing);
-        host.container.read(viewBox.notifier).set(pendingView);
-        await tester.runAsync(() => turnTranslationOn(host.container));
-        await tester.pump();
-        expect(find.byKey(translationPlaceholderKey), findsWidgets);
-        expect(rects(tester), first, reason: 'awaited');
-        host.container
-            .read(viewBox.notifier)
-            .set(readyView({'Line 3': 'Dòng 3'}));
-        await tester.pump();
-        expect(find.text('Dòng 3'), findsOneWidget);
-        expect(rects(tester), first, reason: 'shown');
-        expect(tester.takeException(), isNull);
-      });
+      // The deck's lyrics page shows no translation.
+      if (mode == 'line') {
+        testWidgets('a translation that is turned on, awaited '
+            'and shown keeps every block in place', (tester) async {
+          final host = await _open(
+            tester,
+            size: size,
+            extra: [
+              playingLyricsLineProvider.overrideWithValue(3),
+              ...translationOverrides(target: 'vi'),
+            ],
+          );
+          final first = rects(tester);
+          expect(find.text('Dòng 3'), findsNothing);
+          host.container.read(viewBox.notifier).set(pendingView);
+          await tester.runAsync(() => turnTranslationOn(host.container));
+          await tester.pump();
+          expect(find.byKey(translationPlaceholderKey), findsWidgets);
+          expect(rects(tester), first, reason: 'awaited');
+          host.container
+              .read(viewBox.notifier)
+              .set(readyView({'Line 3': 'Dòng 3'}));
+          await tester.pump();
+          expect(find.text('Dòng 3'), findsOneWidget);
+          expect(rects(tester), first, reason: 'shown');
+          expect(tester.takeException(), isNull);
+        });
+      }
 
       for (final (name, lyrics) in <(String, TrackLyrics)>[
         ('synced lyrics', LyricsShown(syncedLyrics(40))),
@@ -309,38 +329,28 @@ void main() {
         });
       }
 
-      // The line page never scrolls.
-      for (final scrolled in [false, if (mode == 'card') true]) {
-        testWidgets(
-          'the queue flight returns to the cover, scrolled $scrolled',
-          (tester) async {
-            await _open(tester, size: size);
-            if (scrolled) {
-              _page(tester).jumpTo(_page(tester).maxScrollExtent);
-            }
-            await tester.pump();
-            expect(_page(tester).pixels, scrolled ? greaterThan(0) : isZero);
-            final cover = _cover(tester);
-            final flight = tester
-                .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-                .flight;
-            expect(flight.rectOf(FlightPiece.cover), cover);
-            await tester.tap(byQueueCard());
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 600));
-            expect(find.byType(QueueStage), findsOneWidget);
-            expect(flight.hidden.value, isTrue);
-            expect(flight.rectOf(FlightPiece.cover), cover);
-            await tester.binding.handlePopRoute();
-            for (var i = 0; i < 12; i++) {
-              await tester.pump(const Duration(milliseconds: 100));
-            }
-            expect(find.byType(QueueStage), findsNothing);
-            expect(flight.hidden.value, isFalse);
-            expect(_cover(tester), cover);
-          },
-        );
-      }
+      testWidgets('the queue flight returns to the cover', (tester) async {
+        await _open(tester, size: size);
+        if (mode == 'card') await showNextPage(tester);
+        final cover = _cover(tester);
+        final flight = tester
+            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+            .flight;
+        expect(flight.rectOf(FlightPiece.cover), cover);
+        await tester.tap(byQueueCard());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.byType(QueueStage), findsOneWidget);
+        expect(flight.hidden.value, isTrue);
+        expect(flight.rectOf(FlightPiece.cover), cover);
+        await tester.binding.handlePopRoute();
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(QueueStage), findsNothing);
+        expect(flight.hidden.value, isFalse);
+        expect(_cover(tester), cover);
+      });
     });
   }
 
@@ -352,11 +362,11 @@ void main() {
     tester.view.physicalSize = const Size(844, 390);
     await tester.pump();
     expect(find.byType(NowPlayingLyricLine), findsNothing);
-    expect(find.byType(LyricsCard), findsOneWidget);
+    expect(lyricsDeck(), findsOneWidget);
     tester.view.physicalSize = _line;
     await tester.pump();
     expect(find.byType(NowPlayingLyricLine), findsOneWidget);
-    expect(find.byType(LyricsCard), findsNothing);
+    expect(lyricsDeck(), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

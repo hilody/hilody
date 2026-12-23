@@ -48,6 +48,13 @@ final Setting<LocalFirst> lyricsLocalFirstSetting = _enumSetting(
   LocalFirst.tag,
 );
 
+final Setting<LyricsNowPlayingPlace> lyricsNowPlayingPlaceSetting =
+    _enumSetting(
+      'lyrics.now_playing_place',
+      LyricsNowPlayingPlace.values,
+      LyricsNowPlayingPlace.under,
+    );
+
 /// Look lyrics up online for a track that has none (the sources are the
 /// plugins switched on in [lyricsOnlineSourcesSetting]).
 final Setting<bool> lyricsAutoSearchSetting = Setting<bool>(
@@ -76,6 +83,9 @@ final lyricsAutoReturnProvider = settingNotifierProvider(
   lyricsAutoReturnSetting,
 );
 final lyricsDimProvider = settingNotifierProvider(lyricsDimSetting);
+final lyricsNowPlayingPlaceProvider = settingNotifierProvider(
+  lyricsNowPlayingPlaceSetting,
+);
 final lyricsLocalFirstProvider = settingNotifierProvider(
   lyricsLocalFirstSetting,
 );

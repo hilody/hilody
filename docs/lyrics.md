@@ -27,7 +27,7 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
               ▼                             ▼
   Now Playing / Lyrics views        Song Info / Song menu
   (trackLyricsProvider,             (storedTrackLyricsProvider,
-   SyncedLyricsView, LyricsCard)     LyricsSongEntry)
+   SyncedLyricsView, SungLine)       LyricsSongEntry)
 ```
 
 - **Composition-root wiring (`lib/hilody.dart`):**
@@ -260,7 +260,7 @@ script and `AiReadingStore`.
 - **When.** Only while the lyrics are open: `LyricsBody` (mobile lyrics screen,
   desktop lyrics column) and the translate modal mark the track
   (`watchLyricsOpen`; a hidden subtree marks nothing, a popped route lets go at
-  the pop). The sung line, the lyrics card and Song info only read what is
+  the pop). The sung line, the card's lyrics page and Song info only read what is
   saved. An app that is `hidden`, `paused` or `detached` has nothing open
   (`inactive`, such as a window without focus, still counts); coming back sends
   only the missing lines. Limit: on Wayland a minimised window may not be
@@ -382,13 +382,20 @@ the previous availability. Errors are reported through `DictStatus`.
     reveals until release.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
-- **Mobile card & hide (`lyrics_card.dart`, `lyrics_hidden_provider.dart`):**
-  Now Playing card/line placement is owned by
-  [shell-and-navigation.md](shell-and-navigation.md). Hiding the mobile lyrics
-  block (`lyricsHiddenProvider` / `lyricsBlockHiddenProvider`) tracks the
-  current `(entryId, trackId)` (adopting the durable DB entry ID once when an
-  ephemeral negative ID settles) and clears automatically when another queue
-  entry plays or synced lyrics arrive.
+- **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
+  `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
+  `lyrics.now_playing_place` (`under` by default, `title`, `card`) chooses
+  where the phone puts them: `NowPlayingLyricLine` under the cover, its
+  `underTitle` form (one start aligned line per part beside a bar, translation
+  13 at most) under the title, or `DeckLyricLine` as a page of the bottom card.
+  A low screen draws the card whatever is chosen
+  ([shell-and-navigation.md](shell-and-navigation.md)). States and their
+  actions come from `NowPlayingLyricState`. Hiding the block
+  (`lyricsHiddenProvider` / `lyricsBlockHiddenProvider`) tracks the current
+  `(entryId, trackId)` (adopting the durable DB entry ID once when an ephemeral
+  negative ID settles) and ends when another queue entry plays; a Hide made on a
+  status row also ends when synced lyrics arrive, "Hide lyrics" of the ⋮ menu
+  (`untilNextEntry`) does not.
 - **Song Info & Song Menu:**
   - `SongInfoLyricsSection` (`lib/src/lyrics/ui/song_info/song_info_lyrics_section.dart`)
     watches `storedTrackLyricsProvider(id)` (zero network/plugin runs) and opens
@@ -399,17 +406,22 @@ the previous availability. Errors are reported through `DictStatus`.
 - **Settings › Lyrics (`lib/src/screens/settings/ui/lyrics/`):**
   - Deep-link locations declared in `lib/src/lyrics/ui/lyrics_settings_link.dart`
     so `lyrics/` never imports `screens/`: `/settings/lyrics`,
-    `?section=sources`, `?section=translation`, and `/settings/plugins?kind=lyrics`.
+    `?section=sources`, `?section=translation`, `/settings/lyrics/reading`,
+    `/settings/lyrics/now-playing` and `/settings/plugins?kind=lyrics`.
     `LyricsSettingsPage` waits for `lyricsSourcesLoadedProvider` (`revealReady`)
     before scrolling to a deep-linked section.
   - Sections in order: `LyricsDisplaySection` (4 live pickers, a link to
-    transliteration settings, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
+    transliteration settings, on the mobile shell the link to
+    `LyricsNowPlayingPage`, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
     switch, `lyrics.local_first` picker, `SoonRow` auto-save),
     `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`
     row + lyrics plugins, and add-source link), `lyricsWhereSection` (`SoonRow`
     desktop floating / mobile lock screen), `LyricsTranslationSection` (see
     [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
     (`SoonRow` speech-to-lyrics).
+  - `LyricsNowPlayingPage` (also opened from the Now Playing ⋮ menu, on the
+    root navigator) has one preview card per place and applies the choice at
+    once.
   - `ReadingSettingsPage` at `/settings/lyrics/reading` controls transliteration
     by language, text size, source and on-device dictionaries. With the AI
     plugin as source, `ReadingPluginRow` chooses the plugin of every song;

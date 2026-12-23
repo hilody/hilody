@@ -7,20 +7,22 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/reading/reading_settings.dart';
+import '../../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'lyrics_choice_row.dart';
 
-/// "Hiển thị lời": four pickers, the transliteration page and
-/// the mobile keep-awake placeholder.
+/// "Hiển thị lời": four pickers, the transliteration page, where the phone's
+/// Now Playing puts the lyrics and the mobile keep-awake placeholder.
 class LyricsDisplaySection extends ConsumerWidget {
   const LyricsDisplaySection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final mobile = FormFactor.of(context) != FormFactor.desktop;
+    final form = FormFactor.of(context);
+    final mobile = form != FormFactor.desktop;
     final dflt = l10n.lyricsSettingsDefault;
     return SetupSection(
       title: Text(l10n.lyricsSettingsDisplay),
@@ -95,6 +97,15 @@ class LyricsDisplaySection extends ConsumerWidget {
           ),
           onTap: () => context.push(SettingsPaths.reading),
         ),
+        if (form == FormFactor.mobile)
+          SetupValueRow(
+            icon: KIcons.lyrics,
+            title: Text(l10n.lyricsPlaceSetting),
+            value: Text(
+              lyricsPlaceName(l10n, ref.watch(lyricsNowPlayingPlaceProvider)),
+            ),
+            onTap: () => context.push(SettingsPaths.lyricsNowPlaying),
+          ),
         if (mobile)
           SoonRow(
             icon: KIcons.themeLight,

@@ -12,7 +12,7 @@ and [plugin-host-api.md](plugin-host-api.md).
 ## Flow, ownership, and settings
 
 ```text
-  Lyrics views (SyncedLyricsView, PlainLyricsView, LyricsCard)
+  Lyrics views (SyncedLyricsView, PlainLyricsView, SungLine)
         │  watch per-line .select / TranslationPresence (ref.listen)
         ▼
   trackTranslationProvider(id) [autoDispose, 1 s debounce]
@@ -175,8 +175,11 @@ Behaviour of the engine, for both scripts:
   `trackTranslationProvider(trackId).select((v) => lineTranslationOf(line, v))`
   so an arriving chunk rebuilds only the lines it populates (and skips blank
   gaps, echoed lines, and `StatusSame` / `StatusIdle`). `TranslationPlaceholder`
-  renders pending shimmer bars while `!status.background`. `CardSyncedLines`
-  (`lyrics_card_lines.dart`) applies the same slice on the mobile card.
+  renders pending shimmer bars while `!status.background`. `SungLine`
+  (`now_playing_sung_line.dart`) applies the same slice to the line of the phone's
+  Now Playing, under the cover or the title. The card's lyrics page shows it
+  only while the card's row is tall and that page is the one shown; in the
+  compact row it shows none and asks for none.
 - **Re-anchoring (`synced_lyrics_translation.dart`):** `watchTranslationHeights`
   listens for changes to `(map, foregroundLoading, installId, settingsJson)` and
   re-anchors `SyncedLyricsView` so taller translated lines do not drift off

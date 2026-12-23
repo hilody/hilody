@@ -75,22 +75,6 @@ TextStyle plainReadingLineStyle(
   );
 }
 
-/// Style of the reading line under the active row of the Now Playing card.
-TextStyle cardReadingLineStyle(
-  BuildContext context,
-  TextStyle line,
-  ReadingSize size,
-) {
-  final baseSize =
-      line.fontSize ?? Theme.of(context).textTheme.bodyLarge!.fontSize!;
-  return line.copyWith(
-    fontSize: baseSize * size.lineScale,
-    fontWeight: FontWeight.w500,
-    color: Theme.of(context).colorScheme.onSurface
-        .withValues(alpha: _currentAlpha),
-  );
-}
-
 /// Localized end-of-lyrics credit label for [source], or `null` when the
 /// reading came purely from inline bracket annotations (T10) with no engine or
 /// plugin to credit.

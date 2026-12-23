@@ -3,13 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter/widgets.dart' show RepaintBoundary, Scrollable, Size;
+import 'package:flutter/widgets.dart' show RepaintBoundary, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_state_view.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
@@ -111,16 +110,17 @@ void main() {
       () => find.byType(MobileNowPlaying).evaluate().isNotEmpty,
       what: 'the mobile Now Playing page',
     );
-    await tester.scrollUntilVisible(
-      find.byType(LyricsCard),
-      200,
-      scrollable: find.byType(Scrollable).first,
+    await app.pumpUntil(
+      () => nowPlayingLyrics().evaluate().isNotEmpty,
+      what: 'the lyrics of the Now Playing page',
     );
+    // The block is on the page before the lyrics are read.
+    await seekTo(const Duration(milliseconds: 700), 0);
     await app.pumpUntil(
       () => find.text('Sylt first line').evaluate().isNotEmpty,
-      what: 'the card to show the synced lyrics',
+      what: 'the first line on Now Playing',
     );
-    await shot('mobile-01-card-synced');
+    await shot('mobile-01-now-playing-synced');
 
     await openLyricsScreen(tester, app);
     await app.pumpUntil(

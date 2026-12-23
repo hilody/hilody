@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:intl/intl.dart' show Bidi;
@@ -24,6 +26,17 @@ class SungLineRow {
 
   SungLineRow.translation(TranslationSize size) : this._(size.card, 20, 0.25);
 
+  /// The translation in the block under the title, on a lower row: 13 at
+  /// most, so tall marks are not clipped.
+  SungLineRow.titleTranslation(TranslationSize size)
+    : this._(math.min(size.card, 13), 16, 0.25);
+
+  /// [SungLineRow.original] on the row height of the block under the title.
+  factory SungLineRow.titleOriginal(TranslationSize size) {
+    final row = SungLineRow.original(size);
+    return SungLineRow._(row.fontSize, small.lineHeight, row.letterSpacing);
+  }
+
   /// The small original (and its reading row) above a replacing translation:
   /// [small] at the medium size, scaled like
   /// [TranslationSize.replacedOriginal] in whole points (10 / 12 / 14).
@@ -46,6 +59,12 @@ class SungLineRow {
   /// The romanized reading row under a sung line that is not replaced.
   static const small = SungLineRow._(12, 16, 0.4);
 
+  /// The reading, translation and next line under a sung line of two rows on
+  /// the deck's tall lyrics page.
+  static const deckReading = SungLineRow._(12, 18, 0.4);
+  static const deckTranslation = SungLineRow._(14, 20, 0.25);
+  static const deckNext = SungLineRow._(16, 24, 0);
+
   /// Most rows a text of the block takes before "…".
   static const maxRows = 2;
 
@@ -65,8 +84,60 @@ class SungLineRow {
         color: color,
       );
 
-  /// [text] centred, "…" when it is longer than [maxLines]. The strut keeps
-  /// the row height for a script the app font does not have.
+  /// How many rows [text] takes in [width], [maxLines] at most.
+  int linesIn(
+    BuildContext context,
+    String text, {
+    required double width,
+    required int maxLines,
+    Locale? locale,
+  }) {
+    var style = styleOf(context, const Color(0xFF000000));
+    if (locale != null) style = style.copyWith(locale: locale);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: maxLines,
+      locale: locale,
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+      textDirection: _directionOf(text) ?? Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    return lines;
+  }
+
+  /// [text] start aligned for the deck: "…" after [maxLines], or with one
+  /// line a fade at the edge unless [overflow] says otherwise.
+  Widget deckText(
+    BuildContext context,
+    String text, {
+    required Color color,
+    int maxLines = 1,
+    TextDirection? direction,
+    Locale? locale,
+    TextOverflow? overflow,
+  }) {
+    var style = styleOf(context, color);
+    if (this == deckNext) style = style.copyWith(fontWeight: FontWeight.w600);
+    if (locale != null) style = style.copyWith(locale: locale);
+    return Text(
+      text,
+      maxLines: maxLines,
+      softWrap: maxLines > 1,
+      overflow:
+          overflow ??
+          (maxLines > 1 ? TextOverflow.ellipsis : TextOverflow.fade),
+      textDirection: direction ?? _directionOf(text),
+      locale: locale,
+      style: style,
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    );
+  }
+
+  /// [text] centred, "…" when it is longer than [maxLines]; with [underTitle]
+  /// one start aligned line that fades at the edge. The strut keeps the row
+  /// height for a script the app font does not have.
   Widget text(
     BuildContext context,
     String text, {
@@ -74,6 +145,7 @@ class SungLineRow {
     int maxLines = maxRows,
     TextDirection? direction,
     Locale? locale,
+    bool underTitle = false,
   }) {
     final baseStyle = styleOf(context, color);
     final style = locale == null
@@ -81,9 +153,10 @@ class SungLineRow {
         : baseStyle.copyWith(locale: locale);
     return Text(
       text,
-      maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
+      maxLines: underTitle ? 1 : maxLines,
+      softWrap: !underTitle,
+      overflow: underTitle ? TextOverflow.fade : TextOverflow.ellipsis,
+      textAlign: underTitle ? TextAlign.start : TextAlign.center,
       textDirection: direction ?? _directionOf(text),
       locale: locale,
       style: style,
@@ -108,11 +181,13 @@ class SungLine extends ConsumerWidget {
     required this.trackId,
     required this.lyrics,
     required this.translationSize,
+    this.underTitle = false,
   });
 
   final TrackId trackId;
   final Lyrics lyrics;
   final TranslationSize translationSize;
+  final bool underTitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -137,7 +212,12 @@ class SungLine extends ConsumerWidget {
               key: ValueKey((trackId, index)),
               child: KGroundAccent(
                 builder: (context, accent) => line.isGap
-                    ? Center(child: LyricsGapMark(active: true, color: accent))
+                    ? Align(
+                        alignment: underTitle
+                            ? AlignmentDirectional.centerStart
+                            : Alignment.center,
+                        child: LyricsGapMark(active: true, color: accent),
+                      )
                     : _SungRows(
                         trackId: trackId,
                         line: line,
@@ -145,6 +225,7 @@ class SungLine extends ConsumerWidget {
                         layout: layout,
                         accent: accent,
                         translationSize: translationSize,
+                        underTitle: underTitle,
                         locale: lyricsLocale,
                       ),
               ),
@@ -164,6 +245,7 @@ class _SungRows extends ConsumerWidget {
     required this.layout,
     required this.accent,
     required this.translationSize,
+    required this.underTitle,
     required this.locale,
   });
 
@@ -175,6 +257,7 @@ class _SungRows extends ConsumerWidget {
   final TranslationLayout? layout;
   final Color accent;
   final TranslationSize translationSize;
+  final bool underTitle;
   final Locale? locale;
 
   @override
@@ -187,6 +270,10 @@ class _SungRows extends ConsumerWidget {
                 .select((v) => lineTranslationOf(line, v)),
           );
     final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+    // Under the title the bar carries the colour.
+    final strong = underTitle
+        ? Theme.of(context).colorScheme.onSurface
+        : accent;
     final shownOriginal = reading?.shownText(line.text) ?? line.text;
     final readingText = reading != null && reading!.hasText
         ? reading!.text
@@ -194,8 +281,12 @@ class _SungRows extends ConsumerWidget {
     final translated = shown.text;
     final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
     const main = SungLineRow.line;
-    final extra = SungLineRow.translation(translationSize);
-    final original = SungLineRow.original(translationSize);
+    final extra = underTitle
+        ? SungLineRow.titleTranslation(translationSize)
+        : SungLineRow.translation(translationSize);
+    final original = underTitle
+        ? SungLineRow.titleOriginal(translationSize)
+        : SungLineRow.original(translationSize);
     final hasTranslationRow = translated != null || shown.pending;
     final mainCap = readingText != null && hasTranslationRow
         ? 1
@@ -211,24 +302,33 @@ class _SungRows extends ConsumerWidget {
                 color: quiet,
                 maxLines: readingText != null ? 1 : SungLineRow.maxRows,
                 locale: locale,
+                underTitle: underTitle,
               ),
               if (readingText != null)
-                original.text(context, readingText, color: quiet, maxLines: 1),
+                original.text(
+                  context,
+                  readingText,
+                  color: quiet,
+                  maxLines: 1,
+                  underTitle: underTitle,
+                ),
               main.text(
                 context,
                 translated,
-                color: accent,
+                color: strong,
                 direction: rtl,
                 maxLines: mainCap,
+                underTitle: underTitle,
               ),
             ]
           : [
               main.text(
                 context,
                 shownOriginal,
-                color: accent,
+                color: strong,
                 maxLines: mainCap,
                 locale: locale,
+                underTitle: underTitle,
               ),
               if (readingText != null)
                 SungLineRow.small.text(
@@ -236,6 +336,7 @@ class _SungRows extends ConsumerWidget {
                   readingText,
                   color: quiet,
                   maxLines: 1,
+                  underTitle: underTitle,
                 ),
               if (translated != null)
                 extra.text(
@@ -244,14 +345,18 @@ class _SungRows extends ConsumerWidget {
                   color: quiet,
                   direction: rtl,
                   maxLines: readingText != null ? 1 : SungLineRow.maxRows,
+                  underTitle: underTitle,
                 )
               else if (shown.pending)
                 SizedBox(
                   height: extra.heightIn(context),
-                  child: Center(
+                  child: Align(
+                    alignment: underTitle
+                        ? AlignmentDirectional.centerStart
+                        : Alignment.center,
                     child: TranslationPlaceholder(
                       style: extra.styleOf(context, quiet),
-                      centered: true,
+                      centered: !underTitle,
                     ),
                   ),
                 ),

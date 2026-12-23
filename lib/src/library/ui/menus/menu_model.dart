@@ -43,6 +43,8 @@ enum MenuItemId {
   advanced,
   lyrics,
   showLyrics,
+  hideLyrics,
+  lyricsPlace,
   hide,
   delete,
   split,

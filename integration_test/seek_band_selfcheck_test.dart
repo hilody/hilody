@@ -246,10 +246,13 @@ void main() {
         );
       }
       if (controls != null) {
+        // The lyrics screen has the smaller disc.
+        final want = scope.evaluate().first.widget is LyricsScreen
+            ? lyricsFooterPlaySize
+            : nowPlayingControlsHeight;
         check(
-          (controls.height - nowPlayingControlsHeight).abs() < 0.5,
-          '$label: controls height ${f1(controls.height)} != '
-          '$nowPlayingControlsHeight',
+          (controls.height - want).abs() < 0.5,
+          '$label: controls height ${f1(controls.height)} != $want',
         );
       }
       if (cover != null) {

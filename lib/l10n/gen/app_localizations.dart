@@ -1924,6 +1924,42 @@ abstract class AppLocalizations {
   /// **'Next page'**
   String get playbackDeckNextPage;
 
+  /// No description provided for @playbackDeckNextLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Next up · {count} left'**
+  String playbackDeckNextLeft(int count);
+
+  /// No description provided for @playbackDeckLastPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last played {date}'**
+  String playbackDeckLastPlayed(String date);
+
+  /// No description provided for @playbackDeckYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year {year}'**
+  String playbackDeckYear(String year);
+
+  /// No description provided for @playbackDeckAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to library {date}'**
+  String playbackDeckAdded(String date);
+
+  /// No description provided for @playbackDeckSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source {name}'**
+  String playbackDeckSource(String name);
+
+  /// No description provided for @playbackDeckPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Published {date}'**
+  String playbackDeckPublished(String date);
+
   /// No description provided for @libraryTabSongs.
   ///
   /// In en, this message translates to:
@@ -10572,18 +10608,6 @@ abstract class AppLocalizations {
   /// **'No lyrics'**
   String get lyricsLabelNone;
 
-  /// No description provided for @lyricsLabelShortTag.
-  ///
-  /// In en, this message translates to:
-  /// **'In tag'**
-  String get lyricsLabelShortTag;
-
-  /// No description provided for @lyricsLabelShortLrc.
-  ///
-  /// In en, this message translates to:
-  /// **'LRC file'**
-  String get lyricsLabelShortLrc;
-
   /// No description provided for @lyricsPlainNote.
   ///
   /// In en, this message translates to:
@@ -10650,11 +10674,83 @@ abstract class AppLocalizations {
   /// **'Show lyrics'**
   String get lyricsShowAgain;
 
+  /// No description provided for @lyricsHideRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide lyrics'**
+  String get lyricsHideRow;
+
+  /// No description provided for @lyricsPlaceRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics style…'**
+  String get lyricsPlaceRow;
+
   /// No description provided for @lyricsHiddenNotice.
   ///
   /// In en, this message translates to:
   /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
   String get lyricsHiddenNotice;
+
+  /// No description provided for @lyricsPlaceSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics in Now Playing'**
+  String get lyricsPlaceSetting;
+
+  /// No description provided for @lyricsPlaceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get lyricsPlaceSection;
+
+  /// No description provided for @lyricsPlaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.'**
+  String get lyricsPlaceHint;
+
+  /// No description provided for @lyricsPlaceSmallScreens.
+  ///
+  /// In en, this message translates to:
+  /// **'On small screens, Under the cover and Under the title show as Card.'**
+  String get lyricsPlaceSmallScreens;
+
+  /// No description provided for @lyricsPlaceCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get lyricsPlaceCard;
+
+  /// No description provided for @lyricsPlaceUnder.
+  ///
+  /// In en, this message translates to:
+  /// **'Under the cover'**
+  String get lyricsPlaceUnder;
+
+  /// No description provided for @lyricsPlaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Under the title'**
+  String get lyricsPlaceTitle;
+
+  /// No description provided for @lyricsPlaceCardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The line being sung and the next, on the card below the buttons'**
+  String get lyricsPlaceCardDesc;
+
+  /// No description provided for @lyricsPlaceUnderDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line, centred'**
+  String get lyricsPlaceUnderDesc;
+
+  /// No description provided for @lyricsPlaceTitleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line, below the title and artist'**
+  String get lyricsPlaceTitleDesc;
 
   /// No description provided for @lyricsUndoHide.
   ///
