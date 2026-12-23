@@ -51,11 +51,15 @@ class SkillMdResult extends SkillMdParse {
     required this.declaredTools,
     required this.hasToolsLine,
     required this.removedInvisible,
+    this.hasDescription = true,
   });
 
   /// The display name, at most [skillNameMaxChars].
   final String name;
   final String description;
+
+  /// False when the file has no `description` key at all.
+  final bool hasDescription;
   final String instructions;
 
   /// The tool scope, as [AiSkill.tools].
@@ -221,6 +225,7 @@ SkillMdResult _parse(String text) {
     declaredTools: declared ?? const [],
     hasToolsLine: declared != null,
     removedInvisible: removed,
+    hasDescription: entries.containsKey('description'),
   );
 }
 

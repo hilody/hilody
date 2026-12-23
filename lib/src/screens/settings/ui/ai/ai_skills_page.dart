@@ -11,8 +11,10 @@ import '../../../../ai/domain/skills/ai_skill.dart';
 import '../../../../ai/domain/skills/skill_validation.dart';
 import '../../../../ai/state/ai_skill_providers.dart';
 import '../../../../ai/state/skill_ops.dart';
+import '../../../../platform/state/document_picker_provider.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import 'skill_import_flow.dart';
 
 final _log = Logger('settings.ai_skills');
 
@@ -64,6 +66,12 @@ class AiSkillsPage extends ConsumerWidget {
               label: Text(l10n.aiSetSkillAdd),
               onTap: () => context.push(SettingsPaths.aiSkillNew),
             ),
+            if (ref.watch(documentPickerSupportedProvider))
+              SetupAddRow(
+                icon: KIcons.fileImport,
+                label: Text(l10n.aiSetSkillImport),
+                onTap: () => unawaited(importSkillFile(context, ref)),
+              ),
           ],
         ),
       ],

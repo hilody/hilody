@@ -14953,6 +14953,146 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSetSkillReloadKeep => 'Keep editing';
 
   @override
+  String get aiSetSkillImport => 'Import from a file (.md)…';
+
+  @override
+  String get aiSetSkillImpFileType => 'Skill files';
+
+  @override
+  String aiSetSkillImpTitle(String name) {
+    return 'Import the skill “$name”?';
+  }
+
+  @override
+  String get aiSetSkillImpFile => 'File';
+
+  @override
+  String get aiSetSkillImpDesc => 'Description';
+
+  @override
+  String get aiSetSkillImpNoDesc => 'No description';
+
+  @override
+  String get aiSetSkillImpCut =>
+      'The description in the file is longer than 1,024 characters, so it was cut.';
+
+  @override
+  String get aiSetSkillImpIns => 'Instructions';
+
+  @override
+  String get aiSetSkillImpVars => 'Variables in the instructions';
+
+  @override
+  String get aiSetSkillImpNoVars => 'No variables';
+
+  @override
+  String get aiSetSkillImpVarOff => 'tool is off';
+
+  @override
+  String get aiSetSkillImpVarBad =>
+      'not in Hilody: the skill is imported with a broken variable';
+
+  @override
+  String get aiSetSkillImpVarInput =>
+      'works in prompt templates only: the skill is imported with a broken variable';
+
+  @override
+  String get aiSetSkillImpTools => 'Tools';
+
+  @override
+  String get aiSetSkillImpAllTools =>
+      'Every tool that is on (the file has no allowed-tools line)';
+
+  @override
+  String aiSetSkillImpUnknownTools(String names) {
+    return '$names · not in Hilody';
+  }
+
+  @override
+  String get aiSetSkillImpNoTool =>
+      'This skill cannot use any tool yet. Choose tools in the editor.';
+
+  @override
+  String aiSetSkillImpRenamed(String name, String suffix) {
+    return 'A skill named “$name” already exists, so the name got “$suffix”.';
+  }
+
+  @override
+  String get aiSetSkillImpInvisible =>
+      'Hidden characters in the file were removed.';
+
+  @override
+  String get aiSetSkillImpNote =>
+      'Instructions only tell the AI what to do; every change still follows the chat permission.';
+
+  @override
+  String get aiSetSkillImpConfirm => 'Import';
+
+  @override
+  String aiSetSkillImpDone(String name) {
+    return 'Imported “$name”';
+  }
+
+  @override
+  String get aiSetSkillImpErrTitle => 'Could not import the skill';
+
+  @override
+  String aiSetSkillImpErrNotMd(String file) {
+    return '“$file” is not an .md file.';
+  }
+
+  @override
+  String aiSetSkillImpErrRead(String file) {
+    return 'Could not read “$file”.';
+  }
+
+  @override
+  String aiSetSkillImpErrBig(String file) {
+    return '“$file” is larger than 64 KB, so Hilody does not read it.';
+  }
+
+  @override
+  String aiSetSkillImpErrUtf8(String file) {
+    return '“$file” is not UTF-8 text, so Hilody cannot read it.';
+  }
+
+  @override
+  String aiSetSkillImpErrFront(String file) {
+    return '“$file” does not have the header of a SKILL.md file: two “---” lines with name and description between them.';
+  }
+
+  @override
+  String aiSetSkillImpErrLine(String file, int line) {
+    return 'The header of “$file” cannot be read (line $line).';
+  }
+
+  @override
+  String aiSetSkillImpErrMissing(String file) {
+    return '“$file” has no name or description in its header.';
+  }
+
+  @override
+  String aiSetSkillImpErrEmpty(String file) {
+    return '“$file” has no instructions.';
+  }
+
+  @override
+  String aiSetSkillImpErrLong(String count) {
+    return 'The instructions in the file are $count characters long, over the limit of 8,000 characters for a skill. Shorten the file, then import it again.';
+  }
+
+  @override
+  String get aiSetSkillImpErrTaken =>
+      'A skill with this name was added meanwhile. Import the file again.';
+
+  @override
+  String get aiSetSkillImpErrPicker => 'Could not open the file dialog.';
+
+  @override
+  String get aiSetSkillImpErrOther =>
+      'Something went wrong. The skill was not imported.';
+
+  @override
   String get onlineTitle => 'Online';
 
   @override

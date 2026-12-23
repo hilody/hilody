@@ -567,5 +567,137 @@
   "aiSetSkillGone": "Skill này đã bị xoá ở nơi khác. Dùng “Nhân bản” để lưu nội dung đang gõ thành skill mới.",
   "aiSetSkillReloadBody": "Tải bản đã lưu thì phần bạn đang sửa sẽ mất.",
   "aiSetSkillReload": "Tải lại",
-  "aiSetSkillReloadKeep": "Tiếp tục sửa"
+  "aiSetSkillReloadKeep": "Tiếp tục sửa",
+  "aiSetSkillImport": "Nhập từ tệp (.md)…",
+  "aiSetSkillImpFileType": "Tệp skill",
+  "aiSetSkillImpTitle": "Nhập skill “{name}”?",
+  "@aiSetSkillImpTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpFile": "Tệp",
+  "aiSetSkillImpDesc": "Mô tả",
+  "aiSetSkillImpNoDesc": "Không có mô tả",
+  "aiSetSkillImpCut": "Mô tả trong tệp dài hơn 1.024 ký tự nên đã được cắt.",
+  "aiSetSkillImpIns": "Hướng dẫn",
+  "aiSetSkillImpVars": "Biến dùng trong hướng dẫn",
+  "aiSetSkillImpNoVars": "Không dùng biến",
+  "aiSetSkillImpVarOff": "công cụ đang tắt",
+  "aiSetSkillImpVarBad": "không có trong Hilody: skill được nhập với nhãn Biến lỗi",
+  "aiSetSkillImpVarInput": "chỉ dùng trong prompt mẫu: skill được nhập với nhãn Biến lỗi",
+  "aiSetSkillImpTools": "Công cụ",
+  "aiSetSkillImpAllTools": "Mọi công cụ đang bật (tệp không có dòng allowed-tools)",
+  "aiSetSkillImpUnknownTools": "{names} · không có trong Hilody",
+  "@aiSetSkillImpUnknownTools": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpNoTool": "Skill này chưa dùng được công cụ nào. Chọn công cụ trong trình sửa.",
+  "aiSetSkillImpRenamed": "Đã có skill “{name}” nên tên được thêm “{suffix}”.",
+  "@aiSetSkillImpRenamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "suffix": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpInvisible": "Đã bỏ các ký tự ẩn trong tệp.",
+  "aiSetSkillImpNote": "Hướng dẫn chỉ là lời dặn cho AI; mọi thay đổi vẫn theo quyền của cuộc trò chuyện.",
+  "aiSetSkillImpConfirm": "Nhập",
+  "aiSetSkillImpDone": "Đã nhập “{name}”",
+  "@aiSetSkillImpDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrTitle": "Không nhập được skill",
+  "aiSetSkillImpErrNotMd": "“{file}” không phải tệp .md.",
+  "@aiSetSkillImpErrNotMd": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrRead": "Không đọc được tệp “{file}”.",
+  "@aiSetSkillImpErrRead": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrBig": "Tệp “{file}” lớn hơn 64 KB nên Hilody không đọc.",
+  "@aiSetSkillImpErrBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrUtf8": "Tệp “{file}” không phải văn bản UTF-8 nên Hilody không đọc được.",
+  "@aiSetSkillImpErrUtf8": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrFront": "Tệp “{file}” không có phần đầu của SKILL.md: hai dòng “---” với name và description ở giữa.",
+  "@aiSetSkillImpErrFront": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrLine": "Không đọc được phần đầu của tệp “{file}” (dòng {line}).",
+  "@aiSetSkillImpErrLine": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpErrMissing": "Tệp “{file}” thiếu name hoặc description trong phần đầu.",
+  "@aiSetSkillImpErrMissing": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrEmpty": "Tệp “{file}” không có hướng dẫn.",
+  "@aiSetSkillImpErrEmpty": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrLong": "Hướng dẫn trong tệp dài {count} ký tự, quá giới hạn 8.000 ký tự của một skill. Rút gọn tệp rồi nhập lại.",
+  "@aiSetSkillImpErrLong": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrTaken": "Vừa có thêm skill trùng tên. Nhập lại tệp.",
+  "aiSetSkillImpErrPicker": "Không mở được hộp chọn tệp.",
+  "aiSetSkillImpErrOther": "Đã xảy ra lỗi. Skill chưa được nhập."
 }
