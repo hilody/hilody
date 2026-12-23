@@ -29,9 +29,11 @@ final aiSkillsProvider = FutureProvider<List<AiSkill>>((ref) async {
 }, retry: (_, _) => null);
 
 /// How many skills there are, and how many need a fix: a variable that cannot
-/// be filled, or a damaged tool list. Zeros until the list is loaded.
-final aiSkillsSummaryProvider = Provider<({int count, int toFix})>((ref) {
-  final skills = ref.watch(aiSkillsProvider).value ?? const <AiSkill>[];
+/// be filled, or a damaged tool list. Null while there is no list (loading, or
+/// it could not be read): that is not "0 skills".
+final aiSkillsSummaryProvider = Provider<({int count, int toFix})?>((ref) {
+  final skills = ref.watch(aiSkillsProvider).value;
+  if (skills == null) return null;
   bool broken(AiSkill s) =>
       s.toolsDamaged ||
       validateSkill(name: s.name, instructions: s.instructions).any(

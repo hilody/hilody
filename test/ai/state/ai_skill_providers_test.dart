@@ -13,6 +13,8 @@ void main() {
       overrides: [appDatabaseProvider.overrideWithValue(db)],
     );
     container.listen(aiSkillsSummaryProvider, (_, _) {});
+    expect(container.read(aiSkillsSummaryProvider), isNull);
+    await container.read(aiSkillsProvider.future);
     expect(container.read(aiSkillsSummaryProvider), (count: 0, toFix: 0));
 
     // Written to the store as given: the ops would refuse these.
@@ -22,6 +24,8 @@ void main() {
       ('unknown', '{{weather}}'),
       ('input', '{{input}}'),
       ('damaged', 'Do it.'),
+      // Not a problem the card counts.
+      ('empty', ''),
     ]) {
       await store.insert((
         name: name,
@@ -35,6 +39,6 @@ void main() {
     );
     container.invalidate(aiSkillsProvider);
     await container.read(aiSkillsProvider.future);
-    expect(container.read(aiSkillsSummaryProvider), (count: 4, toFix: 3));
+    expect(container.read(aiSkillsSummaryProvider), (count: 5, toFix: 3));
   });
 }

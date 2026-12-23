@@ -16,13 +16,13 @@ import 'package:hilody/src/screens/settings/state/ai_skill_editor.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/memory_settings_store.dart';
 
-const _new = SkillEditorTarget.create();
-
 void main() {
+  late SkillEditorTarget fresh;
   late ProviderContainer c;
   late AppDatabase db;
 
   setUp(() {
+    fresh = SkillEditorTarget.create();
     db = openTestDb();
     addTearDown(db.close);
     c = ProviderContainer.test(
@@ -71,32 +71,42 @@ void main() {
       AiToolGroup.values.firstWhere((g) => namesOf(g).length > 1);
 
   test('a new skill: issues, dirty, save', () async {
-    final editor = await open(_new);
-    expect(state(_new).dirty, isFalse);
-    expect(state(_new).tools, isNull);
-    expect(issues(_new), [
+    final editor = await open(fresh);
+    expect(state(fresh).dirty, isFalse);
+    expect(state(fresh).tools, isNull);
+    expect(issues(fresh), [
       SkillIssueKind.nameEmpty,
       SkillIssueKind.instructionsEmpty,
     ]);
-    expect(state(_new).canSave(c.read(skillEditorIssuesProvider(_new))), false);
+    expect(
+      state(fresh).canSave(c.read(skillEditorIssuesProvider(fresh))),
+      false,
+    );
     expect(await editor.save(), isA<SkillInvalid>());
     expect(await stored(), isEmpty);
 
     editor.setName('Mix');
     editor.setDescription('d' * skillDescriptionMaxChars);
     editor.setInstructions('{{input}}');
-    expect(issues(_new), [SkillIssueKind.inputVariable]);
+    expect(issues(fresh), [SkillIssueKind.inputVariable]);
     editor.setInstructions('{{queue}}');
-    expect(state(_new).dirty, isTrue);
-    expect(state(_new).canSave(c.read(skillEditorIssuesProvider(_new))), true);
+    expect(state(fresh).dirty, isTrue);
+    expect(
+      state(fresh).canSave(c.read(skillEditorIssuesProvider(fresh))),
+      true,
+    );
     expect(await editor.save(), isA<SkillWritten>());
     expect((await stored()).single.tools, isNull);
-    expect(state(_new).dirty, isFalse);
-    expect(state(_new).canSave(const []), isFalse);
+    expect(state(fresh).dirty, isFalse);
+    expect(state(fresh).canSave(const []), isFalse);
+    // Its own name in the reloaded list is not "taken".
+    await pumpEventQueue();
+    await c.read(aiSkillsProvider.future);
+    expect(issues(fresh), isEmpty);
   });
 
   test('two taps on save write once', () async {
-    final editor = await open(_new);
+    final editor = await open(fresh);
     editor.setName('Mix');
     editor.setInstructions('x');
     final both = await Future.wait([editor.save(), editor.save()]);
@@ -108,7 +118,7 @@ void main() {
 
   test('an edit keeps the stored names in order when untouched', () async {
     final group = bigGroup();
-    final kept = ['gone_tool', namesOf(group)[1]];
+    final kept = ['gone_tool', namesOf(group)[1], 'gone_tool'];
     final id = await add('a', tools: kept);
     final target = SkillEditorTarget.edit(id);
     final editor = await open(target);
@@ -148,8 +158,8 @@ void main() {
 
   test('rows are the groups with tools, with their switch', () async {
     await c.read(aiToolGroupProvider(AiToolGroup.lyrics).notifier).set(false);
-    await open(_new);
-    final rows = c.read(skillEditorToolsProvider(_new)).rows;
+    await open(fresh);
+    final rows = c.read(skillEditorToolsProvider(fresh)).rows;
     final registry = c.read(aiToolRegistryProvider);
     expect(rows.map((r) => r.group), [
       for (final g in AiToolGroup.values)
@@ -168,9 +178,9 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
       ],
     );
-    bare.listen(skillEditorToolsProvider(_new), (_, _) {});
-    await bare.read(skillEditorProvider(_new).future);
-    expect(bare.read(skillEditorToolsProvider(_new)).rows, isEmpty);
+    bare.listen(skillEditorToolsProvider(fresh), (_, _) {});
+    await bare.read(skillEditorProvider(fresh).future);
+    expect(bare.read(skillEditorToolsProvider(fresh)).rows, isEmpty);
   });
 
   test('every tool and no tool are stored apart', () async {
@@ -184,11 +194,11 @@ void main() {
     expect(state(target).tools, ['x']);
     expect(state(target).dirty, isFalse);
 
-    final none = await open(_new);
+    final none = await open(fresh);
     none.setName('b');
     none.setInstructions('x');
     none.setAllTools(false);
-    expect(state(_new).dirty, isTrue);
+    expect(state(fresh).dirty, isTrue);
     await none.save();
     expect((await stored()).last.tools, isEmpty);
   });
@@ -215,7 +225,7 @@ void main() {
     expect(state(target).description, 'why');
     expect(state(target).instructions, 'Do it.');
     expect(state(target).tools, ['x']);
-    expect(state(target).dirty, isTrue);
+    expect(state(target).dirty, isFalse);
     expect(issues(target), isEmpty);
     // A copy has nothing of its own to delete, least of all its source.
     expect(await editor.delete(), isNull);
@@ -237,8 +247,109 @@ void main() {
     );
     await open(target);
     expect(state(target).name, 'typed (copy)');
+    // The other editor's unsaved text would be lost with this one.
+    expect(state(target).dirty, isTrue);
     expect(state(target).instructions, 'new text');
     expect(state(target).tools, isEmpty);
+  });
+
+  test('a copy gets a free name whatever the case and the spaces', () async {
+    final id = await add('a');
+    await add('A (Copy)');
+    SkillDraft shown(String name) =>
+        (name: name, description: '', instructions: 'x', tools: null);
+    final target = SkillEditorTarget.copyOf(
+      id,
+      copySuffix: ' (copy)',
+      shown: shown('  A'),
+    );
+    final editor = await open(target);
+    expect(state(target).name, 'A (copy) (2)');
+    expect(issues(target), isEmpty);
+    editor.setName('A');
+    expect(issues(target), [SkillIssueKind.duplicateName]);
+
+    // Copied from the screen of a skill that is gone by now.
+    final gone = SkillEditorTarget.copyOf(
+      '99',
+      copySuffix: ' (copy)',
+      shown: shown('b'),
+    );
+    await open(gone);
+    expect(state(gone).name, 'b (copy)');
+  });
+
+  test('each field alone makes the skill unsaved', () async {
+    final id = await add('a');
+    for (final change in <void Function(SkillEditor)>[
+      (e) => e.setName('b'),
+      (e) => e.setDescription('b'),
+      (e) => e.setInstructions('b'),
+      (e) => e.setAllTools(false),
+    ]) {
+      final target = SkillEditorTarget.edit(id);
+      final editor = await open(target);
+      expect(state(target).dirty, isFalse);
+      change(editor);
+      expect(state(target).dirty, isTrue);
+    }
+  });
+
+  test('a long description and too many tools are issues', () async {
+    final target = SkillEditorTarget.copyOf(
+      await add('a'),
+      copySuffix: ' (copy)',
+      shown: (
+        name: 'b',
+        description: 'd' * (skillDescriptionMaxChars + 1),
+        instructions: 'x',
+        tools: [for (var i = 0; i <= skillToolsMax; i++) 'tool_$i'],
+      ),
+    );
+    await open(target);
+    expect(issues(target), [
+      SkillIssueKind.descriptionTooLong,
+      SkillIssueKind.tooManyTools,
+    ]);
+  });
+
+  test('the same text again changes nothing', () async {
+    final editor = await open(fresh);
+    editor
+      ..setName('a')
+      ..setDescription('b')
+      ..setInstructions('c');
+    final before = state(fresh);
+    editor
+      ..setName('a')
+      ..setDescription('b')
+      ..setInstructions('c');
+    expect(state(fresh), same(before));
+  });
+
+  test('a page opened again after a save starts afresh', () async {
+    final editor = await open(fresh);
+    editor.setName('Mix');
+    editor.setInstructions('x');
+    await editor.save();
+
+    // The saved page is still open.
+    final again = SkillEditorTarget.create();
+    final next = await open(again);
+    expect(state(again).name, isEmpty);
+    next.setName('Two');
+    next.setInstructions('x');
+    expect(state(again).dirty, isTrue);
+    expect(await next.save(), isA<SkillWritten>());
+  });
+
+  test('a list that cannot be read is an error at once', () async {
+    await db.customStatement('ALTER TABLE ai_skills RENAME TO gone');
+    c.listen(skillEditorProvider(fresh), (_, _) {});
+    await pumpEventQueue();
+    final read = c.read(skillEditorProvider(fresh));
+    expect(read.hasError, isTrue);
+    expect(read.isLoading, isFalse);
   });
 
   test('a refused save keeps what was typed', () async {
@@ -290,13 +401,13 @@ void main() {
   });
 
   test('a write that throws keeps the text and can be tried again', () async {
-    final editor = await open(_new);
+    final editor = await open(fresh);
     editor.setName('Mix');
     editor.setInstructions('x');
     await db.customStatement('ALTER TABLE ai_skills RENAME TO gone');
     expect(await editor.save(), isNull);
-    expect(state(_new).name, 'Mix');
-    expect(state(_new).dirty, isTrue);
+    expect(state(fresh).name, 'Mix');
+    expect(state(fresh).dirty, isTrue);
     await db.customStatement('ALTER TABLE gone RENAME TO ai_skills');
     expect(await editor.save(), isA<SkillWritten>());
   });
@@ -309,13 +420,13 @@ void main() {
     expect(await editor.delete(), isA<SkillWritten>());
     expect(state(target).dirty, isFalse);
     expect(await stored(), isEmpty);
-    expect(await (await open(_new)).delete(), isNull);
+    expect(await (await open(fresh)).delete(), isNull);
   });
 
   test('a skill that is not there loads as none', () async {
     for (final target in [
-      const SkillEditorTarget.edit('9'),
-      const SkillEditorTarget.copyOf('9', copySuffix: ' (copy)'),
+      SkillEditorTarget.edit('9'),
+      SkillEditorTarget.copyOf('9', copySuffix: ' (copy)'),
     ]) {
       await open(target);
       expect(c.read(skillEditorProvider(target)).value, isNull);

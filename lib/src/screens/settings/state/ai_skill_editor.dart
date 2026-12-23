@@ -14,18 +14,19 @@ final _log = Logger('settings.ai_skill_editor');
 
 /// What the editor opens on: a new skill, the skill [id], or a new skill
 /// filled from another one.
-@immutable
+///
+/// Compared by identity: one opened page = one target = one editor, so a page
+/// opened again while the old one still slides out starts afresh. The page
+/// keeps its target in its State.
 class SkillEditorTarget {
-  const SkillEditorTarget.create() : id = null, copySuffix = null, shown = null;
+  SkillEditorTarget.create() : id = null, copySuffix = null, shown = null;
 
-  const SkillEditorTarget.edit(String this.id)
-    : copySuffix = null,
-      shown = null;
+  SkillEditorTarget.edit(String this.id) : copySuffix = null, shown = null;
 
   /// [shown] is what another editor has on screen; without it the stored
   /// texts of [id] are copied. [copySuffix] is " (copy)" in the user's
   /// language.
-  const SkillEditorTarget.copyOf(
+  SkillEditorTarget.copyOf(
     String this.id, {
     required String this.copySuffix,
     this.shown,
@@ -37,16 +38,6 @@ class SkillEditorTarget {
 
   bool get isCopy => copySuffix != null;
   bool get isEdit => id != null && !isCopy;
-
-  @override
-  bool operator ==(Object other) =>
-      other is SkillEditorTarget &&
-      other.id == id &&
-      other.copySuffix == copySuffix &&
-      other.shown == shown;
-
-  @override
-  int get hashCode => Object.hash(id, copySuffix, shown);
 }
 
 /// What the user has typed and chosen so far.
@@ -109,10 +100,10 @@ class SkillEditorState {
     tools: tools,
   );
 
-  /// A copy is unsaved work from the start.
+  /// A copy of unsaved text on another screen is unsaved work from the start.
   bool get dirty =>
       !done &&
-      (target.isCopy ||
+      (target.shown != null ||
           name != initial.name ||
           description != initial.description ||
           instructions != initial.instructions ||
@@ -152,8 +143,7 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
 
   @override
   Future<SkillEditorState?> build() async {
-    // Listened, not watched: a change elsewhere must not reset what is typed.
-    ref.listen(aiSkillsProvider, (_, _) {});
+    // Read, not watched: a change elsewhere must not reset what is typed.
     final skills = await ref.read(aiSkillsProvider.future);
     final id = target.id;
     final source = skills.where((s) => s.id == id).firstOrNull;
@@ -169,7 +159,7 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
     final suffix = target.copySuffix;
     if (suffix != null) {
       draft = (
-        name: _copyName(draft.name, suffix, skills),
+        name: _copyName(cleanSkillLine(draft.name), suffix, skills),
         description: draft.description,
         instructions: draft.instructions,
         tools: draft.tools,
@@ -192,13 +182,20 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
     return name;
   }
 
-  void setName(String value) => _change((s) => s.copyWith(name: value));
+  void setName(String value) =>
+      _changeText(value, (s) => s.name, (s) => s.copyWith(name: value));
 
-  void setDescription(String value) =>
-      _change((s) => s.copyWith(description: value));
+  void setDescription(String value) => _changeText(
+    value,
+    (s) => s.description,
+    (s) => s.copyWith(description: value),
+  );
 
-  void setInstructions(String value) =>
-      _change((s) => s.copyWith(instructions: value));
+  void setInstructions(String value) => _changeText(
+    value,
+    (s) => s.instructions,
+    (s) => s.copyWith(instructions: value),
+  );
 
   void setAllTools(bool value) => _change((s) => s.copyWith(allTools: value));
 
@@ -237,6 +234,16 @@ class SkillEditor extends AsyncNotifier<SkillEditorState?> {
   void _change(SkillEditorState Function(SkillEditorState) change) {
     final s = state.value;
     if (s != null) state = AsyncData(change(s));
+  }
+
+  /// For the text fields: they also report a mere caret move.
+  void _changeText(
+    String value,
+    String Function(SkillEditorState) current,
+    SkillEditorState Function(SkillEditorState) change,
+  ) {
+    final s = state.value;
+    if (s != null && current(s) != value) _change(change);
   }
 
   /// Writes the skill. Null when nothing was tried (a write is running or
@@ -282,13 +289,14 @@ final skillEditorProvider =
       SkillEditor,
       SkillEditorState?,
       SkillEditorTarget
-    >(SkillEditor.new, isAutoDispose: true);
+    >(SkillEditor.new, isAutoDispose: true, retry: (_, _) => null);
 
-/// What keeps the typed skill from being saved. Empty until it is loaded.
+/// What keeps the typed skill from being saved. Empty until it is loaded, and
+/// once it is saved: its own name is in the list then.
 final skillEditorIssuesProvider = Provider.autoDispose
     .family<List<SkillIssue>, SkillEditorTarget>((ref, target) {
       final s = ref.watch(skillEditorProvider(target)).value;
-      if (s == null) return const [];
+      if (s == null || s.done) return const [];
       return validateSkill(
         name: s.name,
         description: s.description,

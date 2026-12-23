@@ -195,7 +195,8 @@ saves immediately.
 - **Skill editor state (`screens/settings/state/ai_skill_editor.dart`):**
   `skillEditorProvider(SkillEditorTarget.create | edit | copyOf)` loads the
   skill once (null = gone) and writes through `SkillOps`; a refused write keeps
-  the typed text. `skillEditorIssuesProvider` is `validateSkill`;
+  the typed text. The page keeps its target in its State: one
+  target is one editor. `skillEditorIssuesProvider` is `validateSkill`;
   `skillEditorToolsProvider` gives one none / part / all row per tool group and
   the stored names no tool has. An untouched tool list is saved as stored.
 - **Plugin pages integration:** `screens/plugins/` (`plugin_head_card.dart`,
