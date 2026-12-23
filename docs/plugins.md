@@ -226,9 +226,9 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
 - **`RunAdmission` (`run_admission.dart`).** The slots of
   non-streaming runs come with a priority FIFO for `urgent: true` waiters
   (bounded by `urgentAdmissionWait` = 5 s -> `RunBusy`). `runSlotsFor` picks
-  how many from the device's RAM (`/proc/meminfo`): 12 (`runtimeWorkerCount`)
-  from 5 GiB reported (phones sold as 6 GB), else 8 (also when unknown, e.g.
-  iOS); the Rust side always has 12 workers. One slot is
+  how many from the device's RAM (`/proc/meminfo`, on iOS `hw.memsize`): 12
+  (`runtimeWorkerCount`) from 5 GiB reported (phones sold as 6 GB), else 8 (also
+  when unknown); the Rust side always has 12 workers. One slot is
   reserved for `forPlayback: true` runs (the `stream` link of the track being
   played; same 5 s bound): other runs hold at most 11 (or 7), and a freed slot goes to
   playback waiters first, then urgent, then normal. Streaming runs use a
