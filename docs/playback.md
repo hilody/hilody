@@ -238,7 +238,9 @@ stale events and repeat-one loops.
   `ReplayGainMode.auto` checks `isAlbumRun` via `AlbumKeyCache`.
 - **Sleep timer (`sleep_timer_provider.dart`):** session-only, gated on
   `playerCreatedProvider`. Modes: `minutes` (1..720, wall clock + `onResume`,
-  10 s `fadeOutForSleep`), `tracks` (1..20), `endOfTrack`, `endOfAlbum`
+  10 s `fadeOutForSleep`; `startAt` runs it to a clock time, up to 12 h ahead,
+  with the deadline exactly there; `nextClockTime` in `domain/` turns hour and
+  minute into that moment), `tracks` (1..20), `endOfTrack`, `endOfAlbum`
   (`albumRunFrom` + `AlbumKeyCache`), `endOfQueue`. Every expiry calls
   `mediaSessionBridgeProvider.cancelPendingResume()`. Estimates: `sleep_estimates.dart`.
 - **AI tools:** `removeEntriesForTool` keeps undo; `playTracksForTool` keeps
