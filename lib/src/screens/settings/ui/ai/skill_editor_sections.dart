@@ -51,7 +51,7 @@ class SkillLoadCard extends StatelessWidget {
 
 /// The blocks of the skill editor, top to bottom: name and description, the
 /// instructions with the insert chips, the tools and, for a saved skill,
-/// "Nhân bản" and "Xoá skill".
+/// "Nhân bản", "Xuất ra tệp…" (off while [onExport] is null) and "Xoá skill".
 List<Widget> skillEditorSections(
   BuildContext context, {
   required SkillEditorTarget target,
@@ -65,6 +65,8 @@ List<Widget> skillEditorSections(
   required ValueChanged<AiVariable> onInsert,
   required VoidCallback onDuplicate,
   required VoidCallback onDelete,
+  required bool filesSupported,
+  required VoidCallback? onExport,
 }) {
   final l10n = AppLocalizations.of(context);
   final scheme = Theme.of(context).colorScheme;
@@ -143,6 +145,13 @@ List<Widget> skillEditorSections(
             enabled: !readOnly,
             onTap: onDuplicate,
           ),
+          if (filesSupported)
+            SetupRowFrame(
+              leading: const Icon(KIcons.fileExport),
+              title: Text(l10n.aiSetSkillExport),
+              enabled: onExport != null,
+              onTap: onExport,
+            ),
         ],
       ),
       Material(
@@ -193,12 +202,16 @@ class _Instructions extends ConsumerWidget {
         .join(' ');
     final unknown = {
       for (final i in issues)
-        if (i.kind == SkillIssueKind.unknownVariable) '{{${i.variable}}}',
+        if (i.kind == SkillIssueKind.unknownVariable)
+          '{{${shortVariableName(i.variable!)}}}',
     };
     final error = issues.any((i) => i.kind == SkillIssueKind.inputVariable)
         ? l10n.aiSetSkillInputVar(variableToken(AiVariable.input), allowed)
         : unknown.isNotEmpty
-        ? l10n.aiSetEdUnknown(unknown.join(', '), allowed)
+        ? l10n.aiSetEdUnknown(
+            shortVariableName(unknown.join(', '), maxChars: 160),
+            allowed,
+          )
         : null;
     // A skill never sends a variable of a group that is off, whatever the
     // bypass switch says.

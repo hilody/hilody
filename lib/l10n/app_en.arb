@@ -11762,6 +11762,191 @@
   "aiSetSkillReloadBody": "Loading the stored skill drops what you changed.",
   "aiSetSkillReload": "Reload",
   "aiSetSkillReloadKeep": "Keep editing",
+  "aiSetSkillImport": "Import from a file (.md)…",
+  "aiSetSkillImpFileType": "Skill files",
+  "aiSetSkillImpTitle": "Import the skill “{name}”?",
+  "@aiSetSkillImpTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpFile": "File",
+  "aiSetSkillImpDesc": "Description",
+  "aiSetSkillImpNoDesc": "No description",
+  "aiSetSkillImpCut": "The description in the file is longer than 1,024 characters, so it was cut.",
+  "aiSetSkillImpInsBox": "Skill instructions",
+  "aiSetSkillImpIns": "Instructions",
+  "aiSetSkillImpVars": "Variables in the instructions",
+  "aiSetSkillImpNoVars": "No variables",
+  "aiSetSkillImpVarOff": "tool is off",
+  "aiSetSkillImpVarBad": "not in Hilody: the skill is imported with a broken variable",
+  "aiSetSkillImpVarInput": "works in prompt templates only: the skill is imported with a broken variable",
+  "aiSetSkillImpTools": "Tools",
+  "aiSetSkillImpAllTools": "Every tool that is on (the file has no allowed-tools line)",
+  "aiSetSkillImpUnknownCount": "{count} names not in Hilody",
+  "@aiSetSkillImpUnknownCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpUnknownTools": "{names} · not in Hilody",
+  "@aiSetSkillImpUnknownTools": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpNoTool": "This skill cannot use any tool yet. Choose tools in the editor.",
+  "aiSetSkillImpRenamed": "A skill named “{name}” already exists, so the name got “{suffix}”.",
+  "@aiSetSkillImpRenamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "suffix": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpInvisible": "Hidden characters in the file were removed.",
+  "aiSetSkillImpNote": "Instructions only tell the AI what to do; every change still follows the chat permission.",
+  "aiSetSkillImpConfirm": "Import",
+  "aiSetSkillImpDone": "Imported “{name}”",
+  "@aiSetSkillImpDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrTitle": "Could not import the skill",
+  "aiSetSkillImpErrNotMd": "“{file}” is not an .md file.",
+  "@aiSetSkillImpErrNotMd": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrRead": "Could not read “{file}”.",
+  "@aiSetSkillImpErrRead": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrBig": "“{file}” is larger than 64 KB, so Hilody does not read it.",
+  "@aiSetSkillImpErrBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrUtf8": "“{file}” is not UTF-8 text, so Hilody cannot read it.",
+  "@aiSetSkillImpErrUtf8": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrFront": "“{file}” does not have the header of a SKILL.md file: two “---” lines with name and description between them.",
+  "@aiSetSkillImpErrFront": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrLine": "The header of “{file}” cannot be read (line {line}).",
+  "@aiSetSkillImpErrLine": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpErrMissing": "“{file}” has no name or description in its header.",
+  "@aiSetSkillImpErrMissing": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrEmpty": "“{file}” has no instructions.",
+  "@aiSetSkillImpErrEmpty": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrLong": "The instructions in the file are {count} characters long, over the limit of 8,000 characters for a skill. Shorten the file, then import it again.",
+  "@aiSetSkillImpErrLong": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrTaken": "A skill with this name was added meanwhile. Import the file again.",
+  "aiSetSkillImpErrPicker": "Could not open the file dialog.",
+  "aiSetSkillImpErrOther": "Something went wrong. The skill was not imported.",
+  "aiSetSkillExport": "Export to a file…",
+  "aiSetSkillExpReplaceTitle": "Replace “{name}”?",
+  "@aiSetSkillExpReplaceTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpReplaceBody": "This file is already in the folder you chose. Its old content will be lost.",
+  "aiSetSkillExpReplace": "Replace",
+  "aiSetSkillExpDone": "Exported “{name}”",
+  "@aiSetSkillExpDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrWrite": "Could not export “{name}”: cannot write to this folder",
+  "@aiSetSkillExpErrWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrPicker": "Could not export “{name}”: the file dialog did not open",
+  "@aiSetSkillExpErrPicker": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillExpErrTitle": "Could not export the skill",
+  "aiSetSkillExpErrOther": "Something went wrong. “{name}” was not exported.",
+  "@aiSetSkillExpErrOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "onlineTitle": "Online",
   "onlineSearchTooltip": "Search {source} or paste a link",
   "@onlineSearchTooltip": {

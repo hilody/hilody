@@ -51,11 +51,15 @@ class SkillMdResult extends SkillMdParse {
     required this.declaredTools,
     required this.hasToolsLine,
     required this.removedInvisible,
+    this.hasDescription = true,
   });
 
   /// The display name, at most [skillNameMaxChars].
   final String name;
   final String description;
+
+  /// False when the file has no `description` key, or one with no value.
+  final bool hasDescription;
   final String instructions;
 
   /// The tool scope, as [AiSkill.tools].
@@ -83,10 +87,30 @@ const _toolsKey = 'hilody-tools';
 
 final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
 
-/// A scope key, also behind a quote, a dash or a hidden character.
+/// A scope key however it is cased or joined, also behind a quote, a dash or
+/// a hidden character.
 final _scopeKey = RegExp(
-  r'(?:^|[^A-Za-z0-9_.-])(?:allowed-tools|hilody-tools)[^A-Za-z0-9_.-]*:',
+  r'(?:^|[^A-Za-z0-9_.-])(?:allowed|hilody)[-_.]*tools[^A-Za-z0-9_.-]*:',
+  caseSensitive: false,
 );
+
+final _joiners = RegExp('[-_.]');
+
+/// Refuses a key that carries the scope written another way, such as
+/// `Allowed_Tools`: skipped as unknown, it would give the skill every tool.
+void _refuseMiswrittenScope(Iterable<_Entry> entries) {
+  for (final entry in entries) {
+    final exact = switch (entry.key.toLowerCase().replaceAll(_joiners, '')) {
+      'allowedtools' => 'allowed-tools',
+      'hilodytools' => _toolsKey,
+      'metadata' => 'metadata',
+      _ => entry.key,
+    };
+    if (entry.key != exact) {
+      throw _Fail(SkillMdErrorKind.badLine, entry.line);
+    }
+  }
+}
 
 /// `|` or `>`, without an indentation digit.
 final _blockHeader = RegExp(r'^[|>][+-]?(?: +#.*)?$');
@@ -163,6 +187,7 @@ SkillMdResult _parse(String text) {
   var noTools = false;
   var noToolsLine = 0;
   List<String>? declared;
+  _refuseMiswrittenScope(entries.values);
   for (final entry in entries.values) {
     switch (entry.key) {
       case 'name':
@@ -175,6 +200,7 @@ SkillMdResult _parse(String text) {
         throw _Fail(SkillMdErrorKind.badLine, entry.line);
       case 'metadata':
         final metadata = _metadata(entry);
+        _refuseMiswrittenScope(metadata.values);
         final misplaced = metadata['allowed-tools'];
         if (misplaced != null) {
           throw _Fail(SkillMdErrorKind.badLine, misplaced.line);
@@ -221,6 +247,11 @@ SkillMdResult _parse(String text) {
     declaredTools: declared ?? const [],
     hasToolsLine: declared != null,
     removedInvisible: removed,
+    // `description:` with nothing after it is missing; `""` is not.
+    hasDescription: switch (entries['description']) {
+      final e? => e.value.isNotEmpty || e.text != null,
+      null => false,
+    },
   );
 }
 

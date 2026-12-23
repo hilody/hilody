@@ -11,8 +11,11 @@ import '../../../../ai/domain/skills/ai_skill.dart';
 import '../../../../ai/domain/skills/skill_validation.dart';
 import '../../../../ai/state/ai_skill_providers.dart';
 import '../../../../ai/state/skill_ops.dart';
+import '../../../../platform/state/document_picker_provider.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import 'skill_export_flow.dart';
+import 'skill_import_flow.dart';
 
 final _log = Logger('settings.ai_skills');
 
@@ -26,6 +29,7 @@ class AiSkillsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final skills = ref.watch(aiSkillsProvider);
     final list = skills.value;
+    final files = ref.watch(documentPickerSupportedProvider);
     final title = l10n.aiSetSkillsSection;
     return SettingsScaffold(
       title: l10n.aiSetSkillsTitle,
@@ -58,12 +62,25 @@ class AiSkillsPage extends ConsumerWidget {
               SetupNote(child: Text(l10n.aiSetSkillsEmpty))
             else
               for (final skill in list)
-                _SkillRow(key: ValueKey(skill.id), skill: skill),
+                _SkillRow(
+                  key: ValueKey(skill.id),
+                  skill: skill,
+                  // Of the page, which outlives a row.
+                  onExport: files
+                      ? () => unawaited(exportSkillFile(context, ref, skill))
+                      : null,
+                ),
             SetupAddRow(
               icon: KIcons.add,
               label: Text(l10n.aiSetSkillAdd),
               onTap: () => context.push(SettingsPaths.aiSkillNew),
             ),
+            if (files)
+              SetupAddRow(
+                icon: KIcons.fileImport,
+                label: Text(l10n.aiSetSkillImport),
+                onTap: () => unawaited(importSkillFile(context, ref)),
+              ),
           ],
         ),
       ],
@@ -74,9 +91,12 @@ class AiSkillsPage extends ConsumerWidget {
 /// One skill: tap to edit; a skill to fix says why in place of its
 /// description.
 class _SkillRow extends ConsumerWidget {
-  const _SkillRow({super.key, required this.skill});
+  const _SkillRow({super.key, required this.skill, required this.onExport});
 
   final AiSkill skill;
+
+  /// Null where there is no file dialog.
+  final VoidCallback? onExport;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -106,7 +126,12 @@ class _SkillRow extends ConsumerWidget {
           child: Text(skill.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         subtitle: problem != null
-            ? Text(problem, style: TextStyle(color: scheme.error))
+            ? Text(
+                problem,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: scheme.error),
+              )
             : skill.description.isEmpty
             ? null
             : Text(
@@ -137,7 +162,8 @@ class _SkillRow extends ConsumerWidget {
     )) {
       if (issue.kind == SkillIssueKind.unknownVariable ||
           issue.kind == SkillIssueKind.inputVariable) {
-        return l10n.aiSetSkillBadLine('{{${issue.variable ?? 'input'}}}');
+        final name = shortVariableName(issue.variable ?? 'input');
+        return l10n.aiSetSkillBadLine('{{$name}}');
       }
     }
     return skill.toolsDamaged ? l10n.aiSetSkillDamagedLine : null;
@@ -168,6 +194,12 @@ class _SkillRow extends ConsumerWidget {
               onTap: () =>
                   unawaited(router.push(SettingsPaths.aiSkillCopy(skill.id))),
             ),
+            if (onExport case final export?)
+              KMenuRow(
+                title: l10n.aiSetSkillExport,
+                icon: KIcons.fileExport,
+                onTap: export,
+              ),
           ],
           [
             KMenuRow(

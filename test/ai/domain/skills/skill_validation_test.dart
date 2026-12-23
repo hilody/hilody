@@ -20,6 +20,13 @@ List<SkillIssueKind> kinds(List<SkillIssue> found) => [
 ];
 
 void main() {
+  test('a variable name is shown as one short clean line', () {
+    expect(shortVariableName(' a\n\n b\u2028\t c\u0085d\u202E '), 'a b c d');
+    expect(shortVariableName('x' * 40), 'x' * 40);
+    expect(shortVariableName('x' * 41), '${'x' * 40}…');
+    expect(shortVariableName('abc def', maxChars: 4), 'abc…');
+  });
+
   // One emoji is one code point and two UTF-16 units.
   const e = '🎵';
 
