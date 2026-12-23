@@ -85,6 +85,9 @@ final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
 
 /// Line breaks and tabs, which the cleaner rewrites but does not hide.
 final _spacing = RegExp(r'[\t\n\r \u0085\u2028\u2029]');
+
+/// Characters that another reader may take for a line break, or not show.
+final _control = RegExp(r'[\x00-\x1F\x7F-\x9F\u2028\u2029]');
 final _toolSeparator = RegExp(r'[\s,]+');
 // Neighbouring parts never match the same spaces: that backtracks for minutes.
 final _flowItem = RegExp(
@@ -132,6 +135,9 @@ SkillMdResult _parse(String text) {
       throw _Fail(SkillMdErrorKind.frontmatterTooLarge, i + 1);
     }
     if (lines[i].contains('\t')) throw _Fail(SkillMdErrorKind.tab, i + 1);
+    if (lines[i].contains(_control)) {
+      throw _Fail(SkillMdErrorKind.badLine, i + 1);
+    }
   }
 
   final front = [for (var i = 1; i < end; i++) (i + 1, lines[i])];
@@ -347,6 +353,34 @@ String _scalar(String value, int line) {
   throw _Fail(SkillMdErrorKind.badValue, line);
 }
 
+/// A tool value without its ` # comment`; a `#` inside quotes stays.
+String _uncomment(String value) {
+  String? quote;
+  for (var i = 0; i < value.length; i++) {
+    final c = value[i];
+    if (quote == null) {
+      if (c == '"' || c == "'") quote = c;
+      if (c == '#' && i > 0 && value[i - 1] == ' ') {
+        return _trimSpaces(value.substring(0, i));
+      }
+    } else if (c == r'\' && quote == '"') {
+      i++;
+    } else if (c == quote) {
+      quote = null;
+    }
+  }
+  return value;
+}
+
+/// Refuses an unquoted item that is itself a list or a mapping: split on
+/// spaces, its parts would pass as tool names.
+void _refuseCollection(String item, int line) {
+  if (item.startsWith('"') || item.startsWith("'")) return;
+  if (item.startsWith('- ') || item.endsWith(':') || item.contains(': ')) {
+    throw _Fail(SkillMdErrorKind.badValue, line);
+  }
+}
+
 /// The names of `allowed-tools`: a string split on spaces and commas, a
 /// `[flow, list]` or a `- block` list. All are kept, or the file is refused.
 List<String> _tools(_Entry entry) {
@@ -357,16 +391,19 @@ List<String> _tools(_Entry entry) {
       if (!item.startsWith('- ')) {
         throw _Fail(SkillMdErrorKind.badLine, number);
       }
-      values.add((number, _scalar(item.substring(2).trim(), number)));
+      final value = _uncomment(item.substring(2).trim());
+      _refuseCollection(value, number);
+      values.add((number, _scalar(value, number)));
     }
   } else {
     if (entry.block.isNotEmpty) {
       throw _Fail(SkillMdErrorKind.badLine, entry.block.first.$1);
     }
-    if (entry.value.startsWith('[')) {
-      values.addAll(_flowList(entry.value, entry.line));
+    final value = _uncomment(entry.value);
+    if (value.startsWith('[')) {
+      values.addAll(_flowList(value, entry.line));
     } else {
-      values.add((entry.line, _scalar(entry.value, entry.line)));
+      values.add((entry.line, _scalar(value, entry.line)));
     }
   }
 
@@ -393,7 +430,9 @@ Iterable<(int, String)> _flowList(String value, int line) sync* {
   while (at < inner.length) {
     final match = _flowItem.matchAsPrefix(inner, at);
     if (match == null) throw _Fail(SkillMdErrorKind.badValue, line);
-    yield (line, _scalar((match[1] ?? match[2] ?? '').trim(), line));
+    final item = (match[1] ?? match[2] ?? '').trim();
+    _refuseCollection(item, line);
+    yield (line, _scalar(item, line));
     at = match.end;
   }
 }

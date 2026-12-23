@@ -100,6 +100,11 @@ void main() {
     'allowed-tools: Read Bash(git:*)': ['Read', 'Bash(git:*)'],
     'allowed-tools:': [],
     'allowed-tools: []': [],
+    'allowed-tools: [a] # note': ['a'],
+    'allowed-tools: a # note': ['a'],
+    'allowed-tools: "a" # note': ['a'],
+    'allowed-tools:\n  - a # note\n  - "b" # it\'s': ['a', 'b'],
+    'allowed-tools: Bash(git:*) ns:tool': ['Bash(git:*)', 'ns:tool'],
   };
   for (final MapEntry(key: form, value: names) in toolForms.entries) {
     test('tools: $form', () {
@@ -233,7 +238,16 @@ void main() {
     (file('allowed-tools: a;b'), SkillMdErrorKind.badToolName, 2),
     (file('allowed-tools: ${'a' * 65}'), SkillMdErrorKind.badToolName, 2),
     (file('allowed-tools: [a, "b!"]'), SkillMdErrorKind.badToolName, 2),
-    (file('allowed-tools: a # b'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: "a # b"'), SkillMdErrorKind.badToolName, 2),
+    (file(r'allowed-tools: "\" # b"'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: a#b'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: [a # b]'), k, 2),
+    for (final c in ['\u0001', '\u0085', '\u2028', '\u2029'])
+      (file('# note${c}allowed-tools: a'), SkillMdErrorKind.badLine, 2),
+    (file('allowed-tools:\n  - note: a'), k, 3),
+    (file('allowed-tools:\n  - a:'), k, 3),
+    (file('allowed-tools:\n  - - a'), k, 3),
+    (file('allowed-tools: [a: b]'), k, 2),
     (file('allowed-tools: $tools65'), SkillMdErrorKind.tooManyTools, 2),
     (
       file('allowed-tools: a\nmetadata:\n  hilody-tools: none'),
