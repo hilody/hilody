@@ -708,7 +708,7 @@ class _HintPainter extends CustomPainter {
       ..color = Color.fromRGBO(255, 255, 255, 0.14 * opacity);
     canvas.drawPath(track.path(progress, 1), paint);
     if (progress <= 0) return;
-    paint.color = Color.fromRGBO(255, 255, 255, 0.42 * opacity);
+    paint.color = Color.fromRGBO(255, 255, 255, 0.85 * opacity);
     canvas.drawPath(track.path(0, progress), paint);
   }
 
