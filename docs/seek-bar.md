@@ -54,14 +54,20 @@ said about the change, and no waveform is decoded.
   any other thumb stays upright. Flat effects (shine, comet, sparks) and the
   skin's baseline shift are not drawn.
 - **Rest and out:** at rest a faint white line on the cover. A touch, a new song
-  or play brings it out with the two times (3 s, 1.4 s after a finger lifts,
-  never under one or under keyboard focus). `onArcOut` tells the page how far
-  out it is (0 … 1). Reduced motion cross fades, and reports only 0 and 1.
+  or play brings it out with the two times (3 s, 1.4 s after the last finger
+  lifts, never under one or under keyboard focus). `onArcOut` tells the page how
+  far out it is (0 … 1). Reduced motion cross fades, and reports only 0 and 1.
+- **Times:** long or large text is scaled down to stay off the track and the
+  sides of the screen. The start time shows a seek's target while it settles;
+  the end time shows the track's known length while the file opens
+  (`watchPlayingLength`), with the bar not yet seekable.
 - **Gestures:** only the 48 dp band around the drawn track, and pointers pass
   through to what lies under. A tap does not seek. Along or across is decided
-  from the slope at the touch point at half the touch slop: along seeks on
-  release (a drag 48 dp into the circle cancels), across is left to the page.
-  Left/Right seek 5 s; the semantics are a slider.
+  from the slope at the touch point at the touch slop: along seeks on release,
+  across is left to the page. A drag cancels once the finger is 48 dp nearer the
+  circle's centre and 48 dp higher on the screen than at the press, so a level
+  drag or one following the track never cancels. A resting finger's time follows
+  the bar as it travels. Left/Right seek 5 s; the semantics are a slider.
 
 ## Waveform decode, cache, and loader
 
