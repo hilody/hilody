@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_modal.dart';
@@ -29,7 +28,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     required WidgetBuilder builder,
     required ColorScheme scheme,
     this.stacked = false,
-    this.coversScreen = false,
     super.capturedThemes,
     super.barrierLabel,
     super.barrierOnTapHint,
@@ -73,9 +71,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
 
   /// Whether this sheet is a stacked child over a parent sheet.
   final bool stacked;
-
-  /// Whether this sheet is full height.
-  final bool coversScreen;
 
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
@@ -494,22 +489,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       child: super.buildPage(context, animation, secondaryAnimation),
     );
 
-    final host = _SheetRecedeHost(route: this, child: page);
-    if (!coversScreen) return host;
-    // The status bar's icons go back to the theme, whatever the page under
-    // the sheet asked of them. Out here: the sheet's own clip would hide the
-    // style from the bar above it.
-    final dark = _sheetScheme.brightness == Brightness.dark;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      sized: false,
-      value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        systemStatusBarContrastEnforced: false,
-        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-      ),
-      child: host,
-    );
+    return _SheetRecedeHost(route: this, child: page);
   }
 }
 

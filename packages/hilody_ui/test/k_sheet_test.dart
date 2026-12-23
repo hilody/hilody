@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -627,5 +629,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('content'), findsNothing);
     });
+  });
+
+  testWidgets('a full height sheet follows the theme\'s status bar icons', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
+    final brightness = ValueNotifier(Brightness.light);
+    addTearDown(brightness.dispose);
+    late BuildContext page;
+    await tester.pumpWidget(
+      ValueListenableBuilder(
+        valueListenable: brightness,
+        builder: (_, value, _) => MaterialApp(
+          theme: buildHilodyTheme(brightness: value),
+          themeAnimationDuration: Duration.zero,
+          // As the app does, over every route.
+          builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: value == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) {
+              page = context;
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+    unawaited(
+      showKSheet<void>(
+        page,
+        fixedHeight: true,
+        maxHeightFraction: 1,
+        builder: (_) => const Text('over'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
+    expect(icons(), Brightness.dark);
+    brightness.value = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(icons(), Brightness.light);
   });
 }
