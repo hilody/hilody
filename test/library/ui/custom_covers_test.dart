@@ -69,7 +69,9 @@ Future<void> _untilDone(WidgetTester tester, Future<void> done) async {
     tester,
     () => finished,
     step: const Duration(seconds: 2),
-    maxFake: const Duration(minutes: 2),
+    // Far past what the real timeout allows: the file work takes real time, so
+    // that is the bound, not a number of rounds.
+    maxFake: const Duration(days: 1),
     what: 'cover change done',
   );
   await done;

@@ -6,7 +6,6 @@ import 'package:logging/logging.dart';
 import '../../../database/tables.dart';
 import '../../../foundation/result.dart';
 import '../../../platform/domain/document_picker.dart';
-import '../../domain/catalog/catalog.dart';
 import '../../domain/install/prepare_result.dart';
 import '../../domain/net/address_rules.dart';
 import '../../../foundation/async/cancel_token.dart';
@@ -39,11 +38,13 @@ class PackageSources {
   final DocumentPicker _picker;
   final Duration _fileTimeout;
 
-  /// The zip of [entry], fetched under the `package` policy with the address
+  /// The zip at [path] listed by [repo], fetched under [policy] with the address
   /// class narrowed against the repository's current address.
   Future<Result<Uint8List, PrepareFailure>> fromRepo(
     PluginRepoRow repo,
-    CatalogEntry entry, {
+    Uri path,
+    int? size, {
+    NetPolicy policy = NetPolicy.package,
     CancelToken? cancel,
     ProgressCallback? onProgress,
   }) async {
@@ -53,10 +54,10 @@ class PackageSources {
         Err(:final error) => throw error,
       };
       return await _download(
-        entry.path,
-        NetPolicy.package,
+        path,
+        policy,
         catalogKind: kind,
-        expectedSize: entry.size,
+        expectedSize: size,
         cancel: cancel,
         onProgress: onProgress,
       );
@@ -88,10 +89,13 @@ class PackageSources {
     }
   }
 
-  /// The bytes of the picked [doc]: a `.zip` of at most 5 MiB, read within
+  /// The bytes of the picked [doc]: a `.zip` of at most [maxBytes], read within
   /// [fileReadTimeout]. A read that finishes after the timeout is dropped
   /// (and its error swallowed), never applied.
-  Future<Result<Uint8List, PrepareFailure>> fromFile(PickedDocument doc) async {
+  Future<Result<Uint8List, PrepareFailure>> fromFile(
+    PickedDocument doc, {
+    int maxBytes = maxPackageBytes,
+  }) async {
     if (!doc.name.toLowerCase().endsWith('.zip')) {
       return const Err(FileUnreadable(DocumentError.notAFile));
     }
@@ -101,12 +105,12 @@ class PackageSources {
     });
     // The extra byte tells "exactly at the cap" from "over it".
     _picker
-        .read(doc, maxBytes: maxPackageBytes + 1)
+        .read(doc, maxBytes: maxBytes + 1)
         .then(
           (read) {
             if (done.isCompleted) return;
             done.complete(switch (read) {
-              Ok(:final value) when value.length > maxPackageBytes => const Err(
+              Ok(:final value) when value.length > maxBytes => const Err(
                 FileUnreadable(DocumentError.tooLarge),
               ),
               Ok(:final value) => Ok(value),

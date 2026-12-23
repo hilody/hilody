@@ -49,7 +49,7 @@ class HeldPackages {
     required this._repoRows,
     required this._catalogs,
     this.refreshRepo,
-    HeldTokenStore? tokens,
+    HeldTokenStore<HeldPackage>? tokens,
     Future<Result<PluginPackage, PackageProblem>> Function(Uint8List)? reader,
     Duration scriptTimeout = scriptCheckTimeout,
   }) : _tokens = tokens ?? HeldTokenStore() {
@@ -65,7 +65,7 @@ class HeldPackages {
   final PackageSources _sources;
   final PluginRepoRows _repoRows;
   final CatalogCache _catalogs;
-  final HeldTokenStore _tokens;
+  final HeldTokenStore<HeldPackage> _tokens;
   late final HeldPackageBuilder _builder;
 
   /// Refreshes one repository's catalog (for [refreshAndRetry]).
@@ -176,7 +176,8 @@ class HeldPackages {
     if (entry.needsNewerApp) return const Err(EntryNeedsNewerApp());
     final bytes = await _sources.fromRepo(
       repo,
-      entry,
+      entry.path,
+      entry.size,
       cancel: cancel,
       onProgress: _downloading(emit),
     );

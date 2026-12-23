@@ -13,7 +13,6 @@ class FlightLook {
     this.artist,
     required this.coverRadius,
     this.prominentNext = true,
-    this.artistIcon = true,
     this.playInset = 0,
     this.maxTextScale,
     this.playIconSize,
@@ -27,10 +26,6 @@ class FlightLook {
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).
   final bool prominentNext;
-
-  /// Whether the surface draws a leading artist icon (Now Playing) rather than
-  /// plain artist text (mini player / strip).
-  final bool artistIcon;
 
   /// Space on each side between the Play hit target and its filled disc.
   final double playInset;

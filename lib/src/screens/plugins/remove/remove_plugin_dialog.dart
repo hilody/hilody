@@ -77,6 +77,12 @@ class RemovePluginDetails extends StatelessWidget {
                     : l10n.pluginsRemoveKeepPinned,
             ],
           ),
+        if (preview.kind == PluginKind.metadata)
+          ReasonBox(
+            error: false,
+            title: l10n.pluginsRemoveKeep,
+            lines: [l10n.pluginsRemoveKeepSongInfo],
+          ),
         if (preview.kind == PluginKind.aiChat)
           ReasonBox(
             error: false,

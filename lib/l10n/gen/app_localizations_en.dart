@@ -746,9 +746,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackSleepTimer => 'Sleep timer';
 
   @override
-  String get playbackSleepCaption => 'Sleep';
-
-  @override
   String get playbackLyrics => 'Lyrics';
 
   @override
@@ -954,14 +951,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackAddToPlaylist => 'Add to playlist';
-
-  @override
-  String get playbackPlaylistCaption => 'Playlist';
-
-  @override
-  String playbackQueuePosition(int index, int total) {
-    return 'Queue, song $index of $total';
-  }
 
   @override
   String get playbackLyricsSource => 'Lyrics source';
@@ -1265,6 +1254,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String playbackSoundOpenSpeed(String speed) {
     return 'Open Sound, speed $speed';
   }
+
+  @override
+  String get playbackDeckInfo => 'Song info';
+
+  @override
+  String get playbackDeckNext => 'Next up';
+
+  @override
+  String playbackDeckPlays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'played $count times',
+      one: 'played once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get playbackDeckReshuffle => 'Reshuffles from the start';
+
+  @override
+  String get playbackDeckPreviousPage => 'Previous page';
+
+  @override
+  String get playbackDeckNextPage => 'Next page';
 
   @override
   String get libraryTabSongs => 'Songs';
@@ -10265,6 +10280,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsKindNounAiChat => 'AI plugin';
 
   @override
+  String get pluginsKindNounMetadata => 'Metadata plugin';
+
+  @override
   String get pluginsKindHelpLyrics =>
       'Finds lyrics for the song playing, with lines that follow the song.';
 
@@ -10282,6 +10300,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsKindHelpAiChat =>
       'Connects an AI service you can chat with.';
+
+  @override
+  String get pluginsKindMetadata => 'Metadata';
+
+  @override
+  String get pluginsKindHelpMetadata => 'Finds song info to fill in tags.';
 
   @override
   String get pluginsAuthorUnknown => 'Unknown author';
@@ -10639,6 +10663,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsPkgConsentUpdate =>
       'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
+
+  @override
+  String get pluginsPkgMetadataSends =>
+      'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';
@@ -11245,6 +11273,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsRemoveKeepTranslations =>
       'Saved translations, until you choose “Delete saved translations”';
+
+  @override
+  String get pluginsRemoveKeepSongInfo =>
+      'Information filled in and saved to songs';
 
   @override
   String get pluginsPageConnection => 'Connection';
@@ -13745,10 +13777,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.';
 
   @override
+  String aiSetToolsState(int on, int total) {
+    return '$on of $total on';
+  }
+
+  @override
+  String aiSetPromptsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prompts',
+      one: '$count prompt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsNone => 'No prompts';
+
+  @override
+  String aiSetPromptsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to fix',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsAlert => 'A prompt needs fixing';
+
+  @override
   String get aiSetToolsGroupRead => 'Read';
 
   @override
-  String get aiSetToolsGroupWrite => 'Changes · follow the chat permission';
+  String get aiSetToolsGroupWrite => 'Edits data · follows the chat permission';
 
   @override
   String get aiSetToolsStatsLocked =>
@@ -13959,9 +14023,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiSetPromptTap(String label) {
     return '$label, open to edit';
   }
-
-  @override
-  String get aiSetPromptBad => 'Broken variable';
 
   @override
   String aiSetPromptBadLine(String variable) {

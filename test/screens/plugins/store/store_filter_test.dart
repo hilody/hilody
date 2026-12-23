@@ -161,7 +161,7 @@ void main() {
       ),
     );
     await _open(tester);
-    // "All" is the first chip in Lọc › Plugin type, followed by the 4 groups.
+    // "All" is the first chip in Lọc › Plugin type, followed by the 5 groups.
     final chips = tester
         .widgetList<KChip>(
           find.descendant(
@@ -169,10 +169,17 @@ void main() {
             matching: find.byType(KChip),
           ),
         )
-        .take(5)
+        .take(6)
         .map((c) => (c.label as Text).data)
         .toList();
-    expect(chips, ['All', 'Lyrics', 'Translation', 'Music source', 'AI chat']);
+    expect(chips, [
+      'All',
+      'Lyrics',
+      'Translation',
+      'Music source',
+      'Metadata',
+      'AI chat',
+    ]);
     expect(_chip('Seek bar'), findsNothing);
     expect(tester.getSemantics(_chip('All')), isSemantics(isSelected: true));
     expect(
@@ -204,6 +211,32 @@ void main() {
       isFalse,
     );
     expect(find.bySemanticsLabel('Filter'), findsOneWidget);
+  });
+
+  testWidgets('the Metadata chip keeps only metadata plugins', (tester) async {
+    await pumpPlugins(
+      tester,
+      StoreFixture(
+        items: [
+          itemOf('l', StoreItemState.notInstalled, name: 'Lyr'),
+          itemOf(
+            'm',
+            StoreItemState.notInstalled,
+            name: 'Brainz',
+            kind: PluginKind.metadata,
+          ),
+        ],
+        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 2)],
+      ),
+    );
+    await _open(tester);
+    await tester.tap(_chip('Metadata'));
+    await tester.pump();
+    expect(find.text('Showing 1 plugin'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brainz'), findsOneWidget);
+    expect(find.text('Lyr'), findsNothing);
   });
 
   testWidgets('selecting several kinds shows a dot, no number', (tester) async {

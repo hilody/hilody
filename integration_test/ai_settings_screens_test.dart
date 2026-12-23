@@ -17,6 +17,7 @@ import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
 import 'package:hilody/src/screens/plugins/store/store_row.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_history_section.dart';
@@ -100,10 +101,12 @@ void main() {
       Map<String, String> removedNames = const {},
       Future<AiChatStats> Function()? stats,
       List<Override> overrides = const [],
+      String location = SettingsPaths.ai,
       ThemeData? theme,
       double textScale = 1,
     }) => openAiSettings(
       tester,
+      location: location,
       size: size,
       locale: aiSettingsLocale,
       services: services,
@@ -233,12 +236,27 @@ void main() {
         await shot(tester, '05b-instructions-at-limit');
       });
 
+      testWidgets('05c the card of the sub-pages, a prompt to fix', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          store: _promptStore(const [
+            PromptTemplate(label: 'Weather', body: 'Is it {{weather}} now?'),
+          ]),
+        );
+        await aiSettingsReveal(tester, find.text(_l.aiSetPromptsTitle));
+        expect(find.text(_l.aiSetToolsTitle), findsOneWidget);
+        expect(find.byType(KAlertDot), findsOneWidget);
+        await shot(tester, '05c-sub-page-rows');
+      });
+
       testWidgets('06 tools: groups and the locked Thống kê nghe row', (
         tester,
       ) async {
         final store = MemorySettingsStore();
         await store.write('playback.history_enabled', false);
-        await open(tester, store: store);
+        await open(tester, location: SettingsPaths.aiTools, store: store);
         await aiSettingsReveal(tester, find.text(_l.aiSetToolsGroupRead));
         expect(find.text(_l.aiSetToolsGroupRead), findsOneWidget);
         expect(find.text(_l.aiSetToolsGroupWrite), findsOneWidget);
@@ -255,7 +273,7 @@ void main() {
       testWidgets('07a prompts: the builtins in the order the app shows', (
         tester,
       ) async {
-        await open(tester);
+        await open(tester, location: SettingsPaths.aiPrompts);
         await aiSettingsReveal(tester, find.text(_l.aiSetPromptAdd));
         final order = [
           _l.aiSetTemplateExplainLyricsLabel,
@@ -273,21 +291,29 @@ void main() {
         await shot(tester, '07a-prompts-builtins');
       });
 
-      testWidgets('07b prompts: Biến lỗi row', (tester) async {
+      testWidgets('07b prompts: broken variable row', (tester) async {
         await open(
           tester,
+          location: SettingsPaths.aiPrompts,
           store: _promptStore(const [
             PromptTemplate(label: 'Weather', body: 'Is it {{weather}} now?'),
             PromptTemplate(label: 'Fine', body: 'Play {{now_playing}}'),
           ]),
         );
-        await aiSettingsReveal(tester, find.text(_l.aiSetPromptBad));
+        await aiSettingsReveal(
+          tester,
+          find.text(_l.aiSetPromptBadLine('{{weather}}')),
+        );
         expect(find.text(_l.aiSetPromptBadLine('{{weather}}')), findsOneWidget);
         await shot(tester, '07b-prompts-broken-variable');
       });
 
       testWidgets('07c prompts: empty list, Khôi phục toast', (tester) async {
-        final h = await open(tester, store: _promptStore([]));
+        final h = await open(
+          tester,
+          location: SettingsPaths.aiPrompts,
+          store: _promptStore([]),
+        );
         await aiSettingsReveal(tester, find.text(_l.aiSetPromptRestore));
         expect(find.text(_l.aiSetPromptsEmpty), findsOneWidget);
         await shot(tester, '07c-prompts-empty');

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
-import 'package:flutter/widgets.dart' show BuildContext, Size;
+import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
 import 'package:material_ui/material_ui.dart'
     show Dialog, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +19,7 @@ import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 import 'package:hilody/src/screens/plugins/install/plugin_package_screen.dart';
 
+import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/install_fixtures.dart';
 
 void _open(BuildContext context, FakeInstallOps ops) =>
@@ -50,7 +51,37 @@ _openLoading(WidgetTester tester, Size size) async {
   return (ops, events, gate);
 }
 
+const _sends = 'its title and artist are sent to the addresses above';
+
 void main() {
+  group('metadata data sentence', () {
+    for (final (name, manifest, review, shown) in [
+      ('install', metadataManifest(), const InstallReview(), findsOneWidget),
+      ('update', metadataManifest(), updateReview(), findsOneWidget),
+      ('lyrics', null, const InstallReview(), findsNothing),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ops = FakeInstallOps()
+          ..onPrepare = () async => Ok(
+            heldOf(
+              manifest: manifest,
+              extra: {'src/song.js': 'function execute() {}'},
+              review: review,
+            ),
+          );
+        await pumpFlowHost(tester, ops: ops, onTap: (c) => _open(c, ops));
+        final sentence = find.textContaining(_sends);
+        expect(sentence, shown);
+        if (shown == findsOneWidget) {
+          expect(
+            tester.widget<Text>(sentence).style?.fontWeight,
+            FontWeight.w700,
+          );
+        }
+      });
+    }
+  });
+
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
     group(name, () {
       testWidgets('shows the progress, then the install screen', (
@@ -199,15 +230,17 @@ void main() {
         ]) {
           testWidgets('after $way, $what arriving while the screen closes is '
               'dropped', (tester) async {
-            final store = HeldTokenStore()
-              ..put(heldOf(token: 'other-1'))
-              ..put(heldOf(token: 'other-2'));
+            final store = HeldTokenStore<HeldPackage>()
+              ..put('other-1', heldOf(token: 'other-1'))
+              ..put('other-2', heldOf(token: 'other-2'));
             final (ops, _, gate) = await _openLoading(tester, size);
             await leave(tester);
             await tester.pump();
             // Like the real builder: nothing is held once cancelled.
             if (answer case Ok(:final value)) {
-              if (!ops.cancels.single.isCancelled) store.put(value);
+              if (!ops.cancels.single.isCancelled) {
+                store.put(value.token, value);
+              }
             }
             gate.complete(answer);
             await tester.pump();

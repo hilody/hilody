@@ -42,9 +42,9 @@ void main() {
     testWidgets('closing continues from the release point', (tester) async {
       await pumpPlayerPanel(tester);
       await openNowPlaying(tester);
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await settlePanel(tester);
       final finger = await tester.startGesture(const Offset(4, 36));
       await finger.moveBy(const Offset(0, 150));
@@ -155,7 +155,6 @@ void main() {
               artist: KMediaCardMetrics.lineStyle(text),
               coverRadius: MiniPlayerBody.coverRadius,
               prominentNext: false,
-              artistIcon: false,
               maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
             );
             return Center(
@@ -208,9 +207,9 @@ void main() {
         expect(visibleRect.top, greaterThanOrEqualTo(0));
         expect(visibleRect.height, lessThan(coverRect.height));
 
-        await tester.ensureVisible(byQueueTile());
+        await tester.ensureVisible(byQueueCard());
         await tester.pump();
-        await tester.tap(byQueueTile());
+        await tester.tap(byQueueCard());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 16));
         expect(find.byType(QueueStage), findsOneWidget);

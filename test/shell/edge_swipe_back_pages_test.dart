@@ -154,7 +154,7 @@ void main() {
   }, variant: _phones);
 
   group('prompt editor (its exit guard answers through the router)', () {
-    const editor = '/settings/ai/prompt/new';
+    const editor = '/settings/ai/prompts/new';
 
     testWidgets('clean: leaves, never moving left, gesture closed', (
       tester,

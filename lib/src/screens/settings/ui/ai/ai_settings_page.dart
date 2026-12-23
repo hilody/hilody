@@ -9,13 +9,12 @@ import 'ai_confirm_section.dart';
 import 'ai_history_section.dart';
 import 'ai_instructions_section.dart';
 import 'ai_permission_section.dart';
-import 'ai_prompts_section.dart';
 import 'ai_services_section.dart';
-import 'ai_tools_section.dart';
+import 'ai_settings_sub_page_rows.dart';
 
 /// Settings › AI chat: the services, the default permission, the standing
-/// instructions, the tools, the prompt templates, the history and the
-/// confirmation box. Every control applies and saves at once.
+/// instructions, the card that opens the tools and prompt sub-pages, the
+/// history and the confirmation box. Every control applies and saves at once.
 class AiSettingsPage extends ConsumerWidget {
   const AiSettingsPage({super.key});
 
@@ -29,8 +28,7 @@ class AiSettingsPage extends ConsumerWidget {
         const AiServicesSection(),
         const AiPermissionSection(),
         const AiInstructionsSection(),
-        const AiToolsSection(),
-        const AiPromptsSection(),
+        const AiSettingsSubPageRows(),
         const AiHistorySection(),
         // Only after the user turned the "Bật Tự động?" question off.
         if (!ref.watch(aiAutoAskProvider)) const AiConfirmSection(),

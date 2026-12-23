@@ -1160,12 +1160,6 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get playbackSleepTimer;
 
-  /// No description provided for @playbackSleepCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Sleep'**
-  String get playbackSleepCaption;
-
   /// No description provided for @playbackLyrics.
   ///
   /// In en, this message translates to:
@@ -1507,18 +1501,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add to playlist'**
   String get playbackAddToPlaylist;
-
-  /// No description provided for @playbackPlaylistCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Playlist'**
-  String get playbackPlaylistCaption;
-
-  /// No description provided for @playbackQueuePosition.
-  ///
-  /// In en, this message translates to:
-  /// **'Queue, song {index} of {total}'**
-  String playbackQueuePosition(int index, int total);
 
   /// No description provided for @playbackLyricsSource.
   ///
@@ -1905,6 +1887,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Sound, speed {speed}'**
   String playbackSoundOpenSpeed(String speed);
+
+  /// No description provided for @playbackDeckInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Song info'**
+  String get playbackDeckInfo;
+
+  /// No description provided for @playbackDeckNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next up'**
+  String get playbackDeckNext;
+
+  /// No description provided for @playbackDeckPlays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{played once} other{played {count} times}}'**
+  String playbackDeckPlays(int count);
+
+  /// No description provided for @playbackDeckReshuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reshuffles from the start'**
+  String get playbackDeckReshuffle;
+
+  /// No description provided for @playbackDeckPreviousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get playbackDeckPreviousPage;
+
+  /// No description provided for @playbackDeckNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get playbackDeckNextPage;
 
   /// No description provided for @libraryTabSongs.
   ///
@@ -13847,6 +13865,12 @@ abstract class AppLocalizations {
   /// **'AI plugin'**
   String get pluginsKindNounAiChat;
 
+  /// No description provided for @pluginsKindNounMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata plugin'**
+  String get pluginsKindNounMetadata;
+
   /// No description provided for @pluginsKindHelpLyrics.
   ///
   /// In en, this message translates to:
@@ -13876,6 +13900,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connects an AI service you can chat with.'**
   String get pluginsKindHelpAiChat;
+
+  /// No description provided for @pluginsKindMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get pluginsKindMetadata;
+
+  /// No description provided for @pluginsKindHelpMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Finds song info to fill in tags.'**
+  String get pluginsKindHelpMetadata;
 
   /// No description provided for @pluginsAuthorUnknown.
   ///
@@ -14410,6 +14446,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.'**
   String get pluginsPkgConsentUpdate;
+
+  /// No description provided for @pluginsPkgMetadataSends.
+  ///
+  /// In en, this message translates to:
+  /// **'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.'**
+  String get pluginsPkgMetadataSends;
 
   /// No description provided for @pluginsPkgFacts.
   ///
@@ -15316,6 +15358,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved translations, until you choose “Delete saved translations”'**
   String get pluginsRemoveKeepTranslations;
+
+  /// No description provided for @pluginsRemoveKeepSongInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Information filled in and saved to songs'**
+  String get pluginsRemoveKeepSongInfo;
 
   /// No description provided for @pluginsPageConnection.
   ///
@@ -18610,6 +18658,36 @@ abstract class AppLocalizations {
   /// **'The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.'**
   String get aiSetToolsHint;
 
+  /// No description provided for @aiSetToolsState.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} on'**
+  String aiSetToolsState(int on, int total);
+
+  /// No description provided for @aiSetPromptsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} prompt} other{{count} prompts}}'**
+  String aiSetPromptsCount(int count);
+
+  /// No description provided for @aiSetPromptsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No prompts'**
+  String get aiSetPromptsNone;
+
+  /// No description provided for @aiSetPromptsToFix.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} to fix}}'**
+  String aiSetPromptsToFix(int count);
+
+  /// No description provided for @aiSetPromptsAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'A prompt needs fixing'**
+  String get aiSetPromptsAlert;
+
   /// No description provided for @aiSetToolsGroupRead.
   ///
   /// In en, this message translates to:
@@ -18619,7 +18697,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetToolsGroupWrite.
   ///
   /// In en, this message translates to:
-  /// **'Changes · follow the chat permission'**
+  /// **'Edits data · follows the chat permission'**
   String get aiSetToolsGroupWrite;
 
   /// No description provided for @aiSetToolsStatsLocked.
@@ -18975,12 +19053,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}, open to edit'**
   String aiSetPromptTap(String label);
-
-  /// No description provided for @aiSetPromptBad.
-  ///
-  /// In en, this message translates to:
-  /// **'Broken variable'**
-  String get aiSetPromptBad;
 
   /// No description provided for @aiSetPromptBadLine.
   ///

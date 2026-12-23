@@ -4,6 +4,7 @@ enum PluginKind {
   translate('translate', ['translate']),
   aiTranslate('ai-translate', ['translate']),
   streaming('streaming', ['search', 'stream']),
+  metadata('metadata', ['song']),
   aiChat('ai-chat', ['chat']);
 
   const PluginKind(this.wire, this.requiredScripts);

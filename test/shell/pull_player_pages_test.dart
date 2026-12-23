@@ -1,7 +1,7 @@
+import 'package:hilody/src/ai/ai_extension.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
-import 'package:hilody/src/ai/ai_extension.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/ui/chat_header_title.dart';
@@ -16,6 +16,7 @@ import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/screens/screens_extension.dart';
 import 'package:hilody/src/shell/ui/desktop_now_playing_overlay.dart';
@@ -47,6 +48,11 @@ Future<void> _lyricsPage(WidgetTester t) async {
   expect(_lyrics, findsOneWidget);
 }
 
+final _headerMore = find.descendant(
+  of: find.byType(NowPlayingTitleRow),
+  matching: byIconButton('More'),
+);
+
 void main() {
   testWidgets(
     'collapsing the player removes open lyrics and restores the mini player',
@@ -64,9 +70,9 @@ void main() {
         t,
         _lyrics,
         find.byType(LyricsScreenHeader),
-        byIconButton('More'),
+        _headerMore,
       );
-      expect(byIconButton('More').hitTestable(), findsOneWidget);
+      expect(_headerMore.hitTestable(), findsOneWidget);
     },
   );
 
@@ -105,9 +111,9 @@ void main() {
       t,
       _lyrics,
       find.byType(LyricsScreenHeader),
-      byIconButton('More'),
+      _headerMore,
     );
-    expect(byIconButton('More').hitTestable(), findsOneWidget);
+    expect(_headerMore.hitTestable(), findsOneWidget);
   });
 
   testWidgets(
@@ -156,13 +162,11 @@ void main() {
           ],
         );
         await openNowPlaying(t);
-        final ask = find.byWidgetPredicate(
-          (w) => w is KActionTile && w.icon == KIcons.ai,
-        );
+        final ask = find.text('Ask AI');
         Element? original;
         if (fromChat) {
-          await t.ensureVisible(ask);
-          await t.pump();
+          await t.tap(byIconButton('More').first);
+          await menuLoads(t, until: ask);
           await t.tap(ask);
           await _frames(t);
           original = t.element(_chat);
@@ -173,9 +177,9 @@ void main() {
           host.container.read(chatHostProvider).openQueue();
           await _frames(t);
         } else {
-          await t.ensureVisible(byQueueTile());
+          await t.ensureVisible(byQueueCard());
           await t.pump();
-          await t.tap(byQueueTile());
+          await t.tap(byQueueCard());
           await settlePanel(t);
           await settleIo(t);
         }
@@ -211,10 +215,10 @@ void main() {
           expect(find.byType(QueuePanel), findsNothing);
           expect(t.element(_chat), same(original));
         }
-        final behind = fromChat ? ask : find.byType(QueuePanel);
+        final behind = fromChat ? _headerMore : find.byType(QueuePanel);
         await pullPageAway(t, _chat, find.byType(ChatHeaderTitle), behind);
         expect(panelState(t).stage, fromChat ? 1 : 2);
-        final target = fromChat ? ask : find.byType(QueueRow).first;
+        final target = fromChat ? _headerMore : find.byType(QueueRow).first;
         expect(target.hitTestable(), findsOneWidget);
       },
     );

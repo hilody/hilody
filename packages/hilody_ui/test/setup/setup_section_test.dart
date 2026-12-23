@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/nunito.dart';
 
 void main() {
   for (final (name, brightness, scale) in hostVariants) {
@@ -132,50 +133,99 @@ void main() {
     expect(find.byType(KHelpIcon), findsOneWidget);
   });
 
-  testWidgets('action sits beside the title, under it from 1.5x text', (
-    tester,
-  ) async {
-    useWindow(tester, const Size(400, 800));
-    Widget section(double scale) => host(
-      SetupSection(
-        title: const Text('Cập nhật'),
-        action: TextButton(onPressed: () {}, child: const Text('Tất cả')),
-        children: const [Text('row')],
-      ),
-      textScale: scale,
-    );
-    await tester.pumpWidget(section(1));
-    final title = tester.getRect(find.text('Cập nhật'));
-    var button = tester.getRect(find.byType(TextButton));
-    expect(button.left, greaterThan(title.right));
-    expect((button.center.dy - title.center.dy).abs(), lessThan(10));
-    await tester.pumpWidget(section(2));
-    final bigTitle = tester.getRect(find.text('Cập nhật'));
-    button = tester.getRect(find.byType(TextButton));
-    expect(button.top, greaterThanOrEqualTo(bigTitle.bottom - 1));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a wrapped action drops under the title at 200 % by default', (
-    tester,
-  ) async {
-    useWindow(tester, const Size(400, 800));
-    await tester.pumpWidget(
-      host(
+  testWidgets(
+    'action sits beside the title, under it when large text does not fit',
+    (tester) async {
+      useWindow(tester, const Size(400, 800));
+      Widget section(double scale) => host(
         SetupSection(
           title: const Text('Cập nhật'),
-          action: Builder(
-            builder: (_) =>
-                TextButton(onPressed: () {}, child: const Text('Tất cả')),
-          ),
+          action: TextButton(onPressed: () {}, child: const Text('Tất cả')),
           children: const [Text('row')],
         ),
-        textScale: 2,
-      ),
-    );
-    final title = tester.getRect(find.text('Cập nhật'));
-    final button = tester.getRect(find.byType(TextButton));
+        textScale: scale,
+      );
+      await tester.pumpWidget(section(1));
+      final title = tester.getRect(find.text('Cập nhật'));
+      var button = tester.getRect(find.byType(TextButton));
+      expect(button.left, greaterThan(title.right));
+      expect((button.center.dy - title.center.dy).abs(), lessThan(10));
+      await tester.pumpWidget(section(1.5));
+      button = tester.getRect(find.byType(TextButton));
+      expect(
+        button.left,
+        greaterThan(tester.getRect(find.text('Cập nhật')).right),
+      );
+      expect(button.right, closeTo(396, 1));
+      await tester.pumpWidget(section(2.5));
+      final bigTitle = tester.getRect(find.text('Cập nhật'));
+      button = tester.getRect(find.byType(TextButton));
+      expect(button.top, greaterThanOrEqualTo(bigTitle.bottom - 1));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a wrapped action drops under the title at 200 % when it does not fit',
+    (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(
+          SetupSection(
+            title: const Text('Cập nhật'),
+            action: Builder(
+              builder: (_) => TextButton(
+                onPressed: () {},
+                child: const Text('Cập nhật tất cả'),
+              ),
+            ),
+            children: const [Text('row')],
+          ),
+          textScale: 2,
+        ),
+      );
+      final title = tester.getRect(find.text('Cập nhật'));
+      final button = tester.getRect(find.byType(TextButton));
+      expect(button.top, greaterThanOrEqualTo(title.bottom - 1));
+    },
+  );
+
+  testWidgets('"update all" fits beside its title on a phone at 150 %', (
+    tester,
+  ) async {
+    await tester.runAsync(loadBundledNunito);
+    Future<(Rect, Rect)> rects(double width, double scale) async {
+      useWindow(tester, Size(width, 800));
+      await tester.pumpWidget(
+        host(
+          SetupSection(
+            title: const Text('Cập nhật (3)'),
+            hint: 'Có bản mới',
+            hintTooltip: 'Về cập nhật',
+            action: TextButton(
+              onPressed: () {},
+              child: const Text('Cập nhật tất cả (3)'),
+            ),
+            children: const [Text('row')],
+          ),
+          textScale: scale,
+        ),
+      );
+      return (
+        tester.getRect(find.text('Cập nhật (3)')),
+        tester.getRect(find.text('Cập nhật tất cả (3)')),
+      );
+    }
+
+    // The width a phone of 393 leaves between the page margins.
+    var (title, button) = await rects(361, 1.5);
+    expect(button.left, greaterThan(title.right));
+    expect((button.center.dy - title.center.dy).abs(), lessThan(6));
+    expect(button.right, closeTo(361 - 8, 1));
+    (title, button) = await rects(280, 2);
     expect(button.top, greaterThanOrEqualTo(title.bottom - 1));
+    expect(button.right, closeTo(280 - 8, 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an icon action stays beside the title at 200 % text', (

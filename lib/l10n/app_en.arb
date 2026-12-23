@@ -401,7 +401,6 @@
   "playbackFavoriteAdd": "Add to favorites",
   "playbackFavoriteRemove": "Remove from favorites",
   "playbackSleepTimer": "Sleep timer",
-  "playbackSleepCaption": "Sleep",
   "playbackLyrics": "Lyrics",
   "playbackVolume": "Volume",
   "playbackMute": "Mute",
@@ -540,18 +539,6 @@
   "playbackPickArtist": "Choose an artist",
   "playbackLyricsCard": "Lyrics",
   "playbackAddToPlaylist": "Add to playlist",
-  "playbackPlaylistCaption": "Playlist",
-  "playbackQueuePosition": "Queue, song {index} of {total}",
-  "@playbackQueuePosition": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "playbackLyricsSource": "Lyrics source",
   "playbackTranslateLyrics": "Translate lyrics…",
   "playbackVisualEffects": "Visual effects",
@@ -876,6 +863,19 @@
       }
     }
   },
+  "playbackDeckInfo": "Song info",
+  "playbackDeckNext": "Next up",
+  "playbackDeckPlays": "{count, plural, =1{played once} other{played {count} times}}",
+  "@playbackDeckPlays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckReshuffle": "Reshuffles from the start",
+  "playbackDeckPreviousPage": "Previous page",
+  "playbackDeckNextPage": "Next page",
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",
@@ -7295,11 +7295,14 @@
   "pluginsKindNounTranslate": "Translation plugin",
   "pluginsKindNounStreaming": "Music source plugin",
   "pluginsKindNounAiChat": "AI plugin",
+  "pluginsKindNounMetadata": "Metadata plugin",
   "pluginsKindHelpLyrics": "Finds lyrics for the song playing, with lines that follow the song.",
   "pluginsKindHelpTranslate": "Translates lyrics into the language you choose.",
   "pluginsKindHelpStreaming": "Searches and plays music from an online service.",
   "pluginsKindAiChat": "AI chat",
   "pluginsKindHelpAiChat": "Connects an AI service you can chat with.",
+  "pluginsKindMetadata": "Metadata",
+  "pluginsKindHelpMetadata": "Finds song info to fill in tags.",
   "pluginsAuthorUnknown": "Unknown author",
   "pluginsFooterNewer": "{count, plural, one{1 plugin needs a newer Hilody} other{{count} plugins need a newer Hilody}}",
   "@pluginsFooterNewer": {
@@ -7564,6 +7567,7 @@
   "pluginsPkgNewBadge": "NEW",
   "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.",
   "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.",
+  "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",
@@ -8104,6 +8108,7 @@
   "pluginsPageUseTranslateIs": "Default",
   "pluginsPageUseTranslateSet": "Set as default",
   "pluginsRemoveKeepTranslations": "Saved translations, until you choose “Delete saved translations”",
+  "pluginsRemoveKeepSongInfo": "Information filled in and saved to songs",
   "pluginsPageConnection": "Connection",
   "pluginsPageData": "Data",
   "pluginsPageOwnStorage": "Plugin’s own storage",
@@ -10686,8 +10691,37 @@
   "aiSetInstructionsPlaceholder": "For example: answer in English, keep it short",
   "aiSetToolsTitle": "Tools",
   "aiSetToolsHint": "The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.",
+  "aiSetToolsState": "{on} of {total} on",
+  "@aiSetToolsState": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsCount": "{count, plural, one{{count} prompt} other{{count} prompts}}",
+  "@aiSetPromptsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsNone": "No prompts",
+  "aiSetPromptsToFix": "{count, plural, other{{count} to fix}}",
+  "@aiSetPromptsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsAlert": "A prompt needs fixing",
   "aiSetToolsGroupRead": "Read",
-  "aiSetToolsGroupWrite": "Changes · follow the chat permission",
+  "aiSetToolsGroupWrite": "Edits data · follows the chat permission",
   "aiSetToolsStatsLocked": "Turn on “Record listening history” in Playback first",
   "aiSetToolNowPlaying": "Now playing",
   "aiSetToolNowPlayingDesc": "Title, artist, album · variables {variables}",
@@ -10823,7 +10857,6 @@
       }
     }
   },
-  "aiSetPromptBad": "Broken variable",
   "aiSetPromptBadLine": "Variable {variable} no longer exists · tap to edit",
   "@aiSetPromptBadLine": {
     "placeholders": {

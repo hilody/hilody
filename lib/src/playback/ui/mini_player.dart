@@ -174,7 +174,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       artist: KMediaCardMetrics.lineStyle(text),
       coverRadius: MiniPlayerBody.coverRadius,
       prominentNext: false,
-      artistIcon: false,
       playInset: (kMinInteractiveDimension - MiniPlayer.playSize) / 2,
       maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
       playIconSize: KIconSize.md,

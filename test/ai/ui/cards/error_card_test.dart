@@ -404,6 +404,24 @@ void main() {
       ]);
     });
 
+    testWidgets('Mở cài đặt plugin without a plugin opens AI chat settings', (
+      tester,
+    ) async {
+      final row = AiMessage(
+        id: 2,
+        conversationId: 1,
+        seq: 2,
+        role: AiMessageRole.assistant,
+        parts: const [ErrorPart(code: 'key', kind: 'auth')],
+        state: AiMessageState.error,
+        createdAt: _t0,
+      );
+      final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
+      await tester.tap(find.text('Mở cài đặt plugin'));
+      await settle(tester);
+      expect(setup.host.calls, ['openSettings /settings/ai']);
+    });
+
     testWidgets('Mở plugin opens the plugin page', (tester) async {
       final row = _stored('server');
       final setup = await pumpCard(

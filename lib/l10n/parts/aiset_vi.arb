@@ -47,8 +47,37 @@
   "aiSetInstructionsPlaceholder": "Ví dụ: trả lời bằng tiếng Việt, ngắn gọn",
   "aiSetToolsTitle": "Công cụ",
   "aiSetToolsHint": "AI tự lấy dữ liệu qua các công cụ đang bật. Công cụ tắt thì AI không tự lấy dữ liệu đó.",
+  "aiSetToolsState": "{on} / {total} đang bật",
+  "@aiSetToolsState": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsCount": "{count, plural, other{{count} prompt}}",
+  "@aiSetPromptsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsNone": "Chưa có prompt",
+  "aiSetPromptsToFix": "{count, plural, other{{count} cần sửa}}",
+  "@aiSetPromptsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsAlert": "Có prompt cần sửa",
   "aiSetToolsGroupRead": "Đọc",
-  "aiSetToolsGroupWrite": "Thay đổi · theo quyền của cuộc",
+  "aiSetToolsGroupWrite": "Sửa dữ liệu · theo quyền của cuộc",
   "aiSetToolsStatsLocked": "Cần bật “Ghi lịch sử nghe” trong Phát nhạc",
   "aiSetToolNowPlaying": "Bài đang phát",
   "aiSetToolNowPlayingDesc": "Tên, nghệ sĩ, album · biến {variables}",
@@ -170,7 +199,6 @@
   "aiSetPromptDrag": "Kéo để sắp xếp",
   "aiSetPromptSwitch": "Hiện “{label}” trên ô nhập",
   "aiSetPromptTap": "{label}, bấm để sửa",
-  "aiSetPromptBad": "Biến lỗi",
   "aiSetPromptBadLine": "Biến {variable} không còn tồn tại · bấm để sửa",
   "aiSetPromptsEmpty": "Chưa có prompt nào: ô nhập chat không có chip prompt. Thêm prompt, hoặc khôi phục các prompt có sẵn.",
   "aiSetPromptAdd": "Thêm prompt",

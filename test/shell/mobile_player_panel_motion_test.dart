@@ -3,7 +3,7 @@ import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/shell/ui/mobile_player_panel_layers.dart';
@@ -45,19 +45,16 @@ void main() {
     await openNowPlaying(tester);
     final line = find.byType(NowPlayingLyricLine);
     expect(_opacityOf(tester, line), 1);
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     final panel = panelState(tester);
     for (var i = 0; i < 30 && panel.value < 1.10; i++) {
       await tester.pump(const Duration(milliseconds: 4));
     }
     expect(panel.value, inInclusiveRange(1.10, 1.15));
     expect(_opacityOf(tester, line), 0);
-    expect(
-      _opacityOf(tester, find.byType(NowPlayingButtonRow)),
-      greaterThan(0),
-    );
+    expect(_opacityOf(tester, find.byType(NowPlayingDeck)), greaterThan(0));
     await settlePanel(tester);
   });
 
@@ -113,7 +110,7 @@ void main() {
 
       // Seek bar is still invisible at v < 0.75; tiles and heart are 0.
       expect(_opacityOf(tester, find.byType(NowPlayingSeekSlot)), 0);
-      expect(_opacityOf(tester, find.byType(NowPlayingButtonRow)), 0);
+      expect(_opacityOf(tester, find.byType(NowPlayingDeck)), 0);
       expect(_opacityOf(tester, find.byType(FavoriteButton)), 0);
 
       // Mini progress line fades linearly: opacity ≈ 1 - v.
@@ -147,7 +144,7 @@ void main() {
       await settlePanel(tester);
       expect(panelState(tester).value, 1);
       expect(_opacityOf(tester, find.byType(NowPlayingSeekSlot)), 1);
-      expect(_opacityOf(tester, find.byType(NowPlayingButtonRow)), 1);
+      expect(_opacityOf(tester, find.byType(NowPlayingDeck)), 1);
       expect(_opacityOf(tester, find.byType(FavoriteButton)), 1);
     },
   );

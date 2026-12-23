@@ -25,6 +25,13 @@ void main() {
     });
   });
 
+  test('#metadata names the metadata kind and opens from its route', () {
+    for (final tag in ['#metadata', '#artist', '#info']) {
+      expect(parseStoreSearch(tag).kinds, {PluginKind.metadata}, reason: tag);
+    }
+    expect(storeSearchForKind('metadata'), '#metadata ');
+  });
+
   test('several tags are the union of their kinds', () {
     final s = parseStoreSearch('#lyric #music');
     expect(s.kinds, {PluginKind.lyrics, PluginKind.streaming});

@@ -126,7 +126,7 @@ class ComposerNoticeView extends ConsumerWidget {
         action: l10n.aiChatActionDropChip,
         onAction: () => ref.read(chatAttachmentsProvider.notifier).detach(chip),
         second: l10n.aiChatActionAiSettings,
-        onSecond: () => host.openSettings(aiSettingsLocation),
+        onSecond: () => host.openSettings(aiSettingsToolsLocation),
         icon: KIcons.advanced,
       ),
       NoticeMissingData(:final issues) => _missing(
@@ -232,7 +232,7 @@ class ComposerNoticeView extends ConsumerWidget {
             tag(variable),
           ),
           action: l10n.aiChatActionAiSettings,
-          onAction: () => host.openSettings(aiSettingsLocation),
+          onAction: () => host.openSettings(aiSettingsToolsLocation),
           icon: KIcons.advanced,
         );
       case VariableIssue(issue: FillLeftoverInput()):

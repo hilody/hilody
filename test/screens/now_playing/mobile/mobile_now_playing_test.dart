@@ -1,15 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
-import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
@@ -19,22 +21,23 @@ import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
-import 'package:hilody/src/playback/state/playback_settings_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
-import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/ui/playback_time_label.dart';
+import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
@@ -54,8 +57,8 @@ import '../../../support/icon_button_finders.dart';
 
 /// A window where the lyric line shows under the cover, and one so low that
 /// the lyrics card shows under the buttons.
-const _modes = [('line', Size(390, 844)), ('card', Size(360, 640))];
-const _lowWindow = Size(360, 640);
+const _modes = [('line', Size(390, 844)), ('card', Size(360, 584))];
+const _lowWindow = Size(360, 584);
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -96,10 +99,8 @@ Future<UiHost> _open(
 Finder _labelOf(String text) =>
     find.byWidgetPredicate((w) => w is KMarqueeText && w.text == text);
 
-/// The smallest cover with the sound bar: the old minimum less the 44 the bar
-/// and its gaps take beyond the old gap of 20.
-const double _smallestCover =
-    NowPlayingCoverBox.minSide - (NowPlayingSoundBar.blockHeight - 20);
+/// The smallest side the cover takes; under it the page scrolls.
+const double _smallestCover = NowPlayingCoverBox.minSide;
 
 Finder _loopOf(String text) =>
     find.descendant(of: _labelOf(text), matching: find.byType(KMarqueeLoop));
@@ -208,9 +209,27 @@ TrackInfo _albumOnly(TrackInfo b) => TrackInfo(
 String _location(UiHost host) =>
     host.router!.routerDelegate.currentConfiguration.last.matchedLocation;
 
-/// The middle of the header, between the two buttons.
-Offset _headerCentre(WidgetTester tester) =>
-    tester.getCenter(find.byType(NowPlayingHeader));
+/// [text] in the title row: the deck may name the same song.
+Finder _inTitleRow(String text) => find.descendant(
+  of: find.byType(NowPlayingTitleRow),
+  matching: find.text(text),
+);
+
+/// 24 from both sides like the title, at most 640 wide and centred.
+void _expectDeckInColumn(WidgetTester tester, double width) {
+  // The card itself: the widget around it takes the width it is given.
+  final deck = tester.getRect(
+    find
+        .descendant(of: find.byType(KBottomDeck), matching: find.byType(Column))
+        .first,
+  );
+  final side = math.max(KSpace.x6, (width - KLayout.sheet) / 2);
+  expect(deck.left, side);
+  expect(deck.right, width - side);
+}
+
+Offset _coverCentre(WidgetTester tester) =>
+    tester.getCenter(find.byType(NowPlayingCover));
 
 void main() {
   final plain = trackLyricsProvider.overrideWith(
@@ -374,7 +393,7 @@ void main() {
     (const Size(360, 640), 1.0),
     (const Size(360, 640), 1.3),
     (const Size(320, 568), 1.3),
-    (const Size(390, 844), 1.3),
+    (const Size(360, 584), 1.3),
     (const Size(360, 640), 1.5),
   ]) {
     testWidgets('lays out without overflow at $size, text ×$scale', (
@@ -437,7 +456,7 @@ void main() {
       expect(_seeks(host), hasLength(1));
     });
 
-    for (final size in [_lowWindow, const Size(390, 844)]) {
+    for (final size in [_lowWindow, const Size(360, 560)]) {
       testWidgets(
         'a hold then straight up scrolls the page, no seek at $size',
         (tester) async {
@@ -476,18 +495,8 @@ void main() {
     }
   });
 
-  testWidgets('the album is the third line under the title, none without '
-      'one, and the header holds no text', (tester) async {
+  testWidgets('no album line under the title', (tester) async {
     final host = await _open(tester);
-    expect(
-      find.descendant(
-        of: find.byType(NowPlayingHeader),
-        matching: find.byType(Text),
-      ),
-      findsNothing,
-    );
-    // The harness tracks have no album.
-    expect(find.text('HeaderAlb'), findsNothing);
     await host.run(tester, () async {
       await host.h.db.customUpdate(
         "UPDATE tracks SET album = 'HeaderAlb' WHERE title = 'T0'",
@@ -495,45 +504,44 @@ void main() {
       );
     });
     await settleIo(tester);
-    expect(find.text('HeaderAlb'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('HeaderAlb')).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.text('T0').first).dy),
-    );
     expect(
       find.descendant(
-        of: find.byType(NowPlayingHeader),
+        of: find.byType(CustomScrollView),
         matching: find.text('HeaderAlb'),
       ),
       findsNothing,
     );
   });
 
-  for (final (mode, size) in _modes) {
+  // Only a card page has something to scroll over the pinned deck.
+  for (final (mode, size) in const [
+    ('card', Size(360, 584)),
+    ('low card', Size(640, 400)),
+  ]) {
     testWidgets(
-      'the header scrolls with the $mode and a drag from a scrolled page goes '
+      'the cover scrolls with the $mode and a drag from a scrolled page goes '
       'on into the panel at the top',
       (tester) async {
         await pumpPlayerPanel(tester, size: size);
         await openNowPlaying(tester);
-        final header = find.byType(NowPlayingHeader);
-        final page = Scrollable.of(tester.element(header)).position;
-        final start = tester.getRect(header);
+        final handle = find.byType(NowPlayingCover);
+        final page = Scrollable.of(tester.element(handle)).position;
+        final start = tester.getRect(handle);
         final cover = tester.getRect(find.byType(NowPlayingCoverBox));
         expect(page.pixels, 0);
         page.jumpTo(20);
         await tester.pump();
-        expect(tester.getRect(header), start.translate(0, -20));
+        expect(tester.getRect(handle), start.translate(0, -20));
         expect(
           tester.getRect(find.byType(NowPlayingCoverBox)),
           cover.translate(0, -20),
         );
 
-        await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+        await tester.dragFrom(_coverCentre(tester), const Offset(0, -80));
         await tester.pumpAndSettle();
         expect(page.pixels, greaterThan(20));
         expect(
-          tester.getRect(header).top,
+          tester.getRect(handle).top,
           closeTo(start.top - page.pixels, 1e-4),
         );
         page.jumpTo(20);
@@ -541,7 +549,7 @@ void main() {
 
         // Finger down 20 + commitDistance - 1: scrolls to top, pulls short of
         // commitDistance, returns to open with pixels at 0.
-        final shortDrag = await tester.startGesture(_headerCentre(tester));
+        final shortDrag = await tester.startGesture(_coverCentre(tester));
         final shortTotal = 20 + KPanelFeel.commitDistance - 1;
         for (var i = 1; i <= 6; i++) {
           await shortDrag.moveBy(
@@ -558,7 +566,7 @@ void main() {
         // Finger down 20 + commitDistance + 1 from offset 20: closes the panel.
         page.jumpTo(20);
         await tester.pump();
-        final closeDrag = await tester.startGesture(_headerCentre(tester));
+        final closeDrag = await tester.startGesture(_coverCentre(tester));
         final closeTotal = 20 + KPanelFeel.commitDistance + 1;
         for (var i = 1; i <= 6; i++) {
           await closeDrag.moveBy(
@@ -574,32 +582,69 @@ void main() {
     );
   }
 
-  testWidgets('at the top a swipe up on the header scrolls the page', (
+  testWidgets('at the top a swipe up on the cover scrolls the page', (
     tester,
   ) async {
-    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await pumpPlayerPanel(tester, size: const Size(360, 584));
     await openNowPlaying(tester);
-    final header = find.byType(NowPlayingHeader);
-    final page = Scrollable.of(tester.element(header)).position;
+    final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+        .position;
     expect(page.pixels, 0);
     expect(page.maxScrollExtent, greaterThan(0));
 
-    await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+    await tester.dragFrom(_coverCentre(tester), const Offset(0, -80));
     await tester.pumpAndSettle();
     expect(page.pixels, greaterThan(0));
     expect(panelState(tester).stage, 1);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 
-  testWidgets('the chevron closes the page', (tester) async {
+  testWidgets('a screen reader collapses the page from the cover', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
     final host = await _open(tester);
-    await tester.tap(byIconButton('Minimise'));
+    final node = tester.getSemantics(find.bySemanticsLabel('Minimise'));
+    expect(node, isSemantics(isButton: true, hasTapAction: true));
+    tester.semantics.tap(find.semantics.byLabel('Minimise'));
     await tester.pump();
     await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
     expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
+    semantics.dispose();
   });
+
+  // Where the page fits, the scroll view hands the drag over by itself; where
+  // it scrolls, only the cover's own pull does.
+  for (final (size, scrolls) in [
+    (const Size(390, 844), false),
+    (const Size(360, 584), true),
+  ]) {
+    testWidgets('a mouse pull from the cover closes the page at $size', (
+      tester,
+    ) async {
+      await pumpPlayerPanel(tester, size: size);
+      await openNowPlaying(tester);
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+          .position;
+      expect(page.maxScrollExtent, scrolls ? greaterThan(0) : 0);
+      final g = await tester.startGesture(
+        _coverCentre(tester),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var i = 1; i <= 6; i++) {
+        await g.moveBy(
+          Offset(0, (KPanelFeel.commitDistance + 30) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+    });
+  }
 
   testWidgets('system back closes the page', (tester) async {
     final host = await _open(tester);
@@ -612,17 +657,17 @@ void main() {
   });
 
   for (final offset in [-.5, .0000001]) {
-    testWidgets('a header pull closes while settling at offset $offset', (
+    testWidgets('a cover pull closes while settling at offset $offset', (
       tester,
     ) async {
       await pumpPlayerPanel(tester, size: const Size(390, 844));
       await openNowPlaying(tester);
-      final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
           .position;
       page.jumpTo(offset);
       // Touch before the next frame of the bounce.
       expect(page.pixels, offset);
-      final g = await tester.startGesture(_headerCentre(tester));
+      final g = await tester.startGesture(_coverCentre(tester));
       for (var i = 1; i <= 6; i++) {
         await g.moveBy(
           Offset(0, (KPanelFeel.commitDistance + 50) / 6),
@@ -636,61 +681,60 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   }
 
-  testWidgets(
-    'a pull past commitDistance on the header closes, short returns',
-    (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
-      await openNowPlaying(tester);
+  testWidgets('a pull past commitDistance on the cover closes, short returns', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await openNowPlaying(tester);
 
-      final short = await tester.startGesture(_headerCentre(tester));
-      for (var i = 1; i <= 6; i++) {
-        await short.moveBy(
-          Offset(0, (KPanelFeel.commitDistance - 1) / 6),
-          timeStamp: Duration(milliseconds: i * 100),
-        );
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await short.up(timeStamp: const Duration(milliseconds: 650));
-      await settlePanel(tester);
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
-        closeTo(0, 0.5),
+    final short = await tester.startGesture(_coverCentre(tester));
+    for (var i = 1; i <= 6; i++) {
+      await short.moveBy(
+        Offset(0, (KPanelFeel.commitDistance - 1) / 6),
+        timeStamp: Duration(milliseconds: i * 100),
       );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await short.up(timeStamp: const Duration(milliseconds: 650));
+    await settlePanel(tester);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+    // Back at rest: the cover starts 8 under the top of the page.
+    expect(
+      tester.getTopLeft(find.byType(NowPlayingCover)).dy,
+      closeTo(NowPlayingScrollPage.topGap, 0.5),
+    );
 
-      final commit = await tester.startGesture(_headerCentre(tester));
-      for (var i = 1; i <= 6; i++) {
-        await commit.moveBy(
-          Offset(0, (KPanelFeel.commitDistance + 1) / 6),
-          timeStamp: Duration(milliseconds: i * 100),
-        );
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await commit.up(timeStamp: const Duration(milliseconds: 650));
-      await settlePanel(tester);
-      expect(find.byType(MobileNowPlaying), findsNothing);
-    },
-  );
+    final commit = await tester.startGesture(_coverCentre(tester));
+    for (var i = 1; i <= 6; i++) {
+      await commit.moveBy(
+        Offset(0, (KPanelFeel.commitDistance + 1) / 6),
+        timeStamp: Duration(milliseconds: i * 100),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await commit.up(timeStamp: const Duration(milliseconds: 650));
+    await settlePanel(tester);
+    expect(find.byType(MobileNowPlaying), findsNothing);
+  });
 
-  for (final (width, height, line) in [
-    (360.0, 900.0, true),
-    (390.0, 900.0, true),
-    (800.0, 900.0, true),
-    (360.0, 640.0, false),
+  for (final (width, height, line, side) in [
+    (360.0, 900.0, true, 296.0),
+    (390.0, 900.0, true, 326.0),
+    (800.0, 900.0, true, 411.0),
+    (360.0, 584.0, false, 191.0),
   ]) {
     testWidgets('layout order and sizes at ${width.toInt()} x '
         '${height.toInt()}', (tester) async {
       await _open(tester, size: Size(width, height));
       double y(Finder f) => tester.getTopLeft(f.first).dy;
       final order = [
-        y(find.byType(NowPlayingHeader)),
         y(find.byType(CoverSwiper)),
         if (line) y(find.byType(NowPlayingLyricLine)),
         y(find.text('T0')),
         y(find.byType(NowPlayingSeekSlot)),
         y(find.byType(KTimeRow)),
         y(find.byType(PlayPauseButton)),
-        y(find.byType(NowPlayingButtonRow)),
+        y(find.byType(NowPlayingDeck)),
         if (!line) y(find.byType(LyricsCard)),
       ];
       expect(order, [...order]..sort());
@@ -704,24 +748,14 @@ void main() {
             )
             .first,
       );
-      if (line) {
-        expect(
-          cover.width,
-          // At 800 the height is what limits it (412 before the sound bar
-          // took its 44 more).
-          width == 800 ? 404 : NowPlayingCoverBox.sideFor(width),
-        );
-      }
+      expect(cover.width, side);
       expect(cover.height, cover.width);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
-      expect(
-        tester.getSize(find.byType(NowPlayingButtonRow)).height,
-        nowPlayingButtonRowHeight,
-      );
+      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 73);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
-      expect(tester.getSize(find.byType(NowPlayingHeader)).height, 56);
       // Band, time row (16 high) with the 8 of the format button under it,
-      // controls 72, the sound bar with its 8 above and below, button row.
+      // controls 72, the sound bar with its 8 above and below; the deck is
+      // pinned at the bottom.
       final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
       final time = tester.getRect(find.byType(KTimeRow));
       final play = tester.getRect(find.byType(PlayPauseButton));
@@ -731,12 +765,10 @@ void main() {
       final bar = tester.getRect(find.byType(NowPlayingSoundBar));
       expect(bar.top, closeTo(play.bottom + NowPlayingSoundBar.gap, 0.001));
       expect(bar.height, closeTo(NowPlayingSoundBar.height, 0.001));
-      expect(
-        tester.getRect(find.byType(NowPlayingButtonRow)).top,
-        closeTo(play.bottom + NowPlayingSoundBar.blockHeight, 0.001),
-      );
-      // 12 outside the 24 column of the tiles on both sides.
-      final tiles = tester.getRect(find.byType(NowPlayingButtonRow));
+      expect(tester.getRect(find.byType(NowPlayingDeck)).bottom, height);
+      _expectDeckInColumn(tester, width);
+      // 12 outside the 24 column of the page on both sides.
+      final tiles = tester.getRect(find.byType(NowPlayingSeekControls));
       expect(
         bar.left,
         closeTo(tiles.left - NowPlayingSoundBar.overhang, 0.001),
@@ -798,7 +830,7 @@ void main() {
         'next': at(find.byType(NextButton)),
         'shuffle': at(find.byType(ShuffleButton)),
         'repeat': at(find.byType(RepeatButton)),
-        'buttons': at(find.byType(NowPlayingButtonRow)),
+        'buttons': at(find.byType(NowPlayingDeck)),
         'lyrics': at(lyricsBlock()),
         'lyrics end': tester.getBottomLeft(lyricsBlock()),
       };
@@ -823,8 +855,14 @@ void main() {
         for (final long in [_longTitle, _longArtist]) {
           expect(_loopOf(long), findsOneWidget);
         }
-        // The album is the third line of the title block, one scrolling line.
-        expect(_loopOf('A' * 200), findsOneWidget);
+        // The album is not on the page.
+        expect(
+          find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.text('A' * 200),
+          ),
+          findsNothing,
+        );
         final cases = <String, TrackInfo? Function(TrackInfo)>{
           'no info (track row gone)': (_) => null,
           'no artist, album or format': _bare,
@@ -840,13 +878,15 @@ void main() {
           expect(tester.takeException(), isNull, reason: name);
           // The new shape is on screen, not the first one.
           expect(
-            _labelOf('A' * 200),
+            _labelOf(_longTitle),
             shape == _full ? findsOneWidget : findsNothing,
           );
-          // The album line is empty or drawn, never the previous song's.
           expect(
-            find.text('Alb'),
-            shape == _albumOnly ? findsOneWidget : findsNothing,
+            find.descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.text('Alb'),
+            ),
+            findsNothing,
           );
           expect(positions(tester), full, reason: name);
         }
@@ -877,12 +917,11 @@ void main() {
           host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
       Map<String, Rect> rects() => {
         for (final (name, type) in [
-          ('header', NowPlayingHeader),
           ('cover', CoverSwiper),
           ('seek', NowPlayingSeekSlot),
           ('time row', KTimeRow),
           ('controls', NowPlayingSeekControls),
-          ('buttons', NowPlayingButtonRow),
+          ('buttons', NowPlayingDeck),
         ])
           name: tester.getRect(find.byType(type).first),
         'lyrics': tester.getRect(lyricsBlock()),
@@ -958,7 +997,7 @@ void main() {
     ) async {
       final info = _SwitchableInfo()..shape = _bare;
       await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(find.text('Song'));
+      final title = tester.getRect(_inTitleRow('Song'));
       final rect = flightText(tester);
       // The flying text centres the title alone in this rect, so its y at
       // t = 0 is the page title's y.
@@ -975,49 +1014,41 @@ void main() {
     ) async {
       final info = _SwitchableInfo()..shape = _artistOnly;
       await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(find.text('Song'));
-      final artist = tester.getRect(find.text('Art'));
+      final title = tester.getRect(_inTitleRow('Song'));
+      final artist = tester.getRect(_inTitleRow('Art'));
       final rect = flightText(tester);
       expect(rect.top, closeTo(title.top, 0.5));
       expect(rect.bottom, closeTo(artist.bottom, 0.5));
     });
   });
 
-  group('the album and the flight', () {
-    Rect flightText(WidgetTester tester) => tester
-        .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-        .flight
-        .rectOf(FlightPiece.text)!;
-
-    testWidgets('the flying text covers title and artist, not the album', (
+  group('the title block', () {
+    testWidgets('is two lines: title and artist, the second kept when empty', (
       tester,
     ) async {
-      final info = _SwitchableInfo()..shape = (b) => _full(b);
-      await _open(tester, overrides: [info.override]);
-      final album = tester.getRect(_labelOf('A' * 200));
-      final artist = tester.getRect(_labelOf(_longArtist));
-      final rect = flightText(tester);
-      expect(rect.bottom, closeTo(artist.bottom, 0.5));
-      expect(album.top, greaterThanOrEqualTo(rect.bottom));
-    });
-
-    testWidgets('a song without an artist keeps its album on line three', (
-      tester,
-    ) async {
-      final info = _SwitchableInfo()..shape = _albumOnly;
-      await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(find.text('Song'));
-      final rect = flightText(tester);
-      // The flying text is the title alone.
-      expect(rect.top, closeTo(title.top, 0.5));
-      expect(rect.bottom, closeTo(title.bottom, 2));
-      final album = tester.getRect(find.text('Alb'));
-      expect(album.top, greaterThan(rect.bottom + 15));
+      final info = _SwitchableInfo()..shape = _artistOnly;
+      final host = await _open(tester, overrides: [info.override]);
+      Rect block() => tester.getRect(
+        find.ancestor(
+          of: _inTitleRow('Song'),
+          matching: find.byType(KPressDim),
+        ),
+      );
+      final two = block();
+      expect(two.top, closeTo(tester.getRect(_inTitleRow('Song')).top, 0.5));
+      // The row is as high as the ⋮ target, 0.8 more than the two lines.
+      expect(two.height, 48);
+      expect(two.bottom, closeTo(tester.getRect(_inTitleRow('Art')).bottom, 1));
+      expect(find.byIcon(KIcons.artists), findsNothing);
+      info.shape = _bare;
+      host.container.invalidate(trackInfoProvider);
+      await settleIo(tester);
+      expect(block(), two);
     });
 
     for (final (name, shape, scale, titleText) in [
-      ('all three lines', _full, 1.0, _longTitle),
-      ('without album', _artistOnly, 1.0, 'Song'),
+      ('both lines', _full, 1.0, _longTitle),
+      ('a short title', _artistOnly, 1.0, 'Song'),
       ('text x2.0', _full, 2.0, _longTitle),
     ]) {
       testWidgets(
@@ -1039,72 +1070,6 @@ void main() {
         },
       );
     }
-
-    testWidgets(
-      'artist and album lines show leading icons aligned in one column; '
-      'empty lines show none and icons stay still while text scrolls',
-      (tester) async {
-        final info = _SwitchableInfo()..shape = _full;
-        final host = await _open(tester, overrides: [info.override]);
-        await tester.pump(const Duration(milliseconds: 500));
-
-        final titleRect = tester.getRect(_labelOf(_longTitle));
-        final artistIcon = find.byIcon(KIcons.artists);
-        final albumIcon = find.byIcon(KIcons.album);
-        expect(artistIcon, findsOneWidget);
-        expect(albumIcon, findsOneWidget);
-        expect(tester.widget<Icon>(artistIcon).size, KIconSize.xs);
-        expect(tester.widget<Icon>(albumIcon).size, KIconSize.xs);
-
-        final artistTextRect = tester.getRect(_labelOf(_longArtist));
-        final albumTextRect = tester.getRect(_labelOf('A' * 200));
-        expect(
-          artistTextRect.left,
-          closeTo(titleRect.left + KIconSize.xs + KSpace.x1, 0.5),
-        );
-        expect(albumTextRect.left, closeTo(artistTextRect.left, 0.5));
-
-        // Icons sit outside the marquee loops so they stay still.
-        expect(
-          find.descendant(of: _loopOf(_longArtist), matching: artistIcon),
-          findsNothing,
-        );
-        expect(
-          find.descendant(of: _loopOf('A' * 200), matching: albumIcon),
-          findsNothing,
-        );
-
-        // Missing artist / album lines show no icons.
-        info.shape = _bare;
-        host.container.invalidate(trackInfoProvider);
-        await settleIo(tester);
-        expect(find.byIcon(KIcons.artists), findsNothing);
-        expect(find.byIcon(KIcons.album), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'the album stays visible and stops scrolling while the text flies',
-      (tester) async {
-        final info = _SwitchableInfo()..shape = _full;
-        await _open(tester, overrides: [info.override]);
-        await tester.pump(const Duration(milliseconds: 500));
-        final flight = tester
-            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-            .flight;
-        final albumText = find.text('A' * 200).first;
-        expect(_loopActive(tester, 'A' * 200), isTrue);
-        expect(_effectiveOpacityOf(tester, albumText), 1.0);
-        flight.hide();
-        await tester.pump();
-        expect(_loopActive(tester, 'A' * 200), isFalse);
-        expect(_effectiveOpacityOf(tester, albumText), 1.0);
-        flight.show();
-        await tester.pump();
-        expect(_loopActive(tester, 'A' * 200), isTrue);
-        expect(_effectiveOpacityOf(tester, albumText), 1.0);
-      },
-    );
   });
 
   testWidgets(
@@ -1128,12 +1093,7 @@ void main() {
       expect(alphaBefore, 1.0);
       expect(_effectiveOpacityOf(tester, titleText), 1.0);
 
-      final row = find.byType(NowPlayingButtonRow);
-      await tester.ensureVisible(row);
-      await tester.pump();
-      await tester.tap(
-        find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
-      );
+      await tester.tap(byQueueCard());
       await tester.pump();
       final panel = panelState(tester);
       final page = find.byType(MobileNowPlaying);
@@ -1213,11 +1173,14 @@ void main() {
     expect(heart.size, next.size);
   });
 
-  testWidgets('the heart is at the end of the title row', (tester) async {
+  testWidgets('the heart and ⋮ are at the end of the title row', (
+    tester,
+  ) async {
     await _open(tester);
-    // Row(Expanded(title), heart): the button ends at the page padding.
-    final right = tester.getTopRight(find.byType(FavoriteButton)).dx;
-    expect(right, greaterThan(390 - 32));
+    // Row(Expanded(title), heart, ⋮): ⋮ ends at the page padding.
+    final more = tester.getRect(byIconButton('More').last);
+    expect(more.right, 390 - KSpace.x6);
+    expect(tester.getTopRight(find.byType(FavoriteButton)).dx, more.left);
   });
 
   testWidgets('controls: shuffle, previous, play, next, repeat in one row, '
@@ -1333,33 +1296,200 @@ void main() {
     );
   });
 
-  testWidgets('button row: Sleep timer, Ask AI (soon), Playlist, Queue', (
+  testWidgets('the deck: Thông tin opens the song info, Bài tiếp the queue', (
     tester,
   ) async {
     await _open(tester);
-    final row = find.byType(NowPlayingButtonRow);
-    final icons = [
-      KIcons.sleepTimer,
-      KIcons.ai,
-      KIcons.playlistAdd,
-      KIcons.queueMusic,
-    ];
-    final xs = [
-      for (final icon in icons)
-        tester
-            .getCenter(find.descendant(of: row, matching: find.byIcon(icon)))
-            .dx,
-    ];
-    expect(xs, [...xs]..sort());
-    final tiles = find.descendant(of: row, matching: find.byType(KActionTile));
-    expect(tiles, findsNWidgets(4));
-    expect(
-      [
-        for (var i = 0; i < 4; i++)
-          tester.widget<KActionTile>(tiles.at(i)).onPressed == null,
-      ],
-      [false, true, false, false],
+    await tester.tap(byQueueCard());
+    await tester.pump();
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(byQueueCard());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(SongInfoView), findsOneWidget);
+  });
+
+  group('the song info asked for before the song is read', () {
+    const gone = 'This is no longer in your library.';
+    const failed = 'Could not read the song info';
+    Future<void> thongTin(WidgetTester tester) => tester.tap(byQueueCard());
+    Future<void> title(WidgetTester tester) => tester.tapAt(
+      tester.getTopLeft(find.byType(NowPlayingTitleRow)) + const Offset(20, 12),
     );
+    Future<void> toThongTin(WidgetTester tester) async {
+      await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (entry, prepare, tap) in [
+      ('Thông tin', toThongTin, thongTin),
+      ('the title', (WidgetTester _) async {}, title),
+    ]) {
+      for (final (state, stream, toast) in [
+        ('loading', () => StreamController<TrackInfo?>().stream, failed),
+        ('missing', () => Stream<TrackInfo?>.value(null), gone),
+        ('failed', () => Stream<TrackInfo?>.error(StateError('x')), failed),
+      ]) {
+        testWidgets('$entry on a $state song says so', (tester) async {
+          final info = _SwitchableInfo()..stream = stream;
+          await _open(tester, overrides: [info.override]);
+          await prepare(tester);
+          await tap(tester);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(find.text(toast), findsOneWidget);
+          expect(find.byType(SongInfoView), findsNothing);
+          await tester.pump(const Duration(minutes: 1));
+        });
+      }
+
+      testWidgets('$entry opens one page when the song arrives', (
+        tester,
+      ) async {
+        final reads = StreamController<TrackInfo?>();
+        final info = _SwitchableInfo()..stream = () => reads.stream;
+        final host = await _open(tester, overrides: [info.override]);
+        await prepare(tester);
+        await tap(tester);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tap(tester);
+        reads.add(
+          TrackInfo(
+            id: host.container.read(nowPlayingProvider).value!.trackId!,
+            title: 'Song',
+            status: TrackAvailability.present,
+            relPath: 'song.flac',
+          ),
+        );
+        await settleIo(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SongInfoView), findsOneWidget);
+        Navigator.of(tester.element(find.byType(SongInfoView))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(SongInfoView), findsNothing);
+        await tester.pump(const Duration(minutes: 1));
+      });
+    }
+
+    testWidgets('a second tap during the wait adds no second message', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()
+        ..stream = () => StreamController<TrackInfo?>().stream;
+      await _open(tester, overrides: [info.override]);
+      await title(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await title(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(failed), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(NowPlayingTitleRow)))
+          .removeCurrentSnackBar();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(failed), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    testWidgets('a song that ends during the wait says nothing', (
+      tester,
+    ) async {
+      final info = _SwitchableInfo()
+        ..stream = () => StreamController<TrackInfo?>().stream;
+      final host = await _open(tester, overrides: [info.override]);
+      final id = host.container.read(nowPlayingProvider).value!.trackId!;
+      await title(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      await host.run(tester, () => tester.tap(byIconButton('Next')));
+      await settleIo(tester);
+      expect(host.container.read(nowPlayingProvider).value!.trackId, isNot(id));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(failed), findsNothing);
+      expect(find.byType(SongInfoView), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+    });
+
+    testWidgets('a player collapsed during the wait opens nothing', (
+      tester,
+    ) async {
+      final reads = StreamController<TrackInfo?>();
+      final info = _SwitchableInfo()..stream = () => reads.stream;
+      final host = await _open(tester, overrides: [info.override]);
+      final id = host.container.read(nowPlayingProvider).value!.trackId!;
+      await toThongTin(tester);
+      await thongTin(tester);
+      await tester.pump();
+      // Still on its way down when the song arrives.
+      panelState(tester).goTo(0);
+      await tester.pump();
+      reads.add(
+        TrackInfo(
+          id: id,
+          title: 'Song',
+          status: TrackAvailability.present,
+          relPath: 'song.flac',
+        ),
+      );
+      await settleIo(tester);
+      await settlePanel(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.text(failed), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+    });
+  });
+
+  testWidgets('turning the phone and back keeps the deck on its page', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(393, 873));
+    String shown() => tester.widget<KBottomDeck>(find.byType(KBottomDeck)).page;
+    await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), 'info');
+    for (final size in const [Size(873, 393), Size(393, 873)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+    }
+    expect(shown(), 'info');
+  });
+
+  testWidgets('playback ticks rebuild nothing in the deck', (tester) async {
+    final host = await _open(tester);
+    await _loadDuration(tester, host);
+    final deck = find.byType(NowPlayingDeck);
+    final inDeck = <Element>{
+      tester.element(deck),
+      ...find
+          .descendant(of: deck, matching: find.byWidgetPredicate((_) => true))
+          .evaluate(),
+    };
+    final rebuilt = <Element>[];
+    final before = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (inDeck.contains(element)) rebuilt.add(element);
+    };
+    try {
+      for (var ms = 1000; ms <= 3000; ms += 1000) {
+        await host.run(
+          tester,
+          () async => host.h.engine.tickPosition(Duration(milliseconds: ms)),
+        );
+        await tester.pump();
+      }
+    } finally {
+      debugOnRebuildDirtyWidget = before;
+    }
+    expect(rebuilt, isEmpty);
   });
 
   for (final (mode, size) in _modes) {
@@ -1519,28 +1649,18 @@ void main() {
   );
 
   group('short screen', () {
-    testWidgets('360 x 640, text x1: the cover follows the formula', (
+    testWidgets('360 x 584, text x1: the cover follows the formula', (
       tester,
     ) async {
-      await _open(tester, size: const Size(360, 640));
-      final viewport = tester.getSize(find.byType(NowPlayingScrollPage)).height;
-      // Measured from the real layout: title top to the button row's bottom.
-      final reserved =
-          tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
-          tester.getRect(find.text('T0')).top;
-      final budget = viewport - nowPlayingHeaderHeight - 8 - 24 - reserved - 16;
-      final expected = budget.clamp(
-        _smallestCover,
-        NowPlayingCoverBox.sideFor(360),
-      );
-      expect(coverOf(tester).width, closeTo(expected, 1.5));
-      expect(coverOf(tester).width, lessThan(NowPlayingCoverBox.sideFor(360)));
+      await _open(tester, size: const Size(360, 584));
+      // 584 - 8 - 24 - 288 (title to sound bar) - 73 (deck): a card page.
+      expect(coverOf(tester).width, 191);
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       expect(
-        tester.getRect(find.byType(NowPlayingButtonRow)).bottom,
-        lessThanOrEqualTo(640),
+        tester.getRect(find.byType(NowPlayingDeck)).bottom,
+        lessThanOrEqualTo(584),
       );
     });
 
@@ -1552,10 +1672,7 @@ void main() {
       expect(coverOf(tester).width, _smallestCover);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
-      expect(
-        tester.getSize(find.byType(NowPlayingButtonRow)).height,
-        nowPlayingButtonRowHeight,
-      );
+      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 73);
       final before = tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy;
       await tester.drag(
         find.byType(NowPlayingScrollPage),
@@ -1566,6 +1683,18 @@ void main() {
         tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy,
         lessThan(before),
       );
+    });
+
+    testWidgets('a scrolled deck stands in the page column too', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(390, 420));
+      await tester.scrollUntilVisible(
+        find.byType(NowPlayingDeck),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      _expectDeckInColumn(tester, 390);
     });
 
     testWidgets('a tall screen keeps the cover at its cap', (tester) async {
@@ -1614,7 +1743,7 @@ void main() {
   for (final (size, scale, synced) in [
     (const Size(320, 568), 2.0, false),
     (const Size(844, 390), 1.0, false),
-    (const Size(640, 360), 2.0, true),
+    (const Size(640, 288), 2.0, true),
   ]) {
     testWidgets('a screen reader finds the lyrics card below the fold at '
         '$size, text x$scale${synced ? ', synced lyrics' : ''}', (
@@ -1629,7 +1758,8 @@ void main() {
       );
       expect(find.text('First line'), synced ? findsOne : findsNothing);
       final card = tester.getRect(find.byType(LyricsCard));
-      expect(card.top, greaterThan(size.height));
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      expect(card.top, greaterThan(viewport.bottom));
       // Out of the reach a scroll view has by itself.
       if (scale == 2 && synced) {
         expect(card.top, greaterThan(size.height + 250));
@@ -1752,7 +1882,7 @@ void main() {
             'a scan reads new tags of the song',
             100,
             (host) async => host.h.db.customUpdate(
-              "UPDATE tracks SET album = 'Divide' WHERE title = 'T0'",
+              "UPDATE tracks SET artist = 'Divide' WHERE title = 'T0'",
               updates: {host.h.db.tracks},
             ),
             () => find.text('Divide').evaluate().isNotEmpty,
@@ -1766,7 +1896,7 @@ void main() {
           final host = await open(tester, startMs, size: const Size(390, 900));
           expect(find.byType(NowPlayingLyricLine), findsOneWidget);
           expect(shown(), isFalse);
-          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          final drawn = tester.getRect(find.byType(NowPlayingSoundBar));
           final g = await hold(tester, 150);
           await host.run(tester, () => change(host));
           await settleIo(tester);
@@ -1775,7 +1905,7 @@ void main() {
             await g.moveBy(Offset(0, dy));
             await tester.pump();
             expect(page(tester).pixels, 0);
-            expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+            expect(tester.getRect(find.byType(NowPlayingSoundBar)), drawn);
           }
           await _release(tester, host, g);
           expect(page(tester).pixels, 0);
@@ -1794,14 +1924,14 @@ void main() {
           }
           final g = await hold(tester, dy);
           final pixels = page(tester).pixels;
-          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          final drawn = tester.getRect(find.byType(NowPlayingSoundBar));
           expect(page(tester).outOfRange, isTrue);
 
           await host.run(tester, () => change(host));
           await settleIo(tester);
           expect(shown(), isTrue);
           expect(page(tester).pixels, pixels);
-          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+          expect(tester.getRect(find.byType(NowPlayingSoundBar)), drawn);
           await _release(tester, host, g);
           expect(page(tester).outOfRange, isFalse);
         }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
@@ -1977,56 +2107,53 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets(
-      'tapping title, artist, album or an empty line opens one song info '
-      'from the top; ⌄ returns to Now Playing',
-      (tester) async {
-        final host = await _open(tester, overrides: infoOverrides());
-        await host.run(
-          tester,
-          () async => host.h.db.customUpdate(
-            "UPDATE tracks SET artist = 'Art', album = 'Alb' "
-            "WHERE title = 'T0'",
-            updates: {host.h.db.tracks},
-          ),
-        );
-        await settleIo(tester);
+    testWidgets('tapping title, artist or an empty line opens one song info '
+        'from the top; ⌄ returns to Now Playing', (tester) async {
+      final host = await _open(tester, overrides: infoOverrides());
+      await host.run(
+        tester,
+        () async => host.h.db.customUpdate(
+          "UPDATE tracks SET artist = 'Art', album = 'Alb' "
+          "WHERE title = 'T0'",
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
 
-        for (final label in ['T0', 'Art', 'Alb']) {
-          await tapAt(tester, host, tester.getCenter(find.text(label)));
-          expect(
-            find.byType(SongInfoView),
-            findsOneWidget,
-            reason: 'tapping $label opens song info',
-          );
-          expect(
-            tester.widget<SongInfoView>(find.byType(SongInfoView)).group,
-            isNull,
-            reason: 'opens from the top of the page, not a specific group',
-          );
-          await closeInfo(tester);
-          expect(find.byType(SongInfoView), findsNothing);
-          expect(find.byType(MobileNowPlaying), findsOneWidget);
-        }
-
-        // Empty artist and album lines still belong to the tap block.
-        await host.run(
-          tester,
-          () async => host.h.db.customUpdate(
-            "UPDATE tracks SET artist = NULL, album = NULL WHERE title = 'T0'",
-            updates: {host.h.db.tracks},
-          ),
+      for (final label in ['T0', 'Art']) {
+        await tapAt(tester, host, tester.getCenter(find.text(label)));
+        expect(
+          find.byType(SongInfoView),
+          findsOneWidget,
+          reason: 'tapping $label opens song info',
         );
-        await settleIo(tester);
-        final block = tester.getRect(
-          find.ancestor(of: find.text('T0'), matching: find.byType(KPressDim)),
+        expect(
+          tester.widget<SongInfoView>(find.byType(SongInfoView)).group,
+          isNull,
+          reason: 'opens from the top of the page, not a specific group',
         );
-        await tapAt(tester, host, Offset(block.center.dx, block.bottom - 2));
-        expect(find.byType(SongInfoView), findsOneWidget);
         await closeInfo(tester);
         expect(find.byType(SongInfoView), findsNothing);
-      },
-    );
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+      }
+
+      // The empty artist line still belongs to the tap block.
+      await host.run(
+        tester,
+        () async => host.h.db.customUpdate(
+          "UPDATE tracks SET artist = NULL, album = NULL WHERE title = 'T0'",
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
+      final block = tester.getRect(
+        find.ancestor(of: find.text('T0'), matching: find.byType(KPressDim)),
+      );
+      await tapAt(tester, host, Offset(block.center.dx, block.bottom - 2));
+      expect(find.byType(SongInfoView), findsOneWidget);
+      await closeInfo(tester);
+      expect(find.byType(SongInfoView), findsNothing);
+    });
 
     testWidgets('tapping the heart does not open song info', (tester) async {
       final host = await _open(tester, overrides: infoOverrides());
@@ -2101,8 +2228,8 @@ void main() {
     );
 
     testWidgets(
-      'screen reader sees the three-line block as one button naming title, '
-      'artist and album',
+      'screen reader sees the two-line block as one button naming title and '
+      'artist',
       (tester) async {
         final semantics = tester.ensureSemantics();
         try {
@@ -2129,7 +2256,7 @@ void main() {
               hasEnabledState: true,
               isFocusable: true,
               hasTapAction: true,
-              label: 'T0, Art, Alb',
+              label: 'T0, Art',
               onTapHint: 'Open song info',
             ),
           );

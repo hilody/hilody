@@ -115,6 +115,7 @@ void main() {
       PluginKind.translate: translateManifest(),
       PluginKind.aiTranslate: aiManifest(),
       PluginKind.streaming: streamingManifest(),
+      PluginKind.metadata: metadataManifest(),
       PluginKind.aiChat: chatManifest(),
     };
     for (final MapEntry(key: kind, value: json) in manifests.entries) {

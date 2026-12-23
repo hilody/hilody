@@ -230,4 +230,72 @@ void main() {
     await _settle(tester);
     expect(_x(tester), closeTo(resting, 0.5));
   });
+
+  testWidgets('a second swipe while a skip is failing does not strand the '
+      'cover', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    Future<void> swipe() =>
+        tester.drag(find.byKey(const ValueKey('cover')), const Offset(-120, 0));
+    await swipe();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    // Still sliding out, and the track never changes.
+    await swipe();
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+    expect(events, ['next']);
+    expect(_x(tester), closeTo(resting, 0.5));
+    await swipe();
+    await tester.pump();
+    expect(events, ['next', 'next']);
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+  });
+
+  // A drag that began during a pending skip, still held when the skip ends.
+  Future<TestGesture> heldDuringSkip(WidgetTester tester, double dx) async {
+    final cover = find.byType(CoverSwiper);
+    await tester.drag(cover, const Offset(-120, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    final g = await tester.startGesture(tester.getCenter(cover));
+    await g.moveBy(Offset(dx, 0));
+    await tester.pump(const Duration(milliseconds: 60));
+    return g;
+  }
+
+  testWidgets('a drag held while the new track arrives sends nothing', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    final g = await heldDuringSkip(tester, -40);
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    await tester.pump(const Duration(milliseconds: 16));
+    await g.up();
+    await _settle(tester);
+    expect(events, ['next']);
+    expect(_x(tester), closeTo(resting, 0.5));
+  });
+
+  testWidgets('a drag held while a failed skip gives up sends nothing', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    final g = await heldDuringSkip(tester, 40);
+    // The ignored drag does not stop the cover on its way out.
+    await tester.pump(const Duration(milliseconds: 200));
+    const away = resting - 336 - 24;
+    expect(_x(tester), closeTo(away, 0.5));
+    for (var i = 0; i < 100 && _x(tester) < away + 1; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(_x(tester), inExclusiveRange(away, -100));
+    await g.up();
+    await _settle(tester);
+    expect(events, ['next']);
+    expect(_x(tester), closeTo(resting, 0.5));
+  });
 }

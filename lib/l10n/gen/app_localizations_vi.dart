@@ -677,9 +677,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackSleepTimer => 'Hẹn giờ ngủ';
 
   @override
-  String get playbackSleepCaption => 'Hẹn giờ';
-
-  @override
   String get playbackLyrics => 'Lời bài';
 
   @override
@@ -879,14 +876,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackAddToPlaylist => 'Thêm vào playlist';
-
-  @override
-  String get playbackPlaylistCaption => 'Playlist';
-
-  @override
-  String playbackQueuePosition(int index, int total) {
-    return 'Hàng đợi, bài $index trên $total';
-  }
 
   @override
   String get playbackLyricsSource => 'Nguồn lời bài';
@@ -1176,6 +1165,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String playbackSoundOpenSpeed(String speed) {
     return 'Mở Âm thanh, tốc độ $speed';
   }
+
+  @override
+  String get playbackDeckInfo => 'Thông tin bài';
+
+  @override
+  String get playbackDeckNext => 'Bài tiếp theo';
+
+  @override
+  String playbackDeckPlays(int count) {
+    return 'đã nghe $count lần';
+  }
+
+  @override
+  String get playbackDeckReshuffle => 'Trộn lại từ đầu';
+
+  @override
+  String get playbackDeckPreviousPage => 'Trang trước';
+
+  @override
+  String get playbackDeckNextPage => 'Trang sau';
 
   @override
   String get libraryTabSongs => 'Bài hát';
@@ -9427,6 +9436,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsKindNounAiChat => 'Plugin AI';
 
   @override
+  String get pluginsKindNounMetadata => 'Plugin metadata';
+
+  @override
   String get pluginsKindHelpLyrics =>
       'Tìm lời cho bài đang nghe, có lời chạy theo dòng.';
 
@@ -9442,6 +9454,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsKindHelpAiChat => 'Kết nối một dịch vụ AI để trò chuyện.';
+
+  @override
+  String get pluginsKindMetadata => 'Metadata';
+
+  @override
+  String get pluginsKindHelpMetadata =>
+      'Tìm thông tin bài hát để điền vào tag.';
 
   @override
   String get pluginsAuthorUnknown => 'Không rõ tác giả';
@@ -9796,6 +9815,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get pluginsPkgConsentUpdate =>
       'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.';
+
+  @override
+  String get pluginsPkgMetadataSends =>
+      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.';
 
   @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
@@ -10372,6 +10395,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get pluginsRemoveKeepTranslations =>
       'Bản dịch đã lưu, cho đến khi bạn chọn Xoá các bản dịch đã lưu';
+
+  @override
+  String get pluginsRemoveKeepSongInfo => 'Thông tin đã điền và lưu vào bài';
 
   @override
   String get pluginsPageConnection => 'Kết nối';
@@ -12577,10 +12603,41 @@ class AppLocalizationsVi extends AppLocalizations {
       'AI tự lấy dữ liệu qua các công cụ đang bật. Công cụ tắt thì AI không tự lấy dữ liệu đó.';
 
   @override
+  String aiSetToolsState(int on, int total) {
+    return '$on / $total đang bật';
+  }
+
+  @override
+  String aiSetPromptsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prompt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsNone => 'Chưa có prompt';
+
+  @override
+  String aiSetPromptsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cần sửa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsAlert => 'Có prompt cần sửa';
+
+  @override
   String get aiSetToolsGroupRead => 'Đọc';
 
   @override
-  String get aiSetToolsGroupWrite => 'Thay đổi · theo quyền của cuộc';
+  String get aiSetToolsGroupWrite => 'Sửa dữ liệu · theo quyền của cuộc';
 
   @override
   String get aiSetToolsStatsLocked =>
@@ -12789,9 +12846,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiSetPromptTap(String label) {
     return '$label, bấm để sửa';
   }
-
-  @override
-  String get aiSetPromptBad => 'Biến lỗi';
 
   @override
   String aiSetPromptBadLine(String variable) {

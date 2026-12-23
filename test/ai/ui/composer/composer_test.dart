@@ -369,7 +369,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('AI settings'), findsOneWidget);
+      await tester.tap(find.text('AI settings'));
+      expect(setup.host.calls, ['openSettings /settings/ai/tools']);
     });
 
     testWidgets('editing the text ends the note of a refused send', (
@@ -491,6 +492,8 @@ void main() {
       expect(find.textContaining('“Now playing” tool is off'), findsOneWidget);
       expect(byEnabledState('Send', enabled: false), findsOneWidget);
 
+      await tester.tap(find.text('AI settings'));
+      expect(setup.host.calls, ['openSettings /settings/ai/tools']);
       await tester.tap(find.text('Remove chip'));
       await tester.pump();
       expect(find.textContaining('tool is off'), findsNothing);

@@ -91,9 +91,9 @@ void main() {
         );
         await openNowPlaying(t);
         if (queue) {
-          await t.ensureVisible(byQueueTile());
+          await t.ensureVisible(byQueueCard());
           await t.pump();
-          await t.tap(byQueueTile());
+          await t.tap(byQueueCard());
           await t.pump();
           await settlePanel(t);
           await settleIo(t);
@@ -106,7 +106,7 @@ void main() {
                 .first,
           );
         } else {
-          await t.tap(byIconButton('More'));
+          await t.tap(byIconButton('More').first);
         }
         await menuLoads(t, until: find.byType(MenuHeaderView));
         await _openInfo(t, _chevron);

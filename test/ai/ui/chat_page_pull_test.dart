@@ -20,7 +20,7 @@ import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/screens_extension.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
@@ -329,7 +329,10 @@ void main() {
           await t.pumpAndSettle();
           _closed(c);
           expect(panelState(t).value, 1);
-          final panel = await _drag(t, find.byType(NowPlayingHeader), 150);
+          // The cover also takes sideways drags: the first move picks the axis.
+          final panel = await _drag(t, find.byType(NowPlayingCover), 40);
+          await panel.moveBy(const Offset(0, 150));
+          await t.pump();
           expect(panelState(t).value, lessThan(1));
           await panel.up();
           await settlePanel(t);

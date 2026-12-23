@@ -43,8 +43,8 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
 
 - **Raw manifest preservation.** `parseManifest` never re-encodes; storage keeps
   the original `plugin.json` text (leading BOM stripped) so unknown fields
-  survive for future versions. There are 5 plugin kinds (`lyrics`, `translate`,
-  `ai-translate`, `streaming`, `ai-chat`); legacy `type: seekbar` manifests are
+  survive for future versions. There are 6 plugin kinds (`lyrics`, `translate`,
+  `ai-translate`, `streaming`, `metadata`, `ai-chat`); legacy `type: seekbar` manifests are
   refused as `UnsupportedKind('seekbar')` (seek bar skins moved to
   [skins.md](skins.md)).
 - **Untrusted `metadata.regexp`.** Compiles as a Dart `RegExp` (max 500 code
@@ -335,7 +335,7 @@ locked before startup scan lands; initial/error state is `RemoteSources.unknown`
 ## Screens and state boundaries
 
 Routes (`lib/src/screens/plugins/plugin_routes.dart`, `PluginPaths`):
-`/settings/plugins` (`?kind=lyrics|translate|streaming|aiChat` pre-fills first
+`/settings/plugins` (`?kind=lyrics|translate|streaming|metadata|aiChat` pre-fills first
 `#tag` via `storeSearchForKind`; unknown kinds such as `seekbar` are ignored),
 `/settings/plugins/repositories` (`RepositoriesPage`, shared with Cửa hàng skin
 at `/settings/skins/repositories`), `/settings/plugins/p/:installId`
@@ -355,10 +355,10 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
   `SkinStorePage`.
 - Store search and filter (`store_search.dart`, `store_filter.dart`,
   `store_filter_body.dart`): parses `#` kind tags (`lyrics`, `translate`,
-  `streaming`, `aiChat`; `#seekbar`/`#seek` are plain words) ANDed with
+  `streaming`, `metadata`, `aiChat`; `#seekbar`/`#seek` are plain words) ANDed with
   `StoreFilter`. `StoreFilter.kinds` defaults to `{}` ("Tất cả"), rendered as
-  the first chip in `Lọc › Loại` followed by the 4 `StoreKindGroup` chips
-  covering all 5 `PluginKind` values (`translate` and `aiTranslate` grouped
+  the first chip in `Lọc › Loại` followed by the 5 `StoreKindGroup` chips
+  covering all 6 `PluginKind` values (`translate` and `aiTranslate` grouped
   together). Unknown kinds (`kind == null`, `needsNewerApp`) count only while
   "Tất cả" is selected and no `#tag` is typed (`storeKindVisible`).
 - `RemovePluginDetails` (`remove/remove_plugin_dialog.dart`) shows deleted vs

@@ -21,6 +21,7 @@ KMenuPage renderMenu(
   MenuActionRunner runner, {
   void Function(bool viaKeyboard)? onHeaderTap,
   ValueListenable<bool>? favorite,
+  bool showHeader = true,
 }) {
   final pages = <String, KMenuPage>{};
   KMenuPage? pageOf(String? key) {
@@ -44,25 +45,27 @@ KMenuPage renderMenu(
   var overRunning = false;
   final bar = spec.actionBar;
   return KMenuPage(
-    header: MenuHeaderView(
-      header: header,
-      onAction: header.action == null
-          ? null
-          : () => runner.run(header.action!.action),
-      onActionOver: switch (header.action?.action) {
-        // One dialog at a time: a second tap while it is open does nothing.
-        final RunOverAction over => () async {
-          if (overRunning) return false;
-          overRunning = true;
-          try {
-            return await runner.runOver(over);
-          } finally {
-            overRunning = false;
-          }
-        },
-        _ => null,
-      },
-    ),
+    header: !showHeader
+        ? null
+        : MenuHeaderView(
+            header: header,
+            onAction: header.action == null
+                ? null
+                : () => runner.run(header.action!.action),
+            onActionOver: switch (header.action?.action) {
+              // One dialog at a time: a second tap while it is open does nothing.
+              final RunOverAction over => () async {
+                if (overRunning) return false;
+                overRunning = true;
+                try {
+                  return await runner.runOver(over);
+                } finally {
+                  overRunning = false;
+                }
+              },
+              _ => null,
+            },
+          ),
     onHeaderTap: onHeaderTap,
     headerHint: onHeaderTap == null ? null : l10n.libraryMenuSongInfo,
     groups: _groups(

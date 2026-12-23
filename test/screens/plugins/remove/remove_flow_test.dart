@@ -255,6 +255,30 @@ void main() {
         expect(l10n.pluginsRemoveKeep, 'Vẫn giữ');
       });
 
+      testWidgets('a metadata plugin leaves the saved song information', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()
+          ..preview = const RemovePreview(
+            installId: 'id-demo',
+            name: 'Demo',
+            author: 'someone',
+            version: 3,
+            kind: PluginKind.metadata,
+          );
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.text('Kept'), findsOneWidget);
+        expect(
+          find.textContaining('Information filled in and saved to songs'),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('ai-chat removal lists conversations under Kept', (
         tester,
       ) async {

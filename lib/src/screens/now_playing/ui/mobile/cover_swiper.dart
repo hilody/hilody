@@ -30,7 +30,6 @@ class CoverSwiper extends StatefulWidget {
     required this.onPrevious,
     required this.onNext,
     this.heightBudget,
-    this.minSideGiveUp = 0,
     required this.child,
   });
 
@@ -44,9 +43,6 @@ class CoverSwiper extends StatefulWidget {
   /// Height the cover box was given ([NowPlayingCoverBox.heightBudget]), so a
   /// swipe is measured by the cover that is drawn.
   final double? heightBudget;
-
-  /// The same [NowPlayingCoverBox.minSideGiveUp] the cover box got.
-  final double minSideGiveUp;
 
   /// The cover box. Its width decides how far a swipe has to go.
   final Widget child;
@@ -66,6 +62,10 @@ class _CoverSwiperState extends State<CoverSwiper>
   /// +1 when the cover left to the right (previous), -1 to the left (next).
   double _leftTo = 0;
   Timer? _giveUp;
+
+  /// The drag under the finger began while a skip was pending: it stays dead
+  /// until released, even if the skip ends meanwhile.
+  bool _ignored = false;
 
   @override
   void dispose() {
@@ -88,18 +88,17 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _start(DragStartDetails _) {
+    // Stopping the slide-out now would leave the cover wherever it is.
+    _ignored = _leftTo != 0;
+    if (_ignored) return;
     final width = context.size?.width ?? 1;
-    _side = NowPlayingCoverBox.sideWithin(
-      width,
-      widget.heightBudget,
-      giveUp: widget.minSideGiveUp,
-    );
+    _side = NowPlayingCoverBox.sideWithin(width, widget.heightBudget);
     _gap = KSpace.x6;
     _x.stop();
   }
 
   void _update(DragUpdateDetails d) {
-    if (_leftTo != 0) return;
+    if (_ignored) return;
     var v = _x.value + d.delta.dx;
     if (v < 0 && !widget.hasNext) v = v.clamp(-coverSwipeResist * _side, 0);
     if (v > 0 && !widget.hasPrevious) v = v.clamp(0, coverSwipeResist * _side);
@@ -107,7 +106,7 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   Future<void> _end(DragEndDetails d) async {
-    if (_leftTo != 0) return;
+    if (_ignored) return;
     final velocity = d.velocity.pixelsPerSecond.dx;
     final fast = velocity.abs() > coverSwipeFlingVelocity;
     final far = _x.value.abs() >= coverSwipeThreshold * _side;
@@ -119,18 +118,18 @@ class _CoverSwiperState extends State<CoverSwiper>
       return;
     }
     _leftTo = sign;
+    // No new track after a while (the change failed): come back.
+    _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
+      if (!mounted || _leftTo == 0) return;
+      _leftTo = 0;
+      animateSpringTo(context, _x, 0, KSpring.snappy);
+    });
     sign < 0 ? widget.onNext() : widget.onPrevious();
     await _x.animateTo(
       sign * (_side + _gap),
       duration: KMotion.fast,
       curve: Curves.easeOut,
     );
-    // No new track after a while (the change failed): come back.
-    _giveUp = Timer(KMotion.slow * 2, () {
-      if (!mounted || _leftTo == 0) return;
-      _leftTo = 0;
-      animateSpringTo(context, _x, 0, KSpring.snappy);
-    });
   }
 
   @override

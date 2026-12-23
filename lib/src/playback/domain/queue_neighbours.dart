@@ -16,6 +16,13 @@ class KnownNeighbour extends Neighbour {
   const KnownNeighbour(this.item);
 
   final QueueItem item;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KnownNeighbour && other.item == item;
+
+  @override
+  int get hashCode => item.hashCode;
 }
 
 /// There is somewhere to go, but not yet which entry: the last entry of a
@@ -61,4 +68,33 @@ QueueNeighbours neighboursOf(
     previous: at(previousIndex(s)),
     next: endsPass ? const UnknownNeighbour() : at(nextIndex(s, auto: false)),
   );
+}
+
+/// What plays when the current entry ends by itself, under the rules of
+/// [nextIndex] with `auto: true`. It differs from the manual Next of
+/// [neighboursOf] under repeat one and a counted repeat ([repeatTimes] extra
+/// plays still to come), where the entry plays again, and in a one-entry queue
+/// that wraps.
+Neighbour upNextOf(
+  List<QueueItem> items,
+  int? current,
+  RepeatMode repeat, {
+  int repeatTimes = 0,
+}) {
+  if (current == null || current < 0 || current >= items.length) {
+    return const NoNeighbour();
+  }
+  if (repeat == RepeatMode.one || repeatTimes > 0) {
+    return KnownNeighbour(items[current]);
+  }
+  // [neighboursOf] has nowhere to *go* in a one-entry queue, but it goes on.
+  if (items.length == 1) {
+    return switch (repeat) {
+      // Nothing to reshuffle either.
+      RepeatMode.all ||
+      RepeatMode.allShuffled => KnownNeighbour(items[current]),
+      RepeatMode.off || RepeatMode.one => const NoNeighbour(),
+    };
+  }
+  return neighboursOf(items, current, repeat).next;
 }

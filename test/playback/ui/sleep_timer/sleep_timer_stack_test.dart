@@ -244,7 +244,7 @@ void main() {
       await tester.pump();
       await settleIo(tester);
       await openNowPlaying(tester);
-      await tester.tap(byIconButton('More'));
+      await tester.tap(byIconButton('More').first);
       await menuLoads(tester);
 
       final sheets = find.byType(BottomSheet);

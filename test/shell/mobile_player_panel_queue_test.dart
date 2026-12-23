@@ -1,29 +1,29 @@
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:hilody/src/playback/ui/mini_player.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 
 import '../playback/support/controller_harness.dart' show ctx;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/playback/ui/queue/queue_row.dart';
-import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 
 import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 Future<void> openQueue(WidgetTester tester) async {
-  await tester.ensureVisible(byQueueTile());
+  await tester.ensureVisible(byQueueCard());
   await tester.pump();
-  await tester.tap(byQueueTile());
+  await tester.tap(byQueueCard());
   await settlePanel(tester);
   await settleIo(tester);
   expect(panelState(tester).value, 2);
@@ -66,18 +66,18 @@ void main() {
     await settlePanel(tester);
   });
 
-  Future<void> tapTile(WidgetTester tester) async {
+  Future<void> tapQueueCard(WidgetTester tester) async {
     await pumpPlayerPanel(tester);
     await openNowPlaying(tester);
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
   }
 
-  testWidgets('the tile starts the queue spring after the mount frame', (
+  testWidgets('the queue card starts the queue spring after the mount frame', (
     tester,
   ) async {
-    await tapTile(tester);
+    await tapQueueCard(tester);
     final panel = panelState(tester);
     await tester.pump();
     expect(find.byType(QueueStage), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     testWidgets(
       '${back ? "Back" : "A drag"} cancels the pending queue spring',
       (tester) async {
-        await tapTile(tester);
+        await tapQueueCard(tester);
         final panel = panelState(tester);
         expect(panel.stage, 2);
         if (back) {
@@ -181,7 +181,7 @@ void main() {
     });
   }
 
-  for (final entry in ['rest', 'hold', 'tile', 'swipe']) {
+  for (final entry in ['rest', 'hold', 'card', 'swipe']) {
     testWidgets(
       'hard header fling and recatch stop at Now Playing from $entry',
       (tester) async {
@@ -194,16 +194,16 @@ void main() {
           await openNowPlaying(tester);
           if (entry == 'rest') {
             await openQueue(tester);
-          } else if (entry == 'tile') {
-            await tester.ensureVisible(byQueueTile());
+          } else if (entry == 'card') {
+            await tester.ensureVisible(byQueueCard());
             await tester.pump();
-            await tester.tap(byQueueTile());
+            await tester.tap(byQueueCard());
           } else {
             await tester.drag(find.byType(CoverSwiper), const Offset(0, -180));
           }
         }
         await tester.pump();
-        if (entry == 'tile' || entry == 'swipe') {
+        if (entry == 'card' || entry == 'swipe') {
           for (var i = 0; i < 25 && panel.value < 1.94; i++) {
             await tester.pump(const Duration(milliseconds: 8));
           }
@@ -283,7 +283,7 @@ void main() {
       if (value > 1 && value < 2) sawQueueTravel = true;
       if (value <= 1) {
         final fade = find.ancestor(
-          of: find.byType(NowPlayingButtonRow),
+          of: find.byType(NowPlayingDeck),
           matching: find.byType(KPanelFade),
         );
         expect(
@@ -351,7 +351,7 @@ void main() {
   testWidgets(
     "catching the opening page before the end cannot open the queue",
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await pumpPlayerPanel(tester, size: const Size(360, 584));
       await tester.tap(find.byType(MiniPlayer));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
@@ -393,19 +393,19 @@ void main() {
       },
     );
   }
-  for (final size in [const Size(393, 873), const Size(360, 640)]) {
+  for (final size in [const Size(360, 584), const Size(360, 640)]) {
     testWidgets(
-      'header scrolls before a fresh upward swipe opens the queue at $size',
+      'the page scrolls before a fresh upward swipe opens the queue at $size',
       (tester) async {
         await pumpPlayerPanel(tester, size: size);
         tester.view.padding = FakeViewPadding(top: 24, bottom: 24);
         addTearDown(tester.view.resetPadding);
         await tester.pump();
         await openNowPlaying(tester);
-        final header = find.byType(NowPlayingHeader);
-        final page = Scrollable.of(tester.element(header)).position;
+        final cover = find.byType(NowPlayingCover);
+        final page = Scrollable.of(tester.element(cover)).position;
         expect(page.maxScrollExtent, greaterThan(0));
-        await tester.drag(header, Offset(0, -page.maxScrollExtent - 160));
+        await tester.drag(cover, Offset(0, -page.maxScrollExtent - 160));
         await settlePanel(tester);
         expect(panelState(tester).value, 1);
         expect(page.pixels, page.maxScrollExtent);
@@ -428,7 +428,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(
-      Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+      Scrollable.of(tester.element(find.byType(NowPlayingCover)))
           .position
           .maxScrollExtent,
       0,
@@ -504,19 +504,18 @@ void main() {
     });
   }
 
-  testWidgets(
-    'Queue tile opens the list and Back descends one step at a time',
-    (tester) async {
-      await pumpPlayerPanel(tester);
-      await openNowPlaying(tester);
-      await openQueue(tester);
-      for (final target in [1, 0]) {
-        await tester.binding.handlePopRoute();
-        await settlePanel(tester);
-        expect(panelState(tester).value, target);
-      }
-    },
-  );
+  testWidgets('The queue opens its list and Back descends one step at a time', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester);
+    await openNowPlaying(tester);
+    await openQueue(tester);
+    for (final target in [1, 0]) {
+      await tester.binding.handlePopRoute();
+      await settlePanel(tester);
+      expect(panelState(tester).value, target);
+    }
+  });
   testWidgets('pulling the first row down returns to Now Playing', (
     tester,
   ) async {

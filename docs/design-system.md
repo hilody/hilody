@@ -246,7 +246,9 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Multi-select action bar | `KSelectionPanel` |
 | Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
 | Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
-| Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost` |
+| Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost`. `KPullArea` is for a handle the scroll view does not drive: a block pinned outside it, or a mouse drag (a scrolling page swallows those) |
+| Phone player page (flexible cover, lyric line or card, deck pinned or scrolled) | `NowPlayingScrollPage`; the sizes come from `nowPlayingLayout` |
+| Card peeking over a player page's bottom edge (swipeable pages) | `KBottomDeck`, `KDeckPage` (height: `KBottomDeck.heightOf`); at most `KLayout.sheet` wide, the page gives it its side margins |
 | Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
 | Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
