@@ -326,4 +326,29 @@ void main() {
     expect(s.runner.asked, ['p0', 'p1', 'p0']);
     round.cancel();
   });
+
+  for (final removed in [false, true]) {
+    testWidgets('stopped just as its slot comes, removed $removed', (
+      tester,
+    ) async {
+      final s = _Setup(tester);
+      await s.start();
+      final round = await s.ask(['p0', 'p1', 'p2', 'p3']);
+      var changes = 0;
+      var stopped = false;
+      round.states.addListener(() {
+        changes++;
+        if (stopped || round.states.value['p0'] is! SongSourceDone) return;
+        stopped = true;
+        removed ? s.rows.add([_plugin('p0')]) : round.cancel();
+      });
+      s.runner.answer('p0');
+      await s.settle();
+      // A removal may arrive after p3 was sent; a cancel cannot.
+      if (!removed) expect(s.runner.asked, ['p0', 'p1', 'p2']);
+      expect(_state(round.states.value['p3']), removed ? 'removed' : 'waiting');
+      if (!removed) expect(changes, 1);
+      round.cancel();
+    });
+  }
 }

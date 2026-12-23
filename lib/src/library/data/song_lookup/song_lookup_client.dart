@@ -234,6 +234,8 @@ class SongLookupRound {
         final slot = await _client._pacer.slots.acquire(abort: lookup.cancel);
         if (slot == null) return;
         try {
+          // Stopped between the grant and here: it has had its say.
+          if (lookup.stopped != null) return;
           _set(installId, const SongSourceAsking());
           result = await _client._send(query, row, lookup);
         } finally {
