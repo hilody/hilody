@@ -14,11 +14,15 @@ int? parseTotalMemoryMb(String meminfo) {
 
 /// Total RAM of this device in MiB; null when the system does not tell.
 int? readTotalMemoryMb() {
-  if (Platform.isIOS) return _readSysctlMemoryMb();
   try {
+    if (Platform.isIOS) return _readSysctlMemoryMb();
     return parseTotalMemoryMb(File('/proc/meminfo').readAsStringSync());
   } on FileSystemException catch (error) {
     Logger('platform.memory').fine('No readable /proc/meminfo: $error');
+    return null;
+  } on ArgumentError catch (error) {
+    // The function was not found: unknown memory, not a dead plugin runner.
+    Logger('platform.memory').warning('No sysctlbyname', error);
     return null;
   }
 }
