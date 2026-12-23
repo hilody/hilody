@@ -1745,7 +1745,7 @@ void main() {
   for (final (size, scale, synced) in [
     (const Size(320, 470), 2.0, false),
     (const Size(844, 390), 1.0, false),
-    (const Size(640, 288), 2.0, true),
+    (const Size(640, 260), 2.0, true),
   ]) {
     testWidgets('a screen reader finds the lyrics page below the fold at '
         '$size, text x$scale${synced ? ', synced lyrics' : ''}', (
@@ -1762,6 +1762,10 @@ void main() {
       final card = tester.getRect(lyricsDeck());
       final viewport = tester.getRect(find.byType(CustomScrollView));
       expect(card.top, greaterThan(viewport.bottom));
+      // Out of the reach a scroll view has by itself.
+      if (scale == 2 && synced) {
+        expect(card.top, greaterThan(size.height + 250));
+      }
       expect(
         find.semantics.byPredicate(
           (node) =>

@@ -134,6 +134,18 @@ void main() {
         expect(_page(tester).maxScrollExtent, greaterThan(0));
       } else if (side > 140) {
         _checkFold(tester, size.height, bars.$2);
+      } else {
+        // The deck stays pinned and the sound bar scrolls up to above it.
+        final deck = tester.getRect(find.byType(KBottomDeck));
+        expect(deck.bottom, closeTo(size.height, 0.001));
+        expect(_page(tester).maxScrollExtent, greaterThan(0));
+        _page(tester).jumpTo(_page(tester).maxScrollExtent);
+        await tester.pump();
+        expect(tester.getRect(find.byType(KBottomDeck)), deck);
+        expect(
+          tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
+          lessThanOrEqualTo(deck.top + 0.001),
+        );
       }
     });
   }
