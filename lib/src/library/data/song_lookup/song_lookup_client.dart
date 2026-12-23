@@ -125,7 +125,9 @@ class SongLookupPacer {
     final last = _lastEnd;
     if (last == null) return Duration.zero;
     final left = songLookupGap - now().difference(last);
-    return left > Duration.zero ? left : Duration.zero;
+    // The system clock may be set back or forward between two lookups.
+    if (left <= Duration.zero) return Duration.zero;
+    return left < songLookupGap ? left : songLookupGap;
   }
 }
 

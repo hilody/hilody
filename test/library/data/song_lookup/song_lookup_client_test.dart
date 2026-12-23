@@ -424,4 +424,13 @@ void main() {
     expect((result as SongLookupFound).candidates, hasLength(1));
     expect(s.runner.rejected.single, startsWith('mb song result #2: '));
   });
+
+  test('the wait stays within the gap when the clock is changed', () {
+    var now = DateTime(2030, 1, 1, 12);
+    final pacer = SongLookupPacer(now: () => now)..ended();
+    now = now.subtract(const Duration(hours: 1));
+    expect(pacer.wait, songLookupGap);
+    now = now.add(const Duration(hours: 2));
+    expect(pacer.wait, Duration.zero);
+  });
 }
