@@ -315,6 +315,52 @@ void main() {
     });
   }
 
+  testWidgets('a second finger never drags, the first one across the track', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    // Across the track where it rises, short of the page's slop on each axis,
+    // so the page has not taken it yet.
+    final along = _tangent(_rest, 0.95);
+    final first = await tester.startGesture(_rest.point(0.95));
+    await first.moveBy(Offset(-along.dy, along.dx) * 19);
+    await _travel(tester);
+    for (final cancel in [true, false]) {
+      final second = await tester.startGesture(_out.point(0.5));
+      await second.moveBy(_tangent(_out, 0.5) * 30);
+      await tester.pump();
+      cancel ? await second.cancel() : await second.up();
+      await tester.pump();
+      expect(log.events, isEmpty, reason: '$cancel');
+      expect(log.seeks, isEmpty, reason: '$cancel');
+    }
+    await first.up();
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  for (final cancel in [false, true]) {
+    for (final dragging in [false, true]) {
+      testWidgets('a second finger\'s ${cancel ? 'cancel' : 'tap'} leaves the '
+          '${dragging ? 'dragging' : 'resting'} first one its drag', (
+        tester,
+      ) async {
+        final log = _Log();
+        await tester.pumpWidget(_page(log));
+        final first = await tester.startGesture(_rest.point(0.3));
+        if (dragging) await first.moveTo(_rest.point(0.4));
+        await _travel(tester);
+        final second = await tester.startGesture(_out.point(0.7));
+        cancel ? await second.cancel() : await second.up();
+        await first.moveTo(_rest.point(0.6));
+        await first.up();
+        await tester.pump();
+        expect(log.seeks.single.inMilliseconds, closeTo(60000, 50));
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
+  }
+
   testWidgets('never goes back under a finger', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));

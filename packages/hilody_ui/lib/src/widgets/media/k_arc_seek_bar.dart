@@ -378,6 +378,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
               _AlongDragRecognizer.new,
               (r) => r
                 ..gestureSettings = settings
+                ..isFree = (() => _fingers.isEmpty)
                 ..runsAlong = _runsAlong
                 ..onStart = _dragStart
                 ..onUpdate = _dragUpdate
@@ -634,7 +635,9 @@ class _RenderBandHit extends RenderProxyBox {
 class _AlongDragRecognizer extends PanGestureRecognizer {
   late bool Function(Offset delta) runsAlong;
 
-  int? _first;
+  /// Whether no finger is on the band yet.
+  late bool Function() isFree;
+
   Offset _origin = Offset.zero;
   bool _decided = false;
 
@@ -648,13 +651,14 @@ class _AlongDragRecognizer extends PanGestureRecognizer {
 
   @override
   bool isPointerAllowed(PointerEvent event) =>
-      _first == null &&
-      event is PointerDownEvent &&
-      super.isPointerAllowed(event);
+      isFree() && event is PointerDownEvent && super.isPointerAllowed(event);
+
+  /// The inherited one rejects the finger already being followed.
+  @override
+  void handleNonAllowedPointer(PointerDownEvent event) {}
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
-    _first = event.pointer;
     _origin = event.position;
     _decided = false;
     super.addAllowedPointer(event);
@@ -678,12 +682,6 @@ class _AlongDragRecognizer extends PanGestureRecognizer {
       }
     }
     super.handleEvent(event);
-  }
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {
-    _first = null;
-    super.didStopTrackingLastPointer(pointer);
   }
 }
 
