@@ -99,8 +99,9 @@ Future<AiSkill?> readSkillFor(
   if (ref.read(aiSkillsProvider).hasError) ref.invalidate(aiSkillsProvider);
   ref.invalidate(latestUserSkillProvider((conversationId, null)));
   final provider = _skillForProvider((conversationId, choice));
-  ref.invalidate(provider);
-  final sub = ref.listen(provider.future, (_, _) {});
+  // Not `ref.listen`: it pauses while nothing listens to the session, and a
+  // read invalidated meanwhile would then never end.
+  final sub = ref.container.listen(provider.future, (_, _) {});
   try {
     return await sub.read();
   } finally {
@@ -109,7 +110,8 @@ Future<AiSkill?> readSkillFor(
 }
 
 /// The skill the next message of the open conversation takes. Loading and
-/// error are not "no skill".
+/// error are not "no skill", and while it loads after a chat switch `value` is
+/// still the skill of the previous chat.
 final activeSkillProvider = FutureProvider.autoDispose<AiSkill?>((ref) {
   final id = ref.watch(chatSessionProvider.select((s) => s.conversationId));
   if (id == null) return null;

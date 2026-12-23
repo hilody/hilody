@@ -187,15 +187,18 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     if (text.trim().isEmpty && attached.isEmpty) return const SendFailed();
     final choices = ref.read(composerSkillOverridesProvider);
     try {
-      final opens = _driver == null;
-      if (opens) await newConversation();
+      if (_driver == null) {
+        final shown = state.conversationId;
+        final opened = await newConversation();
+        // The chat on screen was being closed: the text stays in the field
+        // rather than going to another chat without its skill.
+        if (shown != null && shown != opened) return const SendFailed();
+        // Opening cleared the choice this send still goes by.
+        final chosen = choices[opened];
+        if (chosen != null) _skillChoices.chooseIfStill(opened, null, chosen);
+      }
       final driver = _driver;
       final id = state.conversationId;
-      // What the choice must still be for an accepted send to replace it
-      // (opening the conversation here has just cleared it).
-      final expected = opens
-          ? ref.read(composerSkillOverridesProvider)[id]
-          : choices[id];
       final conversation = id == null ? null : await _store.conversation(id);
       if (driver == null || id == null || conversation == null) {
         return const SendFailed();
@@ -226,7 +229,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
           try {
             _skillChoices.chooseIfStill(
               id,
-              expected,
+              choices[id],
               skill == null ? SkillChoice.none : SkillChoice.skill(skill.id),
             );
             // Only the chips that went with this message: one attached while

@@ -27,6 +27,14 @@ class _GatedStore extends ConversationStore {
   Completer<void>? holdSkill;
   bool failSkill = false;
 
+  bool failTitle = false;
+
+  @override
+  Future<bool> setAutoTitle(int id, String title) async {
+    if (failTitle) throw StateError('no title write');
+    return super.setAutoTitle(id, title);
+  }
+
   @override
   Future<bool> hasUserMessage(int conversationId) async {
     await holdPrepared?.future;
@@ -159,6 +167,75 @@ void main() {
     expect(openId(), chat);
     expect((await sentSkills()).single!.id, id);
     expect(choice(), SkillChoice.skill(id));
+  });
+
+  test('a refused send that opened the chat keeps the choice', () async {
+    final id = await pick('DJ', text: '{{now_playing}}');
+    t.container.invalidate(chatSessionProvider);
+
+    expect(await t.session.send('hi'), isA<SendMissingData>());
+    expect(choice(), SkillChoice.skill(id));
+    expect(await t.session.send('hi'), isA<SendMissingData>());
+    expect(await sentSkills(), isEmpty);
+  });
+
+  test('a send while its chat is being deleted goes nowhere', () async {
+    final chat = openId();
+    await pick('DJ');
+    await t.sendAndWait('hi');
+    // The delete is stopping the turn; the chat is still the one on screen.
+    final deleting = t.session.delete(chat);
+    await Future<void>.value();
+    expect(openId(), chat);
+    final sending = t.session.send('again');
+    await deleting;
+
+    expect(await sending, isA<SendFailed>());
+    expect(openId(), isNot(chat));
+    expect(await sentSkills(), isEmpty);
+    await t.sendAndWait('again');
+    expect(await sentSkills(), [null]);
+  });
+
+  test('a send ends when no screen listens and the store changes', () async {
+    await pick('DJ');
+    await t.sendAndWait('hi');
+    choices().remove(openId());
+    t.sessionListener.close();
+    final gate = store.holdSkill = Completer<void>();
+
+    final sending = t.session.send('again');
+    await pumpEventQueue();
+    await store.rename(openId(), 'Renamed');
+    await pumpEventQueue();
+    gate.complete();
+
+    final sent = await sending.timeout(const Duration(seconds: 5));
+    await (sent as SendSent).done;
+    expect((await sentSkills()).last!.name, 'DJ');
+  });
+
+  test('without a choice the skill follows a new message', () async {
+    final id = await makeSkill('DJ');
+    watchActive();
+    expect(await activeName(), isNull);
+    await store.append(
+      NewAiMessage(
+        conversationId: openId(),
+        role: AiMessageRole.user,
+        parts: [
+          SkillPart(source: SkillSource.user, id: id, name: 'DJ', tools: null),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    expect(await activeName(), 'DJ');
+  });
+
+  test('a failed title write does not lose the choice', () async {
+    store.failTitle = true;
+    await t.sendAndWait('hi');
+    expect(choice(), SkillChoice.none);
   });
 
   test('a new chat that reuses the empty one has no choice', () async {

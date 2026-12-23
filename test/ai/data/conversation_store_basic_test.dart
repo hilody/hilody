@@ -139,9 +139,12 @@ void main() {
     expect(await store.latestUserSkill(chat.id), isNull);
     await add(AiMessageRole.user, [skill('1')], chat.id);
     final second = await add(AiMessageRole.user, [skill('2')], chat.id);
-    await add(AiMessageRole.user, [skill('9')], other.id);
     for (var i = 0; i < 60; i++) {
       await add(AiMessageRole.assistant, [const TextPart('r')], chat.id);
+    }
+    // Higher seq values than any message of the chat being read.
+    for (var i = 0; i < 70; i++) {
+      await add(AiMessageRole.user, [skill('9')], other.id);
     }
     expect((await store.latestUserSkill(chat.id))!.id, '2');
     expect((await store.latestUserSkill(chat.id, beforeSeq: second))!.id, '1');

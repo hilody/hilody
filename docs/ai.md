@@ -285,6 +285,8 @@ the error and stack trace while storing `'tool failed'`.
   latest user message, so after a restart a removed skill is back. A deleted
   skill reads as none. An accepted send stores what it sent as the choice
   unless the user chose meanwhile; `newConversation` and deleting clear it.
+  A send while its chat is being closed is refused, so the text never lands in
+  another chat without its skill.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

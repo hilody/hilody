@@ -46,6 +46,7 @@ void main() {
           name: 'DJ',
           tools: null,
           content: [
+            TextPart('88|only words of the skill'),
             DataPart(source: DataSource.nowPlaying, text: '77|Song|A|B|2017'),
           ],
         ),

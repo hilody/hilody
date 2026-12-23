@@ -4,6 +4,7 @@ import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/variables/chip_resolver.dart';
+import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 import 'package:hilody/src/ai/state/chat_send.dart';
 
@@ -40,10 +41,11 @@ Future<PreparedMessage> _prepare(
   bool varBypass = false,
   bool shortVersion = false,
   FakePlayback? playback,
+  FakeLyrics? lyrics,
 }) => prepareMessage(
   text: text,
   chips: const [],
-  env: fakeEnv(library: library, playback: playback),
+  env: fakeEnv(library: library, playback: playback, lyrics: lyrics),
   scopes: _NoScopes(),
   groupEnabled: (AiToolGroup g) => groupsOn,
   varBypass: varBypass,
@@ -90,6 +92,31 @@ void main() {
         (prepared.failure! as SendMissingData).issues.single as VariableIssue;
     expect(issue.issue, isA<FillMissing>());
     expect(issue.skillName, 'DJ');
+  });
+
+  test('a missing value comes before a too long one', () async {
+    final prepared = await _prepare(
+      '{{title}}',
+      _skill('{{input}}'),
+      library: FakeLibrary(titles: {1: 'a' * 30000}),
+      playback: _playing(),
+    );
+    final issue =
+        (prepared.failure! as SendMissingData).issues.single as VariableIssue;
+    expect(issue.skillName, 'DJ');
+  });
+
+  test('long values of the skill and the field are offered together', () async {
+    final prepared = await _prepare(
+      '{{title}}',
+      _skill('{{lyrics}}'),
+      library: FakeLibrary(titles: {1: 'a' * 30000}),
+      lyrics: FakeLyrics(LyricsFound(lines: ['la ' * 10000], synced: false)),
+      playback: _playing(),
+    );
+    final offer = prepared.failure! as SendOversize;
+    expect(offer.variables.toSet(), {AiVariable.title, AiVariable.lyrics});
+    expect(offer.skillName, 'DJ');
   });
 
   test('a long skill value asks for the short version', () async {
