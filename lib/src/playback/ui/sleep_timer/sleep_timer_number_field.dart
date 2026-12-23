@@ -51,8 +51,10 @@ int? parseTypedClock(String raw) {
 String formatClockMinute(int minute) =>
     timeOfDayText(DateTime(2000, 1, 1, minute ~/ 60, minute % 60));
 
-/// Keeps the last four digits typed and puts the colon before the last two, so
-/// typing into a full field shifts the old digits out.
+/// Puts the colon before the last two digits and keeps the caret beside the same
+/// digits. A full field is typed over from the caret on, and past its end the
+/// first digits shift out: four digits typed are the time, wherever the caret
+/// was. Of a longer paste the last four digits stay.
 class SleepClockFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -60,16 +62,55 @@ class SleepClockFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     if (_composing(newValue)) return newValue;
-    var d = asciiDigitsOf(newValue.text);
-    if (d.length > 4) d = d.substring(d.length - 4);
-    final text = d.length > 2
-        ? '${d.substring(0, d.length - 2)}:${d.substring(d.length - 2)}'
+    var d = asciiDigitsOf(oldValue.text);
+    final int caret;
+    final inserted = _insertedAtCaret(oldValue, newValue);
+    if (d.length == 4 && inserted != null) {
+      var at = asciiDigitsOf(
+        oldValue.text.substring(0, oldValue.selection.start),
+      ).length;
+      for (final c in asciiDigitsOf(inserted).split('')) {
+        if (at < 4) {
+          d = d.replaceRange(at, at + 1, c);
+          at++;
+        } else {
+          d = d.substring(1) + c;
+        }
+      }
+      caret = at;
+    } else {
+      d = asciiDigitsOf(newValue.text);
+      final sel = newValue.selection;
+      final after = sel.isValid
+          ? asciiDigitsOf(newValue.text.substring(sel.end)).length
+          : 0;
+      if (d.length > 4) d = d.substring(d.length - 4);
+      caret = after > d.length ? 0 : d.length - after;
+    }
+    final hours = d.length - 2;
+    final text = hours > 0
+        ? '${d.substring(0, hours)}:${d.substring(hours)}'
         : d;
     if (text == newValue.text) return newValue;
     return TextEditingValue(
       text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      selection: TextSelection.collapsed(
+        offset: hours > 0 && caret > hours ? caret + 1 : caret,
+      ),
     );
+  }
+
+  /// What was typed or pasted at a plain caret, null for any other edit.
+  static String? _insertedAtCaret(TextEditingValue old, TextEditingValue now) {
+    final sel = old.selection;
+    if (!sel.isValid || !sel.isCollapsed) return null;
+    final end = now.text.length - (old.text.length - sel.end);
+    if (end <= sel.start ||
+        !now.text.startsWith(old.text.substring(0, sel.start)) ||
+        !now.text.endsWith(old.text.substring(sel.end))) {
+      return null;
+    }
+    return now.text.substring(sel.start, end);
   }
 }
 
@@ -132,9 +173,23 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
       widget.range == null ? formatClockMinute(value) : '$value';
 
   int? _parse(String raw) => widget.range == null
-      ? parseTypedClock(raw)
+      ? (_cut ? null : parseTypedClock(raw))
       : parseTypedNumber(raw, widget.range!);
   FocusNode? _ownFocus;
+
+  /// The text field keeps its state (and the keyboard) between the number and
+  /// the clock layout.
+  final _fieldKey = GlobalKey();
+
+  /// Clock field: the time before the typing began. It is the value again while
+  /// the text is no time; one passed on the way ("240" of "2400") is not what
+  /// the user meant.
+  late int _before;
+
+  /// Clock field: the digits last seen, and whether they are what a deletion
+  /// left of a whole time ("2:33" of "23:30"), which is not a time.
+  late String _digits;
+  bool _cut = false;
 
   /// Last number reported to the parent that its rebuild has not delivered
   /// back through [SleepTimerNumberField.value] yet (submit and blur can
@@ -145,13 +200,18 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   @override
   void initState() {
     super.initState();
+    _before = widget.value;
+    _digits = asciiDigitsOf(_controller.text);
     _focus.addListener(_onFocusChanged);
   }
 
   @override
   void didUpdateWidget(SleepTimerNumberField old) {
     super.didUpdateWidget(old);
+    // The field's own report coming back: the text is still being typed.
+    final own = _reported == widget.value;
     _reported = null;
+    if (!own && old.value != widget.value) _before = widget.value;
     if (old.focusNode != widget.focusNode) {
       (old.focusNode ?? _ownFocus)?.removeListener(_onFocusChanged);
       _focus.addListener(_onFocusChanged);
@@ -162,7 +222,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
     final value = _controller.value;
     if (_composing(value)) return;
     final shown = _parse(value.text);
-    final changed = old.value != widget.value && shown != widget.value;
+    final changed = !own && old.value != widget.value && shown != widget.value;
     if (old.range != widget.range || changed) {
       _settle();
     }
@@ -179,6 +239,8 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   /// Shows [SleepTimerNumberField.value] again.
   void _settle() {
     final text = _format(_reported ?? widget.value);
+    _cut = false;
+    _digits = asciiDigitsOf(text);
     if (_controller.text == text) return;
     _controller.value = TextEditingValue(
       text: text,
@@ -189,7 +251,10 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   void _onFocusChanged() {
     if (!_focus.hasFocus) {
       _commitThenSettle();
-    } else if (FormFactor.of(context) == FormFactor.desktop) {
+      return;
+    }
+    _before = _reported ?? widget.value;
+    if (FormFactor.of(context) == FormFactor.desktop) {
       // Spec: the number is selected whole when the desktop modal opens.
       _selectAll();
     }
@@ -205,6 +270,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
       _reported = typed;
       widget.onChanged(typed);
       final text = _format(typed);
+      _digits = asciiDigitsOf(text);
       _controller.value = TextEditingValue(
         text: text,
         selection: TextSelection.collapsed(offset: text.length),
@@ -226,7 +292,19 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
 
   void _onEdited(String text) {
     if (_composing(_controller.value)) return;
-    final typed = _parse(text);
+    if (widget.range == null) {
+      final digits = asciiDigitsOf(text);
+      _cut =
+          digits.length == 3 &&
+          (digits == _digits && _cut ||
+              _digits.length == 4 &&
+                  [
+                    for (var i = 0; i < 4; i++)
+                      _digits.replaceRange(i, i + 1, ''),
+                  ].contains(digits));
+      _digits = digits;
+    }
+    final typed = _parse(text) ?? (widget.range == null ? _before : null);
     if (typed == null) return;
     _reported = typed;
     widget.onChanged(typed);
@@ -267,6 +345,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
     return Semantics(
       label: widget.semanticsLabel,
       child: TextField(
+        key: _fieldKey,
         controller: _controller,
         focusNode: _focus,
         textAlign: TextAlign.center,
@@ -302,6 +381,8 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
         ),
         onChanged: _onEdited,
         onSubmitted: _onSubmitted,
+        // Desktop: a refused Enter keeps the keyboard focus in the field.
+        onEditingComplete: desktop ? _controller.clearComposing : null,
       ),
     );
   }

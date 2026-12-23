@@ -19,8 +19,8 @@ import 'sleep_timer_tiles_view.dart';
 /// on the root navigator. It opens on the running screen while a timer runs,
 /// else on the tiles. [returnFocus], when given, gets focus back when it closes.
 ///
-/// Sub-screens ("Tuỳ chỉnh…", "Sau số bài…", and "Đổi…" from the running
-/// screen) stack as child sheets over their parent route so Back, drag-down,
+/// Sub-screens ("Tuỳ chỉnh…", "Vào lúc…", "Sau số bài…", and "Đổi…" from the
+/// running screen) stack as child sheets over their parent route so Back, drag-down,
 /// Esc, `‹` and Cancel close only the child back to the parent, while starting
 /// a timer closes the whole stack.
 ///
@@ -490,9 +490,12 @@ class _SleepTimerCustomSheetState extends ConsumerState<_SleepTimerCustomSheet>
       setState(() {});
       return;
     }
-    widget.onBeforeStart?.call();
     final timer = ref.read(sleepTimerProvider.notifier);
-    if (!_draft.startOn(timer, now)) return;
+    if (!_draft.startOn(timer, now)) {
+      setState(() {});
+      return;
+    }
+    widget.onBeforeStart?.call();
     final started = ref.read(sleepTimerProvider);
     if (started.active) {
       _announcer.say(

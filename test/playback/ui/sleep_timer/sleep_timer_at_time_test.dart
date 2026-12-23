@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_clock_builder.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_draft.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -44,6 +45,40 @@ Future<SleepModalHost> _open(
 
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(_field, text);
+  await tester.pumpAndSettle();
+}
+
+TextEditingValue _value() =>
+    (_field.evaluate().single.widget as TextField).controller!.value;
+
+/// Puts the caret before [offset] of the text, as a tap there does.
+Future<void> _caret(WidgetTester tester, int offset) async {
+  await tester.showKeyboard(_field);
+  (_field.evaluate().single.widget as TextField).controller!.selection =
+      TextSelection.collapsed(offset: offset);
+  await tester.pump();
+}
+
+/// Presses the keys of [keys] one by one; `<` is backspace.
+Future<void> _press(WidgetTester tester, String keys) async {
+  for (final key in keys.split('')) {
+    final v = _value();
+    final sel = v.selection;
+    final from = key == '<' && sel.isCollapsed ? sel.start - 1 : sel.start;
+    if (from < 0) continue;
+    final typed = key == '<' ? '' : key;
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: v.text.replaceRange(from, sel.end, typed),
+        selection: TextSelection.collapsed(offset: from + typed.length),
+      ),
+    );
+    await tester.pump();
+  }
+}
+
+Future<void> _enter(WidgetTester tester) async {
+  await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();
 }
 
@@ -111,6 +146,166 @@ void main() {
     // A full field shifts the old digits out.
     await _type(tester, '23:400015');
     expect(_fieldText, '00:15');
+  });
+
+  for (final caret in [0, 1, 2, 3, 4, 5]) {
+    testWidgets('four digits typed with the caret at $caret are the time', (
+      tester,
+    ) async {
+      final host = await _open(tester);
+      await _caret(tester, caret);
+      await _press(tester, '0145');
+      expect(_fieldText, '01:45');
+      await _enter(tester);
+      expect(host.timer.calls, ['startAt:1:45:0']);
+    });
+  }
+
+  testWidgets('the hour alone can be changed', (tester) async {
+    await _open(tester);
+    await _caret(tester, 2);
+    await _press(tester, '<<22');
+    expect(_fieldText, '22:30');
+    await _press(tester, '45');
+    expect(_fieldText, '22:45');
+    // Backspace right after the colon steps over it, then deletes the hour.
+    await _caret(tester, 3);
+    await _press(tester, '<');
+    expect(_value().selection.baseOffset, 2);
+    await _press(tester, '<1');
+    expect(_fieldText, '21:45');
+  });
+
+  for (final keys in ['2400', '2360', '<', '<<', '<<<', '<<<<']) {
+    for (final desktop in [false, true]) {
+      testWidgets('"$keys" key by key is no time, desktop: $desktop', (
+        tester,
+      ) async {
+        final host = await _open(
+          tester,
+          size: desktop ? _desktop : const Size(400, 800),
+        );
+        await _caret(tester, 5);
+        await _press(tester, keys);
+        expect(find.text('Còn 35 phút'), findsOneWidget);
+        await _leave(tester);
+        expect(_fieldText, '23:30');
+        await _caret(tester, 5);
+        await _press(tester, keys);
+        await _enter(tester);
+        expect(host.timer.calls, ['startAt:23:30:0']);
+      });
+    }
+  }
+
+  testWidgets('three digits typed or pasted are a time', (tester) async {
+    await _open(tester);
+    await _caret(tester, 5);
+    await _press(tester, '<<<<015');
+    expect(_fieldText, '0:15');
+    await _leave(tester);
+    expect(_fieldText, '00:15');
+    await _type(tester, '2330');
+    await _type(tester, '0:05');
+    await _leave(tester);
+    expect(_fieldText, '00:05');
+  });
+
+  testWidgets('another kind keeps the keyboard', (tester) async {
+    await _open(tester);
+    await tester.showKeyboard(_field);
+    for (final kind in ['Phút', 'Vào lúc', 'Số bài', 'Vào lúc']) {
+      await tester.tap(find.text(kind));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue, reason: kind);
+    }
+  });
+
+  testWidgets('desktop: a refused Enter keeps the focus, Esc closes', (
+    tester,
+  ) async {
+    await _open(tester, size: _desktop);
+    await _type(tester, '2100');
+    await _enter(tester);
+    expect(focusedWithin(tester, _field), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+  });
+
+  testWidgets('refused by the player: the screen under it is unchanged', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    host.timer
+      ..set(runningEndOf(SleepTimerMode.endOfTrack))
+      ..refuse = true;
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _start);
+    expect(_field, findsOneWidget);
+    expect(host.announced, isEmpty);
+    await tapVisible(tester, find.widgetWithText(KModalButton, 'Huỷ'));
+    expect(find.textContaining('Đang chạy'), findsOneWidget);
+  });
+
+  testWidgets('a ruler drag goes on as the minute turns', (tester) async {
+    double drag(int step) => step * -20;
+    Future<String> run({required bool turns}) async {
+      await _open(tester);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(KRuler)),
+      );
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(Offset(drag(1), 0));
+        await tester.pump(const Duration(milliseconds: 20));
+        if (turns && i == 4) _now = _now.add(const Duration(minutes: 1));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      await g.up();
+      await tester.pumpAndSettle();
+      final text = _fieldText;
+      await tester.pumpWidget(const SizedBox());
+      return text;
+    }
+
+    final still = await run(turns: false);
+    expect(still, isNot('23:30'));
+    expect(await run(turns: true), still);
+  });
+
+  testWidgets('ruler labels are clock times every 15 minutes', (tester) async {
+    await _open(tester);
+    final ruler = tester.widget<KRuler>(find.byType(KRuler));
+    expect(ruler.labelEvery, 15);
+    expect(ruler.tickLabel!(1455), '00:15');
+    ruler.onSubmit!();
+    await tester.pumpAndSettle();
+    expect(modalOpen, findsNothing);
+  });
+
+  testWidgets('a step button that turns off hands focus to its pair', (
+    tester,
+  ) async {
+    await _open(tester, size: _desktop);
+    for (final (typed, from, to) in [
+      ('2305', KIcons.remove, KIcons.add),
+      ('1050', KIcons.add, KIcons.remove),
+    ]) {
+      await _type(tester, typed);
+      tester.widget<KStepButton>(_step(from)).focusNode!.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(focusedWithin(tester, _step(to)), isTrue, reason: typed);
+    }
+  });
+
+  testWidgets('the time left is rounded up, 1 minute at least', (tester) async {
+    await _open(tester, now: DateTime(2026, 3, 10, 22, 55, 30));
+    expect(find.text('Còn 35 phút'), findsOneWidget);
+    _now = DateTime(2026, 3, 10, 23, 29, 59, 500);
+    await tester.pump(sleepTimerClockRefresh);
+    expect(find.text('Còn 1 phút'), findsOneWidget);
   });
 
   testWidgets('a time that is none gives the last one back when left', (

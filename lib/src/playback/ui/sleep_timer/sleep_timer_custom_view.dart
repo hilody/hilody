@@ -179,9 +179,6 @@ class SleepTimerCustomView extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: KSpace.x2),
-          // shortcut: the clock time ruler rebuilds as the minute changes, so a
-          // drag across that instant stops; hold the window while dragging if it
-          // is ever noticed.
           KRuler(
             min: _at ? clockRange.min : range.min,
             max: _at ? clockRange.max : range.rulerMax,

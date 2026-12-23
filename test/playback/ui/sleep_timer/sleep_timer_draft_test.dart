@@ -223,6 +223,13 @@ void main() {
       expect(draft(10, 0).canStepClock(now, 1), isFalse);
       expect(draft(21, 0).canStepClock(now, 1), isFalse);
       expect(draft(21, 0).canStepClock(now, -1), isTrue);
+      // One − from too far ahead is the last time that can be set.
+      expect(draft(21, 0).steppedClock(now, -1).atMinute, 10 * 60);
+    });
+
+    test('two drafts with another clock time are not equal', () {
+      expect(draft(21, 0), draft(21, 0));
+      expect(draft(21, 0), isNot(draft(21, 5)));
     });
 
     test('chips are the half hours 15 minutes away or more', () {
@@ -242,6 +249,8 @@ void main() {
         min: 23 * 60 + 1,
         max: 23 * 60 + 720,
       ));
+      // The minute it is now is a day away.
+      expect(draft(23, 0).clockRulerValue(at(23, 0)), 1440 + 23 * 60);
     });
   });
 }

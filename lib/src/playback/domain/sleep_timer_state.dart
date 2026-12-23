@@ -27,7 +27,8 @@ const sleepTimerMaxTracks = 20;
 
 /// The next moment the clock shows [hour]:[minute], strictly after [now]: a time
 /// already passed (or equal) is tomorrow's. Built from local calendar fields,
-/// so a daylight saving change does not shift it.
+/// so a daylight saving change does not shift it. In the hour that comes twice
+/// when summer time ends, only the first of the two is known.
 DateTime nextClockTime(DateTime now, int hour, int minute) {
   final local = now.toLocal();
   final today = DateTime(local.year, local.month, local.day, hour, minute);

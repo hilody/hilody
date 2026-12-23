@@ -27,6 +27,10 @@ class SleepTimerClockBuilder extends StatefulWidget {
 class _SleepTimerClockBuilderState extends State<SleepTimerClockBuilder> {
   Timer? _timer;
 
+  /// The time shown while a finger moves the ruler: a new minute would rebuild
+  /// it and drop the drag.
+  DateTime? _held;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -44,5 +48,16 @@ class _SleepTimerClockBuilderState extends State<SleepTimerClockBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _now());
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollStartNotification && n.dragDetails != null) {
+            _held = _now();
+          } else if (n is ScrollEndNotification && _held != null) {
+            setState(() => _held = null);
+          }
+          return false;
+        },
+        child: widget.builder(context, _held ?? _now()),
+      );
 }

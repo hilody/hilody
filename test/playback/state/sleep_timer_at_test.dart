@@ -35,15 +35,20 @@ void main() {
     expect(s.timer.startAt(ahead(const Duration(seconds: -1))), isFalse);
     expect(s.timer.startAt(ahead(most + const Duration(seconds: 1))), isFalse);
     expect(s.state, before);
+    // The player still has the policy: the timer goes on counting songs.
+    s.timer.addTracks(1);
+    expect(s.state.tracksLeft, 4);
     expect(s.timer.startAt(ahead(most)), isTrue);
     expect(s.state.mode, SleepTimerMode.minutes);
   });
 
-  test('a refusal leaves a running countdown alone', () {
+  test('a refusal leaves a running countdown alone', () async {
     s.timer.startMinutes(10);
     final before = s.state;
     expect(s.timer.startAt(ahead(const Duration(hours: 13))), isFalse);
     expect(s.state, before);
+    await s.pass(const Duration(minutes: 4));
+    expect(s.state.remaining, const Duration(minutes: 6));
   });
 
   test('refused before the player is attached', () async {

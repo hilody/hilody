@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../state/sleep_timer_provider.dart';
 
 /// What the custom screen sets: minutes, a clock time or a number of tracks.
@@ -176,7 +178,8 @@ class SleepTimerDraft {
       sleepTimerMaxMinutes * Duration.millisecondsPerMinute;
 
   int _clockStep(DateTime now, int direction) {
-    final v = clockRulerValue(now);
+    // From a time too far ahead one − comes back to the last that can be set.
+    final v = math.min(clockRulerValue(now), clockRulerRange(now).max + 1);
     return direction > 0 ? (v ~/ 5 + 1) * 5 : (v - 1) ~/ 5 * 5;
   }
 
