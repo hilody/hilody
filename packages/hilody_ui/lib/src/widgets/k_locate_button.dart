@@ -51,6 +51,8 @@ class KLocateButton extends StatelessWidget {
             child: Icon(
               up ? KIcons.arrowUp : KIcons.arrowDown,
               key: ValueKey(up),
+              // An icon theme of the surroundings would win over the button's.
+              color: Theme.of(context).colorScheme.onPrimary,
             ),
           ),
         ),

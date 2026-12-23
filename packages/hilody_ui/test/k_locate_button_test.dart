@@ -45,4 +45,28 @@ void main() {
     expect(find.byIcon(KIcons.arrowDown), findsNothing);
     expect(find.byIcon(KIcons.arrowUp), findsOneWidget);
   });
+
+  testWidgets('the arrow keeps its colour under an icon theme', (tester) async {
+    final theme = ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF904A49),
+        brightness: Brightness.dark,
+      ),
+      iconTheme: const IconThemeData(color: Color(0xFFD7C1C0)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: KLocateButton(
+          side: KLocateSide.above,
+          onPressed: () {},
+          tooltip: 'Current',
+        ),
+      ),
+    );
+    final glyph = tester.widget<RichText>(
+      find.descendant(of: find.byType(Icon), matching: find.byType(RichText)),
+    );
+    expect(glyph.text.style!.color, theme.colorScheme.onPrimary);
+  });
 }
