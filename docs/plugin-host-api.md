@@ -664,14 +664,14 @@ so it can be filled into its tags. `script.song` is required, `config` is
 refused (a `format: url` field would open addresses outside `metadata.hosts`)
 and hosts are full names (no wildcards). Other script keys are kept and unused.
 
-**No screen yet:** the app has the caller of `song` (`docs/library.md`, Song
-lookup), but the user cannot open it from any screen. The input, reading rules,
-run options and error handling below are the contract it follows.
+**Caller:** "Find info" on the edit screen of one song asks every installed
+metadata plugin that is switched on, at once (`docs/library.md`, Song lookup).
 
 **Input:** `{"title": "Shape of You", "artist": "Ed Sheeran"}`. `title` is 1-300
-characters and required; `artist` is 0-300 characters, `""` when unknown. Both
-are exactly the text the user sees in the two search fields. Nothing else is
-sent; ignore unknown fields.
+characters and required; `artist` is 0-300 characters, `""` when unknown. They
+are the drafted title without a "feat." part and the first drafted artist, shown
+under the title of the lookup sheet. Nothing else is sent; ignore unknown
+fields.
 
 **Output:** `Response.success([...])`, an array of candidates, best first. Return
 `[]` when nothing is found.

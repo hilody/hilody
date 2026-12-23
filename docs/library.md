@@ -458,27 +458,36 @@ trio). Readers always use stored columns and never recompute keys. Changing
 Finds one song's information through a metadata plugin so it can be filled into
 a tag draft. Looking up never writes: only the edit screen's Save does.
 
-- **Setting:** `library.song_lookup`, off by default; checked before every run.
-  Its row is in Settings › Library › Organise, shown only with such a plugin.
-- **Screen:** the edit screen of one song shows "Find info online" when a plugin
-  is installed. `ui/edit/song_lookup_sheet.dart` (search) and
-  `song_lookup_compare.dart` (compare, choose an album). Opening the sheet sends
-  nothing. It only reads the draft and returns the ticked `SongFillRow`s, which
-  the editor applies with `applySongFill`. Back, Esc, the scrim and Cancel go one
-  step; the sheet cannot be dragged down, which would skip that.
-- **Plugin:** the oldest installed `metadata` plugin with a `song` script
-  (`songLookupPluginProvider`).
-- **Client** (`data/song_lookup/song_lookup_client.dart`): sends only the two
-  search texts. `search` returns one `SongLookupResult` and never throws. A new
-  search cancels the one before; turning the setting off, removing or updating
-  the plugin, or the caller's `RunCancel` stops the run and drops its answer. A
-  run starts at least 1 s after the previous one ended or was cancelled. The
-  run keeps no storage and no script text in the logs. Contract and error
-  table: [plugin-host-api.md](plugin-host-api.md#metadata-scripts).
+- **Sources:** every installed `metadata` plugin with a `song` script.
+  `library.song_sources` holds the user's order and switches
+  (`songSourcesProvider`); a plugin not saved yet is on and comes last.
+  Settings › Library › "Nguồn thông tin bài"
+  (`screens/settings/ui/library/song_sources_section.dart`), shown only with
+  such a plugin. There is no other setting: installing a source is the consent,
+  and nothing is sent before the user taps "Find info".
+- **Screen:** the edit screen of one song shows "Find info" next to the cover
+  when there is a source. `ui/edit/song_lookup_sheet.dart` asks every source
+  that is on at once, with the drafted title and artist
+  (`songLookupQuery`); `song_lookup_model.dart` shows the first rows when all
+  have answered, or after 5 s once there is one, and later answers move no row.
+  `song_lookup_sources.dart` lists one source alone and asks a switched-off one.
+  Closing the sheet cancels every run. The sheet only reads the draft and
+  returns the tapped result; the editor fills it (`songFillCells`, `fillSong`)
+  and shows a snack bar with Undo, naming the fields it emptied. On desktop the
+  edit screen is a dialog, so the bar uses its own host
+  (`KSheetToastHost(overBottom: true)`).
+- **Client** (`data/song_lookup/song_lookup_client.dart`): `ask` returns a
+  `SongLookupRound` that sends only the two texts to each source, three at a
+  time, leaving one runtime slot for lyrics. One source failing does not affect
+  another; removing or updating a plugin stops only its own run. Runs of one
+  plugin start at least 1 s apart. A run keeps no storage and no script text in
+  the logs. Contract and error table:
+  [plugin-host-api.md](plugin-host-api.md#metadata-scripts).
 - **Domain** (`domain/song_lookup/`): `readSongCandidates` reads the untrusted
-  answer, `rankSongMatches` orders and labels the results, `buildSongFill` and
-  `applySongFill` turn one release into draft text. Saving is the normal tag
-  edit path.
+  answer, `SongResults` merges and groups the answers of several sources
+  (`rankSongMatches` judges each), `songFillCells` turns one release into draft
+  text: the album fields as one set, title and artist only when empty (or the
+  title is the file name). Saving is the normal tag edit path.
 
 ## History and Most played
 
