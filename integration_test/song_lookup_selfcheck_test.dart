@@ -166,7 +166,8 @@ class _Server {
     }
     response.statusCode = answer.status;
     response.headers.contentType = ContentType('application', 'json');
-    response.write(answer.body);
+    // `write` would use Latin-1, which cannot hold Vietnamese.
+    response.add(utf8.encode(answer.body));
     await response.close();
   }
 }
