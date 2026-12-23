@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_prompts_page.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_tools_page.dart';
@@ -69,11 +72,19 @@ void main() {
         prompts: const [
           _good,
           _bad,
+          PromptTemplate(
+            key: BuiltinTemplateKeys.songStory,
+            label: 'Edited',
+            body: 'Tell {{weather}}',
+            edited: true,
+          ),
+          // Not in the list: a built-in key and an item of a later version.
+          PromptTemplate(key: 'from_the_future'),
           PromptTemplate.unknown(<String, Object?>{'x': 1}),
         ],
       ),
     );
-    final line = find.text('2 prompts · 1 to fix');
+    final line = find.text('3 prompts · 2 to fix');
     expect(line, findsOneWidget);
     final span = tester.widget<Text>(line).textSpan! as TextSpan;
     expect(
@@ -88,9 +99,32 @@ void main() {
     handle.dispose();
   });
 
-  for (final (row, page, path) in [
-    ('Tools', AiToolsPage, SettingsPaths.aiTools),
-    ('Prompt templates', AiPromptsPage, SettingsPaths.aiPrompts),
+  testWidgets('the state lines follow a change made on a sub-page', (
+    tester,
+  ) async {
+    await openAiSettings(tester, store: _store(prompts: const [_good]));
+    await tester.tap(find.text('Tools'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lyrics'));
+    // The prompts change while their row is under the sub-page too.
+    await ProviderScope.containerOf(tester.element(find.byType(AiToolsPage)))
+        .read(aiPromptsProvider.notifier)
+        .set(const [_good, _bad]);
+    await tester.pumpAndSettle();
+    await tester.tap(byIconButton('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('${total - 1} of $total on'), findsOneWidget);
+    expect(find.text('2 prompts · 1 to fix'), findsOneWidget);
+  });
+
+  for (final (row, page, path, note) in [
+    ('Tools', AiToolsPage, SettingsPaths.aiTools, 'The AI fetches data'),
+    (
+      'Prompt templates',
+      AiPromptsPage,
+      SettingsPaths.aiPrompts,
+      'Shown as chips on the input',
+    ),
   ]) {
     testWidgets('$row opens its page and Back returns', (tester) async {
       final h = await openAiSettings(tester);
@@ -98,15 +132,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
       expect(_top(h), path);
+      expect(find.textContaining(note), findsOneWidget);
       await tester.tap(byIconButton('Back'));
       await tester.pumpAndSettle();
       expect(_top(h), SettingsPaths.ai);
     });
   }
 
+  // Tall enough to paint every row: an overflow is only reported when painted.
   for (final (shell, size) in const [
-    ('phone', Size(360, 800)),
-    ('desktop', Size(1400, 900)),
+    ('phone', Size(360, 6000)),
+    ('desktop', Size(1400, 6000)),
   ]) {
     for (final location in [
       SettingsPaths.ai,
@@ -123,6 +159,9 @@ void main() {
           store: _store(prompts: const [_good, _bad]),
         );
         expect(tester.takeException(), isNull);
+        if (location == SettingsPaths.ai) {
+          expect(find.byType(KAlertDot), findsOneWidget);
+        }
       });
     }
   }
