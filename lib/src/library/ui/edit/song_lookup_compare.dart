@@ -53,7 +53,7 @@ class _SongLookupFrameState extends State<SongLookupFrame> {
     ) = widget;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    // With little height (keyboard, a phone on its side) the fields scroll.
+    // With little height (keyboard, a phone on its side) all of it scrolls.
     final pinned =
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
         (FormFactor.of(context) == FormFactor.desktop ||
@@ -70,58 +70,58 @@ class _SongLookupFrameState extends State<SongLookupFrame> {
             ),
             child: top,
           );
+    final header = Padding(
+      padding: EdgeInsets.fromLTRB(
+        onBack == null ? KSpace.x6 : KSpace.x2,
+        KSpace.x4,
+        KSpace.x4,
+        KSpace.x2,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.x2,
+        children: [
+          if (onBack != null)
+            KIconButton(
+              icon: KIcons.back,
+              tooltip: l10n.tagEditBack,
+              onPressed: onBack,
+            ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(title, style: pickerTitleStyle(theme.textTheme)),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            onBack == null ? KSpace.x6 : KSpace.x2,
-            KSpace.x4,
-            KSpace.x4,
-            KSpace.x2,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: KSpace.x2,
-            children: [
-              if (onBack != null)
-                KIconButton(
-                  icon: KIcons.back,
-                  tooltip: l10n.tagEditBack,
-                  onPressed: onBack,
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: pickerTitleStyle(theme.textTheme),
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (pinned) ?padded,
+        if (pinned) ...[header, ?padded],
         Expanded(
           child: SingleChildScrollView(
             key: ValueKey(scrollKey),
             padding: const EdgeInsets.only(bottom: KSpace.x2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [if (!pinned) ?padded, body],
+              children: [
+                if (!pinned) ...[header, ?padded],
+                body,
+              ],
             ),
           ),
         ),
@@ -223,31 +223,38 @@ class _NextRow extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: InkWell(
-      onTap: onTap,
+  Widget build(BuildContext context) {
+    final edges = KRowEdgesScope.maybeOf(context);
+    return Semantics(
+      button: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KSpace.x4,
-          KSpace.x2,
-          KSpace.x2,
-          KSpace.x2,
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-          child: Row(
-            spacing: KSpace.x3,
-            children: [
-              if (icon != null) Icon(icon),
-              Expanded(child: child),
-              const Icon(KIcons.chevronRight),
-            ],
+        padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+        child: InkWell(
+          customBorder: KShape.of(edges.corners(KRadius.md)),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              KSpace.x4 + edges.contentExtra,
+              KSpace.x2,
+              KSpace.x2,
+              KSpace.x2,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: KLayout.minTarget),
+              child: Row(
+                spacing: KSpace.x3,
+                children: [
+                  if (icon != null) Icon(icon),
+                  Expanded(child: child),
+                  const Icon(KIcons.chevronRight),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Why a result is below a match, without what its length line already says.
@@ -259,9 +266,7 @@ String? _reasonText(
   final c = match.candidate;
   return switch (reason) {
     .otherVersion => () {
-      final note = c.version.isNotEmpty
-          ? c.version
-          : c.releases.firstOrNull?.album ?? '';
+      final note = songVersionNote(c);
       return note.toLowerCase() == 'live'
           ? l10n.tagEditLookupWhyLive
           : l10n.tagEditLookupWhyVersion(note);
@@ -298,7 +303,7 @@ class SongResultList extends StatelessWidget {
     if (length == null) {
       time = l10n.tagEditLookupNoDuration;
     } else {
-      final off = own == null ? null : ((own - length).abs() / 1000).round();
+      final off = own == null ? null : songOffSeconds((own - length).abs());
       time = [
         formatClock(Duration(milliseconds: length)),
         if (off != null)
@@ -530,48 +535,20 @@ class _CheckRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    Widget faded(Widget child) =>
+        Opacity(opacity: dimmed ? _faded : 1, child: child);
     return Semantics(
       container: true,
       checked: checked,
       label: spoken,
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      child: SelectionRow(
+        multi: true,
+        selected: checked,
+        title: faded(Text(title)),
+        subtitle: subtitle == null ? null : faded(subtitle!),
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.x4,
-              vertical: KSpace.x2,
-            ),
-            child: Row(
-              spacing: KSpace.x4,
-              children: [
-                KCheckMark(
-                  state: checked ? KCheckState.on : KCheckState.off,
-                  size: desktop ? KIconSize.sm : KIconSize.md,
-                ),
-                Expanded(
-                  child: Opacity(
-                    opacity: dimmed ? _faded : 1,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        ?subtitle,
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -618,6 +595,14 @@ class SongCompareBody extends StatelessWidget {
   List<Widget> _groupRows(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final edges = KRowEdgesScope.maybeOf(context);
+    // Under the group's title: past the row's padding, tick box and gap.
+    final indent =
+        edges.sideGap +
+        KSpace.x4 +
+        edges.contentExtra +
+        KIconSize.md +
+        KSpace.x3;
     final album = fill.albumRows
         .where((r) => r.cells.first.field == .album)
         .firstOrNull
@@ -657,8 +642,8 @@ class SongCompareBody extends StatelessWidget {
       for (final values in rest)
         dimmed(
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KSpace.x4 * 2 + KIconSize.md,
+            padding: EdgeInsets.fromLTRB(
+              indent,
               KSpace.x1,
               KSpace.x4,
               KSpace.x1,
@@ -675,9 +660,7 @@ class SongCompareBody extends StatelessWidget {
           ),
         ),
       // A cleared field belongs to the album the song had.
-      if (group &&
-          songAlbums(draft).isNotEmpty &&
-          fill.albumRows.any((r) => r.cells.any((c) => c.to == null)))
+      if (group && fill.albumRows.any((r) => r.cells.any((c) => c.to == null)))
         SongLookupNote(l10n.tagEditFillClearedNote),
     ];
   }
@@ -832,7 +815,10 @@ class SongReleaseList extends StatelessWidget {
         for (final r in releases)
           SelectionRow(
             title: Text(r.album),
-            subtitle: Text(_detail(l10n, r)),
+            subtitle: switch (_detail(l10n, r)) {
+              '' => null,
+              final detail => Text(detail),
+            },
             selected: identical(r, selected),
             onTap: () => onPick(r),
           ),

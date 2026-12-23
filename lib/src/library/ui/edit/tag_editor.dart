@@ -133,7 +133,6 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   Future<void> _lookUp() async {
     if (_saving || _looking) return;
     _looking = true;
-    _dock.value = null;
     FocusManager.instance.primaryFocus?.unfocus();
     final rows = await showSongLookup(context, draft: _draft);
     _looking = false;

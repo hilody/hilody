@@ -7,7 +7,6 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../database/database.dart' show PluginRow;
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/song_lookup/song_candidate.dart';
 import '../../domain/song_lookup/song_fill.dart';
@@ -40,7 +39,8 @@ Future<List<SongFillRow>?> showSongLookup(
   fixedHeight: true,
   // Dragging down would skip the step back.
   draggable: false,
-  builder: (context) => _SongLookupSheet(draft: draft),
+  // A toast from the sheet has to show over it.
+  builder: (context) => KSheetToastHost(child: _SongLookupSheet(draft: draft)),
 );
 
 class _SongLookupSheet extends ConsumerStatefulWidget {
@@ -132,14 +132,13 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
   Future<void> _go() async {
     if (!_canSearch) return;
     if (!ref.read(songLookupEnabledProvider)) {
-      final messenger = ScaffoldMessenger.of(context);
       final failed = AppLocalizations.of(context).settingsSaveFailed;
       try {
         await ref.read(songLookupEnabledProvider.notifier).set(true);
       } on Object catch (e, st) {
         // The user agreed: search anyway.
         _log.warning('saving the lookup setting failed', e, st);
-        showAppSnackBarOn(messenger, failed);
+        if (mounted) KSheetToastHost.show(context, failed);
       }
       if (!mounted) return;
     }
@@ -150,8 +149,6 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
     if (!_canSearch) return;
     _stop();
     final cancel = _cancel = RunCancel();
-    // The pressed button gets disabled: keep Esc in this sheet.
-    _focus.requestFocus();
     setState(() {
       _asked = ref.read(songLookupPluginProvider);
       _running = true;

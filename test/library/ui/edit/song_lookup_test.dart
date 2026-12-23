@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
@@ -58,6 +57,8 @@ class _Runner implements PluginRunner {
   }
 
   void answer(RunOutcome outcome) => _answers.last.complete(outcome);
+
+  void answerFirst(RunOutcome outcome) => _answers.first.complete(outcome);
 
   @override
   void reportRejectedOutput(String installId, String script, String reason) {}
@@ -224,7 +225,10 @@ class _Env {
   Finder row(String label) => find.ancestor(
     of: find.text(label),
     matching: find.byWidgetPredicate(
-      (w) => w is Semantics && w.properties.checked != null,
+      (w) =>
+          w is Semantics &&
+          w.properties.checked != null &&
+          w.properties.label != null,
     ),
   );
 
@@ -270,6 +274,7 @@ Future<_Env> _env(
     width: width,
     height: height,
     settings: settings,
+    rootScaffold: false,
     overrides: [
       pluginRunnerProvider.overrideWithValue(runner),
       pluginRowsProvider.overrideWithValue(_Rows()),
@@ -556,18 +561,28 @@ void main() {
     await e.answer(const RunOk('[]'));
   });
 
-  testWidgets('a setting that cannot be written still searches and says so', (
-    tester,
-  ) async {
-    final e = await _env(tester, enabled: false, settings: _FailingStore());
-    await e.open();
-    await e.openSheet();
-    await e.tap(e.filled('Turn on and search'));
-    await tester.pump(songLookupGap);
-    expect(e.runner.requests, hasLength(1));
-    expect(find.textContaining("Couldn't save"), findsOneWidget);
-    await e.answer(const RunOk('[]'));
-  });
+  for (final width in [_mobile, _desktop]) {
+    testWidgets('a setting that cannot be written still searches and says so '
+        '($width)', (tester) async {
+      final e = await _env(
+        tester,
+        width: width,
+        enabled: false,
+        settings: _FailingStore(),
+      );
+      await e.open();
+      await e.openSheet();
+      await e.tap(e.filled('Turn on and search'));
+      await tester.pump(songLookupGap);
+      expect(e.runner.requests, hasLength(1));
+      // Over the sheet, not under it.
+      expect(
+        find.textContaining("Couldn't save").hitTestable(),
+        findsOneWidget,
+      );
+      await e.answer(const RunOk('[]'));
+    });
+  }
 
   testWidgets('Enter searches only while the button can be pressed', (
     tester,
@@ -1123,5 +1138,234 @@ void main() {
     await e.tap(find.text('Find song info online'));
     expect(e.enabled, isTrue);
     expect(e.runner.requests, isEmpty);
+  });
+
+  testWidgets('another release starts the album ticks over', (tester) async {
+    final e = await _env(
+      tester,
+      fields: const TagFields(
+        durationMs: 219000,
+        title: 'Shake It Off',
+        artists: ['Taylor Swift'],
+        album: '1989',
+        albumArtists: ['Taylor Swift'],
+      ),
+    );
+    await _toCompare(e, [
+      _candidate(
+        releases: [
+          _release,
+          {..._release, 'date': '2015'},
+        ],
+      ),
+    ]);
+    Future<void> pick(int i) async {
+      await e.tap(
+        find.textContaining(RegExp('^(Change album|Choose album)')).first,
+      );
+      await e.tap(find.byType(SelectionRow).at(i));
+    }
+
+    await pick(0);
+    await e.tap(e.row('Year').first);
+    expect(e.checked('Year'), isTrue);
+    await pick(1);
+    expect(e.checked('Year'), isFalse);
+    await pick(0);
+    expect(e.checked('Year'), isFalse);
+  });
+
+  testWidgets('another release turns the group on again', (tester) async {
+    final e = await _env(tester, fields: _mix);
+    await _toCompare(e, [
+      _candidate(
+        releases: [
+          _release,
+          {'album': 'Now 52', 'compilation': true},
+        ],
+      ),
+    ]);
+    await e.tap(find.text('Choose album (2)'));
+    await e.tap(find.text('1989'));
+    await e.tap(find.text('Album and related fields'));
+    expect(e.checked('Album and related fields'), isFalse);
+    await e.tap(find.text('Change album'));
+    await e.tap(find.text('Now 52'));
+    expect(e.checked('Album and related fields'), isTrue);
+  });
+
+  testWidgets('answers are judged against what was sent', (tester) async {
+    final e = await _env(tester);
+    await e.open();
+    await e.openSheet();
+    await e.tap(e.filled('Search'));
+    await tester.enterText(e.query('Title'), 'Something else');
+    await tester.pump(songLookupGap);
+    await e.answer(_ok([_candidate()]));
+    expect(find.text('Match'), findsOneWidget);
+    await e.result();
+    expect(e.checked('Title'), isTrue);
+  });
+
+  testWidgets('an old run does not end the new one', (tester) async {
+    final e = await _env(tester);
+    await e.open();
+    await e.openSheet();
+    await e.tap(e.filled('Search'));
+    await tester.pump(songLookupGap);
+    final setting = e.h.container.read(songLookupEnabledProvider.notifier);
+    await setting.set(false);
+    await e.io();
+    await setting.set(true);
+    await e.io();
+    await e.tap(e.filled('Search'));
+    e.runner.answerFirst(_ok([_candidate()]));
+    await e.io();
+    expect(find.text('Searching MusicBrainz…'), findsOneWidget);
+    expect(e.can('Search'), isFalse);
+    await tester.pump(songLookupGap);
+    await e.answer(const RunOk('[]'));
+  });
+
+  testWidgets('joined artists say the names they save as', (tester) async {
+    final e = await _env(tester);
+    await _toCompare(e, [
+      _candidate(artists: ['Taylor Swift', 'Someone']),
+    ]);
+    expect(
+      find.textContaining('2 artists: Taylor Swift · Someone'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('both screens say the same seconds', (tester) async {
+    final e = await _env(tester);
+    await e.open();
+    await e.openSheet();
+    await e.search(_ok([_candidate(durationMs: 222400)]));
+    expect(find.textContaining('4 seconds off'), findsOneWidget);
+    await e.result();
+    expect(find.textContaining('4 seconds off'), findsOneWidget);
+  });
+
+  testWidgets('a harmless note is never why it is another version', (
+    tester,
+  ) async {
+    final e = await _env(tester);
+    await e.open();
+    await e.openSheet();
+    await e.search(
+      _ok([
+        _candidate(
+          version: 'explicit',
+          releases: [
+            {'album': '1989 (Live)'},
+          ],
+        ),
+      ]),
+    );
+    await e.result();
+    final notice = tester.widget<KInlineNotice>(find.byType(KInlineNotice));
+    expect(notice.message, contains('1989 (Live)'));
+    expect(notice.message, isNot(contains('explicit')));
+  });
+
+  testWidgets('small phone, large text, keyboard: the button is reachable', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final e = await _env(tester, width: 360, height: 640, enabled: false);
+    await e.open();
+    await e.openSheet();
+    await tester.showKeyboard(e.query('Title'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await e.io();
+    expect(tester.takeException(), isNull);
+    expect(e.filled('Turn on and search').hitTestable(), findsOneWidget);
+    await e.h.container.read(songLookupEnabledProvider.notifier).set(true);
+    await e.io();
+    expect(tester.takeException(), isNull);
+    expect(e.filled('Search').hitTestable(), findsOneWidget);
+  });
+
+  for (final width in [_mobile, _desktop]) {
+    testWidgets('tick rows of both steps line up ($width)', (tester) async {
+      final e = await _env(tester, width: width, fields: _mix);
+      await _toCompare(e, [
+        _candidate(
+          releases: [
+            _release,
+            {'album': 'Bare'},
+          ],
+        ),
+      ]);
+      await e.tap(find.text('Choose album (2)'));
+      Rect mark() => tester.getRect(find.byType(KCheckMark).first);
+      final pick = mark();
+      // Nothing to say under it: no empty line.
+      expect(
+        tester
+            .widget<SelectionRow>(find.widgetWithText(SelectionRow, 'Bare'))
+            .subtitle,
+        isNull,
+      );
+      await e.tap(find.text('1989'));
+      expect(mark().left, pick.left);
+      expect(mark().size, pick.size);
+      // The group's own rows start under its title.
+      double x(String text) => tester
+          .getTopLeft(
+            find.descendant(
+              of: find.byType(SongCompareBody),
+              matching: find.text(text),
+            ),
+          )
+          .dx;
+      expect(x('Year'), x('Album and related fields'));
+    });
+  }
+
+  testWidgets('Esc still works after a keyboard Search', (tester) async {
+    final e = await _env(tester, width: _desktop);
+    await e.open();
+    await e.openSheet();
+    Focus.of(tester.element(find.text('Search'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await e.io();
+    expect(find.text('Searching MusicBrainz…'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await e.io();
+    expect(find.text('Find song info'), findsNothing);
+  });
+
+  testWidgets('opening the sheet closes open suggestions', (tester) async {
+    final e = await _env(
+      tester,
+      fields: const TagFields(title: 'Shake It Off', artists: []),
+    );
+    await _add(tester, e.h, 'b.mp3', _mix);
+    await e.open();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey(TrackEditField.artist)),
+        matching: find.byType(TextField),
+        matchRoot: true,
+      ),
+      'Tay',
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await e.io();
+    final list = find.descendant(
+      of: find.byType(TextFieldTapRegion),
+      matching: find.byType(ListView),
+    );
+    expect(list, findsOneWidget);
+    // The list lies over the button: press it without a tap.
+    tester.widget<FilledButton>(e.button).onPressed!();
+    await e.io();
+    expect(find.text('Find song info'), findsOneWidget);
+    expect(list, findsNothing);
   });
 }

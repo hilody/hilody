@@ -162,6 +162,18 @@ bool _isOtherVersion(SongCandidate c, List<String> own) {
   return !words.every(said);
 }
 
+/// The seconds two lengths are said to differ by. Rounded up past the
+/// tolerance, so "off" never reads as a difference that would still match.
+int songOffSeconds(int diffMs) => diffMs <= _durationToleranceMs
+    ? (diffMs / 1000).round()
+    : (diffMs / 1000).ceil();
+
+/// What names the other take: the source's note, else the first album.
+String songVersionNote(SongCandidate c) =>
+    c.version.isNotEmpty && !_harmlessVersions.contains(c.version.toLowerCase())
+    ? c.version
+    : c.releases.firstOrNull?.album ?? '';
+
 SongMatch _judge(
   SongCandidate c,
   SongQuery query,
@@ -217,7 +229,7 @@ SongMatch _judge(
         ? SongMatchLevel.match
         : SongMatchLevel.possible,
     reasons: reasons,
-    offSeconds: off != null && !close ? (off / 1000).ceil() : null,
+    offSeconds: off != null && !close ? songOffSeconds(off) : null,
   );
 }
 
