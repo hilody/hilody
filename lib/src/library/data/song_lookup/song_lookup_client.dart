@@ -249,7 +249,6 @@ class SongLookupRound {
   }
 
   void _set(String installId, SongSourceState state) {
-    if (_cancelled) return;
     _states.value = Map.unmodifiable({..._states.value, installId: state});
   }
 

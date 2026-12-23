@@ -163,7 +163,7 @@ class SongResults {
     return songExactKey(x.title) == songExactKey(y.title) &&
         artists.length == others.length &&
         artists.containsAll(others) &&
-        (a.release == null) == (b.release == null) &&
+        // No release has no album name, a release always has one.
         songAlbumKey(a.release?.album ?? '') ==
             songAlbumKey(b.release?.album ?? '') &&
         songExactKey(x.version) == songExactKey(y.version) &&

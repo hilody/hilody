@@ -536,7 +536,8 @@ void main() {
       fillSong(d, rows(d));
       expect([d.shown(trackNo), d.shown(date)], ['13', '1965']);
       // A second release of that album knows no date and no numbers.
-      fillSong(d, rows(d, release: const SongRelease(album: 'Help!')));
+      const bare = SongRelease(album: 'Help!', albumArtists: ['The Beatles']);
+      fillSong(d, rows(d, release: bare));
       expect([d.shown(trackNo), d.shown(date)], ['2', '1990']);
     });
 
