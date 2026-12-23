@@ -57,7 +57,9 @@ class SkillStore {
 
   final AppDatabase _db;
   final int Function() _clock;
-  final _changes = StreamController<void>.broadcast();
+
+  // Sync, so a list read right after a write already has it.
+  final _changes = StreamController<void>.broadcast(sync: true);
 
   /// Fires after every stored change.
   Stream<void> get changes => _changes.stream;

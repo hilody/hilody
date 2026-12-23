@@ -88,6 +88,31 @@ void main() {
     expect((await store.byId(id))!.instructions, kept);
   });
 
+  test('two renames to one name: one wins', () async {
+    final a = await add('a');
+    final b = await add('b');
+    final second = await other();
+    final results = await Future.wait([
+      store.update(a, draft('Same'), expectedUpdatedAt: 100),
+      second.update(b, draft('SAME'), expectedUpdatedAt: 100),
+    ]);
+    expect(results.whereType<SkillWritten>(), hasLength(1));
+    expect(results.whereType<SkillNameTaken>(), hasLength(1));
+  });
+
+  test('a copy name taken in another case is skipped', () async {
+    await add('a');
+    await add('A (COPY)');
+    await store.insert(draft('A'), copySuffix: ' (copy)');
+    expect((await store.all()).last.name, 'A (copy) (2)');
+  });
+
+  test('a write that ends after dispose does not throw', () async {
+    final pending = store.insert(draft('a'));
+    store.dispose();
+    expect(await pending, isA<SkillWritten>());
+  });
+
   test('updated_at grows though the clock does not', () async {
     final id = await add('a');
     now = 50;

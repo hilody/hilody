@@ -20,6 +20,9 @@ final aiSkillsProvider = FutureProvider<List<AiSkill>>((ref) async {
   final sub = store.changes.listen((_) => ref.invalidateSelf());
   ref.onDispose(() => unawaited(sub.cancel()));
   final skills = await store.all();
-  return skills
-    ..sort((a, b) => foldDiacritics(a.name).compareTo(foldDiacritics(b.name)));
+  return skills..sort((a, b) {
+    final byFold = foldDiacritics(a.name).compareTo(foldDiacritics(b.name));
+    // List.sort is not stable: "Lời" and "Lối" would swap places.
+    return byFold != 0 ? byFold : a.name.compareTo(b.name);
+  });
 });
