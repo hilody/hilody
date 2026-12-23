@@ -1,0 +1,427 @@
+/// Reads and writes a skill as a `SKILL.md` text: a small YAML subset between
+/// two `---` lines, then the instructions. The text is untrusted, and no error
+/// path may give a skill more tools than it declares.
+library;
+
+import 'dart:convert';
+
+import '../../../foundation/text/text_fold.dart';
+import '../text/text_sanitizer.dart';
+import 'ai_skill.dart';
+import 'skill_validation.dart';
+
+/// Most UTF-8 bytes of the lines between the two `---`.
+const int skillMdFrontmatterMaxBytes = 16 * 1024;
+
+/// Why a text is not a skill file.
+enum SkillMdErrorKind {
+  missingOpening,
+  missingClosing,
+  frontmatterTooLarge,
+  tab,
+
+  /// A line that is not `key: value` or part of one.
+  badLine,
+  duplicateKey,
+  blockScalar,
+
+  /// An anchor, alias or tag.
+  anchorOrTag,
+
+  /// A quoted or listed value that does not close or has a bad escape.
+  badValue,
+  badToolName,
+  tooManyTools,
+
+  /// Both `allowed-tools` and `hilody-tools: none`.
+  conflictingTools,
+}
+
+sealed class SkillMdParse {
+  const SkillMdParse();
+}
+
+/// A read skill; the caller still has to validate it.
+class SkillMdResult extends SkillMdParse {
+  const SkillMdResult({
+    required this.name,
+    required this.description,
+    required this.instructions,
+    required this.tools,
+    required this.declaredTools,
+    required this.hasToolsLine,
+    required this.removedInvisible,
+  });
+
+  /// The display name, at most [skillNameMaxChars].
+  final String name;
+  final String description;
+  final String instructions;
+
+  /// The tool scope, as [AiSkill.tools].
+  final List<String>? tools;
+
+  /// Every name of the `allowed-tools` line.
+  final List<String> declaredTools;
+  final bool hasToolsLine;
+
+  /// Cleaning changed the name, description or instructions.
+  final bool removedInvisible;
+}
+
+class SkillMdError extends SkillMdParse {
+  const SkillMdError(this.kind, this.line);
+
+  final SkillMdErrorKind kind;
+
+  /// 1-based line of the text.
+  final int line;
+}
+
+const _displayNameKey = 'hilody-display-name';
+const _toolsKey = 'hilody-tools';
+
+final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ]+(.*))?$');
+final _toolName = RegExp(r'^[A-Za-z0-9_.:*()/-]{1,64}$');
+final _toolSeparator = RegExp(r'[\s,]+');
+final _flowItem = RegExp(
+  r'''[ ]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,"'\[\]{}]*)[ ]*(,|$)''',
+);
+
+/// One `key: value` with the lines that belong to it.
+class _Entry {
+  _Entry(this.key, this.value, this.line);
+
+  final String key;
+  final String value;
+  final int line;
+  final List<(int, String)> block = [];
+}
+
+class _Fail implements Exception {
+  const _Fail(this.kind, this.line);
+
+  final SkillMdErrorKind kind;
+  final int line;
+}
+
+SkillMdParse parseSkillMd(String text) {
+  try {
+    return _parse(text);
+  } on _Fail catch (e) {
+    return SkillMdError(e.kind, e.line);
+  }
+}
+
+SkillMdResult _parse(String text) {
+  var source = text.startsWith('\uFEFF') ? text.substring(1) : text;
+  source = source.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final lines = source.split('\n');
+  if (lines.first != '---') {
+    throw const _Fail(SkillMdErrorKind.missingOpening, 1);
+  }
+  final end = lines.indexOf('---', 1);
+  if (end < 0) throw const _Fail(SkillMdErrorKind.missingClosing, 1);
+  var bytes = 0;
+  for (var i = 1; i < end; i++) {
+    bytes += utf8.encode(lines[i]).length + 1;
+    if (bytes > skillMdFrontmatterMaxBytes) {
+      throw _Fail(SkillMdErrorKind.frontmatterTooLarge, i + 1);
+    }
+    if (lines[i].contains('\t')) throw _Fail(SkillMdErrorKind.tab, i + 1);
+  }
+
+  final entries = _entries([for (var i = 1; i < end; i++) (i + 1, lines[i])]);
+  var name = '';
+  var description = '';
+  var displayName = '';
+  var noTools = false;
+  var noToolsLine = 0;
+  List<String>? declared;
+  for (final entry in entries.values) {
+    switch (entry.key) {
+      case 'name':
+        name = _singleValue(entry);
+      case 'description':
+        description = _singleValue(entry);
+      case 'allowed-tools':
+        declared = _tools(entry);
+      case 'metadata':
+        final metadata = _metadata(entry);
+        final display = metadata[_displayNameKey];
+        if (display != null) displayName = _singleValue(display);
+        final scope = metadata[_toolsKey];
+        if (scope != null) {
+          if (_singleValue(scope) != 'none') {
+            throw _Fail(SkillMdErrorKind.badValue, scope.line);
+          }
+          noTools = true;
+          noToolsLine = scope.line;
+        }
+    }
+  }
+  if (noTools && declared != null) {
+    throw _Fail(SkillMdErrorKind.conflictingTools, noToolsLine);
+  }
+
+  var removed = false;
+  String clean(String value, String Function(String) cleaner) {
+    final result = cleaner(value);
+    // Trimming alone is not a removal.
+    if (result.trim() != value.trim()) removed = true;
+    return result;
+  }
+
+  var shown = clean(displayName, cleanSkillLine);
+  if (shown.isEmpty) shown = humaniseSkillSlug(clean(name, cleanSkillLine));
+
+  // The writer puts one blank line before the body and one break after it.
+  var body = lines.sublist(end + 1).join('\n');
+  if (body.startsWith('\n')) body = body.substring(1);
+  if (body.endsWith('\n')) body = body.substring(0, body.length - 1);
+
+  return SkillMdResult(
+    name: clipRunes(shown, skillNameMaxChars).trimRight(),
+    description: clean(description, cleanSkillLine),
+    instructions: clean(body, cleanSkillInstructions),
+    tools: noTools ? const [] : declared,
+    declaredTools: declared ?? const [],
+    hasToolsLine: declared != null,
+    removedInvisible: removed,
+  );
+}
+
+/// Splits lines into the entries of one mapping level (indent 0). Blank and
+/// comment lines are dropped; an indented line, or a `- ` line under an empty
+/// value, belongs to the entry above.
+Map<String, _Entry> _entries(List<(int, String)> lines) {
+  final entries = <String, _Entry>{};
+  _Entry? last;
+  for (final (number, line) in lines) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
+    if (line.startsWith(' ') ||
+        (line.startsWith('- ') && last != null && _isEmptyValue(last.value))) {
+      if (last == null) throw _Fail(SkillMdErrorKind.badLine, number);
+      last.block.add((number, line));
+      continue;
+    }
+    final match = _keyLine.firstMatch(line);
+    if (match == null) throw _Fail(SkillMdErrorKind.badLine, number);
+    final key = match[1]!;
+    final value = (match[2] ?? '').trim();
+    if (entries.containsKey(key)) {
+      throw _Fail(SkillMdErrorKind.duplicateKey, number);
+    }
+    if (value.startsWith('|') || value.startsWith('>')) {
+      throw _Fail(SkillMdErrorKind.blockScalar, number);
+    }
+    _refuseAnchor(value, number);
+    entries[key] = last = _Entry(key, value, number);
+  }
+  return entries;
+}
+
+bool _isEmptyValue(String value) => value.isEmpty || value.startsWith('#');
+
+void _refuseAnchor(String value, int line) {
+  if (value.startsWith('&') ||
+      value.startsWith('!') ||
+      (value.startsWith('*') && value.length > 1)) {
+    throw _Fail(SkillMdErrorKind.anchorOrTag, line);
+  }
+}
+
+/// The value of a key that must be on its own line.
+String _singleValue(_Entry entry) {
+  if (entry.block.isNotEmpty) {
+    throw _Fail(SkillMdErrorKind.badLine, entry.block.first.$1);
+  }
+  return _scalar(entry.value, entry.line);
+}
+
+/// A plain, single-quoted or double-quoted value, always as a string. A plain
+/// value is kept whole: nothing after a `#` is cut away.
+String _scalar(String value, int line) {
+  _refuseAnchor(value, line);
+  if (value.startsWith('[') || value.startsWith('{')) {
+    throw _Fail(SkillMdErrorKind.badValue, line);
+  }
+  if (value.startsWith('|') || value.startsWith('>')) {
+    throw _Fail(SkillMdErrorKind.blockScalar, line);
+  }
+  if (!value.startsWith('"') && !value.startsWith("'")) return value;
+  final quote = value[0];
+  final out = StringBuffer();
+  var i = 1;
+  while (i < value.length) {
+    final c = value[i++];
+    if (c == quote) {
+      if (quote == "'" && i < value.length && value[i] == "'") {
+        out.write("'");
+        i++;
+        continue;
+      }
+      final rest = value.substring(i);
+      if (rest.isNotEmpty && !RegExp(r'^ +#').hasMatch(rest)) break;
+      return out.toString();
+    }
+    if (c != r'\' || quote == "'") {
+      out.write(c);
+      continue;
+    }
+    if (i >= value.length) break;
+    final escape = value[i++];
+    switch (escape) {
+      case r'\' || '"' || '/':
+        out.write(escape);
+      case 'n':
+        out.write('\n');
+      case 'r':
+        out.write('\r');
+      case 't':
+        out.write('\t');
+      case 'u':
+        final hex = i + 4 <= value.length ? value.substring(i, i + 4) : '';
+        if (!RegExp(r'^[0-9A-Fa-f]{4}$').hasMatch(hex)) {
+          throw _Fail(SkillMdErrorKind.badValue, line);
+        }
+        out.writeCharCode(int.parse(hex, radix: 16));
+        i += 4;
+      default:
+        throw _Fail(SkillMdErrorKind.badValue, line);
+    }
+  }
+  throw _Fail(SkillMdErrorKind.badValue, line);
+}
+
+/// The names of `allowed-tools`: a string split on spaces and commas, a
+/// `[flow, list]` or a `- block` list. All are kept, or the file is refused.
+List<String> _tools(_Entry entry) {
+  final values = <(int, String)>[];
+  if (_isEmptyValue(entry.value)) {
+    for (final (number, line) in entry.block) {
+      final item = line.trim();
+      if (!item.startsWith('- ')) {
+        throw _Fail(SkillMdErrorKind.badLine, number);
+      }
+      values.add((number, _scalar(item.substring(2).trim(), number)));
+    }
+  } else {
+    if (entry.block.isNotEmpty) {
+      throw _Fail(SkillMdErrorKind.badLine, entry.block.first.$1);
+    }
+    if (entry.value.startsWith('[')) {
+      values.addAll(_flowList(entry.value, entry.line));
+    } else {
+      values.add((entry.line, _scalar(entry.value, entry.line)));
+    }
+  }
+
+  final names = <String>[];
+  for (final (number, value) in values) {
+    for (final name in value.split(_toolSeparator)) {
+      if (name.isEmpty) continue;
+      if (!_toolName.hasMatch(name)) {
+        throw _Fail(SkillMdErrorKind.badToolName, number);
+      }
+      if (names.length == skillToolsMax) {
+        throw _Fail(SkillMdErrorKind.tooManyTools, number);
+      }
+      names.add(name);
+    }
+  }
+  return names;
+}
+
+Iterable<(int, String)> _flowList(String value, int line) sync* {
+  if (!value.endsWith(']')) throw _Fail(SkillMdErrorKind.badValue, line);
+  final inner = value.substring(1, value.length - 1).trim();
+  var at = 0;
+  while (at < inner.length) {
+    final match = _flowItem.matchAsPrefix(inner, at);
+    if (match == null) throw _Fail(SkillMdErrorKind.badValue, line);
+    yield (line, _scalar(match[1]!.trim(), line));
+    at = match.end;
+  }
+}
+
+/// The keys under `metadata:`. Only one level: what nests deeper is skipped,
+/// except under a key of ours, which is then refused by [_singleValue].
+Map<String, _Entry> _metadata(_Entry entry) {
+  if (!_isEmptyValue(entry.value) && entry.value != '{}') {
+    throw _Fail(SkillMdErrorKind.badValue, entry.line);
+  }
+  if (entry.block.isEmpty) return const {};
+  final first = entry.block.first.$2;
+  final indent = first.length - first.trimLeft().length;
+  return _entries([
+    for (final (number, line) in entry.block)
+      if (line.length - line.trimLeft().length >= indent)
+        (number, line.substring(indent))
+      else
+        throw _Fail(SkillMdErrorKind.badLine, number),
+  ]);
+}
+
+/// The file name form of [name]: ASCII lowercase, digits and single hyphens,
+/// at most 64; `skill-<id>` when nothing is left.
+String skillSlug(String name, String id) {
+  final dashed = foldDiacritics(name)
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), '-')
+      .replaceAll(RegExp('^-'), '');
+  final slug = clipRunes(dashed, 64).replaceAll(RegExp(r'-$'), '');
+  return slug.isEmpty ? 'skill-$id' : slug;
+}
+
+/// A display name from a slug: "mix-nhac" becomes "Mix nhac".
+String humaniseSkillSlug(String slug) {
+  final words = slug.replaceAll(RegExp(r'[-_\s]+'), ' ').trim();
+  if (words.isEmpty) return '';
+  final first = String.fromCharCode(words.runes.first);
+  return first.toUpperCase() + words.substring(first.length);
+}
+
+/// A double-quoted scalar that [parseSkillMd] reads back as [value].
+String _quote(String value) {
+  final out = StringBuffer('"');
+  for (final r in value.runes) {
+    switch (r) {
+      case 0x22:
+        out.write(r'\"');
+      case 0x5C:
+        out.write(r'\\');
+      case 0x0A:
+        out.write(r'\n');
+      case 0x0D:
+        out.write(r'\r');
+      case 0x09:
+        out.write(r'\t');
+      case < 0x20 || (>= 0x7F && <= 0x9F) || 0x2028 || 0x2029:
+        out.write('\\u${r.toRadixString(16).padLeft(4, '0')}');
+      default:
+        out.writeCharCode(r);
+    }
+  }
+  out.write('"');
+  return out.toString();
+}
+
+String writeSkillMd(AiSkill skill) {
+  final tools = skill.tools;
+  return [
+    '---',
+    'name: ${_quote(skillSlug(skill.name, skill.id))}',
+    'description: ${_quote(skill.description)}',
+    if (tools != null && tools.isNotEmpty)
+      'allowed-tools: ${_quote(tools.join(' '))}',
+    'metadata:',
+    '  $_displayNameKey: ${_quote(skill.name)}',
+    if (tools != null && tools.isEmpty) '  $_toolsKey: ${_quote('none')}',
+    '---',
+    '',
+    skill.instructions,
+    '',
+  ].join('\n');
+}

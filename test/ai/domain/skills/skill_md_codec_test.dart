@@ -1,0 +1,250 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/skills/skill_md_codec.dart';
+
+SkillMdResult read(String text) {
+  final parsed = parseSkillMd(text);
+  if (parsed is SkillMdError) {
+    fail('${parsed.kind} at line ${parsed.line}');
+  }
+  return parsed as SkillMdResult;
+}
+
+String file(String frontmatter, [String body = 'Do it.']) =>
+    '---\n$frontmatter\n---\n\n$body\n';
+
+AiSkill skill({
+  String name = 'Mix',
+  String description = 'Short',
+  String instructions = 'Do it.',
+  List<String>? tools,
+}) => AiSkill(
+  id: '12',
+  name: name,
+  description: description,
+  instructions: instructions,
+  tools: tools,
+);
+
+void main() {
+  final longTools = [for (var i = 0; i < 64; i++) 't${'$i'.padLeft(63, '0')}'];
+  final roundTrips = <AiSkill>[
+    skill(),
+    skill(tools: []),
+    skill(tools: ['search', 'no_such_tool']),
+    skill(tools: ['*', 'Bash(git:*)', 'a/b.c-d']),
+    skill(tools: longTools),
+    skill(name: 'a: b'),
+    skill(name: '# not a comment', description: 'x # y'),
+    skill(name: 'say "hi"', description: "it's"),
+    skill(name: r'back\slash \n', description: r'C:\new\u0041'),
+    skill(name: 'Đường về', description: 'Lời bài hát tiếng Việt'),
+    skill(name: '🎵 Mix 🎵', description: '❤️'),
+    skill(name: '[list]', description: '{map}'),
+    skill(name: '|pipe', description: '>fold'),
+    skill(name: '&anchor', description: '*alias'),
+    skill(name: '!tag', description: '---'),
+    skill(name: 'x' * 40, description: 'y' * 100),
+    skill(description: ''),
+    skill(instructions: 'one\ntwo\n\nthree'),
+    skill(instructions: 'before\n---\nafter'),
+    skill(instructions: '---'),
+    skill(instructions: '\nstarts and ends with a break\n'),
+    skill(instructions: '  indented\n\tand tabbed  '),
+    skill(instructions: 'name: x\nallowed-tools: all'),
+    skill(instructions: ''),
+  ];
+  for (final (i, s) in roundTrips.indexed) {
+    test('round trip $i keeps "${s.name}"', () {
+      final back = read(writeSkillMd(s));
+      expect(back.name, s.name);
+      expect(back.description, s.description);
+      expect(back.instructions, s.instructions);
+      expect(back.tools, s.tools);
+      expect(back.removedInvisible, isFalse);
+    });
+  }
+
+  test('a line break or control in a written scalar stays escaped', () {
+    final written = writeSkillMd(
+      skill(name: 'a\nb', description: 'c\r\u2028d\u0001e'),
+    );
+    final back = read(written);
+    expect(back.name, 'a b');
+    expect(back.description, 'c  de');
+    expect(back.instructions, 'Do it.');
+    expect(written, contains(r'"c\r\u2028d\u0001e"'));
+  });
+
+  test('BOM and CRLF are read', () {
+    final back = read('\uFEFF---\r\nname: a-b\r\n---\r\n\r\nx\r\ny\r\n');
+    expect(back.name, 'A b');
+    expect(back.instructions, 'x\ny');
+    expect(back.tools, isNull);
+    expect(back.hasToolsLine, isFalse);
+  });
+
+  test('a body right after the closing line is kept', () {
+    expect(read('---\nname: a\n---\nx').instructions, 'x');
+    expect(read('---\nname: a\n---').instructions, '');
+  });
+
+  final toolForms = <String, List<String>>{
+    'allowed-tools: a b,c ,  d': ['a', 'b', 'c', 'd'],
+    'allowed-tools: "a b"': ['a', 'b'],
+    "allowed-tools: 'a b'": ['a', 'b'],
+    'allowed-tools: [a, "b", \'c\', d e,]': ['a', 'b', 'c', 'd', 'e'],
+    'allowed-tools:\n  - a\n  - "b c"': ['a', 'b', 'c'],
+    'allowed-tools:\n- a\n- b': ['a', 'b'],
+    'allowed-tools: # mine\n  - a': ['a'],
+    'allowed-tools: Read Bash(git:*)': ['Read', 'Bash(git:*)'],
+    'allowed-tools:': [],
+    'allowed-tools: []': [],
+  };
+  for (final MapEntry(key: form, value: names) in toolForms.entries) {
+    test('tools: $form', () {
+      final back = read(file('name: a\n$form'));
+      expect(back.tools, names);
+      expect(back.declaredTools, names);
+      expect(back.hasToolsLine, isTrue);
+    });
+  }
+
+  test('hilody-tools: none means no tool', () {
+    final back = read(file('name: a\nmetadata:\n  hilody-tools: none'));
+    expect(back.tools, isNotNull);
+    expect(back.tools, isEmpty);
+    expect(back.hasToolsLine, isFalse);
+  });
+
+  test('unknown keys and their nested lines are skipped', () {
+    final back = read(
+      file(
+        '# comment\n'
+        'license: MIT\n'
+        'extra:\n  allowed-tools: x\n  list:\n    - y\n\n'
+        'tags:\n- z\n'
+        'metadata:\n  other: 1\n  nested:\n    hilody-tools: none\n'
+        '  hilody-display-name: Shown\n'
+        'name: a',
+      ),
+    );
+    expect(back.name, 'Shown');
+    expect(back.tools, isNull);
+  });
+
+  test('a long or missing display name', () {
+    final long = read(file('name: ${'a' * 64}'));
+    expect(long.name, 'A${'a' * 39}');
+    expect(read(file('description: d')).name, '');
+  });
+
+  test('a plain value is not cut at #', () {
+    expect(read(file('description: use C # here')).description, 'use C # here');
+  });
+
+  test('hidden characters are removed and reported', () {
+    final tag = String.fromCharCode(0xE0041);
+    for (final text in [
+      file('name: a', 'x${tag}y'),
+      file('name: a${tag}b'),
+      file('name: a\ndescription: "\\u200B"'),
+      file('name: a\nmetadata:\n  hilody-display-name: "b\u202Ec"'),
+    ]) {
+      expect(read(text).removedInvisible, isTrue, reason: text);
+    }
+    expect(read(file('name: a', 'x${tag}y')).instructions, 'xy');
+  });
+
+  test('frontmatter at the byte limit and one past it', () {
+    // "k: " plus the line break are 4 bytes; "é" is 2.
+    String sized(int bytes) => file('k: é${'a' * (bytes - 6)}');
+    read(sized(skillMdFrontmatterMaxBytes));
+    final over = parseSkillMd(sized(skillMdFrontmatterMaxBytes + 1));
+    expect((over as SkillMdError).kind, SkillMdErrorKind.frontmatterTooLarge);
+  });
+
+  const k = SkillMdErrorKind.badValue;
+  final tools65 = List.filled(65, 'a').join(' ');
+  final errors = <(String, SkillMdErrorKind, int)>[
+    ('', SkillMdErrorKind.missingOpening, 1),
+    ('name: a', SkillMdErrorKind.missingOpening, 1),
+    ('--- \nname: a\n---', SkillMdErrorKind.missingOpening, 1),
+    ('---\nname: a\n', SkillMdErrorKind.missingClosing, 1),
+    (file('name: a\n\tx: 1'), SkillMdErrorKind.tab, 3),
+    (file('name: a\nnonsense'), SkillMdErrorKind.badLine, 3),
+    (file('  name: a'), SkillMdErrorKind.badLine, 2),
+    (file('"allowed-tools": a'), SkillMdErrorKind.badLine, 2),
+    (file('allowed\u200B-tools: a'), SkillMdErrorKind.badLine, 2),
+    (file('{allowed-tools: a}'), SkillMdErrorKind.badLine, 2),
+    (file('name: a\n  more'), SkillMdErrorKind.badLine, 3),
+    (file('name: a\n- x'), SkillMdErrorKind.badLine, 3),
+    (file('name: a\nname: b'), SkillMdErrorKind.duplicateKey, 3),
+    (file('metadata:\n  a: 1\n  a: 2'), SkillMdErrorKind.duplicateKey, 4),
+    (file('description: |\n  x'), SkillMdErrorKind.blockScalar, 2),
+    (file('license: >-\n  x'), SkillMdErrorKind.blockScalar, 2),
+    (file('name: &a x'), SkillMdErrorKind.anchorOrTag, 2),
+    (file('name: *a'), SkillMdErrorKind.anchorOrTag, 2),
+    (file('license: &a x'), SkillMdErrorKind.anchorOrTag, 2),
+    (file('name: !!str x'), SkillMdErrorKind.anchorOrTag, 2),
+    (file('allowed-tools:\n  - *a'), SkillMdErrorKind.anchorOrTag, 3),
+    (file('allowed-tools: [&a x]'), SkillMdErrorKind.anchorOrTag, 2),
+    (file('name: "open'), k, 2),
+    (file('name: "a" b'), k, 2),
+    (file(r'name: "\x41"'), k, 2),
+    (file(r'name: "\u00"'), k, 2),
+    (file('name: [a]'), k, 2),
+    (file('allowed-tools: [a'), k, 2),
+    (file('allowed-tools: [a, [b]]'), k, 2),
+    (file('allowed-tools: {a: b}'), k, 2),
+    (file('allowed-tools:\n  a: b'), SkillMdErrorKind.badLine, 3),
+    (file('allowed-tools: a\n  b'), SkillMdErrorKind.badLine, 3),
+    (file('metadata: {hilody-tools: none}'), k, 2),
+    (file('metadata:\n  hilody-tools: all'), k, 3),
+    (file('metadata:\n  hilody-tools:'), k, 3),
+    (file('metadata:\n  hilody-tools:\n    - x'), SkillMdErrorKind.badLine, 4),
+    (
+      file('metadata:\n    a: 1\n  hilody-tools: none'),
+      SkillMdErrorKind.badLine,
+      4,
+    ),
+    (file('allowed-tools: a;b'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: ${'a' * 65}'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: [a, "b!"]'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: a # b'), SkillMdErrorKind.badToolName, 2),
+    (file('allowed-tools: $tools65'), SkillMdErrorKind.tooManyTools, 2),
+    (
+      file('allowed-tools: a\nmetadata:\n  hilody-tools: none'),
+      SkillMdErrorKind.conflictingTools,
+      4,
+    ),
+  ];
+  for (final (i, (text, kind, line)) in errors.indexed) {
+    test('error $i is ${kind.name}', () {
+      final parsed = parseSkillMd(text);
+      expect(parsed, isA<SkillMdError>(), reason: text);
+      parsed as SkillMdError;
+      expect((parsed.kind, parsed.line), (kind, line), reason: text);
+    });
+  }
+
+  test('64 tools are the limit', () {
+    final names = List.filled(64, 'a').join(' ');
+    expect(read(file('allowed-tools: $names')).tools, hasLength(64));
+  });
+
+  test('slugs', () {
+    expect(skillSlug('Đường về', '1'), 'duong-ve');
+    expect(skillSlug('  A -- b!  ', '1'), 'a-b');
+    expect(skillSlug('!!!', '12'), 'skill-12');
+    expect(skillSlug('a' * 64, '1'), 'a' * 64);
+    expect(skillSlug('a' * 65, '1'), 'a' * 64);
+    expect(skillSlug('${'a' * 63} b', '1'), 'a' * 63);
+  });
+
+  test('humanised slugs', () {
+    expect(humaniseSkillSlug('mix-nhac_vui'), 'Mix nhac vui');
+    expect(humaniseSkillSlug('--'), '');
+    expect(humaniseSkillSlug('éo'), 'Éo');
+  });
+}
