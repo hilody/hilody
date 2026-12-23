@@ -7079,12 +7079,100 @@
   "lyricsReadingDictReady": "Downloaded",
   "lyricsReadingDictError": "Dictionary unavailable. Try downloading again.",
   "lyricsReadingClear": "Clear saved transliterations",
-  "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
+  "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics. The AI plugin has to be asked again for its own.",
   "lyricsReadingClearTitle": "Clear transliterations?",
-  "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.",
+  "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again. AI plugin transliterations need the plugin to be asked again.",
   "lyricsDiscardTitle": "Discard search results?",
   "lyricsDiscardKeep": "Stay",
   "lyricsDiscardConfirm": "Discard",
+  "lyricsReadingAiDesc": "Lyrics are sent to an AI plugin to transliterate",
+  "lyricsReadingPlugin": "AI transliteration plugin",
+  "lyricsReadingPluginSent": "The lyrics are sent to this plugin to transliterate them.",
+  "lyricsReadingPluginAdd": "Add an AI plugin",
+  "lyricsReadingPluginHint": "Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.",
+  "lyricsReadingUnset": "No plugin chosen · using on-device transliteration",
+  "lyricsReadingRunning": "Transliterating…",
+  "lyricsReadingNoCantonese": "The AI plugin can't read Cantonese yet",
+  "lyricsReadingAgain": "Transliterate again",
+  "lyricsReadingChangePlugin": "Change plugin",
+  "lyricsReadingFailRest": "{line} · lyrics use on-device transliteration",
+  "@lyricsReadingFailRest": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingFailPartial": "{line} · other lines use on-device transliteration",
+  "@lyricsReadingFailPartial": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingPausedLine": "The server reports too many requests (429) · you can try again after {time}",
+  "@lyricsReadingPausedLine": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingQuotaLine": "This API key has no requests left · wait for the next period or change plugin",
+  "lyricsReadingInvalidTitle": "The transliteration cannot be used",
+  "lyricsReadingInvalidLine": "{plugin} returned a transliteration that does not match the lyrics",
+  "@lyricsReadingInvalidLine": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingTooLongTitle": "The lyrics are too long to transliterate",
+  "lyricsReadingTooLongLine": "The lyrics exceed what {plugin} transliterates in one run",
+  "@lyricsReadingTooLongLine": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingUnsupportedTitle": "{plugin} does not transliterate {language}",
+  "@lyricsReadingUnsupportedTitle": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingUnsupportedLine": "Change plugin to transliterate this language",
+  "lyricsReadingDone": "Transliterated again · {plugin}",
+  "@lyricsReadingDone": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingBarDiffTitle": "Settings differ from the transliteration shown",
+  "lyricsReadingBarModel": "The saved one used {plugin} · {from}, now chosen {to}",
+  "@lyricsReadingBarModel": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

@@ -9,10 +9,14 @@ typedef JobKey = ({String hash, String installId, String target});
 
 /// What a job translates: the unique line texts and the song for context.
 class JobRequest {
-  const JobRequest({required this.lines, this.song});
+  const JobRequest({required this.lines, this.song, this.installedAt});
 
   final List<String> lines;
   final SongContext? song;
+
+  /// The install the user chose: nothing is sent to another one under the
+  /// same id. Null = any.
+  final int? installedAt;
 }
 
 /// What the engine says about a key while it is not just a saved row.
@@ -106,7 +110,10 @@ class ForcedPartial {
     required this.detected,
     required this.version,
     required this.settings,
+    this.installedAt,
   });
+
+  final int? installedAt;
 
   final Map<String, String> lines;
   final Map<String, String?> detected;
@@ -153,6 +160,7 @@ class JobState {
   // What is only in memory: lost with the job, never reused across plugin
   // versions.
   final forcedLines = <String, String>{};
+  final received = <String, String>{};
   final detected = <String, String?>{};
   int? partialVersion;
   String? partialSettings;
@@ -167,6 +175,7 @@ class JobState {
 
   void dropPartial() {
     forcedLines.clear();
+    received.clear();
     detected.clear();
     partialVersion = null;
     partialSettings = null;
@@ -180,6 +189,7 @@ class JobState {
     detected: Map.of(detected),
     version: partialVersion,
     settings: partialSettings,
+    installedAt: request.installedAt,
   );
 
   /// Takes over what an earlier forced run of the same key finished.

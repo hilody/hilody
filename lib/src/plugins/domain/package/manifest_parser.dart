@@ -81,6 +81,7 @@ PluginManifest _read(String text) {
   final translate = kind.isTranslation
       ? readTranslateSpec(root['translate']).spec
       : null;
+  final romanize = _readRomanizeSpec(root['romanize'], kind, scripts);
   final isChat = kind == PluginKind.aiChat;
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
@@ -103,9 +104,29 @@ PluginManifest _read(String text) {
     regexp: regexp,
     lyrics: lyrics,
     translate: translate,
+    romanize: romanize,
     chat: chat,
     config: config,
   );
+}
+
+TranslateSpec? _readRomanizeSpec(
+  Object? value,
+  PluginKind kind,
+  Map<String, String> scripts,
+) {
+  if (value == null) return null;
+  if (kind != PluginKind.aiTranslate) invalid('romanize');
+  final block = asObject(value);
+  if (block == null) invalid('romanize');
+  if (!scripts.containsKey('romanize')) invalid('script.romanize');
+  // Descriptive only (like `lyrics.romanized`): checked, not kept.
+  readBool(block, 'ruby', 'romanize');
+  return readTranslateSpec(
+    block,
+    block: 'romanize',
+    allowed: romanizeLanguageCodes,
+  ).spec;
 }
 
 LyricsSpec? _readLyricsSpec(Object? value) {

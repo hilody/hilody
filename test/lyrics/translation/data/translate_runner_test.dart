@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/data/translation/translate_runner.dart';
 import 'package:hilody/src/lyrics/domain/translation/translate_input.dart';
+import 'package:hilody/src/lyrics/domain/translation/translate_output.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart'
@@ -48,6 +49,26 @@ void main() {
   }
 
   group('the request', () {
+    test('takes its script name, kinds, input and reader from the '
+        'ChunkScript', () async {
+      runner = TranslateRunner(fake, pauses, script: const _OtherScript());
+      fake.on(_id, 'other', (r, _) => const RunOk('[]'));
+      final result = await run();
+      final request = fake.calls.single;
+      expect(request.script, 'other');
+      expect(request.kinds, {PluginKind.aiTranslate});
+      expect(request.input, {'n': 2});
+      expect(
+        result,
+        isA<ChunkFailed>().having(
+          (c) => c.failure,
+          'failure',
+          const TranslationFailure.invalidResponse(),
+        ),
+      );
+      expect(fake.rejectedOutputs.single, (_id, 'other', 'nope'));
+    });
+
     test('is a translate run of the translate family, input logging off, '
         'no configAppend', () async {
       fake.on(_id, 'translate', (r, _) => translated(r));
@@ -340,4 +361,26 @@ void main() {
       expect(fake.rejectedOutputs.single.$3, 'mostly empty');
     });
   });
+}
+
+class _OtherScript implements ChunkScript {
+  const _OtherScript();
+
+  @override
+  String get name => 'other';
+
+  @override
+  Set<PluginKind> get kinds => const {PluginKind.aiTranslate};
+
+  @override
+  Map<String, Object?> input(
+    List<String> lines,
+    String to, {
+    SongContext? song,
+    List<String>? allLines,
+  }) => {'n': lines.length};
+
+  @override
+  TranslateOutput read(String json, List<String> sent, String to) =>
+      const TranslateRejected('nope');
 }

@@ -224,6 +224,9 @@ some lyrics under the effective preferences. `lyrics/` sees only the
   romanized line separately, and the engine fills the rest
   (`mergeLyricsReadings`, compared by primary language subtag). The "on-device
   only" source drops the plugin part.
+- At the "AI plugin" source the order is bracketed readings in the words, then
+  the AI plugin, then the engine, part by part. What came with the lyrics from
+  a lyrics plugin is not used. A Cantonese song keeps the rule above.
 - `CachedRomanizer` keeps engine batches in `lyrics_readings`, keyed by the
   hash of the texts, `engine` and the language, with the reading version
   (`hilody_text::READING_VERSION`) and the dictionary version and install. A row
@@ -240,6 +243,49 @@ after 60 idle seconds or on memory pressure, never during a read.
 reads until the files are settled. A dictionary that does not load, or has a
 leftover load marker, is not loaded again and shows `DictError(loadFailed)`.
 Installing or removing one recomputes the open song (`installedDictProvider`).
+
+### AI plugin readings
+
+`trackAiReadingProvider` (`state/reading/ai_reading_providers.dart`) is a
+`TrackTranslation` over a second job engine (its own gate), the `romanize`
+script and `AiReadingStore`.
+
+- **Consent.** Lyrics are sent only when the source is the AI one and the user
+  chose a plugin with a `romanize` script (`lyrics.reading.ai_plugin`, or the
+  song's `track_reading_prefs.ai_plugin`). The choice is the pair `install_id`
+  + `installed_at`: an update in place keeps it, another package under the same
+  id does not. It is checked again before every chunk. A song whose own choice
+  went stale does not fall back to the global one. Inputs still loading send
+  nothing.
+- **When.** Only while the lyrics are open: `LyricsBody` (mobile lyrics screen,
+  desktop lyrics column) and the translate modal mark the track
+  (`watchLyricsOpen`; a hidden subtree marks nothing, a popped route lets go at
+  the pop). The sung line, the lyrics card and Song info only read what is
+  saved. An app that is `hidden`, `paused` or `detached` has nothing open
+  (`inactive`, such as a window without focus, still counts); coming back sends
+  only the missing lines. Limit: on Wayland a minimised window may not be
+  reported to the app, so it then still counts as shown. A re-run or retry the
+  user pressed runs to its end; once it ends it gives no further right. A
+  failure does not retry by itself (a saved plugin config does, while open).
+- **One gate.** `ReadingJobsNotifier` answers from the state of the moment, at
+  the start of a job, before each chunk, once a slot is held and on an automatic
+  retry: the open lyrics of a track ask for exactly this job, with every input
+  loaded (not loading again, no error), or the user pressed it, it still runs
+  and its plugin is still the chosen install. The runner also refuses another
+  install than the planned one (`expectedInstalledAt`). Reinstalling a plugin
+  drops the old install's job and failure.
+- **What.** The unique lines of the song's own language, bracketed readings
+  taken out; lines holding both kana and Hangul are left to the engine; no
+  title or artist. Nothing for reading off, the style "off", or a `yue` tag of
+  the track or the lyrics.
+- **Cache.** `lyrics_readings` with `source` = `install_id`, `language` = the
+  lyrics' language and `content_hash` = SHA-256 of the sent lines. A value `''`
+  is a line answered unusably and is not asked again; a value that does not
+  decode is dropped and asked again. A saved reading made with another model or
+  plugin version reads as differing (style and note are translation's).
+  Clearing the reading cache leaves the open lyrics as shown: a run keeps the
+  lines it already has, and a complete reading only reads as differing after a
+  model change or update until the lyrics are closed.
 
 ## Offline reading dictionaries
 
@@ -365,11 +411,14 @@ the previous availability. Errors are reported through `DictStatus`.
     [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
     (`SoonRow` speech-to-lyrics).
   - `ReadingSettingsPage` at `/settings/lyrics/reading` controls transliteration
-    by language, text size, source and on-device dictionaries. Off there is off
+    by language, text size, source and on-device dictionaries. With the AI
+    plugin as source, `ReadingPluginRow` chooses the plugin of every song;
+    choosing only stores it. Off there is off
     for every song; one song's own choice (style, source, switched off) is made
     in the Translate lyrics modal (see
     [lyrics-translation.md](lyrics-translation.md)). Its data row
     uses the `StoredData` interface to measure and clear `ReadingCache`.
     Clearing removes generated readings and plugin readings from cached online
     lyrics in one transaction. Kept lyrics retain their own copies. On-device
-    readings regenerate on opening lyrics. Plugin readings require a new search.
+    readings regenerate on opening lyrics. Plugin readings require a new search. AI
+    plugin readings need the plugin to be asked again.

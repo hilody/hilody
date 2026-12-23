@@ -214,8 +214,12 @@ class PluginRunner {
         }
         slot = taken;
     }
-
     try {
+      // Last look before anything is sent: the wait may have been long.
+      if (request.stillWanted?.call() == false) {
+        slot.release();
+        return const RunCancelled(RunCancelReason.caller);
+      }
       if (!_engineReset) {
         _engineReset = true;
         _engine.reset();

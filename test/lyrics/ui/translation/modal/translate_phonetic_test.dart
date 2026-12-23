@@ -489,7 +489,7 @@ void main() {
               find.widgetWithText(SelectionRow, 'AI plugin'),
             )
             .enabled,
-        isFalse,
+        isTrue,
       );
 
       await tap(tester, h, find.text('On device only'));
