@@ -2,6 +2,8 @@
 /// filled values go in as typed ones, so nothing is written until Save.
 library;
 
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
 import '../../../foundation/path/posix_path.dart';
 import '../scan/artist_split.dart';
 import '../tags/tag_editor.dart';
@@ -123,24 +125,35 @@ bool _sameScripts(String a, String b) {
   return x.length == y.length && x.containsAll(y);
 }
 
-/// Whether [release] is the album the song already has: its name and artists
-/// agree with everything the song holds. Never for a song without an album.
+/// Whether [release] is the album every one of [albums] and [albumArtists]
+/// names. Album artists the source sent unusable are not compared.
+bool _isAlbum(
+  SongRelease release,
+  List<String> albums,
+  List<String> albumArtists,
+  ArtistSplitRules? rules,
+) {
+  if (!albums.every((a) => songExactKey(a) == songExactKey(release.album))) {
+    return false;
+  }
+  if (release.wrong.contains(TrackEditField.albumArtist)) return true;
+  final theirs = songArtistKeys([release.albumArtists.join('; ')], rules);
+  return albumArtists.every((a) {
+    final mine = songArtistKeys([a], rules);
+    return mine.length == theirs.length && mine.containsAll(theirs);
+  });
+}
+
+/// Whether [release] is the album the song already has: it agrees with
+/// everything the song holds. Never for a song without an album.
 bool _isSameAlbum(
   TagDraft draft,
   SongRelease release,
   ArtistSplitRules? rules,
 ) {
   final albums = _held(draft, TrackEditField.album);
-  if (albums.isEmpty) return false;
-  Set<String> keys(String value) => {
-    for (final n in splitForCompare(value, rules)) songExactKey(n),
-  };
-  final theirs = keys(release.albumArtists.join('; '));
-  return albums.every((a) => songExactKey(a) == songExactKey(release.album)) &&
-      _held(draft, TrackEditField.albumArtist).every((a) {
-        final mine = keys(a);
-        return mine.length == theirs.length && mine.containsAll(theirs);
-      });
+  final artists = _held(draft, TrackEditField.albumArtist);
+  return albums.isNotEmpty && _isAlbum(release, albums, artists, rules);
 }
 
 /// The releases in the order to list them: the song's album name first, then
@@ -172,15 +185,19 @@ SongFill buildSongFill(
   final candidate = match.candidate;
   var unchanged = 0;
 
-  SongFillCell? cell(TrackEditField f, String? to, {bool names = false}) {
+  // [counted] is off for a value that is not the source's.
+  SongFillCell? cell(
+    TrackEditField f,
+    String? to, {
+    bool names = false,
+    bool counted = true,
+  }) {
     final from = _shown(draft, f);
-    final number = int.tryParse(from);
-    if (to == null ? from.isEmpty : from == to) {
-      if (to != null) unchanged++;
-      return null;
-    }
-    if (to != null && number != null && number == int.tryParse(to)) {
-      unchanged++;
+    // A file may hold decomposed accents: the same text.
+    if (to == null
+        ? from.isEmpty
+        : TagDraft.same(f, unorm.nfc(from), unorm.nfc(to))) {
+      if (to != null && counted) unchanged++;
       return null;
     }
     final split = names && to != null ? splitArtists([to], rules: rules) : null;
@@ -195,7 +212,7 @@ SongFill buildSongFill(
   final preTick = mayPreTick(
     match,
     query: query,
-    songTitle: _shown(draft, TrackEditField.title),
+    songTitles: _held(draft, TrackEditField.title),
     songArtists: _held(draft, TrackEditField.artist),
     rules: rules,
   );
@@ -252,8 +269,26 @@ SongFill buildSongFill(
 
   final same = _isSameAlbum(draft, chosen, rules);
   final group = !same;
-  // What the old album's fields held does not belong to another album.
-  final clears = group && hasAlbum;
+  final opened = draft.songs.single;
+  final openedAlbum = opened.value(TrackEditField.album);
+  final openedArtist = opened.value(TrackEditField.albumArtist);
+  final otherAlbum =
+      openedAlbum.trim().isNotEmpty &&
+      !_isAlbum(
+        chosen,
+        [openedAlbum],
+        [if (openedArtist.trim().isNotEmpty) openedArtist],
+        rules,
+      );
+  // Where a field the source knows nothing about goes. Another album's values
+  // do not carry over. Otherwise the song gets back what it opened with, which
+  // undoes an earlier fill; a song without any album keeps its value.
+  String? fallback(TrackEditField f) {
+    if (otherAlbum) return null;
+    final value = hasAlbum ? opened.value(f) : _shown(draft, f);
+    return value.isEmpty ? null : value;
+  }
+
   final albumRows = <SongFillRow>[];
   void add(List<SongFillCell?> cells) {
     final changed = cells.nonNulls.toList();
@@ -262,8 +297,15 @@ SongFill buildSongFill(
     }
   }
 
+  void absent(List<TrackEditField> fields) {
+    if (!group || chosen!.wrong.contains(fields.first)) return;
+    add([for (final f in fields) cell(f, fallback(f), counted: false)]);
+  }
+
   void single(TrackEditField f, String? to, {bool names = false}) {
-    if (to != null || (clears && !chosen!.wrong.contains(f))) {
+    if (to == null) {
+      absent([f]);
+    } else {
       add([cell(f, to, names: names)]);
     }
   }
@@ -275,16 +317,18 @@ SongFill buildSongFill(
     int? total,
   ) {
     if (no == null) {
-      if (clears && !chosen!.wrong.contains(noField)) {
-        add([cell(noField, null), cell(totalField, null)]);
-      }
+      absent([noField, totalField]);
       return;
     }
-    // A number without a total keeps the old one only on the same album and
-    // while it still fits, or Save would refuse.
-    final old = int.tryParse(_shown(draft, totalField).trim());
-    final keep = total == null && same && old != null && no <= old;
-    add([cell(noField, '$no'), if (!keep) cell(totalField, total?.toString())]);
+    // A number without a total keeps the old one, unless it belongs to another
+    // album or no longer fits (Save would refuse).
+    var to = total?.toString();
+    if (total == null) {
+      final old = group ? fallback(totalField) : _shown(draft, totalField);
+      final n = int.tryParse(old?.trim() ?? '');
+      if (n != null && no <= n) to = old;
+    }
+    add([cell(noField, '$no'), cell(totalField, to, counted: total != null)]);
   }
 
   single(TrackEditField.album, chosen.album);

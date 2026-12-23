@@ -334,4 +334,76 @@ void main() {
     expect(d.changed(date), isFalse);
     expect(d.changed(trackNo), isFalse);
   });
+
+  group('what the source lacks goes back to the opened values', () {
+    const bare = SongRelease(album: 'Love Songs');
+    const mine = SongRelease(album: 'Mine');
+
+    /// The values after filling each of [picks] in turn.
+    List<String?> after(
+      Map<TrackEditField, String?> values,
+      List<SongRelease> picks,
+    ) {
+      final d = draft(values);
+      for (final r in picks) {
+        applySongFill(d, fill(d, releases: [r], picked: r).albumRows);
+      }
+      return [for (final f in TrackEditField.values) d.shown(f)];
+    }
+
+    test('a song without an album', () {
+      final values = {date: '2000', trackNo: '5'};
+      final direct = after(values, [bare]);
+      expect(after(values, [help, bare]), direct);
+      expect(after(values, [bare, help, bare]), direct);
+    });
+
+    test('the album it opened with', () {
+      final values = {album: 'Mine', date: '2000', trackNo: '5'};
+      expect(after(values, [help, mine]), after(values, []));
+    });
+
+    test('a number without a total, on the album it opened with', () {
+      const numbered = SongRelease(album: 'Mine', trackNo: 7);
+      final values = {album: 'Mine', trackNo: '5', trackTotal: '9'};
+      expect(after(values, [help, numbered]), after(values, [numbered]));
+    });
+  });
+
+  test('a value given back is not counted as agreeing', () {
+    final d = draft({title: 'Yesterday', artist: 'The Beatles', date: '2000'});
+    applySongFill(d, fill(d, picked: help).albumRows);
+    d.type(date, '2000');
+    final f = fill(d, releases: [love], picked: love);
+    expect(f.unchanged, 2);
+  });
+
+  test('only number fields compare as numbers', () {
+    for (final (from, to) in [('007', '7'), ('0x10', '16')]) {
+      final f = fill(draft({title: from}), name: to);
+      expect(lines(f.rows).first, 'title: $from>$to');
+    }
+  });
+
+  test('decomposed accents are the same text', () {
+    final f = fill(draft({title: 'Vi\u0300 Anh'}), name: 'V\u00ec Anh');
+    expect(f.rows.map((r) => r.cells.single.field), [artist]);
+    expect(f.unchanged, 1);
+  });
+
+  test('an unusable album artist does not make another album', () {
+    const r = SongRelease(album: 'Help!', wrong: {albumArtist});
+    final d = draft({album: 'Help!', albumArtist: 'X', date: '2000'});
+    expect(fill(d, releases: [r]).albumMode, SongAlbumMode.sameAlbum);
+  });
+
+  test('no album artist when opened: the artist stays unticked', () {
+    final d = draft({album: 'Help!'})..type(albumArtist, 'X');
+    expect(fill(d).rows.last.ticked, isFalse);
+  });
+
+  test('a "feat." in the opened title blocks the ticks', () {
+    final d = draft({title: 'Yesterday ft X'})..type(title, '');
+    expect(fill(d).rows.map((r) => r.ticked), [false, false]);
+  });
 }

@@ -40,7 +40,7 @@ bool tick(
 }) => mayPreTick(
   judge(title, artist, c),
   query: SongQuery(title: title, artist: artist),
-  songTitle: songTitle ?? title,
+  songTitles: [songTitle ?? title],
   songArtists: songArtists ?? [artist],
 );
 
@@ -234,5 +234,77 @@ void main() {
       tick('Bùa Yêu', 'Bích Phương', c, songTitle: 'Bùa Yêu (feat. X)'),
       isFalse,
     );
+  });
+
+  test('"feat." written any way blocks the tick', () {
+    final c = song('Bùa Yêu', ['Bích Phương']);
+    for (final guest in [
+      'feat X',
+      'ft X',
+      'FT. X',
+      'featuring X',
+      '(feat X)',
+      '[ft X]',
+      '（feat. X）',
+      'ｆｅａｔ． X',
+    ]) {
+      expect(
+        tick('Bùa Yêu', 'Bích Phương', c, songTitle: 'Bùa Yêu $guest'),
+        isFalse,
+        reason: guest,
+      );
+    }
+    for (final word in ['Left', 'Feature', 'Defeat', 'Soft', 'Ft2']) {
+      expect(tick(word, 'A', song(word, ['A'])), isTrue, reason: word);
+    }
+  });
+
+  test('wide brackets around a guest do not change the title', () {
+    expect(judge('夜（feat. B）', 'A', song('夜', ['A'])).level, match);
+    expect(judge('夜', 'A', song('夜　（ft　B）', ['A'])).level, match);
+    expect(judge('夜 (  ft B)', 'A', song('夜', ['A'])).level, match);
+  });
+
+  test('the whole artist text counts, both ways', () {
+    for (final (mine, theirs) in [
+      ('Tyler, The Creator', 'Tyler The Creator'),
+      ('Tyler The Creator', 'Tyler, The Creator'),
+    ]) {
+      final c = song('Song', [theirs]);
+      expect(judge('Song', mine, c).level, match, reason: mine);
+    }
+  });
+
+  test('every artist the song holds has to fit', () {
+    final c = song('Song', ['A']);
+    expect(tick('Song', 'A', c, songArtists: ['A', 'C']), isFalse);
+    expect(tick('Song', 'A', c, songArtists: ['C', 'A']), isFalse);
+  });
+
+  test('a run of spaces does not stall the split', () {
+    final watch = Stopwatch()..start();
+    splitForCompare('a${' ' * 30000}b', null);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
+  test('a long tag does not stall the ranking', () {
+    final albums = [for (var j = 0; j < 50; j++) '$j'];
+    final candidates = [
+      for (var i = 0; i < 10; i++)
+        song('Song', ['A'], id: '$i', albums: albums),
+    ];
+    for (final long in [
+      'a${' ' * 1022}b',
+      '(feat ' * 170,
+      'Tuyển tập những bài hát ' * 42,
+    ]) {
+      final watch = Stopwatch()..start();
+      rankSongMatches(
+        query: SongQuery(title: long, artist: long),
+        candidates: candidates,
+        albums: [long],
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    }
   });
 }

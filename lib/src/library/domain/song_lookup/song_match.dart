@@ -9,7 +9,7 @@ import '../scan/artist_split.dart';
 import 'song_candidate.dart';
 
 /// Songs further apart in length than this are not the same recording.
-const songDurationToleranceMs = 3000;
+const _durationToleranceMs = 3000;
 
 /// The two texts that were sent to the plugin.
 class SongQuery {
@@ -49,10 +49,21 @@ class SongMatch {
   final int? offSeconds;
 }
 
+// Only for text whose spaces are collapsed: with `\s*`, or an unbounded
+// bracket, a long tag takes quadratic time.
 final _feat = RegExp(
-  r'\s*[(\[]\s*(?:feat|ft|featuring)\b\.?[^)\]]*[)\]]|\s+(?:feat|ft)\.\s.*$',
+  r' ?[(\[] ?(?:feat|ft|featuring)\b\.?[^)\]]{0,300}[)\]]| (?:feat|ft)\. .*$',
   caseSensitive: false,
 );
+// Any spelling, for the tick only: a false hit costs one tap. Latin letters
+// around it make another word ("Left", "Feature").
+final _guest = RegExp(
+  r'(?<![\p{Script=Latin}\p{N}])(?:feat|ft|featuring)'
+  r'(?![\p{Script=Latin}\p{N}])',
+  caseSensitive: false,
+  unicode: true,
+);
+final _spaces = RegExp(r'\s+');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 
 /// Case, punctuation, spaces and width are ignored; accents are kept.
@@ -65,8 +76,11 @@ String songExactKey(String text) {
 
 /// [songExactKey] without the "feat." part and without accents (kana voicing
 /// marks stay).
-String _looseKey(String text) =>
-    foldDiacritics(songExactKey(text.replaceAll(_feat, '')));
+String _looseKey(String text) {
+  // NFKC first: it turns wide brackets and dots into the ones [_feat] knows.
+  final plain = unorm.nfkc(text).replaceAll(_spaces, ' ');
+  return foldDiacritics(songExactKey(plain.replaceAll(_feat, '')));
+}
 
 // Only for comparing: the text put into the song is never cut at these.
 final _compareSeparators = RegExp(
@@ -76,12 +90,22 @@ final _compareSeparators = RegExp(
 
 /// The names in [value], split by the user's rules and further at `,` `&` `x`.
 List<String> splitForCompare(String value, ArtistSplitRules? rules) => [
-  for (final name in splitArtists([value], rules: rules))
+  // Collapsed first: the separator patterns are quadratic on runs of spaces.
+  for (final name in splitArtists([
+    value.replaceAll(_spaces, ' '),
+  ], rules: rules))
     ...name.split(_compareSeparators).where((n) => n.isNotEmpty),
 ];
 
+/// The names in [values] as compared with their accents.
+Set<String> songArtistKeys(Iterable<String> values, ArtistSplitRules? rules) =>
+    {
+      for (final v in values)
+        for (final name in splitForCompare(v, rules)) songExactKey(name),
+    };
+
 /// A tag that names nobody.
-bool isBlankArtist(String artist) => const {
+bool _isBlankArtist(String artist) => const {
   '',
   'unknown',
   'unknown artist',
@@ -128,12 +152,13 @@ bool _isOtherVersion(SongCandidate c, List<String> own) {
 SongMatch _judge(
   SongCandidate c,
   SongQuery query,
+  Set<String> albumKeys,
   List<String> albums,
   int? durationMs,
   ArtistSplitRules? rules,
 ) {
   final titleFits = _looseKey(c.title) == _looseKey(query.title);
-  final noArtist = isBlankArtist(query.artist);
+  final noArtist = _isBlankArtist(query.artist);
   var artistFits = false;
   if (!noArtist) {
     final theirs = {
@@ -150,12 +175,11 @@ SongMatch _judge(
   final off = durationMs != null && c.durationMs != null
       ? (durationMs - c.durationMs!).abs()
       : null;
-  final close = off != null && off <= songDurationToleranceMs;
-  final otherAlbum = albums.any(
-    (album) =>
-        album.trim().isNotEmpty &&
-        !c.releases.any((r) => _looseKey(r.album) == _looseKey(album)),
-  );
+  final close = off != null && off <= _durationToleranceMs;
+  final released = albumKeys.isEmpty
+      ? const <String>{}
+      : {for (final r in c.releases) _looseKey(r.album)};
+  final otherAlbum = !released.containsAll(albumKeys);
   final reasons = [
     if (!titleFits) SongMatchReason.otherTitle,
     if (noArtist)
@@ -200,8 +224,13 @@ List<SongMatch> rankSongMatches({
   int off(SongMatch m) => durationMs == null || m.candidate.durationMs == null
       ? 1 << 40
       : (durationMs - m.candidate.durationMs!).abs();
+  final albumKeys = {
+    for (final a in albums)
+      if (a.trim().isNotEmpty) _looseKey(a),
+  };
   final matches = [
-    for (final c in candidates) _judge(c, query, albums, durationMs, rules),
+    for (final c in candidates)
+      _judge(c, query, albumKeys, albums, durationMs, rules),
   ];
   final order = [for (var i = 0; i < matches.length; i++) i]
     ..sort((a, b) {
@@ -215,11 +244,12 @@ List<SongMatch> rankSongMatches({
 /// Whether the title and artist of [match] may be ticked in advance: a match
 /// whose title is right down to its accents and that names exactly the song's
 /// artists ([songArtists], the non-blank artist texts the song holds; the
-/// searched artist without one).
+/// searched artist without one). Neither the searched title nor any of
+/// [songTitles] may name a guest.
 bool mayPreTick(
   SongMatch match, {
   required SongQuery query,
-  required String songTitle,
+  List<String> songTitles = const [],
   List<String> songArtists = const [],
   ArtistSplitRules? rules,
 }) {
@@ -227,20 +257,18 @@ bool mayPreTick(
   if (songExactKey(match.candidate.title) != songExactKey(query.title)) {
     return false;
   }
-  // A "feat." in the title names artists that are not compared here.
-  if (_feat.hasMatch(query.title) || _feat.hasMatch(songTitle)) return false;
-  Set<String> keys(Iterable<String> values) => {
-    for (final v in values)
-      for (final name in splitForCompare(v, rules)) songExactKey(name),
-  };
-  final theirs = keys(match.candidate.artists);
+  // A "feat." in a title names artists that are not compared here.
+  if ([query.title, ...songTitles].any((t) => _guest.hasMatch(unorm.nfkc(t)))) {
+    return false;
+  }
+  final theirs = songArtistKeys(match.candidate.artists, rules);
   var own = [
     for (final a in songArtists)
-      if (!isBlankArtist(a)) a,
+      if (!_isBlankArtist(a)) a,
   ];
   if (own.isEmpty) own = [query.artist];
   return own.every((a) {
-    final mine = keys([a]);
+    final mine = songArtistKeys([a], rules);
     return mine.length == theirs.length && mine.containsAll(theirs);
   });
 }

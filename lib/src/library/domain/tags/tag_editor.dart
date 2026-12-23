@@ -214,19 +214,19 @@ class TagDraft {
     if (!picked && shown(f) == null && _clean(text).isEmpty) return;
     // After a ↶, typing what is already shown must not undo the ↶.
     final now = _reverted.contains(f) ? shown(f) : null;
-    if (now != null && _same(f, _clean(text), _clean(now))) return;
+    if (now != null && same(f, _clean(text), _clean(now))) return;
     final initial = _initial(f);
     _reverted.remove(f);
     refused.remove(f);
-    if (initial != null && _same(f, _clean(text), _clean(initial))) {
+    if (initial != null && same(f, _clean(text), _clean(initial))) {
       _typed.remove(f);
     } else {
       _typed[f] = text;
     }
   }
 
-  /// "012" is the number 12.
-  static bool _same(TrackEditField f, String a, String b) {
+  /// Whether two texts of [f] save the same: "012" is the number 12.
+  static bool same(TrackEditField f, String a, String b) {
     if (a == b) return true;
     final n = _numbers.contains(f) ? int.tryParse(a) : null;
     return n != null && n == int.tryParse(b);

@@ -16,6 +16,9 @@ const maxSongText = 300;
 const maxSongVersionText = 200;
 const maxSongIdLength = 256;
 
+/// An answer of broken items would otherwise give a reason for each.
+const maxSongDropReasons = 3;
+
 /// Title plus artists, and album plus album artists: together they stay well
 /// under what one song's saved edits may hold.
 const maxSongJoinedBytes = 2 * 1024;
@@ -118,19 +121,23 @@ SongAnswer readSongCandidates(String json) {
   final candidates = <SongCandidate>[];
   final dropped = <String>[];
   final seen = <String>{};
+  void note(String reason) {
+    if (dropped.length < maxSongDropReasons) dropped.add(reason);
+  }
+
   for (var i = 0; i < data.length; i++) {
     if (candidates.length >= maxSongCandidates) {
-      dropped.add('results past the $maxSongCandidates-th were ignored');
+      note('results past the $maxSongCandidates-th were ignored');
       break;
     }
     final c = _candidate(data[i], (what) {
-      dropped.add('result #${i + 1}: $what');
+      note('result #${i + 1}: $what');
     });
     if (c == null) continue;
     if (seen.add(c.id)) {
       candidates.add(c);
     } else {
-      dropped.add('result #${i + 1}: "id" repeats an earlier result');
+      note('result #${i + 1}: "id" repeats an earlier result');
     }
   }
   if (data.isNotEmpty && candidates.isEmpty) {
@@ -170,7 +177,11 @@ SongCandidate? _candidate(Object? item, void Function(String) drop) {
       return bad('bad "version"');
     }
     version = _clean(rawVersion);
-    if (version.runes.length > maxSongVersionText) return bad('bad "version"');
+    // A note of hidden characters only is unreadable, not absent.
+    if (version.runes.length > maxSongVersionText ||
+        (version.isEmpty && rawVersion.trim().isNotEmpty)) {
+      return bad('bad "version"');
+    }
   }
   final ms = _integer(item['durationMs']);
   final releases = <SongRelease>[];
@@ -275,12 +286,23 @@ SongRelease? _release(Object? item) {
 
 final _breaks = RegExp(r'[\t\n\v\f\r\u0085\u2028\u2029]');
 final _spaces = RegExp(r'\s+');
+// Characters that show nothing but are not "format" ones.
+final _blanks = RegExp(r'[\u034f\u115f\u1160\u2800\u3164\uffa0]');
+// Variation selectors stay inside a name (emoji, kanji forms), not alone.
+final _selectorsOnly = RegExp(
+  r'^[\ufe00-\ufe0f\u{e0100}-\u{e01ef} ]+$',
+  unicode: true,
+);
 
-String _clean(String raw) => raw
-    .replaceAll(_breaks, ' ')
-    .replaceAll(unsafeFormatChars, '')
-    .replaceAll(_spaces, ' ')
-    .trim();
+String _clean(String raw) {
+  final text = raw
+      .replaceAll(_breaks, ' ')
+      .replaceAll(unsafeFormatChars, '')
+      .replaceAll(_blanks, '')
+      .replaceAll(_spaces, ' ')
+      .trim();
+  return _selectorsOnly.hasMatch(text) ? '' : text;
+}
 
 /// The cleaned string of 1 to [max] characters; null otherwise. Never cut.
 String? _text(Object? raw, int max) {

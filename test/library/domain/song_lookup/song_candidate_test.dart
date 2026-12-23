@@ -198,4 +198,22 @@ void main() {
     final r = release({'trackNo': 999});
     expect((r.trackNo, r.trackTotal, r.wrong.length), (999, null, 0));
   });
+
+  test('invisible characters outside the format group', () {
+    for (final hidden in ['\u3164', '\u115f', '\u2800', '\u034f', '\ufe0f']) {
+      dropped({'title': hidden});
+      dropped({'version': hidden});
+    }
+    expect(one({'title': 'a\u3164b'}).title, 'ab');
+    expect(one({'title': '\u2764\ufe0f'}).title, '\u2764\ufe0f');
+  });
+
+  test('a version with half a character drops the candidate', () {
+    dropped({'version': 'live\ud800'});
+  });
+
+  test('only the first few reasons are kept', () {
+    final answer = readSongCandidates(jsonEncode([0, 0, 0, 0, 0, song()]));
+    expect(answer.dropped.length, maxSongDropReasons);
+  });
 }
