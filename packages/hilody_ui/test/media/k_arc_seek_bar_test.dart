@@ -52,7 +52,7 @@ Widget _page(
   _Log log, {
   Duration position = const Duration(seconds: 20),
   Duration? duration = _total,
-  Object track = 'a',
+  Object? track = 'a',
   bool playing = false,
   bool enabled = true,
   bool reduceMotion = false,
@@ -60,6 +60,7 @@ Widget _page(
   ArcGeometry? geometry,
   double? slop,
   bool gone = false,
+  KFlatLook look = const KFlatLook(),
   Duration? length,
   double textScale = 1,
   String Function(Duration at)? timeLabel,
@@ -92,6 +93,7 @@ Widget _page(
                 duration: duration,
                 length: length,
                 track: track,
+                look: look,
                 enabled: enabled,
                 playing: playing,
                 skin: skin,
@@ -183,6 +185,18 @@ String _clock(Duration at) {
   return at.inHours > 0
       ? '${at.inHours}:${two(minutes)}:$seconds'
       : '$minutes:$seconds';
+}
+
+/// What the bar's painter of type [name] draws; empty when it is not there.
+List<Symbol> _drawn(WidgetTester tester, String name) {
+  final canvas = TestRecordingCanvas();
+  for (final paint in tester.widgetList<CustomPaint>(
+    find.byType(CustomPaint),
+  )) {
+    if ('${paint.painter.runtimeType}' != name) continue;
+    paint.painter!.paint(canvas, tester.getSize(find.byType(KArcSeekBar)));
+  }
+  return [for (final call in canvas.invocations) call.invocation.memberName];
 }
 
 /// Lets the travel finish (250 out, 400 back).
@@ -525,6 +539,77 @@ void main() {
     }
   });
 
+  testWidgets('a flat drag that leaves the rising end is left to the page', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    // 40 degrees below level: wider than tall, yet across the track there.
+    final step = Offset.fromDirection(40 * math.pi / 180, 5);
+    final finger = await tester.startGesture(_rest.point(0.95));
+    for (var i = 0; i < 12; i++) {
+      await finger.moveBy(step);
+    }
+    await finger.up();
+    await tester.pump();
+    expect(log.under, ['sideways']);
+    expect(log.events, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a cancelled touch never seeks', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await _dragAlong(tester, 0.3, 0.7);
+    await finger.cancel();
+    await tester.pump();
+    expect(log.seeks, isEmpty);
+    expect(log.events, ['start', 'end']);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('removed during a drag it says the scrub is over', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await _dragAlong(tester, 0.3, 0.7);
+    expect(log.scrubs.last, isNotNull);
+    await tester.pumpWidget(_page(log, gone: true));
+    await tester.pump();
+    expect(log.scrubs.last, isNull);
+    await finger.up();
+  });
+
+  testWidgets('the first song to arrive does not bring it out', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log, track: null));
+    await tester.pumpWidget(_page(log));
+    await _travel(tester);
+    expect(log.out, isEmpty);
+  });
+
+  for (final (stroke, mark) in [
+    (KFlatStroke.dots, #drawCircle),
+    (KFlatStroke.dashes, #drawPath),
+  ]) {
+    testWidgets('paints ${stroke.name} along the track', (tester) async {
+      final log = _Log();
+      await tester.pumpWidget(
+        _page(
+          log,
+          look: KFlatLook(stroke: stroke, thumb: KSeekThumb.none),
+        ),
+      );
+      await tester.tapAt(_rest.point(0.5));
+      await _travel(tester);
+      // More than the whole line and its played part.
+      final marks = _drawn(tester, '_ArcPainter').where((c) => c == mark);
+      expect(marks.length, greaterThan(4));
+      await tester.pump(const Duration(seconds: 2));
+    });
+  }
+
   testWidgets('off the band nothing is taken', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));
@@ -613,7 +698,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     expect(log.seeks, const [Duration(seconds: 25), Duration(seconds: 15)]);
+    expect(_drawn(tester, '_RingPainter'), contains(#drawPath));
     await tester.pump(const Duration(seconds: 5));
+    await _travel(tester);
     expect(log.out.last, 1);
   });
 

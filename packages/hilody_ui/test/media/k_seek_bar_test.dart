@@ -511,6 +511,40 @@ void main() {
     expect(events, isEmpty);
   });
 
+  testWidgets('a second finger does not adopt the new track for the first', (
+    tester,
+  ) async {
+    final seeks = <Duration>[];
+    Future<void> pump(Object track) => tester.pumpWidget(
+      host(
+        Center(
+          child: SizedBox(
+            width: 200,
+            child: KSeekBar(
+              track: track,
+              position: Duration.zero,
+              duration: _total,
+              onSeek: seeks.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await pump('a');
+    final box = tester.getRect(find.byType(KSeekBar));
+    final first = await tester.startGesture(
+      Offset(box.left + 40, box.center.dy),
+    );
+    await pump('b');
+    final second = await tester.startGesture(box.center);
+    await first.moveBy(const Offset(40, 0));
+    await first.moveBy(const Offset(40, 0));
+    await first.up();
+    await second.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(seeks, isEmpty);
+  });
+
   testWidgets('a pan that lost its duration still reports its end', (
     tester,
   ) async {
