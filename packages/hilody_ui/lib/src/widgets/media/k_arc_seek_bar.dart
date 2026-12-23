@@ -130,16 +130,13 @@ class KArcSeekBar extends StatefulWidget {
 
 class _KArcSeekBarState extends State<KArcSeekBar>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _out =
-      AnimationController(
-          vsync: this,
-          duration: _travelOut,
-          reverseDuration: _travelBack,
-          // Reduced motion keeps the length of the cross fade.
-          animationBehavior: AnimationBehavior.preserve,
-        )
-        ..addListener(_reportOut)
-        ..addListener(_followFinger);
+  late final AnimationController _out = AnimationController(
+    vsync: this,
+    duration: _travelOut,
+    reverseDuration: _travelBack,
+    // Reduced motion keeps the length of the cross fade.
+    animationBehavior: AnimationBehavior.preserve,
+  )..addListener(_reportOut);
   Timer? _back;
 
   /// Where the bar is going.
@@ -153,11 +150,12 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   /// The first of them, the one that can drag.
   int? _finger;
   Offset _down = Offset.zero;
+
+  /// The track as it stood at the press: the whole drag is measured against it,
+  /// so a finger that holds still keeps its time while the bar travels.
+  late ArcTrack _downArc;
   Object? _downTrack;
   bool _cancelled = false;
-
-  /// Where the dragging finger is, or was last.
-  Offset _last = Offset.zero;
 
   final _drag = SeekDragTracker();
   final _node = FocusNode();
@@ -169,7 +167,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
 
   bool get _keyboard => _focus.keyboardFocus(dragging: _drag.dragging);
 
-  /// The track a touch is measured against: the drawn one.
+  /// The drawn track.
   ArcTrack get _track =>
       widget.geometry.track(_reduce ? (_wantOut ? 1 : 0) : _out.value);
 
@@ -287,6 +285,8 @@ class _KArcSeekBarState extends State<KArcSeekBar>
       if (_finger != null) return _show(arcTouchHold);
       _finger = event.pointer;
       _down = event.localPosition;
+      // Before [_show], which moves the track at once with reduced motion.
+      _downArc = _track;
       _downTrack = widget.track;
       _cancelled = false;
       _focus.pointerDown();
@@ -314,9 +314,8 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   void _dragStart(DragStartDetails d) {
     // The track changed between the press and the drag: not this one's time.
     if (!_seekable || widget.track != _downTrack) return;
-    _last = d.localPosition;
     _drag.start(
-      fraction: _track.fractionAt(d.localPosition),
+      fraction: _downArc.fractionAt(d.localPosition),
       track: widget.track,
       // The tracker measures a way up as origin minus y.
       originY: 0,
@@ -329,15 +328,11 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   }
 
   void _dragUpdate(DragUpdateDetails d) {
-    _last = d.localPosition;
-    _followFinger();
-  }
-
-  /// Measures the drag against the track as it is now: the finger may rest
-  /// while the bar travels under it.
-  void _followFinger() {
     if (!_drag.dragging) return;
-    _drag.update(fraction: _track.fractionAt(_last), globalY: -_lift(_last));
+    _drag.update(
+      fraction: _downArc.fractionAt(d.localPosition),
+      globalY: -_lift(d.localPosition),
+    );
     setState(() {});
     _reportScrub();
   }
@@ -356,8 +351,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
 
   /// Whether a move of [delta] from the press runs along the track there.
   bool _runsAlong(Offset delta) {
-    final track = _track;
-    final angle = track.slope(track.fractionAt(_down));
+    final angle = _downArc.slope(_downArc.fractionAt(_down));
     final along = Offset(math.cos(angle), math.sin(angle));
     return (delta.dx * along.dx + delta.dy * along.dy).abs() >=
         (delta.dx * along.dy - delta.dy * along.dx).abs();
@@ -462,7 +456,11 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                 ),
               ),
             ),
-            if (_drag.fraction case final at?) _bubble(at),
+            if (_drag.fraction case final at?)
+              AnimatedBuilder(
+                animation: _out,
+                builder: (context, _) => _bubble(at),
+              ),
           ],
         ),
       ),

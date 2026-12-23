@@ -208,7 +208,7 @@ Future<void> _travel(WidgetTester tester) async {
 Offset _tangent(ArcTrack track, double fraction) =>
     Offset.fromDirection(track.slope(fraction));
 
-/// Presses on the resting track at [from] and drags to the out track at [to].
+/// Presses on the resting track at [from] and drags to its [to].
 Future<TestGesture> _dragAlong(
   WidgetTester tester,
   double from,
@@ -217,7 +217,7 @@ Future<TestGesture> _dragAlong(
   final finger = await tester.startGesture(_rest.point(from));
   await finger.moveBy(_tangent(_rest, from) * 20);
   await _travel(tester);
-  await finger.moveTo(_out.point(to));
+  await finger.moveTo(_rest.point(to));
   await tester.pump();
   return finger;
 }
@@ -381,28 +381,42 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('a resting drag follows the bar as it travels out', (
+  for (final (from, back) in [(0.95, -20.0), (0.05, 20.0)]) {
+    testWidgets('a resting drag from $from keeps its time while the bar '
+        'travels out', (tester) async {
+      final log = _Log();
+      await tester.pumpWidget(_page(log));
+      final at = _rest.point(from) + _tangent(_rest, from) * back;
+      final finger = await tester.startGesture(_rest.point(from));
+      await finger.moveTo(at);
+      await tester.pump();
+      final fraction = _rest.fractionAt(at);
+      final time = Duration(milliseconds: (100000 * fraction).round());
+      final bubble = find.text('${time.inSeconds}s');
+      Matcher over(ArcTrack track) =>
+          closeTo(track.point(fraction).dy - arcBandHalf - seekBubbleGap, 4);
+      expect(tester.getBottomLeft(bubble).dy, over(_rest));
+      await _travel(tester);
+      expect(log.scrubs.last, time);
+      // The bubble moves with the bar.
+      expect(tester.getBottomLeft(bubble).dy, over(_out));
+      await finger.up();
+      await tester.pump();
+      expect(log.seeks, [time]);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('reduced motion measures against the pressed track too', (
     tester,
   ) async {
     final log = _Log();
-    await tester.pumpWidget(_page(log));
-    final finger = await tester.startGesture(_rest.point(0.3));
-    final at = _rest.point(0.2);
-    await finger.moveTo(at);
-    await _travel(tester);
-    final fraction = _out.fractionAt(at);
-    final time = Duration(milliseconds: (100000 * fraction).round());
-    expect(log.scrubs.last, time);
-    expect(log.times, contains(time));
-    final bubble = find.text('${time.inSeconds}s');
-    expect(
-      tester.getBottomLeft(bubble).dy,
-      closeTo(_out.point(fraction).dy - arcBandHalf - seekBubbleGap, 4),
-    );
+    await tester.pumpWidget(_page(log, reduceMotion: true));
+    final finger = await _dragAlong(tester, 0.3, 0.7);
     await finger.up();
     await tester.pump();
-    expect(log.seeks, [time]);
-    await tester.pump(const Duration(seconds: 5));
+    expect(log.seeks.single.inMilliseconds, closeTo(70000, 50));
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('a drag into the circle cancels', (tester) async {
@@ -456,7 +470,7 @@ void main() {
       await tester.pumpWidget(_page(log, geometry: g));
       final finger = await tester.startGesture(g.track(0).point(0.97));
       for (var i = 9; i >= 0; i--) {
-        await finger.moveTo(g.track(1).point(i / 10));
+        await finger.moveTo(g.track(0).point(i / 10));
         await tester.pump(const Duration(milliseconds: 50));
       }
       await finger.up();
