@@ -228,7 +228,20 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   lyrics side is `LyricsBody` (or the state with its action) over the cover
   decoded tiny, which blurs it once per song, under its own `KPullScope`
   (`pullAtEnd: false`) and `PrimaryScrollController`; a hold opens
-  `LyricsScreen`, a swipe still changes the song. A song
+  `LyricsScreen`, a swipe still changes the song.
+  The cover swipe is one `CoverSwipe` (distance in covers, finish, return,
+  pending skip and its give-up timer), owned by `MobileNowPlaying`, which tells
+  it about track changes; cover and title listen and change only transforms and
+  opacities. `SwipeNeighbours` takes the two neighbours from `neighboursOf`
+  (where Previous and Next go; unknown draws the placeholder, none resists),
+  keeps their covers built off screen, and holds them while a skip is pending.
+  Past 25 % of the cover or a flick over 160 dp/s the slide finishes, then the
+  skip is sent; a skip that brings no new track returns after a moment, and a
+  cancelled pointer (system Back) or a track change from outside puts the
+  cover at rest. Reduced motion cross fades; the direction does not follow
+  right to left. A swipe calls `previous()` (never a restart); the buttons keep
+  their instant change. The title and artist ride along at 75 % of their width
+  a song and fade; ♥ and ⋮ stand still. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
   ⋮ menu. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as

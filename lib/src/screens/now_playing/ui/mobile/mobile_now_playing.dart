@@ -29,12 +29,14 @@ import '../../../settings/state/app_color_tint.dart';
 import '../now_playing_song_menu.dart';
 import '../now_playing_seek_controls.dart';
 import '../now_playing_seek_slot.dart';
+import 'cover_swipe.dart';
 import 'lyrics_block_hold.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_cover.dart';
 import 'now_playing_deck.dart';
 import 'now_playing_title_row.dart';
 import 'queue_strip.dart' show nowPlayingFlightLook;
+import 'swipe_neighbours.dart';
 
 final _log = Logger('MobileNowPlaying');
 
@@ -104,7 +106,10 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
 }
 
 class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
-    with LyricsBlockHold {
+    with SingleTickerProviderStateMixin, LyricsBlockHold {
+  /// The sideways swipe on the cover; the title follows it.
+  late final _swipe = CoverSwipe(vsync: this);
+
   /// Keeps the deck's page when it moves between pinned and scrolled.
   final _deckKey = GlobalKey();
 
@@ -151,7 +156,17 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   ValueListenable<bool>? settledOf(MobileNowPlaying widget) => widget.settled;
 
   @override
+  void dispose() {
+    _swipe.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen(
+      nowPlayingProvider.select((n) => n.value?.entryId),
+      (_, _) => _swipe.entryChanged(),
+    );
     widget.flight.look = nowPlayingFlightLook(Theme.of(context).textTheme);
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
@@ -211,6 +226,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     onOpenLyrics: widget.onOpenLyrics,
                     child: NowPlayingCover(
                       onSkip: holdForSkip,
+                      swipe: _swipe,
                       flight: widget.flight,
                       heightBudget: budget,
                       twoSided: twoSided,
@@ -233,15 +249,21 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   ),
                 ),
                 title: _Padded(
-                  child: NowPlayingTitleRow(
-                    flight: widget.flight,
-                    settled: widget.settled,
-                    panelProgress: widget.panelProgress,
-                    title: info?.title ?? '',
-                    artist: info?.artist,
-                    trackId: trackId,
-                    onMore: openMenu,
-                    onTap: openInfo,
+                  child: SwipeNeighbours(
+                    swipe: _swipe,
+                    builder: (context, previous, next) => NowPlayingTitleRow(
+                      flight: widget.flight,
+                      settled: widget.settled,
+                      panelProgress: widget.panelProgress,
+                      swipe: _swipe,
+                      previous: previous,
+                      next: next,
+                      title: info?.title ?? '',
+                      artist: info?.artist,
+                      trackId: trackId,
+                      onMore: openMenu,
+                      onTap: openInfo,
+                    ),
                   ),
                 ),
                 titleLineHeight: NowPlayingLyricLine.heightFor(

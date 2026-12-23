@@ -7,10 +7,12 @@ import 'cover_swipe.dart';
 export 'cover_swipe.dart';
 
 /// Swipe the cover sideways to change track: left = next, right = previous.
-/// The cover follows the finger; past 25 % of its width, or on a fast fling,
-/// it slides out and the new one slides in when [entryId] changes. Short of
-/// that it springs back. At the first or last entry it moves at most 30 % and
-/// springs back (the buttons raise the "first/last track" notice). Vertical
+/// The cover follows the finger and the neighbour's cover comes in one page
+/// behind it. Past 25 % of the cover, or on a fast fling, the slide finishes
+/// and then the track changes: the new cover stands where the neighbour stood.
+/// Short of that, or when the change fails, it returns. With nowhere to go it
+/// follows at 30 % and springs back (the buttons raise the "first/last track"
+/// notice). With reduced motion the two covers cross fade in place. Vertical
 /// drags are not taken: the page scrolls.
 class CoverSwiper extends StatefulWidget {
   const CoverSwiper({
@@ -21,10 +23,22 @@ class CoverSwiper extends StatefulWidget {
     required this.onPrevious,
     required this.onNext,
     this.heightBudget,
+    this.swipe,
+    this.previousCover,
+    this.nextCover,
     required this.child,
   });
 
-  /// The current queue entry; a change after a swipe brings the new cover in.
+  /// The motion, when others follow it too; its owner reports a track change
+  /// to it. Null makes one, told by [entryId].
+  final CoverSwipe? swipe;
+
+  /// The neighbours' covers, laid out like [child]; kept built at rest so
+  /// their pictures are ready.
+  final Widget? previousCover;
+  final Widget? nextCover;
+
+  /// The current queue entry; a change puts the cover at rest.
   final int? entryId;
   final bool hasPrevious;
   final bool hasNext;
@@ -44,50 +58,104 @@ class CoverSwiper extends StatefulWidget {
 
 class _CoverSwiperState extends State<CoverSwiper>
     with SingleTickerProviderStateMixin {
-  late final _swipe = CoverSwipe(vsync: this);
+  CoverSwipe? _own;
+  CoverSwipe get _swipe => widget.swipe ?? (_own ??= CoverSwipe(vsync: this));
+
+  /// The system took the finger (the Back gesture): the release that follows
+  /// is not one.
+  bool _taken = false;
 
   @override
   void dispose() {
-    _swipe.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
   @override
   void didUpdateWidget(CoverSwiper oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entryId != widget.entryId) _swipe.entryChanged(context);
+    if (oldWidget.entryId != widget.entryId) _own?.entryChanged();
   }
 
   void _start(DragStartDetails _) {
     final width = context.size?.width ?? 1;
     final side = NowPlayingCoverBox.sideWithin(width, widget.heightBudget);
-    _swipe.start(side: side, step: side + KSpace.x6);
+    _swipe.start(side: side, step: width);
+  }
+
+  void _end(DragEndDetails d) {
+    if (_taken) {
+      _swipe.cancel(context);
+      return;
+    }
+    _swipe.end(
+      context,
+      velocity: d.velocity.pixelsPerSecond.dx,
+      hasPrevious: widget.hasPrevious,
+      hasNext: widget.hasNext,
+      onPrevious: () => widget.onPrevious(),
+      onNext: () => widget.onNext(),
+    );
+  }
+
+  /// [cover] at [place] pages from the current one (-1 previous, 0, 1 next).
+  Widget _page(int place, Widget cover, {required bool still}) {
+    final page = ListenableBuilder(
+      listenable: _swipe,
+      builder: (context, child) {
+        final d = _swipe.distance;
+        final coming = d < 0 ? 1 : -1;
+        final faded = d < 0 ? widget.nextCover : widget.previousCover;
+        final opacity = !still || faded == null
+            ? 1.0
+            : place == 0
+            ? 1 - d.abs()
+            : d.abs();
+        return Offstage(
+          offstage: place != 0 && (d == 0 || place != coming),
+          child: Transform.translate(
+            offset: Offset(still ? 0 : _swipe.offset, 0),
+            child: FractionalTranslation(
+              translation: Offset(still ? 0 : place.toDouble(), 0),
+              child: Opacity(opacity: opacity, child: child),
+            ),
+          ),
+        );
+      },
+      child: cover,
+    );
+    return place == 0
+        ? page
+        : Positioned.fill(
+            child: IgnorePointer(child: ExcludeSemantics(child: page)),
+          );
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      dragStartBehavior: DragStartBehavior.down,
-      onHorizontalDragStart: _start,
-      onHorizontalDragUpdate: (d) => _swipe.update(
-        d.delta.dx,
-        hasPrevious: widget.hasPrevious,
-        hasNext: widget.hasNext,
-      ),
-      onHorizontalDragEnd: (d) => _swipe.end(
-        this.context,
-        velocity: d.velocity.pixelsPerSecond.dx,
-        hasPrevious: widget.hasPrevious,
-        hasNext: widget.hasNext,
-        onPrevious: widget.onPrevious,
-        onNext: widget.onNext,
-      ),
-      child: ListenableBuilder(
-        listenable: _swipe,
-        builder: (context, child) =>
-            Transform.translate(offset: Offset(_swipe.offset, 0), child: child),
-        child: widget.child,
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: (_) => _taken = false,
+      onPointerCancel: (_) => _taken = true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: _start,
+        onHorizontalDragUpdate: (d) => _swipe.update(
+          d.delta.dx,
+          hasPrevious: widget.hasPrevious,
+          hasNext: widget.hasNext,
+        ),
+        onHorizontalDragEnd: _end,
+        child: Stack(
+          children: [
+            _page(0, widget.child, still: still),
+            if (widget.previousCover case final cover?)
+              _page(-1, cover, still: still),
+            if (widget.nextCover case final cover?)
+              _page(1, cover, still: still),
+          ],
+        ),
       ),
     );
   }

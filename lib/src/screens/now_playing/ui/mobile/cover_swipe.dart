@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,7 @@ const double coverSwipeThreshold = 0.25;
 /// A faster fling than this (40 dp in 250 ms) changes track at any distance.
 const double coverSwipeFlingVelocity = 160;
 
-/// How far the cover may be pulled where there is no track to go to.
+/// Share of the finger's way the cover goes where there is no track to go to.
 const double coverSwipeResist = 0.3;
 
 /// The motion of a sideways swipe on the cover: the drag, the finish, the
@@ -25,47 +26,54 @@ class CoverSwipe extends ChangeNotifier {
 
   /// The offset in dp.
   final AnimationController _x;
+
+  /// How far the finger went, before the resistance.
+  double _finger = 0;
   double _side = 1;
   double _step = 1;
-
-  /// +1 when the cover left to the right (previous), -1 to the left (next).
-  double _leftTo = 0;
   Timer? _giveUp;
 
-  /// The drag under the finger began while a skip was pending: it stays dead
-  /// until released, even if the skip ends meanwhile.
+  /// From the release that changes track until the new track is here (or
+  /// given up on).
+  final ValueNotifier<bool> _pending = ValueNotifier(false);
+
+  /// The drag under the finger is dead until released: it began while a skip
+  /// was pending, or the track changed under it.
   bool _ignored = false;
   bool _disposed = false;
 
   double get offset => _x.value;
-  double get distance => _x.value / _step;
+  double get distance => (_x.value / _step).clamp(-1.0, 1.0);
+  ValueListenable<bool> get pending => _pending;
 
   @override
   void dispose() {
     _disposed = true;
     _giveUp?.cancel();
     _x.dispose();
+    _pending.dispose();
     super.dispose();
   }
 
   /// A drag on a cover [side] dp wide, a neighbour [step] dp away.
   void start({required double side, required double step}) {
-    // Stopping the slide-out now would leave the cover wherever it is.
-    _ignored = _leftTo != 0;
+    // Stopping the finish now would leave the cover wherever it is.
+    _ignored = _pending.value;
     if (_ignored) return;
     _side = side;
     _step = step;
     _x.stop();
+    _finger = _x.value;
   }
 
   void update(double dx, {required bool hasPrevious, required bool hasNext}) {
     if (_ignored) return;
-    var v = _x.value + dx;
-    if (v < 0 && !hasNext) v = v.clamp(-coverSwipeResist * _side, 0);
-    if (v > 0 && !hasPrevious) v = v.clamp(0, coverSwipeResist * _side);
-    _x.value = v;
+    _finger += dx;
+    final open = _finger < 0 ? hasNext : hasPrevious;
+    _x.value = _finger.clamp(-_step, _step) * (open ? 1 : coverSwipeResist);
   }
 
+  /// The release: finishes the slide and then sends the skip, or returns.
   Future<void> end(
     BuildContext context, {
     required double velocity,
@@ -79,34 +87,38 @@ class CoverSwipe extends ChangeNotifier {
     final far = _x.value.abs() >= coverSwipeThreshold * _side;
     final sign = fast ? velocity.sign : _x.value.sign;
     final allowed = sign < 0 ? hasNext : hasPrevious;
-    final commit = (fast || far) && sign != 0 && allowed;
-    if (!commit) {
-      await animateSpringTo(context, _x, 0, KSpring.snappy);
-      return;
-    }
-    _leftTo = sign;
-    // No new track after a while (the change failed): come back.
-    _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
-      if (_disposed || _leftTo == 0 || !context.mounted) return;
-      _leftTo = 0;
-      animateSpringTo(context, _x, 0, KSpring.snappy);
-    });
-    sign < 0 ? onNext() : onPrevious();
+    if (!((fast || far) && sign != 0 && allowed)) return cancel(context);
+    _pending.value = true;
+    // A track change from outside stops this, and the future never completes.
+    // shortcut: a page disposed during the finish drops the skip; send it from
+    // dispose if the page can ever go away that fast.
     await _x.animateTo(
       sign * _step,
       duration: KMotion.fast,
       curve: Curves.easeOut,
     );
+    if (_disposed || !context.mounted) return;
+    // No new track after a while (the change failed): come back.
+    _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
+      if (_disposed || !context.mounted) return;
+      _pending.value = false;
+      animateSpringTo(context, _x, 0, KSpring.snappy);
+    });
+    sign < 0 ? onNext() : onPrevious();
   }
 
-  /// The current track changed: after a swipe its cover enters from the
-  /// opposite side.
-  void entryChanged(BuildContext context) {
-    if (_leftTo == 0) return;
+  /// The system took the finger, or the release changes nothing: back to rest.
+  Future<void> cancel(BuildContext context) async {
+    if (_ignored) return;
+    await animateSpringTo(context, _x, 0, KSpring.snappy);
+  }
+
+  /// The current track changed: its cover stands at rest at once, where the
+  /// neighbour that slid in was.
+  void entryChanged() {
     _giveUp?.cancel();
-    final from = -_leftTo * _step;
-    _leftTo = 0;
-    _x.value = from;
-    animateSpringTo(context, _x, 0, KSpring.gentle);
+    _ignored = true;
+    _x.value = 0;
+    _pending.value = false;
   }
 }

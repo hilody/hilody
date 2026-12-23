@@ -8,17 +8,24 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../favorite_button.dart';
+import 'cover_swipe.dart';
 import 'now_playing_text_styles.dart';
 import 'queue_strip.dart'
     show nowPlayingArtistLineHeight, nowPlayingTitleLineHeight;
+import 'swipe_neighbours.dart';
 
-/// Title and artist in two reserved lines, with the ♥ and ⋮ beside them.
+/// Title and artist in two reserved lines, with the ♥ and ⋮ beside them. The
+/// two lines follow a swipe on the cover, and the neighbour's come in the same
+/// way; ♥ and ⋮ stand still.
 class NowPlayingTitleRow extends StatelessWidget {
   const NowPlayingTitleRow({
     super.key,
     required this.flight,
     this.settled,
     this.panelProgress,
+    this.swipe,
+    this.previous,
+    this.next,
     required this.title,
     required this.artist,
     required this.trackId,
@@ -29,6 +36,9 @@ class NowPlayingTitleRow extends StatelessWidget {
   final FlightSource flight;
   final ValueListenable<bool>? settled;
   final ValueListenable<double>? panelProgress;
+  final CoverSwipe? swipe;
+  final SwipeNeighbour? previous;
+  final SwipeNeighbour? next;
   final String title;
   final String? artist;
   final TrackId? trackId;
@@ -124,6 +134,53 @@ class NowPlayingTitleRow extends StatelessWidget {
         ),
       ),
     );
+    final swipe = this.swipe;
+    Widget lines(SwipeNeighbour song) {
+      Widget line(String text, TextStyle? style, double height) => SizedBox(
+        height: height,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            text,
+            style: style,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
+          ),
+        ),
+      );
+      final artist = song.info?.artist;
+      return ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            line(song.info?.title ?? '', titleStyle, titleExtent),
+            if (artist != null && artist.isNotEmpty)
+              line(artist, artistStyle, artistExtent),
+          ],
+        ),
+      );
+    }
+
+    final riding = swipe == null
+        ? textBlock
+        : ClipRect(
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                _Ride(swipe: swipe, place: 0, child: textBlock),
+                if (previous case final song?)
+                  Positioned.fill(
+                    child: _Ride(swipe: swipe, place: -1, child: lines(song)),
+                  ),
+                if (next case final song?)
+                  Positioned.fill(
+                    child: _Ride(swipe: swipe, place: 1, child: lines(song)),
+                  ),
+              ],
+            ),
+          );
     final labelParts = [if (title.isNotEmpty) title, ?a];
     return SizedBox(
       height: heightFor(context),
@@ -135,7 +192,7 @@ class NowPlayingTitleRow extends StatelessWidget {
               radius: KRadius.xs,
               semanticLabel: labelParts.join(', '),
               semanticHint: AppLocalizations.of(context).playbackOpenSongInfo,
-              child: textBlock,
+              child: riding,
             ),
           ),
           if (trackId != null)
@@ -176,6 +233,37 @@ class NowPlayingTitleRow extends StatelessWidget {
       scaler.scale(style?.fontSize ?? _fallbackFontSize) * (style?.height ?? 1);
 
   static const double _fallbackFontSize = 14;
+}
+
+/// The lines of the song [place] pages from the current one, moved 75 % of
+/// their own width a page and faded out before they meet the next. Reduced
+/// motion keeps them still and only fades.
+class _Ride extends StatelessWidget {
+  const _Ride({required this.swipe, required this.place, required this.child});
+
+  final CoverSwipe swipe;
+  final int place;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return ListenableBuilder(
+      listenable: swipe,
+      builder: (context, child) {
+        final at = swipe.distance + place;
+        final opacity = (1 - at.abs() * 1.5).clamp(0.0, 1.0);
+        return Offstage(
+          offstage: place != 0 && opacity == 0,
+          child: FractionalTranslation(
+            translation: Offset(still ? 0 : at * 0.75, 0),
+            child: Opacity(opacity: opacity, child: child),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 /// One line of text in a box of exactly [height]; a long text scrolls while
