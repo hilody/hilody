@@ -640,6 +640,14 @@ class _AlongDragRecognizer extends PanGestureRecognizer {
   Offset _origin = Offset.zero;
   bool _decided = false;
 
+  /// Only [handleEvent] accepts: the inherited pan adds up the whole way of the
+  /// finger, so one that trembles in place would get there.
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) => false;
+
   @override
   bool isPointerAllowed(PointerEvent event) =>
       _first == null &&

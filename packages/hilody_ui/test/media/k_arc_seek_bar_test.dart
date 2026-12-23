@@ -290,6 +290,31 @@ void main() {
     }
   });
 
+  for (final slop in [8.0, 18.0]) {
+    testWidgets('a finger that trembles inside a slop of $slop never seeks', (
+      tester,
+    ) async {
+      final log = _Log();
+      await tester.pumpWidget(_page(log, slop: slop));
+      final along = _tangent(_rest, 0.6);
+      for (final way in [along, Offset(-along.dy, along.dx)]) {
+        for (final size in [0.5, 1.0, 4.0]) {
+          final finger = await tester.startGesture(_rest.point(0.6));
+          for (var i = 0; i < 200; i++) {
+            await finger.moveBy(way * (i.isEven ? size : -size));
+            await tester.pump(const Duration(milliseconds: 8));
+          }
+          await finger.up();
+          await tester.pump();
+          expect(log.events, isEmpty, reason: '$way $size');
+          expect(log.seeks, isEmpty, reason: '$way $size');
+          await tester.pump(const Duration(seconds: 2));
+          await _travel(tester);
+        }
+      }
+    });
+  }
+
   testWidgets('never goes back under a finger', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));
