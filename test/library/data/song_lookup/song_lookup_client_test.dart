@@ -433,4 +433,25 @@ void main() {
     now = now.add(const Duration(hours: 2));
     expect(pacer.wait, Duration.zero);
   });
+
+  testWidgets('a rebuilt client cancels its lookup, which stays harmless', (
+    tester,
+  ) async {
+    final s = _Setup(tester);
+    await s.start();
+    final got = await s.search();
+    final old = s.client;
+    s.container.invalidate(songLookupClientProvider);
+    expect(s.client, isNot(same(old)));
+    await tester.pump();
+    expect(s.runner.cancels.single.isCancelled, isTrue);
+    // The old lookup still watches while the runner gets back.
+    await s.enable(false);
+    s.rows.add([]);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    s.runner.answer(_found);
+    await tester.pump();
+    expect(got.single, isA<SongLookupCancelled>());
+  });
 }

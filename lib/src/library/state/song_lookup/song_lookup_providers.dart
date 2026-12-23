@@ -38,20 +38,23 @@ final songLookupPacerProvider = Provider<SongLookupPacer>(
 );
 
 final songLookupClientProvider = Provider<SongLookupClient>((ref) {
+  // A lookup may still be running when this provider is rebuilt, and its `ref`
+  // is then unusable.
+  final container = ref.container;
   final client = SongLookupClient(
     runner: ref.watch(pluginRunnerProvider),
     pacer: ref.watch(songLookupPacerProvider),
-    enabled: () => ref.read(songLookupEnabledProvider),
-    plugins: () => ref.read(installedPluginsProvider.future),
+    enabled: () => container.read(songLookupEnabledProvider),
+    plugins: () => container.read(installedPluginsProvider.future),
     manifestOf: ref.watch(pluginRowsProvider).manifestOf,
     watch: (onChange) {
       // Container listeners: they stay active although nothing may be
       // watching this provider.
-      final enabled = ref.container.listen(
+      final enabled = container.listen(
         songLookupEnabledProvider,
-        (_, _) => onChange(ref.read(installedPluginsProvider).value),
+        (_, _) => onChange(container.read(installedPluginsProvider).value),
       );
-      final plugins = ref.container.listen(
+      final plugins = container.listen(
         installedPluginsProvider,
         (_, next) => onChange(next.value),
       );
