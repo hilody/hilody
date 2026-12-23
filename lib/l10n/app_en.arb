@@ -10686,8 +10686,37 @@
   "aiSetInstructionsPlaceholder": "For example: answer in English, keep it short",
   "aiSetToolsTitle": "Tools",
   "aiSetToolsHint": "The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.",
+  "aiSetToolsState": "{on} of {total} on",
+  "@aiSetToolsState": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsCount": "{count, plural, one{{count} prompt} other{{count} prompts}}",
+  "@aiSetPromptsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsNone": "No prompts",
+  "aiSetPromptsToFix": "{count, plural, other{{count} to fix}}",
+  "@aiSetPromptsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetPromptsAlert": "A prompt needs fixing",
   "aiSetToolsGroupRead": "Read",
-  "aiSetToolsGroupWrite": "Changes · follow the chat permission",
+  "aiSetToolsGroupWrite": "Edits data · follows the chat permission",
   "aiSetToolsStatsLocked": "Turn on “Record listening history” in Playback first",
   "aiSetToolNowPlaying": "Now playing",
   "aiSetToolNowPlayingDesc": "Title, artist, album · variables {variables}",
@@ -10823,7 +10852,6 @@
       }
     }
   },
-  "aiSetPromptBad": "Broken variable",
   "aiSetPromptBadLine": "Variable {variable} no longer exists · tap to edit",
   "@aiSetPromptBadLine": {
     "placeholders": {

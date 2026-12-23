@@ -72,6 +72,16 @@ void main() {
     );
   });
 
+  testWidgets('the AI chat row opens its page', (tester) async {
+    final h = await pumpSettings(tester, size: const Size(400, 1600));
+    await tester.tap(find.text('AI chat'));
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      SettingsPaths.ai,
+    );
+  });
+
   testWidgets('integrations summary follows the shell', (tester) async {
     await pumpSettings(tester, size: const Size(400, 1600));
     expect(find.text('Web server on the local network'), findsOneWidget);

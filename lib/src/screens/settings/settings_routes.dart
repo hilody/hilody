@@ -9,7 +9,9 @@ import '../plugins/plugin_routes.dart';
 import '../skins/skin_routes.dart';
 import 'ui/about/about_settings_page.dart';
 import 'state/ai_prompt_editor_guard.dart';
+import 'ui/ai/ai_prompts_page.dart';
 import 'ui/ai/ai_settings_page.dart';
+import 'ui/ai/ai_tools_page.dart';
 import 'ui/ai/prompt_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
@@ -42,10 +44,12 @@ abstract final class SettingsPaths {
   static const lyrics = lyricsSettingsLocation;
   static const reading = lyricsReadingSettingsLocation;
   static const ai = aiSettingsLocation;
-  static const aiPromptNew = '$aiSettingsLocation/prompt/new';
+  static const aiTools = aiSettingsToolsLocation;
+  static const aiPrompts = '$aiSettingsLocation/prompts';
+  static const aiPromptNew = '$aiPrompts/new';
 
   /// The prompt editor of the template at [index] of the stored list.
-  static String aiPrompt(int index) => '$aiSettingsLocation/prompt/$index';
+  static String aiPrompt(int index) => '$aiPrompts/$index';
   static const about = '/settings/about';
 }
 
@@ -109,21 +113,31 @@ GoRoute buildSettingsRoute() => GoRoute(
       pageBuilder: (_, s) => _page(s, const AiSettingsPage()),
       routes: [
         GoRoute(
-          path: 'prompt/new',
-          pageBuilder: (_, s) => _page(s, const AiPromptEditorPage()),
-          onExit: _askBeforeLeavingPrompt,
+          path: 'tools',
+          pageBuilder: (_, s) => _page(s, const AiToolsPage()),
         ),
         GoRoute(
-          path: 'prompt/:index',
-          pageBuilder: (_, s) => _page(
-            s,
-            AiPromptEditorPage(
-              key: ValueKey(s.pathParameters['index']),
-              // A link that is no number opens no prompt (the page leaves).
-              index: int.tryParse(s.pathParameters['index'] ?? '') ?? -1,
+          path: 'prompts',
+          pageBuilder: (_, s) => _page(s, const AiPromptsPage()),
+          routes: [
+            GoRoute(
+              path: 'new',
+              pageBuilder: (_, s) => _page(s, const AiPromptEditorPage()),
+              onExit: _askBeforeLeavingPrompt,
             ),
-          ),
-          onExit: _askBeforeLeavingPrompt,
+            GoRoute(
+              path: ':index',
+              pageBuilder: (_, s) => _page(
+                s,
+                AiPromptEditorPage(
+                  key: ValueKey(s.pathParameters['index']),
+                  // A link that is no number opens no prompt (the page leaves).
+                  index: int.tryParse(s.pathParameters['index'] ?? '') ?? -1,
+                ),
+              ),
+              onExit: _askBeforeLeavingPrompt,
+            ),
+          ],
         ),
       ],
     ),

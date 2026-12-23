@@ -5,6 +5,7 @@ import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
 import 'package:hilody/src/ai/state/ai_settings_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/ai_prompt_editor_guard.dart';
+import 'package:hilody/src/screens/settings/ui/ai/ai_prompts_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
@@ -28,6 +29,9 @@ Future<SettingsHarness> _open(
   String location, {
   Size size = const Size(400, 4000),
 }) => openAiSettings(tester, location: location, size: size);
+
+String _top(SettingsHarness h) =>
+    h.router.routerDelegate.currentConfiguration.last.matchedLocation;
 
 /// Types into the label field so the editor holds unsaved edits.
 Future<void> _makeDirty(WidgetTester tester) async {
@@ -82,7 +86,10 @@ void main() {
     await _open(tester, SettingsPaths.aiPromptNew);
     await tester.enterText(_bodyField, 'Tell me about {{title}}');
     await tester.pump();
-    expect(find.textContaining('Tell me about Blinding Lights'), findsOneWidget);
+    expect(
+      find.textContaining('Tell me about Blinding Lights'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('save writes the prompt and leaves with a toast', (tester) async {
@@ -119,7 +126,7 @@ void main() {
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
       expect(find.text('Edit prompt'), findsNothing);
-      expect(find.text('Prompt templates'), findsOneWidget);
+      expect(find.byType(AiPromptsPage), findsOneWidget);
     });
 
     testWidgets('Cancel asks too', (tester) async {
@@ -231,9 +238,9 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(host.container.read(aiPromptsProvider), hasLength(before + 1));
-    // One pop: back on the AI page, not on the Settings root.
+    // One pop: back on the prompts page, not further.
     expect(find.text('New prompt'), findsNothing);
-    expect(find.text('Prompt templates'), findsOneWidget);
+    expect(find.byType(AiPromptsPage), findsOneWidget);
   });
 
   testWidgets('Discard from the router resets the form and re-arms the guard', (
@@ -267,6 +274,61 @@ void main() {
     expect(_controller(tester, _labelField).text, 'Changed label');
   });
 
+  group('leads back to the prompts page', () {
+    Future<SettingsHarness> openDeep(WidgetTester tester) =>
+        _open(tester, SettingsPaths.aiPrompt(0));
+
+    for (final (name, act) in <(String, Future<void> Function(WidgetTester))>[
+      ('Back', (t) async => t.tap(byIconButton('Back'))),
+      (
+        'Save',
+        (t) async {
+          await _makeDirty(t);
+          await t.tap(find.widgetWithText(KModalButton, 'Save'));
+        },
+      ),
+      (
+        'Delete',
+        (t) async {
+          await t.tap(find.text('Delete prompt'));
+          await t.pumpAndSettle();
+          await t.tap(find.text('Delete'));
+        },
+      ),
+      (
+        'Discard',
+        (t) async {
+          await _makeDirty(t);
+          await t.tap(byIconButton('Back'));
+          await t.pumpAndSettle();
+          expect(find.text('Discard changes?'), findsOneWidget);
+          await t.tap(find.text('Discard'));
+        },
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final h = await openDeep(tester);
+        await act(tester);
+        await tester.pumpAndSettle();
+        expect(_top(h), SettingsPaths.aiPrompts);
+      });
+    }
+
+    testWidgets('a stale link', (tester) async {
+      final h = await _open(tester, SettingsPaths.aiPrompt(99));
+      expect(_top(h), SettingsPaths.aiPrompts);
+    });
+
+    testWidgets('a deep link has its parents under it', (tester) async {
+      final h = await openDeep(tester);
+      for (final parent in [SettingsPaths.aiPrompts, SettingsPaths.ai]) {
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(_top(h), parent);
+      }
+    });
+  });
+
   testWidgets('a new prompt has no delete block', (tester) async {
     await _open(tester, SettingsPaths.aiPromptNew);
     expect(find.text('Delete prompt'), findsNothing);
@@ -277,6 +339,6 @@ void main() {
   ) async {
     await _open(tester, SettingsPaths.aiPrompt(99));
     expect(find.text('Edit prompt'), findsNothing);
-    expect(find.text('Prompt templates'), findsOneWidget);
+    expect(find.byType(AiPromptsPage), findsOneWidget);
   });
 }

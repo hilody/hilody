@@ -13745,10 +13745,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.';
 
   @override
+  String aiSetToolsState(int on, int total) {
+    return '$on of $total on';
+  }
+
+  @override
+  String aiSetPromptsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prompts',
+      one: '$count prompt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsNone => 'No prompts';
+
+  @override
+  String aiSetPromptsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to fix',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsAlert => 'A prompt needs fixing';
+
+  @override
   String get aiSetToolsGroupRead => 'Read';
 
   @override
-  String get aiSetToolsGroupWrite => 'Changes · follow the chat permission';
+  String get aiSetToolsGroupWrite => 'Edits data · follows the chat permission';
 
   @override
   String get aiSetToolsStatsLocked =>
@@ -13959,9 +13991,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiSetPromptTap(String label) {
     return '$label, open to edit';
   }
-
-  @override
-  String get aiSetPromptBad => 'Broken variable';
 
   @override
   String aiSetPromptBadLine(String variable) {

@@ -148,13 +148,16 @@ saves immediately.
 
 - **Routes & link seam:**
   - `lib/src/ai/ui/ai_settings_link.dart` declares `aiSettingsLocation`
-    (`'/settings/ai'`) and `aiPluginStoreLocation`
-    (`'/settings/plugins?kind=aiChat'`) so `ai/ui/` never imports
-    `SettingsPaths`.
+    (`'/settings/ai'`), `aiSettingsToolsLocation` (`'/settings/ai/tools'`) and
+    `aiPluginStoreLocation` (`'/settings/plugins?kind=aiChat'`) so `ai/ui/`
+    never imports `SettingsPaths`.
   - `SettingsPaths` (`lib/src/screens/settings/settings_routes.dart`) adds
-    `aiPromptNew` (`'/settings/ai/prompt/new'`) and
-    `aiPrompt(index)` (`'/settings/ai/prompt/$index'`).
-- **Seven sections in `AiSettingsPage` (`ai_settings_page.dart`):**
+    `aiTools`, `aiPrompts` (`'/settings/ai/prompts'`), `aiPromptNew`
+    (`'.../prompts/new'`) and `aiPrompt(index)` (`'.../prompts/$index'`). Each
+    is nested under its parent, so a deep link has the parents under it.
+  - The composer notices about a tool that is off open the Tools sub-page;
+    every other link opens the AI chat page.
+- **`AiSettingsPage` (`ai_settings_page.dart`), top to bottom:**
   1. `AiServicesSection`: installed `ai-chat` plugins, add-service link, and
      `aiRemovedPluginNameProvider` notice when `ai.last_plugin` was removed.
   2. `AiPermissionSection`: default `AiPermission` picker; switching to `auto`
@@ -162,13 +165,19 @@ saves immediately.
      also used by the chat composer picker) while `ai.auto_ask` is true.
   3. `AiInstructionsSection`: standing instructions editor capped at
      `instructionsMaxChars` (`2000` code points, enforced in the controller).
-  4. `AiToolsSection`: 11 `ai.tools.<group>` switches plus `ai.var_bypass`.
-  5. `AiPromptsSection`: `ReorderableToggleList` over `ai.prompts` with reset
-     and add/edit links; unknown templates from newer app versions stay in the
-     stored list untouched.
-  6. `AiHistorySection`: conversation/storage stats and clear-all action.
-  7. `AiConfirmSection`: rendered only when `!ref.watch(aiAutoAskProvider)` so
+  4. `AiSettingsSubPageRows`: one card with the Tools row
+     (`aiToolsOnCountProvider`: groups on) and the Prompt templates row
+     (`aiPromptsSummaryProvider`: prompts shown and how many hold an unknown
+     variable; then a red part and a `KAlertDot`).
+  5. `AiHistorySection`: conversation/storage stats and clear-all action.
+  6. `AiConfirmSection`: rendered only when `!ref.watch(aiAutoAskProvider)` so
      the user can re-enable the auto-mode confirmation prompt.
+- **Sub-pages** (`AiToolsPage`, `AiPromptsPage`; the card sits under a visible
+  note, `AiCaptionedCard`):
+  - `AiToolsSection`: 12 `ai.tools.<group>` switches plus `ai.var_bypass`.
+  - `AiPromptsSection`: `ReorderableToggleList` over `ai.prompts` with reset
+    and add/edit links; unknown templates from newer app versions stay in the
+    stored list untouched.
 - **Shared built-in text helpers:** `lib/src/ai/ui/ai_builtin_texts.dart`
   provides localized titles/descriptions for built-in prompt templates and
   variables; both `ai/ui/composer/` and 7 files under `screens/settings/ui/ai/`
