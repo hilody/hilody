@@ -97,6 +97,19 @@ List<String> splitForCompare(String value, ArtistSplitRules? rules) => [
     ...name.split(_compareSeparators).where((n) => n.isNotEmpty),
 ];
 
+/// What the search fields start with: the title without a "feat." part and the
+/// first artist the app's split rules find.
+SongQuery songLookupQuery(
+  String title,
+  String artist, {
+  ArtistSplitRules? rules,
+}) => SongQuery(
+  title: title.replaceAll(_spaces, ' ').replaceAll(_feat, '').trim(),
+  artist: artist.trim().isEmpty
+      ? ''
+      : splitArtists([artist], rules: rules).firstOrNull ?? '',
+);
+
 /// The names in [values] as compared with their accents.
 Set<String> songArtistKeys(Iterable<String> values, ArtistSplitRules? rules) =>
     {
@@ -148,6 +161,18 @@ bool _isOtherVersion(SongCandidate c, List<String> own) {
   }
   return !words.every(said);
 }
+
+/// The seconds two lengths are said to differ by. Rounded up past the
+/// tolerance, so "off" never reads as a difference that would still match.
+int songOffSeconds(int diffMs) => diffMs <= _durationToleranceMs
+    ? (diffMs / 1000).round()
+    : (diffMs / 1000).ceil();
+
+/// What names the other take: the source's note, else the first album.
+String songVersionNote(SongCandidate c) =>
+    c.version.isNotEmpty && !_harmlessVersions.contains(c.version.toLowerCase())
+    ? c.version
+    : c.releases.firstOrNull?.album ?? '';
 
 SongMatch _judge(
   SongCandidate c,
@@ -204,7 +229,7 @@ SongMatch _judge(
         ? SongMatchLevel.match
         : SongMatchLevel.possible,
     reasons: reasons,
-    offSeconds: off != null && !close ? (off / 1000).ceil() : null,
+    offSeconds: off != null && !close ? songOffSeconds(off) : null,
   );
 }
 

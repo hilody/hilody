@@ -7,6 +7,12 @@ import '../../../plugins/state/plugin_run_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../data/song_lookup/song_lookup_client.dart';
 
+// What the sheet needs to ask and to read an answer.
+export '../../../database/database.dart' show PluginRow;
+export '../../../plugins/data/run/run_cancel.dart' show RunCancel;
+export '../../data/song_lookup/song_lookup_client.dart'
+    hide SongLookupClient, SongLookupPacer, pickSongPlugin;
+
 bool _bool(Object? json) {
   if (json is bool) return json;
   throw FormatException('not a bool: $json');

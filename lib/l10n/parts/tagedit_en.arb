@@ -801,5 +801,425 @@
   "tagEditCopied": "Path copied",
   "@tagEditCopied": {
     "description": "Song info edit screen: Copied"
+  },
+  "tagEditLookupButton": "Find info online",
+  "@tagEditLookupButton": {
+    "description": "Song info lookup: tagLookupButton"
+  },
+  "tagEditLookupTitle": "Find song info",
+  "@tagEditLookupTitle": {
+    "description": "Song info lookup: tagLookupTitle"
+  },
+  "tagEditLookupSearch": "Search",
+  "@tagEditLookupSearch": {
+    "description": "Song info lookup: tagLookupSearch"
+  },
+  "tagEditLookupEnableSearch": "Turn on and search",
+  "@tagEditLookupEnableSearch": {
+    "description": "Song info lookup: tagLookupEnableSearch"
+  },
+  "tagEditLookupRetry": "Try again",
+  "@tagEditLookupRetry": {
+    "description": "Song info lookup: tagLookupRetry"
+  },
+  "tagEditLookupClose": "Close",
+  "@tagEditLookupClose": {
+    "description": "Song info lookup: tagLookupClose"
+  },
+  "tagEditLookupConsent": "Hilody will send the title and artist in the two fields below to {source} ({hosts}) to find song info. Your music files, album and music list are not sent. You can turn this off in Settings › Library.",
+  "@tagEditLookupConsent": {
+    "description": "Song info lookup: tagLookupConsent",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupReady": "Searches {source} ({hosts}). Only the two fields above are sent, when you press Search.",
+  "@tagEditLookupReady": {
+    "description": "Song info lookup: tagLookupReady",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupFromFileName": "The title comes from the file name. Correct it to get better results.",
+  "@tagEditLookupFromFileName": {
+    "description": "Song info lookup: tagLookupFromFileName"
+  },
+  "tagEditLookupNeedTitle": "Enter a title to search.",
+  "@tagEditLookupNeedTitle": {
+    "description": "Song info lookup: tagLookupNeedTitle"
+  },
+  "tagEditLookupRunning": "Searching {source}…",
+  "@tagEditLookupRunning": {
+    "description": "Song info lookup: tagLookupRunning",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupSlow": "The server may be busy. Hilody waits about 30 seconds.",
+  "@tagEditLookupSlow": {
+    "description": "Song info lookup: tagLookupSlow"
+  },
+  "tagEditLookupCount": "{count, plural, =1{1 result} other{{count} results}} from {source}",
+  "@tagEditLookupCount": {
+    "description": "Song info lookup: tagLookupCount",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditLookupMatch": "Match",
+  "@tagEditLookupMatch": {
+    "description": "Song info lookup: tagLookupMatch"
+  },
+  "tagEditLookupMaybe": "Possible match",
+  "@tagEditLookupMaybe": {
+    "description": "Song info lookup: tagLookupMaybe"
+  },
+  "tagEditLookupOther": "Other results",
+  "@tagEditLookupOther": {
+    "description": "Song info lookup: tagLookupOther"
+  },
+  "tagEditLookupExactDuration": "same length",
+  "@tagEditLookupExactDuration": {
+    "description": "Song info lookup: tagLookupExactDuration"
+  },
+  "tagEditLookupDurationOff": "{seconds, plural, =1{1 second} other{{seconds} seconds}} off",
+  "@tagEditLookupDurationOff": {
+    "description": "Song info lookup: tagLookupDurationOff",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditLookupNoDuration": "length unknown",
+  "@tagEditLookupNoDuration": {
+    "description": "Song info lookup: tagLookupNoDuration"
+  },
+  "tagEditLookupAndOthers": "{album} and {count, plural, =1{1 other album} other{{count} other albums}}",
+  "@tagEditLookupAndOthers": {
+    "description": "Song info lookup: tagLookupAndOthers",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "album": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupNoAlbum": "no album",
+  "@tagEditLookupNoAlbum": {
+    "description": "Song info lookup: tagLookupNoAlbum"
+  },
+  "tagEditLookupWhyLive": "live version",
+  "@tagEditLookupWhyLive": {
+    "description": "Song info lookup: tagLookupWhyLive"
+  },
+  "tagEditLookupWhyVersion": "other version: {version}",
+  "@tagEditLookupWhyVersion": {
+    "description": "Song info lookup: tagLookupWhyVersion",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupWhyAlbum": "different album",
+  "@tagEditLookupWhyAlbum": {
+    "description": "Song info lookup: tagLookupWhyAlbum"
+  },
+  "tagEditLookupWhyNoArtist": "no artist to compare",
+  "@tagEditLookupWhyNoArtist": {
+    "description": "Song info lookup: tagLookupWhyNoArtist"
+  },
+  "tagEditLookupNone": "This song was not found on {source}. Try editing the title or artist.",
+  "@tagEditLookupNone": {
+    "description": "Song info lookup: tagLookupNone",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupOnlyArtist": "Use only \"{artist}\"",
+  "@tagEditLookupOnlyArtist": {
+    "description": "Song info lookup: tagLookupOnlyArtist",
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupNetwork": "Can't connect to {source}.",
+  "@tagEditLookupNetwork": {
+    "description": "Song info lookup: tagLookupNetwork",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupBusyCount": "{source} is busy. Try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.",
+  "@tagEditLookupBusyCount": {
+    "description": "Song info lookup: tagLookupBusyCount",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditLookupBusyDone": "{source} said it was busy. You can try again.",
+  "@tagEditLookupBusyDone": {
+    "description": "Song info lookup: tagLookupBusyDone",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupAppBusy": "Hilody is running many other plugins. Try again in a moment.",
+  "@tagEditLookupAppBusy": {
+    "description": "Song info lookup: tagLookupAppBusy"
+  },
+  "tagEditLookupPluginError": "{source} ran into an error.",
+  "@tagEditLookupPluginError": {
+    "description": "Song info lookup: tagLookupPluginError",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupRemoved": "The {source} plugin was removed.",
+  "@tagEditLookupRemoved": {
+    "description": "Song info lookup: tagLookupRemoved",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupUpdated": "The {source} plugin was just updated. You can search again.",
+  "@tagEditLookupUpdated": {
+    "description": "Song info lookup: tagLookupUpdated",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillTitle": "Choose what to fill in",
+  "@tagEditFillTitle": {
+    "description": "Song info lookup: tagFillTitle"
+  },
+  "tagEditFillApplyNone": "Fill",
+  "@tagEditFillApplyNone": {
+    "description": "Song info lookup: tagFillApplyNone"
+  },
+  "tagEditFillApply": "{count, plural, =1{Fill 1 field} other{Fill {count} fields}}",
+  "@tagEditFillApply": {
+    "description": "Song info lookup: tagFillApply",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillCleared": "(cleared)",
+  "@tagEditFillCleared": {
+    "description": "Song info lookup: tagFillCleared"
+  },
+  "tagEditFillSame": "{count, plural, =1{1 field already matches} other{{count} fields already match}}",
+  "@tagEditFillSame": {
+    "description": "Song info lookup: tagFillSame",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillMaybeNotice": "This result may be another version ({reason}). Hilody selects no field for you.",
+  "@tagEditFillMaybeNotice": {
+    "description": "Song info lookup: tagFillMaybeNotice",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillArtistWarning": "This song has no album artist; changing Artist may change its album.",
+  "@tagEditFillArtistWarning": {
+    "description": "Song info lookup: tagFillArtistWarning"
+  },
+  "tagEditFillGroup": "Album and related fields",
+  "@tagEditFillGroup": {
+    "description": "Song info lookup: tagFillGroup"
+  },
+  "tagEditFillAlbumChange": "Album: “{from}” → “{to}”",
+  "@tagEditFillAlbumChange": {
+    "description": "Song info lookup: tagFillAlbumChange",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillAlbumNew": "Album: (empty) → “{to}”",
+  "@tagEditFillAlbumNew": {
+    "description": "Song info lookup: tagFillAlbumNew",
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillChooseAlbum": "Choose album ({count})",
+  "@tagEditFillChooseAlbum": {
+    "description": "Song info lookup: tagFillChooseAlbum",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillChangeAlbum": "Change album",
+  "@tagEditFillChangeAlbum": {
+    "description": "Song info lookup: tagFillChangeAlbum"
+  },
+  "tagEditFillSameAlbum": "Same album \"{album}\"",
+  "@tagEditFillSameAlbum": {
+    "description": "Song info lookup: tagFillSameAlbum",
+    "placeholders": {
+      "album": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillClearedNote": "Fields the source doesn't have are cleared because they belong to the old album.",
+  "@tagEditFillClearedNote": {
+    "description": "Song info lookup: tagFillClearedNote"
+  },
+  "tagEditFillNoRelease": "{source} has no album for this song.",
+  "@tagEditFillNoRelease": {
+    "description": "Song info lookup: tagFillNoRelease",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillNothing": "Everything already matches. Nothing to fill in.",
+  "@tagEditFillNothing": {
+    "description": "Song info lookup: tagFillNothing"
+  },
+  "tagEditFillPickTitle": "Choose album",
+  "@tagEditFillPickTitle": {
+    "description": "Song info lookup: tagFillPickTitle"
+  },
+  "tagEditFillTrack": "track {number}",
+  "@tagEditFillTrack": {
+    "description": "Song info lookup: tagFillTrack",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillDiscTrack": "disc {disc}, track {number}",
+  "@tagEditFillDiscTrack": {
+    "description": "Song info lookup: tagFillDiscTrack",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "disc": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillCompilation": "Compilation",
+  "@tagEditFillCompilation": {
+    "description": "Song info lookup: tagFillCompilation"
+  },
+  "tagEditFillSayEmpty": "empty",
+  "@tagEditFillSayEmpty": {
+    "description": "Song info lookup: tagFillSayEmpty"
+  },
+  "tagEditFillSayChange": "{field}: {from}, changes to {to}",
+  "@tagEditFillSayChange": {
+    "description": "Song info lookup: tagFillSayChange",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillSayClear": "{field}: {from}, will be cleared",
+  "@tagEditFillSayClear": {
+    "description": "Song info lookup: tagFillSayClear",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillSayPair": "{number} of {total}",
+  "@tagEditFillSayPair": {
+    "description": "Song info lookup: tagFillSayPair",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillSayGroup": "Album: {from}, changes to {to}, with {count, plural, =1{1 related field} other{{count} related fields}}",
+  "@tagEditFillSayGroup": {
+    "description": "Song info lookup: tagFillSayGroup",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
   }
 }

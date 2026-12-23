@@ -456,10 +456,16 @@ trio). Readers always use stored columns and never recompute keys. Changing
 ### Song lookup (`song_lookup/`)
 
 Finds one song's information through a metadata plugin so it can be filled into
-a tag draft. **No screen yet: nothing in the app calls it.**
+a tag draft. Looking up never writes: only the edit screen's Save does.
 
 - **Setting:** `library.song_lookup`, off by default; checked before every run.
-  It has no row in Settings yet.
+  Its row is in Settings › Library › Organise, shown only with such a plugin.
+- **Screen:** the edit screen of one song shows "Find info online" when a plugin
+  is installed. `ui/edit/song_lookup_sheet.dart` (search) and
+  `song_lookup_compare.dart` (compare, choose an album). Opening the sheet sends
+  nothing. It only reads the draft and returns the ticked `SongFillRow`s, which
+  the editor applies with `applySongFill`. Back, Esc, the scrim and Cancel go one
+  step; the sheet cannot be dragged down, which would skip that.
 - **Plugin:** the oldest installed `metadata` plugin with a `song` script
   (`songLookupPluginProvider`).
 - **Client** (`data/song_lookup/song_lookup_client.dart`): sends only the two

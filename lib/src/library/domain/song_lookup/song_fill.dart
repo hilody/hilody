@@ -92,7 +92,8 @@ List<String> songAlbums(TagDraft draft) => _held(draft, TrackEditField.album);
 bool _untouched(TagDraft draft, TrackEditField f) =>
     !draft.changed(f) && !draft.songs.single.saved.containsKey(f);
 
-bool _titleIsFileName(TagDraft draft) {
+/// Whether the title shown is only the file name.
+bool songTitleIsFileName(TagDraft draft) {
   final song = draft.songs.single;
   return _untouched(draft, TrackEditField.title) &&
       !noFileNameKinds.contains(song.sourceKind) &&
@@ -240,7 +241,7 @@ SongFill buildSongFill(
         ticked:
             preTick &&
             (empty(TrackEditField.title) ||
-                (_titleIsFileName(draft) &&
+                (songTitleIsFileName(draft) &&
                     _sameScripts(title.from, candidate.title))),
       ),
     if (artist != null)

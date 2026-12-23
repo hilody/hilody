@@ -4019,6 +4019,426 @@
   "@tagEditCopied": {
     "description": "Song info edit screen: Copied"
   },
+  "tagEditLookupButton": "Tìm thông tin trên mạng",
+  "@tagEditLookupButton": {
+    "description": "Song info lookup: tagLookupButton"
+  },
+  "tagEditLookupTitle": "Tìm thông tin bài",
+  "@tagEditLookupTitle": {
+    "description": "Song info lookup: tagLookupTitle"
+  },
+  "tagEditLookupSearch": "Tìm",
+  "@tagEditLookupSearch": {
+    "description": "Song info lookup: tagLookupSearch"
+  },
+  "tagEditLookupEnableSearch": "Bật và tìm",
+  "@tagEditLookupEnableSearch": {
+    "description": "Song info lookup: tagLookupEnableSearch"
+  },
+  "tagEditLookupRetry": "Thử lại",
+  "@tagEditLookupRetry": {
+    "description": "Song info lookup: tagLookupRetry"
+  },
+  "tagEditLookupClose": "Đóng",
+  "@tagEditLookupClose": {
+    "description": "Song info lookup: tagLookupClose"
+  },
+  "tagEditLookupConsent": "Hilody sẽ gửi tên bài và nghệ sĩ trong hai ô dưới đây tới {source} ({hosts}) để tìm thông tin. Tệp nhạc, album và danh sách nhạc không được gửi. Tắt lại ở Cài đặt › Thư viện.",
+  "@tagEditLookupConsent": {
+    "description": "Song info lookup: tagLookupConsent",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupReady": "Tìm ở {source} ({hosts}). Chỉ hai ô trên được gửi, khi bạn bấm Tìm.",
+  "@tagEditLookupReady": {
+    "description": "Song info lookup: tagLookupReady",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupFromFileName": "Tên bài đang lấy từ tên tệp. Sửa lại cho đúng thì dễ tìm hơn.",
+  "@tagEditLookupFromFileName": {
+    "description": "Song info lookup: tagLookupFromFileName"
+  },
+  "tagEditLookupNeedTitle": "Nhập tên bài để tìm.",
+  "@tagEditLookupNeedTitle": {
+    "description": "Song info lookup: tagLookupNeedTitle"
+  },
+  "tagEditLookupRunning": "Đang tìm ở {source}…",
+  "@tagEditLookupRunning": {
+    "description": "Song info lookup: tagLookupRunning",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupSlow": "Máy chủ có thể đang bận. Hilody chờ khoảng 30 giây.",
+  "@tagEditLookupSlow": {
+    "description": "Song info lookup: tagLookupSlow"
+  },
+  "tagEditLookupCount": "{count} kết quả từ {source}",
+  "@tagEditLookupCount": {
+    "description": "Song info lookup: tagLookupCount",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditLookupMatch": "Khớp",
+  "@tagEditLookupMatch": {
+    "description": "Song info lookup: tagLookupMatch"
+  },
+  "tagEditLookupMaybe": "Có thể khớp",
+  "@tagEditLookupMaybe": {
+    "description": "Song info lookup: tagLookupMaybe"
+  },
+  "tagEditLookupOther": "Kết quả khác",
+  "@tagEditLookupOther": {
+    "description": "Song info lookup: tagLookupOther"
+  },
+  "tagEditLookupExactDuration": "đúng thời lượng",
+  "@tagEditLookupExactDuration": {
+    "description": "Song info lookup: tagLookupExactDuration"
+  },
+  "tagEditLookupDurationOff": "lệch {seconds} giây",
+  "@tagEditLookupDurationOff": {
+    "description": "Song info lookup: tagLookupDurationOff",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditLookupNoDuration": "không rõ thời lượng",
+  "@tagEditLookupNoDuration": {
+    "description": "Song info lookup: tagLookupNoDuration"
+  },
+  "tagEditLookupAndOthers": "{album} và {count} album khác",
+  "@tagEditLookupAndOthers": {
+    "description": "Song info lookup: tagLookupAndOthers",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "album": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupNoAlbum": "không có album",
+  "@tagEditLookupNoAlbum": {
+    "description": "Song info lookup: tagLookupNoAlbum"
+  },
+  "tagEditLookupWhyLive": "bản live",
+  "@tagEditLookupWhyLive": {
+    "description": "Song info lookup: tagLookupWhyLive"
+  },
+  "tagEditLookupWhyVersion": "bản khác: {version}",
+  "@tagEditLookupWhyVersion": {
+    "description": "Song info lookup: tagLookupWhyVersion",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupWhyAlbum": "khác album",
+  "@tagEditLookupWhyAlbum": {
+    "description": "Song info lookup: tagLookupWhyAlbum"
+  },
+  "tagEditLookupWhyNoArtist": "chưa có nghệ sĩ để so",
+  "@tagEditLookupWhyNoArtist": {
+    "description": "Song info lookup: tagLookupWhyNoArtist"
+  },
+  "tagEditLookupNone": "Không thấy bài này ở {source}. Thử sửa tên bài hoặc nghệ sĩ.",
+  "@tagEditLookupNone": {
+    "description": "Song info lookup: tagLookupNone",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupOnlyArtist": "Chỉ dùng \"{artist}\"",
+  "@tagEditLookupOnlyArtist": {
+    "description": "Song info lookup: tagLookupOnlyArtist",
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupNetwork": "Không kết nối được với {source}.",
+  "@tagEditLookupNetwork": {
+    "description": "Song info lookup: tagLookupNetwork",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupBusyCount": "{source} đang bận. Thử lại sau {seconds} giây.",
+  "@tagEditLookupBusyCount": {
+    "description": "Song info lookup: tagLookupBusyCount",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditLookupBusyDone": "{source} vừa báo bận. Bạn có thể thử lại.",
+  "@tagEditLookupBusyDone": {
+    "description": "Song info lookup: tagLookupBusyDone",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupAppBusy": "Hilody đang chạy nhiều plugin khác. Thử lại sau giây lát.",
+  "@tagEditLookupAppBusy": {
+    "description": "Song info lookup: tagLookupAppBusy"
+  },
+  "tagEditLookupPluginError": "{source} gặp lỗi.",
+  "@tagEditLookupPluginError": {
+    "description": "Song info lookup: tagLookupPluginError",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupRemoved": "Plugin {source} đã bị gỡ.",
+  "@tagEditLookupRemoved": {
+    "description": "Song info lookup: tagLookupRemoved",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditLookupUpdated": "Plugin {source} vừa được cập nhật. Bạn có thể tìm lại.",
+  "@tagEditLookupUpdated": {
+    "description": "Song info lookup: tagLookupUpdated",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillTitle": "Chọn thông tin để điền",
+  "@tagEditFillTitle": {
+    "description": "Song info lookup: tagFillTitle"
+  },
+  "tagEditFillApplyNone": "Điền",
+  "@tagEditFillApplyNone": {
+    "description": "Song info lookup: tagFillApplyNone"
+  },
+  "tagEditFillApply": "Điền {count} ô",
+  "@tagEditFillApply": {
+    "description": "Song info lookup: tagFillApply",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillCleared": "(xoá trắng)",
+  "@tagEditFillCleared": {
+    "description": "Song info lookup: tagFillCleared"
+  },
+  "tagEditFillSame": "{count} ô đã giống",
+  "@tagEditFillSame": {
+    "description": "Song info lookup: tagFillSame",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillMaybeNotice": "Kết quả này có thể là bản khác ({reason}). Hilody không chọn sẵn ô nào.",
+  "@tagEditFillMaybeNotice": {
+    "description": "Song info lookup: tagFillMaybeNotice",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillArtistWarning": "Bài chưa có nghệ sĩ album; đổi Nghệ sĩ có thể đổi album của bài.",
+  "@tagEditFillArtistWarning": {
+    "description": "Song info lookup: tagFillArtistWarning"
+  },
+  "tagEditFillGroup": "Album và các ô đi cùng",
+  "@tagEditFillGroup": {
+    "description": "Song info lookup: tagFillGroup"
+  },
+  "tagEditFillAlbumChange": "Album: “{from}” → “{to}”",
+  "@tagEditFillAlbumChange": {
+    "description": "Song info lookup: tagFillAlbumChange",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillAlbumNew": "Album: (trống) → “{to}”",
+  "@tagEditFillAlbumNew": {
+    "description": "Song info lookup: tagFillAlbumNew",
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillChooseAlbum": "Chọn album ({count})",
+  "@tagEditFillChooseAlbum": {
+    "description": "Song info lookup: tagFillChooseAlbum",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillChangeAlbum": "Đổi album",
+  "@tagEditFillChangeAlbum": {
+    "description": "Song info lookup: tagFillChangeAlbum"
+  },
+  "tagEditFillSameAlbum": "Cùng album \"{album}\"",
+  "@tagEditFillSameAlbum": {
+    "description": "Song info lookup: tagFillSameAlbum",
+    "placeholders": {
+      "album": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillClearedNote": "Các ô nguồn không có bị xoá trắng vì thuộc album cũ.",
+  "@tagEditFillClearedNote": {
+    "description": "Song info lookup: tagFillClearedNote"
+  },
+  "tagEditFillNoRelease": "{source} không có album cho bài này.",
+  "@tagEditFillNoRelease": {
+    "description": "Song info lookup: tagFillNoRelease",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillNothing": "Thông tin đã giống hết. Không có gì để điền.",
+  "@tagEditFillNothing": {
+    "description": "Song info lookup: tagFillNothing"
+  },
+  "tagEditFillPickTitle": "Chọn album",
+  "@tagEditFillPickTitle": {
+    "description": "Song info lookup: tagFillPickTitle"
+  },
+  "tagEditFillTrack": "bài {number}",
+  "@tagEditFillTrack": {
+    "description": "Song info lookup: tagFillTrack",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillDiscTrack": "đĩa {disc}, bài {number}",
+  "@tagEditFillDiscTrack": {
+    "description": "Song info lookup: tagFillDiscTrack",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "disc": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditFillCompilation": "Tuyển tập",
+  "@tagEditFillCompilation": {
+    "description": "Song info lookup: tagFillCompilation"
+  },
+  "tagEditFillSayEmpty": "trống",
+  "@tagEditFillSayEmpty": {
+    "description": "Song info lookup: tagFillSayEmpty"
+  },
+  "tagEditFillSayChange": "{field}: {from}, đổi thành {to}",
+  "@tagEditFillSayChange": {
+    "description": "Song info lookup: tagFillSayChange",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillSayClear": "{field}: {from}, sẽ xoá trắng",
+  "@tagEditFillSayClear": {
+    "description": "Song info lookup: tagFillSayClear",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillSayPair": "{number} trên {total}",
+  "@tagEditFillSayPair": {
+    "description": "Song info lookup: tagFillSayPair",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "tagEditFillSayGroup": "Album: {from}, đổi thành {to}, cùng {count} ô đi kèm",
+  "@tagEditFillSayGroup": {
+    "description": "Song info lookup: tagFillSayGroup",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAbout": "Giới thiệu",
   "settingsNativeVersions": "Thư viện native",
   "settingsSaveFailed": "Không lưu được cài đặt. Thay đổi chỉ giữ tới khi đóng app.",
@@ -4896,6 +5316,14 @@
   "settingsDataCleared": "Đã xoá",
   "settingsDataError": "Không xoá được dữ liệu",
   "settingsDataUnknown": "Không rõ dung lượng",
+  "settingsSongLookup": "Tìm thông tin bài trên mạng",
+  "@settingsSongLookup": {
+    "description": "Settings, Library: settingsSongLookup"
+  },
+  "settingsSongLookupHint": "Chỉ gửi tên bài và nghệ sĩ, và chỉ khi bạn bấm Tìm trong Sửa thông tin bài.",
+  "@settingsSongLookupHint": {
+    "description": "Settings, Library: settingsSongLookupHint"
+  },
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",

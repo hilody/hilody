@@ -129,6 +129,7 @@ Future<LibraryHarness> pumpLibrary(
   Widget? selectionBar,
   MemorySettingsStore? settings,
   List<RouteBase> extraRoutes = const [],
+  bool rootScaffold = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -209,7 +210,9 @@ Future<LibraryHarness> pumpLibrary(
         // The app shell supplies a Scaffold (Material) and the header scope.
         builder: (context, child) {
           final page = child ?? const SizedBox.shrink();
-          return Scaffold(body: header == null ? page : header(page));
+          final body = header == null ? page : header(page);
+          // Without it, as in the app: nothing over the sheets takes a toast.
+          return rootScaffold ? Scaffold(body: body) : Material(child: body);
         },
       ),
     ),

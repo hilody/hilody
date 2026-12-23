@@ -35,6 +35,10 @@ enum RequeueReason {
 
   /// The plugin was switched (update, repair, remove) while the chunk ran.
   pluginChanged,
+
+  /// The resend after a server error was dropped before it went. Only the job
+  /// sets it; the runner never sends it.
+  server,
 }
 
 /// Nothing usable came back and nothing is wrong: ask again.

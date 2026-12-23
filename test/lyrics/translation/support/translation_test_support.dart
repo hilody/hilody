@@ -51,9 +51,12 @@ class HandRuns {
     return done.future;
   }
 
-  /// Answers the oldest running request.
-  void answer(RunOutcome Function(PluginRunRequest request) outcome) {
-    final (request, done) = _pending.removeAt(0);
+  /// Answers the oldest running request, or the one at [at].
+  void answer(
+    RunOutcome Function(PluginRunRequest request) outcome, {
+    int at = 0,
+  }) {
+    final (request, done) = _pending.removeAt(at);
     done.complete(outcome(request));
   }
 }
@@ -118,6 +121,8 @@ class EngineRig {
   EngineRig({
     TranslationCacheStore Function(AppDatabase)? cache,
     this.script = const TranslateScript(),
+    this.parallel = 1,
+    this.serverRetryDelays = const [],
   }) {
     db = openTestDb();
     store = cache?.call(db) ?? TranslationCacheStore(db);
@@ -125,6 +130,8 @@ class EngineRig {
   }
 
   final ChunkScript script;
+  final int parallel;
+  final List<Duration> serverRetryDelays;
   late final AppDatabase db;
   late final TranslationCacheStore store;
   final runner = FakePluginRunner();
@@ -147,6 +154,8 @@ class EngineRig {
     services: services,
     mayRun: (key, _) => on && service == key.installId,
     now: () => clock.millisecondsSinceEpoch,
+    parallel: parallel,
+    serverRetryDelays: serverRetryDelays,
     onChange: () {
       changes++;
       seen.add(jobs.statuses);
