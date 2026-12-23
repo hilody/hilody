@@ -71,7 +71,7 @@ class _ImportDetails extends ConsumerWidget {
       color: scheme.onSurfaceVariant,
     );
     Widget block(String label, Widget child) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           label,
