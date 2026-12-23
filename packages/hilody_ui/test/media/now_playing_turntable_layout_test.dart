@@ -142,7 +142,8 @@ void main() {
   }
 
   test('a window that is not upright draws no turntable', () {
-    const size = Size(800, 360);
+    // Room enough, but the page drew no full-bleed picture.
+    const size = Size(393, 873);
     expect(_turntable(size, _bleed(size, 100, 24, bleed: false)), isNull);
   });
 }
