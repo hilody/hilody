@@ -10,15 +10,18 @@ class TranslationSuperseded implements Exception {
   String toString() => 'TranslationSuperseded';
 }
 
-/// Lets one translate run at a time go through, app-wide, in the order they
+/// Lets [slots] runs at a time go through, app-wide, in the order they
 /// asked (no priority). Each waiter says whether it is still wanted; one that
 /// is not, at the front of the line, is dropped before it sends. A task that
 /// already started is never interrupted by the gate.
 class TranslationGate {
-  final _waiters = Queue<Completer<void>>();
-  bool _busy = false;
+  TranslationGate([this.slots = 1]);
 
-  /// Runs waiting for their turn (not the one running).
+  final int slots;
+  final _waiters = Queue<Completer<void>>();
+  int _running = 0;
+
+  /// Runs waiting for their turn (not the ones running).
   int get waiting => _waiters.length;
 
   /// Waits for the turn, then runs [task]. Throws [TranslationSuperseded]
@@ -27,12 +30,12 @@ class TranslationGate {
     bool Function() stillWanted,
     Future<T> Function() task,
   ) async {
-    if (_busy) {
+    if (_running >= slots) {
       final turn = Completer<void>();
       _waiters.add(turn);
       await turn.future;
     } else {
-      _busy = true;
+      _running++;
     }
     // The turn is held until the finally block hands it on.
     try {
@@ -40,7 +43,7 @@ class TranslationGate {
       return await task();
     } finally {
       if (_waiters.isEmpty) {
-        _busy = false;
+        _running--;
       } else {
         _waiters.removeFirst().complete();
       }

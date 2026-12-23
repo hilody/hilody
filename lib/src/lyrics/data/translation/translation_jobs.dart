@@ -13,10 +13,10 @@ import 'translation_services.dart';
 
 final _log = Logger('translation_jobs');
 
-/// Owns every translation run of the app: one gate, one run at a time, each
-/// finished chunk cached at once. Lives as long as the app, never as long as
-/// a view: a chunk that was sent finishes and is cached even when every view
-/// has gone.
+/// Owns every translation run of the app: one gate, [parallel] runs at a time
+/// (translation: one), each finished chunk cached at once. Lives as long as
+/// the app, never as long as a view: a chunk that was sent finishes and is
+/// cached even when every view has gone.
 ///
 /// Views only [request] and [release]; a job whose views are all gone drops
 /// its unsent chunks. A failed job stays failed (no loop that bills again)
@@ -31,12 +31,16 @@ class TranslationJobs {
     required int Function() now,
     required this.onChange,
     bool keepSent = false,
+    int parallel = 1,
+    List<Duration> serverRetryDelays = const [],
   }) {
     _work = TranslationJobWork(
       runner: runner,
       cache: cache,
       services: services,
-      gate: TranslationGate(),
+      gate: TranslationGate(parallel),
+      parallel: parallel,
+      serverRetryDelays: serverRetryDelays,
       now: now,
       mayRun: mayRun,
       alive: () => !_disposed,

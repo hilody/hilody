@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:logging/logging.dart';
 
 import '../../domain/translation/translation_failure.dart';
@@ -15,8 +18,8 @@ final _log = Logger('translation_job');
 /// each lost chunk may have been billed.
 const _maxPluginSwitches = 3;
 
-/// One pass of a job: send the missing chunks one by one through the gate,
-/// cache each answer at once, then complete the row. Never throws.
+/// One pass of a job: send the missing chunks through the gate, [parallel] at
+/// a time, cache each answer at once, then complete the row. Never throws.
 class TranslationJobWork {
   TranslationJobWork({
     required this.runner,
@@ -27,11 +30,20 @@ class TranslationJobWork {
     required this.mayRun,
     required this.alive,
     this.keepSent = false,
+    this.parallel = 1,
+    this.serverRetryDelays = const [],
   });
 
   /// A normal run remembers the lines it has: a cache cleared under it sends
   /// none of them again and gets them back with the next chunk.
   final bool keepSent;
+
+  /// A chunk the service answered with a server error is sent again after each
+  /// of these waits in turn, then fails; empty fails at once.
+  final List<Duration> serverRetryDelays;
+
+  /// Chunks of one job in flight at once; a round ends when all have answered.
+  final int parallel;
 
   final TranslateRunner runner;
   final TranslationCacheStore cache;
@@ -51,10 +63,12 @@ class TranslationJobWork {
   bool _wanted(JobState job) =>
       alive() && job.wanted && mayRun(job.key, job.request);
 
-  /// Runs [job]; [onProgress] gets the running status before each chunk.
+  /// Runs [job]; [onProgress] gets the running status as chunks finish.
   Future<JobEnd> run(JobState job, void Function(JobStatus) onProgress) async {
     var busyRetried = false;
     var switches = 0;
+    // How often each line was sent again after a server error in this pass.
+    final serverRetried = <String, int>{};
     try {
       while (true) {
         if (!alive()) return const JobDropped();
@@ -109,59 +123,79 @@ class TranslationJobWork {
         if (missing.isEmpty) return await _finish(job, snap);
         if (!_wanted(job)) return const JobDropped();
         final remaining = chunkLines(missing, snap.spec);
-        onProgress(
+        final batch = remaining.take(parallel).toList();
+        var kept = 0;
+        var keptLines = 0;
+        var pending = batch.length;
+        // Completes on a failure the user must act on: nothing is resent then.
+        final blocked = Completer<void>();
+        void progress() => onProgress(
           JobRunning(
-            all.length - remaining.length,
+            all.length - remaining.length + kept,
             all.length,
             forced: job.forced,
-            linesDone: lines.length - missing.length,
+            linesDone: lines.length - missing.length + keptLines,
             linesTotal: lines.length,
           ),
         );
-        final result = await gate.run(
-          () => _wanted(job),
-          () => _send(job, snap, remaining.first),
+        progress();
+        // Each answer is kept as it arrives; the round is judged once every
+        // chunk sent has answered.
+        final outcomes = await Future.wait([
+          for (final chunk in batch)
+            _chunk(job, snap, chunk, serverRetried, blocked).then((outcome) {
+              pending--;
+              if (outcome == (null, null)) {
+                kept++;
+                keptLines += chunk.length;
+                // The last one is reported by the next round or the end.
+                if (pending > 0) progress();
+              }
+              return outcome;
+            }),
+        ]);
+        final changed = outcomes.any(
+          (o) => o.$2 == RequeueReason.pluginChanged,
         );
-        // A sent chunk is cached even when nobody wants the job any more;
-        // only a disposed engine (database about to close) skips the write.
+        final busy = outcomes.any((o) => o.$2 == RequeueReason.busy);
+        // After the whole round, so it does not matter which came back first.
+        if (changed) job.dropPartial();
         if (!alive()) return const JobDropped();
-        switch (result) {
-          case ChunkDone(:final chunk):
-            busyRetried = false;
-            switches = 0;
-            job.partialVersion = snap.version;
-            // The first chunk's settings stay for the whole run.
-            job.partialSettings ??= snap.settingsJson;
-            job.detected.addAll(chunk.detected);
-            final end = await _keep(job, snap, chunk.texts);
-            if (end != null) return end;
-          case ChunkFailed(:final failure):
-            return JobFailedEnd(failure, version: snap.version);
-          case ChunkRequeue(:final reason):
-            switch (reason) {
-              case RequeueReason.busy:
-                if (busyRetried) {
-                  return JobFailedEnd(
-                    const TranslationFailure.server(),
-                    version: snap.version,
-                  );
-                }
-                busyRetried = true;
-              case RequeueReason.pluginChanged:
-                job.dropPartial();
-                if (++switches >= _maxPluginSwitches) {
-                  return JobFailedEnd(
-                    const TranslationFailure.server(),
-                    version: snap.version,
-                  );
-                }
-            }
-          case ChunkCancelled():
-            return const JobDropped();
+        final failures = [
+          for (final (end, _) in outcomes)
+            if (end is JobFailedEnd) end,
+        ];
+        if (failures.isNotEmpty) {
+          return failures.firstWhere(
+            (f) => _userMustAct(f.failure),
+            orElse: () => failures.first,
+          );
+        }
+        final progressed = outcomes.contains((null, null));
+        // A dropped waiter ends the job only when nobody wants it any more,
+        // or nothing was kept or is to be asked again (each reason has its own
+        // limit, so the loop always ends).
+        final again = outcomes.any((o) => o.$2 != null);
+        if (outcomes.any((o) => o.$1 is JobDropped) &&
+            !((progressed || again) && _wanted(job))) {
+          return const JobDropped();
+        }
+        final failed = JobFailedEnd(
+          const TranslationFailure.server(),
+          version: snap.version,
+        );
+        if (changed) {
+          if (++switches >= _maxPluginSwitches) return failed;
+        } else if (progressed) {
+          switches = 0;
+        }
+        if (progressed) {
+          busyRetried = false;
+        } else if (busy) {
+          if (busyRetried) return failed;
+          busyRetried = true;
         }
       }
-    } on TranslationSuperseded {
-      return const JobDropped();
     } on Object catch (e) {
       // Only the type: the message of a plugin or database error may hold
       // lyric text or settings.
@@ -169,6 +203,95 @@ class TranslationJobWork {
       return const JobFailedEnd(TranslationFailure.server());
     }
   }
+
+  /// Sends one chunk through the gate and keeps its answer; after a server
+  /// error it waits and sends again (see [serverRetryDelays]), unless
+  /// [blocked]. Never throws.
+  /// `(null, null)`: kept. Otherwise how it ends the job, or why it is sent
+  /// again.
+  Future<(JobEnd?, RequeueReason?)> _chunk(
+    JobState job,
+    ServiceSnapshot snap,
+    List<String> chunk,
+    Map<String, int> serverRetried,
+    Completer<void> blocked,
+  ) async {
+    var resending = false;
+    void block(TranslationFailure failure) {
+      if (_userMustAct(failure) && !blocked.isCompleted) blocked.complete();
+    }
+
+    Future<ChunkResult> send() => gate.run(
+      () => _wanted(job) && !(resending && blocked.isCompleted),
+      () async {
+        final result = await _send(job, snap, chunk);
+        // Before the slot passes on, so a resend queued behind sees it.
+        if (result case ChunkFailed(:final failure)) block(failure);
+        return result;
+      },
+    );
+
+    try {
+      var result = await send();
+      while (result is ChunkFailed &&
+          result.failure is ServerFailure &&
+          alive() &&
+          !blocked.isCompleted) {
+        // A re-split chunk goes by its most resent line.
+        final used = chunk.map((line) => serverRetried[line] ?? 0).reduce(max);
+        if (used >= serverRetryDelays.length) break;
+        for (final line in chunk) {
+          serverRetried[line] = used + 1;
+        }
+        resending = true;
+        // Outside the gate: other jobs send while this one waits.
+        final woke = Completer<void>();
+        final timer = Timer(serverRetryDelays[used], woke.complete);
+        await Future.any([woke.future, blocked.future]);
+        timer.cancel();
+        if (blocked.isCompleted) return (null, RequeueReason.server);
+        result = await send();
+      }
+      // A sent chunk is cached even when nobody wants the job any more;
+      // only a disposed engine (database about to close) skips the write.
+      if (!alive()) return const (JobDropped(), null);
+      switch (result) {
+        case ChunkDone(chunk: final answer):
+          job.partialVersion = snap.version;
+          // The first chunk's settings stay for the whole run.
+          job.partialSettings ??= snap.settingsJson;
+          job.detected.addAll(answer.detected);
+          final end = await _keep(job, snap, answer.texts);
+          if (end case JobFailedEnd(:final failure)) block(failure);
+          return (end, null);
+        case ChunkFailed(:final failure):
+          return (JobFailedEnd(failure, version: snap.version), null);
+        case ChunkRequeue(:final reason):
+          return (null, reason);
+        case ChunkCancelled():
+          return const (JobDropped(), null);
+      }
+    } on TranslationSuperseded {
+      // A resend that never went leaves the next round to decide.
+      return resending
+          ? (null, RequeueReason.server)
+          : const (JobDropped(), null);
+    } on Object catch (e) {
+      _log.warning('Translation chunk failed: ${e.runtimeType}');
+      return const (JobFailedEnd(TranslationFailure.server()), null);
+    }
+  }
+
+  /// Failures a new try cannot fix: shown before a network or server one.
+  bool _userMustAct(TranslationFailure failure) => switch (failure) {
+    NeedsConfig() ||
+    BadKey() ||
+    Quota() ||
+    RateLimited() ||
+    TooLong() ||
+    PluginGone() => true,
+    _ => false,
+  };
 
   /// Runs inside the gate: re-reads the plugin, so a switch since planning
   /// sends nothing, then sends the chunk.

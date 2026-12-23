@@ -274,6 +274,13 @@ script and `AiReadingStore`.
   and its plugin is still the chosen install. The runner also refuses another
   install than the planned one (`expectedInstalledAt`). Reinstalling a plugin
   drops the old install's job and failure.
+- **Two at a time.** A run sends two chunks together (`parallel: 2`), keeps each
+  answer as it arrives, shows it at once, and judges the round when both are in. Two readings and
+  one translation leave one of the four runtime slots for music. A chunk the
+  service answers with a server error is sent again by itself, without waiting
+  for the other one, after 2 s and then after 5 s: at most two resends per line
+  in a run. A failure of the other chunk that the user must act on ends the
+  wait (translation reports a server error at once).
 - **What.** The unique lines of the song's own language, bracketed readings
   taken out; lines holding both kana and Hangul are left to the engine; no
   title or artist. Nothing for reading off, the style "off", or a `yue` tag of
