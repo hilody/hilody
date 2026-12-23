@@ -34,6 +34,9 @@ class PluginRunRequest {
     this.persistStorage = true,
     this.urgent = false,
     this.pausesOnRateLimit = true,
+    this.stillWanted,
+    this.expectedVersion,
+    this.expectedInstalledAt,
   }) : logInput = logInput ?? _loggedInputScripts.contains(script);
 
   final String installId;
@@ -82,4 +85,17 @@ class PluginRunRequest {
   /// scripts (a lyrics lookup must not stop playback); its caller keeps its
   /// own wait.
   final bool pausesOnRateLimit;
+
+  /// Asked once the run has waited for its gate and slot, just before the
+  /// engine starts: false ends it `RunCancelled(caller)`, nothing sent. A run
+  /// already started is not affected.
+  final bool Function()? stillWanted;
+
+  /// The plugin version the caller planned this run for. Another installed
+  /// version ends it `RunCancelled(pluginChanged)`, nothing sent. Null: any.
+  final int? expectedVersion;
+
+  /// The install it planned for: another one under the same id ends the same
+  /// way. Null: any.
+  final int? expectedInstalledAt;
 }

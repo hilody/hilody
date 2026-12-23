@@ -37,6 +37,30 @@ const Set<String> _v5SchemaObjects = {
   'table:track_reading_prefs',
 };
 
+/// v5 and v6 definitions of the tables changed in schema v7.
+const Map<String, SchemaObject> _v7AlteredBaselineObjects = {
+  'table:lyrics_readings': (
+    table: 'lyrics_readings',
+    sql:
+        'CREATE TABLE "lyrics_readings" ("content_hash" TEXT NOT NULL, '
+        '"source" TEXT NOT NULL, "language" TEXT NOT NULL '
+        'CHECK(LENGTH("language") BETWEEN 2 AND 7), "lines_json" TEXT NOT '
+        'NULL CHECK(LENGTH("lines_json") <= 2097152), "engine_version" TEXT '
+        'NULL, "dict_version" TEXT NULL, "plugin_version" TEXT NULL, '
+        '"updated_at" INTEGER NOT NULL, PRIMARY KEY ("content_hash", '
+        '"source", "language"))',
+  ),
+  'table:track_reading_prefs': (
+    table: 'track_reading_prefs',
+    sql:
+        'CREATE TABLE "track_reading_prefs" ("track_id" INTEGER NOT NULL '
+        'REFERENCES tracks (id) ON DELETE RESTRICT, "enabled" INTEGER NULL '
+        'CHECK ("enabled" IN (0, 1)), "style" TEXT NULL, "source" TEXT NULL '
+        'CHECK("source" IN (\'auto\', \'onDeviceOnly\', \'aiPlugin\')), '
+        '"updated_at" INTEGER NOT NULL, PRIMARY KEY ("track_id"))',
+  ),
+};
+
 /// Pre-v5 normalized table definitions for tables recreated in schema v5.
 /// When migrating from before v5, each table must match either its pre-v5
 /// baseline shape or (when resuming an interrupted upgrade) the v5 reference.
@@ -208,6 +232,7 @@ Future<MigrationPlan> preflightBaseline(
   };
   final alteredObjects = <String, SchemaObject>{
     if (from < 5) ..._v5AlteredBaselineObjects,
+    if (from >= 5 && from < 7) ..._v7AlteredBaselineObjects,
   };
   final missingIndexes = <({String name, SchemaObject expected})>[];
   final incompatible = <String>[];
@@ -285,6 +310,10 @@ Future<MigrationPlan> preflightBaseline(
     expectedObjects: {
       for (final key in laterObjects) key: expected[key]!,
       for (final key in alteredObjects.keys) key: expected[key]!,
+      // Made again with its table in v7.
+      if (from >= 5 && from < 7)
+        'index:lyrics_readings_lookup':
+            expected['index:lyrics_readings_lookup']!,
     },
   );
 }

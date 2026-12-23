@@ -9999,14 +9999,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsReadingClearDesc =>
-      'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.';
+      'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics. The AI plugin has to be asked again for its own.';
 
   @override
   String get lyricsReadingClearTitle => 'Clear transliterations?';
 
   @override
   String get lyricsReadingClearMessage =>
-      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.';
+      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again. AI plugin transliterations need the plugin to be asked again.';
 
   @override
   String get lyricsDiscardTitle => 'Discard search results?';
@@ -10016,6 +10016,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsDiscardConfirm => 'Discard';
+
+  @override
+  String get lyricsReadingAiDesc =>
+      'Lyrics are sent to an AI plugin to transliterate';
+
+  @override
+  String get lyricsReadingPlugin => 'AI transliteration plugin';
+
+  @override
+  String get lyricsReadingPluginSent =>
+      'The lyrics are sent to this plugin to transliterate them.';
+
+  @override
+  String get lyricsReadingPluginAdd => 'Add an AI plugin';
+
+  @override
+  String get lyricsReadingPluginHint =>
+      'Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.';
+
+  @override
+  String get lyricsReadingUnset =>
+      'No plugin chosen · using on-device transliteration';
+
+  @override
+  String get lyricsReadingRunning => 'Transliterating…';
+
+  @override
+  String get lyricsReadingNoCantonese =>
+      'The AI plugin can\'t read Cantonese yet';
+
+  @override
+  String get lyricsReadingAgain => 'Transliterate again';
+
+  @override
+  String get lyricsReadingChangePlugin => 'Change plugin';
+
+  @override
+  String lyricsReadingFailRest(String line) {
+    return '$line · lyrics use on-device transliteration';
+  }
+
+  @override
+  String lyricsReadingFailPartial(String line) {
+    return '$line · other lines use on-device transliteration';
+  }
+
+  @override
+  String lyricsReadingPausedLine(String time) {
+    return 'The server reports too many requests (429) · you can try again after $time';
+  }
+
+  @override
+  String get lyricsReadingQuotaLine =>
+      'This API key has no requests left · wait for the next period or change plugin';
+
+  @override
+  String get lyricsReadingInvalidTitle => 'The transliteration cannot be used';
+
+  @override
+  String lyricsReadingInvalidLine(String plugin) {
+    return '$plugin returned a transliteration that does not match the lyrics';
+  }
+
+  @override
+  String get lyricsReadingTooLongTitle =>
+      'The lyrics are too long to transliterate';
+
+  @override
+  String lyricsReadingTooLongLine(String plugin) {
+    return 'The lyrics exceed what $plugin transliterates in one run';
+  }
+
+  @override
+  String lyricsReadingUnsupportedTitle(String plugin, String language) {
+    return '$plugin does not transliterate $language';
+  }
+
+  @override
+  String get lyricsReadingUnsupportedLine =>
+      'Change plugin to transliterate this language';
+
+  @override
+  String lyricsReadingDone(String plugin) {
+    return 'Transliterated again · $plugin';
+  }
+
+  @override
+  String get lyricsReadingBarDiffTitle =>
+      'Settings differ from the transliteration shown';
+
+  @override
+  String lyricsReadingBarModel(String plugin, String from, String to) {
+    return 'The saved one used $plugin · $from, now chosen $to';
+  }
 
   @override
   String get pluginsStoreTitle => 'Plugin store';

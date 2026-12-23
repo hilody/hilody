@@ -90,6 +90,65 @@ TranslateStatusText failureStatusText(
   NoService() => unsetStatusText(l10n),
 };
 
+/// The strip of a failed AI reading: the translation's words where they do not
+/// speak of translating. Null when it reads as "no plugin chosen" (no strip).
+TranslateStatusText? readingFailureText(
+  AppLocalizations l10n,
+  TranslationFailure failure, {
+  required String plugin,
+  required String Function(String code) language,
+  required String Function(DateTime time) clock,
+}) {
+  TranslateStatusText own(
+    String title,
+    String line,
+    List<TranslateAction> actions,
+  ) => TranslateStatusText(
+    icon: KIcons.offline,
+    title: title,
+    line: line,
+    actions: actions,
+  );
+  return switch (failure) {
+    PluginGone() || NoService() => null,
+    NetworkFailure() ||
+    ServerFailure() ||
+    BadKey() ||
+    NeedsConfig() => failureStatusText(
+      l10n,
+      failure,
+      service: plugin,
+      language: language,
+      clock: clock,
+    ),
+    RateLimited(:final until) => TranslateStatusText(
+      icon: KIcons.comingSoon,
+      title: l10n.lyricsTranslatePausedTitle(plugin),
+      line: l10n.lyricsReadingPausedLine(clock(until)),
+    ),
+    Quota() => own(
+      l10n.lyricsTranslateQuotaTitle(plugin),
+      l10n.lyricsReadingQuotaLine,
+      const [TranslateAction.changeService],
+    ),
+    InvalidResponse() => own(
+      l10n.lyricsReadingInvalidTitle,
+      l10n.lyricsReadingInvalidLine(plugin),
+      const [TranslateAction.retry, TranslateAction.changeService],
+    ),
+    TooLong() => own(
+      l10n.lyricsReadingTooLongTitle,
+      l10n.lyricsReadingTooLongLine(plugin),
+      const [TranslateAction.changeService],
+    ),
+    UnsupportedLanguage(:final target) => own(
+      l10n.lyricsReadingUnsupportedTitle(plugin, language(target)),
+      l10n.lyricsReadingUnsupportedLine,
+      const [TranslateAction.changeService],
+    ),
+  };
+}
+
 /// The service was chosen once and is no longer installed.
 TranslateStatusText goneStatusText(AppLocalizations l10n) =>
     TranslateStatusText(

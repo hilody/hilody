@@ -84,12 +84,8 @@ String readingSourceDescription(AppLocalizations l, ReadingSourceMode mode) =>
     switch (mode) {
       ReadingSourceMode.auto => l.lyricsReadingAutoDesc,
       ReadingSourceMode.onDeviceOnly => l.lyricsReadingLocalDesc,
-      ReadingSourceMode.aiPlugin => l.appComingSoon,
+      ReadingSourceMode.aiPlugin => l.lyricsReadingAiDesc,
     };
-
-/// The AI plugin source cannot be chosen yet.
-bool readingSourceAvailable(ReadingSourceMode mode) =>
-    mode != ReadingSourceMode.aiPlugin;
 
 IconData readingSourceIcon(ReadingSourceMode mode) =>
     mode == ReadingSourceMode.onDeviceOnly ? KIcons.phone : KIcons.extension;

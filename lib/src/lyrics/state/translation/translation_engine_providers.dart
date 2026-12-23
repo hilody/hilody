@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show protected;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/state/plugin_run_provider.dart';
@@ -54,26 +55,30 @@ class TranslationJobsNotifier extends Notifier<Map<JobKey, JobStatus>> {
 
   @override
   Map<JobKey, JobStatus> build() {
-    // Read, not watch: a rebuild would drop the jobs that are running.
-    engine = TranslationJobs(
-      runner: ref.read(translateRunnerProvider),
-      cache: ref.read(translationCacheStoreProvider),
-      services: ref.read(translationServicesProvider),
-      mayRun: _mayRun,
-      now: ref.read(lyricsClockProvider),
-      onChange: () {
-        if (ref.mounted) state = engine.statuses;
-      },
-    );
+    engine = createEngine(() {
+      if (ref.mounted) state = engine.statuses;
+    });
     ref.onDispose(engine.dispose);
     return const {};
   }
 
-  /// Translation is on and [installId] is the live, chosen service. Asked
+  /// The translation engine; a subclass runs another script.
+  @protected
+  TranslationJobs createEngine(void Function() onChange) => TranslationJobs(
+    // Read, not watch: a rebuild would drop the jobs that are running.
+    runner: ref.read(translateRunnerProvider),
+    cache: ref.read(translationCacheStoreProvider),
+    services: ref.read(translationServicesProvider),
+    mayRun: _mayRun,
+    now: ref.read(lyricsClockProvider),
+    onChange: onChange,
+  );
+
+  /// Translation is on and the job's plugin is the live, chosen service. Asked
   /// before every send, so a switch-off or a service change stops unsent work.
-  bool _mayRun(String installId) =>
+  bool _mayRun(JobKey key, JobRequest _) =>
       ref.read(translationOnProvider) &&
-      ref.read(effectiveTranslationServiceProvider).value == installId;
+      ref.read(effectiveTranslationServiceProvider).value == key.installId;
 }
 
 final translationJobsProvider =

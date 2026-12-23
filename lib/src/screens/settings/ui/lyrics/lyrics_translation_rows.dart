@@ -20,8 +20,8 @@ import '../../../../plugins/state/plugin_store_providers.dart'
     show pluginConfigStatusProvider;
 
 /// The visible caption under a picker title (no ⓘ in pickers).
-class _PickerCaption extends StatelessWidget {
-  const _PickerCaption(this.text);
+class PickerCaption extends StatelessWidget {
+  const PickerCaption(this.text, {super.key});
 
   final String text;
 
@@ -57,7 +57,7 @@ class _TranslationServiceRowState extends ConsumerState<TranslationServiceRow> {
       anchor: _anchor,
       anchorAlign: KAnchorAlign.end,
       title: Text(l10n.lyricsSettingsTrService),
-      header: _PickerCaption(l10n.lyricsTranslateServiceSent),
+      header: PickerCaption(l10n.lyricsTranslateServiceSent),
       selected: current,
       options: [
         for (final s in services.all)
@@ -163,7 +163,7 @@ class _TranslationTargetRowState extends ConsumerState<TranslationTargetRow> {
       anchor: _anchor,
       anchorAlign: KAnchorAlign.end,
       title: Text(l10n.lyricsSettingsTrTarget),
-      header: _PickerCaption(l10n.lyricsSettingsTrTargetCaption),
+      header: PickerCaption(l10n.lyricsSettingsTrTargetCaption),
       selected: current ?? _followApp,
       options: [
         SelectionOption<String>(

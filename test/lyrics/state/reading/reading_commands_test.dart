@@ -48,6 +48,27 @@ void main() {
       expect(row.source, 'onDeviceOnly');
     });
 
+    test('switch and style edits keep the song\'s AI plugin; another source '
+        'drops it', () async {
+      final commands = commandsOf();
+      const plugin = (installId: 'p1', installedAt: 7);
+      expect(await commands.setTrackAiPlugin(trackOne, plugin), isTrue);
+      await commands.setTrackEnabled(trackOne, false);
+      await commands.setTrackStyle(trackOne, JaReadingStyle.romajiOnly);
+      await commands.setTrackSource(trackOne, ReadingSourceMode.aiPlugin);
+      var row = (await rows()).single;
+      expect(row.source, 'aiPlugin');
+      expect((row.aiPlugin, row.aiPluginInstalledAt), ('p1', 7));
+
+      await commands.setTrackSource(trackOne, ReadingSourceMode.auto);
+      row = (await rows()).single;
+      expect((row.aiPlugin, row.aiPluginInstalledAt), (null, null));
+
+      await commands.setTrackAiPlugin(trackOne, plugin);
+      await commands.setTrackSource(trackOne, null);
+      expect((await rows()).single.aiPlugin, isNull);
+    });
+
     test('a stored style this build lacks does not block writes', () async {
       await db
           .into(db.trackReadingPrefs)

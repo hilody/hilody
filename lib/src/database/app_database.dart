@@ -119,7 +119,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 6;
+  static const int currentSchemaVersion = 7;
 
   final bool _isReferenceDatabase;
 
@@ -429,6 +429,40 @@ class AppDatabase extends $AppDatabase {
               'track_edits',
               plan.expectedObjects['table:track_edits']!,
             );
+          }
+          // Before v5 the step above already made both tables in this shape.
+          if (from >= 5 && from < 7) {
+            // A cache: dropped and made again.
+            await customStatement('DROP TABLE IF EXISTS "lyrics_readings"');
+            await m.createTable(lyricsReadings);
+            await _verifySchemaObject(
+              'table',
+              'lyrics_readings',
+              plan.expectedObjects['table:lyrics_readings']!,
+            );
+            await _ensureIndex(
+              lyricsReadingsLookup.entityName,
+              plan.expectedObjects['index:lyrics_readings_lookup']!,
+            );
+            // The user's choices are kept: losing "on device only" would let
+            // the song's lyrics be sent later.
+            final expected = plan.expectedObjects['table:track_reading_prefs']!;
+            if (!await _matchesSchemaObject(
+              'table',
+              'track_reading_prefs',
+              expected,
+            )) {
+              await m.addColumn(trackReadingPrefs, trackReadingPrefs.aiPlugin);
+              await m.addColumn(
+                trackReadingPrefs,
+                trackReadingPrefs.aiPluginInstalledAt,
+              );
+              await _verifySchemaObject(
+                'table',
+                'track_reading_prefs',
+                expected,
+              );
+            }
           }
         });
         await _ensureWalMode();

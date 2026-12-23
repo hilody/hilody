@@ -27,9 +27,10 @@ class TranslationJobs {
     required TranslateRunner runner,
     required TranslationCacheStore cache,
     required this.services,
-    required bool Function(String installId) mayRun,
+    required bool Function(JobKey key, JobRequest request) mayRun,
     required int Function() now,
     required this.onChange,
+    bool keepSent = false,
   }) {
     _work = TranslationJobWork(
       runner: runner,
@@ -39,6 +40,7 @@ class TranslationJobs {
       now: now,
       mayRun: mayRun,
       alive: () => !_disposed,
+      keepSent: keepSent,
     );
   }
 
@@ -51,6 +53,12 @@ class TranslationJobs {
   final _status = <JobKey, JobStatus>{};
   final _active = <JobKey, JobState>{};
   final _failed = <JobKey, JobState>{};
+
+  /// What is left of a failed job nobody watched once more than
+  /// [_maxUnwatchedFailed] of them held their lyrics: only the failure, so
+  /// showing the song again still does not bill it again.
+  final _marks = <JobKey, ({JobFailed status, int? installedAt})>{};
+  static const _maxUnwatchedFailed = 20;
 
   /// What a forced run finished before it stopped without completing (no
   /// view left, or a failure): a later forced run of the same key, plugin
@@ -85,8 +93,22 @@ class TranslationJobs {
     if (_disposed) return;
     final running = _active[key];
     if (running != null) {
-      running.watchers.add(watcher);
-      return;
+      if (running.request.installedAt == req.installedAt) {
+        running.watchers.add(watcher);
+        return;
+      }
+      // Of another install: it sends nothing more and is replaced.
+      running.cancelled = true;
+    }
+    final mark = _marks.remove(key);
+    if (mark != null && mark.installedAt == req.installedAt) {
+      // Rebuilt from the request of now, then treated like any failed job.
+      _failed[key] = JobState(key, req, forced: mark.status.forced)
+        ..failure = mark.status;
+    }
+    // A failure of another install is not this one's.
+    if (_failed[key]?.request.installedAt != req.installedAt) {
+      _failed.remove(key);
     }
     final failed = _failed[key];
     if (failed != null && !forced && !retry) {
@@ -117,6 +139,23 @@ class TranslationJobs {
   void release(JobKey key, Object watcher) {
     _active[key]?.watchers.remove(watcher);
     _failed[key]?.watchers.remove(watcher);
+    _trimFailed();
+  }
+
+  void _trimFailed() {
+    final unwatched = [
+      for (final MapEntry(:key, value: job) in _failed.entries)
+        if (job.watchers.isEmpty) key,
+    ];
+    for (var i = 0; i < unwatched.length - _maxUnwatchedFailed; i++) {
+      final key = unwatched[i];
+      final job = _failed.remove(key)!;
+      _marks[key] = (
+        status: job.failure!,
+        installedAt: job.request.installedAt,
+      );
+      _forcedPartials.remove(key);
+    }
   }
 
   /// Stops a forced run now: its status goes, the run in flight is cancelled
@@ -142,8 +181,12 @@ class TranslationJobs {
   void dispose() {
     _disposed = true;
     _epochs.dispose();
+    for (final job in _active.values) {
+      job.cancel?.cancel();
+    }
     _active.clear();
     _failed.clear();
+    _marks.clear();
     _forcedPartials.clear();
     _status.clear();
   }
@@ -152,7 +195,9 @@ class TranslationJobs {
     _active[job.key] = job;
     if (job.forced && !job.hasPartial) {
       final kept = _forcedPartials[job.key];
-      if (kept != null) job.adoptPartial(kept);
+      if (kept != null && kept.installedAt == job.request.installedAt) {
+        job.adoptPartial(kept);
+      }
     }
     job.epochAtStart = _epochs.of(job.key.installId);
     if (!job.keepFailure) {
@@ -222,6 +267,7 @@ class TranslationJobs {
         _failed[key] = job;
         _setStatus(key, status);
     }
+    _trimFailed();
     _syncConfigWatch(key.installId);
   }
 
@@ -245,6 +291,13 @@ class TranslationJobs {
 
   void _onConfigSaved(String installId) {
     if (_disposed) return;
+    // Cleared together with one [onChange]: there is no cap on marks.
+    var cleared = false;
+    _marks.removeWhere((key, _) {
+      if (key.installId != installId) return false;
+      cleared |= _status.remove(key) != null;
+      return true;
+    });
     final failedJobs = _failed.values
         .where((j) => j.key.installId == installId)
         .toList();
@@ -252,12 +305,13 @@ class TranslationJobs {
       _failed.remove(job.key);
       if (job.watchers.isEmpty) {
         // Nobody looks at it: it tries again when the song is shown.
-        _setStatus(job.key, null);
+        cleared |= _status.remove(job.key) != null;
       } else {
         // The failure stays visible until this try answers.
         _begin(job.retry());
       }
     }
+    if (cleared) onChange();
     _syncConfigWatch(installId);
   }
 
@@ -266,7 +320,8 @@ class TranslationJobs {
     installId,
     hasJobs:
         _active.keys.any((k) => k.installId == installId) ||
-        _failed.keys.any((k) => k.installId == installId),
+        _failed.keys.any((k) => k.installId == installId) ||
+        _marks.keys.any((k) => k.installId == installId),
   );
 
   bool _isCurrent(JobState job) => identical(_active[job.key], job);

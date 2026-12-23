@@ -7,6 +7,7 @@ import '../domain/lyrics_display_prefs.dart';
 import '../domain/lyrics_status.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
+import 'reading/lyrics_open.dart';
 import 'lyrics_state_view.dart';
 import 'now_playing_lyric_tap.dart';
 import 'online/open_lyrics_plugin_store.dart';
@@ -50,6 +51,7 @@ class LyricsBody extends ConsumerWidget {
     final autoReturn = ref.watch(lyricsAutoReturnProvider);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
+    watchLyricsOpen(context, ref, trackId);
     return switch (playing.lyrics) {
       LyricsLoading() => const SizedBox.expand(),
       LyricsShown(:final lyrics) => KLyricsMetricsBuilder(
