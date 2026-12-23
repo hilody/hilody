@@ -273,7 +273,9 @@ the error and stack trace while storing `'tool failed'`.
   strings reads as `[]` with a damaged flag (`readSkillTools`). `parseSkillMd`
   gives null only when the file has neither `allowed-tools` nor
   `metadata.hilody-tools`; a tool list it cannot read in full (bad name, over
-  64 names, both keys) is an error, never cut.
+  64 names, both keys) is an error, never cut. So is a scope key in the wrong
+  place: a top-level `hilody-tools`, `allowed-tools` under `metadata`, or
+  either one indented below a line that already has a value.
 - Name, description and instructions are cleaned with `sanitizeText` before
   they are validated (`validateSkill`) and when a file is parsed
   (`removedInvisible` reports a removal).
