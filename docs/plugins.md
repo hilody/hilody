@@ -197,8 +197,8 @@ uses `ref.read` once so container rebuilds never create a second write queue.
 ## Run pipeline
 
 Code: `lib/src/plugins/{domain,data}/run/`, `lib/src/plugins/data/logs/`.
-All five consumers (`ai`, `lyrics` online lookup, `lyrics` translation, `online`
-search/browse/stream, and `SourceLyricsPort`) execute plugins exclusively
+All six consumers (`ai`, `lyrics` online lookup, `lyrics` translation, `online`
+search/browse/stream, `SourceLyricsPort`, and `library` song lookup) execute plugins exclusively
 through `PluginRunner.run`.
 
 **Execution order:** shared `RunGate` lease -> `PluginPauses` check -> read row,
@@ -215,7 +215,7 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   `logInput` (default `true` for `search`/`lyrics`, `false` otherwise),
   `logText` (default `true`; `false` for `song`), `stream`
   (`StreamOptions {idle, onEvent}`), `persistStorage` (default `true`; `false`
-  for `ai-chat` and `autocomplete`), `urgent` (priority admission, 5 s wait),
+  for `ai-chat`, `autocomplete` and `song`), `urgent` (priority admission, 5 s wait),
   and `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs).
 - **`RunGate` (`run_gate.dart`).** Shared leases per `installId` for runs;
   exclusive lease around install/update/repair/remove cancels active runs'
