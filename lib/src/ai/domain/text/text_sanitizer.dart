@@ -9,6 +9,14 @@
 /// joiner and invisible operators (U+2060-2064), the byte order mark, and the
 /// specials block's interlinear marks. A lone surrogate becomes U+FFFD.
 ///
+/// Also removed, so no hidden text reaches the model: the tag characters
+/// (U+E0000-E007F), the combining grapheme joiner (U+034F), U+2065,
+/// U+206A-206F and the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0).
+/// A variation selector (U+FE00-FE0F, U+E0100-E01EF) stays only right after a
+/// base character (not white space, a mark or a format character), so at most
+/// one per base. A subdivision flag emoji loses its tags and shows as a plain
+/// black flag.
+///
 /// Line breaks (LF, CR, CRLF, NEL, U+2028, U+2029) are kept as one `\n` when
 /// [keepLineBreaks] is true (a tab is kept too), otherwise they and tabs
 /// become one space.
@@ -16,35 +24,48 @@ String sanitizeText(String input, {bool keepLineBreaks = false}) {
   final out = StringBuffer();
   final units = input.codeUnits;
   var i = 0;
+  // Whether the last character written can take a variation selector.
+  var afterBase = false;
   while (i < units.length) {
-    final u = units[i];
+    var u = units[i];
     i++;
+    if (u >= 0xD800 && u <= 0xDFFF) {
+      if (u <= 0xDBFF &&
+          i < units.length &&
+          units[i] >= 0xDC00 &&
+          units[i] <= 0xDFFF) {
+        u = 0x10000 + ((u - 0xD800) << 10) + (units[i] - 0xDC00);
+        i++;
+      } else {
+        u = 0xFFFD;
+      }
+    }
     if (u == 0x0D) {
       // CRLF is one break.
       if (i < units.length && units[i] == 0x0A) i++;
       _lineBreak(out, keepLineBreaks);
+      afterBase = false;
     } else if (u == 0x0A || u == 0x85 || u == 0x2028 || u == 0x2029) {
       _lineBreak(out, keepLineBreaks);
+      afterBase = false;
     } else if (u == 0x09) {
       out.writeCharCode(keepLineBreaks ? 0x09 : 0x20);
-    } else if (_isRemoved(u)) {
-      continue;
-    } else if (u >= 0xD800 && u <= 0xDBFF) {
-      if (i < units.length && units[i] >= 0xDC00 && units[i] <= 0xDFFF) {
-        out.writeCharCode(u);
-        out.writeCharCode(units[i]);
-        i++;
-      } else {
-        out.writeCharCode(0xFFFD);
-      }
-    } else if (u >= 0xDC00 && u <= 0xDFFF) {
-      out.writeCharCode(0xFFFD);
-    } else {
+      afterBase = false;
+    } else if (_isVariationSelector(u)) {
+      if (afterBase) out.writeCharCode(u);
+      afterBase = false;
+    } else if (!_isRemoved(u)) {
       out.writeCharCode(u);
+      afterBase = !_notABase.hasMatch(String.fromCharCode(u));
     }
   }
   return out.toString();
 }
+
+final _notABase = RegExp(r'[\s\p{M}\p{Cf}]', unicode: true);
+
+bool _isVariationSelector(int u) =>
+    (u >= 0xFE00 && u <= 0xFE0F) || (u >= 0xE0100 && u <= 0xE01EF);
 
 void _lineBreak(StringBuffer out, bool keep) =>
     out.writeCharCode(keep ? 0x0A : 0x20);
@@ -53,14 +74,19 @@ bool _isRemoved(int u) =>
     u < 0x20 ||
     (u >= 0x7F && u <= 0x9F) ||
     u == 0xAD ||
+    u == 0x034F ||
     u == 0x061C ||
+    u == 0x115F ||
+    u == 0x1160 ||
     u == 0x180E ||
     (u >= 0x200B && u <= 0x200F) ||
     (u >= 0x202A && u <= 0x202E) ||
-    (u >= 0x2060 && u <= 0x2064) ||
-    (u >= 0x2066 && u <= 0x2069) ||
+    (u >= 0x2060 && u <= 0x206F) ||
+    u == 0x3164 ||
     u == 0xFEFF ||
-    (u >= 0xFFF9 && u <= 0xFFFB);
+    u == 0xFFA0 ||
+    (u >= 0xFFF9 && u <= 0xFFFB) ||
+    (u >= 0xE0000 && u <= 0xE007F);
 
 /// Cuts [text] to at most [maxRunes] characters (code points), never inside a
 /// surrogate pair.

@@ -3,7 +3,8 @@ import 'package:hilody/src/ai/domain/text/text_sanitizer.dart';
 
 void main() {
   test('removes controls, bidi and zero-width characters', () {
-    const dirty = 'a\u0000b\u0007c\u202Ed\u2066e\u200Bf\u200Dg\uFEFFh\u0085i\u007Fj';
+    const dirty =
+        'a\u0000b\u0007c\u202Ed\u2066e\u200Bf\u200Dg\uFEFFh\u0085i\u007Fj';
     expect(sanitizeText(dirty), 'abcdefgh ij');
   });
 
@@ -21,6 +22,47 @@ void main() {
   test('a lone surrogate becomes the replacement character', () {
     final lone = String.fromCharCodes([0x61, 0xD83C, 0x62]);
     expect(sanitizeText(lone), 'a�b');
+  });
+
+  String cp(List<int> codes) => String.fromCharCodes(codes);
+  final tags = cp([0xE0001, 0xE0069, 0xE0067, 0xE007F, 0xE0000]);
+  final hidden = <(String, String, String)>[
+    ('a tag run', 'a${tags}b', 'ab'),
+    (
+      'extra selectors after one letter',
+      'a${cp([0xFE00, 0xFE0F, 0xE0100, 0xE01EF])}b',
+      'a${cp([0xFE00])}b',
+    ),
+    (
+      'selectors with no base',
+      cp([0xFE0F, 0x61, 0x20, 0xFE0F, 0x0A, 0xE0100, 0x65, 0x301, 0xFE0F]),
+      'a \ne${cp([0x301])}',
+    ),
+    (
+      'the tags of a flag sequence',
+      cp([0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE007F]),
+      cp([0x1F3F4]),
+    ),
+    (
+      'other invisible characters',
+      'a${cp([0x34F, 0x2065, 0x206A, 0x206F, 0x115F, 0x1160, 0x3164, 0xFFA0])}b',
+      'ab',
+    ),
+  ];
+  for (final (name, input, expected) in hidden) {
+    test('drops $name', () {
+      expect(sanitizeText(input, keepLineBreaks: true), expected);
+    });
+  }
+
+  test('keeps a variation selector after its base', () {
+    final kept = cp([
+      0x2764, 0xFE0F, // emoji + VS16
+      0x1F3F3, 0xFE0F, // supplementary base
+      0x845B, 0xE0100, // CJK + IVS
+      0x31, 0xFE0F, 0x20E3, // keycap
+    ]);
+    expect(sanitizeText(kept), kept);
   });
 
   test('clipRunes never splits a surrogate pair', () {
