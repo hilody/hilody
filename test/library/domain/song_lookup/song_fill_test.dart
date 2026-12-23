@@ -564,7 +564,7 @@ void main() {
           draft({album: 'Old', date: '1990', discNo: '3'}, saved: {discNo: '4'})
             ..type(album, 'Typed')
             ..undo(discNo);
-      final undo = fillSong(d, rows(d));
+      final undo = fillSong(d, rows(d)).undo;
       expect([d.shown(album), d.shown(discNo)], ['Help!', '1']);
       undo();
       expect(filled(d), {album: 'Typed', discNo: '4'});
@@ -573,7 +573,7 @@ void main() {
 
     test('undo keeps a field edited after the fill', () {
       final d = draft({});
-      final undo = fillSong(d, rows(d));
+      final undo = fillSong(d, rows(d)).undo;
       d.type(album, 'Later');
       undo();
       expect(filled(d), {album: 'Later'});
@@ -581,14 +581,14 @@ void main() {
 
     test('two fills in a row, each undone in turn', () {
       final d = draft({});
-      final first = fillSong(d, rows(d));
+      final first = fillSong(d, rows(d)).undo;
       final second = fillSong(
         d,
         rows(
           d,
           release: const SongRelease(album: 'Other', date: '2000'),
         ),
-      );
+      ).undo;
       expect([d.shown(album), d.shown(trackNo)], ['Other', '']);
       second();
       expect([d.shown(album), d.shown(trackNo)], ['Help!', '13']);
@@ -596,10 +596,138 @@ void main() {
       expect(d.changedCount, 0);
     });
 
+    const named = SongRelease(album: 'Help!');
+    const full = {
+      album: 'Help!',
+      albumArtist: 'The Beatles',
+      date: '1965',
+      trackNo: '13',
+      trackTotal: '14',
+      discNo: '1',
+      discTotal: '1',
+    };
+
     test('a source without album artists does not make another album', () {
-      final d = draft({album: 'Help!', date: '1965', trackNo: '13'});
-      fillSong(d, rows(d, release: const SongRelease(album: 'Help!')));
+      final d = draft(full);
+      expect(fillSong(d, rows(d, release: named)).cleared, isEmpty);
+      for (final MapEntry(:key, :value) in full.entries) {
+        expect(d.shown(key), value, reason: key.name);
+      }
+    });
+
+    test('typed on the same album stays', () {
+      final d = draft({album: 'Help!'})
+        ..type(date, '1965')
+        ..type(trackNo, '13');
+      fillSong(d, rows(d, release: named));
       expect([d.shown(date), d.shown(trackNo)], ['1965', '13']);
+    });
+
+    test('typed on a song without an album stays, unusable or not', () {
+      for (final release in const [
+        named,
+        SongRelease(album: 'Help!', wrong: {date}),
+      ]) {
+        final d = draft({})
+          ..type(album, 'Help!')
+          ..type(date, '1965');
+        fillSong(d, rows(d, release: release));
+        expect(d.shown(date), '1965');
+      }
+    });
+
+    test('typed stays on another album; untouched goes and is told', () {
+      final d = draft({album: 'Old', date: '1990', discNo: '2'})
+        ..type(album, 'Help!')
+        ..type(date, '1965')
+        ..type(trackNo, '13')
+        ..type(trackTotal, '9');
+      final done = fillSong(d, rows(d, release: named));
+      expect(
+        [d.shown(date), d.shown(trackNo), d.shown(trackTotal)],
+        ['1965', '13', '9'],
+      );
+      expect(done.cleared, {discNo});
+    });
+
+    test('a typed total stays beside a filled number', () {
+      final d = draft({album: 'Help!'})..type(trackTotal, '9');
+      fillSong(
+        d,
+        rows(d, release: const SongRelease(album: 'Help!', trackNo: 13)),
+      );
+      expect([d.shown(trackNo), d.shown(trackTotal)], ['13', '9']);
+    });
+
+    test('a ↶ stays', () {
+      final d = draft({album: 'Help!', date: '1999'}, saved: {date: '1965'})
+        ..undo(date);
+      fillSong(d, rows(d, release: named));
+      expect([d.isReverted(date), d.shown(date)], [true, '1965']);
+    });
+
+    test("a second fill does not keep the first one's total", () {
+      final d = draft({album: 'Help!', trackTotal: '10'});
+      fillSong(d, rows(d));
+      fillSong(
+        d,
+        rows(d, release: const SongRelease(album: 'Help!', trackNo: 3)),
+      );
+      expect([d.shown(trackNo), d.shown(trackTotal)], ['3', '10']);
+    });
+
+    test('a number above the total from before the fills clears it', () {
+      final d = draft({album: 'Help!', trackTotal: '10'});
+      fillSong(d, rows(d));
+      fillSong(
+        d,
+        rows(d, release: const SongRelease(album: 'Help!', trackNo: 12)),
+      );
+      expect([d.shown(trackNo), d.shown(trackTotal)], ['12', '']);
+    });
+
+    test('a result without a release takes the earlier album back', () {
+      final d = draft({});
+      fillSong(d, rows(d));
+      final done = fillSong(d, rows(d, release: null));
+      expect(filled(d), {title: 'Yesterday', artist: 'The Beatles'});
+      expect(done.cleared, full.keys.toSet());
+      done.undo();
+      expect(d.shown(album), 'Help!');
+    });
+
+    test('a file name comes back when the next title is another script', () {
+      final d = draft({title: 'y_01'}, locator: '/m/y_01.mp3');
+      fillSong(d, rows(d));
+      fillSong(d, rows(d, name: '花束を君に'));
+      expect(d.shown(title), 'y_01');
+    });
+
+    test("typing or ↶ over a filled field makes it the user's", () {
+      final d = draft({date: '1990'}, saved: {discNo: '4'});
+      fillSong(d, rows(d));
+      d
+        ..type(date, '1970')
+        ..undo(discNo);
+      expect([d.isFilled(date), d.isFilled(discNo)], [false, false]);
+      fillSong(d, rows(d, release: named));
+      expect(d.shown(date), '1970');
+    });
+
+    test('undo brings the marks back with the values', () {
+      final d = draft({});
+      fillSong(d, rows(d));
+      fillSong(d, rows(d, release: named)).undo();
+      expect(d.isFilled(date), isTrue);
+    });
+
+    test('an older fill cannot be taken back over a newer one', () {
+      final d = draft({album: 'Old', date: '1990'});
+      final first = fillSong(d, rows(d)).undo;
+      fillSong(d, rows(d, release: const SongRelease(album: 'Other')));
+      final now = filled(d);
+      first();
+      expect(filled(d), now);
     });
   });
 }

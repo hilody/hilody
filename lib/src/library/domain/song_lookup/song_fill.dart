@@ -14,7 +14,13 @@ import 'song_match.dart';
 
 /// One field of a row: what it shows now and what it would get.
 class SongFillCell {
-  const SongFillCell(this.field, this.from, this.to, {this.splitInto});
+  const SongFillCell(
+    this.field,
+    this.from,
+    this.to, {
+    this.splitInto,
+    this.back = false,
+  });
 
   final TrackEditField field;
   final String from;
@@ -24,6 +30,9 @@ class SongFillCell {
 
   /// The names [to] saves as, when two or more.
   final List<String>? splitInto;
+
+  /// [to] is what the field held before an earlier one-tap fill.
+  final bool back;
 }
 
 /// One tick box. A number and its total share a row.
@@ -83,6 +92,16 @@ String _shown(TagDraft draft, TrackEditField f) => draft.shown(f) ?? '';
 List<String> _held(TagDraft draft, TrackEditField f) => [
   for (final v in {draft.songs.single.value(f), _shown(draft, f)})
     if (v.trim().isNotEmpty) v,
+];
+
+const _albumFields = [
+  TrackEditField.album,
+  TrackEditField.albumArtist,
+  TrackEditField.releaseDate,
+  TrackEditField.trackNo,
+  TrackEditField.trackTotal,
+  TrackEditField.discNo,
+  TrackEditField.discTotal,
 ];
 
 /// The song's albums, for [rankSongMatches].
@@ -190,6 +209,8 @@ SongFill buildSongFill(
   assert(!draft.multi, 'one song at a time');
   final candidate = match.candidate;
   var unchanged = 0;
+  // What an earlier one-tap fill put in does not count as the song's.
+  final base = draft.beforeFills();
 
   // [counted] is off for a value that is not the source's.
   SongFillCell? cell(
@@ -197,6 +218,7 @@ SongFill buildSongFill(
     String? to, {
     bool names = false,
     bool counted = true,
+    bool back = false,
   }) {
     final from = _shown(draft, f);
     // A file may hold decomposed accents: the same text.
@@ -212,7 +234,15 @@ SongFill buildSongFill(
       from,
       to,
       splitInto: split != null && split.length > 1 ? split : null,
+      back: back,
     );
+  }
+
+  // Undoes what an earlier fill did to a field the source leaves alone.
+  SongFillCell? backCell(TrackEditField f) {
+    if (!draft.isFilled(f)) return null;
+    final was = _shown(base, f);
+    return cell(f, was.isEmpty ? null : was, counted: false, back: true);
   }
 
   // With one tap the user judged the result; only the field's rule is left.
@@ -221,66 +251,74 @@ SongFill buildSongFill(
       mayPreTick(
         match,
         query: query,
-        songTitles: _held(draft, TrackEditField.title),
-        songArtists: _held(draft, TrackEditField.artist),
+        songTitles: _held(base, TrackEditField.title),
+        songArtists: _held(base, TrackEditField.artist),
         rules: rules,
       );
   bool empty(TrackEditField f) =>
-      _shown(draft, f).trim().isEmpty &&
-      draft.songs.single.value(f).trim().isEmpty &&
-      _untouched(draft, f);
-  final hasAlbum = _held(draft, TrackEditField.album).isNotEmpty;
+      _shown(base, f).trim().isEmpty &&
+      base.songs.single.value(f).trim().isEmpty &&
+      _untouched(base, f);
+  final hasAlbum = _held(base, TrackEditField.album).isNotEmpty;
   // Without an album artist the artist decides which album the song is in.
   final artistMovesAlbum =
       hasAlbum &&
-      (draft.songs.single.value(TrackEditField.albumArtist).trim().isEmpty ||
-          _shown(draft, TrackEditField.albumArtist).trim().isEmpty);
+      (base.songs.single.value(TrackEditField.albumArtist).trim().isEmpty ||
+          _shown(base, TrackEditField.albumArtist).trim().isEmpty);
 
-  final title = cell(TrackEditField.title, candidate.title);
-  final artist = cell(
+  final rows = <SongFillRow>[];
+  void offer(TrackEditField f, String to, bool ticked, {bool names = false}) {
+    // Not the source's to fill this time: an earlier fill's value goes back.
+    final back = !ticked && draft.isFilled(f);
+    final c = back ? backCell(f) : cell(f, to, names: names);
+    if (c != null) rows.add(SongFillRow([c], ticked: ticked || back));
+  }
+
+  offer(
+    TrackEditField.title,
+    candidate.title,
+    preTick &&
+        (empty(TrackEditField.title) ||
+            (songTitleIsFileName(base) &&
+                _sameScripts(
+                  _shown(base, TrackEditField.title),
+                  candidate.title,
+                ))),
+  );
+  offer(
     TrackEditField.artist,
     candidate.artists.join('; '),
+    preTick &&
+        candidate.artists.isNotEmpty &&
+        empty(TrackEditField.artist) &&
+        (oneTap || !artistMovesAlbum),
     names: true,
   );
-  final rows = [
-    if (title != null)
-      SongFillRow(
-        [title],
-        ticked:
-            preTick &&
-            (empty(TrackEditField.title) ||
-                (songTitleIsFileName(draft) &&
-                    _sameScripts(title.from, candidate.title))),
-      ),
-    if (artist != null)
-      SongFillRow(
-        [artist],
-        ticked:
-            preTick &&
-            empty(TrackEditField.artist) &&
-            (oneTap || !artistMovesAlbum),
-      ),
-  ];
 
-  final releases = _ordered(draft, candidate.releases);
+  final releases = _ordered(base, candidate.releases);
   var chosen = release;
   if (chosen == null) {
     final own = [
       for (final r in releases)
-        if (_isSameAlbum(draft, r, rules)) r,
+        if (_isSameAlbum(base, r, rules)) r,
     ];
     if (own.length == 1) chosen = own.single;
   }
   if (chosen == null) {
+    final back = [
+      if (oneTap)
+        for (final f in _albumFields) ?backCell(f),
+    ];
     return SongFill(
       rows: rows,
+      albumRows: [if (back.isNotEmpty) SongFillRow(back, ticked: true)],
       albumMode: releases.isEmpty ? SongAlbumMode.none : SongAlbumMode.choose,
       releases: releases,
       unchanged: unchanged,
     );
   }
 
-  final same = _isSameAlbum(draft, chosen, rules);
+  final same = _isSameAlbum(base, chosen, rules);
   final group = !same;
   final opened = draft.songs.single;
   final openedAlbum = opened.value(TrackEditField.album);
@@ -293,16 +331,13 @@ SongFill buildSongFill(
         [if (openedArtist.trim().isNotEmpty) openedArtist],
         rules,
       );
-  // What the song opened with, which undoes an earlier fill; a song without
-  // any album keeps its value.
-  String? restored(TrackEditField f) {
-    final value = hasAlbum ? opened.value(f) : _shown(draft, f);
-    return value.isEmpty ? null : value;
-  }
-
-  // Where a field the source knows nothing about goes: another album's values
-  // do not carry over.
-  String? fallback(TrackEditField f) => otherAlbum ? null : restored(f);
+  // A field the source knows nothing about keeps what the user did to it; an
+  // untouched one does not carry over to another album. An unusable value never
+  // clears.
+  bool keeps(TrackEditField f) =>
+      !otherAlbum || base.changed(f) || chosen!.wrong.contains(f);
+  SongFillCell? lacking(TrackEditField f) =>
+      keeps(f) ? backCell(f) : cell(f, null, counted: false);
 
   final albumRows = <SongFillRow>[];
   void add(List<SongFillCell?> cells) {
@@ -312,21 +347,8 @@ SongFill buildSongFill(
     }
   }
 
-  void absent(List<TrackEditField> fields) {
-    // With one tap the whole album set comes from one source, so what an
-    // earlier fill left on the same album goes back too.
-    if (!group && !oneTap) return;
-    // An unusable value never clears, not even another album's.
-    final back = chosen!.wrong.contains(fields.first) ? restored : fallback;
-    add([for (final f in fields) cell(f, back(f), counted: false)]);
-  }
-
   void single(TrackEditField f, String? to, {bool names = false}) {
-    if (to == null) {
-      absent([f]);
-    } else {
-      add([cell(f, to, names: names)]);
-    }
+    add([to == null ? lacking(f) : cell(f, to, names: names)]);
   }
 
   void pair(
@@ -336,18 +358,25 @@ SongFill buildSongFill(
     int? total,
   ) {
     if (no == null) {
-      absent([noField, totalField]);
+      add([lacking(noField), lacking(totalField)]);
       return;
     }
-    // A number without a total keeps the old one, unless it belongs to another
-    // album or no longer fits (Save would refuse).
-    var to = total?.toString();
-    if (total == null) {
-      final old = group ? fallback(totalField) : _shown(draft, totalField);
-      final n = int.tryParse(old?.trim() ?? '');
-      if (n != null && no <= n) to = old;
+    final SongFillCell? second;
+    if (total != null) {
+      second = cell(totalField, '$total');
+    } else {
+      // A number without a total keeps the old one, unless it belongs to
+      // another album or no longer fits (Save would refuse). The user's own
+      // stays either way.
+      final n = int.tryParse(_shown(base, totalField).trim());
+      final keep =
+          base.changed(totalField) ||
+          (keeps(totalField) && (n == null || no <= n));
+      second = keep
+          ? backCell(totalField)
+          : cell(totalField, null, counted: false);
     }
-    add([cell(noField, '$no'), cell(totalField, to, counted: total != null)]);
+    add([cell(noField, '$no'), second]);
   }
 
   single(TrackEditField.album, chosen.album);
@@ -401,24 +430,42 @@ List<SongFillRow> songFillRows(
   return [...fill.rows.where((r) => r.ticked), ...fill.albumRows];
 }
 
-/// [applySongFill] that returns how to take it back: each filled field goes to
-/// what the draft held before, unless it was changed again since.
-void Function() fillSong(TagDraft draft, Iterable<SongFillRow> rows) {
-  final fields = {
-    for (final row in rows)
-      for (final cell in row.cells) cell.field,
-  };
+/// What [fillSong] did: how to take it back, and the fields it emptied.
+typedef SongFilled = ({void Function() undo, Set<TrackEditField> cleared});
+
+/// [applySongFill] for one tap. Undo gives
+/// each field what it held before, unless it was changed again since; it does
+/// nothing while a later fill is not taken back.
+SongFilled fillSong(TagDraft draft, Iterable<SongFillRow> rows) {
+  final cells = [for (final row in rows) ...row.cells];
+  final fields = {for (final cell in cells) cell.field};
   final before = draft.snapshot(fields);
+  final held = {for (final f in fields) f: _shown(draft, f)};
   applySongFill(draft, rows);
   final after = draft.snapshot(fields);
-  return () => draft.restore(before, unlessChangedSince: after);
+  final mine = Object();
+  if (cells.isNotEmpty) draft.fills.add(mine);
+  return (
+    undo: () {
+      if (draft.fills.lastOrNull != mine) return;
+      draft.fills.removeLast();
+      draft.restore(before, unlessChangedSince: after);
+    },
+    cleared: {
+      for (final f in fields)
+        if (held[f]!.isNotEmpty && _shown(draft, f).isEmpty) f,
+    },
+  );
 }
 
-/// Puts the chosen [rows] into [draft], as if typed by hand.
+/// Puts the chosen [rows] into [draft]: saved like typed values, but the draft
+/// remembers that a fill set them.
 void applySongFill(TagDraft draft, Iterable<SongFillRow> rows) {
   for (final row in rows) {
     for (final cell in row.cells) {
-      draft.type(cell.field, cell.to ?? '', picked: true);
+      cell.back
+          ? draft.unfill(cell.field)
+          : draft.fill(cell.field, cell.to ?? '');
     }
   }
 }
