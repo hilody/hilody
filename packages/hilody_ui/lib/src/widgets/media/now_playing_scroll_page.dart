@@ -285,8 +285,8 @@ class NowPlayingScrollPage extends StatelessWidget {
         line: lineHeight,
         titleLine: titleLineHeight,
         deck: deckHeight,
-        // Hidden lyrics take their page out of the deck.
-        cardRow: lineHidden ? blockRow : cardRow,
+        // Kept while the lyrics are hidden: the cover must not move.
+        cardRow: cardRow,
         blockRow: blockRow,
         chosen: lyrics,
       );

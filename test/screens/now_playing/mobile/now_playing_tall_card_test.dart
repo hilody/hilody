@@ -283,21 +283,28 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('hiding the lyrics under the tall page takes the page and '
-      'lowers the row', (tester) async {
-    final (_, container) = await _open(tester, size: const Size(393, 873));
-    expect(_row(tester).height, 144);
-    container
-        .read(lyricsHiddenProvider.notifier)
-        .hide(container.read(playingLyricsProvider), untilNextEntry: true);
-    await _rest(tester);
-    expect(find.byType(DeckLyrics), findsNothing);
-    expect(_deck(tester).page, 'next');
-    // Worked out again for a deck of lists: the gap stops at 40.
-    expect(_row(tester).height, 141);
-    expect(tester.takeException(), isNull);
-    await _finish(tester);
-  });
+  for (final (size, bottom) in [
+    (const Size(360, 800), 24.0),
+    (const Size(393, 873), 0.0),
+  ]) {
+    testWidgets('hiding the lyrics at ${size.width.toInt()} x '
+        '${size.height.toInt()} takes the page and moves nothing', (
+      tester,
+    ) async {
+      final (_, container) = await _open(tester, size: size, bottom: bottom);
+      final cover = find.byType(NowPlayingCoverBox);
+      final before = (tester.getRect(cover), _row(tester));
+      container
+          .read(lyricsHiddenProvider.notifier)
+          .hide(container.read(playingLyricsProvider), untilNextEntry: true);
+      await _rest(tester);
+      expect(find.byType(DeckLyrics), findsNothing);
+      expect(_deck(tester).page, 'next');
+      expect((tester.getRect(cover), _row(tester)), before);
+      expect(tester.takeException(), isNull);
+      await _finish(tester);
+    });
+  }
 
   for (final scale in [1.0, 1.3]) {
     testWidgets('a state at text ×$scale: the action stands under the '
