@@ -65,6 +65,24 @@ Map<String, Object?> translateManifest([
   return json;
 }
 
+/// A metadata manifest with [change] applied.
+Map<String, Object?> metadataManifest([
+  void Function(Map<String, Object?> json)? change,
+]) {
+  final json = <String, Object?>{
+    'metadata': <String, Object?>{
+      'apiVersion': 1,
+      'type': 'metadata',
+      'name': 'MusicBrainz',
+      'version': 1,
+      'hosts': ['musicbrainz.org'],
+    },
+    'script': <String, Object?>{'song': 'song.js'},
+  };
+  change?.call(json);
+  return json;
+}
+
 /// A streaming manifest with the two required scripts.
 Map<String, Object?> streamingManifest({
   List<String> hosts = const ['www.youtube.com', '*.googlevideo.com'],

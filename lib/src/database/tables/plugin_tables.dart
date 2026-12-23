@@ -34,6 +34,7 @@ abstract final class PluginKindValues {
     'translate',
     'ai-translate',
     'streaming',
+    'metadata',
     'ai-chat',
   };
 }

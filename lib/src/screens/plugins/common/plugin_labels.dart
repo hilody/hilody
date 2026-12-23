@@ -10,6 +10,7 @@ enum StoreKindGroup {
   lyrics({PluginKind.lyrics}),
   translate({PluginKind.translate, PluginKind.aiTranslate}),
   streaming({PluginKind.streaming}),
+  metadata({PluginKind.metadata}),
   aiChat({PluginKind.aiChat});
 
   const StoreKindGroup(this.kinds);
@@ -29,6 +30,7 @@ String kindGroupLabel(AppLocalizations l10n, StoreKindGroup group) =>
       StoreKindGroup.lyrics => l10n.pluginsKindLyrics,
       StoreKindGroup.translate => l10n.pluginsKindTranslate,
       StoreKindGroup.streaming => l10n.pluginsKindStreaming,
+      StoreKindGroup.metadata => l10n.pluginsKindMetadata,
       StoreKindGroup.aiChat => l10n.pluginsKindAiChat,
     };
 
@@ -38,6 +40,7 @@ String kindGroupHelp(AppLocalizations l10n, StoreKindGroup group) =>
       StoreKindGroup.lyrics => l10n.pluginsKindHelpLyrics,
       StoreKindGroup.translate => l10n.pluginsKindHelpTranslate,
       StoreKindGroup.streaming => l10n.pluginsKindHelpStreaming,
+      StoreKindGroup.metadata => l10n.pluginsKindHelpMetadata,
       StoreKindGroup.aiChat => l10n.pluginsKindHelpAiChat,
     };
 
@@ -48,6 +51,7 @@ String? kindPluginLabel(AppLocalizations l10n, PluginKind? kind) {
     StoreKindGroup.lyrics => l10n.pluginsKindNounLyrics,
     StoreKindGroup.translate => l10n.pluginsKindNounTranslate,
     StoreKindGroup.streaming => l10n.pluginsKindNounStreaming,
+    StoreKindGroup.metadata => l10n.pluginsKindNounMetadata,
     StoreKindGroup.aiChat => l10n.pluginsKindNounAiChat,
     null => null,
   };
