@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -56,12 +57,15 @@ Widget _page(
   bool enabled = true,
   bool reduceMotion = false,
   KSeekSkinStyle? skin,
+  ArcGeometry? geometry,
+  double? slop,
+  bool gone = false,
 }) => host(
   reduceMotion: reduceMotion,
-  Align(
-    alignment: Alignment.topLeft,
-    child: SizedBox(
-      width: 360,
+  _slop(
+    slop,
+    SizedBox(
+      width: (geometry ?? _g).width,
       height: 500,
       child: Stack(
         children: [
@@ -74,34 +78,47 @@ Widget _page(
               onVerticalDragStart: (_) => log.under.add('down'),
             ),
           ),
-          Positioned(
-            left: 0,
-            top: 0,
-            child: KArcSeekBar(
-              geometry: _g,
-              position: position,
-              duration: duration,
-              track: track,
-              enabled: enabled,
-              playing: playing,
-              skin: skin,
-              onSeek: log.seeks.add,
-              onSeekStart: () => log.events.add('start'),
-              onSeekEnd: () => log.events.add('end'),
-              onScrub: log.scrubs.add,
-              onOut: log.out.add,
-              timeLabel: (at) {
-                log.times.add(at);
-                return '${at.inSeconds}s';
-              },
-              cancelLabel: 'Release to cancel',
-              semanticLabel: 'Seek',
-              semanticValue: '0:20 of 1:40',
+          if (!gone)
+            Positioned(
+              left: 0,
+              top: 0,
+              child: KArcSeekBar(
+                geometry: geometry ?? _g,
+                position: position,
+                duration: duration,
+                track: track,
+                enabled: enabled,
+                playing: playing,
+                skin: skin,
+                onSeek: log.seeks.add,
+                onSeekStart: () => log.events.add('start'),
+                onSeekEnd: () => log.events.add('end'),
+                onScrub: log.scrubs.add,
+                onOut: log.out.add,
+                timeLabel: (at) {
+                  log.times.add(at);
+                  return '${at.inSeconds}s';
+                },
+                cancelLabel: 'Release to cancel',
+                semanticLabel: 'Seek',
+                semanticValue: '0:20 of 1:40',
+              ),
             ),
-          ),
         ],
       ),
     ),
+  ),
+);
+
+/// [child] at the top left, under a touch slop of [slop] (8 on many phones).
+Widget _slop(double? slop, Widget child) => Builder(
+  builder: (context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      gestureSettings: slop == null
+          ? null
+          : DeviceGestureSettings(touchSlop: slop),
+    ),
+    child: Align(alignment: Alignment.topLeft, child: child),
   ),
 );
 
@@ -175,6 +192,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await _travel(tester);
     expect(log.out.last, 0);
+  });
+
+  testWidgets('a tap that wobbles short of the slop seeks nothing', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log, slop: 8));
+    for (final wobble in [4.5, 6.0, 7.5]) {
+      final finger = await tester.startGesture(_rest.point(0.6));
+      await finger.moveBy(_tangent(_rest, 0.6) * wobble);
+      await _travel(tester);
+      expect(log.out.last, 1, reason: '$wobble');
+      await finger.up();
+      await tester.pump();
+      expect(log.seeks, isEmpty, reason: '$wobble');
+      expect(log.events, isEmpty, reason: '$wobble');
+      await tester.pump(const Duration(seconds: 2));
+      await _travel(tester);
+    }
   });
 
   testWidgets('never goes back under a finger', (tester) async {

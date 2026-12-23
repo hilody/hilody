@@ -619,8 +619,9 @@ class _AlongDragRecognizer extends PanGestureRecognizer {
   void handleEvent(PointerEvent event) {
     if (!_decided && event is PointerMoveEvent) {
       final delta = event.position - _origin;
-      // Half the touch slop: ahead of the drags that would take it.
-      if (delta.distance > computeHitSlop(event.kind, gestureSettings) / 2) {
+      // The full slop, so a wobbling tap stays a tap. The band is first on the
+      // pointer's route, so this still decides ahead of the drags under it.
+      if (delta.distance > computeHitSlop(event.kind, gestureSettings)) {
         _decided = true;
         if (runsAlong(delta)) {
           resolve(GestureDisposition.accepted);
