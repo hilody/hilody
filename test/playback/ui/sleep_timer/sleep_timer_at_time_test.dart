@@ -1,0 +1,267 @@
+import 'dart:io';
+
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_clock_builder.dart';
+import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_draft.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'sleep_timer_modal_host.dart';
+
+const _desktop = Size(1300, 800);
+
+Finder get _field => find.byType(TextField);
+String get _fieldText =>
+    (_field.evaluate().single.widget as TextField).controller!.text;
+Finder get _start => find.widgetWithText(KModalButton, 'Bắt đầu');
+bool _startOff(WidgetTester tester) =>
+    tester.widget<KModalButton>(_start).onPressed == null;
+Finder _step(IconData icon) =>
+    find.byWidgetPredicate((w) => w is KStepButton && w.icon == icon);
+
+/// The wall clock of the screen, moved by the test.
+late DateTime _now;
+
+Future<SleepModalHost> _open(
+  WidgetTester tester, {
+  DateTime? now,
+  Size size = const Size(400, 800),
+  double textScale = 1,
+}) async {
+  _now = now ?? DateTime(2026, 3, 10, 22, 55);
+  final host = await pumpSleepModal(
+    tester,
+    size: size,
+    textScale: textScale,
+    overrides: [sleepTimerWallClockProvider.overrideWithValue(() => _now)],
+  );
+  await openSleepModal(tester);
+  await tapVisible(tester, find.text('Vào lúc…'));
+  return host;
+}
+
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.enterText(_field, text);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _leave(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  // The real font: the test font's one width per character would not tell
+  // whether "23:30" fits.
+  setUpAll(() async {
+    final loader = FontLoader('Nunito');
+    for (final f in ['Regular', 'Medium', 'Bold']) {
+      final bytes = File('assets/fonts/Nunito-$f.ttf').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  });
+
+  testWidgets('opens on the default time with its day, time left and chips', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(_fieldText, '23:30');
+    expect(find.text('hôm nay'), findsOneWidget);
+    expect(find.text('Còn 35 phút'), findsOneWidget);
+    for (final c in ['23:30', '00:00', '00:30', '01:00', '01:30']) {
+      expect(find.widgetWithText(KChip, c), findsOneWidget);
+    }
+    expect(
+      tester.getSemantics(holding(KChip, '23:30')),
+      isSemantics(isSelected: true),
+    );
+  });
+
+  testWidgets('a chip sets the time, after midnight it is tomorrow', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tapVisible(tester, find.widgetWithText(KChip, '00:30'));
+    expect(_fieldText, '00:30');
+    expect(find.text('ngày mai'), findsOneWidget);
+    expect(find.text('Còn 1 giờ 35 phút'), findsOneWidget);
+  });
+
+  testWidgets('− and + go to the multiples of 5 minutes', (tester) async {
+    await _open(tester);
+    await _type(tester, '2332');
+    await tapVisible(tester, _step(KIcons.add));
+    expect(_fieldText, '23:35');
+    await tapVisible(tester, _step(KIcons.remove));
+    expect(_fieldText, '23:30');
+  });
+
+  testWidgets('typed digits become a time, in any script', (tester) async {
+    await _open(tester);
+    await _type(tester, '0145');
+    expect(_fieldText, '01:45');
+    await _type(tester, '２３１５');
+    expect(_fieldText, '23:15');
+    expect(find.text('Còn 20 phút'), findsOneWidget);
+    await _type(tester, '23:40');
+    expect(find.text('Còn 45 phút'), findsOneWidget);
+    // A full field shifts the old digits out.
+    await _type(tester, '23:400015');
+    expect(_fieldText, '00:15');
+  });
+
+  testWidgets('a time that is none gives the last one back when left', (
+    tester,
+  ) async {
+    for (final bad in ['9999', '2400', '', '5']) {
+      await _open(tester);
+      await _type(tester, bad);
+      expect(find.text('Còn 35 phút'), findsOneWidget, reason: bad);
+      await _leave(tester);
+      expect(_fieldText, '23:30', reason: bad);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('Enter starts at the typed time and says it', (tester) async {
+    final host = await _open(tester);
+    await _type(tester, '2330');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(host.timer.calls, ['startAt:23:30:0']);
+    expect(modalOpen, findsNothing);
+    // 34:30 left, said rounded up as the pill shows it.
+    expect(host.announced.single, 'Đã hẹn giờ ngủ 35 phút, dừng lúc 23:30');
+  });
+
+  testWidgets('past 12 hours: says why, Bắt đầu off, the time stays', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    await _type(tester, '2100');
+    expect(
+      find.text('Chỉ hẹn được trong 12 giờ tới, đến 10:55'),
+      findsOneWidget,
+    );
+    expect(tester.widget<KPill>(find.byType(KPill)).error, isTrue);
+    expect(_startOff(tester), isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(host.timer.calls, isEmpty);
+    expect(_fieldText, '21:00');
+  });
+
+  testWidgets('the clock passing the chosen time turns it into too far', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    _now = DateTime(2026, 3, 10, 23, 31);
+    await tester.pump(sleepTimerClockRefresh);
+    expect(_fieldText, '23:30');
+    expect(find.text('ngày mai'), findsOneWidget);
+    expect(_startOff(tester), isTrue);
+    expect(host.timer.calls, isEmpty);
+  });
+
+  testWidgets('a tap just after the time passed starts nothing', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    _now = DateTime(2026, 3, 10, 23, 30, 1);
+    await tapVisible(tester, _start);
+    expect(host.timer.calls, isEmpty);
+    expect(_fieldText, '23:30');
+    expect(_startOff(tester), isTrue);
+  });
+
+  testWidgets('screen readers hear the field, ruler, buttons and error', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(
+      tester.getSemantics(find.byType(EditableText)).label,
+      contains('Giờ tắt'),
+    );
+    expect(
+      tester.getSemantics(find.byType(KRuler)),
+      isSemantics(label: 'Giờ tắt', value: '23:30', isSlider: true),
+    );
+    expect(find.bySemanticsLabel('Thêm 5 phút'), findsOneWidget);
+    await _type(tester, '2100');
+    expect(
+      tester.getSemantics(find.byType(KPill)),
+      isSemantics(
+        label: 'Chỉ hẹn được trong 12 giờ tới, đến 10:55',
+        isLiveRegion: true,
+      ),
+    );
+  });
+
+  testWidgets('arrow keys reach the row from the tiles and go on', (
+    tester,
+  ) async {
+    await pumpSleepModal(tester, size: _desktop);
+    await openSleepModal(tester);
+    final row = holding(SelectionRow, 'Vào lúc…');
+    var downs = 0;
+    while (!focusedWithin(tester, row) && downs < 5) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      downs++;
+    }
+    expect(focusedWithin(tester, row), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(focusedWithin(tester, holding(SelectionRow, 'Hết bài này')), isTrue);
+  });
+
+  for (final size in const [Size(400, 800), _desktop]) {
+    testWidgets('the first screen row opens the kind and takes focus back '
+        'at $size', (tester) async {
+      await pumpSleepModal(tester, size: size);
+      await openSleepModal(tester);
+      final row = holding(SelectionRow, 'Vào lúc…');
+      expect(row, findsOneWidget);
+      expect(find.text('Đặt giờ tắt như báo thức'), findsOneWidget);
+      // Under the tiles, above the track rows.
+      final y = tester.getTopLeft(row).dy;
+      expect(y, greaterThan(tester.getTopLeft(find.text('15 phút')).dy));
+      expect(y, lessThan(tester.getTopLeft(find.text('Theo bài')).dy));
+      await tapVisible(tester, find.text('Vào lúc…'));
+      expect(_field, findsOneWidget);
+      final kinds = tester.widget<KSegmented<SleepTimerKind>>(
+        find.byType(KSegmented<SleepTimerKind>),
+      );
+      expect(kinds.value, SleepTimerKind.at);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      if (size == _desktop) expect(focusedWithin(tester, row), isTrue);
+    });
+
+    testWidgets('no overflow at 320 dp and 200 % text, $size', (tester) async {
+      final narrow = size == _desktop ? _desktop : const Size(320, 700);
+      await _open(tester, size: narrow, textScale: 2);
+      expect(tester.takeException(), isNull);
+      final field = tester.getRect(_field);
+      expect(field.left, greaterThanOrEqualTo(0));
+      expect(field.right, lessThanOrEqualTo(narrow.width));
+      // The whole time is inside the field, not scrolled out of it.
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: _field, matching: find.byType(Scrollable)),
+      );
+      expect(scroll.position.maxScrollExtent, 0);
+      await _type(tester, '2100');
+      expect(tester.takeException(), isNull);
+      final text = find.textContaining('Chỉ hẹn được');
+      await tester.ensureVisible(text);
+      await tester.pumpAndSettle();
+      expect(
+        tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+        isFalse,
+      );
+    });
+  }
+}
