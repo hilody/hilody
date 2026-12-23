@@ -30,9 +30,17 @@ const double _spare = 8;
 /// goes to the host's messenger, which has no scaffold until a toast mounts
 /// the strip, so it queues and never shows.
 class KSheetToastHost extends StatefulWidget {
-  const KSheetToastHost({super.key, required this.child});
+  const KSheetToastHost({
+    super.key,
+    required this.child,
+    this.overBottom = false,
+  });
 
   final Widget child;
+
+  /// On desktop too, lay the toast over the bottom of [child] only while it is
+  /// up: for a part of a dialog sized to its content.
+  final bool overBottom;
 
   /// Shows [message] over the sheet that holds [context]; outside a
   /// [KSheetToastHost] it is a plain [showAppSnackBar].
@@ -86,7 +94,7 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
       });
     }
 
-    if (FormFactor.of(context) == FormFactor.desktop) {
+    if (!_strip) {
       present();
       return;
     }
@@ -100,6 +108,9 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
     setState(() => _toastUp = true);
     WidgetsBinding.instance.addPostFrameCallback((_) => present());
   }
+
+  bool get _strip =>
+      widget.overBottom || FormFactor.of(context) != FormFactor.desktop;
 
   /// Height of the floating snack bar for [message] (and its action) at the
   /// current text scale and this host's width, with its margin.
@@ -142,7 +153,7 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
 
   @override
   Widget build(BuildContext context) {
-    if (FormFactor.of(context) == FormFactor.desktop) {
+    if (!_strip) {
       return ScaffoldMessenger(
         key: _messenger,
         child: Scaffold(
