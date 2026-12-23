@@ -286,7 +286,8 @@ class _PlaybackWaveformSeekBarState
       SeekBarStyle.flat when arc != null => KArcSeekBar(
         geometry: arc,
         track: trackId,
-        position: position,
+        // Also the settling target, so a release does not step back.
+        position: shown,
         duration: duration,
         look: render.flat(main),
         skin: render.skin,

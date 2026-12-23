@@ -26,12 +26,14 @@ final _flatSkin = InstalledSkinSeekStyle(
 );
 
 void main() {
+  late UiHost host;
+
   Future<KArcSeekBar> pump(
     WidgetTester tester, {
     required SeekStyleChoice main,
     SeekFallbackChoice? fallback,
   }) async {
-    final host = await pumpWithPlayer(
+    host = await pumpWithPlayer(
       tester,
       Align(child: PlaybackWaveformSeekBar(arc: ArcGeometry(width: 360))),
       seekStyles: FakeInstalledSeekStyles([_flatSkin]),
@@ -61,6 +63,22 @@ void main() {
   }
 
   const bars = BuiltinSeekStyle(SeekBarStyle.bars);
+
+  testWidgets('after a release the start time is the target', (tester) async {
+    final bar = await pump(
+      tester,
+      main: const BuiltinSeekStyle(SeekBarStyle.flat),
+    );
+    await host.run(
+      tester,
+      () async => bar.onSeek(const Duration(seconds: 100)),
+    );
+    // The player still publishes the old position.
+    expect(
+      tester.widget<KArcSeekBar>(find.byType(KArcSeekBar)).position,
+      const Duration(seconds: 100),
+    );
+  });
 
   testWidgets('a flat skin is bent', (tester) async {
     final bar = await pump(tester, main: SkinSeekStyle(_flatId));
