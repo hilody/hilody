@@ -13,14 +13,23 @@ void main() {
   late FakePluginEngine engine;
   late Map<String, Completer<void>> gates;
 
-  Future<void> start({Duration urgentWait = const Duration(seconds: 5)}) async {
+  Future<void> start({
+    Duration urgentWait = const Duration(seconds: 5),
+    bool ownAdmission = false,
+  }) async {
     gates = {};
     engine = FakePluginEngine((request, _) async {
       await (gates[request.inputJson] ??= Completer<void>()).future;
       return FakePluginEngine.okResult();
     });
     h = InstallHarness();
-    r = RunnerHarness(h, engine: engine, slots: 1, urgentWait: urgentWait);
+    r = RunnerHarness(
+      h,
+      engine: engine,
+      slots: 1,
+      ownAdmission: ownAdmission,
+      urgentWait: urgentWait,
+    );
     await r.install();
   }
 
@@ -32,8 +41,13 @@ void main() {
     await h.dispose();
   });
 
-  Future<RunOutcome> run(String n, {bool urgent = false}) =>
-      r.runner.run(runRequest(input: n, urgent: urgent));
+  Future<RunOutcome> run(
+    String n, {
+    bool urgent = false,
+    bool forPlayback = false,
+  }) => r.runner.run(
+    runRequest(input: n, urgent: urgent, forPlayback: forPlayback),
+  );
 
   test(
     'an urgent run takes the freed slot before earlier queued runs',
@@ -72,5 +86,35 @@ void main() {
     expect(await held, isA<RunOk>());
     gates['"after"'] = Completer<void>()..complete();
     expect(await run('after'), isA<RunOk>());
+  });
+
+  test('a playback run starts while eleven runs and the queue hold the rest', () async {
+    await start(ownAdmission: true);
+    // Setup reads the database: wait for the engine, not for a number of turns.
+    Future<void> reached(int count) async {
+      while (engine.requests.length < count) {
+        await pumpEventQueue();
+      }
+    }
+
+    final held = [for (var i = 0; i < 11; i++) run('held$i')];
+    await reached(11);
+    final page = run('page');
+    final urgent = run('urgent', urgent: true);
+    final play = run('play', urgent: true, forPlayback: true);
+    await reached(12);
+    // Asked for first, the others would have taken the twelfth slot.
+    expect(engine.requests.last.inputJson, '"play"');
+    await pumpEventQueue();
+    expect(engine.requests, hasLength(12));
+
+    for (final name in ['play', 'page', 'urgent']) {
+      (gates['"$name"'] ??= Completer<void>()).complete();
+    }
+    for (var i = 0; i < 11; i++) {
+      gates['"held$i"']!.complete();
+    }
+    final all = await Future.wait([...held, page, urgent, play]);
+    expect(all, everyElement(isA<RunOk>()));
   });
 }

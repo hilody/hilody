@@ -61,7 +61,7 @@ class PluginRunner {
     this._streamWait = streamAdmissionWait,
     this._urgentWait = urgentAdmissionWait,
     this._settle = streamSettle,
-  }) : _admission = admission ?? RunAdmission(),
+  }) : _admission = admission ?? RunAdmission(reserved: 1),
        _streamAdmission = streamAdmission ?? RunAdmission(slots: 1);
 
   final PluginEngine _engine;
@@ -238,11 +238,12 @@ class PluginRunner {
     if (request.stream != null) {
       return _streamAdmission.acquireWithin(_streamWait, abort: abort);
     }
-    if (request.urgent) {
+    if (request.urgent || request.forPlayback) {
       return _admission.acquireWithin(
         _urgentWait,
         abort: abort,
         priority: true,
+        forPlayback: request.forPlayback,
       );
     }
     return _admission
