@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_now_playing_page.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
-import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
