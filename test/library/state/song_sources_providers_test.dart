@@ -107,6 +107,28 @@ void main() {
     expect(shown(), ['a', 'b-', 'd']);
   });
 
+  test('a reorder keeps a source the screen did not list', () async {
+    await install([_plugin('a'), _plugin('b'), _plugin('c')]);
+    await actions().setEnabled('c', false);
+    await actions().reorder(['b', 'a']);
+    expect(shown(), ['b', 'a', 'c-']);
+  });
+
+  test('a switch that does not change writes nothing', () async {
+    await install([_plugin('a')]);
+    await actions().setEnabled('a', true);
+    expect(store.read('library.song_sources'), isNull);
+  });
+
+  test('a repeated id is saved once', () async {
+    await install([_plugin('a'), _plugin('b')]);
+    await actions().reorder(['b', 'b', 'a']);
+    expect(store.read('library.song_sources'), [
+      {'id': 'b', 'on': true},
+      {'id': 'a', 'on': true},
+    ]);
+  });
+
   test('a removed plugin drops out and comes back at the end, on', () async {
     await install([_plugin('a'), _plugin('b')]);
     await actions().setEnabled('a', false);

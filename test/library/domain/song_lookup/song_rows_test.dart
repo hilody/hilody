@@ -84,6 +84,16 @@ void main() {
     expect(shown(r.rows), ['Home/ab', 'Home/c']);
   });
 
+  test('every entry of a row is compared, not only the first', () {
+    final r = results()
+      ..add({
+        'a': [song(ms: 200000)],
+        'b': [song(ms: 197000)],
+        'c': [song(ms: 203000)],
+      });
+    expect(shown(r.rows), ['Home/ab', 'Home/c']);
+  });
+
   test('a take of another length or a live one keeps its own row', () {
     final r = results()
       ..add({
