@@ -261,6 +261,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
 | `lyrics` | Optional object `{romanized?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). Advisory for listing only; the host still accepts romanized/ruby output when omitted |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
+| `romanize` | Optional on `ai-translate`; non-null refused on all others. Needs `script.romanize` ([Romanize scripts](#romanize-scripts)) |
 | `chat` | Required on `ai-chat`; non-null refused on all others |
 | `config` | Optional object (`null` = absent, <= 20 fields) |
 
@@ -377,6 +378,66 @@ the input `lines`, each element `{text, detected?}`:
 limit (pauses plugin), timeout -> network, `unavailable`/`unsupported` ->
 server. A bare script `network` error maps to server unless backed by a network
 fetch failure.
+
+## Romanize scripts
+
+An `ai-translate` plugin can also transliterate lyrics (Japanese, Chinese,
+Korean):
+
+```json
+"script": { "translate": "translate.js", "romanize": "romanize.js" },
+"romanize": { "languages": ["ja", "zh", "ko"], "ruby": true, "maxLines": 30, "maxChars": 1500, "timeoutSec": 90 }
+```
+
+- `languages`: required; only `ja`, `zh`, `ko` are kept, at least one must remain.
+- `ruby`: optional bool, descriptive only.
+- `maxLines`, `maxChars`, `timeoutSec`: ranges and defaults of the `translate` block.
+- The block without `script.romanize` is refused (`script.romanize`); the script
+  without the block means "cannot transliterate". An older app ignores both.
+
+**Input**, one chunk per call, never logged. No title or artist:
+
+```json
+{ "lines": ["夜空に光る星"], "from": "ja", "ruby": true, "song": { "lyrics": "every line sent, joined by \n (<= 20000 UTF-16 units)" } }
+```
+
+`from` is `ja`, `zh` or `ko`; `ruby` is `false` for `ko`.
+
+**Output**: a JSON array of the **same length and order** as `lines`:
+
+```json
+[{ "text": "yozora ni hikaru hoshi",
+   "segments": [{"text":"夜空","ruby":"よぞら"},{"text":"に"},{"text":"光","ruby":"ひか"},{"text":"る"},{"text":"星","ruby":"ほし"}] }]
+```
+
+Checks (`lyrics/domain/reading/romanize_script_io.dart`):
+
+1. Not JSON, not an array, or another item count: the chunk is refused.
+2. `text`: line breaks and tabs become a space, control and bidi characters are
+   dropped. The line is unusable with a lone surrogate (checked before that
+   cleaning), over `8 x source + 200` UTF-16 units, without any Latin letter,
+   with `〆` or `〇`, with a letter outside the Latin script (except `ʻ` `ʼ`, and
+   a letter the source line holds itself, in either case, that is not Han, kana
+   or Hangul), or with a digit the source line does not hold (`ye4`).
+3. `segments` that are present but do not join back to the source line, or have
+   a wrong shape: the whole line is unusable.
+4. `ruby`: each base holds only Han, 々, 〇, 〆, ヶ, ヵ and digits, with at least
+   one Han, 〇 or 〆 (`々` does not count as that one); a label is at most
+   `8 x base + 8` UTF-16 units (Japanese and Chinese alike), without a lone
+   surrogate, kana for Japanese (a combining voice mark only after a kana), Latin
+   (rule 2) for Chinese; the spans together cover every Han of the line. One
+   failure drops the ruby of the line and keeps `text`. For `ko`,
+   `segments` are not read.
+5. Without `segments`, `text` is kept and the on-device engine gives the ruby.
+6. In a chunk of 4 lines or more, more than half unusable refuses the chunk. An
+   unusable line of an accepted chunk is recorded as answered and not sent again,
+   except when no line of the answer is usable and a fetch failure or rate limit
+   came with it: the chunk then fails with that and nothing is recorded.
+7. The reason the app logs for a refused chunk is a fixed text with no lyrics.
+   What the script itself writes with `console.log` is the plugin's own log.
+
+These are checks of shape: they cannot tell every translation into a
+Latin-script language from a transliteration.
 
 ## Streaming scripts
 

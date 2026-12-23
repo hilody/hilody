@@ -57,6 +57,11 @@ enum ReadingSize {
   double get rubyScale => lineScale * 0.84;
 }
 
+/// The AI plugin the user chose: that install of it. The id of a plugin from
+/// a file or a link is what its package declares, so another package can take
+/// it over after a removal; `installed_at` tells the two apart.
+typedef AiPluginChoice = ({String installId, int installedAt});
+
 /// Source preference for transliteration (mockup 00 §2, T6, T15).
 /// Default: [auto].
 enum ReadingSourceMode {
@@ -86,6 +91,7 @@ class ReadingPrefs {
     this.koStyle = KoReadingStyle.romaja,
     this.size = ReadingSize.medium,
     this.source = ReadingSourceMode.auto,
+    this.aiPlugin,
   });
 
   /// Default preferences matching mockup `00-transliteration.md` §2.
@@ -97,6 +103,9 @@ class ReadingPrefs {
   final KoReadingStyle koStyle;
   final ReadingSize size;
   final ReadingSourceMode source;
+
+  /// Null = none chosen: nothing is ever sent.
+  final AiPluginChoice? aiPlugin;
 
   /// Whether ruby annotations should be shown for [lang].
   bool showsRuby(ReadingLang lang) {
@@ -128,6 +137,7 @@ class ReadingPrefs {
     KoReadingStyle? koStyle,
     ReadingSize? size,
     ReadingSourceMode? source,
+    AiPluginChoice? aiPlugin,
   }) => ReadingPrefs(
     enabled: enabled ?? this.enabled,
     jaStyle: jaStyle ?? this.jaStyle,
@@ -135,6 +145,7 @@ class ReadingPrefs {
     koStyle: koStyle ?? this.koStyle,
     size: size ?? this.size,
     source: source ?? this.source,
+    aiPlugin: aiPlugin ?? this.aiPlugin,
   );
 
   @override
@@ -145,11 +156,12 @@ class ReadingPrefs {
       other.zhStyle == zhStyle &&
       other.koStyle == koStyle &&
       other.size == size &&
-      other.source == source;
+      other.source == source &&
+      other.aiPlugin == aiPlugin;
 
   @override
   int get hashCode =>
-      Object.hash(enabled, jaStyle, zhStyle, koStyle, size, source);
+      Object.hash(enabled, jaStyle, zhStyle, koStyle, size, source, aiPlugin);
 
   @override
   String toString() =>
@@ -161,7 +173,12 @@ class ReadingPrefs {
 /// Per-track overrides from `track_reading_prefs`; any `null` field falls back
 /// to the global [ReadingPrefs].
 class TrackReadingOverride {
-  const TrackReadingOverride({this.enabled, this.style, this.source});
+  const TrackReadingOverride({
+    this.enabled,
+    this.style,
+    this.source,
+    this.aiPlugin,
+  });
 
   static const empty = TrackReadingOverride();
 
@@ -172,8 +189,10 @@ class TrackReadingOverride {
   final String? style;
 
   final ReadingSourceMode? source;
+  final AiPluginChoice? aiPlugin;
 
-  bool get isEmpty => enabled == null && style == null && source == null;
+  bool get isEmpty =>
+      enabled == null && style == null && source == null && aiPlugin == null;
 
   /// Applies this track override on top of [global].
   ///
@@ -212,6 +231,7 @@ class TrackReadingOverride {
       koStyle: ko,
       size: global.size,
       source: source ?? global.source,
+      aiPlugin: aiPlugin ?? global.aiPlugin,
     );
   }
 
@@ -220,10 +240,11 @@ class TrackReadingOverride {
       other is TrackReadingOverride &&
       other.enabled == enabled &&
       other.style == style &&
-      other.source == source;
+      other.source == source &&
+      other.aiPlugin == aiPlugin;
 
   @override
-  int get hashCode => Object.hash(enabled, style, source);
+  int get hashCode => Object.hash(enabled, style, source, aiPlugin);
 
   @override
   String toString() =>

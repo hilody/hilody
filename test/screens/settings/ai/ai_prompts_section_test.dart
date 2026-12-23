@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/settings/builtin_templates.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/state/prompt_template_ops.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
@@ -40,7 +41,7 @@ void main() {
   testWidgets('shows the builtin prompts in order with their text', (
     tester,
   ) async {
-    await openAiSettings(tester);
+    await openAiSettings(tester, location: SettingsPaths.aiPrompts);
     final list = _list(tester);
     expect(list.items, hasLength(BuiltinTemplateKeys.all.length));
     expect(list.items.first.value, 0);
@@ -51,6 +52,7 @@ void main() {
     final ops = _FakeOps();
     await openAiSettings(
       tester,
+      location: SettingsPaths.aiPrompts,
       overrides: [promptTemplateOpsProvider.overrideWithValue(ops)],
     );
     _list(tester).onReorder(0, 2);
@@ -70,6 +72,7 @@ void main() {
     ]);
     await openAiSettings(
       tester,
+      location: SettingsPaths.aiPrompts,
       store: store,
       overrides: [promptTemplateOpsProvider.overrideWithValue(ops)],
     );
@@ -82,6 +85,7 @@ void main() {
     final ops = _FakeOps();
     await openAiSettings(
       tester,
+      location: SettingsPaths.aiPrompts,
       overrides: [promptTemplateOpsProvider.overrideWithValue(ops)],
     );
     _list(tester).onToggle(1, false);
@@ -97,6 +101,7 @@ void main() {
     ]);
     await openAiSettings(
       tester,
+      location: SettingsPaths.aiPrompts,
       store: store,
       overrides: [promptTemplateOpsProvider.overrideWithValue(ops)],
     );
@@ -110,6 +115,7 @@ void main() {
     final ops = _FakeOps();
     await openAiSettings(
       tester,
+      location: SettingsPaths.aiPrompts,
       overrides: [promptTemplateOpsProvider.overrideWithValue(ops)],
     );
     await tester.tap(find.text('Restore default prompts'));
@@ -117,13 +123,19 @@ void main() {
     expect(find.text('No built-in prompt was deleted'), findsOneWidget);
   });
 
-  testWidgets('bad-variable row shows Biến lỗi', (tester) async {
+  testWidgets('a bad-variable row is flagged by its problem line only', (
+    tester,
+  ) async {
     final store = _storeWith([
       const PromptTemplate(label: 'Weather', body: 'Is it {{weather}} now?'),
       const PromptTemplate(label: 'Fine', body: 'Play {{now_playing}}'),
     ]);
-    await openAiSettings(tester, store: store);
-    expect(find.text('Broken variable'), findsOneWidget);
+    await openAiSettings(
+      tester,
+      location: SettingsPaths.aiPrompts,
+      store: store,
+    );
+    expect(find.byType(KChip), findsNothing);
     expect(
       find.text('Variable {{weather}} no longer exists · tap to edit'),
       findsOneWidget,
@@ -134,21 +146,25 @@ void main() {
   });
 
   testWidgets('row tap opens the editor of that prompt', (tester) async {
-    await openAiSettings(tester);
+    await openAiSettings(tester, location: SettingsPaths.aiPrompts);
     await tester.tap(find.text('Explain the lyrics'));
     await tester.pumpAndSettle();
     expect(find.text('Edit prompt'), findsOneWidget);
   });
 
   testWidgets('Add prompt opens an empty editor', (tester) async {
-    await openAiSettings(tester);
+    await openAiSettings(tester, location: SettingsPaths.aiPrompts);
     await tester.tap(find.text('Add prompt'));
     await tester.pumpAndSettle();
     expect(find.text('New prompt'), findsOneWidget);
   });
 
   testWidgets('empty list state', (tester) async {
-    await openAiSettings(tester, store: _storeWith(const []));
+    await openAiSettings(
+      tester,
+      location: SettingsPaths.aiPrompts,
+      store: _storeWith(const []),
+    );
     expect(find.byType(ReorderableToggleList<int>), findsNothing);
     expect(
       find.text(

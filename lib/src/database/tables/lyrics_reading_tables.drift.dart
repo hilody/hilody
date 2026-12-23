@@ -17,7 +17,8 @@ typedef $$LyricsReadingsTableCreateCompanionBuilder =
       required String linesJson,
       i0.Value<String?> engineVersion,
       i0.Value<String?> dictVersion,
-      i0.Value<String?> pluginVersion,
+      i0.Value<String?> settingsJson,
+      i0.Value<bool> complete,
       required int updatedAt,
       i0.Value<int> rowid,
     });
@@ -29,7 +30,8 @@ typedef $$LyricsReadingsTableUpdateCompanionBuilder =
       i0.Value<String> linesJson,
       i0.Value<String?> engineVersion,
       i0.Value<String?> dictVersion,
-      i0.Value<String?> pluginVersion,
+      i0.Value<String?> settingsJson,
+      i0.Value<bool> complete,
       i0.Value<int> updatedAt,
       i0.Value<int> rowid,
     });
@@ -73,8 +75,13 @@ class $$LyricsReadingsTableFilterComposer
     builder: (column) => i0.ColumnFilters(column),
   );
 
-  i0.ColumnFilters<String> get pluginVersion => $composableBuilder(
-    column: $table.pluginVersion,
+  i0.ColumnFilters<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get complete => $composableBuilder(
+    column: $table.complete,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -123,8 +130,13 @@ class $$LyricsReadingsTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
-  i0.ColumnOrderings<String> get pluginVersion => $composableBuilder(
-    column: $table.pluginVersion,
+  i0.ColumnOrderings<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get complete => $composableBuilder(
+    column: $table.complete,
     builder: (column) => i0.ColumnOrderings(column),
   );
 
@@ -167,10 +179,13 @@ class $$LyricsReadingsTableAnnotationComposer
     builder: (column) => column,
   );
 
-  i0.GeneratedColumn<String> get pluginVersion => $composableBuilder(
-    column: $table.pluginVersion,
+  i0.GeneratedColumn<String> get settingsJson => $composableBuilder(
+    column: $table.settingsJson,
     builder: (column) => column,
   );
+
+  i0.GeneratedColumn<bool> get complete =>
+      $composableBuilder(column: $table.complete, builder: (column) => column);
 
   i0.GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -219,7 +234,8 @@ class $$LyricsReadingsTableTableManager
                 i0.Value<String> linesJson = const i0.Value.absent(),
                 i0.Value<String?> engineVersion = const i0.Value.absent(),
                 i0.Value<String?> dictVersion = const i0.Value.absent(),
-                i0.Value<String?> pluginVersion = const i0.Value.absent(),
+                i0.Value<String?> settingsJson = const i0.Value.absent(),
+                i0.Value<bool> complete = const i0.Value.absent(),
                 i0.Value<int> updatedAt = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.LyricsReadingsCompanion(
@@ -229,7 +245,8 @@ class $$LyricsReadingsTableTableManager
                 linesJson: linesJson,
                 engineVersion: engineVersion,
                 dictVersion: dictVersion,
-                pluginVersion: pluginVersion,
+                settingsJson: settingsJson,
+                complete: complete,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -241,7 +258,8 @@ class $$LyricsReadingsTableTableManager
                 required String linesJson,
                 i0.Value<String?> engineVersion = const i0.Value.absent(),
                 i0.Value<String?> dictVersion = const i0.Value.absent(),
-                i0.Value<String?> pluginVersion = const i0.Value.absent(),
+                i0.Value<String?> settingsJson = const i0.Value.absent(),
+                i0.Value<bool> complete = const i0.Value.absent(),
                 required int updatedAt,
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.LyricsReadingsCompanion.insert(
@@ -251,7 +269,8 @@ class $$LyricsReadingsTableTableManager
                 linesJson: linesJson,
                 engineVersion: engineVersion,
                 dictVersion: dictVersion,
-                pluginVersion: pluginVersion,
+                settingsJson: settingsJson,
+                complete: complete,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -302,6 +321,8 @@ typedef $$TrackReadingPrefsTableCreateCompanionBuilder =
       i0.Value<String?> style,
       i0.Value<String?> source,
       required int updatedAt,
+      i0.Value<String?> aiPlugin,
+      i0.Value<int?> aiPluginInstalledAt,
     });
 typedef $$TrackReadingPrefsTableUpdateCompanionBuilder =
     i1.TrackReadingPrefsCompanion Function({
@@ -310,6 +331,8 @@ typedef $$TrackReadingPrefsTableUpdateCompanionBuilder =
       i0.Value<String?> style,
       i0.Value<String?> source,
       i0.Value<int> updatedAt,
+      i0.Value<String?> aiPlugin,
+      i0.Value<int?> aiPluginInstalledAt,
     });
 
 final class $$TrackReadingPrefsTableReferences
@@ -376,6 +399,16 @@ class $$TrackReadingPrefsTableFilterComposer
     builder: (column) => i0.ColumnFilters(column),
   );
 
+  i0.ColumnFilters<String> get aiPlugin => $composableBuilder(
+    column: $table.aiPlugin,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get aiPluginInstalledAt => $composableBuilder(
+    column: $table.aiPluginInstalledAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
   i4.$$TracksTableFilterComposer get trackId {
     final i4.$$TracksTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -431,6 +464,16 @@ class $$TrackReadingPrefsTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get aiPlugin => $composableBuilder(
+    column: $table.aiPlugin,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get aiPluginInstalledAt => $composableBuilder(
+    column: $table.aiPluginInstalledAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i4.$$TracksTableOrderingComposer get trackId {
     final i4.$$TracksTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -477,6 +520,14 @@ class $$TrackReadingPrefsTableAnnotationComposer
 
   i0.GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get aiPlugin =>
+      $composableBuilder(column: $table.aiPlugin, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get aiPluginInstalledAt => $composableBuilder(
+    column: $table.aiPluginInstalledAt,
+    builder: (column) => column,
+  );
 
   i4.$$TracksTableAnnotationComposer get trackId {
     final i4.$$TracksTableAnnotationComposer composer = $composerBuilder(
@@ -542,12 +593,16 @@ class $$TrackReadingPrefsTableTableManager
                 i0.Value<String?> style = const i0.Value.absent(),
                 i0.Value<String?> source = const i0.Value.absent(),
                 i0.Value<int> updatedAt = const i0.Value.absent(),
+                i0.Value<String?> aiPlugin = const i0.Value.absent(),
+                i0.Value<int?> aiPluginInstalledAt = const i0.Value.absent(),
               }) => i1.TrackReadingPrefsCompanion(
                 trackId: trackId,
                 enabled: enabled,
                 style: style,
                 source: source,
                 updatedAt: updatedAt,
+                aiPlugin: aiPlugin,
+                aiPluginInstalledAt: aiPluginInstalledAt,
               ),
           createCompanionCallback:
               ({
@@ -556,12 +611,16 @@ class $$TrackReadingPrefsTableTableManager
                 i0.Value<String?> style = const i0.Value.absent(),
                 i0.Value<String?> source = const i0.Value.absent(),
                 required int updatedAt,
+                i0.Value<String?> aiPlugin = const i0.Value.absent(),
+                i0.Value<int?> aiPluginInstalledAt = const i0.Value.absent(),
               }) => i1.TrackReadingPrefsCompanion.insert(
                 trackId: trackId,
                 enabled: enabled,
                 style: style,
                 source: source,
                 updatedAt: updatedAt,
+                aiPlugin: aiPlugin,
+                aiPluginInstalledAt: aiPluginInstalledAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -713,17 +772,32 @@ class $LyricsReadingsTable extends i2.LyricsReadings
         type: i0.DriftSqlType.string,
         requiredDuringInsert: false,
       );
-  static const i0.VerificationMeta _pluginVersionMeta =
-      const i0.VerificationMeta('pluginVersion');
+  static const i0.VerificationMeta _settingsJsonMeta =
+      const i0.VerificationMeta('settingsJson');
   @override
-  late final i0.GeneratedColumn<String> pluginVersion =
+  late final i0.GeneratedColumn<String> settingsJson =
       i0.GeneratedColumn<String>(
-        'plugin_version',
+        'settings_json',
         aliasedName,
         true,
         type: i0.DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const i0.VerificationMeta _completeMeta = const i0.VerificationMeta(
+    'complete',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> complete = i0.GeneratedColumn<bool>(
+    'complete',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("complete" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
   static const i0.VerificationMeta _updatedAtMeta = const i0.VerificationMeta(
     'updatedAt',
   );
@@ -743,7 +817,8 @@ class $LyricsReadingsTable extends i2.LyricsReadings
     linesJson,
     engineVersion,
     dictVersion,
-    pluginVersion,
+    settingsJson,
+    complete,
     updatedAt,
   ];
   @override
@@ -811,13 +886,19 @@ class $LyricsReadingsTable extends i2.LyricsReadings
         ),
       );
     }
-    if (data.containsKey('plugin_version')) {
+    if (data.containsKey('settings_json')) {
       context.handle(
-        _pluginVersionMeta,
-        pluginVersion.isAcceptableOrUnknown(
-          data['plugin_version']!,
-          _pluginVersionMeta,
+        _settingsJsonMeta,
+        settingsJson.isAcceptableOrUnknown(
+          data['settings_json']!,
+          _settingsJsonMeta,
         ),
+      );
+    }
+    if (data.containsKey('complete')) {
+      context.handle(
+        _completeMeta,
+        complete.isAcceptableOrUnknown(data['complete']!, _completeMeta),
       );
     }
     if (data.containsKey('updated_at')) {
@@ -861,10 +942,14 @@ class $LyricsReadingsTable extends i2.LyricsReadings
         i0.DriftSqlType.string,
         data['${effectivePrefix}dict_version'],
       ),
-      pluginVersion: attachedDatabase.typeMapping.read(
+      settingsJson: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.string,
-        data['${effectivePrefix}plugin_version'],
+        data['${effectivePrefix}settings_json'],
       ),
+      complete: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}complete'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -898,8 +983,11 @@ class LyricsReadingRow extends i0.DataClass
   /// for plugin rows.
   final String? dictVersion;
 
-  /// Plugin version for plugin-backed readings; null for on-device rows.
-  final String? pluginVersion;
+  /// `{pluginVersion, model}` of an AI plugin run; null for on-device rows.
+  final String? settingsJson;
+
+  /// False while the chunks of an AI run are still arriving.
+  final bool complete;
   final int updatedAt;
   const LyricsReadingRow({
     required this.contentHash,
@@ -908,7 +996,8 @@ class LyricsReadingRow extends i0.DataClass
     required this.linesJson,
     this.engineVersion,
     this.dictVersion,
-    this.pluginVersion,
+    this.settingsJson,
+    required this.complete,
     required this.updatedAt,
   });
   @override
@@ -924,9 +1013,10 @@ class LyricsReadingRow extends i0.DataClass
     if (!nullToAbsent || dictVersion != null) {
       map['dict_version'] = i0.Variable<String>(dictVersion);
     }
-    if (!nullToAbsent || pluginVersion != null) {
-      map['plugin_version'] = i0.Variable<String>(pluginVersion);
+    if (!nullToAbsent || settingsJson != null) {
+      map['settings_json'] = i0.Variable<String>(settingsJson);
     }
+    map['complete'] = i0.Variable<bool>(complete);
     map['updated_at'] = i0.Variable<int>(updatedAt);
     return map;
   }
@@ -943,9 +1033,10 @@ class LyricsReadingRow extends i0.DataClass
       dictVersion: dictVersion == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(dictVersion),
-      pluginVersion: pluginVersion == null && nullToAbsent
+      settingsJson: settingsJson == null && nullToAbsent
           ? const i0.Value.absent()
-          : i0.Value(pluginVersion),
+          : i0.Value(settingsJson),
+      complete: i0.Value(complete),
       updatedAt: i0.Value(updatedAt),
     );
   }
@@ -962,7 +1053,8 @@ class LyricsReadingRow extends i0.DataClass
       linesJson: serializer.fromJson<String>(json['linesJson']),
       engineVersion: serializer.fromJson<String?>(json['engineVersion']),
       dictVersion: serializer.fromJson<String?>(json['dictVersion']),
-      pluginVersion: serializer.fromJson<String?>(json['pluginVersion']),
+      settingsJson: serializer.fromJson<String?>(json['settingsJson']),
+      complete: serializer.fromJson<bool>(json['complete']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -976,7 +1068,8 @@ class LyricsReadingRow extends i0.DataClass
       'linesJson': serializer.toJson<String>(linesJson),
       'engineVersion': serializer.toJson<String?>(engineVersion),
       'dictVersion': serializer.toJson<String?>(dictVersion),
-      'pluginVersion': serializer.toJson<String?>(pluginVersion),
+      'settingsJson': serializer.toJson<String?>(settingsJson),
+      'complete': serializer.toJson<bool>(complete),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -988,7 +1081,8 @@ class LyricsReadingRow extends i0.DataClass
     String? linesJson,
     i0.Value<String?> engineVersion = const i0.Value.absent(),
     i0.Value<String?> dictVersion = const i0.Value.absent(),
-    i0.Value<String?> pluginVersion = const i0.Value.absent(),
+    i0.Value<String?> settingsJson = const i0.Value.absent(),
+    bool? complete,
     int? updatedAt,
   }) => i1.LyricsReadingRow(
     contentHash: contentHash ?? this.contentHash,
@@ -999,9 +1093,8 @@ class LyricsReadingRow extends i0.DataClass
         ? engineVersion.value
         : this.engineVersion,
     dictVersion: dictVersion.present ? dictVersion.value : this.dictVersion,
-    pluginVersion: pluginVersion.present
-        ? pluginVersion.value
-        : this.pluginVersion,
+    settingsJson: settingsJson.present ? settingsJson.value : this.settingsJson,
+    complete: complete ?? this.complete,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   LyricsReadingRow copyWithCompanion(i1.LyricsReadingsCompanion data) {
@@ -1018,9 +1111,10 @@ class LyricsReadingRow extends i0.DataClass
       dictVersion: data.dictVersion.present
           ? data.dictVersion.value
           : this.dictVersion,
-      pluginVersion: data.pluginVersion.present
-          ? data.pluginVersion.value
-          : this.pluginVersion,
+      settingsJson: data.settingsJson.present
+          ? data.settingsJson.value
+          : this.settingsJson,
+      complete: data.complete.present ? data.complete.value : this.complete,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -1034,7 +1128,8 @@ class LyricsReadingRow extends i0.DataClass
           ..write('linesJson: $linesJson, ')
           ..write('engineVersion: $engineVersion, ')
           ..write('dictVersion: $dictVersion, ')
-          ..write('pluginVersion: $pluginVersion, ')
+          ..write('settingsJson: $settingsJson, ')
+          ..write('complete: $complete, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -1048,7 +1143,8 @@ class LyricsReadingRow extends i0.DataClass
     linesJson,
     engineVersion,
     dictVersion,
-    pluginVersion,
+    settingsJson,
+    complete,
     updatedAt,
   );
   @override
@@ -1061,7 +1157,8 @@ class LyricsReadingRow extends i0.DataClass
           other.linesJson == this.linesJson &&
           other.engineVersion == this.engineVersion &&
           other.dictVersion == this.dictVersion &&
-          other.pluginVersion == this.pluginVersion &&
+          other.settingsJson == this.settingsJson &&
+          other.complete == this.complete &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -1072,7 +1169,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
   final i0.Value<String> linesJson;
   final i0.Value<String?> engineVersion;
   final i0.Value<String?> dictVersion;
-  final i0.Value<String?> pluginVersion;
+  final i0.Value<String?> settingsJson;
+  final i0.Value<bool> complete;
   final i0.Value<int> updatedAt;
   final i0.Value<int> rowid;
   const LyricsReadingsCompanion({
@@ -1082,7 +1180,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
     this.linesJson = const i0.Value.absent(),
     this.engineVersion = const i0.Value.absent(),
     this.dictVersion = const i0.Value.absent(),
-    this.pluginVersion = const i0.Value.absent(),
+    this.settingsJson = const i0.Value.absent(),
+    this.complete = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
@@ -1093,7 +1192,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
     required String linesJson,
     this.engineVersion = const i0.Value.absent(),
     this.dictVersion = const i0.Value.absent(),
-    this.pluginVersion = const i0.Value.absent(),
+    this.settingsJson = const i0.Value.absent(),
+    this.complete = const i0.Value.absent(),
     required int updatedAt,
     this.rowid = const i0.Value.absent(),
   }) : contentHash = i0.Value(contentHash),
@@ -1108,7 +1208,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
     i0.Expression<String>? linesJson,
     i0.Expression<String>? engineVersion,
     i0.Expression<String>? dictVersion,
-    i0.Expression<String>? pluginVersion,
+    i0.Expression<String>? settingsJson,
+    i0.Expression<bool>? complete,
     i0.Expression<int>? updatedAt,
     i0.Expression<int>? rowid,
   }) {
@@ -1119,7 +1220,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
       if (linesJson != null) 'lines_json': linesJson,
       if (engineVersion != null) 'engine_version': engineVersion,
       if (dictVersion != null) 'dict_version': dictVersion,
-      if (pluginVersion != null) 'plugin_version': pluginVersion,
+      if (settingsJson != null) 'settings_json': settingsJson,
+      if (complete != null) 'complete': complete,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1132,7 +1234,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
     i0.Value<String>? linesJson,
     i0.Value<String?>? engineVersion,
     i0.Value<String?>? dictVersion,
-    i0.Value<String?>? pluginVersion,
+    i0.Value<String?>? settingsJson,
+    i0.Value<bool>? complete,
     i0.Value<int>? updatedAt,
     i0.Value<int>? rowid,
   }) {
@@ -1143,7 +1246,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
       linesJson: linesJson ?? this.linesJson,
       engineVersion: engineVersion ?? this.engineVersion,
       dictVersion: dictVersion ?? this.dictVersion,
-      pluginVersion: pluginVersion ?? this.pluginVersion,
+      settingsJson: settingsJson ?? this.settingsJson,
+      complete: complete ?? this.complete,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1170,8 +1274,11 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
     if (dictVersion.present) {
       map['dict_version'] = i0.Variable<String>(dictVersion.value);
     }
-    if (pluginVersion.present) {
-      map['plugin_version'] = i0.Variable<String>(pluginVersion.value);
+    if (settingsJson.present) {
+      map['settings_json'] = i0.Variable<String>(settingsJson.value);
+    }
+    if (complete.present) {
+      map['complete'] = i0.Variable<bool>(complete.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = i0.Variable<int>(updatedAt.value);
@@ -1191,7 +1298,8 @@ class LyricsReadingsCompanion extends i0.UpdateCompanion<i1.LyricsReadingRow> {
           ..write('linesJson: $linesJson, ')
           ..write('engineVersion: $engineVersion, ')
           ..write('dictVersion: $dictVersion, ')
-          ..write('pluginVersion: $pluginVersion, ')
+          ..write('settingsJson: $settingsJson, ')
+          ..write('complete: $complete, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1267,6 +1375,28 @@ class $TrackReadingPrefsTable extends i2.TrackReadingPrefs
     type: i0.DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const i0.VerificationMeta _aiPluginMeta = const i0.VerificationMeta(
+    'aiPlugin',
+  );
+  @override
+  late final i0.GeneratedColumn<String> aiPlugin = i0.GeneratedColumn<String>(
+    'ai_plugin',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const i0.VerificationMeta _aiPluginInstalledAtMeta =
+      const i0.VerificationMeta('aiPluginInstalledAt');
+  @override
+  late final i0.GeneratedColumn<int> aiPluginInstalledAt =
+      i0.GeneratedColumn<int>(
+        'ai_plugin_installed_at',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
   @override
   List<i0.GeneratedColumn> get $columns => [
     trackId,
@@ -1274,6 +1404,8 @@ class $TrackReadingPrefsTable extends i2.TrackReadingPrefs
     style,
     source,
     updatedAt,
+    aiPlugin,
+    aiPluginInstalledAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1319,6 +1451,21 @@ class $TrackReadingPrefsTable extends i2.TrackReadingPrefs
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('ai_plugin')) {
+      context.handle(
+        _aiPluginMeta,
+        aiPlugin.isAcceptableOrUnknown(data['ai_plugin']!, _aiPluginMeta),
+      );
+    }
+    if (data.containsKey('ai_plugin_installed_at')) {
+      context.handle(
+        _aiPluginInstalledAtMeta,
+        aiPluginInstalledAt.isAcceptableOrUnknown(
+          data['ai_plugin_installed_at']!,
+          _aiPluginInstalledAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1348,6 +1495,14 @@ class $TrackReadingPrefsTable extends i2.TrackReadingPrefs
         i0.DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      aiPlugin: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}ai_plugin'],
+      ),
+      aiPluginInstalledAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}ai_plugin_installed_at'],
+      ),
     );
   }
 
@@ -1372,12 +1527,20 @@ class TrackReadingPref extends i0.DataClass
   /// null = follow global setting.
   final String? source;
   final int updatedAt;
+
+  /// The AI plugin chosen for this song: its `install_id` (no foreign key)
+  /// and that install's `installed_at`, so another package that takes over
+  /// the id is not the chosen one. Added by `ALTER TABLE`: keep them last.
+  final String? aiPlugin;
+  final int? aiPluginInstalledAt;
   const TrackReadingPref({
     required this.trackId,
     this.enabled,
     this.style,
     this.source,
     required this.updatedAt,
+    this.aiPlugin,
+    this.aiPluginInstalledAt,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -1393,6 +1556,12 @@ class TrackReadingPref extends i0.DataClass
       map['source'] = i0.Variable<String>(source);
     }
     map['updated_at'] = i0.Variable<int>(updatedAt);
+    if (!nullToAbsent || aiPlugin != null) {
+      map['ai_plugin'] = i0.Variable<String>(aiPlugin);
+    }
+    if (!nullToAbsent || aiPluginInstalledAt != null) {
+      map['ai_plugin_installed_at'] = i0.Variable<int>(aiPluginInstalledAt);
+    }
     return map;
   }
 
@@ -1409,6 +1578,12 @@ class TrackReadingPref extends i0.DataClass
           ? const i0.Value.absent()
           : i0.Value(source),
       updatedAt: i0.Value(updatedAt),
+      aiPlugin: aiPlugin == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(aiPlugin),
+      aiPluginInstalledAt: aiPluginInstalledAt == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(aiPluginInstalledAt),
     );
   }
 
@@ -1423,6 +1598,10 @@ class TrackReadingPref extends i0.DataClass
       style: serializer.fromJson<String?>(json['style']),
       source: serializer.fromJson<String?>(json['source']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      aiPlugin: serializer.fromJson<String?>(json['aiPlugin']),
+      aiPluginInstalledAt: serializer.fromJson<int?>(
+        json['aiPluginInstalledAt'],
+      ),
     );
   }
   @override
@@ -1434,6 +1613,8 @@ class TrackReadingPref extends i0.DataClass
       'style': serializer.toJson<String?>(style),
       'source': serializer.toJson<String?>(source),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'aiPlugin': serializer.toJson<String?>(aiPlugin),
+      'aiPluginInstalledAt': serializer.toJson<int?>(aiPluginInstalledAt),
     };
   }
 
@@ -1443,12 +1624,18 @@ class TrackReadingPref extends i0.DataClass
     i0.Value<String?> style = const i0.Value.absent(),
     i0.Value<String?> source = const i0.Value.absent(),
     int? updatedAt,
+    i0.Value<String?> aiPlugin = const i0.Value.absent(),
+    i0.Value<int?> aiPluginInstalledAt = const i0.Value.absent(),
   }) => i1.TrackReadingPref(
     trackId: trackId ?? this.trackId,
     enabled: enabled.present ? enabled.value : this.enabled,
     style: style.present ? style.value : this.style,
     source: source.present ? source.value : this.source,
     updatedAt: updatedAt ?? this.updatedAt,
+    aiPlugin: aiPlugin.present ? aiPlugin.value : this.aiPlugin,
+    aiPluginInstalledAt: aiPluginInstalledAt.present
+        ? aiPluginInstalledAt.value
+        : this.aiPluginInstalledAt,
   );
   TrackReadingPref copyWithCompanion(i1.TrackReadingPrefsCompanion data) {
     return TrackReadingPref(
@@ -1457,6 +1644,10 @@ class TrackReadingPref extends i0.DataClass
       style: data.style.present ? data.style.value : this.style,
       source: data.source.present ? data.source.value : this.source,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      aiPlugin: data.aiPlugin.present ? data.aiPlugin.value : this.aiPlugin,
+      aiPluginInstalledAt: data.aiPluginInstalledAt.present
+          ? data.aiPluginInstalledAt.value
+          : this.aiPluginInstalledAt,
     );
   }
 
@@ -1467,13 +1658,23 @@ class TrackReadingPref extends i0.DataClass
           ..write('enabled: $enabled, ')
           ..write('style: $style, ')
           ..write('source: $source, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('aiPlugin: $aiPlugin, ')
+          ..write('aiPluginInstalledAt: $aiPluginInstalledAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(trackId, enabled, style, source, updatedAt);
+  int get hashCode => Object.hash(
+    trackId,
+    enabled,
+    style,
+    source,
+    updatedAt,
+    aiPlugin,
+    aiPluginInstalledAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1482,7 +1683,9 @@ class TrackReadingPref extends i0.DataClass
           other.enabled == this.enabled &&
           other.style == this.style &&
           other.source == this.source &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.aiPlugin == this.aiPlugin &&
+          other.aiPluginInstalledAt == this.aiPluginInstalledAt);
 }
 
 class TrackReadingPrefsCompanion
@@ -1492,12 +1695,16 @@ class TrackReadingPrefsCompanion
   final i0.Value<String?> style;
   final i0.Value<String?> source;
   final i0.Value<int> updatedAt;
+  final i0.Value<String?> aiPlugin;
+  final i0.Value<int?> aiPluginInstalledAt;
   const TrackReadingPrefsCompanion({
     this.trackId = const i0.Value.absent(),
     this.enabled = const i0.Value.absent(),
     this.style = const i0.Value.absent(),
     this.source = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
+    this.aiPlugin = const i0.Value.absent(),
+    this.aiPluginInstalledAt = const i0.Value.absent(),
   });
   TrackReadingPrefsCompanion.insert({
     this.trackId = const i0.Value.absent(),
@@ -1505,6 +1712,8 @@ class TrackReadingPrefsCompanion
     this.style = const i0.Value.absent(),
     this.source = const i0.Value.absent(),
     required int updatedAt,
+    this.aiPlugin = const i0.Value.absent(),
+    this.aiPluginInstalledAt = const i0.Value.absent(),
   }) : updatedAt = i0.Value(updatedAt);
   static i0.Insertable<i1.TrackReadingPref> custom({
     i0.Expression<int>? trackId,
@@ -1512,6 +1721,8 @@ class TrackReadingPrefsCompanion
     i0.Expression<String>? style,
     i0.Expression<String>? source,
     i0.Expression<int>? updatedAt,
+    i0.Expression<String>? aiPlugin,
+    i0.Expression<int>? aiPluginInstalledAt,
   }) {
     return i0.RawValuesInsertable({
       if (trackId != null) 'track_id': trackId,
@@ -1519,6 +1730,9 @@ class TrackReadingPrefsCompanion
       if (style != null) 'style': style,
       if (source != null) 'source': source,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (aiPlugin != null) 'ai_plugin': aiPlugin,
+      if (aiPluginInstalledAt != null)
+        'ai_plugin_installed_at': aiPluginInstalledAt,
     });
   }
 
@@ -1528,6 +1742,8 @@ class TrackReadingPrefsCompanion
     i0.Value<String?>? style,
     i0.Value<String?>? source,
     i0.Value<int>? updatedAt,
+    i0.Value<String?>? aiPlugin,
+    i0.Value<int?>? aiPluginInstalledAt,
   }) {
     return i1.TrackReadingPrefsCompanion(
       trackId: trackId ?? this.trackId,
@@ -1535,6 +1751,8 @@ class TrackReadingPrefsCompanion
       style: style ?? this.style,
       source: source ?? this.source,
       updatedAt: updatedAt ?? this.updatedAt,
+      aiPlugin: aiPlugin ?? this.aiPlugin,
+      aiPluginInstalledAt: aiPluginInstalledAt ?? this.aiPluginInstalledAt,
     );
   }
 
@@ -1556,6 +1774,14 @@ class TrackReadingPrefsCompanion
     if (updatedAt.present) {
       map['updated_at'] = i0.Variable<int>(updatedAt.value);
     }
+    if (aiPlugin.present) {
+      map['ai_plugin'] = i0.Variable<String>(aiPlugin.value);
+    }
+    if (aiPluginInstalledAt.present) {
+      map['ai_plugin_installed_at'] = i0.Variable<int>(
+        aiPluginInstalledAt.value,
+      );
+    }
     return map;
   }
 
@@ -1566,7 +1792,9 @@ class TrackReadingPrefsCompanion
           ..write('enabled: $enabled, ')
           ..write('style: $style, ')
           ..write('source: $source, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('aiPlugin: $aiPlugin, ')
+          ..write('aiPluginInstalledAt: $aiPluginInstalledAt')
           ..write(')'))
         .toString();
   }

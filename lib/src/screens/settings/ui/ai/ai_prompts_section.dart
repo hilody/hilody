@@ -12,6 +12,7 @@ import '../../../../ai/state/ai_settings_providers.dart';
 import '../../../../ai/state/prompt_template_ops.dart';
 import '../../settings_routes.dart';
 import '../../../../ai/ui/ai_builtin_texts.dart';
+import 'ai_tools_section.dart' show AiCaptionedCard;
 
 final _log = Logger('settings.ai_prompts');
 
@@ -24,13 +25,9 @@ class AiPromptsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final title = l10n.aiSetPromptsTitle;
     final rows = _rows(l10n, ref.watch(aiPromptsProvider));
-    return SetupSection(
-      title: Text(title),
-      hint: l10n.aiSetPromptsHint,
-      hintTooltip: l10n.settingsSectionHintTooltip(title),
-      hintTitle: title,
+    return AiCaptionedCard(
+      caption: l10n.aiSetPromptsHint,
       children: [
         if (rows.isEmpty)
           SetupNote(child: Text(l10n.aiSetPromptsEmpty))
@@ -100,19 +97,7 @@ class AiPromptsSection extends ConsumerWidget {
     return ReorderableToggleItem<int>(
       value: r.index,
       enabled: r.enabled,
-      title: bad == null
-          ? Text(r.label)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: Text(r.label)),
-                const KGap(KSpace.x2),
-                KChip.tag(
-                  label: Text(l10n.aiSetPromptBad),
-                  tone: KTagTone.problem,
-                ),
-              ],
-            ),
+      title: Text(r.label),
       switchLabel: l10n.aiSetPromptSwitch(r.label),
       tapLabel: l10n.aiSetPromptTap(r.label),
       // The problem replaces the line (no subtitle while there is one).

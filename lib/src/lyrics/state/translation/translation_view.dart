@@ -16,6 +16,7 @@ class TranslationView {
     this.settingsJson,
     this.linesDone = 0,
     this.linesTotal = 0,
+    this.madeAt,
   });
 
   /// Nothing asked, nothing to show.
@@ -48,6 +49,10 @@ class TranslationView {
   final int linesDone;
   final int linesTotal;
 
+  /// When the saved row behind [map] was written; it tells a finished re-run
+  /// from a cancelled one, also when the words are the same.
+  final int? madeAt;
+
   @override
   bool operator ==(Object other) =>
       other is TranslationView &&
@@ -58,7 +63,8 @@ class TranslationView {
       other.settingsDiffer == settingsDiffer &&
       other.settingsJson == settingsJson &&
       other.linesDone == linesDone &&
-      other.linesTotal == linesTotal;
+      other.linesTotal == linesTotal &&
+      other.madeAt == madeAt;
 
   @override
   int get hashCode => Object.hash(
@@ -69,6 +75,7 @@ class TranslationView {
     settingsDiffer,
     linesDone,
     linesTotal,
+    madeAt,
   );
 }
 
@@ -91,6 +98,7 @@ TranslationView savedTranslationView(
     installId: service,
     settingsDiffer: differ,
     settingsJson: row.settingsJson,
+    madeAt: row.createdAt,
   );
 }
 
@@ -121,6 +129,7 @@ TranslationView jobTranslationView(
   settingsJson: base?.settingsJson,
   linesDone: status is JobRunning ? status.linesDone : 0,
   linesTotal: status is JobRunning ? status.linesTotal : 0,
+  madeAt: base?.madeAt,
 );
 
 /// The view of a failed run that left [row] half done (its chunks are saved,

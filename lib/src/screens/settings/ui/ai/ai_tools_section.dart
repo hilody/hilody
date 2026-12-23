@@ -22,14 +22,10 @@ class AiToolsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final title = l10n.aiSetToolsTitle;
     final historyOn = ref.watch(historyEnabledProvider);
     final bypass = ref.watch(aiVarBypassProvider);
-    return SetupSection(
-      title: Text(title),
-      hint: l10n.aiSetToolsHint,
-      hintTooltip: l10n.settingsSectionHintTooltip(title),
-      hintTitle: title,
+    return AiCaptionedCard(
+      caption: l10n.aiSetToolsHint,
       children: [
         _GroupLabel(l10n.aiSetToolsGroupRead),
         for (final g in AiToolGroup.values.where((g) => !g.isWrite))
@@ -49,6 +45,40 @@ class AiToolsSection extends ConsumerWidget {
           value: bypass,
           onChanged: (v) => _save(ref.read(aiVarBypassProvider.notifier), v),
         ),
+      ],
+    );
+  }
+}
+
+/// The one card of an AI chat sub-page under its always-visible note. The page
+/// title names it, so the card has no block title of its own.
+class AiCaptionedCard extends StatelessWidget {
+  const AiCaptionedCard({
+    super.key,
+    required this.caption,
+    required this.children,
+  });
+
+  final String caption;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+          child: Text(
+            caption,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const KGap(KSpace.x2),
+        SetupCard(children: children),
       ],
     );
   }

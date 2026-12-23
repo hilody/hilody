@@ -21,7 +21,7 @@ import 'support/ai_settings_shots.dart';
 /// over an in-memory store. Asserts state (finders), never pixels; the
 /// screenshots (`NN-<state>-<shell>.png` in `$HILODY_IT_SHOTS`, default
 /// `/tmp/hilody-it/shots-ai-settings`) are for comparing with
-/// `mockups/screens/06-settings.md` § Trình sửa prompt by eye.
+/// `mockups/screens/06e-ai-chat.md` § Trình sửa prompt by eye.
 ///
 /// Not covered here (phone only): Vietnamese Telex composition in both fields.
 
@@ -214,7 +214,7 @@ void main() {
         await tester.tap(find.text(_l.aiSetEdDiscardConfirm));
         await tester.pumpAndSettle();
         expect(find.text(_l.aiSetEdTitleEdit), findsNothing);
-        await aiSettingsReveal(tester, find.text(_l.aiSetPromptsTitle));
+        await aiSettingsReveal(tester, find.text(_l.aiSetPromptAdd));
         expect(find.text(_l.aiSetPromptsTitle), findsOneWidget);
       });
 

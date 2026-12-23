@@ -30,12 +30,12 @@ Map<String, Object?> buildTranslateInput(
   'song': {
     'title': song?.title ?? '',
     'artist': song?.artist ?? '',
-    'lyrics': _capped((allLines ?? lines).join('\n')),
+    'lyrics': cappedContext((allLines ?? lines).join('\n')),
   },
 };
 
-// At most [maxTranslatedChars] UTF-16 units, never ending inside a pair.
-String _capped(String text) {
+/// At most [maxTranslatedChars] UTF-16 units, never ending inside a pair.
+String cappedContext(String text) {
   if (text.length <= maxTranslatedChars) return text;
   var end = maxTranslatedChars;
   final last = text.codeUnitAt(end - 1);

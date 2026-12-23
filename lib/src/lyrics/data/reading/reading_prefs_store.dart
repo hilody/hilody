@@ -82,6 +82,8 @@ class ReadingPrefsStore {
                 enabled: Value(override.enabled),
                 style: Value(style),
                 source: Value(override.source?.name),
+                aiPlugin: Value(override.aiPlugin?.installId),
+                aiPluginInstalledAt: Value(override.aiPlugin?.installedAt),
                 updatedAt: now,
               ),
             );
@@ -100,6 +102,10 @@ class ReadingPrefsStore {
       // A name this build does not know would make every later write throw.
       style: readingStyleNames.contains(row.style) ? row.style : null,
       source: _parseSource(row.source),
+      aiPlugin: switch ((row.aiPlugin, row.aiPluginInstalledAt)) {
+        (final String id, final int at) => (installId: id, installedAt: at),
+        _ => null,
+      },
     );
   }
 
