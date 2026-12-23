@@ -276,6 +276,10 @@ the error and stack trace while storing `'tool failed'`.
   64 names, both keys) is an error, never cut. So is a scope key in the wrong
   place: a top-level `hilody-tools`, `allowed-tools` under `metadata`, or
   either one indented below a line that already has a value.
+- A top-level `|` or `>` value (`+` / `-`, a comment) is read: the blank and
+  indented lines after it are its text, joined to one line, and hold no keys.
+  Refused on `allowed-tools`, `metadata`, a key under `metadata`, and with an
+  indentation digit.
 - Name, description and instructions are cleaned with `sanitizeText` before
   they are validated (`validateSkill`) and when a file is parsed
   (`removedInvisible` reports a removal).

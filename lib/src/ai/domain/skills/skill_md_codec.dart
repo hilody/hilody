@@ -87,6 +87,9 @@ final _keyLine = RegExp(r'^([A-Za-z0-9_.-]+)[ ]*:(?:[ ](.*))?$');
 final _scopeKey = RegExp(
   r'(?:^|[^A-Za-z0-9_.-])(?:allowed-tools|hilody-tools)[^A-Za-z0-9_.-]*:',
 );
+
+/// `|` or `>`, without an indentation digit.
+final _blockHeader = RegExp(r'^[|>][+-]?(?: +#.*)?$');
 final _dashes = RegExp(r'^(?:-[ ]+)+');
 
 /// Line breaks and tabs, which the cleaner rewrites but does not hide.
@@ -102,11 +105,14 @@ final _flowItem = RegExp(
 
 /// One `key: value` with the lines that belong to it.
 class _Entry {
-  _Entry(this.key, this.value, this.line);
+  _Entry(this.key, this.value, this.line, this.text);
 
   final String key;
   final String value;
   final int line;
+
+  /// The text of a block scalar, else null.
+  final String? text;
   final List<(int, String)> block = [];
 }
 
@@ -146,9 +152,11 @@ SkillMdResult _parse(String text) {
     }
   }
 
-  final front = [for (var i = 1; i < end; i++) (i + 1, lines[i])];
+  final (front, texts) = _takeBlocks([
+    for (var i = 1; i < end; i++) (i + 1, lines[i]),
+  ]);
   _refuseNestedScope(front);
-  final entries = _entries(front);
+  final entries = _entries(front, texts);
   var name = '';
   var description = '';
   var displayName = '';
@@ -216,6 +224,36 @@ SkillMdResult _parse(String text) {
   );
 }
 
+/// The only place that says which lines are block scalar text: the blank and
+/// indented ones after a top-level `|` or `>`. They are taken out before any
+/// key is looked for. Returns the other lines, and each text joined to one
+/// line, by the line number of its key.
+(List<(int, String)>, Map<int, String>) _takeBlocks(List<(int, String)> lines) {
+  final rest = <(int, String)>[];
+  final blocks = <int, List<String>>{};
+  List<String>? open;
+  for (final (number, line) in lines) {
+    if (open != null) {
+      final text = _trimSpaces(line);
+      if (text.isEmpty) continue;
+      if (line.startsWith(' ')) {
+        open.add(text);
+        continue;
+      }
+      open = null;
+    }
+    rest.add((number, line));
+    final match = _keyLine.firstMatch(line);
+    if (match == null) continue;
+    if (!_blockHeader.hasMatch(_trimSpaces(match[2] ?? ''))) continue;
+    if (match[1] == 'allowed-tools' || match[1] == 'metadata') {
+      throw _Fail(SkillMdErrorKind.blockScalar, number);
+    }
+    open = blocks[number] = [];
+  }
+  return (rest, {for (final e in blocks.entries) e.key: e.value.join(' ')});
+}
+
 /// Refuses an indented line that holds a scope key below a line that already
 /// has a value: skipping it would widen the scope. Such a key under keys with
 /// empty values is an unknown key's own.
@@ -244,8 +282,12 @@ void _refuseNestedScope(List<(int, String)> lines) {
 
 /// Splits lines into the entries of one mapping level (indent 0). Blank and
 /// comment lines are dropped; an indented line, or a `- ` line under an empty
-/// value, belongs to the entry above.
-Map<String, _Entry> _entries(List<(int, String)> lines) {
+/// value, belongs to the entry above. A `|` or `>` value needs its text in
+/// [texts].
+Map<String, _Entry> _entries(
+  List<(int, String)> lines, [
+  Map<int, String> texts = const {},
+]) {
   final entries = <String, _Entry>{};
   _Entry? last;
   for (final (number, line) in lines) {
@@ -264,11 +306,12 @@ Map<String, _Entry> _entries(List<(int, String)> lines) {
     if (entries.containsKey(key)) {
       throw _Fail(SkillMdErrorKind.duplicateKey, number);
     }
-    if (value.startsWith('|') || value.startsWith('>')) {
+    final text = texts[number];
+    if (text == null && (value.startsWith('|') || value.startsWith('>'))) {
       throw _Fail(SkillMdErrorKind.blockScalar, number);
     }
     _refuseAnchor(value, number);
-    entries[key] = last = _Entry(key, value, number);
+    entries[key] = last = _Entry(key, value, number, text);
   }
   return entries;
 }
@@ -301,7 +344,7 @@ String _singleValue(_Entry entry) {
   if (entry.block.isNotEmpty) {
     throw _Fail(SkillMdErrorKind.badLine, entry.block.first.$1);
   }
-  return _scalar(entry.value, entry.line);
+  return entry.text ?? _scalar(entry.value, entry.line);
 }
 
 /// A plain, single-quoted or double-quoted value, always as a string. A plain

@@ -149,6 +149,46 @@ void main() {
     expect(back.tools, isNull);
   });
 
+  final blocks = <String, String>{
+    'description: |\n  one\n  two': 'one two',
+    'description: >\n  one\n  two': 'one two',
+    'description: |-\n  one': 'one',
+    'description: >+ # note\n  one': 'one',
+    'description: |\n\n  one\n\n    # two\n\n  k: v': 'one # two k: v',
+    'description: >-\n  "a" [b] &c': '"a" [b] &c',
+    'description: |\n  allowed-tools: Read\n  hilody-tools: none':
+        'allowed-tools: Read hilody-tools: none',
+    'description: d\nlicense: |\n  allowed-tools: Read': 'd',
+    'description: |': '',
+    'description: |\n# c\nlicense: MIT': '',
+  };
+  for (final MapEntry(key: form, value: text) in blocks.entries) {
+    test('block: $form', () {
+      for (final source in [
+        file('name: a\n$form'),
+        file('name: a\n$form').replaceAll('\n', '\r\n'),
+      ]) {
+        final back = read(source);
+        expect((back.name, back.description), ('A', text));
+        expect(back.tools, isNull);
+      }
+    });
+  }
+
+  test('a scope key after a block still counts', () {
+    const block = 'description: |\n  allowed-tools: Write\n';
+    expect(read(file('${block}allowed-tools: Read')).tools, ['Read']);
+    expect(
+      read(file('${block}metadata:\n  hilody-tools: none')).tools,
+      isEmpty,
+    );
+  });
+
+  test('a block name is one line and reports hidden characters', () {
+    final back = read(file('name: >\n  a\n  b\uFEFF'));
+    expect((back.name, back.removedInvisible), ('A b', true));
+  });
+
   test('a long or missing display name', () {
     final long = read(file('name: ${'a' * 64}'));
     expect(long.name, 'A${'a' * 39}');
@@ -242,8 +282,36 @@ void main() {
     (file('name: a\n- x'), SkillMdErrorKind.badLine, 3),
     (file('name: a\nname: b'), SkillMdErrorKind.duplicateKey, 3),
     (file('metadata:\n  a: 1\n  a: 2'), SkillMdErrorKind.duplicateKey, 4),
-    (file('description: |\n  x'), SkillMdErrorKind.blockScalar, 2),
-    (file('license: >-\n  x'), SkillMdErrorKind.blockScalar, 2),
+    for (final head in ['|2', '>-1', '| x', '|#c'])
+      (file('description: $head\n  x'), SkillMdErrorKind.blockScalar, 2),
+    (file('allowed-tools: |\n  Read'), SkillMdErrorKind.blockScalar, 2),
+    (file('metadata: >\n  x: 1'), SkillMdErrorKind.blockScalar, 2),
+    (
+      file('metadata:\n  hilody-display-name: |\n    x'),
+      SkillMdErrorKind.blockScalar,
+      3,
+    ),
+    (file('metadata:\n  other: >-\n    x'), SkillMdErrorKind.blockScalar, 3),
+    (file('hilody-tools: |\n  none'), SkillMdErrorKind.badLine, 2),
+    (file('description: |\n  x\nnonsense'), SkillMdErrorKind.badLine, 4),
+    (file('description: |\n  x\n\ty'), SkillMdErrorKind.tab, 4),
+    (file('description: |\n  x\u0001'), SkillMdErrorKind.badLine, 3),
+    (
+      file('description: |\n  ${'a' * skillMdFrontmatterMaxBytes}'),
+      SkillMdErrorKind.frontmatterTooLarge,
+      3,
+    ),
+    (file('description: |\n- x'), SkillMdErrorKind.badLine, 3),
+    (
+      file('description: |\n  x\n# c\n  allowed-tools: Read'),
+      SkillMdErrorKind.badLine,
+      5,
+    ),
+    (
+      file('description: |\n  x\nlicense: MIT\n  allowed-tools: Read'),
+      SkillMdErrorKind.badLine,
+      5,
+    ),
     (file('name: &a x'), SkillMdErrorKind.anchorOrTag, 2),
     (file('name: *a'), SkillMdErrorKind.anchorOrTag, 2),
     (file('license: &a x'), SkillMdErrorKind.anchorOrTag, 2),
