@@ -2,20 +2,29 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'arc_geometry.dart';
 import 'flat_stroke_pattern.dart';
+import 'k_seek_band.dart' show seekCancelUpDistance;
 import 'k_seek_skin.dart';
 import 'k_seek_skin_layer.dart';
 import 'k_seek_state.dart';
+import 'k_seek_time_bubble.dart';
 import 'seek_colors.dart';
+import 'seek_drag_tracker.dart';
+import 'seek_focus_tracker.dart';
 import 'seek_glow.dart';
 import 'seek_look.dart';
 import 'seek_thumb_painter.dart';
 
 /// How long the bar stays out after a new song or play.
 const Duration arcShowHold = Duration(seconds: 3);
+
+/// How long it stays out after the finger lifts.
+const Duration arcTouchHold = Duration(milliseconds: 1400);
 
 const Duration _travelOut = Duration(milliseconds: 250);
 const Duration _travelBack = Duration(milliseconds: 400);
@@ -25,11 +34,16 @@ const Duration _travelBack = Duration(milliseconds: 400);
 /// tall, laid over the cover's top left corner.
 ///
 /// At rest it is a thin light line on the cover with the played part marked.
-/// A new [track] or play brings it out: it moves past the edge,
+/// A touch, a new [track] or play brings it out: it moves past the edge,
 /// grows to the thickness of [look] and shows the two times at its ends;
 /// [onOut] tells the page how far out it is. It goes back [arcShowHold] after
-/// coming out.
+/// coming out, [arcTouchHold] after the finger lifts, never under a finger.
 /// Reduced motion cross fades between the two places instead.
+///
+/// Only the band of [arcBandHalf] around the drawn track takes a pointer, and
+/// lets it through to what lies under: a tap does not seek, a drag along the
+/// track seeks on release, a drag across it is left to the others. Left/Right
+/// seek by [keyStep] while it has focus.
 class KArcSeekBar extends StatefulWidget {
   const KArcSeekBar({
     super.key,
@@ -121,8 +135,25 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   double _reported = 0;
   bool _reduce = false;
 
+  /// The first finger on the band, from down to up.
+  int? _finger;
+  Offset _down = Offset.zero;
+  Object? _downTrack;
+  bool _cancelled = false;
+
+  final _drag = SeekDragTracker();
+  final _node = FocusNode();
+  late final _focus = SeekFocusTracker(_focusChanged);
+  Duration? _scrubbed;
+
   bool get _seekable =>
       widget.enabled && (widget.duration?.inMilliseconds ?? 0) > 0;
+
+  bool get _keyboard => _focus.keyboardFocus(dragging: _drag.dragging);
+
+  /// The track a touch is measured against: the drawn one.
+  ArcTrack get _track =>
+      widget.geometry.track(_reduce ? (_wantOut ? 1 : 0) : _out.value);
 
   @override
   void didChangeDependencies() {
@@ -134,6 +165,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   void didUpdateWidget(KArcSeekBar old) {
     super.didUpdateWidget(old);
     final newTrack = widget.track != old.track;
+    if (newTrack || !_seekable) _drag.drop();
     final started = widget.playing && !old.playing;
     // The first song to arrive is not a change of song.
     if (started || (newTrack && old.track != null && widget.track != null)) {
@@ -143,11 +175,22 @@ class _KArcSeekBarState extends State<KArcSeekBar>
       });
       WidgetsBinding.instance.scheduleFrame();
     }
+    if (_scrubbed != null && !_drag.dragging) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportScrub();
+      });
+    }
   }
 
   @override
   void dispose() {
     _back?.cancel();
+    final onScrub = widget.onScrub;
+    if (_scrubbed != null && onScrub != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onScrub(null));
+    }
+    _focus.dispose();
+    _node.dispose();
     _out.dispose();
     super.dispose();
   }
@@ -159,7 +202,8 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     widget.onOut?.call(value);
   }
 
-  /// Brings the bar out and sends it back after [hold].
+  /// Brings the bar out and, unless something holds it, sends it back after
+  /// [hold].
   void _show(Duration hold) {
     _back?.cancel();
     _back = null;
@@ -168,6 +212,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
       _out.forward();
       _reportOut();
     }
+    if (_finger != null || _keyboard) return;
     _back = Timer(hold, () {
       _back = null;
       setState(() => _wantOut = false);
@@ -176,9 +221,141 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     });
   }
 
+  void _focusChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_keyboard) {
+      _show(arcTouchHold);
+    } else if (_wantOut && _back == null && _finger == null) {
+      _show(arcTouchHold);
+    }
+  }
+
   Duration _at(double fraction) => Duration(
     milliseconds: (widget.duration!.inMilliseconds * fraction).round(),
   );
+
+  void _reportScrub() {
+    final drag = _drag.fraction;
+    final now = drag == null || _drag.cancelling || !_seekable
+        ? null
+        : _at(drag);
+    if (now == _scrubbed) return;
+    _scrubbed = now;
+    widget.onScrub?.call(now);
+  }
+
+  void _seekBy(Duration delta) {
+    if (!_seekable) return;
+    var target = widget.position + delta;
+    if (target < Duration.zero) target = Duration.zero;
+    if (target > widget.duration!) target = widget.duration!;
+    widget.onSeek(target);
+    _show(arcShowHold);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final direction = _focus.arrowKey(event);
+    if (direction == null || !_seekable) return KeyEventResult.ignored;
+    _seekBy(widget.keyStep * direction);
+    return KeyEventResult.handled;
+  }
+
+  void _pointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      if (_finger != null) return;
+      _finger = event.pointer;
+      _down = event.localPosition;
+      _downTrack = widget.track;
+      _cancelled = false;
+      _focus.pointerDown();
+      _show(arcTouchHold);
+    } else if ((event is PointerUpEvent || event is PointerCancelEvent) &&
+        event.pointer == _finger) {
+      _finger = null;
+      _cancelled = event is PointerCancelEvent;
+      _show(arcTouchHold);
+    }
+  }
+
+  /// How far [p] is from the circle's centre: less is up, into the cover.
+  double _depth(Offset p) => (p - widget.geometry.centre).distance;
+
+  void _dragStart(DragStartDetails d) {
+    // The track changed between the press and the drag: not this one's time.
+    if (!_seekable || widget.track != _downTrack) return;
+    _drag.start(
+      fraction: _track.fractionAt(d.localPosition),
+      track: widget.track,
+      originY: _depth(_down),
+      globalY: _depth(d.localPosition),
+      cancelUp: widget.cancelLabel == null ? null : seekCancelUpDistance,
+    );
+    widget.onSeekStart?.call();
+    setState(() {});
+    _reportScrub();
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    if (!_drag.dragging) return;
+    _drag.update(
+      fraction: _track.fractionAt(d.localPosition),
+      globalY: _depth(d.localPosition),
+    );
+    setState(() {});
+    _reportScrub();
+  }
+
+  void _endDrag({required bool commit}) {
+    final wasSeeking = _drag.seeking;
+    final (:seekTo, :ended) = _drag.end(
+      commit: commit && _seekable,
+      track: widget.track,
+    );
+    if (wasSeeking) setState(() {});
+    _reportScrub();
+    if (seekTo != null) widget.onSeek(_at(seekTo));
+    if (ended) widget.onSeekEnd?.call();
+  }
+
+  /// Whether a move of [delta] from the press runs along the track there.
+  bool _runsAlong(Offset delta) {
+    final track = _track;
+    final angle = track.slope(track.fractionAt(_down));
+    final along = Offset(math.cos(angle), math.sin(angle));
+    return (delta.dx * along.dx + delta.dy * along.dy).abs() >=
+        (delta.dx * along.dy - delta.dy * along.dx).abs();
+  }
+
+  Map<Type, GestureRecognizerFactory> _gestures(BuildContext context) {
+    final settings = MediaQuery.maybeGestureSettingsOf(context);
+    return {
+      // Takes the tap so it does not fall to the cover; the press already
+      // brought the bar out.
+      TapGestureRecognizer:
+          GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+            TapGestureRecognizer.new,
+            (r) => r
+              ..gestureSettings = settings
+              ..onTap = () {
+                _focus.pointerFocuses();
+                _node.requestFocus();
+              },
+          ),
+      if (_seekable || _drag.seeking)
+        _AlongDragRecognizer:
+            GestureRecognizerFactoryWithHandlers<_AlongDragRecognizer>(
+              _AlongDragRecognizer.new,
+              (r) => r
+                ..gestureSettings = settings
+                ..runsAlong = _runsAlong
+                ..onStart = _dragStart
+                ..onUpdate = _dragUpdate
+                ..onEnd = ((_) => _endDrag(commit: !_cancelled))
+                ..onCancel = (() => _endDrag(commit: false)),
+            ),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -196,14 +373,88 @@ class _KArcSeekBarState extends State<KArcSeekBar>
       width: g.width,
       height: g.barHeight,
       child: RepaintBoundary(
-        // A painter takes hits by default.
-        child: IgnorePointer(
-          child: ExcludeSemantics(
-            child: AnimatedBuilder(
-              animation: _out,
-              builder: (context, _) => _paint(context, scheme, timeStyle),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              // A painter takes hits by default; only the band may.
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: AnimatedBuilder(
+                    animation: _out,
+                    builder: (context, _) => _paint(context, scheme, timeStyle),
+                  ),
+                ),
+              ),
             ),
+            // The slider a screen reader finds: the strip the track lies in,
+            // not the whole cover.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: g.edgeAt(g.width) - arcBandHalf,
+              bottom: 0,
+              child: Semantics(
+                container: true,
+                slider: true,
+                enabled: _seekable,
+                label: widget.semanticLabel,
+                value: widget.semanticValue,
+                increasedValue: widget.semanticValue,
+                decreasedValue: widget.semanticValue,
+                onIncrease: _seekable && widget.semanticValue != null
+                    ? () => _seekBy(widget.keyStep)
+                    : null,
+                onDecrease: _seekable && widget.semanticValue != null
+                    ? () => _seekBy(-widget.keyStep)
+                    : null,
+                child: Focus(
+                  focusNode: _node,
+                  onKeyEvent: _onKey,
+                  onFocusChange: _focus.focusChanged,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: _BandHit(
+                onBand: (p) => _track.onBand(p),
+                onPointer: _pointer,
+                child: RawGestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  gestures: _gestures(context),
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+            if (_drag.fraction case final at?) _bubble(at),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bubble(double fraction) {
+    final point = _track.point(fraction);
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: point.dy - arcBandHalf,
+      child: IgnorePointer(
+        child: KSeekTimeBubble(
+          state: KSeekState(
+            progress: fraction,
+            width: widget.geometry.width,
+            active: true,
+            seekable: _seekable,
+            dragging: true,
+            cancelling: _drag.cancelling,
+            pointerFraction: fraction,
           ),
+          duration: widget.duration,
+          label: widget.timeLabel,
+          cancelLabel: widget.cancelLabel,
+          centreX: point.dx,
+          child: const SizedBox(width: double.infinity),
         ),
       ),
     );
@@ -213,9 +464,11 @@ class _KArcSeekBarState extends State<KArcSeekBar>
     final g = widget.geometry;
     final e = _out.value;
     final total = widget.duration?.inMilliseconds ?? 0;
-    final progress = total > 0
+    final real = total > 0
         ? (widget.position.inMilliseconds / total).clamp(0.0, 1.0)
         : 0.0;
+    final drag = _drag.fraction;
+    final progress = drag != null && !_drag.cancelling ? drag : real;
     final skin = widget.skin;
     final look = widget.look;
     final colours = resolveSeekColors(look.colors, scheme);
@@ -261,7 +514,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                     state: KSeekState(
                       progress: progress,
                       width: g.width,
-                      active: false,
+                      active: drag != null,
                       seekable: _seekable,
                     ),
                     head: head,
@@ -291,8 +544,100 @@ class _KArcSeekBarState extends State<KArcSeekBar>
               ],
             ),
           ),
+        if (_keyboard) CustomPaint(painter: _RingPainter(out, scheme.primary)),
       ],
     );
+  }
+}
+
+/// Takes pointers on the band only, and lets them through to what lies under.
+class _BandHit extends SingleChildRenderObjectWidget {
+  const _BandHit({
+    required this.onBand,
+    required this.onPointer,
+    required Widget super.child,
+  });
+
+  final bool Function(Offset local) onBand;
+  final void Function(PointerEvent event) onPointer;
+
+  @override
+  _RenderBandHit createRenderObject(BuildContext context) =>
+      _RenderBandHit(onBand, onPointer);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderBandHit renderObject) {
+    renderObject
+      ..onBand = onBand
+      ..onPointer = onPointer;
+  }
+}
+
+class _RenderBandHit extends RenderProxyBox {
+  _RenderBandHit(this.onBand, this.onPointer);
+
+  bool Function(Offset local) onBand;
+  void Function(PointerEvent event) onPointer;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) || !onBand(position)) return false;
+    hitTestChildren(result, position: position);
+    result.add(BoxHitTestEntry(this, position));
+    return false;
+  }
+
+  @override
+  void handleEvent(PointerEvent event, BoxHitTestEntry entry) =>
+      onPointer(event);
+}
+
+/// A drag that is taken only when it starts out along the track, decided
+/// before any other recognizer reaches its own slop.
+class _AlongDragRecognizer extends PanGestureRecognizer {
+  late bool Function(Offset delta) runsAlong;
+
+  int? _first;
+  Offset _origin = Offset.zero;
+  bool _decided = false;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      _first == null &&
+      event is PointerDownEvent &&
+      super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _first = event.pointer;
+    _origin = event.position;
+    _decided = false;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (!_decided && event is PointerMoveEvent) {
+      final delta = event.position - _origin;
+      // Half the touch slop: ahead of the drags that would take it.
+      if (delta.distance > computeHitSlop(event.kind, gestureSettings) / 2) {
+        _decided = true;
+        if (runsAlong(delta)) {
+          resolve(GestureDisposition.accepted);
+        } else {
+          resolve(GestureDisposition.rejected);
+          stopTrackingPointer(event.pointer);
+          return;
+        }
+      }
+    }
+    super.handleEvent(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _first = null;
+    super.didStopTrackingLastPointer(pointer);
   }
 }
 
@@ -526,4 +871,45 @@ class _TimesPainter extends CustomPainter {
       old.total != total ||
       old.style != style ||
       old.scaler != scaler;
+}
+
+/// The keyboard focus ring: the outline of the touch band.
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.track, this.colour);
+
+  final ArcTrack track;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const half = arcBandHalf;
+    final from = math.pi / 2 - track.start;
+    final sweep = track.start - track.end;
+    Rect circle(Offset centre, double r) =>
+        Rect.fromCircle(center: centre, radius: r);
+    final path = Path()
+      ..addArc(circle(track.centre, track.radius + half), from, sweep)
+      ..arcTo(circle(track.point(1), half), from + sweep, -math.pi, false)
+      ..arcTo(
+        circle(track.centre, track.radius - half),
+        from + sweep,
+        -sweep,
+        false,
+      )
+      ..arcTo(circle(track.point(0), half), from + math.pi, -math.pi, false)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = colour,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.track.radius != track.radius ||
+      old.track.start != track.start ||
+      old.colour != colour;
 }

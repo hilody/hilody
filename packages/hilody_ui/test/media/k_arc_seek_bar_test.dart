@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../support/host.dart';
 
 const _total = Duration(seconds: 100);
 final _g = ArcGeometry(width: 360);
+final _rest = _g.track(0);
 final _out = _g.track(1);
 
 /// What the bar and the things under it were told.
@@ -108,6 +111,23 @@ Future<void> _travel(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 450));
 }
 
+Offset _tangent(ArcTrack track, double fraction) =>
+    Offset.fromDirection(track.slope(fraction));
+
+/// Presses on the resting track at [from] and drags to the out track at [to].
+Future<TestGesture> _dragAlong(
+  WidgetTester tester,
+  double from,
+  double to,
+) async {
+  final finger = await tester.startGesture(_rest.point(from));
+  await finger.moveBy(_tangent(_rest, from) * 20);
+  await _travel(tester);
+  await finger.moveTo(_out.point(to));
+  await tester.pump();
+  return finger;
+}
+
 void main() {
   testWidgets('rests with nothing ticking and no times', (tester) async {
     final log = _Log();
@@ -140,10 +160,195 @@ void main() {
     });
   }
 
+  testWidgets('a tap brings it out, seeks nothing and goes back after 1.4 s', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    await tester.tapAt(_rest.point(0.6));
+    await _travel(tester);
+    expect(log.out.last, 1);
+    expect(log.seeks, isEmpty);
+    expect(log.under, isEmpty);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(log.out.last, 1);
+    await tester.pump(const Duration(milliseconds: 200));
+    await _travel(tester);
+    expect(log.out.last, 0);
+  });
+
+  testWidgets('never goes back under a finger', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await tester.startGesture(_rest.point(0.6));
+    await _travel(tester);
+    await tester.pumpWidget(_page(log, track: 'b'));
+    await tester.pump(const Duration(seconds: 5));
+    await _travel(tester);
+    expect(log.out.last, 1);
+    await finger.up();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await _travel(tester);
+    expect(log.out.last, 0);
+  });
+
+  testWidgets('a drag along the track seeks on release', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await _dragAlong(tester, 0.3, 0.7);
+    expect(log.seeks, isEmpty);
+    expect(find.text('70s'), findsOneWidget);
+    expect(log.scrubs.last!.inSeconds, 70);
+    await finger.up();
+    await tester.pump();
+    expect(log.seeks.single.inMilliseconds, closeTo(70000, 50));
+    expect(log.events, ['start', 'end']);
+    expect(log.scrubs.last, isNull);
+    expect(log.under, isEmpty);
+    expect(find.text('70s'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a drag into the circle cancels', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await _dragAlong(tester, 0.3, 0.7);
+    // 48 above the press counts, not above the bar, which moved 37 out.
+    await finger.moveBy(const Offset(0, -120));
+    await tester.pump();
+    expect(find.text('Release to cancel'), findsOneWidget);
+    await finger.up();
+    await tester.pump();
+    expect(log.seeks, isEmpty);
+    expect(log.events, ['start', 'end']);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a drag across the track is left to the page', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    // At the right end the track rises: across it is neither axis.
+    for (final (fraction, taker) in [(0.4, 'down'), (0.95, 'down')]) {
+      final along = _tangent(_rest, fraction);
+      final across = Offset(-along.dy, along.dx);
+      final finger = await tester.startGesture(_rest.point(fraction));
+      for (var i = 0; i < 6; i++) {
+        await finger.moveBy(across * 10);
+      }
+      await finger.up();
+      await tester.pump();
+      expect(log.under, [taker]);
+      expect(log.seeks, isEmpty);
+      expect(log.events, isEmpty);
+      log.under.clear();
+      await tester.pump(const Duration(seconds: 2));
+    }
+  });
+
+  testWidgets('off the band nothing is taken', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final above = _rest.point(0.5) - const Offset(0, 30);
+    await tester.tapAt(above);
+    await tester.dragFrom(above, const Offset(80, 0));
+    await tester.dragFrom(above, const Offset(0, 80));
+    await tester.pump();
+    expect(log.under, ['tap', 'sideways', 'down']);
+    expect(log.seeks, isEmpty);
+    expect(log.out, isEmpty);
+  });
+
+  testWidgets('without a duration it is drawn and takes no drag', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log, duration: null));
+    await tester.dragFrom(_rest.point(0.3), const Offset(80, 0));
+    await tester.pump();
+    expect(log.under, ['sideways']);
+    expect(log.seeks, isEmpty);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Seek')),
+      isSemantics(isSlider: true, isEnabled: false),
+    );
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('disabled it is not seekable', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log, enabled: false));
+    await tester.dragFrom(_rest.point(0.3), const Offset(80, 0));
+    expect(log.seeks, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  for (final afterStart in [true, false]) {
+    testWidgets(
+      'a song changed ${afterStart ? 'during' : 'before'} the drag is not '
+      'sought',
+      (tester) async {
+        final log = _Log();
+        await tester.pumpWidget(_page(log));
+        final finger = await tester.startGesture(_rest.point(0.3));
+        final step = _tangent(_rest, 0.3) * 20;
+        if (afterStart) await finger.moveBy(step);
+        await tester.pumpWidget(_page(log, track: 'b'));
+        await finger.moveBy(step);
+        await finger.moveBy(step);
+        await finger.up();
+        await tester.pump();
+        expect(log.seeks, isEmpty);
+        expect(log.events, afterStart ? ['start', 'end'] : isEmpty);
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
+  }
+
+  testWidgets('left and right seek five seconds and keep it out', (
+    tester,
+  ) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await _travel(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(log.seeks, const [Duration(seconds: 25), Duration(seconds: 15)]);
+    await tester.pump(const Duration(seconds: 5));
+    expect(log.out.last, 1);
+  });
+
+  testWidgets('is a slider with the straight bar\'s actions', (tester) async {
+    final handle = tester.ensureSemantics();
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final node = tester.getSemantics(find.bySemanticsLabel('Seek'));
+    expect(
+      node,
+      isSemantics(
+        isSlider: true,
+        isEnabled: true,
+        value: '0:20 of 1:40',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+      ),
+    );
+    node.owner!.performAction(node.id, ui.SemanticsAction.increase);
+    expect(log.seeks, const [Duration(seconds: 25)]);
+    await tester.pump(const Duration(seconds: 5));
+    handle.dispose();
+  });
+
   testWidgets('reduced motion fades between the two places', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log, reduceMotion: true));
-    await tester.pumpWidget(_page(log, reduceMotion: true, playing: true));
+    await tester.tapAt(_rest.point(0.5));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // Told the end at once, while the fade still runs.
@@ -155,7 +360,7 @@ void main() {
       ),
     );
     expect(fade.opacity, inExclusiveRange(0, 1));
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 2));
     await _travel(tester);
     expect(log.out, [1, 0]);
   });
@@ -174,25 +379,25 @@ void main() {
       final log = _Log();
       final skin = KSeekSkin(thumb: thumb);
       await tester.pumpWidget(const SizedBox());
-      Widget page({bool playing = false}) => _page(
-        log,
-        playing: playing,
-        position: const Duration(seconds: 90),
-        skin: KSeekSkinStyle(
-          skin: skin,
-          colours: const KResolvedSkinColours(
-            track: KSeekColors(a: Color(0xFFFF0000), b: Color(0xFFFF0000)),
+      await tester.pumpWidget(
+        _page(
+          log,
+          position: const Duration(seconds: 90),
+          skin: KSeekSkinStyle(
+            skin: skin,
+            colours: const KResolvedSkinColours(
+              track: KSeekColors(a: Color(0xFFFF0000), b: Color(0xFFFF0000)),
+            ),
           ),
         ),
       );
-      await tester.pumpWidget(page());
-      await tester.pumpWidget(page(playing: true));
+      await tester.tapAt(_rest.point(0.5));
       await _travel(tester);
       final layer = tester.widget<KSeekSkinLayer>(find.byType(KSeekSkinLayer));
       expect(layer.head, _out.point(0.9));
       expect(layer.turn, turned ? _out.slope(0.9) : 0);
       expect(layer.turn.abs(), turned ? greaterThan(math.pi / 36) : 0);
-      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 2));
     }
   });
 }
