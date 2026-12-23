@@ -3,8 +3,9 @@ import 'dart:convert';
 /// Longest name of a skill, in characters (code points).
 const int skillNameMaxChars = 40;
 
-/// Longest description of a skill, in characters (code points).
-const int skillDescriptionMaxChars = 100;
+/// Longest description of a skill, in characters (code points): the limit of
+/// the Agent Skills format, so an imported one is not cut.
+const int skillDescriptionMaxChars = 1024;
 
 /// Longest instruction text of a skill, in characters (code points).
 const int skillInstructionsMaxChars = 8000;

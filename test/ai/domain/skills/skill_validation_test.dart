@@ -29,10 +29,10 @@ void main() {
     ('name at the limit', issues(name: e * 40), []),
     ('name over', issues(name: e * 41), [SkillIssueKind.nameTooLong]),
     ('hidden characters do not count', issues(name: '${e * 40}\u200B'), []),
-    ('description at the limit', issues(description: e * 100), []),
+    ('description at the limit', issues(description: e * 1024), []),
     (
       'description over',
-      issues(description: e * 101),
+      issues(description: e * 1025),
       [SkillIssueKind.descriptionTooLong],
     ),
     (
@@ -72,7 +72,7 @@ void main() {
     ),
     (
       'description is judged clean',
-      issues(description: '${e * 100}\u200B'),
+      issues(description: '${e * 1024}\u200B'),
       [],
     ),
     (
@@ -85,7 +85,7 @@ void main() {
       'everything at once',
       issues(
         name: '',
-        description: 'd' * 101,
+        description: 'd' * 1025,
         instructions: '{{input}} {{nope}}',
       ),
       [

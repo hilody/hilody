@@ -44,7 +44,7 @@ void main() {
     skill(name: '|pipe', description: '>fold'),
     skill(name: '&anchor', description: '*alias'),
     skill(name: '!tag', description: '---'),
-    skill(name: 'x' * 40, description: 'y' * 100),
+    skill(name: 'x' * 40, description: '"' * skillDescriptionMaxChars),
     skill(description: ''),
     skill(instructions: 'one\ntwo\n\nthree'),
     skill(instructions: 'before\n---\nafter'),
