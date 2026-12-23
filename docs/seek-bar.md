@@ -63,11 +63,15 @@ said about the change, and no waveform is decoded.
   (`watchPlayingLength`), with the bar not yet seekable.
 - **Gestures:** only the 48 dp band around the drawn track, and pointers pass
   through to what lies under. A tap does not seek. Along or across is decided
-  from the slope at the touch point at the touch slop: along seeks on release,
-  across is left to the page. A drag cancels once the finger is 48 dp nearer the
-  circle's centre and 48 dp higher on the screen than at the press, so a level
-  drag or one following the track never cancels. A resting finger's time follows
-  the bar as it travels. Left/Right seek 5 s; the semantics are a slider.
+  from the slope at the touch point once the finger is past the touch slop: along
+  seeks on release, across is left to the page; a finger that trembles inside the
+  slop never drags. Only a finger that finds the band free can drag; further ones
+  just keep the bar out. The whole drag is measured against the track as it stood
+  at the press, so a finger held still keeps its time while the bar travels, and
+  the head and bubble move with the bar. A drag cancels once the finger is 48 dp
+  nearer the circle's centre and 48 dp higher on the screen than at the press, so
+  a level drag or one following the track never cancels. Left/Right seek 5 s; the
+  semantics are a slider.
 
 ## Waveform decode, cache, and loader
 
