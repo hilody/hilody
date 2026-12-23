@@ -262,7 +262,11 @@ void main() {
     await settleIo(tester);
     await tester.tap(_sides);
     await tester.pump(const Duration(milliseconds: 90));
-    await tester.tapAt(_beside(tester) + const Offset(100, 0));
+    // A tap that reached a line would seek, which writes the queue.
+    await host.run(
+      tester,
+      () => tester.tapAt(_beside(tester) + const Offset(100, 0)),
+    );
     await _frames(tester);
     expect(_turned(host), isTrue);
     expect(host.h.engine.commands.where((c) => c.startsWith('seek:')), isEmpty);
@@ -274,18 +278,24 @@ void main() {
     await tester.pump(kDoubleTapTimeout);
   });
 
-  testWidgets('no dictionary notice on the cover', (tester) async {
-    await _open(
-      tester,
-      extra: [
-        lyricsDictPromptProvider.overrideWith((ref, key) => ReadingLang.ja),
-      ],
-    );
-    expect(find.byType(KDownloadButton), findsNothing);
-    await tester.longPress(find.text('Line 3'));
-    await _frames(tester);
-    expect(find.byType(KDownloadButton), findsOneWidget);
-  });
+  for (final (name, lyrics, line) in [
+    ('synced', LyricsShown(syncedLyrics(40)), 'Line 3'),
+    ('plain', LyricsShown(plainLyrics(60)), 'Plain 2'),
+  ]) {
+    testWidgets('$name: no dictionary notice on the cover', (tester) async {
+      await _open(
+        tester,
+        lyrics: lyrics,
+        extra: [
+          lyricsDictPromptProvider.overrideWith((ref, key) => ReadingLang.ja),
+        ],
+      );
+      expect(find.byType(KDownloadButton), findsNothing);
+      await tester.longPress(find.text(line));
+      await _frames(tester);
+      expect(find.byType(KDownloadButton), findsOneWidget);
+    });
+  }
 
   testWidgets('a tap on a line seeks and keeps the lyrics up', (tester) async {
     final host = await _open(tester);
