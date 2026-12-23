@@ -11,7 +11,10 @@ import 'chip_labels.dart';
 /// ×; struck when their tool group is off) and the suggestions the user may
 /// attach with a tap.
 class ContextChips extends ConsumerWidget {
-  const ContextChips({super.key, required this.struck});
+  const ContextChips({super.key, required this.struck, this.leading});
+
+  /// The skill chip, always first.
+  final Widget? leading;
 
   /// Attached chips that cannot be sent.
   final List<ChipPart> struck;
@@ -25,13 +28,14 @@ class ContextChips extends ConsumerWidget {
       for (final s in chips.suggestions)
         if (!chips.attached.any((a) => sameChip(a, s))) s,
     ];
-    if (chips.attached.isEmpty && suggested.isEmpty) {
+    if (leading == null && chips.attached.isEmpty && suggested.isEmpty) {
       return const SizedBox.shrink();
     }
     return Wrap(
       spacing: KSpace.x2,
       runSpacing: KSpace.x2,
       children: [
+        ?leading,
         for (final chip in chips.attached)
           KContextChip(
             label: chipLabel(l10n, chip),

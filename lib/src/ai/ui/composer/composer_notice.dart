@@ -17,6 +17,7 @@ import '../../state/chat_view/composer_view.dart';
 import '../chat_host.dart';
 import '../ai_settings_link.dart';
 import 'chip_labels.dart';
+import 'skill_chip.dart';
 
 /// Opens the lyrics search for the playing song ("Tìm lời bài này"). A
 /// provider so a test can stand in for the modal.
@@ -129,19 +130,29 @@ class ComposerNoticeView extends ConsumerWidget {
         onSecond: () => host.openSettings(aiSettingsToolsLocation),
         icon: KIcons.advanced,
       ),
-      NoticeMissingData(:final issues) => _missing(
-        context,
-        ref,
-        l10n,
-        issues.first,
-        dismiss,
-      ),
-      NoticeOversize(:final variables) => _oversize(
+      NoticeMissingData(:final issues, :final skill) =>
+        skill != null && issues.first is VariableIssue
+            ? _skillMissing(
+                context,
+                ref,
+                l10n,
+                skill,
+                (issues.first as VariableIssue).issue,
+              )
+            : _missing(context, ref, l10n, issues.first, dismiss),
+      NoticeOversize(:final variables, :final skill) => _oversize(
         l10n,
         ref,
         variables,
         onSendShort,
         dismiss,
+        skill,
+      ),
+      // No ×: the note goes with the skill it is about.
+      NoticeSkillTooLarge(:final skill) => warn(
+        l10n.aiChatSkillNoticeTooLarge(skill.name, model ?? ''),
+        action: l10n.aiChatSkillDrop,
+        onAction: () => dropSkill(ref),
       ),
       NoticeSendFailed() => warn(
         l10n.aiChatNoticeSendFailed,
@@ -155,28 +166,101 @@ class ComposerNoticeView extends ConsumerWidget {
     };
   }
 
+  /// A variable of the skill's instructions that could not be filled: [Bỏ
+  /// skill] first, then what the field's own note offers for that variable.
+  Widget _skillMissing(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    SkillOwner skill,
+    FillIssue issue,
+  ) {
+    String tag(AiVariable v) => '{{${v.name}}}';
+    final (message, action, onAction) = switch (issue) {
+      FillMissing(:final variable) when variable == AiVariable.lyrics => (
+        l10n.aiChatSkillNoticeLyrics(skill.name, tag(variable)),
+        l10n.aiChatActionFindLyrics,
+        () => ref.read(chatFindLyricsProvider)(context),
+      ),
+      FillMissing(:final variable) when variable == AiVariable.queue => (
+        l10n.aiChatSkillNoticeQueue(skill.name, tag(variable)),
+        null,
+        null,
+      ),
+      FillMissing(:final variable) => (
+        l10n.aiChatSkillNoticePlaying(skill.name, tag(variable)),
+        null,
+        null,
+      ),
+      FillGroupOff(:final variable) => (
+        l10n.aiChatSkillNoticeGroupOff(
+          skill.name,
+          tag(variable),
+          toolGroupName(l10n, variable.group ?? AiToolGroup.nowPlaying),
+        ),
+        l10n.aiChatActionAiSettings,
+        () => ref.read(chatHostProvider).openSettings(aiSettingsToolsLocation),
+      ),
+      FillLeftoverInput() => (
+        l10n.aiChatSkillNoticeInput(skill.name, tag(AiVariable.input)),
+        null,
+        null,
+      ),
+    };
+    return KInlineNotice(
+      icon: KIcons.variable,
+      tone: KInlineNoticeTone.warning,
+      message: message,
+      actionLabel: l10n.aiChatSkillDrop,
+      onAction: () => dropSkill(ref),
+      secondaryActionLabel: action,
+      onSecondaryAction: onAction,
+    );
+  }
+
   /// "{{queue}} có 412 bài, quá giới hạn…" with the short version as the
-  /// main action and Cancel next to it.
+  /// main action and Cancel next to it. When the value is in the skill's
+  /// instructions the note names the skill and offers [Bỏ skill] instead.
   Widget _oversize(
     AppLocalizations l10n,
     WidgetRef ref,
     List<AiVariable> variables,
     VoidCallback onSendShort,
     VoidCallback dismiss,
+    SkillOwner? skill,
   ) {
     final queue = variables.contains(AiVariable.queue);
     final count = queue ? ref.watch(chatQueueLengthProvider) : null;
     final tags = variables.map((v) => '{{${v.name}}}').join(', ');
     final modelName = model ?? '';
+    final short = queue
+        ? l10n.aiChatActionSendShortQueue(queueShortEntries)
+        : l10n.aiChatActionSendShort;
+    if (skill != null) {
+      return KInlineNotice(
+        icon: KIcons.warning,
+        tone: KInlineNoticeTone.warning,
+        message: variables.length == 1 && count != null
+            ? l10n.aiChatSkillNoticeOversizeQueue(
+                tags,
+                skill.name,
+                count,
+                modelName,
+              )
+            : l10n.aiChatSkillNoticeOversize(tags, skill.name, modelName),
+        actionLabel: l10n.aiChatSkillDrop,
+        onAction: () => dropSkill(ref),
+        secondaryActionLabel: short,
+        onSecondaryAction: onSendShort,
+      );
+    }
     return _warn(
       l10n,
       dismiss,
       variables.length == 1 && count != null
           ? l10n.aiChatNoticeOversizeQueue(tags, count, modelName)
           : l10n.aiChatNoticeOversize(tags, modelName),
-      action: queue
-          ? l10n.aiChatActionSendShortQueue(queueShortEntries)
-          : l10n.aiChatActionSendShort,
+      action: short,
       onAction: onSendShort,
       second: l10n.aiChatActionCancel,
       onSecond: dismiss,

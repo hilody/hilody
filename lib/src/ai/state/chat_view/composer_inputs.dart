@@ -103,6 +103,13 @@ final chatPromptDataProvider = Provider<ChatPromptData>((ref) {
   );
 });
 
+/// The song the player holds (null before the player exists or with none): a
+/// note about a skill's song variables goes when it changes.
+final chatLoadedSongProvider = Provider<Object?>((ref) {
+  if (!ref.watch(playerCreatedProvider)) return null;
+  return ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
+});
+
 /// A request to open the model picker (the "Đổi model" button of an error
 /// card). It stays pending until a composer takes it, so a request made while
 /// the chat is being built is kept, and only one composer takes it.

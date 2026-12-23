@@ -218,7 +218,26 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         shortVersion: shortVersion,
         skill: skill,
       );
-      if (prepared.failure != null) return prepared.failure!;
+      final owner = skill == null
+          ? null
+          : SkillOwner(conversationId: id, skillId: skill.id, name: skill.name);
+      if (prepared.failure != null) {
+        return withSkillOwner(prepared.failure!, owner);
+      }
+      if (owner != null) {
+        final plugin = await _env.plugin(conversation);
+        if (plugin != null &&
+            await skillTooLarge(
+              store: _store,
+              conversation: conversation,
+              plugin: plugin,
+              settings: settings,
+              registry: _env.registry,
+              parts: prepared.parts,
+            )) {
+          return SendSkillTooLarge(owner);
+        }
+      }
 
       final first = !await _store.hasUserMessage(id);
       final start = await driver.send(prepared.parts);

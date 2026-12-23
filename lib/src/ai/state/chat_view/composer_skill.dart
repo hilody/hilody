@@ -118,3 +118,23 @@ final activeSkillProvider = FutureProvider.autoDispose<AiSkill?>((ref) {
   final choice = ref.watch(composerSkillOverridesProvider.select((m) => m[id]));
   return ref.watch(_skillForProvider((id, choice)).future);
 }, retry: (_, _) => null);
+
+/// The skill the chip, the button and a skill note show. Unlike
+/// [activeSkillProvider] it holds nothing of another chat while it loads: every
+/// read it makes is keyed by the open conversation.
+final composerSkillProvider = Provider.autoDispose<AiSkill?>((ref) {
+  final id = ref.watch(chatSessionProvider.select((s) => s.conversationId));
+  if (id == null) return null;
+  final choice = ref.watch(composerSkillOverridesProvider.select((m) => m[id]));
+  var skillId = choice?.skillId;
+  if (choice == null) {
+    final last = ref.watch(latestUserSkillProvider((id, null))).value;
+    if (last == null || last.source != SkillSource.user) return null;
+    skillId = last.id;
+  }
+  if (skillId == null) return null;
+  return ref
+      .watch(aiSkillsProvider)
+      .value
+      ?.firstWhereOrNull((s) => s.id == skillId);
+});

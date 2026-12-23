@@ -1,7 +1,18 @@
+import '../data/conversation_store.dart';
+import '../data/loop_store_adapter.dart';
+import '../domain/conversation/ai_conversation.dart';
+import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
+import '../domain/conversation/parts_codec.dart';
+import '../domain/input/chat_input_builder.dart';
+import '../domain/input/system_prompt.dart';
+import '../domain/input/tool_selection.dart';
+import '../domain/loop/loop_context.dart';
+import '../domain/loop/loop_ports.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/settings/tool_groups.dart';
 import '../domain/skills/ai_skill.dart';
+import '../domain/tools/ai_tool_registry.dart';
 import '../domain/tools/tool_env.dart';
 import '../domain/variables/chip_ref.dart';
 import '../domain/variables/chip_resolver.dart';
@@ -40,6 +51,19 @@ final class ChipGroupOff extends SendIssue {
   final AiToolGroup group;
 }
 
+/// The one skill a refused send blames, in the conversation it was sent in.
+class SkillOwner {
+  const SkillOwner({
+    required this.conversationId,
+    required this.skillId,
+    required this.name,
+  });
+
+  final int conversationId;
+  final String skillId;
+  final String name;
+}
+
 /// What `send` did.
 sealed class SendResult {
   const SendResult();
@@ -57,21 +81,32 @@ final class SendSent extends SendResult {
 /// Data a variable or chip needs is missing or switched off; nothing was
 /// sent and the attachments stay.
 final class SendMissingData extends SendResult {
-  const SendMissingData(this.issues);
+  const SendMissingData(this.issues, {this.skill});
 
   final List<SendIssue> issues;
+
+  /// Set when the first of [issues], the one shown, is the skill's.
+  final SkillOwner? skill;
 }
 
 /// A value is over the size limit. Call `send` again with
 /// `shortVersion: true` to send the short version of [variables] (the
 /// "send the short version" offer); nothing was sent.
 final class SendOversize extends SendResult {
-  const SendOversize(this.variables, {this.skillName});
+  const SendOversize(this.variables, {this.skillName, this.skill});
 
   final List<AiVariable> variables;
 
   /// The skill, when one of [variables] is in its instructions.
   final String? skillName;
+  final SkillOwner? skill;
+}
+
+/// The skill's block makes the request, or the stored message, too large.
+final class SendSkillTooLarge extends SendResult {
+  const SendSkillTooLarge(this.skill);
+
+  final SkillOwner skill;
 }
 
 /// The chat cannot send through its plugin now (no key, no model, removed).
@@ -104,6 +139,73 @@ class PreparedMessage {
   /// The text with its variables shown as values (the title source).
   final String displayText;
   final SendResult? failure;
+}
+
+/// Says which skill a refusal of [failure] is about, so that the note left by
+/// it can go when the skill does.
+SendResult withSkillOwner(SendResult failure, SkillOwner? owner) {
+  if (owner == null) return failure;
+  switch (failure) {
+    case SendMissingData(:final issues)
+        when issues.first is VariableIssue &&
+            (issues.first as VariableIssue).skillName != null:
+      return SendMissingData(issues, skill: owner);
+    case SendOversize(:final variables, :final skillName?):
+      return SendOversize(variables, skillName: skillName, skill: owner);
+    default:
+      return failure;
+  }
+}
+
+/// Whether the skill block of [parts] is what keeps them from being sent: the
+/// round's own [buildChatInput] refuses the request with it and takes it
+/// without, or the parts are over what the store keeps.
+Future<bool> skillTooLarge({
+  required ConversationStore store,
+  required AiConversation conversation,
+  required LoopPlugin plugin,
+  required LoopSettings settings,
+  required AiToolRegistry registry,
+  required List<AiPart> parts,
+}) async {
+  if (utf8Size(encodeParts(parts)) > store.limits.partsJsonBytes) return true;
+  final history = await LoopStoreAdapter(store).history(conversation.id);
+  final tools = offeredTools(
+    registry,
+    permission: conversation.permission,
+    groupEnabled: settings.groupEnabled,
+    modelSupportsTools: plugin.capabilities.tools,
+    allowed: skillToolScope(parts)?.toSet(),
+  );
+  final boundary = newChatBoundary();
+  ChatInputResult build(List<AiPart> userParts) => buildChatInput(
+    binding: bindingOf(plugin),
+    history: [
+      ...history,
+      HistoryRow(
+        AiMessage(
+          id: 0,
+          conversationId: conversation.id,
+          seq: (history.isEmpty ? 0 : history.last.message.seq) + 1,
+          role: AiMessageRole.user,
+          parts: userParts,
+          state: AiMessageState.complete,
+          createdAt: DateTime.now(),
+        ),
+      ),
+    ],
+    tools: tools,
+    capabilities: plugin.capabilities,
+    system: buildChatSystemPrompt(
+      permission: conversation.permission,
+      boundary: boundary,
+      instructions: settings.instructions,
+    ),
+    boundary: boundary,
+    maxOutputTokens: plugin.maxOutputTokens,
+  );
+  return build(parts) is ChatInputTooLarge &&
+      build([...parts.where((p) => p is! SkillPart)]) is ChatInputBuilt;
 }
 
 /// Resolves the chips and fills the variables of [text] and of [skill]. The

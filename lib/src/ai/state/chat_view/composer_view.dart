@@ -12,6 +12,7 @@ import '../chat_messages_provider.dart';
 import '../chat_providers.dart';
 import '../chat_session.dart';
 import 'composer_inputs.dart';
+import 'composer_skill.dart';
 
 /// What the send button is for right now.
 enum ComposerAction { send, stop }
@@ -19,6 +20,9 @@ enum ComposerAction { send, stop }
 /// The one note shown above the composer (the mockup shows one at a time).
 sealed class ComposerNotice {
   const ComposerNotice();
+
+  /// The skill the note is about; it goes when that skill does.
+  SkillOwner? get skill => null;
 }
 
 /// The plugin has no API key. [installId] opens its settings page.
@@ -70,16 +74,28 @@ final class NoticeStruckChip extends ComposerNotice {
 /// A send was refused because [issues] have no data. Nothing was sent and
 /// the text stays.
 final class NoticeMissingData extends ComposerNotice {
-  const NoticeMissingData(this.issues);
+  const NoticeMissingData(this.issues, {this.skill});
 
   final List<SendIssue> issues;
+  @override
+  final SkillOwner? skill;
 }
 
 /// A value is over the model's limit; the short version can be sent.
 final class NoticeOversize extends ComposerNotice {
-  const NoticeOversize(this.variables);
+  const NoticeOversize(this.variables, {this.skill});
 
   final List<AiVariable> variables;
+  @override
+  final SkillOwner? skill;
+}
+
+/// The skill's block is over what the model takes; nothing was sent.
+final class NoticeSkillTooLarge extends ComposerNotice {
+  const NoticeSkillTooLarge(this.skill);
+
+  @override
+  final SkillOwner skill;
 }
 
 /// The message could not be stored; the text stays.
@@ -98,9 +114,42 @@ final class NoticeNoTools extends ComposerNotice {
 /// while there is none. Lives outside the widget so a panel swap keeps it.
 class ComposerSendNotice extends Notifier<ComposerNotice?> {
   @override
-  ComposerNotice? build() => null;
+  ComposerNotice? build() {
+    // A skill note goes when its skill stops being the chosen one, the loaded
+    // song changes or a tool group is switched on.
+    ref.listen(composerSkillProvider, (_, next) {
+      if (state?.skill case final owner? when next?.id != owner.skillId) {
+        state = null;
+      }
+    });
+    ref.listen(chatLoadedSongProvider, (_, _) => _dropSkillNotice());
+    ref.listen(composerSettingsProvider.select((s) => s.enabledGroups), (
+      previous,
+      next,
+    ) {
+      if (next.any((g) => !(previous?.contains(g) ?? true))) {
+        _dropSkillNotice();
+      }
+    });
+    return null;
+  }
 
-  void set(ComposerNotice notice) => state = notice;
+  void _dropSkillNotice() {
+    if (state?.skill != null) state = null;
+  }
+
+  /// A result that comes back after the skill or the chat changed leaves no
+  /// note.
+  void set(ComposerNotice notice) {
+    if (notice.skill case final owner?) {
+      final open = ref.read(chatSessionProvider).conversationId;
+      if (open != owner.conversationId ||
+          ref.read(composerSkillProvider)?.id != owner.skillId) {
+        return;
+      }
+    }
+    state = notice;
+  }
 
   void clear() {
     if (state != null) state = null;
@@ -129,6 +178,7 @@ class ComposerView {
     required this.modelPickerEnabled,
     required this.permissionPickerEnabled,
     required this.promptChipsEnabled,
+    required this.skillPickerEnabled,
     required this.modelNeeded,
     required this.permission,
     this.notice,
@@ -147,6 +197,9 @@ class ComposerView {
   final bool modelPickerEnabled;
   final bool permissionPickerEnabled;
   final bool promptChipsEnabled;
+
+  /// The skill button and the "/" list.
+  final bool skillPickerEnabled;
 
   /// No model is chosen: the model button reads "Chọn model".
   final bool modelNeeded;
@@ -193,6 +246,7 @@ ComposerView deriveComposerView({
     modelPickerEnabled: !locked && !gone,
     permissionPickerEnabled: !locked,
     promptChipsEnabled: !locked,
+    skillPickerEnabled: !locked,
     modelNeeded: readiness is ChatNeedsModel,
     permission: permission,
     notice: notice,

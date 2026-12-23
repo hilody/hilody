@@ -1,0 +1,500 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
+import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
+import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_send.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/ui/composer/skill_slash.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/icon_button_finders.dart';
+import '../support/chat_ui_support.dart';
+import 'composer_harness.dart';
+
+const _phone = Size(400, 800);
+
+final l10n = lookupAppLocalizations(const Locale('en'));
+
+AiSkill _skill(
+  String id,
+  String name, {
+  String description = '',
+  String instructions = 'Do it.',
+  bool showInSlash = true,
+}) => AiSkill(
+  id: id,
+  name: name,
+  description: description,
+  instructions: instructions,
+  showInSlash: showInSlash,
+);
+
+final _run = _skill('1', 'Nhạc chạy bộ', description: 'Nhịp nhanh');
+final _clean = _skill('2', 'Dọn hàng đợi', description: 'Bỏ bài nhạc trùng');
+final _broken = _skill('3', 'Hỏng nhạc', instructions: 'Say {{nope}}.');
+final _hidden = _skill('4', 'Ẩn nhạc', showInSlash: false);
+final _all = [_run, _clean, _broken, _hidden];
+
+Future<ComposerSetup> _pump(
+  WidgetTester tester, {
+  Size size = const Size(1280, 800),
+  List<AiSkill>? skills,
+}) async {
+  final setup = await pumpComposer(tester, size: size);
+  setup.container.read(fakeSkillsProvider.notifier).set(skills ?? _all);
+  await tester.pump();
+  return setup;
+}
+
+/// Lets the floating list open or close.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> _type(WidgetTester tester, String text) async {
+  await typeInComposer(tester, text);
+  await _settle(tester);
+}
+
+Finder _row(String name) => find.descendant(
+  of: find.byType(KSuggestionList<AiSkill>),
+  matching: find.text(name),
+);
+
+SkillChoice? _choice(ComposerSetup s) =>
+    s.container.read(composerSkillOverridesProvider)[1];
+
+Future<void> _choose(ComposerSetup s, AiSkill skill) async {
+  s.container
+      .read(composerSkillOverridesProvider.notifier)
+      .choose(1, SkillChoice.skill(skill.id));
+  await s.tester.pump();
+  await s.tester.pump();
+}
+
+Finder _chip(String name) => find.widgetWithText(KContextChip, name);
+
+void main() {
+  group('the "/" matcher', () {
+    TextEditingValue value(String text, {int? caret, TextRange? composing}) =>
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: caret ?? text.length),
+          composing: composing ?? TextRange.empty,
+        );
+
+    test('takes the whole field as one word with the caret at its end', () {
+      expect(slashQuery(value('/')), '');
+      expect(slashQuery(value('/pl')), 'pl');
+      expect(slashQuery(value('/pl x')), isNull);
+      expect(slashQuery(value(' /pl')), isNull);
+      expect(slashQuery(value('a/pl')), isNull);
+      expect(slashQuery(value('/pl', caret: 1)), isNull);
+    });
+
+    test('counts the text still being composed', () {
+      expect(
+        slashQuery(value('/pl', composing: const TextRange(start: 1, end: 3))),
+        'pl',
+      );
+    });
+
+    test('finds by name, by the slug of the name, then by description', () {
+      List<String> names(String q) => [
+        for (final s in slashMatches([_clean, _run, _hidden], q)) s.name,
+      ];
+      for (final q in ['nhạc-chạy', 'nhac-', 'nhac-chay', 'Nhạc-Chạy']) {
+        expect(names(q), [_run.name], reason: q);
+      }
+      // The name match first, the description match after; "Ẩn" is hidden.
+      expect(names('nhạc'), [_run.name, _clean.name]);
+    });
+
+    test('a name with no letter is not found by its stand-in slug', () {
+      expect(slashMatches([_skill('9', '!!!')], 'skill-'), isEmpty);
+    });
+  });
+
+  testWidgets('typing "/" lists the skills; a tap makes the chip', (t) async {
+    final s = await _pump(t, size: _phone);
+    await _type(t, '/nhac');
+
+    expect(find.text('Skill · “/nhac”'), findsOneWidget);
+    expect(_row(_run.name), findsOneWidget);
+    expect(_row(_hidden.name), findsNothing);
+    expect(_row('Bad variable · fix it in Settings'), findsOneWidget);
+
+    await t.tap(_row(_broken.name));
+    await t.pump();
+    expect(_choice(s), isNull);
+
+    await t.tap(_row(_run.name));
+    await t.pump();
+    await t.pump();
+    expect(s.controller.text, isEmpty);
+    expect(_choice(s), SkillChoice.skill(_run.id));
+    expect(_chip(_run.name), findsOneWidget);
+    expect(s.sends, isEmpty);
+  });
+
+  testWidgets('text an input method is composing filters the list', (t) async {
+    await _pump(t, size: _phone);
+    await t.showKeyboard(find.byType(TextField));
+    t.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '/nhac',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 1, end: 5),
+      ),
+    );
+    await _settle(t);
+    expect(_row(_run.name), findsOneWidget);
+  });
+
+  testWidgets('"/" wins over the variable list', (t) async {
+    await _pump(t);
+    await _type(t, '/{{ti');
+    expect(find.byType(KSuggestionList<AiSkill>), findsOneWidget);
+    expect(find.byType(KSuggestionList<AiVariable>), findsNothing);
+    await _type(t, '/ x {{ti');
+    expect(find.byType(KSuggestionList<AiVariable>), findsNothing);
+  });
+
+  testWidgets('desktop: arrows skip the broken row, Enter and Tab choose', (
+    t,
+  ) async {
+    final s = await _pump(t);
+    await _type(t, '/nhac');
+    // Run, then (by description) Clean; Broken is between them by name.
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    await pressEnter(t);
+    expect(_choice(s), SkillChoice.skill(_clean.id));
+    expect(s.sends, isEmpty);
+
+    await _type(t, '/nhac');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(_choice(s), SkillChoice.skill(_clean.id));
+    expect(s.controller.text, isEmpty);
+  });
+
+  testWidgets('desktop: Esc closes the list and keeps the text', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/nhac');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(t);
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
+    expect(s.controller.text, '/nhac');
+  });
+
+  testWidgets('desktop: Enter with no match sends the text', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/xyz');
+    expect(find.text('No skill matches “/xyz”.'), findsOneWidget);
+    expect(find.text('Enter sends as a message · Esc close'), findsOneWidget);
+    await pressEnter(t);
+    expect(s.sends, ['send /xyz']);
+  });
+
+  testWidgets('phone: the Enter of the keyboard chooses nothing', (t) async {
+    final s = await _pump(t, size: _phone);
+    await _type(t, '/nhac');
+    await pressEnter(t);
+    expect(_choice(s), isNull);
+    expect(s.sends, isEmpty);
+  });
+
+  testWidgets('the list button opens the Skill page', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/');
+    await t.tap(find.text('Manage skills'));
+    await t.pump();
+    expect(s.host.calls, ['openSettings /settings/ai/skills']);
+  });
+
+  testWidgets('a running turn closes the list and locks the button', (t) async {
+    final s = await _pump(t);
+    await _choose(s, _run);
+    await _type(t, '/nhac');
+    s.session.setTurn(TurnState.streaming);
+    await _settle(t);
+
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
+    expect(
+      t
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, KIcons.skillSlash),
+          )
+          .onPressed,
+      isNull,
+    );
+    // The × of the chip still works.
+    await t.tap(byAnyIconButton('Remove skill ${_run.name}'));
+    await t.pump();
+    await t.pump();
+    expect(_choice(s), SkillChoice.none);
+    expect(_chip(_run.name), findsNothing);
+  });
+
+  testWidgets('the button says which skill is on', (t) async {
+    final s = await _pump(t);
+    expect(byAnyIconButton('Skill for the message'), findsOneWidget);
+    await _choose(s, _run);
+    expect(byAnyIconButton('Skill: ${_run.name}'), findsOneWidget);
+  });
+
+  testWidgets('the picker lists every skill and "no skill"', (t) async {
+    final s = await _pump(t, size: _phone);
+    await t.tap(byAnyIconButton('Skill for the message'));
+    await t.pumpAndSettle();
+
+    expect(find.text('No skill'), findsOneWidget);
+    expect(find.text(_hidden.name), findsOneWidget);
+    expect(find.text('Bad variable · fix it in Settings'), findsOneWidget);
+    await t.tap(find.text(_broken.name));
+    await t.pumpAndSettle();
+    expect(find.text('No skill'), findsOneWidget);
+
+    await t.tap(find.text(_hidden.name));
+    await t.pumpAndSettle();
+    expect(_choice(s), SkillChoice.skill(_hidden.id));
+
+    await t.tap(byAnyIconButton('Skill: ${_hidden.name}'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('No skill'));
+    await t.pumpAndSettle();
+    expect(_choice(s), SkillChoice.none);
+
+    await t.tap(byAnyIconButton('Skill for the message'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Manage skills…'));
+    await t.pumpAndSettle();
+    expect(s.host.calls, ['openSettings /settings/ai/skills']);
+  });
+
+  testWidgets('the skill chip is first, and gone while the field is locked', (
+    t,
+  ) async {
+    final s = await _pump(t);
+    s.container
+        .read(chatAttachmentsProvider.notifier)
+        .attach(
+          const ChipPart(kind: ChipKind.nowPlaying, label: '', ref: null),
+        );
+    await _choose(s, _run);
+    expect(
+      t.widgetList<KContextChip>(find.byType(KContextChip)).first.tone,
+      KContextChipTone.skill,
+    );
+    s.container
+        .read(fakeChatReadinessProvider.notifier)
+        .set(const ChatPluginRemoved());
+    await t.pump();
+    expect(_chip(_run.name), findsNothing);
+  });
+
+  testWidgets('a long name is cut on one line', (t) async {
+    final long = _skill('8', 'Một tên skill rất dài ' * 6);
+    final s = await _pump(t, size: _phone, skills: [long]);
+    await _choose(s, long);
+    final label = t.widget<Text>(find.text(long.name));
+    expect((label.maxLines, label.overflow), (1, TextOverflow.ellipsis));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('another chat never shows the skill of the one before', (
+    t,
+  ) async {
+    final held = Completer<SkillPart?>();
+    final s = await pumpComposer(
+      t,
+      overrides: [
+        fakeLatestSkillProvider.overrideWithValue(
+          (id, _) => id == 1
+              ? Future.value(
+                  const SkillPart(
+                    source: SkillSource.user,
+                    id: '1',
+                    name: 'x',
+                    tools: null,
+                    content: [],
+                  ),
+                )
+              : held.future,
+        ),
+      ],
+    );
+    s.container.read(fakeSkillsProvider.notifier).set(_all);
+    await t.pump();
+    await t.pump();
+    expect(_chip(_run.name), findsOneWidget);
+
+    await s.session.open(2);
+    await t.pump();
+    expect(_chip(_run.name), findsNothing);
+    expect(byAnyIconButton('Skill for the message'), findsOneWidget);
+    held.complete(null);
+    await t.pump();
+    expect(_chip(_run.name), findsNothing);
+  });
+
+  group('a note about the skill', () {
+    SkillOwner owner(AiSkill s, {int chat = 1}) =>
+        SkillOwner(conversationId: chat, skillId: s.id, name: s.name);
+
+    SendResult missingLyrics(AiSkill s) => SendMissingData([
+      VariableIssue(
+        const FillMissing(AiVariable.lyrics, 'no lyrics'),
+        skillName: s.name,
+      ),
+    ], skill: owner(s));
+
+    final notice = find.textContaining('but the playing song has no lyrics');
+
+    Future<ComposerSetup> refused(WidgetTester t, {SendResult? result}) async {
+      final s = await _pump(t);
+      await _choose(s, _run);
+      s.session.sendResult = result ?? missingLyrics(_run);
+      await _type(t, 'hỏi');
+      await pressEnter(t);
+      await t.pump();
+      return s;
+    }
+
+    KContextChip chip(WidgetTester t) =>
+        t.widget<KContextChip>(_chip(_run.name));
+
+    testWidgets('names it, offers [Bỏ skill], strikes the chip and lets '
+        'Send try again', (t) async {
+      final s = await refused(t);
+      expect(
+        find.text(
+          'Skill ${_run.name} needs {{lyrics}} but the playing song has no '
+          'lyrics. Nothing was sent; your text is still here.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Find lyrics for this song'), findsOneWidget);
+      expect(find.byTooltip(l10n.aiChatNoticeDismiss), findsNothing);
+      expect(chip(t).state, KContextChipState.struck);
+      expect(s.container.read(composerViewProvider).canSend, isTrue);
+
+      await t.tap(find.text('Remove skill'));
+      await t.pump();
+      await t.pump();
+      expect(_choice(s), SkillChoice.none);
+      expect(notice, findsNothing);
+      expect(s.controller.text, 'hỏi');
+    });
+
+    testWidgets('goes with another pick', (t) async {
+      final s = await refused(t);
+      await _choose(s, _clean);
+      expect(notice, findsNothing);
+      // And does not come back with the skill.
+      await _choose(s, _run);
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('goes when the skill is deleted', (t) async {
+      final s = await refused(t);
+      s.container.read(fakeSkillsProvider.notifier).set([_clean]);
+      await t.pump();
+      await t.pump();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('goes when the text changes', (t) async {
+      await refused(t);
+      await _type(t, 'hỏi lại');
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('does not show for a skill taken off while sending', (t) async {
+      final s = await _pump(t);
+      await _choose(s, _run);
+      final gate = s.session.sendGate = Completer<void>();
+      s.session.sendResult = missingLyrics(_run);
+      await _type(t, 'hỏi');
+      await pressEnter(t);
+      await _choose(s, _clean);
+      gate.complete();
+      await t.pump();
+      await t.pump();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('does not show in another chat', (t) async {
+      final s = await _pump(t);
+      await s.session.open(2);
+      s.container
+          .read(composerSkillOverridesProvider.notifier)
+          .choose(2, SkillChoice.skill(_run.id));
+      await t.pump();
+      s.container
+          .read(composerSendNoticeProvider.notifier)
+          .set(NoticeSkillTooLarge(owner(_run)));
+      expect(s.container.read(composerSendNoticeProvider), isNull);
+    });
+
+    testWidgets('a long queue of the skill offers the short version', (
+      t,
+    ) async {
+      final s = await refused(
+        t,
+        result: SendOversize(
+          const [AiVariable.queue],
+          skillName: _run.name,
+          skill: owner(_run),
+        ),
+      );
+      expect(
+        find.textContaining('{{queue}} of skill ${_run.name}'),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.aiChatActionCancel), findsNothing);
+      s.session.sendResult = null;
+      await t.tap(find.textContaining('Send the short version'));
+      await t.pump();
+      expect(s.sends.last, 'send short hỏi');
+    });
+
+    testWidgets('a skill too large for the model offers only [Bỏ skill]', (
+      t,
+    ) async {
+      await refused(t, result: SendSkillTooLarge(owner(_run)));
+      expect(
+        find.textContaining('Skill ${_run.name} with this message is over'),
+        findsOneWidget,
+      );
+      expect(find.text('Remove skill'), findsOneWidget);
+      expect(chip(t).state, KContextChipState.struck);
+    });
+
+    testWidgets('goes when a tool group is switched on', (t) async {
+      final s = await refused(t);
+      final settings = s.container.read(fakeComposerSettingsProvider.notifier);
+      settings.set(ComposerSettings(enabledGroups: {}));
+      await t.pump();
+      expect(notice, findsOneWidget);
+      settings.set(ComposerSettings());
+      await t.pump();
+      expect(notice, findsNothing);
+    });
+  });
+}

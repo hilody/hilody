@@ -24,10 +24,12 @@ void recordSendResult(ComposerSendNotice notice, SendResult result) {
   switch (result) {
     case SendSent():
       notice.clear();
-    case SendMissingData(:final issues):
-      notice.set(NoticeMissingData(issues));
-    case SendOversize(:final variables):
-      notice.set(NoticeOversize(variables));
+    case SendMissingData(:final issues, :final skill):
+      notice.set(NoticeMissingData(issues, skill: skill));
+    case SendOversize(:final variables, :final skill):
+      notice.set(NoticeOversize(variables, skill: skill));
+    case SendSkillTooLarge(:final skill):
+      notice.set(NoticeSkillTooLarge(skill));
     case SendFailed():
       notice.set(const NoticeSendFailed());
     case SendBlocked() || SendBusy():

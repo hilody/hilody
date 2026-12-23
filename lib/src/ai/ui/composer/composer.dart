@@ -11,6 +11,7 @@ import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_draft.dart';
 import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/composer_send.dart';
+import '../../state/chat_view/composer_skill.dart';
 import '../../state/chat_view/composer_view.dart';
 import '../../state/chat_view/prompt_apply.dart';
 import '../composer_draft_binding.dart';
@@ -21,6 +22,7 @@ import 'composer_text_controller.dart';
 import 'context_chips.dart';
 import 'plugin_picker.dart';
 import 'prompt_chips.dart';
+import 'skill_chip.dart';
 
 final _log = Logger('ai.composer');
 
@@ -153,11 +155,13 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
     final scheme = Theme.of(context).colorScheme;
     final view = ref.watch(composerViewProvider);
     final notice = view.notice;
+    final skill = view.fieldEditable ? ref.watch(composerSkillProvider) : null;
     return ComposerField(
       controller: widget.controller,
       focusNode: widget.focusNode,
       editable: view.fieldEditable,
       missing: missingVariableNames(notice),
+      skillsEnabled: view.skillPickerEnabled,
       onSubmit: _send,
       frame: (field) => DecoratedBox(
         decoration: BoxDecoration(
@@ -188,7 +192,15 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
                 const SizedBox(height: KSpace.x2),
               ],
               if (view.fieldEditable) ...[
-                ContextChips(struck: view.struckChips),
+                ContextChips(
+                  struck: view.struckChips,
+                  leading: skill == null
+                      ? null
+                      : SkillChip(
+                          skill: skill,
+                          struck: notice?.skill?.skillId == skill.id,
+                        ),
+                ),
                 const SizedBox(height: KSpace.x2),
               ],
               field,
