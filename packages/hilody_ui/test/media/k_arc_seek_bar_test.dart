@@ -340,6 +340,30 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('a resting drag follows the bar as it travels out', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await tester.startGesture(_rest.point(0.3));
+    final at = _rest.point(0.2);
+    await finger.moveTo(at);
+    await _travel(tester);
+    final fraction = _out.fractionAt(at);
+    final time = Duration(milliseconds: (100000 * fraction).round());
+    expect(log.scrubs.last, time);
+    expect(log.times, contains(time));
+    final bubble = find.text('${time.inSeconds}s');
+    expect(
+      tester.getBottomLeft(bubble).dy,
+      closeTo(_out.point(fraction).dy - arcBandHalf - seekBubbleGap, 4),
+    );
+    await finger.up();
+    await tester.pump();
+    expect(log.seeks, [time]);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('a drag into the circle cancels', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));

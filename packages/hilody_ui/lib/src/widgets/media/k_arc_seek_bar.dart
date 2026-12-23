@@ -125,13 +125,16 @@ class KArcSeekBar extends StatefulWidget {
 
 class _KArcSeekBarState extends State<KArcSeekBar>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _out = AnimationController(
-    vsync: this,
-    duration: _travelOut,
-    reverseDuration: _travelBack,
-    // Reduced motion keeps the length of the cross fade.
-    animationBehavior: AnimationBehavior.preserve,
-  )..addListener(_reportOut);
+  late final AnimationController _out =
+      AnimationController(
+          vsync: this,
+          duration: _travelOut,
+          reverseDuration: _travelBack,
+          // Reduced motion keeps the length of the cross fade.
+          animationBehavior: AnimationBehavior.preserve,
+        )
+        ..addListener(_reportOut)
+        ..addListener(_followFinger);
   Timer? _back;
 
   /// Where the bar is going.
@@ -147,6 +150,9 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   Offset _down = Offset.zero;
   Object? _downTrack;
   bool _cancelled = false;
+
+  /// Where the dragging finger is, or was last.
+  Offset _last = Offset.zero;
 
   final _drag = SeekDragTracker();
   final _node = FocusNode();
@@ -303,6 +309,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   void _dragStart(DragStartDetails d) {
     // The track changed between the press and the drag: not this one's time.
     if (!_seekable || widget.track != _downTrack) return;
+    _last = d.localPosition;
     _drag.start(
       fraction: _track.fractionAt(d.localPosition),
       track: widget.track,
@@ -317,11 +324,15 @@ class _KArcSeekBarState extends State<KArcSeekBar>
   }
 
   void _dragUpdate(DragUpdateDetails d) {
+    _last = d.localPosition;
+    _followFinger();
+  }
+
+  /// Measures the drag against the track as it is now: the finger may rest
+  /// while the bar travels under it.
+  void _followFinger() {
     if (!_drag.dragging) return;
-    _drag.update(
-      fraction: _track.fractionAt(d.localPosition),
-      globalY: -_lift(d.localPosition),
-    );
+    _drag.update(fraction: _track.fractionAt(_last), globalY: -_lift(_last));
     setState(() {});
     _reportScrub();
   }
