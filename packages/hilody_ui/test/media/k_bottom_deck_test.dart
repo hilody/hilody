@@ -576,4 +576,90 @@ void main() {
       expect(find.bySemanticsLabel('L, S · Do'), findsOneWidget);
     });
   });
+
+  group('a tall row', () {
+    Future<void> pump(
+      WidgetTester tester, {
+      required double? row,
+      bool fade = true,
+      bool tall = true,
+      double textScale = 1,
+    }) async {
+      useWindow(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        host(
+          textScale: textScale,
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: KBottomDeck(
+              pages: [
+                KDeckPage(
+                  id: 'a',
+                  label: 'L',
+                  text: 'S',
+                  icon: KIcons.info,
+                  fade: fade,
+                  tall: tall
+                      ? (context, first, height) => Column(
+                          children: [
+                            first,
+                            const KDeckRow(text: 'more'),
+                          ],
+                        )
+                      : null,
+                ),
+              ],
+              page: 'a',
+              onChanged: (_) {},
+              fallback: 'a',
+              row: row,
+              bottomInset: 24,
+              previousLabel: 'p',
+              nextLabel: 'n',
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('paints the row it is given and draws the whole page', (
+      tester,
+    ) async {
+      await pump(tester, row: 144);
+      expect(tester.getSize(find.byType(KBottomDeck)).height, 27 + 144 + 24);
+      expect(find.text('more'), findsOneWidget);
+      expect(tester.getSize(find.byType(KDeckRow)).height, 32);
+      expect(find.byType(ShaderMask), findsOneWidget);
+      // One button for the whole page.
+      expect(find.bySemanticsLabel('L, S'), findsOneWidget);
+    });
+
+    testWidgets('a page that fits itself does not fade', (tester) async {
+      await pump(tester, row: 144, fade: false);
+      expect(find.byType(ShaderMask), findsNothing);
+    });
+
+    testWidgets('the compact row stays as it is', (tester) async {
+      await pump(tester, row: 46);
+      expect(tester.getSize(find.byType(KBottomDeck)).height, 27 + 46 + 24);
+      expect(find.text('more'), findsNothing);
+    });
+
+    testWidgets('a page without tall content keeps its row at the top', (
+      tester,
+    ) async {
+      await pump(tester, row: 144, tall: false);
+      final deck = tester.getRect(find.byType(KBottomDeck));
+      expect(
+        tester.getRect(find.text('S')).bottom,
+        lessThan(deck.top + 27 + 46),
+      );
+    });
+
+    testWidgets('rows grow with the text', (tester) async {
+      await pump(tester, row: 176, textScale: 2);
+      expect(tester.getSize(find.byType(KDeckRow)).height, 64);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

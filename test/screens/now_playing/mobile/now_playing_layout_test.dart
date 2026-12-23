@@ -91,7 +91,9 @@ const _card = Size(360, 584);
 void _checkFold(WidgetTester tester, double height, [double bottom = 0]) {
   final deck = tester.getRect(find.byType(NowPlayingDeck));
   expect(deck.bottom, height);
-  expect(deck.height, closeTo(73 + bottom, .001));
+  // What is painted is what the layout reserved for the row.
+  final row = tester.widget<KBottomDeck>(find.byType(KBottomDeck)).row!;
+  expect(deck.height, closeTo(27 + row + bottom, .001));
   expect(
     tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
     lessThanOrEqualTo(deck.top + .000001),
@@ -101,18 +103,18 @@ void _checkFold(WidgetTester tester, double height, [double bottom = 0]) {
 
 void main() {
   for (final (size, bars, scale, line, side) in [
-    (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
+    (const Size(412, 915), (24.0, 24.0), 1.0, true, 326.0),
     (const Size(360, 800), (24.0, 24.0), 1.0, true, 263.0),
     (const Size(390, 844), (47.0, 34.0), 1.0, true, 274.0),
     (const Size(375, 667), (20.0, 0.0), 1.0, false, 254.0),
     (const Size(360, 640), (24.0, 24.0), 1.0, false, 199.0),
-    (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
+    (const Size(393, 873), (24.0, 24.0), 1.0, true, 289.0),
     (const Size(412, 915), (24.0, 24.0), 2.0, true, 227.0),
     (const Size(393, 873), (24.0, 24.0), 2.0, false, 329.0),
     (const Size(393, 873), (24.0, 13.5), 2.0, true, 196.0),
     (const Size(360, 800), (24.0, 24.0), 2.0, false, 296.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
-    (const Size(600, 960), (24.0, 24.0), 1.0, true, 420.0),
+    (const Size(600, 960), (24.0, 24.0), 1.0, true, 380.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
     (const Size(900, 700), (0.0, 0.0), 1.0, true, 211.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
@@ -232,6 +234,8 @@ void main() {
             _checkFold(tester, height);
           }
         }
+        // A row that shrank let go of its queries: their zero timers.
+        await tester.pump(const Duration(milliseconds: 1));
         expect(lines, greaterThan(0));
         expect(cards, greaterThan(0));
         expect(tester.takeException(), isNull);

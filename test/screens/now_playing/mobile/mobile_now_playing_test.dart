@@ -690,6 +690,7 @@ void main() {
     await pumpPlayerPanel(tester, size: const Size(390, 844));
     await openNowPlaying(tester);
 
+    final atRest = tester.getTopLeft(find.byType(NowPlayingCover)).dy;
     final short = await tester.startGesture(_coverCentre(tester));
     for (var i = 1; i <= 6; i++) {
       await short.moveBy(
@@ -701,10 +702,10 @@ void main() {
     await short.up(timeStamp: const Duration(milliseconds: 650));
     await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
-    // Back at rest: the cover starts 8 under the top of the page.
+    // Back at rest: the cover starts where it did.
     expect(
       tester.getTopLeft(find.byType(NowPlayingCover)).dy,
-      closeTo(NowPlayingScrollPage.topGap, 0.5),
+      closeTo(atRest, 0.5),
     );
 
     final commit = await tester.startGesture(_coverCentre(tester));
@@ -720,11 +721,11 @@ void main() {
     expect(find.byType(MobileNowPlaying), findsNothing);
   });
 
-  for (final (width, height, line, side) in [
-    (360.0, 900.0, true, 296.0),
-    (390.0, 900.0, true, 326.0),
-    (800.0, 900.0, true, 411.0),
-    (360.0, 584.0, false, 191.0),
+  for (final (width, height, line, side, deck) in [
+    (360.0, 900.0, true, 296.0, 156.0),
+    (390.0, 900.0, true, 326.0, 126.0),
+    (800.0, 900.0, true, 411.0, 73.0),
+    (360.0, 584.0, false, 191.0, 73.0),
   ]) {
     testWidgets('layout order and sizes at ${width.toInt()} x '
         '${height.toInt()}', (tester) async {
@@ -753,7 +754,7 @@ void main() {
       expect(cover.width, side);
       expect(cover.height, cover.width);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
-      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 73);
+      expect(tester.getSize(find.byType(NowPlayingDeck)).height, deck);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       // Band, time row (16 high) with the 8 of the format button under it,
       // controls 72, the sound bar with its 8 above and below; the deck is

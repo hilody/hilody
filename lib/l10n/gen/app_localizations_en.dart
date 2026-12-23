@@ -1282,6 +1282,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackDeckNextPage => 'Next page';
 
   @override
+  String playbackDeckNextLeft(int count) {
+    return 'Next up · $count left';
+  }
+
+  @override
+  String playbackDeckLastPlayed(String date) {
+    return 'Last played $date';
+  }
+
+  @override
+  String playbackDeckYear(String year) {
+    return 'Year $year';
+  }
+
+  @override
+  String playbackDeckAdded(String date) {
+    return 'Added to library $date';
+  }
+
+  @override
+  String playbackDeckSource(String name) {
+    return 'Source $name';
+  }
+
+  @override
+  String playbackDeckPublished(String date) {
+    return 'Published $date';
+  }
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override

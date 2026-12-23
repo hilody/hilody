@@ -83,6 +83,134 @@ const _table = [
   ),
 ];
 
+/// The taller card under a 24 status bar, for the bottom insets 0, 24, 34
+/// and 48: the kind chosen and drawn, the cover, the gap over it, the row.
+const _c = NowPlayingLyricsKind.card;
+const _u = NowPlayingLyricsKind.under;
+const _t = NowPlayingLyricsKind.title;
+const _tall = [
+  (
+    _c,
+    Size(360, 640),
+    [(_c, 223, 8, 46), (_c, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _c,
+    Size(360, 800),
+    [
+      (_c, 269, 24, 144),
+      (_c, 256, 16, 141),
+      (_c, 256, 16, 131),
+      (_c, 256, 16, 117),
+    ],
+  ),
+  (
+    _c,
+    Size(393, 873),
+    [
+      (_c, 329, 37, 144),
+      (_c, 318, 24, 144),
+      (_c, 308, 24, 144),
+      (_c, 294, 24, 144),
+    ],
+  ),
+  (
+    _c,
+    Size(412, 915),
+    [
+      (_c, 348, 40, 164),
+      (_c, 348, 36, 144),
+      (_c, 348, 26, 144),
+      (_c, 336, 24, 144),
+    ],
+  ),
+  (
+    _c,
+    Size(800, 1280),
+    [
+      (_c, 420, 40, 176),
+      (_c, 420, 40, 176),
+      (_c, 420, 40, 176),
+      (_c, 420, 40, 176),
+    ],
+  ),
+  (
+    _u,
+    Size(360, 640),
+    [(_c, 223, 8, 46), (_c, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _u,
+    Size(360, 800),
+    [(_u, 287, 8, 46), (_u, 263, 8, 46), (_u, 253, 8, 46), (_u, 239, 8, 46)],
+  ),
+  (
+    _u,
+    Size(393, 873),
+    [(_u, 308, 24, 82), (_u, 289, 19, 82), (_u, 326, 8, 46), (_u, 312, 8, 46)],
+  ),
+  (
+    _u,
+    Size(412, 915),
+    [
+      (_u, 348, 26, 82),
+      (_u, 326, 24, 82),
+      (_u, 316, 24, 82),
+      (_u, 308, 18, 82),
+    ],
+  ),
+  (
+    _u,
+    Size(800, 1280),
+    [
+      (_u, 420, 40, 176),
+      (_u, 420, 40, 176),
+      (_u, 420, 40, 176),
+      (_u, 420, 40, 176),
+    ],
+  ),
+  (
+    _t,
+    Size(360, 640),
+    [(_c, 223, 8, 46), (_c, 199, 8, 46), (_c, 189, 8, 46), (_c, 175, 8, 46)],
+  ),
+  (
+    _t,
+    Size(360, 800),
+    [(_t, 267, 24, 82), (_t, 295, 8, 46), (_t, 285, 8, 46), (_t, 271, 8, 46)],
+  ),
+  (
+    _t,
+    Size(393, 873),
+    [
+      (_t, 329, 35, 82),
+      (_t, 316, 24, 82),
+      (_t, 306, 24, 82),
+      (_t, 292, 24, 82),
+    ],
+  ),
+  (
+    _t,
+    Size(412, 915),
+    [
+      (_t, 348, 40, 100),
+      (_t, 348, 34, 82),
+      (_t, 348, 24, 82),
+      (_t, 334, 24, 82),
+    ],
+  ),
+  (
+    _t,
+    Size(800, 1280),
+    [
+      (_t, 420, 40, 176),
+      (_t, 420, 40, 176),
+      (_t, 420, 40, 176),
+      (_t, 420, 40, 176),
+    ],
+  ),
+];
+
 const _viewportHeight = 500.0;
 const _ios = TargetPlatformVariant({TargetPlatform.iOS});
 const _mobile = TargetPlatformVariant({
@@ -168,7 +296,7 @@ Future<_Live> _pump(
             ),
           ],
         ),
-        deck: (context, drawn) => const SizedBox.shrink(),
+        deck: (context, drawn, row) => const SizedBox.shrink(),
         deckHeight: 0,
       ),
     ),
@@ -252,7 +380,7 @@ Future<void> _pumpModes(
             width: double.infinity,
           ),
         ),
-        deck: (context, drawn) => _Part(
+        deck: (context, drawn, row) => _Part(
           'deck',
           built,
           key: GlobalObjectKey(tester),
@@ -430,6 +558,46 @@ void main() {
   }, variant: _mobile);
 
   group('where the lyrics go', () {
+    for (final (chosen, size, cells) in _tall) {
+      test('tall card, ${chosen.name} at ${size.width} x ${size.height}', () {
+        for (var i = 0; i < _insets.length; i++) {
+          final got = nowPlayingLayout(
+            width: size.width,
+            height: size.height - 24,
+            bottomInset: _insets[i],
+            screenHeight: size.height,
+            below: 288,
+            line: 88,
+            titleLine: 56,
+            deck: 73,
+            cardRow: (want: 144, min: 96),
+            blockRow: (want: 82, min: 78),
+            chosen: chosen,
+          );
+          expect(
+            (got.lyrics, got.side, got.gap, got.row),
+            cells[i],
+            reason: 'bottom inset ${_insets[i]}',
+          );
+        }
+      });
+    }
+
+    testWidgets('the tall row heights follow the text size', (tester) async {
+      await tester.pumpWidget(host(const SizedBox()));
+      final text = Theme.of(tester.element(find.byType(SizedBox))).textTheme;
+      TallRow rows(double scale, {required bool lyrics}) =>
+          KBottomDeck.tallRowHeights(
+            scaler: TextScaler.linear(scale),
+            text: text,
+            lyrics: lyrics,
+          );
+      expect(rows(1, lyrics: true), (want: 144.0, min: 96.0));
+      expect(rows(1, lyrics: false), (want: 82.0, min: 78.0));
+      expect(rows(2, lyrics: true), (want: 176.0, min: 175.0));
+      expect(rows(2, lyrics: false), (want: 134.0, min: 130.0));
+    });
+
     for (final (size, scale, cells) in _table) {
       test('${size.width} x ${size.height}, text ×$scale', () {
         for (var i = 0; i < _insets.length; i++) {
@@ -540,7 +708,8 @@ void main() {
         'to scroll', (tester) async {
       await _pumpModes(tester, const Size(360, 800));
       final cover = tester.getRect(find.byKey(_coverKey));
-      expect(cover.top, 8);
+      // 23 of the room over the cover is left to the gap.
+      expect(cover.top, 23);
       expect(cover.size, const Size.square(296));
       final line = tester.getRect(find.byKey(_lineKey));
       expect(line.top, cover.bottom + 24);
@@ -799,7 +968,7 @@ void main() {
               line: const SizedBox.expand(),
               lineHeight: 88,
               below: const SizedBox(height: 200),
-              deck: (context, drawn) => const SizedBox.shrink(),
+              deck: (context, drawn, row) => const SizedBox.shrink(),
               deckHeight: 0,
             ),
           ),

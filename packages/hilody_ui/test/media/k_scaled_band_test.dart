@@ -47,7 +47,7 @@ void main() {
               lineHeight: 60,
               line: const SizedBox(),
               below: const SizedBox(height: 50),
-              deck: (context, drawn) => const SizedBox(),
+              deck: (context, drawn, row) => const SizedBox(),
               deckHeight: 0,
             ),
           ),

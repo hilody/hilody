@@ -207,7 +207,16 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `NowPlayingSoundBar`, and `NowPlayingDeck` (a `KBottomDeck`: "Song info" opens
   the info page, "Next up" the queue, and where the lyrics are in the card a
   "Lyrics" page is added and shown first), pinned at the bottom, or the last
-  scrolled block on a window under 480 high. The page keeps one watcher of the
+  scrolled block on a window under 480 high.
+
+  The room left is shared by the gap over the cover, the cover and the deck's
+  row (`nowPlayingLayout`): the cover gives up to 40 so the row grows to what
+  `KBottomDeck.tallRowHeights` asks (at most 176), and where even the least
+  does not fit the row stays compact. A tall page adds rows of 32 (scaled with
+  text): the songs that play after the next one (`upcomingProvider`, label
+  "Next up · n left"), or what the app already knows of the song
+  (`songDetailsProvider`); the lyrics page shows the sung line, its reading and
+  translation and the next line (`DeckLyrics`). The page keeps one watcher of the
   playing lyrics, so the automatic search runs in every case. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the

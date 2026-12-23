@@ -508,5 +508,53 @@
   },
   "playbackDeckReshuffle": "Trộn lại từ đầu",
   "playbackDeckPreviousPage": "Trang trước",
-  "playbackDeckNextPage": "Trang sau"
+  "playbackDeckNextPage": "Trang sau",
+  "playbackDeckNextLeft": "Tiếp theo · còn {count} bài",
+  "@playbackDeckNextLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckLastPlayed": "Nghe lần cuối {date}",
+  "@playbackDeckLastPlayed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckYear": "Năm {year}",
+  "@playbackDeckYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckAdded": "Thêm vào thư viện {date}",
+  "@playbackDeckAdded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckSource": "Nguồn {name}",
+  "@playbackDeckSource": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckPublished": "Đăng {date}",
+  "@playbackDeckPublished": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  }
 }

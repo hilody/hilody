@@ -177,8 +177,9 @@ Behaviour of the engine, for both scripts:
   gaps, echoed lines, and `StatusSame` / `StatusIdle`). `TranslationPlaceholder`
   renders pending shimmer bars while `!status.background`. `SungLine`
   (`now_playing_sung_line.dart`) applies the same slice to the line of the phone's
-  Now Playing, under the cover or the title; the card's lyrics page shows no
-  translation and asks for none.
+  Now Playing, under the cover or the title. The card's lyrics page shows it
+  only while the card's row is tall and that page is the one shown; in the
+  compact row it shows none and asks for none.
 - **Re-anchoring (`synced_lyrics_translation.dart`):** `watchTranslationHeights`
   listens for changes to `(map, foregroundLoading, installId, settingsJson)` and
   re-anchors `SyncedLyricsView` so taller translated lines do not drift off

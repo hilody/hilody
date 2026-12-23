@@ -668,6 +668,7 @@ void main() {
       LibraryLocations.artist(ArtistKey(groupKey('Art One'))),
     );
     await tester.pump(const Duration(seconds: 1));
+    await _finish(tester);
   });
 
   testWidgets(

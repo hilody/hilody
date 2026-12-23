@@ -5,9 +5,13 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/format/duration_clock.dart';
+import '../../../../library/state/info/song_details_providers.dart';
+import '../../../../library/ui/info/song_info_formats.dart';
 import '../../../../lyrics/domain/lyrics_status.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/now_playing_deck_line.dart';
+import '../../../../lyrics/ui/now_playing_deck_lyrics.dart';
 import '../../../../lyrics/ui/now_playing_lyric_state.dart';
 import '../../../../lyrics/ui/now_playing_lyric_tap.dart';
 import '../../../../media/domain/cover_files.dart';
@@ -33,12 +37,16 @@ class NowPlayingDeck extends ConsumerStatefulWidget {
     super.key,
     required this.onQueue,
     required this.onInfo,
+    this.row,
     this.lyricsPage = false,
     this.onOpenLyrics,
   });
 
   final VoidCallback onQueue;
   final VoidCallback onInfo;
+
+  /// Height of the card's row; null is the compact one.
+  final double? row;
 
   /// Whether the deck has the lyrics page. It is the one shown until the user
   /// swipes to another.
@@ -67,16 +75,38 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final row = widget.row;
+    // How many rows fit under the first one of a tall page; null is compact.
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = Theme.of(context).textTheme;
+    final compact =
+        KBottomDeck.heightOf(scaler: scaler, text: text, bottomInset: 0) -
+        KBottomDeck.headHeight;
+    final rows = row == null || row <= compact
+        ? null
+        : ((row - KBottomDeck.firstRowHeight(scaler, text)) /
+                  KBottomDeck.extraRowHeight(scaler))
+              .floor()
+              .clamp(0, 8);
     return KBottomDeck(
+      row: row,
       pages: [
         KDeckPage(
           id: _infoPage,
           label: l10n.playbackDeckInfo,
           text: _infoText(l10n),
           icon: KIcons.info,
+          tall: rows == null || rows == 0
+              ? null
+              : (context, first, _) => Column(
+                  children: [
+                    first,
+                    _InfoRows(count: rows),
+                  ],
+                ),
           onOpen: widget.onInfo,
         ),
-        _upNext(l10n),
+        _upNext(l10n, rows),
         if (widget.lyricsPage) _lyrics(l10n),
       ],
       page: _shown,
@@ -99,6 +129,13 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     final id = playing.trackId;
     return KDeckPage(
       id: _lyricsPage,
+      fade: false,
+      tall: (context, _, height) => DeckLyrics(
+        playing: playing,
+        state: state,
+        height: height,
+        visible: _shown == _lyricsPage,
+      ),
       label: l10n.playbackLyricsCard,
       text: state.text.isEmpty ? null : state.text,
       action: state.text.isEmpty ? null : state.action,
@@ -156,13 +193,26 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     return l10n.libraryInfoUnknown;
   }
 
-  KDeckPage _upNext(AppLocalizations l10n) {
+  /// With [rows] the page is tall: the songs after the next one stand under
+  /// it, and the label counts what the queue still holds.
+  KDeckPage _upNext(AppLocalizations l10n, int? rows) {
+    final upcoming = rows == null
+        ? null
+        : ref.watch(upcomingProvider(rows + 1));
+    final left = upcoming?.left ?? 0;
+    final more = upcoming == null ? const <TrackId>[] : upcoming.ids.skip(1);
     KDeckPage page(String? text, {Widget? cover}) => KDeckPage(
       id: _nextPage,
-      label: l10n.playbackDeckNext,
+      label: left > 0 ? l10n.playbackDeckNextLeft(left) : l10n.playbackDeckNext,
       text: text,
       icon: KIcons.queue,
       leading: cover,
+      tall: (context, first, _) => Column(
+        children: [
+          first,
+          for (final (i, id) in more.indexed) _SongRow(id, key: ValueKey(i)),
+        ],
+      ),
       onOpen: widget.onQueue,
     );
     return switch (ref.watch(upNextProvider)) {
@@ -199,6 +249,94 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
         decodeSize: KBottomDeck.leadingSize,
         radius: KRadius.xs,
       ),
+    );
+  }
+}
+
+/// One song of the tall Next page; it watches that song alone.
+class _SongRow extends ConsumerWidget {
+  const _SongRow(this.id, {super.key});
+
+  final TrackId id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (title, artist, duration, art) = ref.watch(
+      trackInfoProvider(id).select(
+        (a) => (
+          a.value?.title,
+          a.value?.artist,
+          a.value?.durationMs,
+          TrackArt.ofOrNone(a.value),
+        ),
+      ),
+    );
+    if (title == null) return const KDeckRow(text: null);
+    return KDeckRow(
+      text: artist == null || artist.isEmpty ? title : '$title – $artist',
+      leading: TrackCover(
+        art: art,
+        size: CoverSize.thumb,
+        dimension: KBottomDeck.leadingSize,
+        decodeSize: KBottomDeck.leadingSize,
+        radius: KRadius.xs,
+      ),
+      trailing: duration == null
+          ? null
+          : formatClock(Duration(milliseconds: duration)),
+    );
+  }
+}
+
+/// The further facts of the current song under the tall Info page, at most
+/// [count]; a fact the app does not have is left out.
+class _InfoRows extends ConsumerWidget {
+  const _InfoRows({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
+    if (id == null) return const SizedBox.shrink();
+    final d = ref.watch(songDetailsProvider(id)).value;
+    if (d == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
+    final remote = d.remote;
+    final released = d.releaseDate;
+    final year = d.year ?? released?.year;
+    final List<String?> facts;
+    if (remote != null) {
+      final name = ref.watch(
+        remoteSourcesProvider.select((s) => s.nameOf(remote.installId)),
+      );
+      final date = released != null
+          ? formatReleaseDate(released)
+          : year?.toString();
+      facts = [
+        name == null ? null : l10n.playbackDeckSource(name),
+        date == null ? null : l10n.playbackDeckPublished(date),
+      ];
+    } else {
+      final last = d.lastPlayedAt;
+      final genre = d.genre;
+      final what = [
+        if (year != null) l10n.playbackDeckYear('$year'),
+        if (genre != null && genre.isNotEmpty) genre,
+      ];
+      facts = [
+        last == null
+            ? null
+            : l10n.playbackDeckLastPlayed(formatInfoDate(last, locale)),
+        what.isEmpty ? null : what.join(' · '),
+        l10n.playbackDeckAdded(formatInfoDate(d.addedAt, locale)),
+      ];
+    }
+    return Column(
+      children: [
+        for (final fact in facts.nonNulls.take(count)) KDeckRow(text: fact),
+      ],
     );
   }
 }

@@ -59,6 +59,12 @@ class SungLineRow {
   /// The romanized reading row under a sung line that is not replaced.
   static const small = SungLineRow._(12, 16, 0.4);
 
+  /// The reading, translation and next line under a sung line of two rows on
+  /// the deck's tall lyrics page.
+  static const deckReading = SungLineRow._(12, 18, 0.4);
+  static const deckTranslation = SungLineRow._(14, 20, 0.25);
+  static const deckNext = SungLineRow._(16, 24, 0);
+
   /// Most rows a text of the block takes before "…".
   static const maxRows = 2;
 
@@ -77,6 +83,31 @@ class SungLineRow {
         letterSpacing: letterSpacing,
         color: color,
       );
+
+  /// [text] start aligned for the deck: "…" after [maxLines], or with one
+  /// line a fade at the edge.
+  Widget deckText(
+    BuildContext context,
+    String text, {
+    required Color color,
+    int maxLines = 1,
+    TextDirection? direction,
+    Locale? locale,
+  }) {
+    var style = styleOf(context, color);
+    if (this == deckNext) style = style.copyWith(fontWeight: FontWeight.w600);
+    if (locale != null) style = style.copyWith(locale: locale);
+    return Text(
+      text,
+      maxLines: maxLines,
+      softWrap: maxLines > 1,
+      overflow: maxLines > 1 ? TextOverflow.ellipsis : TextOverflow.fade,
+      textDirection: direction ?? _directionOf(text),
+      locale: locale,
+      style: style,
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    );
+  }
 
   /// [text] centred, "…" when it is longer than [maxLines]; with [underTitle]
   /// one start aligned line that fades at the edge. The strut keeps the row

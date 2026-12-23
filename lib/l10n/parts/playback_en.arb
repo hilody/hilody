@@ -508,5 +508,53 @@
   },
   "playbackDeckReshuffle": "Reshuffles from the start",
   "playbackDeckPreviousPage": "Previous page",
-  "playbackDeckNextPage": "Next page"
+  "playbackDeckNextPage": "Next page",
+  "playbackDeckNextLeft": "Next up · {count} left",
+  "@playbackDeckNextLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckLastPlayed": "Last played {date}",
+  "@playbackDeckLastPlayed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckYear": "Year {year}",
+  "@playbackDeckYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckAdded": "Added to library {date}",
+  "@playbackDeckAdded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckSource": "Source {name}",
+  "@playbackDeckSource": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackDeckPublished": "Published {date}",
+  "@playbackDeckPublished": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  }
 }

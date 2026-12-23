@@ -295,12 +295,23 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   text: Theme.of(context).textTheme,
                   bottomInset: 0,
                 ),
-                deck: (context, drawn) => KPanelFade(
+                cardRow: KBottomDeck.tallRowHeights(
+                  scaler: MediaQuery.textScalerOf(context),
+                  text: Theme.of(context).textTheme,
+                  lyrics: true,
+                ),
+                blockRow: KBottomDeck.tallRowHeights(
+                  scaler: MediaQuery.textScalerOf(context),
+                  text: Theme.of(context).textTheme,
+                  lyrics: false,
+                ),
+                deck: (context, drawn, row) => KPanelFade(
                   key: _deckKey,
                   progress: widget.panelProgress,
                   fadeInStart: KPanelFeel.tilesFadeInStart,
                   child: _Padded(
                     child: NowPlayingDeck(
+                      row: row,
                       onQueue: widget.onQueue ?? () {},
                       onInfo: () => openInfo?.call(),
                       lyricsPage:

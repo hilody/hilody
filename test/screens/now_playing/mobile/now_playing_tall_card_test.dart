@@ -1,0 +1,272 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
+import '../../../lyrics/ui/translation/translation_ui_host.dart';
+import '../../../playback/support/ui_host.dart';
+import '../../../shell/support/player_panel_harness.dart';
+import '../../../support/async_settle.dart';
+
+const _lines = [
+  'Ỗ ẵ Đường về nhà em xa lắm, đi qua những cánh đồng lúa chín vàng ươm',
+  '夜明けまで数えた街の灯りがひとつずつ消えていくのを君と見ていた',
+  'ที่นี่ฉันจะรอเธอจนกว่าฟ้าจะสว่างและดอกไม้จะบานอีกครั้ง',
+];
+
+Future<(UiHost, ProviderContainer)> _open(
+  WidgetTester tester, {
+  Size size = const Size(412, 915),
+  double textScale = 1,
+  List<Override> extra = const [],
+  TrackLyrics? state,
+}) async {
+  final lyrics =
+      state ?? LyricsShown(syncedLyrics(9, text: (i) => _lines[i % 3]));
+  tester.view.padding = const FakeViewPadding(top: 24);
+  tester.view.viewPadding = const FakeViewPadding(top: 24);
+  addTearDown(tester.view.resetPadding);
+  addTearDown(tester.view.resetViewPadding);
+  final host = await pumpPlayerPanel(
+    tester,
+    size: size,
+    textScale: textScale,
+    shellBody: const SizedBox(),
+    overrides: [
+      playingLyricsProvider.overrideWith(
+        (ref) => PlayingLyrics(
+          entryId: 1,
+          trackId: const TrackId(1),
+          lyrics: lyrics,
+        ),
+      ),
+      trackLyricsProvider.overrideWith((ref, id) => lyrics),
+      playingLyricsLineProvider.overrideWithValue(3),
+      ...extra,
+    ],
+  );
+  await host.container
+      .read(lyricsNowPlayingPlaceProvider.notifier)
+      .set(LyricsNowPlayingPlace.card);
+  await openNowPlaying(tester);
+  await _rest(tester);
+  return (host, host.container);
+}
+
+Future<void> _rest(WidgetTester tester) async {
+  await settleIo(tester);
+  await tester.pump(const Duration(seconds: 1));
+}
+
+KBottomDeck _deck(WidgetTester tester) =>
+    tester.widget<KBottomDeck>(find.byType(KBottomDeck));
+
+/// The front card's row on screen.
+Rect _row(WidgetTester tester) {
+  final deck = tester.getRect(find.byType(KBottomDeck));
+  return Rect.fromLTWH(
+    deck.left,
+    deck.top + KBottomDeck.headHeight,
+    deck.width,
+    _deck(tester).row!,
+  );
+}
+
+/// Swipes the deck one page towards the first.
+Future<void> _back(WidgetTester tester) async {
+  await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+  await _rest(tester);
+}
+
+Finder _inDeck(String text) =>
+    find.descendant(of: find.byType(KBottomDeck), matching: find.text(text));
+
+/// Ends a test with the queries of the card let go.
+Future<void> _finish(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _rest(tester);
+}
+
+void main() {
+  for (final size in [const Size(360, 800), const Size(393, 873)]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('long lines at ${size.width.toInt()} x '
+          '${size.height.toInt()}, text ×$scale: nothing overflows and the '
+          'lyrics stay inside the row', (tester) async {
+        final (_, container) = await _open(
+          tester,
+          size: size,
+          textScale: scale,
+          extra: translationOverrides(),
+        );
+        container
+            .read(viewBox.notifier)
+            .set(readyView({for (final line in _lines) line: line}));
+        await tester.runAsync(() => turnTranslationOn(container));
+        await _rest(tester);
+        expect(tester.takeException(), isNull);
+        final row = _row(tester);
+        expect(tester.getRect(find.byType(KBottomDeck)).bottom, size.height);
+        expect(
+          tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
+          lessThanOrEqualTo(row.top - KBottomDeck.headHeight + 0.001),
+        );
+        if (find.byType(DeckLyrics).evaluate().isNotEmpty) {
+          for (final text
+              in find
+                  .descendant(
+                    of: find.byType(DeckLyrics),
+                    matching: find.byType(Text),
+                  )
+                  .evaluate()) {
+            final box = text.renderObject! as RenderBox;
+            final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+            expect(bottom, lessThanOrEqualTo(row.bottom + 0.001));
+          }
+        }
+        await _finish(tester);
+      });
+    }
+  }
+
+  testWidgets('the tall lyrics page: two lines, translation, the next line', (
+    tester,
+  ) async {
+    final (_, container) = await _open(tester, extra: translationOverrides());
+    container
+        .read(viewBox.notifier)
+        .set(readyView({_lines[0]: 'Home is far away'}));
+    await tester.runAsync(() => turnTranslationOn(container));
+    await _rest(tester);
+    expect(translationAsks, 1);
+    expect(_inDeck('Home is far away'), findsOneWidget);
+    expect(tester.widget<Text>(_inDeck(_lines[0])).maxLines, 2);
+    expect(_inDeck(_lines[1]), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('the next page lists what really plays next, follows the song '
+      'and the queue, and ends with the queue', (tester) async {
+    final (host, _) = await _open(tester);
+    final semantics = tester.ensureSemantics();
+    await _back(tester);
+    expect(_row(tester).height, 164);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Next up · 5 left, T1')),
+      findsOneWidget,
+    );
+    for (final title in ['T1', 'T2', 'T3', 'T4']) {
+      expect(_inDeck(title), findsOneWidget, reason: title);
+    }
+    expect(_inDeck('T5'), findsNothing);
+
+    final third = host.h.c.queueState.items[2].entryId;
+    await host.run(tester, () => host.h.c.remove({third}));
+    await _rest(tester);
+    expect(_inDeck('T2'), findsNothing);
+    expect(_inDeck('T5'), findsOneWidget);
+
+    await host.run(tester, host.h.c.next);
+    await _rest(tester);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Next up · 3 left, T3')),
+      findsOneWidget,
+    );
+    await host.run(tester, host.h.c.next);
+    await host.run(tester, host.h.c.next);
+    await _rest(tester);
+    // One song left: no empty rows under it.
+    expect(_inDeck('T5'), findsOneWidget);
+    // The info page's rows have no cover: only a song's row would have one.
+    expect(
+      find.byWidgetPredicate((w) => w is KDeckRow && w.leading != null),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+    await _finish(tester);
+  });
+
+  testWidgets('the info page adds what the app knows, and a song change '
+      'keeps the page', (tester) async {
+    final (host, _) = await _open(tester);
+    await _back(tester);
+    await _back(tester);
+    expect(_deck(tester).page, 'info');
+    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(find.textContaining('Last played'), findsNothing);
+    await host.run(tester, host.h.c.next);
+    await _rest(tester);
+    expect(_deck(tester).page, 'info');
+    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _finish(tester);
+  });
+
+  testWidgets('hiding the lyrics under the tall page takes the page and '
+      'lowers the row', (tester) async {
+    final (_, container) = await _open(tester, size: const Size(393, 873));
+    expect(_row(tester).height, 144);
+    container
+        .read(lyricsHiddenProvider.notifier)
+        .hide(container.read(playingLyricsProvider), untilNextEntry: true);
+    await _rest(tester);
+    expect(find.byType(DeckLyrics), findsNothing);
+    expect(_deck(tester).page, 'next');
+    // Worked out again for a deck of lists: the gap stops at 40.
+    expect(_row(tester).height, 141);
+    expect(tester.takeException(), isNull);
+    await _finish(tester);
+  });
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('a state at text ×$scale: the action stands under the '
+        'sentence, inside the row', (tester) async {
+      await _open(
+        tester,
+        textScale: scale,
+        state: const LyricsNotFound(asked: 1, off: 0),
+      );
+      final sentence = tester.getRect(_inDeck('Searched, no lyrics found'));
+      final action = tester.getRect(_inDeck('Search more'));
+      expect(action.top, greaterThan(sentence.bottom));
+      expect(action.bottom, lessThanOrEqualTo(_row(tester).bottom));
+      expect(tester.takeException(), isNull);
+      await _finish(tester);
+    });
+  }
+
+  testWidgets('a song change keeps the lyrics page', (tester) async {
+    final (host, _) = await _open(tester);
+    await host.run(tester, host.h.c.next);
+    await _rest(tester);
+    expect(_deck(tester).page, 'lyrics');
+    expect(find.byType(DeckLyrics), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _finish(tester);
+  });
+
+  testWidgets('turning the phone and back', (tester) async {
+    await _open(tester);
+    tester.view.physicalSize = const Size(915, 412);
+    await _rest(tester);
+    expect(_deck(tester).row, 46);
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(412, 915);
+    await _rest(tester);
+    expect(_row(tester).height, 164);
+    expect(tester.takeException(), isNull);
+    await _finish(tester);
+  });
+}

@@ -1187,6 +1187,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackDeckNextPage => 'Trang sau';
 
   @override
+  String playbackDeckNextLeft(int count) {
+    return 'Tiếp theo · còn $count bài';
+  }
+
+  @override
+  String playbackDeckLastPlayed(String date) {
+    return 'Nghe lần cuối $date';
+  }
+
+  @override
+  String playbackDeckYear(String year) {
+    return 'Năm $year';
+  }
+
+  @override
+  String playbackDeckAdded(String date) {
+    return 'Thêm vào thư viện $date';
+  }
+
+  @override
+  String playbackDeckSource(String name) {
+    return 'Nguồn $name';
+  }
+
+  @override
+  String playbackDeckPublished(String date) {
+    return 'Đăng $date';
+  }
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override

@@ -282,6 +282,8 @@ void main() {
         expect(lyricsDeck(), findsOneWidget);
         expect(_page(tester).maxScrollExtent, 0);
         expect(tester.takeException(), isNull);
+        // A row that shrank let go of its queries: their zero timers.
+        await tester.pump(const Duration(milliseconds: 1));
       });
     }
   });
@@ -298,12 +300,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('412 x 915: the full cover leaves the sound bar visible', (
-      tester,
-    ) async {
+    testWidgets('412 x 915: the cover gives to the card and the sound bar '
+        'stays visible', (tester) async {
       await _open(tester, size: const Size(412, 915));
       expect(_hasLine(tester), isTrue);
-      expect(_cover(tester).width, 348);
+      expect(_cover(tester).width, 326);
       expect(_bar(tester).bottom, lessThanOrEqualTo(915 - 24));
       expect(_page(tester).maxScrollExtent, closeTo(0, .001));
     });

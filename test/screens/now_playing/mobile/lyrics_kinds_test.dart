@@ -159,7 +159,8 @@ void main() {
           if (card) {
             expect(find.text(text), findsOneWidget, reason: name);
             if (action != null) {
-              expect(find.text(' · $action'), findsOneWidget, reason: name);
+              // The tall card stands the action under the sentence.
+              expect(find.text(action), findsOneWidget, reason: name);
             }
             expect(find.text('Hide'), findsNothing, reason: name);
           } else {
@@ -333,7 +334,9 @@ void main() {
     await tester.runAsync(() => turnTranslationOn(container));
     await tester.pump(const Duration(seconds: 1));
     expect(
-      tester.widget<Text>(find.text('T3')).textDirection,
+      tester
+          .widget<Text>(find.descendant(of: _line, matching: find.text('T3')))
+          .textDirection,
       TextDirection.rtl,
     );
   });
