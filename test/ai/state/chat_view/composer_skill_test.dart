@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
@@ -199,6 +200,21 @@ void main() {
     expect(await activeName(), isNull);
     await t.sendAndWait('again');
     expect((await sentSkills()).last, isNull);
+  });
+
+  test('a skill of another source is not the user skill of that id', () async {
+    final id = await makeSkill('DJ');
+    await store.append(
+      NewAiMessage(
+        conversationId: openId(),
+        role: AiMessageRole.user,
+        parts: [
+          SkillPart(source: SkillSource.store, id: id, name: 'DJ', tools: null),
+        ],
+      ),
+    );
+    watchActive();
+    expect(await activeName(), isNull);
   });
 
   test('a loading skill is not no skill and the send waits', () async {
