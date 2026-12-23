@@ -39,6 +39,19 @@ class SongLookupFrame extends StatefulWidget {
 class _SongLookupFrameState extends State<SongLookupFrame> {
   /// Keeps the fields, and their focus, when they move into the scroll.
   final _topKey = GlobalKey();
+  final _bodyKey = GlobalKey();
+  bool _pinned = true;
+
+  @override
+  void didUpdateWidget(SongLookupFrame old) {
+    super.didUpdateWidget(old);
+    if (old.scrollKey == widget.scrollKey || widget.top == null) return;
+    // Fields that scroll would leave the new answer below the edge.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final body = _bodyKey.currentContext;
+      if (!_pinned && body != null) Scrollable.ensureVisible(body);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +67,7 @@ class _SongLookupFrameState extends State<SongLookupFrame> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     // With little height (keyboard, a phone on its side) all of it scrolls.
-    final pinned =
+    final pinned = _pinned =
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
         (FormFactor.of(context) == FormFactor.desktop ||
             MediaQuery.orientationOf(context) == Orientation.portrait);
@@ -120,7 +133,7 @@ class _SongLookupFrameState extends State<SongLookupFrame> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!pinned) ...[header, ?padded],
-                body,
+                KeyedSubtree(key: _bodyKey, child: body),
               ],
             ),
           ),

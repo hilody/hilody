@@ -1270,6 +1270,32 @@ void main() {
     expect(notice.message, isNot(contains('explicit')));
   });
 
+  testWidgets('a phone on its side shows the answer without scrolling', (
+    tester,
+  ) async {
+    final e = await _env(tester, width: 800, height: 393);
+    await e.open();
+    await e.openSheet();
+    expect(e.query('Title').hitTestable(), findsOneWidget);
+    await e.search(const RunOk('[]'));
+    await tester.pump();
+    expect(
+      find.textContaining('was not found on').hitTestable(),
+      findsOneWidget,
+    );
+    await e.search(_ok([_candidate()]));
+    await tester.pump();
+    expect(
+      find
+          .descendant(
+            of: find.byType(SongResultList),
+            matching: find.text('Shake It Off'),
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('small phone, large text, keyboard: the button is reachable', (
     tester,
   ) async {
