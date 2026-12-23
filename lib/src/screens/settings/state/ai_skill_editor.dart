@@ -1,0 +1,352 @@
+import 'package:flutter/foundation.dart' show immutable, listEquals;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../../ai/domain/settings/tool_groups.dart';
+import '../../../ai/domain/skills/ai_skill.dart';
+import '../../../ai/domain/skills/skill_validation.dart';
+import '../../../ai/state/ai_settings_providers.dart';
+import '../../../ai/state/ai_skill_providers.dart';
+import '../../../ai/state/chat_providers.dart';
+import '../../../ai/state/skill_ops.dart';
+
+final _log = Logger('settings.ai_skill_editor');
+
+/// What the editor opens on: a new skill, the skill [id], or a new skill
+/// filled from another one.
+@immutable
+class SkillEditorTarget {
+  const SkillEditorTarget.create() : id = null, copySuffix = null, shown = null;
+
+  const SkillEditorTarget.edit(String this.id)
+    : copySuffix = null,
+      shown = null;
+
+  /// [shown] is what another editor has on screen; without it the stored
+  /// texts of [id] are copied. [copySuffix] is " (copy)" in the user's
+  /// language.
+  const SkillEditorTarget.copyOf(
+    String this.id, {
+    required String this.copySuffix,
+    this.shown,
+  });
+
+  final String? id;
+  final String? copySuffix;
+  final SkillDraft? shown;
+
+  bool get isCopy => copySuffix != null;
+  bool get isEdit => id != null && !isCopy;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkillEditorTarget &&
+      other.id == id &&
+      other.copySuffix == copySuffix &&
+      other.shown == shown;
+
+  @override
+  int get hashCode => Object.hash(id, copySuffix, shown);
+}
+
+/// What the user has typed and chosen so far.
+@immutable
+class SkillEditorState {
+  const SkillEditorState({
+    required this.target,
+    required this.initial,
+    required this.name,
+    required this.description,
+    required this.instructions,
+    required this.allTools,
+    required this.chosenTools,
+    this.updatedAt = 0,
+    this.done = false,
+  });
+
+  factory SkillEditorState.from(
+    SkillEditorTarget target,
+    SkillDraft draft, {
+    int updatedAt = 0,
+  }) => SkillEditorState(
+    target: target,
+    initial: draft,
+    name: draft.name,
+    description: draft.description,
+    instructions: draft.instructions,
+    allTools: draft.tools == null,
+    chosenTools: draft.tools ?? const [],
+    updatedAt: updatedAt,
+  );
+
+  final SkillEditorTarget target;
+
+  /// What the editor opened with.
+  final SkillDraft initial;
+
+  final String name;
+  final String description;
+  final String instructions;
+
+  /// "Every enabled tool". [chosenTools] is kept while it is on, so switching
+  /// back loses nothing.
+  final bool allTools;
+  final List<String> chosenTools;
+
+  /// That of the edited skill, as read.
+  final int updatedAt;
+
+  /// Saved or deleted: nothing is left to lose or to write.
+  final bool done;
+
+  /// The tools to store: null = every enabled tool.
+  List<String>? get tools => allTools ? null : chosenTools;
+
+  SkillDraft get draft => (
+    name: name,
+    description: description,
+    instructions: instructions,
+    tools: tools,
+  );
+
+  /// A copy is unsaved work from the start.
+  bool get dirty =>
+      !done &&
+      (target.isCopy ||
+          name != initial.name ||
+          description != initial.description ||
+          instructions != initial.instructions ||
+          !listEquals(tools, initial.tools));
+
+  bool canSave(List<SkillIssue> issues) => !done && issues.isEmpty;
+
+  SkillEditorState copyWith({
+    String? name,
+    String? description,
+    String? instructions,
+    bool? allTools,
+    List<String>? chosenTools,
+    bool? done,
+  }) => SkillEditorState(
+    target: target,
+    initial: initial,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    instructions: instructions ?? this.instructions,
+    allTools: allTools ?? this.allTools,
+    chosenTools: chosenTools ?? this.chosenTools,
+    updatedAt: updatedAt,
+    done: done ?? this.done,
+  );
+}
+
+/// Editor of one skill. Changes only touch this state; [save] and [delete] go
+/// through [SkillOps]. The state is null when the skill to edit or copy is
+/// gone.
+class SkillEditor extends AsyncNotifier<SkillEditorState?> {
+  SkillEditor(this.target);
+
+  final SkillEditorTarget target;
+
+  bool _writing = false;
+
+  @override
+  Future<SkillEditorState?> build() async {
+    // Listened, not watched: a change elsewhere must not reset what is typed.
+    ref.listen(aiSkillsProvider, (_, _) {});
+    final skills = await ref.read(aiSkillsProvider.future);
+    final id = target.id;
+    final source = skills.where((s) => s.id == id).firstOrNull;
+    if (id != null && source == null && target.shown == null) return null;
+    var draft =
+        target.shown ??
+        (
+          name: source?.name ?? '',
+          description: source?.description ?? '',
+          instructions: source?.instructions ?? '',
+          tools: source?.tools,
+        );
+    final suffix = target.copySuffix;
+    if (suffix != null) {
+      draft = (
+        name: _copyName(draft.name, suffix, skills),
+        description: draft.description,
+        instructions: draft.instructions,
+        tools: draft.tools,
+      );
+    }
+    return SkillEditorState.from(
+      target,
+      draft,
+      updatedAt: source?.updatedAt ?? 0,
+    );
+  }
+
+  /// The name the store would give a copy.
+  static String _copyName(String base, String suffix, List<AiSkill> skills) {
+    final taken = {for (final s in skills) s.name.toLowerCase()};
+    var name = clipSkillName(base, suffix);
+    for (var n = 2; taken.contains(name.toLowerCase()); n++) {
+      name = clipSkillName(base, '$suffix ($n)');
+    }
+    return name;
+  }
+
+  void setName(String value) => _change((s) => s.copyWith(name: value));
+
+  void setDescription(String value) =>
+      _change((s) => s.copyWith(description: value));
+
+  void setInstructions(String value) =>
+      _change((s) => s.copyWith(instructions: value));
+
+  void setAllTools(bool value) => _change((s) => s.copyWith(allTools: value));
+
+  /// Ticks every tool of [group], or unticks them all when all are chosen.
+  /// Other names stay where they are.
+  void toggleGroup(AiToolGroup group) => _change((s) {
+    final names = [
+      for (final t in ref.read(aiToolRegistryProvider).all)
+        if (t.group == group) t.name,
+    ];
+    final chosen = s.chosenTools;
+    return s.copyWith(
+      chosenTools: names.every(chosen.contains)
+          ? [
+              for (final n in chosen)
+                if (!names.contains(n)) n,
+            ]
+          : [
+              ...chosen,
+              for (final n in names)
+                if (!chosen.contains(n)) n,
+            ],
+    );
+  });
+
+  /// Drops a stored name from the list.
+  void removeTool(String name) => _change(
+    (s) => s.copyWith(
+      chosenTools: [
+        for (final n in s.chosenTools)
+          if (n != name) n,
+      ],
+    ),
+  );
+
+  void _change(SkillEditorState Function(SkillEditorState) change) {
+    final s = state.value;
+    if (s != null) state = AsyncData(change(s));
+  }
+
+  /// Writes the skill. Null when nothing was tried (a write is running or
+  /// done) or the write threw. Any result but [SkillWritten] leaves the typed
+  /// text as it is.
+  Future<SkillWrite?> save() => _write((s, ops) {
+    return target.isEdit
+        ? ops.edit(target.id!, s.draft, expectedUpdatedAt: s.updatedAt)
+        : ops.create(s.draft);
+  });
+
+  /// Removes the edited skill; null as for [save], and for a new one.
+  Future<SkillWrite?> delete() async => target.isEdit
+      ? _write(
+          (s, ops) => ops.delete(target.id!, expectedUpdatedAt: s.updatedAt),
+        )
+      : null;
+
+  Future<SkillWrite?> _write(
+    Future<SkillWrite> Function(SkillEditorState, SkillOps) write,
+  ) async {
+    final s = state.value;
+    if (s == null || s.done || _writing) return null;
+    _writing = true;
+    try {
+      final result = await write(s, ref.read(skillOpsProvider));
+      if (result is SkillWritten && ref.mounted) {
+        _change((now) => now.copyWith(done: true));
+      }
+      return result;
+    } on Object catch (e, st) {
+      // Without the error text: it can carry what the user wrote.
+      _log.warning('writing a skill failed: ${e.runtimeType}', null, st);
+      return null;
+    } finally {
+      _writing = false;
+    }
+  }
+}
+
+final skillEditorProvider =
+    AsyncNotifierProvider.family<
+      SkillEditor,
+      SkillEditorState?,
+      SkillEditorTarget
+    >(SkillEditor.new, isAutoDispose: true);
+
+/// What keeps the typed skill from being saved. Empty until it is loaded.
+final skillEditorIssuesProvider = Provider.autoDispose
+    .family<List<SkillIssue>, SkillEditorTarget>((ref, target) {
+      final s = ref.watch(skillEditorProvider(target)).value;
+      if (s == null) return const [];
+      return validateSkill(
+        name: s.name,
+        description: s.description,
+        instructions: s.instructions,
+        tools: s.tools,
+        existingNames: [
+          for (final other in ref.watch(aiSkillsProvider).value ?? <AiSkill>[])
+            if (!target.isEdit || other.id != target.id) other.name,
+        ],
+      );
+    });
+
+/// How much of a group's tools the skill has chosen.
+enum SkillToolChoice { none, part, all }
+
+/// The row of one tool group. [enabled] is its switch in Settings.
+typedef SkillToolRow = ({
+  AiToolGroup group,
+  SkillToolChoice choice,
+  int chosen,
+  int total,
+  bool enabled,
+});
+
+/// One row per group that has tools, in the order of the tools page, and the
+/// chosen names no tool has.
+final skillEditorToolsProvider = Provider.autoDispose
+    .family<
+      ({List<SkillToolRow> rows, List<String> unknown}),
+      SkillEditorTarget
+    >((ref, target) {
+      final chosen = ref.watch(
+        skillEditorProvider(target).select((s) => s.value?.chosenTools),
+      );
+      final names = {...?chosen};
+      final registry = ref.watch(aiToolRegistryProvider);
+      final rows = <SkillToolRow>[];
+      for (final group in AiToolGroup.values) {
+        final tools = registry.all.where((t) => t.group == group);
+        if (tools.isEmpty) continue;
+        final count = tools.where((t) => names.contains(t.name)).length;
+        rows.add((
+          group: group,
+          choice: count == 0
+              ? SkillToolChoice.none
+              : count == tools.length
+              ? SkillToolChoice.all
+              : SkillToolChoice.part,
+          chosen: count,
+          total: tools.length,
+          enabled: ref.watch(aiToolGroupProvider(group)),
+        ));
+      }
+      return (
+        rows: rows,
+        unknown: [
+          for (final name in names)
+            if (registry.byName(name) == null) name,
+        ],
+      );
+    });

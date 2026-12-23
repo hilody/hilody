@@ -192,6 +192,12 @@ saves immediately.
     (`lib/src/screens/settings/state/ai_prompt_editor_guard.dart`) attaches the
     open editor's confirm callback so `onExit` (sidebar/top-bar navigation or
     Back) prompts before discarding unsaved edits.
+- **Skill editor state (`screens/settings/state/ai_skill_editor.dart`):**
+  `skillEditorProvider(SkillEditorTarget.create | edit | copyOf)` loads the
+  skill once (null = gone) and writes through `SkillOps`; a refused write keeps
+  the typed text. `skillEditorIssuesProvider` is `validateSkill`;
+  `skillEditorToolsProvider` gives one none / part / all row per tool group and
+  the stored names no tool has. An untouched tool list is saved as stored.
 - **Plugin pages integration:** `screens/plugins/` (`plugin_head_card.dart`,
   remove flow) surfaces AI chat usage and conversation counts for `ai-chat`
   plugins via `aiChatStatsProvider`.
