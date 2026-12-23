@@ -65,6 +65,17 @@ Future<SettingsHarness> _open(
   return h;
 }
 
+/// The answer of the router's question, null while its dialog is open.
+Future<bool?> _mayLeave(WidgetTester tester, SettingsHarness h) async {
+  bool? answer;
+  unawaited(
+    Future.value(h.container.read(promptEditorGuardProvider).mayLeave())
+        .then((v) => answer = v),
+  );
+  await tester.pumpAndSettle();
+  return answer;
+}
+
 /// Another screen's edit, behind the open editor.
 Future<void> _change(SettingsHarness h, String id, String name) async {
   final skill = (await h.container.read(aiSkillStoreProvider).byId(id))!;
@@ -438,10 +449,7 @@ void main() {
     expect(await leave, isTrue);
     expect(_text(tester, _name), 'Alpha');
     // Clean again, and asks again once edited.
-    expect(
-      await h.container.read(promptEditorGuardProvider).mayLeave(),
-      isTrue,
-    );
+    expect(await _mayLeave(tester, h), isTrue);
     await tester.enterText(_name, 'Again');
     await tester.pump();
     unawaited(
@@ -597,7 +605,7 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(await leave, isTrue);
-    expect(await guard.mayLeave(), isTrue);
+    expect(await _mayLeave(tester, h), isTrue);
     await tester.enterText(_name, 'Other');
     unawaited(Future.value(guard.mayLeave()));
     await tester.pumpAndSettle();
@@ -780,6 +788,19 @@ void main() {
     unawaited(h.router.push(SettingsPaths.aiSkill(broken)));
     await tester.pumpAndSettle();
     expect(find.byIcon(KIcons.warning), findsOneWidget);
+    final banner = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(KIcons.warning),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(
+      banner.margin,
+      const EdgeInsets.symmetric(horizontal: KSpace.x4, vertical: KSpace.x2),
+    );
+    expect((banner.decoration! as BoxDecoration).borderRadius, KRadius.sm);
     await tester.tap(find.byKey(ValueKey(group)));
     await tester.pumpAndSettle();
     expect(find.textContaining('is damaged'), findsNothing);
@@ -815,6 +836,17 @@ void main() {
           .firstWhere((c) => c.margin != null, orElse: () => box);
       expect(nested.margin, EdgeInsets.only(left: indent, top: KSpace.x1));
       expect(nested.padding, EdgeInsets.only(left: padding));
+      // One column of check marks, the unknown name's included.
+      final marks = find.descendant(
+        of: find.bySemanticsLabel('Chosen tools'),
+        matching: find.byType(KCheckMark),
+      );
+      final left = {
+        for (var i = 0; i < marks.evaluate().length; i++)
+          tester.getTopLeft(marks.at(i)).dx,
+      };
+      expect(marks.evaluate().length, greaterThan(1));
+      expect(left, hasLength(1));
       expect(
         tester.widget<Text>(find.text('web_search')).style?.fontFamily,
         KFont.mono,
