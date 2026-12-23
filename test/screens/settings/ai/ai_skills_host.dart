@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart' show ByteData, FontLoader;
@@ -57,4 +58,41 @@ class SkillDb {
   /// What the app of [harness] has stored.
   Future<List<AiSkill>> stored(SettingsHarness harness) =>
       harness.container.read(aiSkillStoreProvider).all();
+}
+
+/// The real actions, each waiting for [gate]; with [fail] they then break as a
+/// broken database does.
+class GatedOps implements SkillOps {
+  GatedOps(this.real, this.gate, {this.fail = false});
+
+  final SkillOps real;
+  final Completer<void> gate;
+  final bool fail;
+
+  Future<T> _run<T>(Future<T> Function() action) async {
+    await gate.future;
+    if (fail) throw StateError('disk');
+    return action();
+  }
+
+  @override
+  Future<SkillWrite> create(SkillDraft draft) => _run(() => real.create(draft));
+
+  @override
+  Future<SkillWrite> edit(
+    String id,
+    SkillDraft draft, {
+    required int expectedUpdatedAt,
+  }) => _run(() => real.edit(id, draft, expectedUpdatedAt: expectedUpdatedAt));
+
+  @override
+  Future<SkillWrite> delete(String id, {required int expectedUpdatedAt}) =>
+      _run(() => real.delete(id, expectedUpdatedAt: expectedUpdatedAt));
+
+  @override
+  Future<bool> toggleSlash(String id, {required bool show}) =>
+      _run(() => real.toggleSlash(id, show: show));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

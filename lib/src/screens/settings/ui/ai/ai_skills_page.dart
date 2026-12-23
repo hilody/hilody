@@ -94,7 +94,7 @@ class _SkillRow extends ConsumerWidget {
           height: KSpace.x6,
           decoration: BoxDecoration(
             color: scheme.tertiaryContainer,
-            borderRadius: KRadius.sm,
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(
             KIcons.skill,
@@ -118,18 +118,11 @@ class _SkillRow extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(
-              container: true,
-              label: l10n.aiSetSkillSwitch(skill.name),
-              child: KSwitch(
-                value: skill.showInSlash,
-                onChanged: (show) => unawaited(_toggle(context, ref, show)),
-              ),
-            ),
+            _SlashSwitch(skill: skill),
             KMoreButton(
               tooltip: l10n.aiSetSkillMore(skill.name),
               onPressed: ({required viaKeyboard}) =>
-                  unawaited(_menu(context, ref, open, viaKeyboard)),
+                  unawaited(_menu(context, ref, viaKeyboard)),
             ),
           ],
         ),
@@ -150,24 +143,7 @@ class _SkillRow extends ConsumerWidget {
     return skill.toolsDamaged ? l10n.aiSetSkillDamagedLine : null;
   }
 
-  Future<void> _toggle(BuildContext context, WidgetRef ref, bool show) async {
-    final failed = AppLocalizations.of(context).aiSetSkillWriteFailed;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      await ref.read(skillOpsProvider).toggleSlash(skill.id, show: show);
-    } on Object catch (e, st) {
-      // Without the error text: it can carry what the user wrote.
-      _log.warning('switching a skill failed: ${e.runtimeType}', null, st);
-      _toast(messenger, failed);
-    }
-  }
-
-  Future<void> _menu(
-    BuildContext context,
-    WidgetRef ref,
-    VoidCallback open,
-    bool viaKeyboard,
-  ) {
+  Future<void> _menu(BuildContext context, WidgetRef ref, bool viaKeyboard) {
     final l10n = AppLocalizations.of(context);
     // Taken now: the row may be gone by the time a menu row runs.
     final router = GoRouter.of(context);
@@ -183,7 +159,8 @@ class _SkillRow extends ConsumerWidget {
             KMenuRow(
               title: l10n.aiSetSkillEdit,
               icon: KIcons.edit,
-              onTap: open,
+              onTap: () =>
+                  unawaited(router.push(SettingsPaths.aiSkill(skill.id))),
             ),
             KMenuRow(
               title: l10n.aiSetSkillDuplicate,
@@ -236,10 +213,54 @@ class _SkillRow extends ConsumerWidget {
       _toast(messenger, l10n.aiSetSkillWriteFailed);
     }
   }
+}
 
-  void _toast(ScaffoldMessengerState? messenger, String message) {
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, message);
+/// The "show in /" switch. It shows the value being written until the list has
+/// it, so a second tap made meanwhile switches back.
+class _SlashSwitch extends ConsumerStatefulWidget {
+  const _SlashSwitch({required this.skill});
+
+  final AiSkill skill;
+
+  @override
+  ConsumerState<_SlashSwitch> createState() => _SlashSwitchState();
+}
+
+class _SlashSwitchState extends ConsumerState<_SlashSwitch> {
+  bool? _writing;
+  int _writes = 0;
+
+  Future<void> _toggle(bool show) async {
+    final failed = AppLocalizations.of(context).aiSetSkillWriteFailed;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _writing = show);
+    _writes++;
+    try {
+      await ref.read(skillOpsProvider).toggleSlash(widget.skill.id, show: show);
+      if (mounted) {
+        final _ = await ref.refresh(aiSkillsProvider.future);
+      }
+    } on Object catch (e, st) {
+      // Without the error text: it can carry what the user wrote.
+      _log.warning('switching a skill failed: ${e.runtimeType}', null, st);
+      _toast(messenger, failed);
     }
+    if (--_writes == 0 && mounted) setState(() => _writing = null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: AppLocalizations.of(context).aiSetSkillSwitch(widget.skill.name),
+    child: KSwitch(
+      value: _writing ?? widget.skill.showInSlash,
+      onChanged: (show) => unawaited(_toggle(show)),
+    ),
+  );
+}
+
+void _toast(ScaffoldMessengerState? messenger, String message) {
+  if (messenger != null && messenger.mounted) {
+    showAppSnackBarOn(messenger, message);
   }
 }
