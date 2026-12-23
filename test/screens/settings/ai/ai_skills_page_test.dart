@@ -255,7 +255,7 @@ void main() {
     await tester.tap(find.byType(KSwitch));
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitch>(find.byType(KSwitch)).value, isFalse);
-    gate!.complete();
+    gate.complete();
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitch>(find.byType(KSwitch)).value, isFalse);
   });

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
-import 'package:hilody/src/ai/domain/skills/skill_validation.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
@@ -647,9 +646,9 @@ void main() {
       await tester.pump();
       expect(_text(tester, _instructions), 'Typed.');
       if (fails) {
-        gate!.completeError(StateError('no'));
+        gate.completeError(StateError('no'));
       } else {
-        gate!.complete();
+        gate.complete();
       }
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(_name).enabled, isTrue);
