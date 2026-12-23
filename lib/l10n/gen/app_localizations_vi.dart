@@ -4815,16 +4815,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditCopied => 'Đã chép đường dẫn';
 
   @override
-  String get tagEditLookupButton => 'Tìm thông tin trên mạng';
+  String get tagEditLookupButton => 'Tìm thông tin';
 
   @override
   String get tagEditLookupTitle => 'Tìm thông tin bài';
-
-  @override
-  String get tagEditLookupSearch => 'Tìm';
-
-  @override
-  String get tagEditLookupEnableSearch => 'Bật và tìm';
 
   @override
   String get tagEditLookupRetry => 'Thử lại';
@@ -4833,47 +4827,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditLookupClose => 'Đóng';
 
   @override
-  String tagEditLookupConsent(String source, String hosts) {
-    return 'Hilody sẽ gửi tên bài và nghệ sĩ trong hai ô dưới đây tới $source ($hosts) để tìm thông tin. Tệp nhạc, album và danh sách nhạc không được gửi. Tắt lại ở Cài đặt › Thư viện.';
-  }
-
-  @override
-  String tagEditLookupReady(String source, String hosts) {
-    return 'Tìm ở $source ($hosts). Chỉ hai ô trên được gửi, khi bạn bấm Tìm.';
-  }
-
-  @override
-  String get tagEditLookupFromFileName =>
-      'Tên bài đang lấy từ tên tệp. Sửa lại cho đúng thì dễ tìm hơn.';
-
-  @override
   String get tagEditLookupNeedTitle => 'Nhập tên bài để tìm.';
 
   @override
-  String tagEditLookupRunning(String source) {
-    return 'Đang tìm ở $source…';
-  }
-
-  @override
-  String get tagEditLookupSlow =>
-      'Máy chủ có thể đang bận. Hilody chờ khoảng 30 giây.';
-
-  @override
-  String tagEditLookupCount(String source, int count) {
-    return '$count kết quả từ $source';
-  }
-
-  @override
-  String get tagEditLookupMatch => 'Khớp';
-
-  @override
-  String get tagEditLookupMaybe => 'Có thể khớp';
-
-  @override
   String get tagEditLookupOther => 'Kết quả khác';
-
-  @override
-  String get tagEditLookupExactDuration => 'đúng thời lượng';
 
   @override
   String tagEditLookupDurationOff(int seconds) {
@@ -4881,53 +4838,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get tagEditLookupNoDuration => 'không rõ thời lượng';
-
-  @override
-  String tagEditLookupAndOthers(int count, String album) {
-    return '$album và $count album khác';
-  }
-
-  @override
-  String get tagEditLookupNoAlbum => 'không có album';
-
-  @override
-  String get tagEditLookupWhyLive => 'bản live';
-
-  @override
-  String tagEditLookupWhyVersion(String version) {
-    return 'bản khác: $version';
-  }
-
-  @override
-  String get tagEditLookupWhyAlbum => 'khác album';
-
-  @override
-  String get tagEditLookupWhyNoArtist => 'chưa có nghệ sĩ để so';
-
-  @override
-  String tagEditLookupNone(String source) {
-    return 'Không thấy bài này ở $source. Thử sửa tên bài hoặc nghệ sĩ.';
-  }
-
-  @override
-  String tagEditLookupOnlyArtist(String artist) {
-    return 'Chỉ dùng \"$artist\"';
-  }
+  String get tagEditLookupNone =>
+      'Không thấy bài này. Sửa tên bài hoặc nghệ sĩ rồi tìm lại.';
 
   @override
   String tagEditLookupNetwork(String source) {
     return 'Không kết nối được với $source.';
-  }
-
-  @override
-  String tagEditLookupBusyCount(String source, int seconds) {
-    return '$source đang bận. Thử lại sau $seconds giây.';
-  }
-
-  @override
-  String tagEditLookupBusyDone(String source) {
-    return '$source vừa báo bận. Bạn có thể thử lại.';
   }
 
   @override
@@ -4950,110 +4866,46 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get tagEditFillTitle => 'Chọn thông tin để điền';
+  String get tagEditLookupSearching => 'Đang tìm…';
 
   @override
-  String get tagEditFillApplyNone => 'Điền';
+  String get tagEditLookupOtherVersion => 'Có thể là bản khác';
 
   @override
-  String tagEditFillApply(int count) {
-    return 'Điền $count ô';
-  }
-
-  @override
-  String get tagEditFillCleared => '(xoá trắng)';
-
-  @override
-  String tagEditFillSame(int count) {
-    return '$count ô đã giống';
-  }
-
-  @override
-  String tagEditFillMaybeNotice(String reason) {
-    return 'Kết quả này có thể là bản khác ($reason). Hilody không chọn sẵn ô nào.';
-  }
-
-  @override
-  String get tagEditFillArtistWarning =>
-      'Bài chưa có nghệ sĩ album; đổi Nghệ sĩ có thể đổi album của bài.';
-
-  @override
-  String get tagEditFillGroup => 'Album và các ô đi cùng';
-
-  @override
-  String tagEditFillAlbumChange(String from, String to) {
-    return 'Album: “$from” → “$to”';
-  }
-
-  @override
-  String tagEditFillAlbumNew(String to) {
-    return 'Album: (trống) → “$to”';
-  }
-
-  @override
-  String tagEditFillChooseAlbum(int count) {
-    return 'Chọn album ($count)';
-  }
-
-  @override
-  String get tagEditFillChangeAlbum => 'Đổi album';
-
-  @override
-  String tagEditFillSameAlbum(String album) {
-    return 'Cùng album \"$album\"';
-  }
-
-  @override
-  String get tagEditFillClearedNote =>
-      'Các ô nguồn không có bị xoá trắng vì thuộc album cũ.';
-
-  @override
-  String tagEditFillNoRelease(String source) {
-    return '$source không có album cho bài này.';
-  }
-
-  @override
-  String get tagEditFillNothing =>
-      'Thông tin đã giống hết. Không có gì để điền.';
-
-  @override
-  String get tagEditFillPickTitle => 'Chọn album';
-
-  @override
-  String tagEditFillTrack(String number) {
+  String tagEditLookupTrack(String number) {
     return 'bài $number';
   }
 
   @override
-  String tagEditFillDiscTrack(String number, int disc) {
-    return 'đĩa $disc, bài $number';
+  String get tagEditLookupOffline => 'Không có kết nối mạng.';
+
+  @override
+  String get tagEditLookupAllOff =>
+      'Mọi nguồn đang tắt. Mở danh sách nguồn để tìm ở một nguồn.';
+
+  @override
+  String tagEditLookupSourceBusy(String source) {
+    return '$source đang bận';
   }
 
   @override
-  String get tagEditFillCompilation => 'Tuyển tập';
+  String get tagEditLookupBusyShort => 'Đang bận';
 
   @override
-  String get tagEditFillSayEmpty => 'trống';
+  String get tagEditLookupFailedShort => 'Không tìm được';
 
   @override
-  String tagEditFillSayChange(String from, String to, String field) {
-    return '$field: $from, đổi thành $to';
+  String tagEditLookupFilled(String source) {
+    return 'Đã điền từ $source, chưa lưu';
   }
 
   @override
-  String tagEditFillSayClear(String from, String field) {
-    return '$field: $from, sẽ xoá trắng';
+  String tagEditLookupFilledCleared(String source, String fields) {
+    return 'Đã điền từ $source, chưa lưu, đã xoá $fields';
   }
 
   @override
-  String tagEditFillSayPair(String number, String total) {
-    return '$number trên $total';
-  }
-
-  @override
-  String tagEditFillSayGroup(int count, String from, String to) {
-    return 'Album: $from, đổi thành $to, cùng $count ô đi kèm';
-  }
+  String get tagEditLookupSame => 'Thông tin đã giống';
 
   @override
   String get settingsAbout => 'Giới thiệu';
@@ -6636,11 +6488,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsDataUnknown => 'Không rõ dung lượng';
 
   @override
-  String get settingsSongLookup => 'Tìm thông tin bài trên mạng';
+  String get settingsSongSources => 'Nguồn thông tin bài';
 
   @override
-  String get settingsSongLookupHint =>
-      'Chỉ gửi tên bài và nghệ sĩ, và chỉ khi bạn bấm Tìm trong Sửa thông tin bài.';
+  String settingsSongSourceSwitch(String name) {
+    return '$name: dùng khi tìm thông tin bài';
+  }
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';

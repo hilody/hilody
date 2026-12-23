@@ -1,5 +1,5 @@
-/// How well a lookup result fits the song. It only orders the results, labels
-/// them and ticks boxes in advance; it never picks one.
+/// How well a lookup result fits the song. It only orders and groups the
+/// results; it never picks one.
 library;
 
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
@@ -54,14 +54,6 @@ class SongMatch {
 final _feat = RegExp(
   r' ?[(\[] ?(?:feat|ft|featuring)\b\.?[^)\]]{0,300}[)\]]| (?:feat|ft)\. .*$',
   caseSensitive: false,
-);
-// Any spelling, for the tick only: a false hit costs one tap. Latin letters
-// around it make another word ("Left", "Feature").
-final _guest = RegExp(
-  r'(?<![\p{Script=Latin}\p{N}])(?:feat|ft|featuring)'
-  r'(?![\p{Script=Latin}\p{N}])',
-  caseSensitive: false,
-  unicode: true,
 );
 final _spaces = RegExp(r'\s+');
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
@@ -273,36 +265,4 @@ List<SongMatch> rankSongMatches({
       return by != 0 ? by : a - b;
     });
   return [for (final i in order) matches[i]];
-}
-
-/// Whether the title and artist of [match] may be ticked in advance: a match
-/// whose title is right down to its accents and that names exactly the song's
-/// artists ([songArtists], the non-blank artist texts the song holds; the
-/// searched artist without one). Neither the searched title nor any of
-/// [songTitles] may name a guest.
-bool mayPreTick(
-  SongMatch match, {
-  required SongQuery query,
-  List<String> songTitles = const [],
-  List<String> songArtists = const [],
-  ArtistSplitRules? rules,
-}) {
-  if (match.level != SongMatchLevel.match) return false;
-  if (songExactKey(match.candidate.title) != songExactKey(query.title)) {
-    return false;
-  }
-  // A "feat." in a title names artists that are not compared here.
-  if ([query.title, ...songTitles].any((t) => _guest.hasMatch(unorm.nfkc(t)))) {
-    return false;
-  }
-  final theirs = songArtistKeys(match.candidate.artists, rules);
-  var own = [
-    for (final a in songArtists)
-      if (!_isBlankArtist(a)) a,
-  ];
-  if (own.isEmpty) own = [query.artist];
-  return own.every((a) {
-    final mine = songArtistKeys([a], rules);
-    return mine.length == theirs.length && mine.containsAll(theirs);
-  });
 }

@@ -41,12 +41,6 @@ List<PluginRow> songPlugins(
       row,
 ];
 
-/// The plugin a single lookup uses: the oldest of [songPlugins].
-PluginRow? pickSongPlugin(
-  List<PluginRow> plugins,
-  PluginManifest? Function(PluginRow) manifestOf,
-) => songPlugins(plugins, manifestOf).firstOrNull;
-
 /// How one lookup ended.
 sealed class SongLookupResult {
   const SongLookupResult();
@@ -64,16 +58,6 @@ final class SongLookupFound extends SongLookupResult {
 /// The source was asked and has no such song.
 final class SongLookupNotFound extends SongLookupResult {
   const SongLookupNotFound();
-}
-
-/// The setting is off, or was turned off while the lookup ran.
-final class SongLookupOff extends SongLookupResult {
-  const SongLookupOff();
-}
-
-/// No installed plugin can look a song up.
-final class SongLookupNoPlugin extends SongLookupResult {
-  const SongLookupNoPlugin();
 }
 
 /// The connection failed, or the source did not answer in time.
@@ -110,7 +94,7 @@ final class SongLookupPluginFailed extends SongLookupResult {
   const SongLookupPluginFailed();
 }
 
-/// The caller cancelled, or started another lookup: nothing to show.
+/// The caller closed the round: nothing to show.
 final class SongLookupCancelled extends SongLookupResult {
   const SongLookupCancelled();
 }
@@ -282,7 +266,6 @@ class SongLookupClient {
   SongLookupClient({
     required this._runner,
     required this._pacer,
-    required this._enabled,
     required this._plugins,
     required this._manifestOf,
     required this._watch,
@@ -290,43 +273,21 @@ class SongLookupClient {
 
   final PluginRunner _runner;
   final SongLookupPacer _pacer;
-  final bool Function() _enabled;
 
   /// The installed plugins, oldest first.
   final Future<List<PluginRow>> Function() _plugins;
   final PluginManifest? Function(PluginRow) _manifestOf;
 
-  /// Calls `onChange` when the setting or the installed plugins change (the
-  /// list is null while unknown); returns how to stop.
+  /// Calls `onChange` when the installed plugins change (the list is null
+  /// while unknown); returns how to stop.
   final void Function() Function(void Function(List<PluginRow>?) onChange)
   _watch;
-
-  _Lookup? _current;
-
-  /// Sends [query], and nothing else, to the plugin. A new call cancels the
-  /// one before it; [cancel] is for closing the sheet. Never throws.
-  Future<SongLookupResult> search(SongQuery query, {RunCancel? cancel}) async {
-    _stop(_current, const SongLookupCancelled());
-    final lookup = _current = _Lookup();
-    final unlisten = cancel?.listen(
-      () => _stop(lookup, const SongLookupCancelled()),
-    );
-    try {
-      return await _search(query, lookup);
-    } on Object catch (error) {
-      _log.warning('A song lookup failed: ${error.runtimeType}');
-      return lookup.stopped ?? const SongLookupPluginFailed();
-    } finally {
-      unlisten?.call();
-      if (identical(_current, lookup)) _current = null;
-    }
-  }
 
   SongLookupRound? _round;
 
   /// Asks the plugins [installIds], in that order, and nothing but [query]
-  /// goes to them. A new round cancels the one before. No setting is checked:
-  /// calling this is the user asking.
+  /// goes to them. A new round cancels the one before. Calling this is the
+  /// user asking.
   SongLookupRound ask(SongQuery query, List<String> installIds) {
     _round?.cancel();
     final round = _round = SongLookupRound._(
@@ -342,54 +303,25 @@ class SongLookupClient {
 
   /// Cancels the lookups in flight, if any.
   void dispose() {
-    _stop(_current, const SongLookupCancelled());
     _round?.cancel();
   }
 
-  void _stop(_Lookup? lookup, SongLookupResult why) {
-    if (lookup == null || lookup.stopped != null) return;
+  void _stop(_Lookup lookup, SongLookupResult why) {
+    if (lookup.stopped != null) return;
     lookup.stopped = why;
     // The gap counts from the cancel, not from when the runner gets back.
     if (lookup.running) _pacer.ended(lookup.plugin!.installId);
     lookup.cancel.cancel();
   }
 
-  Future<SongLookupResult> _search(SongQuery query, _Lookup lookup) async {
-    // Watched before the first read: a change during any wait is not missed.
-    final unwatch = _watch((rows) {
-      if (!_enabled()) {
-        _stop(lookup, const SongLookupOff());
-        return;
-      }
-      final picked = lookup.plugin;
-      if (picked == null || rows == null) return;
-      final why = _changeOf(picked, rows);
-      if (why != null) _stop(lookup, why);
-    });
-    try {
-      if (!_enabled()) return const SongLookupOff();
-      final row = lookup.plugin = pickSongPlugin(await _plugins(), _manifestOf);
-      if (row == null) return lookup.stopped ?? const SongLookupNoPlugin();
-      return await _send(
-        query,
-        row,
-        lookup,
-        refused: () => _enabled() ? null : const SongLookupOff(),
-      );
-    } finally {
-      unwatch();
-    }
-  }
-
-  /// One run of [row]'s script, after its gap. [refused] is asked just before.
+  /// One run of [row]'s script, after its gap.
   Future<SongLookupResult> _send(
     SongQuery query,
     PluginRow row,
-    _Lookup lookup, {
-    SongLookupResult? Function()? refused,
-  }) async {
+    _Lookup lookup,
+  ) async {
     await _gap(row, lookup);
-    final stopped = lookup.stopped ?? refused?.call();
+    final stopped = lookup.stopped;
     if (stopped != null) return stopped;
 
     lookup.running = true;
@@ -413,7 +345,9 @@ class SongLookupClient {
         cancel: lookup.cancel,
       );
     } finally {
-      // A cancelled run was noted when it was cancelled.
+      // A cancelled run was noted when it was cancelled. Over: closing the
+      // round afterwards must not start the gap again.
+      lookup.running = false;
       if (lookup.stopped == null) _pacer.ended(row.installId);
     }
     return lookup.stopped ?? _read(query, row.installId, outcome);

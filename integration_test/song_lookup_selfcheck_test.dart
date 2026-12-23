@@ -237,7 +237,6 @@ void main() {
     client = SongLookupClient(
       runner: runner,
       pacer: SongLookupPacer(),
-      enabled: () => true,
       plugins: h.rows.live,
       manifestOf: h.rows.manifestOf,
       watch: (_) => () {},
@@ -249,6 +248,26 @@ void main() {
     await server.server.close(force: true);
     await h.dispose();
   });
+
+  /// How the round of the one installed plugin ends. [cancel] closes it, as
+  /// the sheet does.
+  Future<SongLookupResult> look1(SongQuery query, {RunCancel? cancel}) async {
+    final done = Completer<SongLookupResult>();
+    final round = client.ask(query, [installId]);
+    void look() {
+      final state = round.states.value[installId];
+      if (state is SongSourceDone && !done.isCompleted) {
+        done.complete(state.result);
+      }
+    }
+
+    round.states.addListener(look);
+    cancel?.listen(() {
+      round.cancel();
+      done.complete(const SongLookupCancelled());
+    });
+    return done.future;
+  }
 
   /// The cases every `song` script has to end the same way.
   void cases({
@@ -262,7 +281,7 @@ void main() {
     Future<SongLookupResult> look(List<_Answer> answers) async {
       await build(script());
       server.answers = [...answers];
-      final result = await client.search(query);
+      final result = await look1(query);
       expect(server.answers, isEmpty, reason: 'answers not asked for');
       expect(server.paths, hasLength(answers.length));
       return result;
@@ -302,7 +321,7 @@ void main() {
       await build(script());
       server.answers = [_hold, _ok(found())];
       final cancel = RunCancel();
-      final result = client.search(query, cancel: cancel);
+      final result = look1(query, cancel: cancel);
       await server.held.future.timeout(const Duration(seconds: 10));
       cancel.cancel();
       expect(
@@ -331,7 +350,7 @@ void main() {
     test('a body that is not JSON is what failed', () async {
       await build(_script);
       server.answers = [_ok('<html>')];
-      await client.search(const SongQuery(title: 'Hello'));
+      await look1(const SongQuery(title: 'Hello'));
       final events = await PluginLogReader(h.logs).readLog(installId);
       expect(events.single.kind, 'unsupported');
     });
@@ -348,7 +367,7 @@ void main() {
       await build(_loudScript);
       server.answers = [_ok('[]')];
 
-      await client.search(const SongQuery(title: 'Hello'));
+      await look1(const SongQuery(title: 'Hello'));
 
       expect(server.paths, ['/search/Hello']);
       final events = await PluginLogReader(h.logs).readLog(installId);

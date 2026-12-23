@@ -17,7 +17,8 @@ import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/edit/track_edits_providers.dart';
-import '../../state/song_lookup/song_lookup_providers.dart';
+import '../../state/scan/read_rules_settings.dart';
+import '../../state/song_lookup/song_sources_providers.dart';
 import 'song_lookup_sheet.dart';
 import 'tag_album_sheet.dart';
 import 'tag_editor_form.dart';
@@ -106,6 +107,12 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   bool _asking = false;
   bool _looking = false;
 
+  /// The "filled in" bar with its Undo, while it is up on the mobile shell.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _filledBar;
+
+  /// Under the toast host of the desktop dialog, which the bar shows over.
+  final _bodyKey = GlobalKey();
+
   List<EditorSong> get _songs => widget.data.songs;
 
   @override
@@ -128,36 +135,84 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     _controllers[f]!.text = _draft.shown(f) ?? '';
   }
 
-  /// The lookup sheet only returns what was chosen; it goes into the draft
+  void _sync(Iterable<TrackEditField> fields) {
+    for (final f in fields) {
+      _controllers[f]!.text = _draft.shown(f) ?? '';
+    }
+  }
+
+  /// The lookup sheet only returns what was tapped; it goes into the draft
   /// like typed text.
   Future<void> _lookUp() async {
     if (_saving || _looking) return;
     _looking = true;
     FocusManager.instance.primaryFocus?.unfocus();
-    final rows = await showSongLookup(context, draft: _draft);
+    final pick = await showSongLookup(context, draft: _draft);
     _looking = false;
-    if (!mounted || _saving || rows == null) return;
-    setState(() => applySongFill(_draft, rows));
-    for (final row in rows) {
-      for (final cell in row.cells) {
-        _controllers[cell.field]!.text = _draft.shown(cell.field) ?? '';
-      }
+    if (!mounted || _saving || pick == null) return;
+    final cells = songFillCells(
+      _draft,
+      match: pick.entry.match,
+      release: pick.entry.release,
+      rules: ref.read(currentReadRulesProvider).artistSplit,
+    );
+    if (cells.isEmpty) {
+      _say(AppLocalizations.of(context).tagEditLookupSame);
+      return;
     }
+    late final SongFilled filled;
+    setState(() => filled = fillSong(_draft, cells));
+    final fields = {for (final cell in cells) cell.field};
+    _sync(fields);
+    final l10n = AppLocalizations.of(context);
+    final cleared = {for (final f in filled.cleared) tagFillFieldName(l10n, f)};
+    _say(
+      cleared.isEmpty
+          ? l10n.tagEditLookupFilled(pick.source)
+          : l10n.tagEditLookupFilledCleared(pick.source, cleared.join(', ')),
+      onUndo: () {
+        if (!mounted || _saving) return;
+        setState(filled.undo);
+        _sync(fields);
+      },
+    );
+  }
+
+  /// A bar the user can see over this screen: the desktop dialog needs its
+  /// own host, the snack bars of the app are under it.
+  void _say(String message, {VoidCallback? onUndo}) {
+    final undo = onUndo == null
+        ? null
+        : AppLocalizations.of(context).libraryMenuUndo;
+    final body = _bodyKey.currentContext;
+    if (body != null) {
+      KSheetToastHost.show(body, message, actionLabel: undo, onAction: onUndo);
+      return;
+    }
+    final bar = showAppSnackBarOn(
+      ScaffoldMessenger.of(context),
+      message,
+      actionLabel: undo,
+      onAction: onUndo,
+    );
+    _filledBar = bar;
+    unawaited(
+      bar.closed.then((_) {
+        if (identical(_filledBar, bar)) _filledBar = null;
+      }),
+    );
   }
 
   /// Only for one song, with a plugin that can look it up.
   Widget? _lookupButton(AppLocalizations l10n) {
-    if (_draft.multi || ref.watch(songLookupPluginProvider) == null) {
+    if (_draft.multi || (ref.watch(songSourcesProvider)?.isEmpty ?? true)) {
       return null;
     }
-    final button = FilledButton.tonalIcon(
+    return FilledButton.tonalIcon(
       onPressed: _saving ? null : () => unawaited(_lookUp()),
       icon: const Icon(KIcons.search),
       label: Text(l10n.tagEditLookupButton, textAlign: TextAlign.center),
     );
-    return MediaQuery.textScalerOf(context).scale(1) > 1.3
-        ? button
-        : Align(alignment: AlignmentDirectional.centerStart, child: button);
   }
 
   Future<void> _close() async {
@@ -399,16 +454,16 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
             spacing: KSpace.x4,
             children: [
               TagCovers(songs: _songs, size: 104),
-              Expanded(child: _coverText(l10n)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: KSpace.x2,
+                  children: [_coverText(l10n), ?_lookupButton(l10n)],
+                ),
+              ),
             ],
           ),
         ),
-      if (cover)
-        if (_lookupButton(l10n) case final button?)
-          Padding(
-            padding: const EdgeInsets.only(top: KSpace.x2),
-            child: button,
-          ),
       if (skipped != null)
         Padding(
           padding: const EdgeInsets.only(top: KSpace.x2),
@@ -678,32 +733,39 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
               child: _header(l10n, theme.textTheme.headlineSmall),
             ),
             Flexible(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (columns)
-                    SizedBox(
-                      width: 224,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          KSpace.x6,
-                          KSpace.x2,
-                          0,
-                          KSpace.x4,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: KSpace.x3,
-                          children: [
-                            TagCovers(songs: _songs, size: 200),
-                            if (_draft.multi) _coverText(l10n),
-                            ?_lookupButton(l10n),
-                          ],
+              child: KSheetToastHost(
+                overBottom: true,
+                child: Row(
+                  key: _bodyKey,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (columns)
+                      SizedBox(
+                        width: 224,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                            KSpace.x6,
+                            KSpace.x2,
+                            0,
+                            KSpace.x4,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: KSpace.x3,
+                            children: [
+                              TagCovers(songs: _songs, size: 200),
+                              if (_draft.multi) _coverText(l10n),
+                              if (_lookupButton(l10n) case final button?)
+                                SizedBox(width: 200, child: button),
+                            ],
+                          ),
                         ),
                       ),
+                    Expanded(
+                      child: _scroll(l10n, fieldErrors, cover: !columns),
                     ),
-                  Expanded(child: _scroll(l10n, fieldErrors, cover: !columns)),
-                ],
+                  ],
+                ),
               ),
             ),
             const Divider(height: 1),
@@ -771,6 +833,8 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     return PopScope(
       canPop: !_saving && _draft.changedCount == 0,
       onPopInvokedWithResult: (didPop, _) {
+        // Its Undo would do nothing once the screen is gone.
+        if (didPop) _filledBar?.close();
         if (!didPop) unawaited(_close());
       },
       child: CallbackShortcuts(

@@ -1191,10 +1191,9 @@ void main() {
       Future<TagDraft> open(int id) async =>
           TagDraft((await DriftTagEditorStore(db).load([TrackId(id)])).songs);
 
-      /// The draft of song [id] with the whole release [album] ticked.
+      /// The draft of song [id] with the release [album] filled in.
       Future<TagDraft> filled(int id, String album) async {
         final draft = await open(id);
-        const query = SongQuery(title: 'Found', artist: 'A');
         final release = SongRelease(
           album: album,
           albumArtists: const ['A'],
@@ -1202,23 +1201,24 @@ void main() {
           trackNo: 4,
           trackTotal: 10,
         );
-        final fill = buildSongFill(
+        fillSong(
           draft,
-          match: rankSongMatches(
-            query: query,
-            candidates: [
-              SongCandidate(
-                id: 'r',
-                title: 'Found',
-                artists: const ['A'],
-                releases: [release],
-              ),
-            ],
-          ).single,
-          query: query,
-          release: release,
+          songFillCells(
+            draft,
+            match: rankSongMatches(
+              query: const SongQuery(title: 'Found', artist: 'A'),
+              candidates: [
+                SongCandidate(
+                  id: 'r',
+                  title: 'Found',
+                  artists: const ['A'],
+                  releases: [release],
+                ),
+              ],
+            ).single,
+            release: release,
+          ),
         );
-        applySongFill(draft, [...fill.rows, ...fill.albumRows]);
         return draft;
       }
 
@@ -1279,7 +1279,8 @@ void main() {
         );
         await passes();
         await service().save((await filled(b, 'Al')).ops());
-        expect((await row(b)).title, 'Found');
+        // The title had text, so the fill left it.
+        expect((await row(b)).title, 'Old');
 
         final draft = await open(b);
         for (final f in F.values) {

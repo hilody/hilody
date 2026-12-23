@@ -8,7 +8,6 @@ import '../../../../library/state/browse/list_prefs_providers.dart';
 import '../../../../library/state/scan/album_grouping_settings.dart';
 import '../../../../library/state/membership/membership_providers.dart';
 import '../../../../library/state/scan/read_rules_settings.dart';
-import '../../../../library/state/song_lookup/song_lookup_providers.dart';
 import '../../settings_routes.dart';
 import 'language_source_row.dart';
 import 'number_style_row.dart';
@@ -73,15 +72,6 @@ class OrganiseBlock extends ConsumerWidget {
           value: compact,
           onChanged: (v) => ref.read(compactFoldersProvider.notifier).set(v),
         ),
-        if (ref.watch(songLookupPluginProvider) != null)
-          KSwitchRow(
-            leading: const Icon(KIcons.search),
-            title: Text(l10n.settingsSongLookup),
-            subtitle: Text(l10n.settingsSongLookupHint),
-            switchLabel: l10n.settingsSongLookup,
-            value: ref.watch(songLookupEnabledProvider),
-            onChanged: ref.read(songLookupEnabledProvider.notifier).set,
-          ),
       ],
     );
   }

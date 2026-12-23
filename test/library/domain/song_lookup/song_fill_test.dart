@@ -51,76 +51,58 @@ const help = SongRelease(
 );
 const love = SongRelease(album: 'Love Songs', compilation: true);
 
-SongFill fill(
+/// `field: from>to` for what a tap on the result would write.
+List<String> fill(
   TagDraft d, {
   String name = 'Yesterday',
   List<String> artists = const ['The Beatles'],
-  List<SongRelease> releases = const [help],
-  SongRelease? picked,
-  String? searched,
-  String? searchedArtist,
+  SongRelease? release = help,
 }) {
-  final query = SongQuery(
-    title: searched ?? name,
-    artist: searchedArtist ?? artists.join(', '),
-  );
   final match = rankSongMatches(
-    query: query,
-    durationMs: 200000,
-    albums: songAlbums(d),
+    query: SongQuery(title: name, artist: artists.join(', ')),
     candidates: [
       SongCandidate(
         id: 'a',
         title: name,
         artists: artists,
-        durationMs: 200000,
-        releases: releases,
+        releases: [?release],
       ),
     ],
   ).single;
-  return buildSongFill(d, match: match, query: query, release: picked);
+  return [
+    for (final c in songFillCells(d, match: match, release: release))
+      '${c.field.name}: ${d.shown(c.field) ?? ''}>${c.to ?? '∅'}',
+  ];
 }
 
-/// `field: from → to`, a star for a ticked row.
-List<String> lines(List<SongFillRow> rows) => [
-  for (final r in rows)
-    '${r.ticked ? '*' : ''}'
-        '${r.cells.map((c) => '${c.field.name}: ${c.from}>${c.to ?? '∅'}').join(', ')}',
-];
+/// The fill of [release], applied.
+void put(TagDraft d, SongRelease release) {
+  final match = rankSongMatches(
+    query: const SongQuery(title: 'Yesterday', artist: 'The Beatles'),
+    candidates: [
+      SongCandidate(
+        id: 'a',
+        title: 'Yesterday',
+        artists: const ['The Beatles'],
+        releases: [release],
+      ),
+    ],
+  ).single;
+  fillSong(d, songFillCells(d, match: match, release: release));
+}
 
 void main() {
-  test('empty title and artist of a match are ticked', () {
-    final f = fill(draft({}));
-    expect(lines(f.rows), ['*title: >Yesterday', '*artist: >The Beatles']);
-  });
-
-  test('a field with text is offered unticked, an equal one only counted', () {
-    final f = fill(draft({title: 'yesterday', artist: 'The Beatles'}));
-    expect(lines(f.rows), ['title: yesterday>Yesterday']);
-    expect(f.unchanged, 1);
-  });
-
-  test('no tick without a match', () {
-    final f = fill(draft({}), searched: 'Help');
-    expect(f.rows.map((r) => r.ticked), [false, false]);
-  });
-
-  test('the artists to compare include those of the song', () {
-    final f = fill(draft({artist: 'Oasis'}), searchedArtist: 'The Beatles');
-    expect(f.rows.map((r) => r.ticked), [false, false]);
-  });
-
-  test('"empty" also means never touched', () {
-    final cleared = draft({}, saved: {title: 'Old'});
-    expect(fill(cleared).rows.first.ticked, isFalse);
-    final typed = draft({title: 'Draft'})..type(title, '');
-    expect(typed.shown(title), '');
-    expect(fill(typed).rows.first.ticked, isFalse);
+  test('a title with text stays, also when cleared or typed before', () {
+    bool titled(TagDraft d) => fill(d).any((l) => l.startsWith('title:'));
+    expect(titled(draft({})), isTrue);
+    expect(titled(draft({title: 'yesterday'})), isFalse);
+    expect(titled(draft({}, saved: {title: 'Old'})), isFalse);
+    expect(titled(draft({title: 'Draft'})..type(title, '')), isFalse);
     final blanked = draft({title: 'x'}, saved: {title: null})..undo(title);
-    expect(fill(blanked).rows.first.ticked, isFalse);
+    expect(titled(blanked), isFalse);
   });
 
-  test('a title that is the file name may be ticked over', () {
+  test('a title that is the file name is filled over', () {
     TagDraft file({
       String kind = 'local',
       Map<TrackEditField, String?> saved = const {},
@@ -130,129 +112,49 @@ void main() {
       kind: kind,
       saved: saved,
     );
-    expect(fill(file()).rows.first.ticked, isTrue);
+    bool titled(TagDraft d) => fill(d).any((l) => l.startsWith('title:'));
+    expect(titled(file()), isTrue);
     for (final kind in ['subsonic', 'jellyfin', 'plugin']) {
-      expect(fill(file(kind: kind)).rows.first.ticked, isFalse, reason: kind);
+      expect(titled(file(kind: kind)), isFalse, reason: kind);
     }
-    expect(fill(file(saved: {title: 'x'})).rows.first.ticked, isFalse);
+    expect(titled(file(saved: {title: 'x'})), isFalse);
     final tag = draft({title: 'Other'}, locator: '/m/yesterday_01.mp3');
-    expect(fill(tag).rows.first.ticked, isFalse);
+    expect(titled(tag), isFalse);
   });
 
   test('a file name is not replaced across scripts', () {
-    bool ticked(String from, String to) => fill(
+    bool titled(String from, String to) => fill(
       draft({title: from}, locator: '/m/$from.mp3'),
       name: to,
-    ).rows.first.ticked;
-    expect(ticked('花束を君に', 'Hanataba wo Kimi ni'), isFalse);
-    expect(ticked('사랑', 'Sarang'), isFalse);
-    expect(ticked('Привет', 'Privet'), isFalse);
-    expect(ticked('ラーメン', '拉麺'), isTrue);
-    expect(ticked('01 - yesterday', 'Yesterday'), isTrue);
-    expect(ticked('사랑 love', 'love 사랑'), isTrue);
+    ).any((l) => l.startsWith('title:'));
+    expect(titled('花束を君に', 'Hanataba wo Kimi ni'), isFalse);
+    expect(titled('사랑', 'Sarang'), isFalse);
+    expect(titled('Привет', 'Privet'), isFalse);
+    expect(titled('ラーメン', '拉麺'), isTrue);
+    expect(titled('01 - yesterday', 'Yesterday'), isTrue);
+    expect(titled('사랑 love', 'love 사랑'), isTrue);
   });
 
-  test('artist stays unticked when it decides the album', () {
-    SongFillRow artistRow(Map<TrackEditField, String?> v) =>
-        fill(draft(v)).rows.last;
-    expect(artistRow({album: 'Help!'}).ticked, isFalse);
-    expect(artistRow({album: 'Help!', albumArtist: 'X'}).ticked, isTrue);
-    expect(artistRow({}).ticked, isTrue);
-    final cleared = draft({album: 'Help!', albumArtist: 'X'})
-      ..type(albumArtist, '');
-    expect(fill(cleared).rows.last.ticked, isFalse);
-  });
-
-  test('several artists are joined and shown as they will split', () {
-    final f = fill(draft({}), artists: ['K', 'DA'], releases: []);
-    expect(f.rows.last.cells.single.to, 'K; DA');
-    expect(f.rows.last.cells.single.splitInto, ['K', 'DA']);
-    final slash = fill(draft({}), artists: ['K/DA'], releases: []);
-    expect(slash.rows.last.cells.single.splitInto, ['K', 'DA']);
-    expect(fill(draft({})).rows.last.cells.single.splitInto, isNull);
-  });
-
-  test('no release at the source', () {
-    final f = fill(draft({}), releases: []);
-    expect(f.albumMode, SongAlbumMode.none);
-    expect(f.albumRows, isEmpty);
-  });
-
-  test('a song without an album chooses first, even from one release', () {
-    for (final releases in [
-      [help],
-      [help, love],
-    ]) {
-      final f = fill(draft({}), releases: releases);
-      expect(f.albumMode, SongAlbumMode.choose);
-      expect(f.albumRows, isEmpty);
-      expect(f.releases.length, releases.length);
-    }
-  });
-
-  test('the only release of the own album: each field on its own', () {
-    final f = fill(
-      draft({album: 'Help!', date: '1965', trackNo: '2', trackTotal: '14'}),
-      releases: [love, help],
-    );
-    expect(f.albumMode, SongAlbumMode.sameAlbum);
-    expect(f.release, help);
-    expect(lines(f.albumRows), [
-      'albumArtist: >The Beatles',
-      'trackNo: 2>13',
-      'discNo: >1, discTotal: >1',
-    ]);
-    expect(f.unchanged, greaterThanOrEqualTo(3));
-  });
-
-  test('two releases of the own album, or another artist, ask', () {
-    const remaster = SongRelease(album: 'Help!', date: '2009');
-    final two = fill(draft({album: 'Help!'}), releases: [help, remaster]);
-    expect(two.albumMode, SongAlbumMode.choose);
-    final artists = fill(draft({album: 'Help!', albumArtist: 'Oasis'}));
-    expect(artists.albumMode, SongAlbumMode.choose);
-  });
-
-  test('order of the releases: own name, plugin order, compilations', () {
-    const x = SongRelease(album: 'X');
-    const own = SongRelease(album: 'Mine', compilation: true);
-    final f = fill(
-      draft({album: 'Mine', albumArtist: 'Z'}),
-      releases: [love, x, own],
-    );
-    expect(f.releases, [own, x, love]);
-  });
-
-  test('another album picked: one ticked group, old values cleared', () {
-    final d = draft({
-      album: 'My Mix',
-      albumArtist: 'Me',
-      date: '2000',
-      trackNo: '5',
-      trackTotal: '9',
-      discNo: '2',
-    });
-    final f = fill(d, releases: [help, love], picked: love);
-    expect(f.albumMode, SongAlbumMode.wholeGroup);
-    expect(lines(f.albumRows), [
-      '*album: My Mix>Love Songs',
-      '*albumArtist: Me>∅',
-      '*releaseDate: 2000>∅',
-      '*trackNo: 5>∅, trackTotal: 9>∅',
-      '*discNo: 2>∅',
-    ]);
+  test('several artists are joined', () {
+    final lines = fill(draft({}), artists: ['K', 'DA'], release: null);
+    expect(lines.last, 'artist: >K; DA');
   });
 
   test('a first album keeps what the source does not know', () {
-    final d = draft({date: '2000', trackNo: '5', discNo: '2'});
-    final f = fill(d, releases: [love], picked: love);
-    expect(lines(f.albumRows), ['*album: >Love Songs']);
+    final d = draft({
+      title: 'T',
+      artist: 'A',
+      date: '2000',
+      trackNo: '5',
+      discNo: '2',
+    });
+    expect(fill(d, release: love), ['album: >Love Songs']);
   });
 
   test('an album removed in the draft still clears the old numbers', () {
-    final d = draft({album: 'My Mix', trackNo: '5'})..type(album, '');
-    final f = fill(d, releases: [love], picked: love);
-    expect(lines(f.albumRows), ['*album: >Love Songs', '*trackNo: 5>∅']);
+    final d = draft({title: 'T', artist: 'A', album: 'My Mix', trackNo: '5'})
+      ..type(album, '');
+    expect(fill(d, release: love), ['album: >Love Songs', 'trackNo: 5>∅']);
   });
 
   test('a wrong field never clears', () {
@@ -261,63 +163,53 @@ void main() {
       wrong: {albumArtist, date, trackNo, trackTotal, discNo, discTotal},
     );
     final d = draft({
+      title: 'T',
+      artist: 'A',
       album: 'My Mix',
       albumArtist: 'Me',
       date: '2000',
       trackNo: '5',
       discNo: '1',
     });
-    final f = fill(d, releases: [broken], picked: broken);
-    expect(lines(f.albumRows), ['*album: My Mix>Other']);
+    expect(fill(d, release: broken), ['album: My Mix>Other']);
   });
 
   test('a number without a total', () {
-    SongFill on(String from, String total, {required String own, int no = 7}) {
-      final r = SongRelease(album: 'A', trackNo: no);
-      return fill(
-        draft({album: own, trackNo: from, trackTotal: total}),
-        releases: [r],
-        picked: r,
-      );
-    }
+    List<String> on(String total, {required String own}) => fill(
+      draft({
+        title: 'T',
+        artist: 'A',
+        album: own,
+        trackNo: '5',
+        trackTotal: total,
+      }),
+      release: const SongRelease(album: 'A', trackNo: 7),
+    ).where((l) => l.startsWith('track')).toList();
 
     // Same album and it fits: the total stays.
-    expect(lines(on('5', '9', own: 'A').albumRows), ['trackNo: 5>7']);
-    expect(lines(on('5', '6', own: 'A').albumRows), [
-      'trackNo: 5>7, trackTotal: 6>∅',
-    ]);
-    expect(
-      lines(on('5', '9', own: 'B').albumRows).last,
-      '*trackNo: 5>7, trackTotal: 9>∅',
-    );
+    expect(on('9', own: 'A'), ['trackNo: 5>7']);
+    expect(on('6', own: 'A'), ['trackNo: 5>7', 'trackTotal: 6>∅']);
+    expect(on('9', own: 'B'), ['trackNo: 5>7', 'trackTotal: 9>∅']);
   });
 
   test('a number equal but for leading zeros is the same', () {
-    final f = fill(draft({album: 'Help!', trackNo: '013', trackTotal: '14'}));
-    expect(
-      f.albumRows.expand((r) => r.cells).map((c) => c.field),
-      isNot(contains(trackNo)),
+    final lines = fill(
+      draft({album: 'Help!', trackNo: '013', trackTotal: '14'}),
     );
-  });
-
-  test('no album row is ever ticked by the app', () {
-    for (final values in <Map<TrackEditField, String?>>[
-      {},
-      {album: 'Help!'},
-      {album: 'Other'},
-    ]) {
-      final f = fill(draft(values));
-      expect(f.albumRows.where((r) => r.ticked), isEmpty, reason: '$values');
-    }
+    expect(lines.where((l) => l.startsWith('trackNo')), isEmpty);
   });
 
   test('applying goes through typing; nothing else changes', () {
-    final d = draft({album: 'My Mix', trackNo: '5', trackTotal: '9'});
-    final f = fill(d, releases: [love], picked: love);
-    applySongFill(d, f.albumRows);
+    final d = draft({
+      title: 'T',
+      artist: 'A',
+      album: 'My Mix',
+      trackNo: '5',
+      trackTotal: '9',
+    });
+    put(d, love);
     expect(d.shown(album), 'Love Songs');
     expect((d.shown(trackNo), d.shown(trackTotal)), ('', ''));
-    expect(d.shown(title), '');
     expect(d.canSave, isTrue);
     final set = d.ops().single.set;
     expect(set, {album: 'Love Songs', trackNo: null, trackTotal: null});
@@ -325,11 +217,9 @@ void main() {
 
   test('a second lookup in the same draft', () {
     final d = draft({});
-    applySongFill(d, fill(d, picked: help).albumRows);
+    put(d, help);
     expect(d.shown(date), '1965');
-    final second = fill(d, releases: [help, love], picked: love);
-    expect(second.albumMode, SongAlbumMode.wholeGroup);
-    applySongFill(d, second.albumRows);
+    put(d, love);
     expect(d.shown(album), 'Love Songs');
     expect(d.changed(date), isFalse);
     expect(d.changed(trackNo), isFalse);
@@ -346,7 +236,7 @@ void main() {
     ) {
       final d = draft(values);
       for (final r in picks) {
-        applySongFill(d, fill(d, releases: [r], picked: r).albumRows);
+        put(d, r);
       }
       return [for (final f in TrackEditField.values) d.shown(f)];
     }
@@ -360,7 +250,7 @@ void main() {
 
     test('the album it opened with', () {
       final values = {album: 'Mine', date: '2000', trackNo: '5'};
-      expect(after(values, [help, mine]), after(values, []));
+      expect(after(values, [help, mine]), after(values, [mine]));
     });
 
     test('an unusable field, on a song without an album', () {
@@ -389,65 +279,51 @@ void main() {
   });
 
   test('a song without any album keeps a typed value', () {
-    final d = draft({})..type(date, '1999');
-    final f = fill(d, releases: [love], picked: love);
-    expect(lines(f.albumRows), ['*album: >Love Songs']);
+    final d = draft({title: 'T', artist: 'A'})..type(date, '1999');
+    expect(fill(d, release: love), ['album: >Love Songs']);
   });
 
   test('the same album name by another artist is another album', () {
-    final d = draft({album: 'Help!', albumArtist: 'Oasis', date: '2000'});
+    final d = draft({
+      title: 'T',
+      artist: 'A',
+      album: 'Help!',
+      albumArtist: 'Oasis',
+      date: '2000',
+    });
     const undated = SongRelease(album: 'Help!', albumArtists: ['The Beatles']);
-    final f = fill(d, releases: [undated], picked: undated);
-    expect(lines(f.albumRows), [
-      '*albumArtist: Oasis>The Beatles',
-      '*releaseDate: 2000>∅',
+    expect(fill(d, release: undated), [
+      'albumArtist: Oasis>The Beatles',
+      'releaseDate: 2000>∅',
     ]);
   });
 
-  test('a value given back is not counted as agreeing', () {
-    final d = draft({title: 'Yesterday', artist: 'The Beatles', date: '2000'});
-    applySongFill(d, fill(d, picked: help).albumRows);
-    d.type(date, '2000');
-    final f = fill(d, releases: [love], picked: love);
-    expect(f.unchanged, 2);
-  });
-
   test('only number fields compare as numbers', () {
-    for (final (from, to) in [('007', '7'), ('0x10', '16')]) {
-      final f = fill(draft({title: from}), name: to);
-      expect(lines(f.rows).first, 'title: $from>$to');
+    for (final (from, to) in [('007', '7')]) {
+      final d = draft({title: from}, locator: '/m/$from.mp3');
+      expect(fill(d, name: to).first, 'title: $from>$to');
     }
   });
 
   test('decomposed accents are the same text', () {
-    final f = fill(draft({title: 'Vi\u0300 Anh'}), name: 'V\u00ec Anh');
-    expect(f.rows.map((r) => r.cells.single.field), [artist]);
-    expect(f.unchanged, 1);
+    final d = draft({title: 'Vi\u0300 Anh'}, locator: '/m/Vi\u0300 Anh.mp3');
+    final lines = fill(d, name: 'V\u00ec Anh');
+    expect(lines.where((l) => l.startsWith('title')), isEmpty);
   });
 
-  test('an unusable album artist does not make another album', () {
-    const r = SongRelease(album: 'Help!', wrong: {albumArtist});
-    final d = draft({album: 'Help!', albumArtist: 'X', date: '2000'});
-    expect(fill(d, releases: [r]).albumMode, SongAlbumMode.sameAlbum);
-  });
-
-  test('no album artist when opened: the artist stays unticked', () {
-    final d = draft({album: 'Help!'})..type(albumArtist, 'X');
-    expect(fill(d).rows.last.ticked, isFalse);
-  });
-
-  test('a "feat." in the opened title blocks the ticks', () {
-    final d = draft({title: 'Yesterday ft X'})..type(title, '');
-    expect(fill(d).rows.map((r) => r.ticked), [false, false]);
-  });
-
-  test('a store suffix does not make another album', () {
-    for (final suffix in [' - Single', ' - EP', ' - single']) {
-      final release = SongRelease(album: 'Help!$suffix', trackNo: 1);
-      final f = fill(draft({album: 'Help!'}), releases: [release]);
-      expect(f.albumMode, SongAlbumMode.sameAlbum, reason: suffix);
-      final other = fill(draft({album: 'Help!$suffix'}), releases: [help]);
-      expect(other.albumMode, SongAlbumMode.sameAlbum, reason: suffix);
+  test('an unusable album artist or a store suffix is the same album', () {
+    for (final release in const [
+      SongRelease(album: 'Help!', wrong: {albumArtist}),
+      SongRelease(album: 'Help! - Single'),
+      SongRelease(album: 'Help! - EP'),
+      SongRelease(album: 'Help! - single'),
+    ]) {
+      final d = draft({album: 'Help!', albumArtist: 'X', date: '2000'});
+      expect(
+        fill(d, release: release).where((l) => l.startsWith('releaseDate')),
+        isEmpty,
+        reason: release.album,
+      );
     }
   });
 
@@ -470,7 +346,7 @@ void main() {
   });
 
   group('one tap', () {
-    List<SongFillRow> rows(
+    List<SongFillCell> rows(
       TagDraft d, {
       String name = 'Yesterday',
       SongRelease? release = help,
@@ -487,7 +363,7 @@ void main() {
           ),
         ],
       ).single;
-      return songFillRows(d, match: match, query: query, release: release);
+      return songFillCells(d, match: match, release: release);
     }
 
     Map<TrackEditField, String?> filled(TagDraft d) => {

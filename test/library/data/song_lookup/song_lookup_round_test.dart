@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/library/data/song_lookup/song_lookup_client.dart';
 import 'package:hilody/src/library/domain/song_lookup/song_match.dart';
 import 'package:hilody/src/library/state/song_lookup/song_lookup_providers.dart';
@@ -150,7 +152,6 @@ void main() {
   ) async {
     final s = _Setup(tester);
     await s.start();
-    // The setting of the single lookup is off, and plays no part.
     final order = _ids.reversed.toList();
     final round = await s.ask(order);
     for (var done = 0; done < 10; done++) {

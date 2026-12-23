@@ -23,7 +23,7 @@ SongRowGroup songRowGroup(SongMatch match) =>
     : SongRowGroup.main;
 
 /// What one source says about a row. [match] and [release] are what
-/// `songFillRows` takes.
+/// `songFillCells` takes.
 class SongRowEntry {
   const SongRowEntry(this.sourceId, this.match, this.release);
 
