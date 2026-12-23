@@ -29,6 +29,8 @@ class SkinOverlayPainter extends CustomPainter {
     required this.showThumb,
     required this.particles,
     this.clock,
+    this.head,
+    this.turn = 0,
   }) : super(repaint: clock);
 
   final KSeekSkin skin;
@@ -54,6 +56,19 @@ class SkinOverlayPainter extends CustomPainter {
   final SkinParticles particles;
   final SeekClock? clock;
 
+  /// Where the position lies, instead of [progress] along the centre line.
+  final Offset? head;
+
+  /// Rotation of the thumb about the position.
+  final double turn;
+
+  Offset _head(Size size) =>
+      head ??
+      Offset(
+        inset + (size.width - 2 * inset) * progress.clamp(0.0, 1.0),
+        size.height / 2,
+      );
+
   /// Where the thumb of [skin] is drawn in a box of [size]: capped, anchored
   /// at the position. Null without a thumb.
   Rect? thumbRect(Size size) {
@@ -62,8 +77,7 @@ class SkinOverlayPainter extends CustomPainter {
     final capped = capSkinThumbSize(thumb.size);
     final ax = thumb.anchor.dx.clamp(0.0, 1.0);
     final ay = thumb.anchor.dy.clamp(0.0, 1.0);
-    final x = inset + (size.width - 2 * inset) * progress.clamp(0.0, 1.0);
-    final cy = size.height / 2;
+    final Offset(dx: x, dy: cy) = _head(size);
     return Rect.fromLTWH(
       x - ax * capped.width,
       cy - ay * capped.height,
@@ -81,6 +95,12 @@ class SkinOverlayPainter extends CustomPainter {
     final thumb = skin.thumb;
     final rect = thumbRect(size);
     if (thumb != null && rect != null && showThumb) {
+      final at = _head(size);
+      canvas
+        ..save()
+        ..translate(at.dx, at.dy)
+        ..rotate(turn)
+        ..translate(-at.dx, -at.dy);
       thumb.paint(
         canvas,
         rect,
@@ -90,6 +110,7 @@ class SkinOverlayPainter extends CustomPainter {
         tint: thumbTint,
         recolorColours: thumbRecolor,
       );
+      canvas.restore();
     }
   }
 
@@ -100,7 +121,7 @@ class SkinOverlayPainter extends CustomPainter {
     double time,
     double energy,
   ) {
-    final x = inset + (size.width - 2 * inset) * progress.clamp(0.0, 1.0);
+    final Offset(dx: x, dy: y) = _head(size);
     final spawn = playing && motion && showThumb;
     if (!motion || (energy <= 0 && !spawn)) {
       particles.clear();
@@ -109,7 +130,7 @@ class SkinOverlayPainter extends CustomPainter {
     }
     if (clock?.isFrozen ?? false) {
       if (spawn) {
-        particles.warmUpIfNeeded(time, emitter, x: x, y: size.height / 2);
+        particles.warmUpIfNeeded(time, emitter, x: x, y: y);
       } else {
         particles.clear();
         particles.lastTime = time;
@@ -117,7 +138,7 @@ class SkinOverlayPainter extends CustomPainter {
     } else {
       final dt = math.max(0.0, time - particles.lastTime);
       particles.lastTime = time;
-      particles.step(dt, emitter, spawn: spawn, x: x, y: size.height / 2);
+      particles.step(dt, emitter, spawn: spawn, x: x, y: y);
     }
     final capped = capSkinSize(emitter.size);
     final tint = emitterTint;
@@ -156,6 +177,8 @@ class SkinOverlayPainter extends CustomPainter {
       old.emitterTint != emitterTint ||
       !mapEquals(old.thumbRecolor, thumbRecolor) ||
       old.progress != progress ||
+      old.head != head ||
+      old.turn != turn ||
       old.inset != inset ||
       old.playing != playing ||
       old.motion != motion ||

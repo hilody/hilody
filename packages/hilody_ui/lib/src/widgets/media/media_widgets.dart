@@ -23,6 +23,7 @@ export 'k_scaled_band.dart';
 export 'k_play_button.dart' show KPlayButton;
 export 'k_play_mark.dart';
 export 'arc_geometry.dart';
+export 'k_arc_seek_bar.dart';
 export 'k_seek_bar.dart';
 export 'k_seek_bleed.dart';
 export 'k_seek_frozen_time.dart';
