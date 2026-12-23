@@ -1,9 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How often the wall-clock texts ("đến 23:40") look at the clock again.
 const sleepTimerClockRefresh = Duration(seconds: 15);
+
+/// The wall clock of the custom screen; a test overrides it.
+final sleepTimerWallClockProvider = Provider<DateTime Function()>(
+  (_) => DateTime.now,
+);
 
 /// Builds with the current wall-clock time and again every
 /// [sleepTimerClockRefresh], so a modal left open does not show a stale

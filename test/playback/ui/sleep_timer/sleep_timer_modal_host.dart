@@ -43,6 +43,21 @@ class FakeSleepTimer extends SleepTimer {
   }
 
   @override
+  bool startAt(DateTime at) {
+    calls.add('startAt:${at.hour}:${at.minute}:${at.second}');
+    final length = const Duration(minutes: 34, seconds: 30);
+    _start(
+      SleepTimerState(
+        mode: SleepTimerMode.minutes,
+        remaining: length,
+        setLength: length,
+        endsAt: at,
+      ),
+    );
+    return true;
+  }
+
+  @override
   void startTracks(int count) {
     calls.add('startTracks:$count');
     _start(
@@ -224,6 +239,7 @@ Future<SleepModalHost> pumpSleepModal(
   int queueTracks = 7,
   SleepTimerState? initial,
   bool play = true,
+  List<Override> overrides = const [],
 }) async {
   final ui = await pumpWithPlayer(
     tester,
@@ -239,6 +255,7 @@ Future<SleepModalHost> pumpSleepModal(
         queueRepeatsOne: queueRepeatsOne,
         queueTracks: queueTracks,
       ),
+      ...overrides,
     ],
   );
   final announced = <String>[];

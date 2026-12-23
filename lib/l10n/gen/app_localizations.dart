@@ -10062,6 +10062,54 @@ abstract class AppLocalizations {
   /// **'Sleep timer ended, playback paused'**
   String get sleepTimerAnnounceExpired;
 
+  /// No description provided for @sleepTimerKindAt.
+  ///
+  /// In en, this message translates to:
+  /// **'At time'**
+  String get sleepTimerKindAt;
+
+  /// No description provided for @sleepTimerAtTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'At a time…'**
+  String get sleepTimerAtTitle;
+
+  /// No description provided for @sleepTimerAtCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the stop time like an alarm'**
+  String get sleepTimerAtCaption;
+
+  /// No description provided for @sleepTimerFieldAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop time'**
+  String get sleepTimerFieldAt;
+
+  /// No description provided for @sleepTimerToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get sleepTimerToday;
+
+  /// No description provided for @sleepTimerTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow'**
+  String get sleepTimerTomorrow;
+
+  /// No description provided for @sleepTimerPillLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} left'**
+  String sleepTimerPillLeft(String duration);
+
+  /// No description provided for @sleepTimerAtTooFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the next 12 hours, up to {time}'**
+  String sleepTimerAtTooFar(String time);
+
   /// No description provided for @historyTitle.
   ///
   /// In en, this message translates to:

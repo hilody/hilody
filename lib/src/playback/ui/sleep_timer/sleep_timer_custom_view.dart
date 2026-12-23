@@ -12,8 +12,9 @@ import 'sleep_timer_parts.dart';
 import 'sleep_timer_preset_chips.dart';
 import 'sleep_timer_texts.dart';
 
-/// Second screen: minutes or a number of tracks, set by the buttons, the
-/// number, the ruler or a chip, then started with "Bắt đầu" (or Enter).
+/// Second screen: minutes, a clock time or a number of tracks, set by the
+/// buttons, the number, the ruler or a chip, then started with "Bắt đầu" (or
+/// Enter).
 class SleepTimerCustomView extends ConsumerWidget {
   const SleepTimerCustomView({
     super.key,
@@ -35,14 +36,19 @@ class SleepTimerCustomView extends ConsumerWidget {
   final VoidCallback onCancel;
 
   bool get _tracks => draft.kind == SleepTimerKind.tracks;
+  bool get _at => draft.kind == SleepTimerKind.at;
 
   /// One step; a button that turns off by it hands focus to its pair.
-  void _step(int direction) {
-    final next = draft.stepped(direction);
+  void _step(int direction, DateTime now) {
+    final next = _at
+        ? draft.steppedClock(now, direction)
+        : draft.stepped(direction);
     onDraft(next);
-    if (!next.canStepDown && focus.customMinus.hasFocus) {
+    final down = _at ? next.canStepClock(now, -1) : next.canStepDown;
+    final up = _at ? next.canStepClock(now, 1) : next.canStepUp;
+    if (!down && focus.customMinus.hasFocus) {
       focus.customPlus.requestFocus();
-    } else if (!next.canStepUp && focus.customPlus.hasFocus) {
+    } else if (!up && focus.customPlus.hasFocus) {
       focus.customMinus.requestFocus();
     }
   }
@@ -51,7 +57,6 @@ class SleepTimerCustomView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final texts = SleepTimerTexts.of(context);
     final l10n = texts.l10n;
-    final range = draft.range;
     final running = ref.watch(sleepTimerProvider.select((s) => s.active));
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     return Column(
@@ -70,135 +75,194 @@ class SleepTimerCustomView extends ConsumerWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.x4,
-            KSpace.x2,
-            KSpace.x4,
-            KSpace.x2,
+        SleepTimerClockBuilder(
+          clock: ref.watch(sleepTimerWallClockProvider),
+          builder: _body,
+        ),
+      ],
+    );
+  }
+
+  Widget _body(BuildContext context, DateTime now) {
+    final texts = SleepTimerTexts.of(context);
+    final l10n = texts.l10n;
+    final range = draft.range;
+    final minute = _at ? draft.clockMinute(now) : 0;
+    final tooFar = _at && draft.tooFar(now);
+    final clockRange = draft.clockRulerRange(now);
+    final clockPresets = draft.clockPresets(now);
+    final canDown = _at ? draft.canStepClock(now, -1) : draft.canStepDown;
+    final canUp = _at ? draft.canStepClock(now, 1) : draft.canStepUp;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        KSpace.x4,
+        KSpace.x2,
+        KSpace.x4,
+        KSpace.x2,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KSegmented<SleepTimerKind>(
+            semanticLabel: l10n.sleepTimerKindLabel,
+            value: draft.kind,
+            segments: [
+              KSegment(
+                value: SleepTimerKind.minutes,
+                label: l10n.sleepTimerKindMinutes,
+              ),
+              KSegment(value: SleepTimerKind.at, label: l10n.sleepTimerKindAt),
+              KSegment(
+                value: SleepTimerKind.tracks,
+                label: l10n.sleepTimerKindTracks,
+              ),
+            ],
+            onChanged: (kind) => onDraft(draft.withKind(kind, now)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          const SizedBox(height: KSpace.x3),
+          Row(
             children: [
-              KSegmented<SleepTimerKind>(
-                semanticLabel: l10n.sleepTimerKindLabel,
-                value: draft.kind,
-                segments: [
-                  KSegment(
-                    value: SleepTimerKind.minutes,
-                    label: l10n.sleepTimerKindMinutes,
-                  ),
-                  KSegment(
-                    value: SleepTimerKind.tracks,
-                    label: l10n.sleepTimerKindTracks,
-                  ),
-                ],
-                onChanged: (kind) => onDraft(draft.withKind(kind)),
-              ),
-              const SizedBox(height: KSpace.x3),
-              Row(
-                children: [
-                  KStepButton(
-                    icon: KIcons.remove,
-                    focusNode: focus.customMinus,
-                    semanticLabel: _tracks
-                        ? l10n.sleepTimerRemoveTrack
-                        : l10n.sleepTimerRemoveMinutes(range.step),
-                    onPressed: draft.canStepDown ? () => _step(-1) : null,
-                  ),
-                  Expanded(
-                    child: SleepTimerNumberField(
-                      value: draft.value,
-                      range: range,
-                      focusNode: focus.number,
-                      semanticsLabel: _tracks
-                          ? l10n.sleepTimerKindTracks
-                          : l10n.sleepTimerFieldMinutes,
-                      onChanged: (v) => onDraft(draft.withValue(v)),
-                      onSubmit: onStart,
-                    ),
-                  ),
-                  KStepButton(
-                    icon: KIcons.add,
-                    focusNode: focus.customPlus,
-                    semanticLabel: _tracks
-                        ? l10n.sleepTimerAddTrack
-                        : l10n.sleepTimerAddMinutes(range.step),
-                    onPressed: draft.canStepUp ? () => _step(1) : null,
-                  ),
-                ],
-              ),
-              // Touch shells: room for the caret of the number above, so it never
-              // reaches the unit.
-              if (FormFactor.of(context) != FormFactor.desktop)
-                const SizedBox(height: KSpace.x1),
-              Text(
-                _tracks
-                    ? texts.unitTracks(draft.value)
-                    : texts.unitMinutes(draft.value),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: KSpace.x2),
-              KRuler(
-                min: range.min,
-                max: range.rulerMax,
-                value: draft.rulerValue,
-                majorEvery: range.rulerMajorEvery,
-                labelEvery: range.rulerLabelEvery,
+              KStepButton(
+                icon: KIcons.remove,
+                focusNode: focus.customMinus,
                 semanticLabel: _tracks
-                    ? l10n.sleepTimerKindTracks
-                    : l10n.sleepTimerFieldMinutes,
-                valueLabel: (v) => _tracks
-                    ? l10n.sleepTimerTracksCount(v)
-                    : texts.durationWords(v),
-                tickLabel: _tracks ? null : (v) => _rulerTick(texts, v),
-                onChanged: (v) => onDraft(draft.withValue(v)),
-                onSubmit: onStart,
+                    ? l10n.sleepTimerRemoveTrack
+                    : l10n.sleepTimerRemoveMinutes(sleepMinutesRange.step),
+                onPressed: canDown ? () => _step(-1, now) : null,
               ),
-              const SizedBox(height: KSpace.x2),
-              Center(
-                child: _tracks
-                    ? KPill(
-                        icon: KIcons.songs,
-                        label: texts.stopsAfterTracks(draft.tracks),
+              Expanded(
+                child: _at
+                    ? SleepTimerNumberField.clock(
+                        value: minute,
+                        focusNode: focus.number,
+                        semanticsLabel: l10n.sleepTimerFieldAt,
+                        onChanged: (v) => onDraft(draft.withClock(v)),
+                        onSubmit: onStart,
                       )
-                    : SleepTimerClockBuilder(
-                        builder: (context, now) => KPill(
-                          icon: KIcons.sleepAt,
-                          label: texts.stopsAt(now, draft.minutes),
-                        ),
+                    : SleepTimerNumberField(
+                        value: draft.value,
+                        range: range,
+                        focusNode: focus.number,
+                        semanticsLabel: _tracks
+                            ? l10n.sleepTimerKindTracks
+                            : l10n.sleepTimerFieldMinutes,
+                        onChanged: (v) => onDraft(draft.withValue(v)),
+                        onSubmit: onStart,
                       ),
               ),
-              const SizedBox(height: KSpace.x3),
-              SleepTimerPresetChips(
-                // A new row per kind: it opens scrolled to its chosen chip.
-                key: ValueKey(draft.kind),
-                presets: range.presets,
-                selected: draft.matchingPreset,
-                label: (p) => _tracks ? '$p' : texts.chipLabel(p),
-                tooltip: (p) => _tracks
-                    ? l10n.sleepTimerTracksCount(p)
-                    : texts.durationWords(p),
-                onSelected: (p) => onDraft(draft.withValue(p)),
-              ),
-              SleepTimerFooter(
-                children: [
-                  KModalButton(
-                    label: l10n.sleepTimerCancel,
-                    emphasis: KModalEmphasis.text,
-                    onPressed: onCancel,
-                  ),
-                  KModalButton(label: l10n.sleepTimerStart, onPressed: onStart),
-                ],
+              KStepButton(
+                icon: KIcons.add,
+                focusNode: focus.customPlus,
+                semanticLabel: _tracks
+                    ? l10n.sleepTimerAddTrack
+                    : l10n.sleepTimerAddMinutes(sleepMinutesRange.step),
+                onPressed: canUp ? () => _step(1, now) : null,
               ),
             ],
           ),
-        ),
-      ],
+          // Touch shells: room for the caret of the number above, so it never
+          // reaches the unit.
+          if (FormFactor.of(context) != FormFactor.desktop)
+            const SizedBox(height: KSpace.x1),
+          Text(
+            _at
+                ? (draft.moment(now).day == now.day
+                      ? l10n.sleepTimerToday
+                      : l10n.sleepTimerTomorrow)
+                : _tracks
+                ? texts.unitTracks(draft.value)
+                : texts.unitMinutes(draft.value),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: KSpace.x2),
+          // shortcut: the clock time ruler rebuilds as the minute changes, so a
+          // drag across that instant stops; hold the window while dragging if it
+          // is ever noticed.
+          KRuler(
+            min: _at ? clockRange.min : range.min,
+            max: _at ? clockRange.max : range.rulerMax,
+            value: _at ? draft.clockRulerValue(now) : draft.rulerValue,
+            majorEvery: _at ? 5 : range.rulerMajorEvery,
+            labelEvery: _at ? 15 : range.rulerLabelEvery,
+            semanticLabel: _at
+                ? l10n.sleepTimerFieldAt
+                : _tracks
+                ? l10n.sleepTimerKindTracks
+                : l10n.sleepTimerFieldMinutes,
+            valueLabel: (v) => _at
+                ? formatClockMinute(v % 1440)
+                : _tracks
+                ? l10n.sleepTimerTracksCount(v)
+                : texts.durationWords(v),
+            tickLabel: _at
+                ? (v) => formatClockMinute(v % 1440)
+                : _tracks
+                ? null
+                : (v) => _rulerTick(texts, v),
+            onChanged: (v) =>
+                onDraft(_at ? draft.withClock(v) : draft.withValue(v)),
+            onSubmit: onStart,
+          ),
+          const SizedBox(height: KSpace.x2),
+          Center(
+            child: _at
+                ? KPill(
+                    icon: KIcons.sleepAt,
+                    error: tooFar,
+                    label: tooFar
+                        ? texts.tooFar(now)
+                        : texts.timeLeftUntil(now, draft.moment(now)),
+                  )
+                : _tracks
+                ? KPill(
+                    icon: KIcons.songs,
+                    label: texts.stopsAfterTracks(draft.tracks),
+                  )
+                : KPill(
+                    icon: KIcons.sleepAt,
+                    label: texts.stopsAt(now, draft.minutes),
+                  ),
+          ),
+          const SizedBox(height: KSpace.x3),
+          SleepTimerPresetChips(
+            // A new row per kind: it opens scrolled to its chosen chip.
+            key: ValueKey(draft.kind),
+            presets: _at ? clockPresets : range.presets,
+            selected: _at
+                ? (clockPresets.contains(minute) ? minute : null)
+                : draft.matchingPreset,
+            label: (p) => _at
+                ? formatClockMinute(p)
+                : _tracks
+                ? '$p'
+                : texts.chipLabel(p),
+            tooltip: (p) => _at
+                ? formatClockMinute(p)
+                : _tracks
+                ? l10n.sleepTimerTracksCount(p)
+                : texts.durationWords(p),
+            onSelected: (p) =>
+                onDraft(_at ? draft.withClock(p) : draft.withValue(p)),
+          ),
+          SleepTimerFooter(
+            children: [
+              KModalButton(
+                label: l10n.sleepTimerCancel,
+                emphasis: KModalEmphasis.text,
+                onPressed: onCancel,
+              ),
+              KModalButton(
+                label: l10n.sleepTimerStart,
+                onPressed: tooFar ? null : onStart,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

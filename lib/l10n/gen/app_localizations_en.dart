@@ -7776,6 +7776,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerAnnounceExpired => 'Sleep timer ended, playback paused';
 
   @override
+  String get sleepTimerKindAt => 'At time';
+
+  @override
+  String get sleepTimerAtTitle => 'At a time…';
+
+  @override
+  String get sleepTimerAtCaption => 'Set the stop time like an alarm';
+
+  @override
+  String get sleepTimerFieldAt => 'Stop time';
+
+  @override
+  String get sleepTimerToday => 'today';
+
+  @override
+  String get sleepTimerTomorrow => 'tomorrow';
+
+  @override
+  String sleepTimerPillLeft(String duration) {
+    return '$duration left';
+  }
+
+  @override
+  String sleepTimerAtTooFar(String time) {
+    return 'Only the next 12 hours, up to $time';
+  }
+
+  @override
   String get historyTitle => 'History';
 
   @override

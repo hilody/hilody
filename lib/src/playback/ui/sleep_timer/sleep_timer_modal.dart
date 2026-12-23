@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/playback_providers.dart';
 import '../../state/sleep_timer_provider.dart';
 import 'sleep_timer_announce.dart';
+import 'sleep_timer_clock_builder.dart';
 import 'sleep_timer_custom_view.dart';
 import 'sleep_timer_draft.dart';
 import 'sleep_timer_focus.dart';
@@ -187,7 +188,10 @@ class _SleepTimerTilesSheetState extends ConsumerState<_SleepTimerTilesSheet>
     try {
       final outcome = await _showCustomSheet(
         context,
-        initialDraft: const SleepTimerDraft().withKind(kind),
+        initialDraft: const SleepTimerDraft().withKind(
+          kind,
+          ref.read(sleepTimerWallClockProvider)(),
+        ),
         onBeforeStart: () {
           if (mounted) setState(() => _childStarted = true);
           widget.onBeforeStart?.call();
@@ -204,11 +208,11 @@ class _SleepTimerTilesSheetState extends ConsumerState<_SleepTimerTilesSheet>
           await _openRunningChild();
         }
       } else {
-        _restoreDesktopFocus(
-          kind == SleepTimerKind.minutes
-              ? _focus.customTile.requestFocus
-              : _focus.focusAfterTracks,
-        );
+        _restoreDesktopFocus(switch (kind) {
+          SleepTimerKind.minutes => _focus.customTile.requestFocus,
+          SleepTimerKind.at => _focus.focusAtTime,
+          SleepTimerKind.tracks => _focus.focusAfterTracks,
+        });
       }
     } finally {
       _openingChild = false;
@@ -480,9 +484,15 @@ class _SleepTimerCustomSheetState extends ConsumerState<_SleepTimerCustomSheet>
   }
 
   void _startAndClose() {
+    final now = ref.read(sleepTimerWallClockProvider)();
+    // A time too far ahead keeps the screen (and the running timer) as is.
+    if (_draft.kind == SleepTimerKind.at && _draft.tooFar(now)) {
+      setState(() {});
+      return;
+    }
     widget.onBeforeStart?.call();
     final timer = ref.read(sleepTimerProvider.notifier);
-    _draft.startOn(timer);
+    if (!_draft.startOn(timer, now)) return;
     final started = ref.read(sleepTimerProvider);
     if (started.active) {
       _announcer.say(

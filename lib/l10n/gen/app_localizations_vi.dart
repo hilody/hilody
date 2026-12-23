@@ -6955,6 +6955,34 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hẹn giờ ngủ đã hết, nhạc đã tạm dừng';
 
   @override
+  String get sleepTimerKindAt => 'Vào lúc';
+
+  @override
+  String get sleepTimerAtTitle => 'Vào lúc…';
+
+  @override
+  String get sleepTimerAtCaption => 'Đặt giờ tắt như báo thức';
+
+  @override
+  String get sleepTimerFieldAt => 'Giờ tắt';
+
+  @override
+  String get sleepTimerToday => 'hôm nay';
+
+  @override
+  String get sleepTimerTomorrow => 'ngày mai';
+
+  @override
+  String sleepTimerPillLeft(String duration) {
+    return 'Còn $duration';
+  }
+
+  @override
+  String sleepTimerAtTooFar(String time) {
+    return 'Chỉ hẹn được trong 12 giờ tới, đến $time';
+  }
+
+  @override
   String get historyTitle => 'Lịch sử';
 
   @override
