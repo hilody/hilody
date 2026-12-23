@@ -218,6 +218,19 @@ void main() {
       SkillMdErrorKind.conflictingTools,
       4,
     ),
+    (file('hilody-tools: none'), SkillMdErrorKind.badLine, 2),
+    (file('metadata:\n  allowed-tools: Read'), SkillMdErrorKind.badLine, 3),
+    (file('license: MIT\n allowed-tools: Read'), SkillMdErrorKind.badLine, 3),
+    (
+      file('metadata:\n  x: 1\n   hilody-tools: none'),
+      SkillMdErrorKind.badLine,
+      4,
+    ),
+    (
+      file('license: MIT\n  x:\n    allowed-tools: Read'),
+      SkillMdErrorKind.badLine,
+      4,
+    ),
   ];
   for (final (i, (text, kind, line)) in errors.indexed) {
     test('error $i is ${kind.name}', () {

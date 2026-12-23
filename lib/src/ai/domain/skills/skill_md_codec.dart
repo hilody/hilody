@@ -132,7 +132,9 @@ SkillMdResult _parse(String text) {
     if (lines[i].contains('\t')) throw _Fail(SkillMdErrorKind.tab, i + 1);
   }
 
-  final entries = _entries([for (var i = 1; i < end; i++) (i + 1, lines[i])]);
+  final front = [for (var i = 1; i < end; i++) (i + 1, lines[i])];
+  _refuseNestedScope(front);
+  final entries = _entries(front);
   var name = '';
   var description = '';
   var displayName = '';
@@ -147,8 +149,14 @@ SkillMdResult _parse(String text) {
         description = _singleValue(entry);
       case 'allowed-tools':
         declared = _tools(entry);
+      case _toolsKey:
+        throw _Fail(SkillMdErrorKind.badLine, entry.line);
       case 'metadata':
         final metadata = _metadata(entry);
+        final misplaced = metadata['allowed-tools'];
+        if (misplaced != null) {
+          throw _Fail(SkillMdErrorKind.badLine, misplaced.line);
+        }
         final display = metadata[_displayNameKey];
         if (display != null) displayName = _singleValue(display);
         final scope = metadata[_toolsKey];
@@ -190,6 +198,32 @@ SkillMdResult _parse(String text) {
     hasToolsLine: declared != null,
     removedInvisible: removed,
   );
+}
+
+/// Refuses an indented line that starts with a scope key below a line that
+/// already has a value: skipping it would widen the scope. Such a key under
+/// keys with empty values is an unknown key's own.
+void _refuseNestedScope(List<(int, String)> lines) {
+  // The lines above, by growing indent, and whether each is a key alone.
+  final above = <(int, bool)>[];
+  for (final (number, line) in lines) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
+    final indent = line.length - line.trimLeft().length;
+    while (above.isNotEmpty && above.last.$1 >= indent) {
+      above.removeLast();
+    }
+    if ((trimmed.startsWith('allowed-tools') ||
+            trimmed.startsWith(_toolsKey)) &&
+        above.any((a) => !a.$2)) {
+      throw _Fail(SkillMdErrorKind.badLine, number);
+    }
+    final match = _keyLine.firstMatch(trimmed);
+    above.add((
+      indent,
+      match != null && _isEmptyValue((match[2] ?? '').trim()),
+    ));
+  }
 }
 
 /// Splits lines into the entries of one mapping level (indent 0). Blank and
