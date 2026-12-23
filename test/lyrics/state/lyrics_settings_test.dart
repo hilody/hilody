@@ -36,12 +36,12 @@ void main() {
     expect(lyricsNowPlayingPlaceSetting.key, 'lyrics.now_playing_place');
   });
 
-  test('the place of the lyrics round trips; "cover" is not offered', () async {
+  test('the place of the lyrics round trips', () async {
     await c
         .read(lyricsNowPlayingPlaceProvider.notifier)
-        .set(LyricsNowPlayingPlace.title);
-    expect(store.read('lyrics.now_playing_place'), 'title');
-    await store.write('lyrics.now_playing_place', 'cover');
+        .set(LyricsNowPlayingPlace.cover);
+    expect(store.read('lyrics.now_playing_place'), 'cover');
+    await store.write('lyrics.now_playing_place', 'bar');
     final again = ProviderContainer(
       overrides: [settingsStoreProvider.overrideWithValue(store)],
     );

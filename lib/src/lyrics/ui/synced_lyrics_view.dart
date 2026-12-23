@@ -47,6 +47,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.autoReturn,
     this.trackId,
     this.onDownloadDict,
+    this.dictPrompt = true,
   });
 
   final Lyrics lyrics;
@@ -68,6 +69,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   /// Optional override callback when the user taps Download on the dictionary
   /// prompt; defaults to `dictCatalogProvider.download(lang)`.
   final void Function(ReadingLang lang)? onDownloadDict;
+
+  /// Whether the notice about a missing dictionary may take room here.
+  final bool dictPrompt;
 
   @override
   ConsumerState<SyncedLyricsView> createState() => _SyncedLyricsViewState();
@@ -225,11 +229,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LyricsDictPrompt(
-            readingKey: readingKey,
-            sidePadding: widget.sidePadding,
-            onDownload: widget.onDownloadDict,
-          ),
+          if (widget.dictPrompt)
+            LyricsDictPrompt(
+              readingKey: readingKey,
+              sidePadding: widget.sidePadding,
+              onDownload: widget.onDownloadDict,
+            ),
           Expanded(
             child: SyncedLyricsList(
               scroll: scroll,

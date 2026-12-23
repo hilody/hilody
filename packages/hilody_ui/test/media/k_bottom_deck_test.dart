@@ -634,6 +634,14 @@ void main() {
       expect(find.bySemanticsLabel('L, S'), findsOneWidget);
     });
 
+    testWidgets('the card has no lower corners', (tester) async {
+      await pump(tester, row: 144);
+      final radius = tester.widget<KPressable>(find.byType(KPressable)).radius;
+      expect(radius!.bottomLeft, Radius.zero);
+      expect(radius.bottomRight, Radius.zero);
+      expect(radius.topLeft, isNot(Radius.zero));
+    });
+
     testWidgets('a page that fits itself does not fade', (tester) async {
       await pump(tester, row: 144, fade: false);
       expect(find.byType(ShaderMask), findsNothing);

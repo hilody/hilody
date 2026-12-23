@@ -201,8 +201,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
   `MobileNowPlaying` has no header: a pull or the cover's screen reader button
   collapses it. `NowPlayingScrollPage` shows `CoverSwiper`, the lyrics where
-  `nowPlayingLayout` draws them (under the cover or under the title, else in the
-  card; only one is built, so hidden lyrics never trigger translation), the
+  `nowPlayingLayout` draws them (on the other side of the cover, under the cover
+  or under the title, else in the card; only one is built, and the cover's
+  lyrics side only while turned, so hidden lyrics never trigger translation), the
   title row with the heart and ⋮, `NowPlayingSeekControls`,
   `NowPlayingSoundBar`, and `NowPlayingDeck` (a `KBottomDeck`: "Song info" opens
   the info page, "Next up" the queue, and where the lyrics are in the card a
@@ -219,7 +220,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   only while that page shows); the lyrics page shows the sung line, its reading
   and translation and the next line (`DeckLyrics`). Hiding the lyrics leaves
   the cover and the row as they are. The page keeps one watcher of the
-  playing lyrics, so the automatic search runs in every case. A song
+  playing lyrics, so the automatic search runs in every case. With the
+  lyrics on the cover (`NowPlayingCoverSides`; a cover of 192 or more, sharing
+  the room like the card kind, the deck without a lyrics page) a tap or the
+  cover's named screen reader action turns it, ⋮ "Show / Hide lyrics" does the
+  same, and `lyricsCoverSideProvider` keeps the side over song changes. The
+  lyrics side is `LyricsBody` (or the state with its action) over the cover
+  decoded tiny, which blurs it once per song, under its own `KPullScope`
+  (`pullAtEnd: false`) and `PrimaryScrollController`; a hold opens
+  `LyricsScreen`, a swipe still changes the song. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
   ⋮ menu. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as

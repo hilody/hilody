@@ -8543,6 +8543,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsHideRow => 'Hide lyrics';
 
   @override
+  String get lyricsOpenScreen => 'Open lyrics screen';
+
+  @override
   String get lyricsPlaceRow => 'Lyrics style…';
 
   @override
@@ -8561,10 +8564,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'On small screens, Under the cover and Under the title show as Card.';
+      'On small screens, On the cover, Under the cover and Under the title show as Card.';
 
   @override
   String get lyricsPlaceCard => 'Card';
+
+  @override
+  String get lyricsPlaceCover => 'On the cover';
 
   @override
   String get lyricsPlaceUnder => 'Under the cover';
@@ -8575,6 +8581,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsPlaceCardDesc =>
       'The line being sung and the next, on the card below the buttons';
+
+  @override
+  String get lyricsPlaceCoverDesc => 'Tap the cover to see the lyrics';
 
   @override
   String get lyricsPlaceUnderDesc => 'One line, centred';

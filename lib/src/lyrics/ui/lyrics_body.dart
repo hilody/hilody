@@ -48,10 +48,17 @@ class LyricsBody extends ConsumerWidget {
     final fontScale = ref.watch(lyricsFontScaleProvider).factor;
     final align = ref.watch(lyricsAlignProvider);
     final dim = ref.watch(lyricsDimProvider);
-    final autoReturn = ref.watch(lyricsAutoReturnProvider);
+    // Over the cover the view always comes back to the sung line.
+    final autoReturn = surface == KLyricsSurface.cover
+        ? LyricsAutoReturn.s5
+        : ref.watch(lyricsAutoReturnProvider);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
-    watchLyricsOpen(context, ref, trackId);
+    // The lyrics on the cover only show the saved readings: they never ask
+    // for a new one.
+    if (surface != KLyricsSurface.cover) {
+      watchLyricsOpen(context, ref, trackId);
+    }
     return switch (playing.lyrics) {
       LyricsLoading() => const SizedBox.expand(),
       LyricsShown(:final lyrics) => KLyricsMetricsBuilder(
@@ -89,10 +96,16 @@ class LyricsBody extends ConsumerWidget {
       return PlainLyricsView(
         key: ValueKey((playing.entryId, lyrics)),
         lyrics: lyrics,
-        lineSize: size,
+        // Over the cover the plain text keeps the card's size.
+        lineSize: surface == KLyricsSurface.cover
+            ? KLyricsMetrics.cardPlainLineSize /
+                  KLyricsMetrics.plainScale *
+                  fontScale
+            : size,
         sidePadding: metrics.sidePadding,
         align: align,
         trackId: playing.trackId,
+        dictPrompt: surface != KLyricsSurface.cover,
       );
     }
     return SyncedLyricsView(
@@ -105,6 +118,7 @@ class LyricsBody extends ConsumerWidget {
       align: align,
       autoReturn: autoReturn,
       trackId: playing.trackId,
+      dictPrompt: surface != KLyricsSurface.cover,
     );
   }
 }

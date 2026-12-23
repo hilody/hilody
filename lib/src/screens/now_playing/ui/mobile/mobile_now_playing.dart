@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show ValueListenable, precisionErrorTolerance, visibleForTesting;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -15,6 +16,7 @@ import '../../../../library/ui/menus/menu_presenter.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../media/domain/track_info.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
+import '../../../../lyrics/state/lyrics_cover_side_provider.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
@@ -106,6 +108,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   /// Keeps the deck's page when it moves between pinned and scrolled.
   final _deckKey = GlobalKey();
 
+  /// The lyrics kind the page last drew.
+  NowPlayingLyricsKind _drawn = NowPlayingLyricsKind.card;
+
   /// The song a tap for its info is waiting for.
   TrackId? _infoWaitFor;
 
@@ -161,13 +166,18 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     ref.listen(playingLyricsProvider, (_, _) {});
     final place = switch (ref.watch(lyricsNowPlayingPlaceProvider)) {
       LyricsNowPlayingPlace.card => NowPlayingLyricsKind.card,
+      LyricsNowPlayingPlace.cover => NowPlayingLyricsKind.cover,
       LyricsNowPlayingPlace.under => NowPlayingLyricsKind.under,
       LyricsNowPlayingPlace.title => NowPlayingLyricsKind.title,
     };
     final translationSize = ref.watch(translationSizeProvider);
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     void openMenu() => unawaited(
-      openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
+      openNowPlayingSongMenu(
+        context,
+        closeNowPlaying: widget.onClose,
+        coverSides: _drawn == NowPlayingLyricsKind.cover,
+      ),
     );
     final openInfo = trackId == null
         ? null
@@ -192,14 +202,22 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 lineHidden: lineHidden,
                 lyrics: place,
                 reservedBelow: _reservedBelow(context),
-                cover: (context, budget) => _CoverHandle(
-                  onClose: widget.onClose,
-                  child: NowPlayingCover(
-                    onSkip: holdForSkip,
-                    flight: widget.flight,
-                    heightBudget: budget,
-                  ),
-                ),
+                cover: (context, budget, drawn) {
+                  _drawn = drawn;
+                  final twoSided = drawn == NowPlayingLyricsKind.cover;
+                  return _CoverHandle(
+                    onClose: widget.onClose,
+                    twoSided: twoSided,
+                    onOpenLyrics: widget.onOpenLyrics,
+                    child: NowPlayingCover(
+                      onSkip: holdForSkip,
+                      flight: widget.flight,
+                      heightBudget: budget,
+                      twoSided: twoSided,
+                      onOpenLyrics: widget.onOpenLyrics,
+                    ),
+                  );
+                },
                 lineHeight: NowPlayingLyricLine.heightFor(
                   context,
                   translationSize,
@@ -334,19 +352,40 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
 /// The cover as the page's handle: a mouse pull from it collapses the page
 /// (the scroll view swallows mouse drags), and a screen reader gets a button
-/// that does the same.
-class _CoverHandle extends StatelessWidget {
-  const _CoverHandle({required this.onClose, required this.child});
+/// that does the same; with [twoSided], named actions that turn the cover and
+/// open the lyrics screen.
+class _CoverHandle extends ConsumerWidget {
+  const _CoverHandle({
+    required this.onClose,
+    required this.twoSided,
+    required this.onOpenLyrics,
+    required this.child,
+  });
 
   final VoidCallback onClose;
+  final bool twoSided;
+  final VoidCallback? onOpenLyrics;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
     container: true,
     button: true,
     label: AppLocalizations.of(context).playbackMinimize,
     onTap: onClose,
+    customSemanticsActions: !twoSided
+        ? null
+        : {
+            CustomSemanticsAction(
+              label: ref.watch(lyricsCoverSideProvider)
+                  ? AppLocalizations.of(context).lyricsHideRow
+                  : AppLocalizations.of(context).lyricsShowAgain,
+            ): () =>
+                ref.read(lyricsCoverSideProvider.notifier).turn(),
+            CustomSemanticsAction(
+              label: AppLocalizations.of(context).lyricsOpenScreen,
+            ): ?onOpenLyrics,
+          },
     child: KPullArea(
       devices: const {PointerDeviceKind.mouse},
       onStart: () {

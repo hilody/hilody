@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../text/domain/romanizer.dart';
 import '../../../text/domain/ruby_span.dart';
+import '../lyrics_text_styles.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/lyrics_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
@@ -36,8 +37,8 @@ Color lyricsReadingColor(
   final onSurface = Theme.of(context).colorScheme.onSurface;
   final alpha = current
       ? _currentAlpha
-      : dim.alpha < _currentAlpha
-      ? dim.alpha
+      : lyricsDimAlpha(context, dim) < _currentAlpha
+      ? lyricsDimAlpha(context, dim)
       : _currentAlpha;
   return onSurface.withValues(alpha: alpha);
 }

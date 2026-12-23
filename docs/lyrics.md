@@ -391,10 +391,15 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
-  `lyrics.now_playing_place` (`under` by default, `title`, `card`) chooses
-  where the phone puts them: `NowPlayingLyricLine` under the cover, its
+  `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)
+  chooses where the phone puts them: the other side of the cover
+  (`LyricsBody` with `KLyricsSurface.cover`, which always returns to the sung
+  line after 5 s, or the state with its sentence and action; the menu's Show /
+  Hide turns the cover), `NowPlayingLyricLine` under the cover, its
   `underTitle` form (one start aligned line per part beside a bar, translation
   13 at most) under the title, or `DeckLyricLine` as a page of the bottom card.
+  The lyrics side shows the saved AI readings and never asks for a new one;
+  translation works there as on the other places.
   A low screen draws the card whatever is chosen
   ([shell-and-navigation.md](shell-and-navigation.md)). States and their
   actions come from `NowPlayingLyricState`. Hiding the block

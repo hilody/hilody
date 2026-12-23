@@ -7697,6 +7697,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHideRow => 'Ẩn lời';
 
   @override
+  String get lyricsOpenScreen => 'Mở màn lời';
+
+  @override
   String get lyricsPlaceRow => 'Kiểu lời…';
 
   @override
@@ -7714,10 +7717,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'Trên máy màn nhỏ, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
+      'Trên máy màn nhỏ, Trên bìa, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
 
   @override
   String get lyricsPlaceCard => 'Thẻ';
+
+  @override
+  String get lyricsPlaceCover => 'Trên bìa';
 
   @override
   String get lyricsPlaceUnder => 'Dưới bìa';
@@ -7728,6 +7734,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsPlaceCardDesc =>
       'Câu đang hát và câu sau, trong thẻ dưới các nút';
+
+  @override
+  String get lyricsPlaceCoverDesc => 'Chạm bìa để xem lời';
 
   @override
   String get lyricsPlaceUnderDesc => 'Một câu, căn giữa';

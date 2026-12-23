@@ -140,16 +140,22 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       scrollingItself = false;
       return;
     }
-    scroll
-        .animateTo(
-          target,
-          duration: KMotion.lyricStep,
-          curve: KMotion.lyricStepCurve,
-        )
-        .whenComplete(() {
-          if (generation != _scrollGeneration) return;
-          scrollingItself = false;
-        });
+    // A line can be tapped while the view moves to the next one.
+    final glide = position is KPullScrollPosition
+        ? position.glideTo(
+            target,
+            duration: KMotion.lyricStep,
+            curve: KMotion.lyricStepCurve,
+          )
+        : scroll.animateTo(
+            target,
+            duration: KMotion.lyricStep,
+            curve: KMotion.lyricStepCurve,
+          );
+    glide.whenComplete(() {
+      if (generation != _scrollGeneration) return;
+      scrollingItself = false;
+    });
   }
 
   /// The line is far from the viewport. Instant: jump onto it. Otherwise jump

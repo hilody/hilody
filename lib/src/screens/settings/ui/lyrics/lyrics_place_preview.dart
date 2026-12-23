@@ -48,6 +48,22 @@ class LyricsPlacePreview extends StatelessWidget {
                 color: scheme.primary.withValues(alpha: 0.55),
                 borderRadius: KRadius.sm,
               ),
+              // The lyrics side of the cover: the sung line among its lines.
+              child: place != LyricsNowPlayingPlace.cover
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.all(KSpace.x3),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 6,
+                        children: [
+                          bar(5),
+                          bar(7, scheme.primary),
+                          bar(5),
+                          bar(5),
+                        ],
+                      ),
+                    ),
             ),
             gap,
             if (place == LyricsNowPlayingPlace.under) ...[

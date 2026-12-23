@@ -40,7 +40,7 @@ enum LyricsDim {
   final double alpha;
 }
 
-/// Where the phone Now Playing page puts the lyrics: in the bottom card,
-/// under the cover, or under the title. A window too small for the last two
-/// draws the card.
-enum LyricsNowPlayingPlace { card, under, title }
+/// Where the phone Now Playing page puts the lyrics: in the bottom card, on
+/// the other side of the cover, under the cover, or under the title. A window
+/// too small for the last three draws the card.
+enum LyricsNowPlayingPlace { card, cover, under, title }

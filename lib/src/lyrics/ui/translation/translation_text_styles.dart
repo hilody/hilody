@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../lyrics_text_styles.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/translation/translation_size.dart';
 
@@ -18,8 +19,8 @@ Color _syncedColor(BuildContext context, bool current, LyricsDim dim) {
   // line's translation (the "no dimming" level would make them brighter).
   final alpha = current
       ? _currentAlpha
-      : dim.alpha < _currentAlpha
-      ? dim.alpha
+      : lyricsDimAlpha(context, dim) < _currentAlpha
+      ? lyricsDimAlpha(context, dim)
       : _currentAlpha;
   return onSurface.withValues(alpha: alpha);
 }

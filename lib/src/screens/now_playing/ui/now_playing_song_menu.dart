@@ -16,6 +16,7 @@ import '../../../library/ui/menus/menu_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../library/ui/menus/open_menu.dart';
 import '../../../library/ui/menus/song_lyrics_entry.dart';
+import '../../../lyrics/state/lyrics_cover_side_provider.dart';
 import '../../../lyrics/state/lyrics_hidden_provider.dart';
 import '../../../lyrics/state/lyrics_settings.dart';
 import '../../../lyrics/state/playing_lyrics_providers.dart';
@@ -65,6 +66,7 @@ Future<void> openNowPlayingSongMenu(
   NowPlayingChrome? chrome,
   FocusNode? returnFocus,
   bool viaKeyboard = false,
+  bool coverSides = false,
 }) async {
   Future<void> open() => _open(
     context,
@@ -72,6 +74,7 @@ Future<void> openNowPlayingSongMenu(
     returnFocus: returnFocus,
     viaKeyboard: viaKeyboard,
     keyHints: chrome != null,
+    coverSides: coverSides,
   );
   final root = Navigator.of(context, rootNavigator: true).context;
   final l10n = AppLocalizations.of(context);
@@ -105,6 +108,7 @@ Future<void> _open(
   required FocusNode? returnFocus,
   required bool viaKeyboard,
   required bool keyHints,
+  required bool coverSides,
 }) async {
   if (_opening) return;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -158,7 +162,11 @@ Future<void> _open(
         ),
       ),
     // One row for the lyrics of the phone's page: none with nothing playing.
-    if (!keyHints)
+    // With the lyrics on the cover the row turns it instead.
+    if (coverSides) ...[
+      if (container.read(playingLyricsProvider).trackId != null)
+        _turnCoverRow(l10n, container),
+    ] else if (!keyHints)
       if (container.read(lyricsBlockHiddenProvider))
         showLyricsRow(l10n, container.read(lyricsHiddenProvider.notifier).show)
       else if (container.read(playingLyricsProvider).trackId != null)
@@ -265,6 +273,13 @@ Future<void> _open(
       returnFocus.requestFocus();
     }
   }
+}
+
+MenuItemSpec _turnCoverRow(AppLocalizations l10n, ProviderContainer container) {
+  void turn() => container.read(lyricsCoverSideProvider.notifier).turn();
+  return container.read(lyricsCoverSideProvider)
+      ? hideLyricsRow(l10n, (_) => turn())
+      : showLyricsRow(l10n, turn);
 }
 
 /// Hides the lyrics until the next song, synced or not.

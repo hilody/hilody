@@ -15,6 +15,11 @@ KLyricsMetrics _resolve(
 );
 
 void main() {
+  test('cover: 18, and 16 under 260', () {
+    expect(_resolve(KLyricsSurface.cover, 260).lineSize, 18);
+    expect(_resolve(KLyricsSurface.cover, 259).lineSize, 16);
+  });
+
   group('screen', () {
     test('phone width: 25 with 24 padding', () {
       final m = _resolve(KLyricsSurface.screen, 599);

@@ -20,6 +20,7 @@ class LyricsNowPlayingPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     String line(LyricsNowPlayingPlace place) => switch (place) {
       LyricsNowPlayingPlace.card => l10n.lyricsPlaceCardDesc,
+      LyricsNowPlayingPlace.cover => l10n.lyricsPlaceCoverDesc,
       LyricsNowPlayingPlace.under => l10n.lyricsPlaceUnderDesc,
       LyricsNowPlayingPlace.title => l10n.lyricsPlaceTitleDesc,
     };

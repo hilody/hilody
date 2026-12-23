@@ -33,6 +33,7 @@ class TrackCover extends ConsumerStatefulWidget {
     this.circle = false,
     this.blankUntilImage = false,
     this.decodeSize,
+    this.blurSigma,
   });
 
   final TrackArt art;
@@ -42,6 +43,10 @@ class TrackCover extends ConsumerStatefulWidget {
   final bool circle;
   final bool blankUntilImage;
   final double? decodeSize;
+
+  /// Draws the cover blurred this much, as a ground for text; a song without
+  /// one is a plain colour.
+  final double? blurSigma;
 
   @override
   ConsumerState<TrackCover> createState() => _TrackCoverState();
@@ -103,6 +108,18 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
       )) {
         file = File(widget.size == CoverSize.full ? fullPath : thumbPath);
       }
+    }
+    final sigma = widget.blurSigma;
+    if (sigma != null) {
+      return KBlurredPicture(
+        image: file == null ? null : FileImage(file),
+        size: widget.dimension,
+        sigma: sigma,
+        color: KCoverPlaceholderColors.of(
+          widget.art.seed,
+          Brightness.dark,
+        ).fill,
+      );
     }
     return KCover(
       image: file == null ? null : FileImage(file),
