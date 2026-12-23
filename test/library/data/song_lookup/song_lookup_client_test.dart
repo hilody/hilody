@@ -454,11 +454,12 @@ void main() {
 
   test('the wait stays within the gap when the clock is changed', () {
     var now = DateTime(2030, 1, 1, 12);
-    final pacer = SongLookupPacer(now: () => now)..ended();
+    final pacer = SongLookupPacer(now: () => now)..ended('mb');
     now = now.subtract(const Duration(hours: 1));
-    expect(pacer.wait, songLookupGap);
+    expect(pacer.wait('mb'), songLookupGap);
     now = now.add(const Duration(hours: 2));
-    expect(pacer.wait, Duration.zero);
+    expect(pacer.wait('mb'), Duration.zero);
+    expect(pacer.wait('other'), Duration.zero);
   });
 
   testWidgets('no listener is left behind, on the token or on the plugins', (

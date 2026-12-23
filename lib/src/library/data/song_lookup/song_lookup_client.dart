@@ -4,10 +4,12 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../plugins/data/run/plugin_runner.dart';
+import '../../../plugins/data/run/run_admission.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
@@ -28,20 +30,22 @@ const songLookupTimeout = Duration(seconds: 30);
 /// just before it was cancelled.
 const songLookupGap = Duration(seconds: 1);
 
-/// The plugin a lookup uses: the oldest installed metadata plugin that has a
-/// `song` script. [plugins] is in install order.
+/// The installed metadata plugins that have a `song` script, as in [plugins].
+List<PluginRow> songPlugins(
+  List<PluginRow> plugins,
+  PluginManifest? Function(PluginRow) manifestOf,
+) => [
+  for (final row in plugins)
+    if (row.kind == PluginKind.metadata.wire &&
+        (manifestOf(row)?.scripts.containsKey(_script) ?? false))
+      row,
+];
+
+/// The plugin a single lookup uses: the oldest of [songPlugins].
 PluginRow? pickSongPlugin(
   List<PluginRow> plugins,
   PluginManifest? Function(PluginRow) manifestOf,
-) {
-  for (final row in plugins) {
-    if (row.kind == PluginKind.metadata.wire &&
-        (manifestOf(row)?.scripts.containsKey(_script) ?? false)) {
-      return row;
-    }
-  }
-  return null;
-}
+) => songPlugins(plugins, manifestOf).firstOrNull;
 
 /// How one lookup ended.
 sealed class SongLookupResult {
@@ -111,18 +115,24 @@ final class SongLookupCancelled extends SongLookupResult {
   const SongLookupCancelled();
 }
 
-/// When the last run ended or was cancelled. It outlives every client, so
-/// closing the sheet or toggling the setting cannot shorten the gap.
+/// The sources asked at once. The runtime has one slot more, and an urgent run
+/// gives up after a few seconds: that one stays free for lyrics.
+const songLookupParallel = 3;
+
+/// When each plugin's last run ended or was cancelled, and the slots of the
+/// lookups. It outlives every client, so closing the sheet cannot shorten the
+/// gap.
 class SongLookupPacer {
   SongLookupPacer({this.now = DateTime.now});
 
   final DateTime Function() now;
-  DateTime? _lastEnd;
+  final slots = RunAdmission(slots: songLookupParallel);
+  final _lastEnd = <String, DateTime>{};
 
-  void ended() => _lastEnd = now();
+  void ended(String installId) => _lastEnd[installId] = now();
 
-  Duration get wait {
-    final last = _lastEnd;
+  Duration wait(String installId) {
+    final last = _lastEnd[installId];
     if (last == null) return Duration.zero;
     final left = songLookupGap - now().difference(last);
     // The system clock may be set back or forward between two lookups.
@@ -140,6 +150,129 @@ class _Lookup {
 
   /// Whether the runner has it, so something may have been sent.
   var running = false;
+
+  /// The plugin it asks, once known.
+  PluginRow? plugin;
+}
+
+/// Where one source of a [SongLookupRound] stands.
+sealed class SongSourceState {
+  const SongSourceState();
+}
+
+/// Behind the others: nothing sent yet.
+final class SongSourceWaiting extends SongSourceState {
+  const SongSourceWaiting();
+}
+
+final class SongSourceAsking extends SongSourceState {
+  const SongSourceAsking();
+}
+
+final class SongSourceDone extends SongSourceState {
+  const SongSourceDone(this.result);
+
+  final SongLookupResult result;
+}
+
+/// One query put to several plugins, [songLookupParallel] at a time in the
+/// order they are asked. [cancel] is for closing the sheet: nothing is sent and
+/// [states] stays as it is from then on.
+class SongLookupRound {
+  SongLookupRound._(this._client, this.query) {
+    _unwatch = _client._watch(_pluginsChanged);
+  }
+
+  final SongLookupClient _client;
+
+  /// What is sent, and what the answers are judged by.
+  final SongQuery query;
+
+  final _states = ValueNotifier<Map<String, SongSourceState>>(const {});
+  final _lookups = <String, _Lookup>{};
+  late final void Function() _unwatch;
+  var _cancelled = false;
+
+  /// By install id, in the order asked.
+  ValueListenable<Map<String, SongSourceState>> get states => _states;
+
+  /// Adds a source: one that is off, or one to try again. Does nothing while
+  /// it waits or is being asked.
+  void ask(String installId) {
+    final now = _states.value[installId];
+    if (_cancelled ||
+        query.title.trim().isEmpty ||
+        now is SongSourceWaiting ||
+        now is SongSourceAsking) {
+      return;
+    }
+    final lookup = _lookups[installId] = _Lookup();
+    _set(installId, const SongSourceWaiting());
+    unawaited(_ask(installId, lookup));
+  }
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    for (final lookup in _lookups.values) {
+      _client._stop(lookup, const SongLookupCancelled());
+    }
+    _unwatch();
+  }
+
+  Future<void> _ask(String installId, _Lookup lookup) async {
+    SongLookupResult result;
+    try {
+      final rows = songPlugins(await _client._plugins(), _client._manifestOf);
+      if (lookup.stopped != null) return;
+      final row = lookup.plugin = rows
+          .where((r) => r.installId == installId)
+          .firstOrNull;
+      if (row == null) {
+        result = const SongLookupPluginRemoved();
+      } else {
+        final slot = await _client._pacer.slots.acquire(abort: lookup.cancel);
+        if (slot == null) return;
+        try {
+          _set(installId, const SongSourceAsking());
+          result = await _client._send(query, row, lookup);
+        } finally {
+          slot.release();
+        }
+      }
+    } on Object catch (error) {
+      _log.warning('A song lookup failed: ${error.runtimeType}');
+      result = const SongLookupPluginFailed();
+    }
+    // A stopped lookup has had its say.
+    if (lookup.stopped == null) _set(installId, SongSourceDone(result));
+  }
+
+  void _set(String installId, SongSourceState state) {
+    if (_cancelled) return;
+    _states.value = Map.unmodifiable({..._states.value, installId: state});
+  }
+
+  void _pluginsChanged(List<PluginRow>? rows) {
+    if (rows == null) return;
+    for (final MapEntry(key: id, value: lookup) in _lookups.entries.toList()) {
+      final picked = lookup.plugin;
+      if (picked == null || _states.value[id] is SongSourceDone) continue;
+      final why = _changeOf(picked, rows);
+      if (why == null) continue;
+      _client._stop(lookup, why);
+      _set(id, SongSourceDone(why));
+    }
+  }
+}
+
+/// What happened to [picked] among the installed [rows]; null for nothing.
+SongLookupResult? _changeOf(PluginRow picked, List<PluginRow> rows) {
+  final now = rows.where((r) => r.installId == picked.installId);
+  if (now.isEmpty) return const SongLookupPluginRemoved();
+  return now.first.updatedAt != picked.updatedAt
+      ? const SongLookupPluginUpdated()
+      : null;
 }
 
 class SongLookupClient {
@@ -186,72 +319,102 @@ class SongLookupClient {
     }
   }
 
-  /// Cancels the lookup in flight, if any.
-  void dispose() => _stop(_current, const SongLookupCancelled());
+  SongLookupRound? _round;
+
+  /// Asks the plugins [installIds], in that order, and nothing but [query]
+  /// goes to them. A new round cancels the one before. No setting is checked:
+  /// calling this is the user asking.
+  SongLookupRound ask(SongQuery query, List<String> installIds) {
+    _round?.cancel();
+    final round = _round = SongLookupRound._(
+      this,
+      SongQuery(title: _capped(query.title), artist: _capped(query.artist)),
+    );
+    installIds.forEach(round.ask);
+    return round;
+  }
+
+  static String _capped(String text) =>
+      String.fromCharCodes(text.runes.take(maxSongText));
+
+  /// Cancels the lookups in flight, if any.
+  void dispose() {
+    _stop(_current, const SongLookupCancelled());
+    _round?.cancel();
+  }
 
   void _stop(_Lookup? lookup, SongLookupResult why) {
     if (lookup == null || lookup.stopped != null) return;
     lookup.stopped = why;
     // The gap counts from the cancel, not from when the runner gets back.
-    if (lookup.running) _pacer.ended();
+    if (lookup.running) _pacer.ended(lookup.plugin!.installId);
     lookup.cancel.cancel();
   }
 
   Future<SongLookupResult> _search(SongQuery query, _Lookup lookup) async {
     // Watched before the first read: a change during any wait is not missed.
-    PluginRow? plugin;
     final unwatch = _watch((rows) {
       if (!_enabled()) {
         _stop(lookup, const SongLookupOff());
         return;
       }
-      final picked = plugin;
+      final picked = lookup.plugin;
       if (picked == null || rows == null) return;
-      final now = rows.where((r) => r.installId == picked.installId);
-      if (now.isEmpty) {
-        _stop(lookup, const SongLookupPluginRemoved());
-      } else if (now.first.updatedAt != picked.updatedAt) {
-        _stop(lookup, const SongLookupPluginUpdated());
-      }
+      final why = _changeOf(picked, rows);
+      if (why != null) _stop(lookup, why);
     });
     try {
       if (!_enabled()) return const SongLookupOff();
-      final row = plugin = pickSongPlugin(await _plugins(), _manifestOf);
+      final row = lookup.plugin = pickSongPlugin(await _plugins(), _manifestOf);
       if (row == null) return lookup.stopped ?? const SongLookupNoPlugin();
-      final wait = _pacer.wait;
-      if (wait > Duration.zero) await _delay(wait, lookup.cancel);
-      final stopped = lookup.stopped;
-      if (stopped != null) return stopped;
-      if (!_enabled()) return const SongLookupOff();
-
-      lookup.running = true;
-      final RunOutcome outcome;
-      try {
-        outcome = await _runner.run(
-          PluginRunRequest(
-            installId: row.installId,
-            script: _script,
-            input: {'title': query.title, 'artist': query.artist},
-            timeout: songLookupTimeout,
-            kinds: const {PluginKind.metadata},
-            urgent: true,
-            logInput: false,
-            logText: false,
-            persistStorage: false,
-            // Not the update that lands while the run waits for its slot.
-            expectedVersion: row.version,
-            expectedInstalledAt: row.installedAt,
-          ),
-          cancel: lookup.cancel,
-        );
-      } finally {
-        // A cancelled run was noted when it was cancelled.
-        if (lookup.stopped == null) _pacer.ended();
-      }
-      return lookup.stopped ?? _read(query, row.installId, outcome);
+      return await _send(
+        query,
+        row,
+        lookup,
+        refused: () => _enabled() ? null : const SongLookupOff(),
+      );
     } finally {
       unwatch();
     }
+  }
+
+  /// One run of [row]'s script, after its gap. [refused] is asked just before.
+  Future<SongLookupResult> _send(
+    SongQuery query,
+    PluginRow row,
+    _Lookup lookup, {
+    SongLookupResult? Function()? refused,
+  }) async {
+    final wait = _pacer.wait(row.installId);
+    if (wait > Duration.zero) await _delay(wait, lookup.cancel);
+    final stopped = lookup.stopped ?? refused?.call();
+    if (stopped != null) return stopped;
+
+    lookup.running = true;
+    final RunOutcome outcome;
+    try {
+      outcome = await _runner.run(
+        PluginRunRequest(
+          installId: row.installId,
+          script: _script,
+          input: {'title': query.title, 'artist': query.artist},
+          timeout: songLookupTimeout,
+          kinds: const {PluginKind.metadata},
+          urgent: true,
+          logInput: false,
+          logText: false,
+          persistStorage: false,
+          // Not the update that lands while the run waits for its slot.
+          expectedVersion: row.version,
+          expectedInstalledAt: row.installedAt,
+        ),
+        cancel: lookup.cancel,
+      );
+    } finally {
+      // A cancelled run was noted when it was cancelled.
+      if (lookup.stopped == null) _pacer.ended(row.installId);
+    }
+    return lookup.stopped ?? _read(query, row.installId, outcome);
   }
 
   /// [time] passing, or [cancel].

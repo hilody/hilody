@@ -11,7 +11,7 @@ import '../../data/song_lookup/song_lookup_client.dart';
 export '../../../database/database.dart' show PluginRow;
 export '../../../plugins/data/run/run_cancel.dart' show RunCancel;
 export '../../data/song_lookup/song_lookup_client.dart'
-    hide SongLookupClient, SongLookupPacer, pickSongPlugin;
+    hide SongLookupClient, SongLookupPacer, pickSongPlugin, songPlugins;
 
 bool _bool(Object? json) {
   if (json is bool) return json;
