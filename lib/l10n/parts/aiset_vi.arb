@@ -591,6 +591,14 @@
   "aiSetSkillImpVarInput": "chỉ dùng trong prompt mẫu: skill được nhập với nhãn Biến lỗi",
   "aiSetSkillImpTools": "Công cụ",
   "aiSetSkillImpAllTools": "Mọi công cụ đang bật (tệp không có dòng allowed-tools)",
+  "aiSetSkillImpUnknownCount": "{count} tên không có trong Hilody",
+  "@aiSetSkillImpUnknownCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aiSetSkillImpUnknownTools": "{names} · không có trong Hilody",
   "@aiSetSkillImpUnknownTools": {
     "placeholders": {

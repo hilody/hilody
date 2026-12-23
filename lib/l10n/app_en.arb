@@ -11783,6 +11783,14 @@
   "aiSetSkillImpVarInput": "works in prompt templates only: the skill is imported with a broken variable",
   "aiSetSkillImpTools": "Tools",
   "aiSetSkillImpAllTools": "Every tool that is on (the file has no allowed-tools line)",
+  "aiSetSkillImpUnknownCount": "{count} names not in Hilody",
+  "@aiSetSkillImpUnknownCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aiSetSkillImpUnknownTools": "{names} · not in Hilody",
   "@aiSetSkillImpUnknownTools": {
     "placeholders": {

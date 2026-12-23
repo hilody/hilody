@@ -20512,6 +20512,12 @@ abstract class AppLocalizations {
   /// **'Every tool that is on (the file has no allowed-tools line)'**
   String get aiSetSkillImpAllTools;
 
+  /// No description provided for @aiSetSkillImpUnknownCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} names not in Hilody'**
+  String aiSetSkillImpUnknownCount(int count);
+
   /// No description provided for @aiSetSkillImpUnknownTools.
   ///
   /// In en, this message translates to:

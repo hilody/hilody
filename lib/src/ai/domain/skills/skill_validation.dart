@@ -34,6 +34,17 @@ String cleanSkillLine(String text) => sanitizeText(text).trim();
 String cleanSkillInstructions(String text) =>
     sanitizeText(text, keepLineBreaks: true);
 
+/// A variable name from a skill as it is shown outside the instructions: one
+/// line, no hidden character, cut with "…" at [maxChars]. A file can hold any
+/// text between the braces.
+String shortVariableName(String name, {int maxChars = 40}) {
+  final line = cleanSkillLine(name.replaceAll(RegExp(r'[\s\u0085]+'), ' '))
+      .replaceAll(RegExp(' {2,}'), ' ');
+  return line.runes.length <= maxChars
+      ? line
+      : '${clipRunes(line, maxChars).trimRight()}…';
+}
+
 /// [base] + [suffix], with [base] cut so that both fit the name limit.
 String clipSkillName(String base, String suffix) =>
     clipRunes(base, skillNameMaxChars - suffix.runes.length).trimRight() +

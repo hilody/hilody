@@ -13780,6 +13780,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mọi công cụ đang bật (tệp không có dòng allowed-tools)';
 
   @override
+  String aiSetSkillImpUnknownCount(int count) {
+    return '$count tên không có trong Hilody';
+  }
+
+  @override
   String aiSetSkillImpUnknownTools(String names) {
     return '$names · không có trong Hilody';
   }

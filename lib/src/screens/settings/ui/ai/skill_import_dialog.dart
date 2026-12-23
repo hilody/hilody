@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/skills/ai_skill.dart';
 import '../../../../ai/domain/skills/skill_md_codec.dart';
+import '../../../../ai/domain/skills/skill_validation.dart';
 import '../../../../ai/state/skill_ops.dart';
 import '../../../../ai/ui/ai_builtin_texts.dart';
 import '../../../../ai/domain/variables/template_analysis.dart';
@@ -202,11 +203,15 @@ class _ImportDetails extends ConsumerWidget {
     final variables = <String, Widget>{};
     for (final span in analyzeTemplate(draft.instructions, (_) => true).spans) {
       final variable = span.variable;
-      final token = variable == null
+      // Keyed by the whole name: two long ones may be cut to the same text.
+      final key = variable == null
           ? '{{${span.name}}}'
           : variableToken(variable);
+      final token = variable == null
+          ? '{{${shortVariableName(span.name)}}}'
+          : key;
       final group = variable?.group;
-      variables[token] = variable == null || variable == AiVariable.input
+      variables[key] = variable == null || variable == AiVariable.input
           ? Text(
               '$token · ${variable == null ? l10n.aiSetSkillImpVarBad : l10n.aiSetSkillImpVarInput}',
               style: TextStyle(color: scheme.error),
@@ -281,9 +286,12 @@ class _ImportDetails extends ConsumerWidget {
           l10n.aiSetSkillImpVars,
           variables.isEmpty
               ? Text(l10n.aiSetSkillImpNoVars)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [...variables.values],
+              : _ScrollBox(
+                  label: l10n.aiSetSkillImpVars,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [...variables.values],
+                  ),
                 ),
         ),
         block(
@@ -293,8 +301,16 @@ class _ImportDetails extends ConsumerWidget {
             children: [
               if (tools == null) Text(l10n.aiSetSkillImpAllTools),
               if (chosen.isNotEmpty) Text(chosen.join(', ')),
+              // The count stays in sight while the names scroll.
+              if (unknown.length > 5)
+                Text(l10n.aiSetSkillImpUnknownCount(unknown.length)),
               if (unknown.isNotEmpty)
-                Text(l10n.aiSetSkillImpUnknownTools(unknown.join(', '))),
+                _ScrollBox(
+                  label: l10n.aiSetSkillImpTools,
+                  child: Text(
+                    l10n.aiSetSkillImpUnknownTools(unknown.join(', ')),
+                  ),
+                ),
               if (tools != null && chosen.isEmpty)
                 Text(
                   l10n.aiSetSkillImpNoTool,

@@ -126,7 +126,12 @@ class _SkillRow extends ConsumerWidget {
           child: Text(skill.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         subtitle: problem != null
-            ? Text(problem, style: TextStyle(color: scheme.error))
+            ? Text(
+                problem,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: scheme.error),
+              )
             : skill.description.isEmpty
             ? null
             : Text(
@@ -157,7 +162,8 @@ class _SkillRow extends ConsumerWidget {
     )) {
       if (issue.kind == SkillIssueKind.unknownVariable ||
           issue.kind == SkillIssueKind.inputVariable) {
-        return l10n.aiSetSkillBadLine('{{${issue.variable ?? 'input'}}}');
+        final name = shortVariableName(issue.variable ?? 'input');
+        return l10n.aiSetSkillBadLine('{{$name}}');
       }
     }
     return skill.toolsDamaged ? l10n.aiSetSkillDamagedLine : null;

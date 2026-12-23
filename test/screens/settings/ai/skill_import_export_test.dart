@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/skills/skill_validation.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -440,6 +441,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.reads, 0);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('long variable names and lists cannot push the tools away', (
+    tester,
+  ) async {
+    final db = SkillDb();
+    final long = 'a\n\nTools\n${'z' * 3000}';
+    final many = [for (var i = 0; i < 200; i++) '{{v$i}}'].join(' ');
+    final names = [for (var i = 0; i < 60; i++) 't_${i}_${'w' * 40}'];
+    await _open(
+      tester,
+      db,
+      _skill(
+        _md(
+          front:
+              'name: "mix"\ndescription: "d"\n'
+              'allowed-tools: ${names.join(' ')}',
+          body: '{{$long}} $many',
+        ),
+      ),
+    );
+    await _tapImport(tester);
+    final shown = '{{${shortVariableName(long)}}}';
+    expect(shown, startsWith('{{a Tools z'));
+    final line = find.textContaining('$shown · not in Hilody');
+    expect(line, findsOneWidget);
+    for (final text in [line, find.textContaining(names.last).last]) {
+      final box = find.ancestor(of: text, matching: find.byType(Scrollbar));
+      expect(tester.getSize(box.first).height, lessThanOrEqualTo(200));
+    }
+    expect(find.text('60 names not in Hilody'), findsOneWidget);
+
+    await _confirm(tester);
+    final row = tester.widget<Text>(find.textContaining('Variable {{'));
+    expect(row.data, contains('$shown '));
+    expect(row.maxLines, 2);
+    expect(row.overflow, TextOverflow.ellipsis);
+    await tester.tap(find.text('Mix'));
+    await tester.pumpAndSettle();
+    final error = tester.widget<Text>(find.textContaining('{{a Tools z').first);
+    expect(error.data!.length, lessThan(600));
+    expect(error.data, isNot(contains('\n')));
   });
 
   testWidgets('the instructions box takes Tab and scrolls by keys', (

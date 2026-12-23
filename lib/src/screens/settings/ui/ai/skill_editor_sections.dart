@@ -202,12 +202,16 @@ class _Instructions extends ConsumerWidget {
         .join(' ');
     final unknown = {
       for (final i in issues)
-        if (i.kind == SkillIssueKind.unknownVariable) '{{${i.variable}}}',
+        if (i.kind == SkillIssueKind.unknownVariable)
+          '{{${shortVariableName(i.variable!)}}}',
     };
     final error = issues.any((i) => i.kind == SkillIssueKind.inputVariable)
         ? l10n.aiSetSkillInputVar(variableToken(AiVariable.input), allowed)
         : unknown.isNotEmpty
-        ? l10n.aiSetEdUnknown(unknown.join(', '), allowed)
+        ? l10n.aiSetEdUnknown(
+            shortVariableName(unknown.join(', '), maxChars: 160),
+            allowed,
+          )
         : null;
     // A skill never sends a variable of a group that is off, whatever the
     // bypass switch says.

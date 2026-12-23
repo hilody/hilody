@@ -15007,6 +15007,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every tool that is on (the file has no allowed-tools line)';
 
   @override
+  String aiSetSkillImpUnknownCount(int count) {
+    return '$count names not in Hilody';
+  }
+
+  @override
   String aiSetSkillImpUnknownTools(String names) {
     return '$names · not in Hilody';
   }
