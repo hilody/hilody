@@ -521,6 +521,7 @@ void main() {
     await tester.tap(find.text('Mix'));
     await tester.pumpAndSettle();
     final error = tester.widget<Text>(find.textContaining('{{a Tools z').first);
+    expect(error.data, contains(shown));
     expect(error.data!.length, lessThan(600));
     expect(error.data, isNot(contains('\n')));
   });
