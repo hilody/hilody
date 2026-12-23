@@ -875,5 +875,13 @@
   "settingsDataClear": "Clear",
   "settingsDataCleared": "Cleared",
   "settingsDataError": "Could not clear data",
-  "settingsDataUnknown": "Size unavailable"
+  "settingsDataUnknown": "Size unavailable",
+  "settingsSongLookup": "Find song info online",
+  "@settingsSongLookup": {
+    "description": "Settings, Library: settingsSongLookup"
+  },
+  "settingsSongLookupHint": "Sends only the title and artist, and only when you press Search in Edit song info.",
+  "@settingsSongLookupHint": {
+    "description": "Settings, Library: settingsSongLookupHint"
+  }
 }
