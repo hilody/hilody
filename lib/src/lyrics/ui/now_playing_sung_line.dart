@@ -84,6 +84,29 @@ class SungLineRow {
         color: color,
       );
 
+  /// How many rows [text] takes in [width], [maxLines] at most.
+  int linesIn(
+    BuildContext context,
+    String text, {
+    required double width,
+    required int maxLines,
+    Locale? locale,
+  }) {
+    var style = styleOf(context, const Color(0xFF000000));
+    if (locale != null) style = style.copyWith(locale: locale);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: maxLines,
+      locale: locale,
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+      textDirection: _directionOf(text) ?? Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    return lines;
+  }
+
   /// [text] start aligned for the deck: "…" after [maxLines], or with one
   /// line a fade at the edge unless [overflow] says otherwise.
   Widget deckText(

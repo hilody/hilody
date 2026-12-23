@@ -452,7 +452,15 @@ class _KBottomDeckState extends State<KBottomDeck>
         child: usual(page, two: true),
       );
       final drawn = build(context, first, tall);
-      return page.fade ? _fadeAtBottom(drawn) : drawn;
+      if (!page.fade) return drawn;
+      // A last row a hair too tall fades at the edge with the rest.
+      return _fadeAtBottom(
+        OverflowBox(
+          alignment: Alignment.topCenter,
+          maxHeight: double.infinity,
+          child: drawn,
+        ),
+      );
     }
 
     // Built here, not per frame: a swipe only moves them.

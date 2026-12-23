@@ -196,10 +196,25 @@ class _Sung extends ConsumerWidget {
         (readingText == null ? 0.0 : small.heightIn(context)) +
         (translated == null && !shown.pending ? 0.0 : extra.heightIn(context));
     final mainLines = others + 2 * main.heightIn(context) <= room ? 2 : 1;
-    final used = others + mainLines * main.heightIn(context);
-    final showNext =
-        next != null &&
-        used + KSpace.x1 + SungLineRow.deckNext.heightIn(context) <= room;
+    final drawn = replace ? translated : original;
+
+    // The next line goes by what the sung one really takes.
+    bool showNext(double width) {
+      final taken = drawn == null
+          ? 1
+          : main.linesIn(
+              context,
+              drawn,
+              width: width,
+              maxLines: mainLines,
+              locale: replace ? null : locale,
+            );
+      return others +
+              taken * main.heightIn(context) +
+              KSpace.x1 +
+              SungLineRow.deckNext.heightIn(context) <=
+          room;
+    }
 
     Widget mainText(String text, {TextDirection? direction, Locale? locale}) =>
         KGroundAccent(
@@ -256,15 +271,20 @@ class _Sung extends ConsumerWidget {
                 ),
               ),
             ),
-          if (showNext) ...[
-            const SizedBox(height: KSpace.x1),
-            SungLineRow.deckNext.deckText(
-              context,
-              next.text,
-              color: scheme.onSurface.withValues(alpha: 0.4),
-              locale: locale,
+          if (next != null)
+            LayoutBuilder(
+              builder: (_, box) => !showNext(box.maxWidth)
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: KSpace.x1),
+                      child: SungLineRow.deckNext.deckText(
+                        context,
+                        next.text,
+                        color: scheme.onSurface.withValues(alpha: 0.4),
+                        locale: locale,
+                      ),
+                    ),
             ),
-          ],
         ],
       ),
     );

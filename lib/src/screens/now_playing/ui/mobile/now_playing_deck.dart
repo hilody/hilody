@@ -84,7 +84,8 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
         KBottomDeck.headHeight;
     final rows = row == null || row <= compact
         ? null
-        : ((row - KBottomDeck.firstRowHeight(scaler, text)) /
+        // The last row may run 2 past the card, under its fade.
+        : ((row - KBottomDeck.firstRowHeight(scaler, text) + 2) /
                   KBottomDeck.extraRowHeight(scaler))
               .floor()
               .clamp(0, 8);

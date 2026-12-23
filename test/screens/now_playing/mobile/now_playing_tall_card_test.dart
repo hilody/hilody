@@ -12,6 +12,8 @@ import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
@@ -19,6 +21,7 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +76,18 @@ Future<(UiHost, ProviderContainer)> _open(
   await _rest(tester);
   return (host, host.container);
 }
+
+/// [line] has the romanized [reading], whatever the song.
+Override _romanized(String line, String reading) =>
+    lyricsReadingProvider.overrideWith(
+      (ref, key) => AsyncData(
+        LyricsReading(
+          source: const InlineReadingSource(),
+          language: 'ja',
+          byText: {line: LineReading(text: reading)},
+        ),
+      ),
+    );
 
 Future<void> _rest(WidgetTester tester) async {
   await settleIo(tester);
@@ -332,6 +347,31 @@ void main() {
       });
     }
   }
+
+  testWidgets('at 360 x 800 a short sung line leaves room for the next one, '
+      'and the list shows three further songs', (tester) async {
+    final (_, container) = await _open(
+      tester,
+      size: const Size(360, 800),
+      bottom: 24,
+      extra: [...translationOverrides(), _romanized('Line 3', 'lain san')],
+      state: LyricsShown(syncedLyrics(9, text: (i) => 'Line $i')),
+    );
+    container
+        .read(viewBox.notifier)
+        .set(readyView({'Line 3': 'Dòng ba'}));
+    await tester.runAsync(() => turnTranslationOn(container));
+    await _rest(tester);
+    expect(_row(tester).height, 141);
+    expect(_inDeck('Dòng ba'), findsOneWidget);
+    expect(_inDeck('Line 4'), findsOneWidget);
+    await _back(tester);
+    for (final title in ['T1', 'T2', 'T3', 'T4']) {
+      expect(_inDeck(title), findsOneWidget, reason: title);
+    }
+    expect(tester.takeException(), isNull);
+    await _finish(tester);
+  });
 
   testWidgets('a song change keeps the lyrics page', (tester) async {
     final (host, _) = await _open(tester);
