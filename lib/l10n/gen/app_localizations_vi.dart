@@ -7413,7 +7413,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHideLabel => 'Ẩn lời tới bài sau';
 
   @override
-  String get lyricsShowAgain => 'Hiện lời';
+  String get lyricsShowAgain => 'Xem lời';
+
+  @override
+  String get lyricsHideRow => 'Ẩn lời';
+
+  @override
+  String get lyricsPlaceRow => 'Kiểu lời…';
 
   @override
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';

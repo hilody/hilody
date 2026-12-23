@@ -57,6 +57,8 @@ int _groupBucket(MenuItemId id) => switch (id) {
   MenuItemId.playlistMove ||
   MenuItemId.sleepTimer ||
   MenuItemId.showLyrics ||
+  MenuItemId.hideLyrics ||
+  MenuItemId.lyricsPlace ||
   MenuItemId.translate ||
   MenuItemId.visualEffects => 1,
   MenuItemId.favorite || MenuItemId.playlist || MenuItemId.library => 2,

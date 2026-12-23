@@ -5784,6 +5784,8 @@
   "lyricsHide": "Hide",
   "lyricsHideLabel": "Hide lyrics until the next song",
   "lyricsShowAgain": "Show lyrics",
+  "lyricsHideRow": "Hide lyrics",
+  "lyricsPlaceRow": "Lyrics style…",
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
   "lyricsPlaceSetting": "Lyrics in Now Playing",
   "lyricsPlaceSection": "Style",

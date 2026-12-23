@@ -8220,6 +8220,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsShowAgain => 'Show lyrics';
 
   @override
+  String get lyricsHideRow => 'Hide lyrics';
+
+  @override
+  String get lyricsPlaceRow => 'Lyrics style…';
+
+  @override
   String get lyricsHiddenNotice =>
       'Lyrics hidden until the next song. Reopen in ⋮.';
 

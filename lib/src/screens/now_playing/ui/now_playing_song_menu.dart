@@ -17,8 +17,10 @@ import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../library/ui/menus/open_menu.dart';
 import '../../../library/ui/menus/song_lyrics_entry.dart';
 import '../../../lyrics/state/lyrics_hidden_provider.dart';
+import '../../../lyrics/state/lyrics_settings.dart';
 import '../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../lyrics/ui/lyrics_for_track_modal.dart';
+import '../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../lyrics/ui/translation/translate_entry.dart';
 import '../../../lyrics/ui/translation/translate_labels.dart';
 import '../../../media/domain/track_info.dart';
@@ -28,6 +30,7 @@ import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../playback/state/track_info_providers.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_texts.dart';
+import '../../settings/ui/lyrics/lyrics_now_playing_page.dart';
 import 'desktop/now_playing_chrome.dart';
 
 final _log = Logger('NowPlayingSongMenu');
@@ -37,7 +40,8 @@ bool _opening = false;
 
 /// Opens the ⋮ menu of Now Playing: the menu of the playing song, with
 /// "Sleep timer" before the lyrics row and "Translate lyrics…" and
-/// "Visual effects" (Pro) after it. Both shells call this one function.
+/// "Visual effects" (Pro) after it. Both shells call this one function; the
+/// phone also gets "Hide / Show lyrics" and "Lyrics style…".
 /// On mobile an app with a chat also gets "Ask AI" there, for every kind of
 /// song, in place of the song menu's own ask row.
 ///
@@ -153,12 +157,26 @@ Future<void> _open(
           (ctx) => askAi.ask(ctx, const AskAiTarget.nowPlaying()),
         ),
       ),
-    if (!keyHints && container.read(lyricsBlockHiddenProvider))
-      showLyricsRow(l10n, container.read(lyricsHiddenProvider.notifier).show),
+    // One row for the lyrics of the phone's page: none with nothing playing.
+    if (!keyHints)
+      if (container.read(lyricsBlockHiddenProvider))
+        showLyricsRow(l10n, container.read(lyricsHiddenProvider.notifier).show)
+      else if (container.read(playingLyricsProvider).trackId != null)
+        hideLyricsRow(l10n, (ctx) => _hideLyrics(ctx, container)),
   ];
+  // Desktop has no such setting.
+  final placeRow = keyHints
+      ? null
+      : lyricsPlaceRow(
+          l10n,
+          lyricsPlaceName(l10n, container.read(lyricsNowPlayingPlaceProvider)),
+          _openLyricsPlace,
+        );
   MenuSpec shortMenu() => MenuSpec(
     header: const MenuHeader(image: MenuImage.tile, title: ''),
-    groups: [factless],
+    groups: [
+      [...factless, ?placeRow],
+    ],
   );
   _TranslateSubtitle? translate;
   try {
@@ -194,8 +212,8 @@ Future<void> _open(
               container,
               beforeNavigate: beforeNavigate,
             ),
-      // Context group: Sleep timer · [Ask AI] · [Show lyrics] · Translate ·
-      // Visual effects.
+      // Context group: Sleep timer · [Ask AI] · [Hide / Show lyrics] ·
+      // Translate · [Lyrics style] · Visual effects.
       leadingGroup: [
         ...factless,
         MenuItemSpec(
@@ -216,6 +234,7 @@ Future<void> _open(
             ),
           ),
         ),
+        ?placeRow,
         MenuItemSpec(
           MenuItemId.visualEffects,
           icon: KIcons.image,
@@ -246,6 +265,29 @@ Future<void> _open(
       returnFocus.requestFocus();
     }
   }
+}
+
+/// Hides the lyrics until the next song, synced or not.
+void _hideLyrics(BuildContext context, ProviderContainer container) {
+  final hidden = container.read(lyricsHiddenProvider.notifier);
+  final playing = container.read(playingLyricsProvider);
+  if (!hidden.hide(playing, untilNextEntry: true)) return;
+  final l10n = AppLocalizations.of(context);
+  showAppSnackBar(
+    context,
+    l10n.lyricsHiddenNotice,
+    actionLabel: l10n.lyricsUndoHide,
+    onAction: hidden.show,
+  );
+}
+
+/// The lyrics style page over Now Playing: Back returns to the player.
+void _openLyricsPlace(BuildContext context) {
+  unawaited(
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => const LyricsNowPlayingPage()),
+    ),
+  );
 }
 
 /// The menu without a song: [spec] without its header.

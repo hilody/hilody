@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_now_playing_page.dart';
+import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
@@ -41,6 +43,7 @@ import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/lyrics_block.dart';
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../lyrics/ui/translation/translation_ui_host.dart'
     show translationOverrides;
@@ -133,7 +136,7 @@ final _routes = <RouteBase>[
 /// Mobile Now Playing over a playing, tagged song; [open] taps ⋮.
 Future<UiHost> _pump(
   WidgetTester tester, {
-  Size size = const Size(390, 900),
+  Size size = const Size(390, 1100),
   bool tagged = true,
   bool off = false,
   bool open = true,
@@ -275,6 +278,56 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(MenuHeaderView), findsOneWidget);
     expect(find.text('Add to playlist…'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('Hide lyrics hides synced lyrics too, and Show lyrics brings '
+      'them back', (tester) async {
+    final host = await _pump(tester, open: false);
+    await _openMenu(tester);
+    await tester.tap(find.text('Hide lyrics'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(lyricsHiddenProvider)?.stays, isTrue);
+    expect(lyricsBlock(), findsNothing);
+    await _openMenu(tester);
+    expect(find.text('Hide lyrics'), findsNothing);
+    await tester.tap(find.text('Show lyrics'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(lyricsHiddenProvider), isNull);
+    expect(lyricsBlock(), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('Lyrics style follows Translate, names the style in use and '
+      'opens its page over Now Playing', (tester) async {
+    final host = await _pump(tester);
+    expect(
+      _y(tester, 'Lyrics style…'),
+      greaterThan(_y(tester, 'Translate lyrics…')),
+    );
+    expect(_y(tester, 'Lyrics style…'), lessThan(_y(tester, 'Visual effects')));
+    expect(find.text('Under the cover'), findsOneWidget);
+    await tester.tap(find.text('Lyrics style…'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsNowPlayingPage), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(byIconButton('Back').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsNowPlayingPage), findsNothing);
+    expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+    await _finish(tester);
+  });
+
+  testWidgets('a failed read keeps Hide lyrics and Lyrics style', (
+    tester,
+  ) async {
+    await _pump(tester, loadFails: true, open: false);
+    await tester.tap(byIconButton('More').first);
+    await tester.pump(const Duration(seconds: 1));
+    await menuLoads(tester);
+    _expectFactless(tester);
+    expect(find.text('Hide lyrics'), findsOneWidget);
+    expect(find.text('Lyrics style…'), findsOneWidget);
     await _finish(tester);
   });
 
@@ -631,6 +684,8 @@ void main() {
     unawaited(openNowPlayingSongMenu(tester.element(find.text('home'))));
     await menuLoads(tester);
     _expectFactless(tester);
+    expect(find.text('Hide lyrics'), findsNothing);
+    expect(find.text('Lyrics style…'), findsOneWidget);
     expect(host.container.read(nowPlayingProvider).value?.trackId, isNull);
     await _finish(tester);
   });
@@ -688,7 +743,7 @@ void main() {
   group('returnFocus', () {
     Future<(UiHost, FocusNode)> pumpFocus(
       WidgetTester tester, {
-      Size size = const Size(390, 900),
+      Size size = const Size(390, 1100),
     }) async {
       final node = FocusNode(debugLabel: 'more');
       addTearDown(node.dispose);
@@ -995,6 +1050,8 @@ void main() {
       await menuLoads(tester);
       expect(find.text('Ask AI'), findsNothing);
       expect(find.text('Ask AI about this song'), findsOneWidget);
+      expect(find.text('Hide lyrics'), findsNothing);
+      expect(find.text('Lyrics style…'), findsNothing);
     });
   });
 
