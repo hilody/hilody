@@ -38,8 +38,8 @@ String cleanSkillInstructions(String text) =>
 /// line, no hidden character, cut with "…" at [maxChars]. A file can hold any
 /// text between the braces.
 String shortVariableName(String name, {int maxChars = 40}) {
-  final line = cleanSkillLine(name.replaceAll(RegExp(r'[\s\u0085]+'), ' '))
-      .replaceAll(RegExp(' {2,}'), ' ');
+  // The cleaner turns every line break and tab into a space.
+  final line = cleanSkillLine(name).replaceAll(RegExp(' {2,}'), ' ');
   return line.runes.length <= maxChars
       ? line
       : '${clipRunes(line, maxChars).trimRight()}…';
