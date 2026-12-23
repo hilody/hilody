@@ -440,6 +440,24 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('following the track on to the end seeks there, $width wide', (
+      tester,
+    ) async {
+      final log = _Log();
+      final g = ArcGeometry(width: width);
+      await tester.pumpWidget(_page(log, geometry: g));
+      final finger = await tester.startGesture(g.track(0).point(0.03));
+      for (var i = 1; i <= 10; i++) {
+        await finger.moveTo(g.track(0).point(i / 10));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.text('Release to cancel'), findsNothing, reason: '$i');
+      }
+      await finger.up();
+      await tester.pump();
+      expect(log.seeks, [_total]);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
     testWidgets(
       'a drag up cancels from the middle and both ends, $width wide',
       (tester) async {
