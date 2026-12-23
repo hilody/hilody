@@ -143,6 +143,7 @@ class SongResults {
   void _merge(SongRowEntry entry) {
     for (final row in _rows) {
       if (row._entries.any((e) => e.sourceId == entry.sourceId)) continue;
+      if (row.group != songRowGroup(entry.match)) continue;
       // Against all of them: lengths must not drift along a chain.
       if (!row._entries.every((e) => _sameRow(e, entry))) continue;
       final order = _order(entry.sourceId);

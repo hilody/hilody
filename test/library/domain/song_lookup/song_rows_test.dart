@@ -84,6 +84,27 @@ void main() {
     expect(shown(r.rows), ['Home/ab', 'Home/c']);
   });
 
+  test('a take of another length or a live one keeps its own row', () {
+    final r = results()
+      ..add({
+        'a': [song(ms: 260000)],
+        'b': [song(ms: null)],
+      });
+    expect(shown(r.rows), ['Home/b', '?Home/a']);
+    const live = SongRelease(album: 'Live at Home');
+    const studio = SongRelease(album: 'Studio');
+    final takes = results()
+      ..add({
+        'a': [
+          song(releases: const [live]),
+        ],
+        'b': [
+          song(releases: const [live, studio]),
+        ],
+      });
+    expect(takes.rows, hasLength(3));
+  });
+
   test('two releases of one source never merge', () {
     final r = results()
       ..add({
