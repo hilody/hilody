@@ -222,7 +222,8 @@ Code: `lib/src/screens/skins/preview/skin_preview_frame.dart`,
   to `hilody-skins`.
 - **Updates (`SkinUpdater`, `SkinUpdateAll`):** re-download, validate against
   catalog, decode (`SKINDEC`), write new `v<version>-<ms>/`, switch row in DB,
-  then delete old folder.
+  then delete old folder. Progress and cancel live in `UpdateDownloads` (not in
+  `SkinActivity`), and a cancel is possible only before the write.
 - **Removal (`removeSkinFlow`):** asks confirmation (warning explicitly when
   random mode is on, `playback.seek_skin_random_builtins` is off, and removing
   this skin leaves `< 2` readable skins), removes row + folder via `SkinRemover`,

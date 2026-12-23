@@ -5,6 +5,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/async/download_progress.dart';
+import '../../../library/ui/downloads/download_status.dart';
 import '../../../plugins/domain/package/image_header.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
@@ -30,16 +32,6 @@ const double _cardBodyLineHeight = 18;
 const double _placeholderTitleFontSize = 14;
 const double _placeholderBodyFontSize = 12;
 
-/// Padding that expands a `KIconSize.md` `KIconButton` to [KLayout.minTarget].
-const EdgeInsets _mobileActionPadding = EdgeInsets.all(
-  (KLayout.minTarget - KIconSize.md) / 2,
-);
-
-/// Default horizontal-only padding kept on desktop so card size does not jump.
-const EdgeInsets _desktopActionPadding = EdgeInsets.symmetric(
-  horizontal: KSpace.x2,
-);
-
 /// Vertical space below the 5:2 preview tile in a [SkinStoreCard], scaled with
 /// the user's text scale so 200 % text never overflows.
 double skinStoreCardFooterExtent(BuildContext context) {
@@ -55,20 +47,32 @@ double skinStoreCardFooterExtent(BuildContext context) {
 /// One card in the skin store grid: static 5:2 preview image on top, three
 /// text lines (name · "Đang dùng" / author, "Từ {repo}" for non-Hilody repos ·
 /// package size) and one icon action right of the text (⬆ Cập nhật / 🗑 Gỡ /
-/// ⬇ Cài). In-use cards draw a 2 px `primary` border and a ✓ badge.
+/// ⬇ Cài, ↻ after a failed update, the progress ring while one runs; the status
+/// or the error then takes the two lines under the name). In-use cards draw a
+/// 2 px `primary` border and a ✓ badge.
 class SkinStoreCard extends ConsumerStatefulWidget {
   const SkinStoreCard({
     super.key,
     required this.item,
     required this.inUse,
-    required this.updating,
     required this.onTap,
     required this.onAction,
+    required this.onCancel,
+    this.progress,
+    this.error,
   });
 
   final SkinStoreItem item;
   final bool inUse;
-  final bool updating;
+
+  /// The running update, null when none runs.
+  final DownloadProgress? progress;
+
+  /// Why the last update failed; shown while an update is still offered.
+  final String? error;
+
+  /// Cancels the running update.
+  final VoidCallback onCancel;
 
   /// Tapping the card opens Xem thử.
   final VoidCallback onTap;
@@ -95,6 +99,11 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
     final externalRepo =
         item.sourceRepoName != null && !isHilodySkinRepo(item.sourceRepoUrl)
         ? item.sourceRepoName!
+        : null;
+    final progress = widget.progress;
+    final error =
+        progress == null && item.state == SkinStoreItemState.updateAvailable
+        ? widget.error
         : null;
     final sizeText = item.size != null ? formatPackageSize(item.size!) : '';
 
@@ -193,18 +202,18 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
                                         CrossAxisAlignment.center,
                                     children: [
                                       Expanded(
-                                        child: ExcludeSemantics(
-                                          child: Padding(
-                                            padding:
-                                                const EdgeInsetsDirectional.only(
-                                                  start: KSpace.x1,
-                                                ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: KSpace.x1,
+                                              ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              ExcludeSemantics(
+                                                child: Text(
                                                   item.name,
                                                   maxLines: 1,
                                                   overflow:
@@ -215,38 +224,65 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
                                                             FontWeight.w700,
                                                       ),
                                                 ),
-                                                Text(
-                                                  line2,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: text.bodySmall?.copyWith(
-                                                    color: line2Primary
-                                                        ? scheme.primary
-                                                        : scheme
-                                                              .onSurfaceVariant,
-                                                    fontWeight: line2Primary
-                                                        ? FontWeight.w700
-                                                        : null,
+                                              ),
+                                              if (progress != null ||
+                                                  error != null)
+                                                // Its own node: not part of
+                                                // the card's label.
+                                                Semantics(
+                                                  container: true,
+                                                  child: _status(
+                                                    context,
+                                                    progress,
+                                                    error,
+                                                  ),
+                                                )
+                                              else
+                                                ExcludeSemantics(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        line2,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: text.bodySmall
+                                                            ?.copyWith(
+                                                              color:
+                                                                  line2Primary
+                                                                  ? scheme
+                                                                        .primary
+                                                                  : scheme
+                                                                        .onSurfaceVariant,
+                                                              fontWeight:
+                                                                  line2Primary
+                                                                  ? FontWeight
+                                                                        .w700
+                                                                  : null,
+                                                            ),
+                                                      ),
+                                                      Text(
+                                                        line3,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: text.bodySmall
+                                                            ?.copyWith(
+                                                              color: scheme
+                                                                  .onSurfaceVariant,
+                                                            ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
-                                                Text(
-                                                  line3,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: text.bodySmall
-                                                      ?.copyWith(
-                                                        color: scheme
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
+                                            ],
                                           ),
                                         ),
                                       ),
-                                      _actionButton(context, l10n, scheme),
+                                      _actionButton(l10n, error != null),
                                     ],
                                   ),
                                 ),
@@ -298,45 +334,55 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
     );
   }
 
-  Widget _actionButton(
+  /// The running status or the error, in the room of the two lines it replaces.
+  Widget _status(
     BuildContext context,
-    AppLocalizations l10n,
-    ColorScheme scheme,
+    DownloadProgress? progress,
+    String? error,
   ) {
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    if (widget.updating) {
-      return SizedBox.square(
-        dimension: desktop ? KLayout.minTargetDesktop : KLayout.minTarget,
-        child: const Center(
-          child: SizedBox.square(
-            dimension: KIconSize.sm,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DefaultTextStyle.merge(
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: progress == null ? scheme.error : scheme.onSurfaceVariant,
+      ),
+      child: progress != null
+          ? DownloadStatusText(progress)
+          : Semantics(liveRegion: true, child: Text(error!)),
+    );
+  }
+
+  Widget _actionButton(AppLocalizations l10n, bool failed) {
+    final name = widget.item.name;
+    final progress = widget.progress;
+    if (progress != null) {
+      return downloadRunningButton(
+        l10n,
+        progress,
+        name: name,
+        onCancel: widget.onCancel,
       );
     }
-    final padding = desktop ? _desktopActionPadding : _mobileActionPadding;
     return switch (widget.item.state) {
-      SkinStoreItemState.updateAvailable => KIconButton(
-        icon: KIcons.upload,
-        tooltip: l10n.skinsCardUpdateTooltip(widget.item.name),
-        color: scheme.primary,
-        padding: padding,
+      SkinStoreItemState.updateAvailable => KDownloadButton(
+        icon: failed ? KIcons.refresh : KIcons.upload,
+        tooltip: failed
+            ? l10n.downloadRetry(name)
+            : l10n.skinsCardUpdateTooltip(name),
         onPressed: widget.onAction,
       ),
-      SkinStoreItemState.installed => KIconButton(
+      SkinStoreItemState.installed => KDownloadButton(
         icon: KIcons.delete,
-        tooltip: l10n.skinsCardRemoveTooltip(widget.item.name),
-        color: scheme.error,
-        padding: padding,
+        emphasis: KIconEmphasis.critical,
+        tooltip: l10n.skinsCardRemoveTooltip(name),
         onPressed: widget.onAction,
       ),
       SkinStoreItemState.notInstalled ||
-      SkinStoreItemState.needsNewerApp => KIconButton(
+      SkinStoreItemState.needsNewerApp => KDownloadButton(
         icon: KIcons.download,
-        tooltip: l10n.skinsCardInstallTooltip(widget.item.name),
-        color: scheme.primary,
-        padding: padding,
+        tooltip: l10n.skinsCardInstallTooltip(name),
         onPressed: widget.onAction,
       ),
     };

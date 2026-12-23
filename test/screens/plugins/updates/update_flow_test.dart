@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show Size;
+import 'package:material_ui/material_ui.dart' show SnackBar;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -10,6 +13,11 @@ import 'package:hilody/src/plugins/state/updates_provider.dart';
 
 import '../support/install_fixtures.dart';
 import '../support/plugin_fixtures.dart';
+
+const _cancelled = InstallPrepareFailed(PrepareCancelled());
+const _failed = InstallPrepareFailed(
+  DownloadFailed(FetchFailure(FetchFailureKind.network)),
+);
 
 StoreFixture _store({List<String> reviewIds = const []}) => StoreFixture(
   items: [
@@ -94,10 +102,129 @@ void main() {
         );
         fail = false;
         await tester.pump(const Duration(seconds: 5));
-        await tester.tap(_updateOf('Updatable'));
+        await tester.tap(find.bySemanticsLabel('Try again: Updatable'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Couldn’t update'), findsNothing);
         expect(find.text('Updated Updatable to version 5'), findsOneWidget);
+      });
+
+      testWidgets('a cancelled update says nothing', (tester) async {
+        final ops = FakeInstallOps()
+          ..onUpdate = (_) async => const UpdateRun(_cancelled);
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(_updateOf('Updatable'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Couldn’t update'), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(_updateOf('Updatable'), findsOneWidget);
+      });
+
+      testWidgets('a failed row offers Try again', (tester) async {
+        final ops = FakeInstallOps()
+          ..onUpdate = (_) async => const UpdateRun(_failed);
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(_updateOf('Updatable'));
+        await tester.pumpAndSettle();
+        expect(_updateOf('Updatable'), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Try again: Updatable'));
+        await tester.pumpAndSettle();
+        expect(ops.updateCalls, ['id-upd', 'id-upd']);
+      });
+
+      testWidgets('Update all writes each row as its item ends', (
+        tester,
+      ) async {
+        final run = Completer<UpdateAllState>();
+        final ops = FakeInstallOps()
+          ..onUpdate = ((_) async => const UpdateRun(_failed))
+          ..onUpdateAll = () => run.future;
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(_updateOf('Updatable'));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.tap(find.text('Update all (1)'));
+        await tester.pump();
+
+        // The old line goes when the item starts, a new one comes when it ends,
+        // both while the run is still going.
+        ops.onItemStart!('id-upd');
+        await tester.pumpAndSettle();
+        expect(find.text('Couldn’t update: network error'), findsNothing);
+        ops.onItemDone!(
+          'id-upd',
+          const Installed('id-upd', InstallOutcome.updated),
+        );
+        ops.onItemStart!('id-upd2');
+        ops.onItemDone!('id-upd2', _failed);
+        await tester.pumpAndSettle();
+        expect(find.text('Couldn’t update: network error'), findsOneWidget);
+        expect(find.bySemanticsLabel('Try again: Other'), findsOneWidget);
+        expect(_updateOf('Updatable'), findsOneWidget);
+        run.complete(const UpdateAllState());
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('Update all with everything cancelled says nothing', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()
+          ..onUpdateAll = () async => const UpdateAllState(
+            total: 1,
+            done: 1,
+            outcomes: [UpdateOutcome('id-upd', 'Updatable', _cancelled)],
+          );
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(find.text('Update all (1)'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('Update all skips an item already on the newest version', (
+        tester,
+      ) async {
+        const newest = InstallRefused(InstallFailure.noNewerVersion);
+        final run = Completer<UpdateAllState>();
+        final ops = FakeInstallOps()..onUpdateAll = () => run.future;
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(find.text('Update all (1)'));
+        await tester.pump();
+        ops.onItemDone!('id-upd', newest);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Couldn’t update'), findsNothing);
+        run.complete(
+          const UpdateAllState(
+            total: 1,
+            done: 1,
+            outcomes: [UpdateOutcome('id-upd', 'Updatable', newest)],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
       });
 
       testWidgets('a version that adds hosts turns the toast into a hint', (

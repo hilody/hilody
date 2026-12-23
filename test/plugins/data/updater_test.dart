@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 
 import '../domain/plugin_test_support.dart';
 import '../fixtures/zip_builders.dart';
@@ -172,5 +175,106 @@ void main() {
     final b = h.actions.updater.update(id);
     expect(identical(a, b), isTrue);
     await a;
+  });
+
+  Future<String> installedWithV4Offered() async {
+    final (repo, id) = await installedV3();
+    await h.setCatalog(repo, {
+      'netease': {'version': 4},
+    });
+    h.zips['https://cdn.example.com/netease/plugin.zip'] = InstallHarness.zipOf(
+      version: 4,
+    );
+    return id;
+  }
+
+  /// Holds the next download until the returned gate completes.
+  (Future<void> started, Completer<void> gate) holdDownload() {
+    final started = Completer<void>();
+    final gate = Completer<void>();
+    h.fetcher.answer = (uri) async {
+      if (!started.isCompleted) started.complete();
+      await gate.future;
+      return served(h.zips[uri.toString()]!);
+    };
+    return (started.future, gate);
+  }
+
+  final cancelled = isA<InstallPrepareFailed>().having(
+    (r) => r.failure,
+    'failure',
+    isA<PrepareCancelled>(),
+  );
+
+  test('a cancelled download keeps the version and can run again', () async {
+    final id = await installedWithV4Offered();
+    final (started, gate) = holdDownload();
+    final first = h.actions.updater.update(id);
+    await started;
+    h.downloads.cancel(id);
+
+    expect(h.fetcher.cancels.last!.isCancelled, isTrue);
+    expect(h.downloads.running, isEmpty);
+    // Asked again in the same turn: its own run, not the cancelled one.
+    final second = h.actions.updater.update(id);
+    expect(identical(first, second), isFalse);
+    expect(await first, cancelled);
+    expect(h.downloads.running.keys, [id]);
+    expect(h.actions.activity.snapshot.updating, {id});
+    gate.complete();
+    expect(await second, isA<Installed>());
+    expect((await h.rows.liveById(id))!.version, 4);
+    expect(h.downloads.running, isEmpty);
+    expect(h.tokens.length, 0);
+  });
+
+  test('a plugin removed while it downloads leaves no held package', () async {
+    final id = await installedWithV4Offered();
+    final (started, gate) = holdDownload();
+    final update = h.actions.updater.update(id);
+    await started;
+    await h.actions.remover.remove(id);
+    gate.complete();
+
+    expect(failureOf(await update), InstallFailure.pluginGone);
+    expect(h.tokens.length, 0);
+  });
+
+  test('a cancel before the rows are read downloads nothing', () async {
+    final id = await installedWithV4Offered();
+    final before = h.fetcher.calls.length;
+    final update = h.actions.updater.update(id);
+    h.downloads.cancel(id);
+
+    expect(await update, cancelled);
+    await pumpEventQueue();
+    expect(h.fetcher.calls.length, before);
+    expect(h.tokens.length, 0);
+  });
+
+  test('cancelling wins over a hanging address lookup', () async {
+    final id = await installedWithV4Offered();
+    for (final fails in [true, false]) {
+      h.guard.clear();
+      final lookup = Completer<List<InternetAddress>>();
+      final asked = Completer<void>();
+      h.resolver = (_) {
+        if (!asked.isCompleted) asked.complete();
+        return lookup.future;
+      };
+      final update = h.actions.updater.update(id);
+      await asked.future;
+      h.downloads.cancel(id);
+
+      expect(h.downloads.running, isEmpty);
+      expect(await update.timeout(const Duration(seconds: 1)), cancelled);
+      fails
+          ? lookup.completeError(const SocketException('no network'))
+          : lookup.complete([publicIp()]);
+      await pumpEventQueue();
+      expect(h.tokens.length, 0);
+      expect((await h.rows.liveById(id))!.version, 3);
+      expect(h.actions.activity.snapshot.needsReview, isEmpty);
+    }
   });
 }

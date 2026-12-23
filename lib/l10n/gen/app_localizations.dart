@@ -308,6 +308,12 @@ abstract class AppLocalizations {
   /// **'Downloading…'**
   String get downloadUnknown;
 
+  /// No description provided for @downloadPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent} %'**
+  String downloadPercent(int percent);
+
   /// No description provided for @downloadRunning.
   ///
   /// In en, this message translates to:
@@ -14171,28 +14177,16 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get pluginsPkgClose;
 
-  /// No description provided for @pluginsPkgLoading.
+  /// No description provided for @pluginsPkgCheckingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Loading and checking the package…'**
-  String get pluginsPkgLoading;
-
-  /// No description provided for @pluginsPkgProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} / {total} KB · checking plugin.json, file names, hosts, scripts'**
-  String pluginsPkgProgress(int done, int total);
-
-  /// No description provided for @pluginsPkgProgressUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} KB · checking plugin.json, file names, hosts, scripts'**
-  String pluginsPkgProgressUnknown(int done);
+  /// **'Checking the package…'**
+  String get pluginsPkgCheckingTitle;
 
   /// No description provided for @pluginsPkgChecking.
   ///
   /// In en, this message translates to:
-  /// **'Checking plugin.json, file names, hosts, scripts'**
+  /// **'Checking file names, allowed sites and scripts'**
   String get pluginsPkgChecking;
 
   /// No description provided for @pluginsPkgInstallTitle.
@@ -21651,18 +21645,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview'**
   String get skinsPreviewTitle;
-
-  /// Loading caption in Preview while downloading an uninstalled catalog skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading skin · {size}'**
-  String skinsPreviewLoading(String size);
-
-  /// Loading caption in Preview while reading a picked .zip skin file.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading skin file…'**
-  String get skinsPreviewLoadingFile;
 
   /// Error caption in Preview when an uninstalled skin fails to download.
   ///

@@ -123,6 +123,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadUnknown => 'Downloading…';
 
   @override
+  String downloadPercent(int percent) {
+    return 'Downloading $percent %';
+  }
+
+  @override
   String downloadRunning(int percent, String amount) {
     return 'Downloading $percent % · $amount';
   }
@@ -10475,21 +10480,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgClose => 'Close';
 
   @override
-  String get pluginsPkgLoading => 'Loading and checking the package…';
-
-  @override
-  String pluginsPkgProgress(int done, int total) {
-    return '$done / $total KB · checking plugin.json, file names, hosts, scripts';
-  }
-
-  @override
-  String pluginsPkgProgressUnknown(int done) {
-    return '$done KB · checking plugin.json, file names, hosts, scripts';
-  }
+  String get pluginsPkgCheckingTitle => 'Checking the package…';
 
   @override
   String get pluginsPkgChecking =>
-      'Checking plugin.json, file names, hosts, scripts';
+      'Checking file names, allowed sites and scripts';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -15771,14 +15766,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsPreviewTitle => 'Preview';
-
-  @override
-  String skinsPreviewLoading(String size) {
-    return 'Loading skin · $size';
-  }
-
-  @override
-  String get skinsPreviewLoadingFile => 'Reading skin file…';
 
   @override
   String get skinsPreviewLoadFailed => 'Couldn\'t load the skin to preview.';

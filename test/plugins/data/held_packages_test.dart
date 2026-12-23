@@ -36,9 +36,23 @@ import 'store_test_support.dart';
 
 const _zipUrl = 'https://cdn.example.com/netease/plugin.zip';
 
+/// Runs [onRead] after each read of a row.
+class _Rows extends PluginRows {
+  _Rows(super.db);
+
+  void Function()? onRead;
+
+  @override
+  Future<PluginRow?> byId(String installId) async {
+    final row = await super.byId(installId);
+    onRead?.call();
+    return row;
+  }
+}
+
 void main() {
   late AppDatabase db;
-  late PluginRows rows;
+  late _Rows rows;
   late PluginRepoRows repoRows;
   late CatalogCache catalogs;
   late FakeFetcher fetcher;
@@ -112,7 +126,7 @@ void main() {
 
   setUp(() {
     db = openTestDb();
-    rows = PluginRows(db);
+    rows = _Rows(db);
     repoRows = PluginRepoRows(db);
     catalogs = CatalogCache();
     now = DateTime(2026);
@@ -567,6 +581,25 @@ void main() {
       expect(held.peek(c.token), isNotNull);
       expect(a.token, isNot(b.token));
       expect(a.token.length, 32);
+    });
+
+    test('a cancel during the last read holds nothing and keeps the other '
+        'tokens', () async {
+      Future<HeldPackage> file() async =>
+          (await held.prepareFromFile(pickedZip()).result
+                  as Ok<HeldPackage, dynamic>)
+              .value;
+      final first = await file();
+      final second = await file();
+      late PrepareOperation op;
+      rows.onRead = () => op.cancel();
+      op = held.prepareFromFile(pickedZip());
+      expect(
+        (await op.result as Err<HeldPackage, PrepareFailure>).error,
+        isA<PrepareCancelled>(),
+      );
+      expect(tokens.peek(first.token), isNotNull);
+      expect(tokens.peek(second.token), isNotNull);
     });
 
     test('a problem package is held too (the screen shows it)', () async {

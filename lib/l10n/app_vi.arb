@@ -46,6 +46,7 @@
   "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật.",
   "downloadWaiting": "Đang chờ…",
   "downloadUnknown": "Đang tải…",
+  "downloadPercent": "Đang tải {percent} %",
   "downloadRunning": "Đang tải {percent} % · {amount}",
   "downloadInstalling": "Đang cài…",
   "downloadInstallingNamed": "Đang cài {name}",
@@ -7280,27 +7281,8 @@
   },
   "pluginsRootAlertLabel": "Có plugin lỗi hoặc bản cập nhật cần xem",
   "pluginsPkgClose": "Đóng",
-  "pluginsPkgLoading": "Đang tải và kiểm gói…",
-  "pluginsPkgProgress": "{done} / {total} KB · kiểm plugin.json, tên tệp, host, script",
-  "@pluginsPkgProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgProgressUnknown": "{done} KB · kiểm plugin.json, tên tệp, host, script",
-  "@pluginsPkgProgressUnknown": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgChecking": "Kiểm plugin.json, tên tệp, host, script",
+  "pluginsPkgCheckingTitle": "Đang kiểm gói…",
+  "pluginsPkgChecking": "Kiểm tên tệp, trang được phép truy cập và script",
   "pluginsPkgInstallTitle": "Cài {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
@@ -11865,15 +11847,6 @@
   "skinsSuggestHilodySemantics": "Thêm repository Hilody skin",
   "skinsAddedHilodyRepo": "Đã thêm repository Hilody.",
   "skinsPreviewTitle": "Xem thử",
-  "skinsPreviewLoading": "Đang tải skin · {size}",
-  "@skinsPreviewLoading": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "skinsPreviewLoadingFile": "Đang đọc tệp skin…",
   "skinsPreviewLoadFailed": "Không tải được skin để xem thử.",
   "skinsPreviewFromFile": "Từ tệp {file}",
   "@skinsPreviewFromFile": {

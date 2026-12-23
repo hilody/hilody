@@ -187,6 +187,8 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   via `watchPluginRestore` (`lib/src/screens/plugins/common/restore_trigger.dart`)
   from `StorePage` and `SettingsRootPage` (store open also calls
   `StoreOps.onOpen()` -> `refreshStale()` + `restoreMissing()`).
+  The progress and cancel of an in-place update live in `UpdateDownloads`
+  (not in `PluginActivity`), and a cancel is possible only before the write.
   `PluginActivity` stays unloaded until startup scan lands; `StreamingGate`
   syncs disk state via `adoptFolderState` without touching DB.
 - **Android backup.** See

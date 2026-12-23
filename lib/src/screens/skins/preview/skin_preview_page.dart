@@ -116,10 +116,15 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
           _ => null,
         };
         final problem = skinProblemOfHeld(l10n, held, repoLabel: repoLabel);
-        if (problem == null) return;
-        final retry = await showSkinProblemDialog(context, problem);
+        var retry = false;
+        try {
+          if (problem == null) return;
+          retry = await showSkinProblemDialog(context, problem);
+        } finally {
+          // Also when the page is gone by the time the dialog closes.
+          _session.discardHeld(held.token);
+        }
         if (!mounted) return;
-        _session.discardHeld(held.token);
         if (retry && problem.held != null) {
           _session.startPrepare(overrideOp: _session.prepareAfterRefresh(held));
         } else {
@@ -129,6 +134,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   }
 
   void _pop() {
+    _session.cancelPrepare();
     if (context.canPop()) {
       context.pop();
     } else {
@@ -233,6 +239,8 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       previewDark: _previewDark,
       preparing: _session.preparing,
       downloadFailed: _session.downloadFailed,
+      progress: _session.progress,
+      onCancelPrepare: _pop,
       trackIndex: _trackIndex,
       hasWaveform: _hasWaveform,
       fullscreen: _fullscreen,
@@ -319,6 +327,8 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     return PopScope(
       canPop: !_fullscreen,
       onPopInvokedWithResult: (didPop, _) {
+        // The system back gesture does not go through [_pop].
+        if (didPop) _session.cancelPrepare();
         if (!didPop && _fullscreen) setState(() => _fullscreen = false);
       },
       child: CallbackShortcuts(

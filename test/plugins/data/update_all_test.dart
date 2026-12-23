@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
@@ -172,6 +174,45 @@ void main() {
     expect(urls, contains(_zipOf('holder')));
     expect(urls, contains(_zipOf('second')));
     expect(urls, isNot(contains(_zipOf('other'))));
+  });
+
+  test('cancelling one download does not stop the run', () async {
+    await h.setCatalog(repo, {
+      'a': {'version': 4},
+      'b': {'version': 4},
+    });
+    h.zips[_zipOf('a')] = h.zips[_zipOf('b')] = InstallHarness.zipOf(
+      version: 4,
+    );
+    final gate = Completer<void>();
+    final started = Completer<String>();
+    h.fetcher.answer = (uri) async {
+      if (!started.isCompleted) {
+        started.complete(uri.pathSegments.first);
+        await gate.future;
+      }
+      return served(h.zips[uri.toString()]!);
+    };
+
+    final events = <String>[];
+    final run = h.actions.updateAll.run(
+      onStart: (id) => events.add('start $id'),
+      onDone: (id, _) => events.add('done $id'),
+    );
+    final first = await started.future;
+    h.downloads.cancel(repoInstallId(_repoUrl, first));
+    final state = await run.timeout(const Duration(seconds: 2));
+    gate.complete();
+
+    expect(state.done, 2);
+    expect(events, [
+      for (final o in state.outcomes) ...[
+        'start ${o.installId}',
+        'done ${o.installId}',
+      ],
+    ]);
+    expect(outcome(state, first).result, isA<InstallPrepareFailed>());
+    expect(outcome(state, first == 'a' ? 'b' : 'a').result, isA<Installed>());
   });
 
   test('nothing to update is an empty run', () async {

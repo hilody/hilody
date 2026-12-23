@@ -89,6 +89,8 @@ class HeldPackageBuilder {
       ),
     };
     final row = await _rows.byId(installId);
+    // A screen closed during the read must not push another screen's token out.
+    if (cancel.isCancelled) return const Err(PrepareCancelled());
     final held = HeldPackage(
       token: _tokens.newToken(),
       package: package,

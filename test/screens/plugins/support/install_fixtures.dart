@@ -61,11 +61,18 @@ class FakeInstallOps implements InstallOps {
   /// Answers every prepare call; replace per test.
   Future<Prepared> Function() onPrepare = () async => Ok(heldOf());
   final prepared = <String>[];
+
+  /// Set to drive the progress of the next prepare calls and to see whether
+  /// they were cancelled.
+  Stream<PrepareProgress> progress = const Stream.empty();
+  final cancels = <CancelToken>[];
   final discarded = <String>[];
   final installed = <String>[];
   final removed = <String>[];
   var updateCalls = <String>[];
   var updateAllCalls = 0;
+  void Function(String installId)? onItemStart;
+  void Function(String installId, InstallResult result)? onItemDone;
   final repairCalls = <String>[];
   Future<InstallResult> Function(String id) onRepair = (_) async =>
       const Installed('id-demo', InstallOutcome.repaired);
@@ -90,7 +97,8 @@ class FakeInstallOps implements InstallOps {
 
   PrepareOperation _op(String what) {
     prepared.add(what);
-    return PrepareOperation(CancelToken(), const Stream.empty(), onPrepare());
+    cancels.add(CancelToken());
+    return PrepareOperation(cancels.last, progress, onPrepare());
   }
 
   @override
@@ -128,8 +136,13 @@ class FakeInstallOps implements InstallOps {
   }
 
   @override
-  Future<UpdateAllState> updateAll() {
+  Future<UpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  }) {
     updateAllCalls++;
+    onItemStart = onStart;
+    onItemDone = onDone;
     return onUpdateAll();
   }
 
