@@ -10077,7 +10077,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepTimerAtCaption.
   ///
   /// In en, this message translates to:
-  /// **'Set the stop time like an alarm'**
+  /// **'Set it like an alarm'**
   String get sleepTimerAtCaption;
 
   /// No description provided for @sleepTimerFieldAt.

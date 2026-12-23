@@ -485,8 +485,10 @@ class _SleepTimerCustomSheetState extends ConsumerState<_SleepTimerCustomSheet>
 
   void _startAndClose() {
     final now = ref.read(sleepTimerWallClockProvider)();
-    // A time too far ahead keeps the screen (and the running timer) as is.
-    if (_draft.kind == SleepTimerKind.at && _draft.tooFar(now)) {
+    // A time too far ahead, or half typed, keeps the screen (and the running
+    // timer) as is.
+    if (_draft.kind == SleepTimerKind.at &&
+        (_draft.unfinished || _draft.tooFar(now))) {
       setState(() {});
       return;
     }

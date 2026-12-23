@@ -5725,7 +5725,7 @@
   "sleepTimerAnnounceExpired": "Sleep timer ended, playback paused",
   "sleepTimerKindAt": "At time",
   "sleepTimerAtTitle": "At a time…",
-  "sleepTimerAtCaption": "Set the stop time like an alarm",
+  "sleepTimerAtCaption": "Set it like an alarm",
   "sleepTimerFieldAt": "Stop time",
   "sleepTimerToday": "today",
   "sleepTimerTomorrow": "tomorrow",

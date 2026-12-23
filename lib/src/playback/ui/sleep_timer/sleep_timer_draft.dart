@@ -119,6 +119,7 @@ class SleepTimerDraft {
     this.minutes = 45,
     this.tracks = 3,
     this.atMinute,
+    this.unfinished = false,
   });
 
   /// Starts from the running timer ("Đổi…"): minutes rounded up to whole
@@ -148,6 +149,9 @@ class SleepTimerDraft {
   /// The clock time of the "at" kind as a minute of the day; set when that kind
   /// is first chosen, and it stays while the clock moves on.
   final int? atMinute;
+
+  /// What is typed in the clock field is no time yet: nothing can be started.
+  final bool unfinished;
 
   /// [atMinute], or the default for [now]: the next half hour at least 30
   /// minutes away.
@@ -204,12 +208,14 @@ class SleepTimerDraft {
   }
 
   /// Sets the clock time from a minute of the day or a ruler position.
-  SleepTimerDraft withClock(int minute) => SleepTimerDraft(
-    kind: kind,
-    minutes: minutes,
-    tracks: tracks,
-    atMinute: minute % _dayMinutes,
-  );
+  SleepTimerDraft withClock(int minute, {bool unfinished = false}) =>
+      SleepTimerDraft(
+        kind: kind,
+        minutes: minutes,
+        tracks: tracks,
+        atMinute: minute % _dayMinutes,
+        unfinished: unfinished,
+      );
 
   SleepTimerRange get range => sleepRangeOf(kind);
   int get value => kind == SleepTimerKind.tracks ? tracks : minutes;
@@ -280,8 +286,9 @@ class SleepTimerDraft {
       other.kind == kind &&
       other.minutes == minutes &&
       other.tracks == tracks &&
-      other.atMinute == atMinute;
+      other.atMinute == atMinute &&
+      other.unfinished == unfinished;
 
   @override
-  int get hashCode => Object.hash(kind, minutes, tracks, atMinute);
+  int get hashCode => Object.hash(kind, minutes, tracks, atMinute, unfinished);
 }

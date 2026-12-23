@@ -7782,7 +7782,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerAtTitle => 'At a time…';
 
   @override
-  String get sleepTimerAtCaption => 'Set the stop time like an alarm';
+  String get sleepTimerAtCaption => 'Set it like an alarm';
 
   @override
   String get sleepTimerFieldAt => 'Stop time';

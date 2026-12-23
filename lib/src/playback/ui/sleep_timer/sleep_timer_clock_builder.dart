@@ -31,6 +31,9 @@ class _SleepTimerClockBuilderState extends State<SleepTimerClockBuilder> {
   /// it and drop the drag.
   DateTime? _held;
 
+  /// What is dragged: replaced meanwhile (another kind), it never tells its end.
+  BuildContext? _dragged;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -53,11 +56,15 @@ class _SleepTimerClockBuilderState extends State<SleepTimerClockBuilder> {
         onNotification: (n) {
           if (n is ScrollStartNotification && n.dragDetails != null) {
             _held = _now();
+            _dragged = n.context;
           } else if (n is ScrollEndNotification && _held != null) {
             setState(() => _held = null);
           }
           return false;
         },
-        child: widget.builder(context, _held ?? _now()),
+        child: widget.builder(
+          context,
+          (_dragged?.mounted ?? false ? _held : null) ?? _now(),
+        ),
       );
 }

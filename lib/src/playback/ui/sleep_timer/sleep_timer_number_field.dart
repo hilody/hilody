@@ -37,13 +37,13 @@ class SleepNumberFormatter extends TextInputFormatter {
   }
 }
 
-/// The clock time [raw] means, as a minute of the day, or null: three or four
-/// digits, hours then minutes, both possible on a 24 hour clock.
+/// The clock time [raw] means, as a minute of the day, or null: four digits,
+/// hours then minutes, both possible on a 24 hour clock.
 int? parseTypedClock(String raw) {
   final digits = asciiDigitsOf(raw);
-  if (digits.length < 3 || digits.length > 4) return null;
-  final hour = int.parse(digits.substring(0, digits.length - 2));
-  final minute = int.parse(digits.substring(digits.length - 2));
+  if (digits.length != 4) return null;
+  final hour = int.parse(digits.substring(0, 2));
+  final minute = int.parse(digits.substring(2));
   return hour < 24 && minute < 60 ? hour * 60 + minute : null;
 }
 
@@ -51,10 +51,11 @@ int? parseTypedClock(String raw) {
 String formatClockMinute(int minute) =>
     timeOfDayText(DateTime(2000, 1, 1, minute ~/ 60, minute % 60));
 
-/// Puts the colon before the last two digits and keeps the caret beside the same
-/// digits. A full field is typed over from the caret on, and past its end the
-/// first digits shift out: four digits typed are the time, wherever the caret
-/// was. Of a longer paste the last four digits stay.
+/// Shows up to four digits as "HH:MM" and keeps the caret beside the same digits.
+///
+/// Typing into a full field starts a new time, wherever the caret is, so old and
+/// new digits never mix; the hour or minute alone is changed by deleting it
+/// first. A first digit that no hour starts with gets its zero ("9" → "09").
 class SleepClockFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -62,40 +63,33 @@ class SleepClockFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     if (_composing(newValue)) return newValue;
-    var d = asciiDigitsOf(oldValue.text);
-    final int caret;
-    final inserted = _insertedAtCaret(oldValue, newValue);
-    if (d.length == 4 && inserted != null) {
-      var at = asciiDigitsOf(
-        oldValue.text.substring(0, oldValue.selection.start),
-      ).length;
-      for (final c in asciiDigitsOf(inserted).split('')) {
-        if (at < 4) {
-          d = d.replaceRange(at, at + 1, c);
-          at++;
-        } else {
-          d = d.substring(1) + c;
-        }
-      }
-      caret = at;
-    } else {
-      d = asciiDigitsOf(newValue.text);
-      final sel = newValue.selection;
-      final after = sel.isValid
-          ? asciiDigitsOf(newValue.text.substring(sel.end)).length
-          : 0;
-      if (d.length > 4) d = d.substring(d.length - 4);
-      caret = after > d.length ? 0 : d.length - after;
+    final old = asciiDigitsOf(oldValue.text);
+    final inserted = asciiDigitsOf(_insertedAtCaret(oldValue, newValue) ?? '');
+    final restart = old.length == 4 && inserted.isNotEmpty;
+    final sel = newValue.selection;
+    var d = restart ? inserted : asciiDigitsOf(newValue.text);
+    var after = restart || !sel.isValid
+        ? 0
+        : asciiDigitsOf(newValue.text.substring(sel.end)).length;
+    final replaced = oldValue.selection.isValid
+        ? oldValue.selection.end - oldValue.selection.start
+        : 0;
+    final typed = newValue.text.length > oldValue.text.length - replaced;
+    if (typed && d.length == 1 && d.compareTo('3') >= 0) d = '0$d';
+    if (d.length > 4) {
+      d = d.substring(0, 4);
+      after = 0;
     }
-    final hours = d.length - 2;
-    final text = hours > 0
-        ? '${d.substring(0, hours)}:${d.substring(hours)}'
-        : d;
+    final text = d.length > 2 ? '${d.substring(0, 2)}:${d.substring(2)}' : d;
     if (text == newValue.text) return newValue;
+    final caret = d.length - after;
+    // Delete right before the colon steps over it.
+    final stepped =
+        d == old && caret == 2 && sel.start == oldValue.selection.start;
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(
-        offset: hours > 0 && caret > hours ? caret + 1 : caret,
+        offset: d.length > 2 && (caret > 2 || stepped) ? caret + 1 : caret,
       ),
     );
   }
@@ -135,17 +129,29 @@ class SleepTimerNumberField extends StatefulWidget {
     required this.onChanged,
     required this.onSubmit,
     this.focusNode,
-  });
+  }) : unfinished = false,
+       onUnfinished = null;
 
   /// The clock time field: [value] is a minute of the day, shown as "HH:MM".
+  /// Text that is no time is told by [onUnfinished] and comes back as
+  /// [unfinished]; Enter then only shows [value] again.
   const SleepTimerNumberField.clock({
     super.key,
     required this.value,
+    required this.unfinished,
     required this.semanticsLabel,
     required this.onChanged,
+    required ValueChanged<int> this.onUnfinished,
     required this.onSubmit,
     this.focusNode,
   }) : range = null;
+
+  /// Clock field: the text is no time, nothing can be started from it.
+  final bool unfinished;
+
+  /// Clock field: the text is no time (any more); with the time from before the
+  /// typing, which is the value again.
+  final ValueChanged<int>? onUnfinished;
 
   final int value;
 
@@ -173,7 +179,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
       widget.range == null ? formatClockMinute(value) : '$value';
 
   int? _parse(String raw) => widget.range == null
-      ? (_cut ? null : parseTypedClock(raw))
+      ? parseTypedClock(raw)
       : parseTypedNumber(raw, widget.range!);
   FocusNode? _ownFocus;
 
@@ -181,27 +187,22 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   /// the clock layout.
   final _fieldKey = GlobalKey();
 
-  /// Clock field: the time before the typing began. It is the value again while
-  /// the text is no time; one passed on the way ("240" of "2400") is not what
-  /// the user meant.
+  /// Clock field: the time before the typing began.
   late int _before;
-
-  /// Clock field: the digits last seen, and whether they are what a deletion
-  /// left of a whole time ("2:33" of "23:30"), which is not a time.
-  late String _digits;
-  bool _cut = false;
 
   /// Last number reported to the parent that its rebuild has not delivered
   /// back through [SleepTimerNumberField.value] yet (submit and blur can
   /// arrive before that frame).
   int? _reported;
+
+  /// Clock field: [_reported] went to [SleepTimerNumberField.onUnfinished].
+  bool _reportedUnfinished = false;
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
     _before = widget.value;
-    _digits = asciiDigitsOf(_controller.text);
     _focus.addListener(_onFocusChanged);
   }
 
@@ -209,9 +210,12 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   void didUpdateWidget(SleepTimerNumberField old) {
     super.didUpdateWidget(old);
     // The field's own report coming back: the text is still being typed.
-    final own = _reported == widget.value;
+    final own =
+        _reported == widget.value && _reportedUnfinished == widget.unfinished;
     _reported = null;
-    if (!own && old.value != widget.value) _before = widget.value;
+    if (old.range != widget.range || !own && old.value != widget.value) {
+      _before = widget.value;
+    }
     if (old.focusNode != widget.focusNode) {
       (old.focusNode ?? _ownFocus)?.removeListener(_onFocusChanged);
       _focus.addListener(_onFocusChanged);
@@ -222,7 +226,10 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
     final value = _controller.value;
     if (_composing(value)) return;
     final shown = _parse(value.text);
-    final changed = !own && old.value != widget.value && shown != widget.value;
+    final changed =
+        !own &&
+        (old.value != widget.value || old.unfinished && !widget.unfinished) &&
+        shown != widget.value;
     if (old.range != widget.range || changed) {
       _settle();
     }
@@ -239,8 +246,6 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   /// Shows [SleepTimerNumberField.value] again.
   void _settle() {
     final text = _format(_reported ?? widget.value);
-    _cut = false;
-    _digits = asciiDigitsOf(text);
     if (_controller.text == text) return;
     _controller.value = TextEditingValue(
       text: text,
@@ -267,10 +272,8 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
   void _commitThenSettle() {
     final typed = _parse(_controller.text);
     if (typed != null && typed != (_reported ?? widget.value)) {
-      _reported = typed;
-      widget.onChanged(typed);
+      _report(typed);
       final text = _format(typed);
-      _digits = asciiDigitsOf(text);
       _controller.value = TextEditingValue(
         text: text,
         selection: TextSelection.collapsed(offset: text.length),
@@ -278,6 +281,13 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
       return;
     }
     _settle();
+    if (typed == null && widget.unfinished) _report(_before);
+  }
+
+  void _report(int value, {bool unfinished = false}) {
+    _reported = value;
+    _reportedUnfinished = unfinished;
+    (unfinished ? widget.onUnfinished! : widget.onChanged)(value);
   }
 
   void _selectAll() {
@@ -292,27 +302,19 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
 
   void _onEdited(String text) {
     if (_composing(_controller.value)) return;
-    if (widget.range == null) {
-      final digits = asciiDigitsOf(text);
-      _cut =
-          digits.length == 3 &&
-          (digits == _digits && _cut ||
-              _digits.length == 4 &&
-                  [
-                    for (var i = 0; i < 4; i++)
-                      _digits.replaceRange(i, i + 1, ''),
-                  ].contains(digits));
-      _digits = digits;
+    final typed = _parse(text);
+    if (typed != null) {
+      _report(typed);
+    } else if (widget.onUnfinished != null) {
+      _report(_before, unfinished: true);
     }
-    final typed = _parse(text) ?? (widget.range == null ? _before : null);
-    if (typed == null) return;
-    _reported = typed;
-    widget.onChanged(typed);
   }
 
   void _onSubmitted(String _) {
+    final unfinished =
+        widget.onUnfinished != null && _parse(_controller.text) == null;
     _commitThenSettle();
-    widget.onSubmit();
+    if (!unfinished) widget.onSubmit();
   }
 
   @override

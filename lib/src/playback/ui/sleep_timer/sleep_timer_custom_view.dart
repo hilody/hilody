@@ -137,7 +137,10 @@ class SleepTimerCustomView extends ConsumerWidget {
                         value: minute,
                         focusNode: focus.number,
                         semanticsLabel: l10n.sleepTimerFieldAt,
+                        unfinished: draft.unfinished,
                         onChanged: (v) => onDraft(draft.withClock(v)),
+                        onUnfinished: (v) =>
+                            onDraft(draft.withClock(v, unfinished: true)),
                         onSubmit: onStart,
                       )
                     : SleepTimerNumberField(
@@ -254,7 +257,7 @@ class SleepTimerCustomView extends ConsumerWidget {
               ),
               KModalButton(
                 label: l10n.sleepTimerStart,
-                onPressed: tooFar ? null : onStart,
+                onPressed: tooFar || draft.unfinished ? null : onStart,
               ),
             ],
           ),

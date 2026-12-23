@@ -143,9 +143,9 @@ void main() {
     expect(find.text('Còn 20 phút'), findsOneWidget);
     await _type(tester, '23:40');
     expect(find.text('Còn 45 phút'), findsOneWidget);
-    // A full field shifts the old digits out.
-    await _type(tester, '23:400015');
-    expect(_fieldText, '00:15');
+    // Of a longer paste the first four digits are the time.
+    await _type(tester, '23:15:59');
+    expect(_fieldText, '23:15');
   });
 
   for (final caret in [0, 1, 2, 3, 4, 5]) {
@@ -166,7 +166,8 @@ void main() {
     await _caret(tester, 2);
     await _press(tester, '<<22');
     expect(_fieldText, '22:30');
-    await _press(tester, '45');
+    await _caret(tester, 5);
+    await _press(tester, '<<45');
     expect(_fieldText, '22:45');
     // Backspace right after the colon steps over it, then deletes the hour.
     await _caret(tester, 3);
@@ -176,7 +177,10 @@ void main() {
     expect(_fieldText, '21:45');
   });
 
-  for (final keys in ['2400', '2360', '<', '<<', '<<<', '<<<<']) {
+  for (final keys in [
+    ...['2400', '2360', '<', '<<', '<<<', '<<<<'],
+    ...['2', '21', '210', '<<4', '<<<30', '<0<'],
+  ]) {
     for (final desktop in [false, true]) {
       testWidgets('"$keys" key by key is no time, desktop: $desktop', (
         tester,
@@ -188,27 +192,93 @@ void main() {
         await _caret(tester, 5);
         await _press(tester, keys);
         expect(find.text('Còn 35 phút'), findsOneWidget);
+        expect(_startOff(tester), isTrue);
         await _leave(tester);
         expect(_fieldText, '23:30');
+        expect(_startOff(tester), isFalse);
         await _caret(tester, 5);
         await _press(tester, keys);
+        await _enter(tester);
+        // Enter only shows the time from before again; the next one starts it.
+        expect(host.timer.calls, isEmpty);
+        expect(_fieldText, '23:30');
+        expect(_startOff(tester), isFalse);
+        await tester.showKeyboard(_field);
         await _enter(tester);
         expect(host.timer.calls, ['startAt:23:30:0']);
       });
     }
   }
 
-  testWidgets('three digits typed or pasted are a time', (tester) async {
+  testWidgets('a morning hour needs no zero, an hour alone can be typed over', (
+    tester,
+  ) async {
     await _open(tester);
     await _caret(tester, 5);
-    await _press(tester, '<<<<015');
-    expect(_fieldText, '0:15');
+    await _press(tester, '930');
+    expect(_fieldText, '09:30');
+    expect(_startOff(tester), isFalse);
+    // Only the hour selected.
+    (_field.evaluate().single.widget as TextField).controller!.selection =
+        const TextSelection(baseOffset: 0, extentOffset: 2);
+    await _press(tester, '0');
+    expect(_startOff(tester), isTrue);
+    await _press(tester, '7');
+    expect(_fieldText, '07:30');
+  });
+
+  testWidgets('Delete before the colon steps over it', (tester) async {
+    await _open(tester);
+    await _caret(tester, 2);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '2330',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await tester.pump();
+    expect(_fieldText, '23:30');
+    expect(_value().selection.baseOffset, 3);
+  });
+
+  testWidgets('a button, a chip or coming back sets the time to return to', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _caret(tester, 5);
+    await _press(tester, '2400');
+    // The chip of the time from before clears what was typed.
+    await tapVisible(tester, find.widgetWithText(KChip, '23:30'));
+    expect(_fieldText, '23:30');
+    expect(_startOff(tester), isFalse);
+    await tapVisible(tester, find.widgetWithText(KChip, '00:30'));
+    await _caret(tester, 5);
+    await _press(tester, '<');
     await _leave(tester);
-    expect(_fieldText, '00:15');
-    await _type(tester, '2330');
-    await _type(tester, '0:05');
+    expect(_fieldText, '00:30');
+    await _caret(tester, 5);
+    await _press(tester, '0145');
     await _leave(tester);
-    expect(_fieldText, '00:05');
+    await _caret(tester, 5);
+    await _press(tester, '<');
+    await _leave(tester);
+    expect(_fieldText, '01:45');
+  });
+
+  testWidgets('the time from before is not the number of another kind', (
+    tester,
+  ) async {
+    await _open(tester, now: DateTime(2026, 3, 10, 23, 50));
+    expect(_fieldText, '00:30');
+    await tester.tap(find.text('Phút'));
+    await tester.pumpAndSettle();
+    await _type(tester, '30');
+    await tester.tap(find.text('Vào lúc'));
+    await tester.pumpAndSettle();
+    await _caret(tester, 5);
+    await _press(tester, '<');
+    await _leave(tester);
+    expect(_fieldText, '00:30');
   });
 
   testWidgets('another kind keeps the keyboard', (tester) async {
@@ -271,6 +341,38 @@ void main() {
     final still = await run(turns: false);
     expect(still, isNot('23:30'));
     expect(await run(turns: true), still);
+  });
+
+  testWidgets('the clock goes on after a drag, also of a ruler that is gone', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tester.drag(find.byType(KRuler), const Offset(-60, 0));
+    await tester.pumpAndSettle();
+    await _type(tester, '2330');
+    _now = _now.add(const Duration(minutes: 5));
+    await tester.pump(sleepTimerClockRefresh);
+    expect(find.text('Còn 30 phút'), findsOneWidget);
+
+    await tester.tap(find.text('Phút'));
+    await tester.pumpAndSettle();
+    await _type(tester, '37');
+    await tester.tap(find.text('Vào lúc'));
+    await tester.pumpAndSettle();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(KRuler)),
+    );
+    await finger.moveBy(const Offset(-40, 0));
+    await tester.pump(const Duration(milliseconds: 20));
+    await finger.moveBy(const Offset(-20, 0));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tap(find.text('Phút'), pointer: 9);
+    await tester.pump(const Duration(milliseconds: 500));
+    await finger.up();
+    _now = _now.add(const Duration(minutes: 10));
+    await tester.pump(sleepTimerClockRefresh);
+    await tester.pumpAndSettle();
+    expect(find.text('Dừng lúc 23:47'), findsOneWidget);
   });
 
   testWidgets('ruler labels are clock times every 15 minutes', (tester) async {
