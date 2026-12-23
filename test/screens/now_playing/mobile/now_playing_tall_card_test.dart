@@ -380,6 +380,20 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets('a break on a hidden lyrics page draws no frames', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      state: LyricsShown(syncedLyrics(9, text: (i) => i == 3 ? '' : 'L$i')),
+    );
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await _back(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await _finish(tester);
+  });
+
   testWidgets('a song change keeps the lyrics page', (tester) async {
     final (host, _) = await _open(tester);
     await host.run(tester, host.h.c.next);

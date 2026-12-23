@@ -240,8 +240,10 @@ class _Sung extends ConsumerWidget {
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: KGroundAccent(
-                  builder: (context, accent) =>
-                      LyricsGapMark(active: line != null, color: accent),
+                  builder: (context, accent) => LyricsGapMark(
+                    active: visible && line != null,
+                    color: accent,
+                  ),
                 ),
               ),
             )
