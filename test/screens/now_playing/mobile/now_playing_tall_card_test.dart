@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -29,13 +33,14 @@ Future<(UiHost, ProviderContainer)> _open(
   WidgetTester tester, {
   Size size = const Size(412, 915),
   double textScale = 1,
+  double bottom = 0,
   List<Override> extra = const [],
   TrackLyrics? state,
 }) async {
   final lyrics =
       state ?? LyricsShown(syncedLyrics(9, text: (i) => _lines[i % 3]));
   tester.view.padding = const FakeViewPadding(top: 24);
-  tester.view.viewPadding = const FakeViewPadding(top: 24);
+  tester.view.viewPadding = FakeViewPadding(top: 24, bottom: bottom);
   addTearDown(tester.view.resetPadding);
   addTearDown(tester.view.resetViewPadding);
   final host = await pumpPlayerPanel(
@@ -99,6 +104,19 @@ Future<void> _finish(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() async {
+    // The test font is as wide as it is tall: load the real face.
+    final loader = FontLoader('Nunito');
+    for (final face in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      final file = File('assets/fonts/Nunito-$face.ttf');
+      if (!file.existsSync()) continue;
+      loader.addFont(
+        Future.value(ByteData.sublistView(file.readAsBytesSync())),
+      );
+    }
+    await loader.load();
+  });
+
   for (final size in [const Size(360, 800), const Size(393, 873)]) {
     for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('long lines at ${size.width.toInt()} x '
@@ -245,6 +263,38 @@ void main() {
       expect(tester.takeException(), isNull);
       await _finish(tester);
     });
+  }
+
+  for (final (size, bottom, scale) in [
+    (const Size(393, 873), 24.0, 1.5),
+    (const Size(360, 900), 0.0, 2.0),
+  ]) {
+    for (final (language, action) in [('vi', 'Cài'), ('en', 'Install')]) {
+      testWidgets('a state at ${size.width.toInt()} x ${size.height.toInt()}, '
+          'text ×$scale, $language: the action stays whole in the row', (
+        tester,
+      ) async {
+        tester.platformDispatcher.localesTestValue = [Locale(language)];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        await _open(
+          tester,
+          size: size,
+          bottom: bottom,
+          textScale: scale,
+          state: const LyricsNoSource(),
+        );
+        expect(tester.takeException(), isNull);
+        final word = find.descendant(
+          of: find.byType(DeckLyrics),
+          matching: find.text(action),
+        );
+        expect(
+          tester.getRect(word).bottom,
+          lessThanOrEqualTo(_row(tester).bottom),
+        );
+        await _finish(tester);
+      });
+    }
   }
 
   testWidgets('a song change keeps the lyrics page', (tester) async {

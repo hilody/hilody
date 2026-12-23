@@ -56,7 +56,8 @@ class DeckLyrics extends ConsumerWidget {
     final room =
         height -
         _top -
-        scaler.scale(label.fontSize!) * _labelHeight -
+        // A line is laid out on whole pixels.
+        (scaler.scale(label.fontSize!) * _labelHeight - 1e-6).ceilToDouble() -
         KSpace.x1;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -79,41 +80,60 @@ class DeckLyrics extends ConsumerWidget {
               room: room,
               visible: visible,
             )
-          else if (state.text.isNotEmpty) ...[
-            SungLineRow.line.deckText(
-              context,
-              state.text,
-              color: theme.colorScheme.onSurface,
-              maxLines: 2,
-            ),
-            if (state.action case final action?) ...[
-              const SizedBox(height: KSpace.x2),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.18),
-                    borderRadius: KRadius.sm,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KSpace.x3,
-                      vertical: KSpace.x1,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        action,
-                        style: theme.textTheme.labelLarge!.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+          else if (state.text.isNotEmpty)
+            // The action is laid out first; the sentence takes what is left.
+            SizedBox(
+              height: room,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: LayoutBuilder(
+                      builder: (context, box) => SungLineRow.line.deckText(
+                        context,
+                        state.text,
+                        color: theme.colorScheme.onSurface,
+                        maxLines:
+                            box.maxHeight + 0.001 >=
+                                2 * SungLineRow.line.heightIn(context)
+                            ? 2
+                            : 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
-                ),
+                  if (state.action case final action?) ...[
+                    const SizedBox(height: KSpace.x2),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.18,
+                          ),
+                          borderRadius: KRadius.sm,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KSpace.x3,
+                            vertical: KSpace.x1,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              action,
+                              style: theme.textTheme.labelLarge!.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ],
+            ),
         ],
       ),
     );

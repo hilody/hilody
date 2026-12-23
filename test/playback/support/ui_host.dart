@@ -51,6 +51,12 @@ class UiHost {
   }
 }
 
+/// As the app lists them: the generated ones lack `material_ui`'s.
+const _delegates = [
+  AppLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
+
 /// Pumps [child] in a themed, localized app. With [play] the six harness
 /// tracks are queued and the first one is current and playing. The player and
 /// every provider it needs are overridden; [overrides] adds more.
@@ -125,14 +131,14 @@ Future<UiHost> pumpWithPlayer(
       child: router == null
           ? MaterialApp(
               theme: theme,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: _delegates,
               supportedLocales: AppLocalizations.supportedLocales,
               builder: scale,
               home: Scaffold(body: child),
             )
           : MaterialApp.router(
               theme: theme,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: _delegates,
               supportedLocales: AppLocalizations.supportedLocales,
               builder: scale,
               routerConfig: router,

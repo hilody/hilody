@@ -85,7 +85,7 @@ class SungLineRow {
       );
 
   /// [text] start aligned for the deck: "…" after [maxLines], or with one
-  /// line a fade at the edge.
+  /// line a fade at the edge unless [overflow] says otherwise.
   Widget deckText(
     BuildContext context,
     String text, {
@@ -93,6 +93,7 @@ class SungLineRow {
     int maxLines = 1,
     TextDirection? direction,
     Locale? locale,
+    TextOverflow? overflow,
   }) {
     var style = styleOf(context, color);
     if (this == deckNext) style = style.copyWith(fontWeight: FontWeight.w600);
@@ -101,7 +102,9 @@ class SungLineRow {
       text,
       maxLines: maxLines,
       softWrap: maxLines > 1,
-      overflow: maxLines > 1 ? TextOverflow.ellipsis : TextOverflow.fade,
+      overflow:
+          overflow ??
+          (maxLines > 1 ? TextOverflow.ellipsis : TextOverflow.fade),
       textDirection: direction ?? _directionOf(text),
       locale: locale,
       style: style,
