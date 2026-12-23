@@ -215,8 +215,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   does not fit the row stays compact. A tall page adds rows of 32 (scaled with
   text): the songs that play after the next one (`upcomingProvider`, label
   "Next up · n left"), or what the app already knows of the song
-  (`songDetailsProvider`); the lyrics page shows the sung line, its reading and
-  translation and the next line (`DeckLyrics`). The page keeps one watcher of the
+  (`songCardDetailsProvider`, which refreshes nothing from a server and is read
+  only while that page shows); the lyrics page shows the sung line, its reading
+  and translation and the next line (`DeckLyrics`). Hiding the lyrics leaves
+  the cover and the row as they are. The page keeps one watcher of the
   playing lyrics, so the automatic search runs in every case. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
