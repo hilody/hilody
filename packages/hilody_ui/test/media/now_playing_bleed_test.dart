@@ -57,10 +57,10 @@ const _table = [
     _card,
     Size(800, 1280),
     [
-      (_card, 420, 176, 420),
-      (_card, 420, 176, 420),
-      (_card, 420, 176, 420),
-      (_card, 420, 176, 420),
+      (_card, 420, 157, 800),
+      (_card, 420, 133, 800),
+      (_card, 420, 123, 800),
+      (_card, 420, 109, 800),
     ],
   ),
   (
@@ -182,14 +182,26 @@ void main() {
     });
   }
 
-  test('a low window gives the picture the room of the smallest cover', () {
-    for (final width in [640.0, 800.0]) {
-      final got = _layout(Size(width, 360), _title, 0);
-      expect(
-        (got.lyrics, got.side, got.picture, got.deckPinned),
-        (_card, 140, 188, false),
-      );
-    }
+  test('a picture grown on a wide window stops at 63 % of its height and at '
+      'what the blocks under it need', () {
+    NowPlayingLayout wide(double height, double below) => nowPlayingLayout(
+      width: 800,
+      height: height - 24,
+      bottomInset: 0,
+      screenHeight: height,
+      below: below,
+      line: 88,
+      titleLine: 56,
+      deck: 73,
+      cardRow: (want: 144, min: 96),
+      chosen: _card,
+      bleed: true,
+      topInset: 24,
+    );
+    expect(wide(900, 200).picture, 567);
+    // 1280 less the blocks, the compact deck and the gap over them.
+    final tight = wide(1280, 500);
+    expect((tight.picture, tight.row), (699, 46));
   });
 
   test('the square cover has no picture', () {
@@ -334,7 +346,14 @@ void main() {
     });
   });
 
-  for (final width in [393.0, 440.0, 600.0, 659.0, 660.0, 800.0]) {
+  test('the full bleed is drawn only in a window higher than it is wide', () {
+    expect(NowPlayingBleed.drawnIn(const Size(393, 873)), isTrue);
+    expect(NowPlayingBleed.drawnIn(const Size(800, 801)), isTrue);
+    expect(NowPlayingBleed.drawnIn(const Size(800, 800)), isFalse);
+    expect(NowPlayingBleed.drawnIn(const Size(873, 393)), isFalse);
+  });
+
+  for (final width in [393.0, 440.0, 600.0, 800.0]) {
     testWidgets('the status bar shade at a window $width wide', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 873);
@@ -343,14 +362,11 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_page());
       final shade = find.byType(KStatusScrim);
-      // The sides hold the clock and the icons from 120 dp each.
-      if (width >= 660) {
-        expect(shade, findsNothing);
-        return;
-      }
       final art = tester.getRect(find.byKey(const ValueKey('art')));
       final rect = tester.getRect(shade);
-      expect((rect.left, rect.width, rect.height), (art.left, art.width, 48));
+      expect((art.left, art.width), (0, width));
+      expect((rect.left, rect.width, rect.height), (0, width, 48));
+      expect(tester.getRect(find.byType(KGroundFade)).width, width);
     });
   }
 }

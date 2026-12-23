@@ -219,8 +219,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       nowPlayingProvider.select((n) => n.value?.entryId),
       (_, _) => _swipe.entryChanged(),
     );
+    // Everything full bleed on this page follows from this.
     final bleed =
-        ref.watch(nowPlayingCoverProvider) == NowPlayingCoverKind.bleed;
+        ref.watch(nowPlayingCoverProvider) == NowPlayingCoverKind.bleed &&
+        NowPlayingBleed.drawnOn(context);
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
@@ -235,8 +237,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         : Brightness.light;
     final scrim = ink == Brightness.light ? Colors.black : Colors.white;
     final topInset = MediaQuery.viewPaddingOf(context).top;
-    final overPicture =
-        bleed && topInset > 0 && NowPlayingBleed.statusOverPicture(context);
+    final overPicture = bleed && topInset > 0;
     // The automatic search runs while the page is open, whether or not a
     // block of it shows the lyrics. Listened to, so a change rebuilds nothing
     // here.

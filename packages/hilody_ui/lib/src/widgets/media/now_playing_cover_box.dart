@@ -45,7 +45,7 @@ class NowPlayingCoverBox extends StatelessWidget {
   /// constant decode size during flights.
   static double fullDecodeSizeOf(BuildContext context, {bool bleed = false}) {
     final width = MediaQuery.sizeOf(context).width;
-    return bleed ? math.min(maxSide, width) : sideFor(width);
+    return bleed ? width : sideFor(width);
   }
 
   /// Side of the cover in a column [width] wide when at most [heightBudget]
@@ -76,7 +76,7 @@ class NowPlayingCoverBox extends StatelessWidget {
         if (bleed != null) {
           // Edge to edge, without corners or shadow. [builder] gets the
           // width; a box lower than that crops the picture.
-          final width = math.min(maxSide, box.maxWidth);
+          final width = box.maxWidth;
           final picture = SizedBox(
             width: width,
             height: bleed.height,
