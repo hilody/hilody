@@ -258,6 +258,25 @@ the error and stack trace while storing `'tool failed'`.
   outbound assembly) so untrusted metadata cannot break out of the plugin's
   data fence.
 
+- **Text cleaner (`lib/src/ai/domain/text/text_sanitizer.dart`):** `sanitizeText`
+  is the one place that drops invisible characters: controls, bidi and
+  zero-width characters, tag characters (U+E0000-E007F), Hangul fillers and
+  other blank code points. A variation selector stays only right after a base
+  character, one per base, so a subdivision flag emoji shows as a black flag.
+
+## Skills: model and `SKILL.md` text (`lib/src/ai/domain/skills/`)
+
+- `AiSkill.tools`: null = every enabled tool, `[]` = no tool; names the app
+  does not know are kept.
+- **The tool scope fails closed.** A stored list that is not a JSON array of
+  strings reads as `[]` with a damaged flag (`readSkillTools`). `parseSkillMd`
+  gives null only when the file has neither `allowed-tools` nor
+  `metadata.hilody-tools`; a tool list it cannot read in full (bad name, over
+  64 names, both keys) is an error, never cut.
+- Name, description and instructions are cleaned with `sanitizeText` before
+  they are validated (`validateSkill`) and when a file is parsed
+  (`removedInvisible` reports a removal).
+
 ## Turn loop, storage, security gates, and crash recovery
 
 - **Pure turn state machine (`lib/src/ai/domain/loop/chat_loop.dart`):**
