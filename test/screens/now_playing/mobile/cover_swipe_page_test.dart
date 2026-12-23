@@ -64,10 +64,14 @@ Future<void> _flick(WidgetTester tester, int at) async {
   await g.up(timeStamp: Duration(seconds: at + 1));
 }
 
-/// Lets the slide and the skip happen, inside [WidgetTester.runAsync].
-Future<void> _sent(WidgetTester tester, UiHost host) async {
+/// Lets the slide finish and waits for the skip to reach the queue position
+/// [current], inside [WidgetTester.runAsync].
+Future<void> _sent(WidgetTester tester, UiHost host, int current) async {
   await tester.pump(const Duration(milliseconds: 200));
-  await Future<void>.delayed(const Duration(milliseconds: 200));
+  await until(
+    () => host.h.c.queueState.current == current,
+    what: 'queue position $current',
+  );
   await host.h.settle();
 }
 
@@ -133,7 +137,7 @@ void main() {
       final g = await _pull(tester, -200);
       await g.up(timeStamp: const Duration(seconds: 2));
       await tester.pump();
-      await _sent(tester, host);
+      await _sent(tester, host, 1);
     });
     await tester.pump();
     expect(host.h.c.queueState.current, 1);
@@ -160,7 +164,7 @@ void main() {
       await host.h.settle();
       await tester.pump();
       expect(_inTitle(second), findsOneWidget);
-      await _sent(tester, host);
+      await _sent(tester, host, 1);
     });
     await tester.pumpAndSettle();
     await settleIo(tester);
@@ -182,7 +186,7 @@ void main() {
       final g = await _pull(tester, 200);
       await g.up(timeStamp: const Duration(seconds: 2));
       await tester.pump();
-      await _sent(tester, host);
+      await _sent(tester, host, 0);
     });
     await tester.pump();
     expect(host.h.c.queueState.current, 0);
@@ -222,7 +226,7 @@ void main() {
       final g = await _pull(tester, -200);
       await g.up(timeStamp: const Duration(seconds: 2));
       await tester.pump();
-      await _sent(tester, host);
+      await _sent(tester, host, 1);
     });
     await tester.pump();
     expect(host.h.c.queueState.current, 1);
@@ -237,22 +241,21 @@ void main() {
       tester,
     ) async {
       final host = await _open(tester);
-      Future<void> flicks(int count) async {
+      Future<void> flicks(int count, int current) async {
         await tester.runAsync(() async {
           for (var i = 0; i < count; i++) {
             await _flick(tester, 10 * i + 1);
             await tester.pump(Duration(milliseconds: gap));
-            await Future<void>.delayed(Duration(milliseconds: gap));
           }
-          await _sent(tester, host);
+          await _sent(tester, host, current);
         });
         await tester.pumpAndSettle();
         await settleIo(tester);
       }
 
-      await flicks(2);
+      await flicks(2, 2);
       expect(host.h.c.queueState.current, 2);
-      await flicks(3);
+      await flicks(3, 5);
       expect(host.h.c.queueState.current, 5);
     });
   }
