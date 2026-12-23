@@ -236,7 +236,11 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   (where Previous and Next go; unknown draws the placeholder, none resists),
   keeps their covers built off screen, and holds them while a skip is pending.
   Past 25 % of the cover or a flick over 160 dp/s the slide finishes, then the
-  skip is sent; a skip that brings no new track returns after a moment, and a
+  skip is sent; a flick back against the side the cover is on returns it. The
+  skip is also sent at once by a new touch (that drag then moves the new
+  cover), by a timer where no frame is drawn, and when the page goes. With the
+  lyrics side up the neighbours are its blurred ground. A skip that brings no
+  new track returns after a moment, and a
   cancelled pointer (system Back) or a track change from outside puts the
   cover at rest. Reduced motion cross fades; the direction does not follow
   right to left. A swipe calls `previous()` (never a restart); the buttons keep

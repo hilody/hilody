@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../../../../lyrics/state/lyrics_cover_side_provider.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../playback/state/playback_providers.dart';
@@ -49,15 +50,23 @@ class NowPlayingCover extends ConsumerWidget {
     final loaded = trackId == null
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
+    // Read now: a skip can be sent after this element is gone.
+    final player = ref.read(playerControllerProvider);
+    final lyricsUp = twoSided && ref.watch(lyricsCoverSideProvider);
     Widget? neighbour(SwipeNeighbour? song) => song == null
         ? null
         : NowPlayingCoverBox(
             heightBudget: heightBudget,
-            builder: (context, side) => TrackCover(
-              art: TrackArt.ofOrNone(song.info),
-              size: CoverSize.full,
-              dimension: side,
-            ),
+            builder: (context, side) {
+              final art = TrackArt.ofOrNone(song.info);
+              // As the song that stands will look once it is here.
+              if (lyricsUp) return CoverLyricsGround(art: art, side: side);
+              return TrackCover(
+                art: art,
+                size: CoverSize.full,
+                dimension: side,
+              );
+            },
           );
     return SwipeNeighbours(
       swipe: swipe,
@@ -70,11 +79,11 @@ class NowPlayingCover extends ConsumerWidget {
         nextCover: neighbour(next),
         onPrevious: () {
           onSkip();
-          ref.read(playerControllerProvider).previous();
+          player.previous();
         },
         onNext: () {
           onSkip();
-          ref.read(playerControllerProvider).next();
+          player.next();
         },
         heightBudget: heightBudget,
         child: NowPlayingCoverBox(

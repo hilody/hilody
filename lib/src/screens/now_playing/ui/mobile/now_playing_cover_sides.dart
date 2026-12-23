@@ -147,6 +147,36 @@ class _NowPlayingCoverSidesState extends ConsumerState<NowPlayingCoverSides> {
   }
 }
 
+/// What the lyrics stand on: the cover, blurred and darkened.
+class CoverLyricsGround extends StatelessWidget {
+  const CoverLyricsGround({super.key, required this.art, required this.side});
+
+  final TrackArt art;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = hilodyColorScheme(
+      Theme.of(context).colorScheme.primary,
+      Brightness.dark,
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          child: TrackCover(
+            art: art,
+            size: CoverSize.full,
+            dimension: side,
+            blurSigma: _blurSigma,
+          ),
+        ),
+        ColoredBox(color: dark.scrim.withValues(alpha: coverLyricsShade)),
+      ],
+    );
+  }
+}
+
 class _LyricsSide extends StatefulWidget {
   const _LyricsSide({
     required this.trackArt,
@@ -204,15 +234,7 @@ class _LyricsSideState extends State<_LyricsSide> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeSemantics(
-            child: TrackCover(
-              art: widget.trackArt,
-              size: CoverSize.full,
-              dimension: widget.side,
-              blurSigma: _blurSigma,
-            ),
-          ),
-          ColoredBox(color: dark.scrim.withValues(alpha: coverLyricsShade)),
+          CoverLyricsGround(art: widget.trackArt, side: widget.side),
           DefaultTextStyle.merge(
             style: TextStyle(color: dark.onSurface),
             // The box is inside the page: the system bar is not its own.

@@ -93,8 +93,9 @@ class _CoverSwiperState extends State<CoverSwiper>
       velocity: d.velocity.pixelsPerSecond.dx,
       hasPrevious: widget.hasPrevious,
       hasNext: widget.hasNext,
-      onPrevious: () => widget.onPrevious(),
-      onNext: () => widget.onNext(),
+      // Taken now: the skip may be sent after this state is gone.
+      onPrevious: widget.onPrevious,
+      onNext: widget.onNext,
     );
   }
 
@@ -135,7 +136,10 @@ class _CoverSwiperState extends State<CoverSwiper>
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     return Listener(
-      onPointerDown: (_) => _taken = false,
+      onPointerDown: (_) {
+        _taken = false;
+        _swipe.flush();
+      },
       onPointerCancel: (_) => _taken = true,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
