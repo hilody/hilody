@@ -200,12 +200,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   cover/title/Play/Next via `FlightSource`. `PanelCoveredLayer` keeps pages
   mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
   `MobileNowPlaying` has no header: a pull or the cover's screen reader button
-  collapses it. `NowPlayingScrollPage` shows `CoverSwiper`, the inline lyric
-  line or the scrolled `LyricsCard` (building only one so hidden lyrics never
-  trigger translation), the title row with the heart and ⋮,
-  `NowPlayingSeekControls`, `NowPlayingSoundBar`, and `NowPlayingDeck` (a
-  `KBottomDeck`: "Next up" opens the queue, "Song info" the info page), pinned
-  at the bottom, or the last scrolled block on a window under 480 high. A song
+  collapses it. `NowPlayingScrollPage` shows `CoverSwiper`, the lyrics where
+  `nowPlayingLayout` draws them (under the cover or under the title, else in the
+  card; only one is built, so hidden lyrics never trigger translation), the
+  title row with the heart and ⋮, `NowPlayingSeekControls`,
+  `NowPlayingSoundBar`, and `NowPlayingDeck` (a `KBottomDeck`: "Song info" opens
+  the info page, "Next up" the queue, and where the lyrics are in the card a
+  "Lyrics" page is added and shown first), pinned at the bottom, or the last
+  scrolled block on a window under 480 high. The page keeps one watcher of the
+  playing lyrics, so the automatic search runs in every case. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
   ⋮ menu. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
@@ -221,7 +224,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 - **Shared song menu (`now_playing_song_menu.dart`):** `openNowPlayingSongMenu`
   wraps `openSongMenu` with live `MenuItemId.sleepTimer` before lyrics and live
   `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
-  desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; go-to rows
+  desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; on the phone
+  also "Hide lyrics" / "Show lyrics" (no Hide with nothing playing) and
+  "Lyrics style…", which opens `LyricsNowPlayingPage` over Now Playing; go-to rows
   close Now Playing via `beforeNavigate`. It always opens: without the song's
   data within a second it holds only the rows that need none, and a player
   collapsed during the wait gets no menu.
