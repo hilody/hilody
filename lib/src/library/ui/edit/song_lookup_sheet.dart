@@ -173,6 +173,8 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
         if (pinned) header,
         Expanded(
           child: CustomScrollView(
+            // Another source is another list: it starts at its top.
+            key: ValueKey(_model.filter),
             slivers: [
               if (!pinned) SliverToBoxAdapter(child: header),
               SliverList.builder(

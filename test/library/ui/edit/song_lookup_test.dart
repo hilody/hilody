@@ -686,6 +686,31 @@ void main() {
       expect(find.text('Searching…'), findsNothing);
     });
 
+    testWidgets('$shell: picking a source goes to the top of its list', (
+      tester,
+    ) async {
+      final e = await _env(tester, width: width);
+      await e.open();
+      await e.look();
+      await e.answer('itunes');
+      await e.answer(
+        'mb',
+        _ok([
+          for (var i = 0; i < 6; i++)
+            _candidate(
+              id: '$i',
+              releases: [for (var j = 0; j < 5; j++) _release('Other $i-$j')],
+            ),
+        ]),
+      );
+      await tester.drag(e.row('Other 0-0'), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(e.row('Other 0-0'), findsNothing);
+      await e.sources();
+      await e.tap(find.text('MusicBrainz').last);
+      expect(e.row('Other 0-0'), findsOneWidget);
+    });
+
     testWidgets('$shell: a result is a button to a screen reader', (
       tester,
     ) async {
