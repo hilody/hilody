@@ -5106,7 +5106,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsRootAiDesc =>
-      'Dịch vụ AI, quyền, công cụ, prompt, lịch sử';
+      'Dịch vụ AI, quyền, công cụ, skill, prompt, lịch sử';
 
   @override
   String get settingsRootIntegrations => 'Tích hợp';
@@ -13236,7 +13236,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetHistClearDesc =>
-      'Prompt mẫu và cài đặt giữ nguyên. Không hoàn tác được';
+      'Prompt mẫu, skill và cài đặt giữ nguyên. Không hoàn tác được';
 
   @override
   String get aiSetHistClearButton => 'Xoá';
@@ -13267,7 +13267,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetHistDialogLogs =>
-      'Nhật ký chạy của các dịch vụ AI cũng bị xoá. Prompt mẫu và cài đặt giữ nguyên.';
+      'Nhật ký chạy của các dịch vụ AI cũng bị xoá. Prompt mẫu, skill và cài đặt giữ nguyên.';
 
   @override
   String get aiSetHistDialogUndo => 'Không hoàn tác được.';
@@ -13449,6 +13449,106 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetEdDiscardConfirm => 'Bỏ';
+
+  @override
+  String get aiSetSkillsTitle => 'Skill';
+
+  @override
+  String aiSetSkillsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillsNone => 'Chưa có skill';
+
+  @override
+  String aiSetSkillsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cần sửa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillsAlert => 'Có skill cần sửa';
+
+  @override
+  String get aiSetSkillsSection => 'Skill của bạn';
+
+  @override
+  String get aiSetSkillsSectionHint =>
+      'Gói hướng dẫn dùng lại: gõ “/” trong ô nhập chat, hoặc bấm nút skill, để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: hiện skill trong danh sách “/” (nút skill vẫn liệt kê mọi skill).';
+
+  @override
+  String get aiSetSkillsEmpty => 'Chưa có skill nào.';
+
+  @override
+  String get aiSetSkillsLoading => 'Đang đọc skill…';
+
+  @override
+  String get aiSetSkillsError => 'Không đọc được skill';
+
+  @override
+  String get aiSetSkillsRetry => 'Thử lại';
+
+  @override
+  String get aiSetSkillAdd => 'Tạo skill';
+
+  @override
+  String aiSetSkillSwitch(String name) {
+    return 'Hiện “$name” trong “/”';
+  }
+
+  @override
+  String aiSetSkillTap(String name) {
+    return '$name, bấm để sửa';
+  }
+
+  @override
+  String aiSetSkillMore(String name) {
+    return 'Tùy chọn cho $name';
+  }
+
+  @override
+  String aiSetSkillBadLine(String variable) {
+    return 'Biến $variable không có · bấm để sửa';
+  }
+
+  @override
+  String get aiSetSkillDamagedLine => 'Danh sách công cụ hỏng · bấm để sửa';
+
+  @override
+  String get aiSetSkillEdit => 'Sửa';
+
+  @override
+  String get aiSetSkillDuplicate => 'Nhân bản';
+
+  @override
+  String aiSetSkillDeleteTitle(String name) {
+    return 'Xoá skill “$name”?';
+  }
+
+  @override
+  String get aiSetSkillDeleteBody =>
+      'Tin nhắn đã dùng skill này vẫn ghi tên của nó. Không hoàn tác được.';
+
+  @override
+  String aiSetSkillDeleted(String name) {
+    return 'Đã xoá “$name”';
+  }
+
+  @override
+  String get aiSetSkillStale => 'Skill này đã được thay đổi ở nơi khác';
+
+  @override
+  String get aiSetSkillWriteFailed => 'Không lưu được thay đổi';
 
   @override
   String get onlineTitle => 'Trực tuyến';

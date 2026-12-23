@@ -5778,7 +5778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootAiDesc =>
-      'AI services, permissions, tools, prompts, history';
+      'AI services, permissions, tools, skills, prompts, history';
 
   @override
   String get settingsRootIntegrations => 'Integrations';
@@ -14457,7 +14457,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetHistClearDesc =>
-      'Prompt templates and settings stay. Cannot be undone';
+      'Prompt templates, skills and settings stay. Cannot be undone';
 
   @override
   String get aiSetHistClearButton => 'Delete';
@@ -14489,7 +14489,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetHistDialogLogs =>
-      'The run logs of the AI services are deleted too. Prompt templates and settings stay.';
+      'The run logs of the AI services are deleted too. Prompt templates, skills and settings stay.';
 
   @override
   String get aiSetHistDialogUndo => 'Cannot be undone.';
@@ -14672,6 +14672,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetEdDiscardConfirm => 'Discard';
+
+  @override
+  String get aiSetSkillsTitle => 'Skills';
+
+  @override
+  String aiSetSkillsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills',
+      one: '1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillsNone => 'No skills';
+
+  @override
+  String aiSetSkillsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to fix',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetSkillsAlert => 'A skill needs fixing';
+
+  @override
+  String get aiSetSkillsSection => 'Your skills';
+
+  @override
+  String get aiSetSkillsSectionHint =>
+      'Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).';
+
+  @override
+  String get aiSetSkillsEmpty => 'No skills yet.';
+
+  @override
+  String get aiSetSkillsLoading => 'Reading skills…';
+
+  @override
+  String get aiSetSkillsError => 'Could not read the skills';
+
+  @override
+  String get aiSetSkillsRetry => 'Try again';
+
+  @override
+  String get aiSetSkillAdd => 'New skill';
+
+  @override
+  String aiSetSkillSwitch(String name) {
+    return 'Show “$name” in “/”';
+  }
+
+  @override
+  String aiSetSkillTap(String name) {
+    return '$name, tap to edit';
+  }
+
+  @override
+  String aiSetSkillMore(String name) {
+    return 'Options for $name';
+  }
+
+  @override
+  String aiSetSkillBadLine(String variable) {
+    return 'Variable $variable does not exist · tap to fix';
+  }
+
+  @override
+  String get aiSetSkillDamagedLine => 'Damaged tool list · tap to fix';
+
+  @override
+  String get aiSetSkillEdit => 'Edit';
+
+  @override
+  String get aiSetSkillDuplicate => 'Duplicate';
+
+  @override
+  String aiSetSkillDeleteTitle(String name) {
+    return 'Delete the skill “$name”?';
+  }
+
+  @override
+  String get aiSetSkillDeleteBody =>
+      'Messages that used this skill still show its name. This cannot be undone.';
+
+  @override
+  String aiSetSkillDeleted(String name) {
+    return 'Deleted “$name”';
+  }
+
+  @override
+  String get aiSetSkillStale => 'This skill was changed somewhere else';
+
+  @override
+  String get aiSetSkillWriteFailed => 'The change could not be saved';
 
   @override
   String get onlineTitle => 'Online';

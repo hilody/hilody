@@ -68,7 +68,7 @@ void main() {
     expect(find.text('Delete all conversations?'), findsOneWidget);
     expect(
       find.text(
-        '3 AI conversations will be deleted from this device. The run logs of the AI services are deleted too. Prompt templates and settings stay.',
+        '3 AI conversations will be deleted from this device. The run logs of the AI services are deleted too. Prompt templates, skills and settings stay.',
       ),
       findsOneWidget,
     );

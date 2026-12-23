@@ -4454,7 +4454,7 @@
   "settingsRootPlugins": "Plugin",
   "settingsRootPluginsDesc": "Plugin đã cài, kho plugin, cập nhật",
   "settingsRootAi": "Trò chuyện AI",
-  "settingsRootAiDesc": "Dịch vụ AI, quyền, công cụ, prompt, lịch sử",
+  "settingsRootAiDesc": "Dịch vụ AI, quyền, công cụ, skill, prompt, lịch sử",
   "settingsRootIntegrations": "Tích hợp",
   "settingsRootIntegrationsDescDesktop": "Máy chủ MCP, web server trong mạng LAN",
   "settingsRootIntegrationsDescMobile": "Web server trong mạng LAN",
@@ -11111,14 +11111,14 @@
   "aiSetHistNone": "Chưa có cuộc trò chuyện nào",
   "aiSetHistWhere": "Lưu trên máy này",
   "aiSetHistClearTitle": "Xoá tất cả cuộc trò chuyện",
-  "aiSetHistClearDesc": "Prompt mẫu và cài đặt giữ nguyên. Không hoàn tác được",
+  "aiSetHistClearDesc": "Prompt mẫu, skill và cài đặt giữ nguyên. Không hoàn tác được",
   "aiSetHistClearButton": "Xoá",
   "aiSetHistDialogTitle": "Xoá tất cả cuộc trò chuyện?",
   "aiSetHistDialogWhat": "{count, plural, other{{count} cuộc trò chuyện AI}}",
   "aiSetHistDialogWhatAll": "Mọi cuộc trò chuyện AI",
   "aiSetHistDialogRemoved": "{what} bị xoá khỏi máy.",
   "aiSetHistDialogStop": "Câu trả lời đang chạy sẽ dừng.",
-  "aiSetHistDialogLogs": "Nhật ký chạy của các dịch vụ AI cũng bị xoá. Prompt mẫu và cài đặt giữ nguyên.",
+  "aiSetHistDialogLogs": "Nhật ký chạy của các dịch vụ AI cũng bị xoá. Prompt mẫu, skill và cài đặt giữ nguyên.",
   "aiSetHistDialogUndo": "Không hoàn tác được.",
   "aiSetHistDialogConfirm": "Xoá tất cả",
   "aiSetHistCleared": "Đã xoá mọi cuộc trò chuyện",
@@ -11268,6 +11268,86 @@
   "aiSetEdDiscardBody": "Thay đổi của prompt này chưa được lưu.",
   "aiSetEdDiscardKeep": "Tiếp tục sửa",
   "aiSetEdDiscardConfirm": "Bỏ",
+  "aiSetSkillsTitle": "Skill",
+  "aiSetSkillsCount": "{count, plural, other{{count} skill}}",
+  "@aiSetSkillsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillsNone": "Chưa có skill",
+  "aiSetSkillsToFix": "{count, plural, other{{count} cần sửa}}",
+  "@aiSetSkillsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillsAlert": "Có skill cần sửa",
+  "aiSetSkillsSection": "Skill của bạn",
+  "aiSetSkillsSectionHint": "Gói hướng dẫn dùng lại: gõ “/” trong ô nhập chat, hoặc bấm nút skill, để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: hiện skill trong danh sách “/” (nút skill vẫn liệt kê mọi skill).",
+  "aiSetSkillsEmpty": "Chưa có skill nào.",
+  "aiSetSkillsLoading": "Đang đọc skill…",
+  "aiSetSkillsError": "Không đọc được skill",
+  "aiSetSkillsRetry": "Thử lại",
+  "aiSetSkillAdd": "Tạo skill",
+  "aiSetSkillSwitch": "Hiện “{name}” trong “/”",
+  "@aiSetSkillSwitch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillTap": "{name}, bấm để sửa",
+  "@aiSetSkillTap": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillMore": "Tùy chọn cho {name}",
+  "@aiSetSkillMore": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillBadLine": "Biến {variable} không có · bấm để sửa",
+  "@aiSetSkillBadLine": {
+    "placeholders": {
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDamagedLine": "Danh sách công cụ hỏng · bấm để sửa",
+  "aiSetSkillEdit": "Sửa",
+  "aiSetSkillDuplicate": "Nhân bản",
+  "aiSetSkillDeleteTitle": "Xoá skill “{name}”?",
+  "@aiSetSkillDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDeleteBody": "Tin nhắn đã dùng skill này vẫn ghi tên của nó. Không hoàn tác được.",
+  "aiSetSkillDeleted": "Đã xoá “{name}”",
+  "@aiSetSkillDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillStale": "Skill này đã được thay đổi ở nơi khác",
+  "aiSetSkillWriteFailed": "Không lưu được thay đổi",
   "onlineTitle": "Trực tuyến",
   "onlineSearchTooltip": "Tìm trên {source} hoặc dán link",
   "@onlineSearchTooltip": {

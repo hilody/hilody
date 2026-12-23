@@ -11,6 +11,7 @@ import 'ui/about/about_settings_page.dart';
 import 'state/ai_prompt_editor_guard.dart';
 import 'ui/ai/ai_prompts_page.dart';
 import 'ui/ai/ai_settings_page.dart';
+import 'ui/ai/ai_skills_page.dart';
 import 'ui/ai/ai_tools_page.dart';
 import 'ui/ai/prompt_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
@@ -53,6 +54,14 @@ abstract final class SettingsPaths {
 
   /// The prompt editor of the template at [index] of the stored list.
   static String aiPrompt(int index) => '$aiPrompts/$index';
+  static const aiSkills = aiSettingsSkillsLocation;
+  static const aiSkillNew = '$aiSkills/new';
+
+  static String aiSkill(String id) => '$aiSkills/${Uri.encodeComponent(id)}';
+
+  /// A new skill filled from the skill [id].
+  static String aiSkillCopy(String id) =>
+      '$aiSkillNew?copy=${Uri.encodeQueryComponent(id)}';
   static const about = '/settings/about';
 }
 
@@ -122,6 +131,10 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'tools',
           pageBuilder: (_, s) => _page(s, const AiToolsPage()),
+        ),
+        GoRoute(
+          path: 'skills',
+          pageBuilder: (_, s) => _page(s, const AiSkillsPage()),
         ),
         GoRoute(
           path: 'prompts',

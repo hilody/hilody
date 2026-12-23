@@ -253,7 +253,7 @@
   "aiSetHistNone": "No conversations yet",
   "aiSetHistWhere": "Stored on this device",
   "aiSetHistClearTitle": "Delete all conversations",
-  "aiSetHistClearDesc": "Prompt templates and settings stay. Cannot be undone",
+  "aiSetHistClearDesc": "Prompt templates, skills and settings stay. Cannot be undone",
   "aiSetHistClearButton": "Delete",
   "aiSetHistDialogTitle": "Delete all conversations?",
   "aiSetHistDialogWhat": "{count, plural, one{{count} AI conversation} other{{count} AI conversations}}",
@@ -274,7 +274,7 @@
     }
   },
   "aiSetHistDialogStop": "The answer in progress will stop.",
-  "aiSetHistDialogLogs": "The run logs of the AI services are deleted too. Prompt templates and settings stay.",
+  "aiSetHistDialogLogs": "The run logs of the AI services are deleted too. Prompt templates, skills and settings stay.",
   "aiSetHistDialogUndo": "Cannot be undone.",
   "aiSetHistDialogConfirm": "Delete all",
   "aiSetHistCleared": "All conversations deleted",
@@ -423,5 +423,85 @@
   "aiSetEdDiscardTitle": "Discard changes?",
   "aiSetEdDiscardBody": "The changes to this prompt are not saved.",
   "aiSetEdDiscardKeep": "Keep editing",
-  "aiSetEdDiscardConfirm": "Discard"
+  "aiSetEdDiscardConfirm": "Discard",
+  "aiSetSkillsTitle": "Skills",
+  "aiSetSkillsCount": "{count, plural, =1{1 skill} other{{count} skills}}",
+  "@aiSetSkillsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillsNone": "No skills",
+  "aiSetSkillsToFix": "{count, plural, other{{count} to fix}}",
+  "@aiSetSkillsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillsAlert": "A skill needs fixing",
+  "aiSetSkillsSection": "Your skills",
+  "aiSetSkillsSectionHint": "Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).",
+  "aiSetSkillsEmpty": "No skills yet.",
+  "aiSetSkillsLoading": "Reading skills…",
+  "aiSetSkillsError": "Could not read the skills",
+  "aiSetSkillsRetry": "Try again",
+  "aiSetSkillAdd": "New skill",
+  "aiSetSkillSwitch": "Show “{name}” in “/”",
+  "@aiSetSkillSwitch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillTap": "{name}, tap to edit",
+  "@aiSetSkillTap": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillMore": "Options for {name}",
+  "@aiSetSkillMore": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillBadLine": "Variable {variable} does not exist · tap to fix",
+  "@aiSetSkillBadLine": {
+    "placeholders": {
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDamagedLine": "Damaged tool list · tap to fix",
+  "aiSetSkillEdit": "Edit",
+  "aiSetSkillDuplicate": "Duplicate",
+  "aiSetSkillDeleteTitle": "Delete the skill “{name}”?",
+  "@aiSetSkillDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillDeleteBody": "Messages that used this skill still show its name. This cannot be undone.",
+  "aiSetSkillDeleted": "Deleted “{name}”",
+  "@aiSetSkillDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillStale": "This skill was changed somewhere else",
+  "aiSetSkillWriteFailed": "The change could not be saved"
 }
