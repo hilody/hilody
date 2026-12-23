@@ -131,6 +131,17 @@ void main() {
 
     await tester.tap(byIconButton('More').first);
     await menuLoads(tester);
+    await tester.scrollUntilVisible(
+      find.text('Go to'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Go to'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
