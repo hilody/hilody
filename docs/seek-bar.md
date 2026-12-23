@@ -39,8 +39,9 @@ player bar always draw plain `KSeekBar` and never read seek styles or waveforms.
 
 ## The bar bent along a round cover
 
-`PlaybackWaveformSeekBar(arc: ArcGeometry(...))` draws `KArcSeekBar`; no page
-passes `arc` yet. Only flat styles bend (`seekArcDrawProvider`): the main style
+`PlaybackWaveformSeekBar(arc: ArcGeometry(...))` draws `KArcSeekBar`; the
+phone Now Playing page passes it for the round cover kind (see
+`shell-and-navigation.md`). Only flat styles bend (`seekArcDrawProvider`): the main style
 (random pick included, the pick itself unchanged) when it is flat, else the ★
 when that one is, else the built-in flat bar with the user's options. Nothing is
 said about the change, and no waveform is decoded.
@@ -53,7 +54,9 @@ said about the change, and no waveform is decoded.
   skin keeps its colours and particles, a sprite thumb turns with the slope and
   any other thumb stays upright. Flat effects (shine, comet, sparks) and the
   skin's baseline shift are not drawn.
-- **Rest and out:** at rest a faint white line on the cover. A touch, a new song
+- **Rest and out:** at rest a faint white line on the cover, the played part
+  at 85 % white so it stays apart from the rest (1.5 : 1) on a white cover
+  under the rim. A touch, a new song
   or play brings it out with the two times (3 s, 1.4 s after the last finger
   lifts, never under one or under keyboard focus). `onArcOut` tells the page how
   far out it is (0 … 1). Reduced motion cross fades, and reports only 0 and 1.
