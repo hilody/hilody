@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
-import 'package:hilody/src/database/tables.dart' show SourceKind;
+import 'package:hilody/src/database/tables.dart' show SourceKind, TrackStatus;
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -20,8 +20,10 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -472,6 +474,99 @@ void main() {
     await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
     await _rest(tester);
     expect(read(), isFalse);
+    await _finish(tester);
+  });
+
+  testWidgets('a further song of the tall list shows its length', (
+    tester,
+  ) async {
+    final (host, _) = await _open(tester);
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.tracks)
+          .write(const TracksCompanion(durationMs: Value(185000))),
+    );
+    await _back(tester);
+    expect(_inDeck('3:05'), findsNWidgets(3));
+    await _finish(tester);
+  });
+
+  testWidgets('the info page of a library song: last listen, year and genre, '
+      'date added', (tester) async {
+    final (host, _) = await _open(tester);
+    // One write a run: a watching query must finish before the next write.
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.tracks)
+          .write(const TracksCompanion(year: Value(2017), genre: Value('Pop'))),
+    );
+    await host.run(
+      tester,
+      () => host.h.db
+          .into(host.h.db.playStats)
+          .insertOnConflictUpdate(
+            PlayStatsCompanion.insert(
+              trackId: Value(host.h.tracks.first.value),
+              playCount: 1,
+              lastPlayedAt: Value(DateTime.now().millisecondsSinceEpoch),
+            ),
+          ),
+    );
+    await _back(tester);
+    await _back(tester);
+    expect(_inDeck('Last played today'), findsOneWidget);
+    expect(_inDeck('Year 2017 · Pop'), findsOneWidget);
+    expect(find.textContaining('Added to library'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('the info page of a plugin song: its source and when it was '
+      'published', (tester) async {
+    final (host, _) = await _open(
+      tester,
+      extra: [
+        remoteSourcesProvider.overrideWithValue(
+          RemoteSources(const {
+            'audius': RemoteSourceEntry(
+              name: 'Audius',
+              live: true,
+              account: null,
+              locked: false,
+            ),
+          }),
+        ),
+      ],
+    );
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.sources)
+          .write(
+            const SourcesCompanion(
+              kind: Value(SourceKind.plugin),
+              root: Value('audius'),
+            ),
+          ),
+    );
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.tracks)
+          .write(
+            const TracksCompanion(
+              status: Value(TrackStatus.remote),
+              year: Value(2019),
+            ),
+          ),
+    );
+    await _back(tester);
+    await _back(tester);
+    expect(_inDeck('Source Audius'), findsOneWidget);
+    expect(_inDeck('Published 2019'), findsOneWidget);
+    expect(find.textContaining('Added to library'), findsNothing);
+    expect(tester.takeException(), isNull);
     await _finish(tester);
   });
 
