@@ -84,6 +84,12 @@ Future<RunSetup> prepareRun(
       RunUnavailable(RunUnavailableReason.notInstalled),
     );
   }
+  final expected = request.expectedVersion;
+  final install = request.expectedInstalledAt;
+  if (expected != null && row.version != expected ||
+      install != null && row.installedAt != install) {
+    return const RunSetup.refused(RunCancelled(RunCancelReason.pluginChanged));
+  }
   if (request.kinds.isNotEmpty && !request.kinds.contains(row.pluginKind)) {
     return const RunSetup.refused(
       RunUnavailable(RunUnavailableReason.notInstalled),

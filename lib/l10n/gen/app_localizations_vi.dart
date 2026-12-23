@@ -122,6 +122,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadUnknown => 'Đang tải…';
 
   @override
+  String downloadPercent(int percent) {
+    return 'Đang tải $percent %';
+  }
+
+  @override
   String downloadRunning(int percent, String amount) {
     return 'Đang tải $percent % · $amount';
   }
@@ -9167,14 +9172,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsReadingClearDesc =>
-      'Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.';
+      'Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời. Bản của plugin AI phải gọi lại plugin.';
 
   @override
   String get lyricsReadingClearTitle => 'Xoá bản phiên âm?';
 
   @override
   String get lyricsReadingClearMessage =>
-      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.';
+      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời. Bản của plugin AI phải gọi lại plugin.';
 
   @override
   String get lyricsDiscardTitle => 'Bỏ kết quả tìm?';
@@ -9184,6 +9189,95 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsDiscardConfirm => 'Bỏ';
+
+  @override
+  String get lyricsReadingAiDesc => 'Lời được gửi tới plugin AI khi phiên âm';
+
+  @override
+  String get lyricsReadingPlugin => 'Plugin AI phiên âm';
+
+  @override
+  String get lyricsReadingPluginSent =>
+      'Lời bài được gửi tới plugin này khi phiên âm.';
+
+  @override
+  String get lyricsReadingPluginAdd => 'Thêm plugin AI';
+
+  @override
+  String get lyricsReadingPluginHint =>
+      'Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy.';
+
+  @override
+  String get lyricsReadingUnset =>
+      'Chưa chọn plugin · đang dùng phiên âm trên máy';
+
+  @override
+  String get lyricsReadingRunning => 'Đang phiên âm…';
+
+  @override
+  String get lyricsReadingNoCantonese => 'Plugin AI chưa phiên âm tiếng Quảng';
+
+  @override
+  String get lyricsReadingAgain => 'Phiên âm lại';
+
+  @override
+  String get lyricsReadingChangePlugin => 'Đổi plugin';
+
+  @override
+  String lyricsReadingFailRest(String line) {
+    return '$line · lời dùng phiên âm trên máy';
+  }
+
+  @override
+  String lyricsReadingFailPartial(String line) {
+    return '$line · dòng còn lại dùng phiên âm trên máy';
+  }
+
+  @override
+  String lyricsReadingPausedLine(String time) {
+    return 'Máy chủ báo quá nhiều yêu cầu (429) · thử lại được sau $time';
+  }
+
+  @override
+  String get lyricsReadingQuotaLine =>
+      'Hết lượt gọi của API key này · đợi kỳ sau hoặc đổi plugin';
+
+  @override
+  String get lyricsReadingInvalidTitle => 'Phiên âm không dùng được';
+
+  @override
+  String lyricsReadingInvalidLine(String plugin) {
+    return '$plugin trả về phiên âm không khớp với lời';
+  }
+
+  @override
+  String get lyricsReadingTooLongTitle => 'Lời quá dài để phiên âm';
+
+  @override
+  String lyricsReadingTooLongLine(String plugin) {
+    return 'Lời bài vượt giới hạn một lần phiên âm của $plugin';
+  }
+
+  @override
+  String lyricsReadingUnsupportedTitle(String plugin, String language) {
+    return '$plugin không phiên âm $language';
+  }
+
+  @override
+  String get lyricsReadingUnsupportedLine => 'Đổi plugin để phiên âm tiếng này';
+
+  @override
+  String lyricsReadingDone(String plugin) {
+    return 'Đã phiên âm lại · $plugin';
+  }
+
+  @override
+  String get lyricsReadingBarDiffTitle => 'Lựa chọn khác bản đang hiện';
+
+  @override
+  String lyricsReadingBarModel(String plugin, String from, String to) {
+    return 'Bản đã lưu dùng $plugin · $from, đang chọn $to';
+  }
 
   @override
   String get pluginsStoreTitle => 'Kho plugin';
@@ -9640,20 +9734,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgClose => 'Đóng';
 
   @override
-  String get pluginsPkgLoading => 'Đang tải và kiểm gói…';
+  String get pluginsPkgCheckingTitle => 'Đang kiểm gói…';
 
   @override
-  String pluginsPkgProgress(int done, int total) {
-    return '$done / $total KB · kiểm plugin.json, tên tệp, host, script';
-  }
-
-  @override
-  String pluginsPkgProgressUnknown(int done) {
-    return '$done KB · kiểm plugin.json, tên tệp, host, script';
-  }
-
-  @override
-  String get pluginsPkgChecking => 'Kiểm plugin.json, tên tệp, host, script';
+  String get pluginsPkgChecking =>
+      'Kiểm tên tệp, trang được phép truy cập và script';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -12495,10 +12580,41 @@ class AppLocalizationsVi extends AppLocalizations {
       'AI tự lấy dữ liệu qua các công cụ đang bật. Công cụ tắt thì AI không tự lấy dữ liệu đó.';
 
   @override
+  String aiSetToolsState(int on, int total) {
+    return '$on / $total đang bật';
+  }
+
+  @override
+  String aiSetPromptsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prompt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsNone => 'Chưa có prompt';
+
+  @override
+  String aiSetPromptsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cần sửa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsAlert => 'Có prompt cần sửa';
+
+  @override
   String get aiSetToolsGroupRead => 'Đọc';
 
   @override
-  String get aiSetToolsGroupWrite => 'Thay đổi · theo quyền của cuộc';
+  String get aiSetToolsGroupWrite => 'Sửa dữ liệu · theo quyền của cuộc';
 
   @override
   String get aiSetToolsStatsLocked =>
@@ -12707,9 +12823,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiSetPromptTap(String label) {
     return '$label, bấm để sửa';
   }
-
-  @override
-  String get aiSetPromptBad => 'Biến lỗi';
 
   @override
   String aiSetPromptBadLine(String variable) {
@@ -14554,14 +14667,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsPreviewTitle => 'Xem thử';
-
-  @override
-  String skinsPreviewLoading(String size) {
-    return 'Đang tải skin · $size';
-  }
-
-  @override
-  String get skinsPreviewLoadingFile => 'Đang đọc tệp skin…';
 
   @override
   String get skinsPreviewLoadFailed => 'Không tải được skin để xem thử.';

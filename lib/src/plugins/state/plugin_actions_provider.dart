@@ -9,6 +9,7 @@ import '../data/logs/plugin_log_reader.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'streaming_slot_preference.dart';
+import 'update_downloads_provider.dart';
 
 /// The Pro feature that lifts the Free music-source limit.
 const multiStreamingFeature = ProFeature('plugins.multi-streaming');
@@ -36,6 +37,7 @@ final pluginActionsProvider = Provider<PluginActions>((ref) {
     storage: ref.watch(pluginStorageStoreProvider),
     logs: ref.watch(pluginRunLogProvider),
     held: services.held,
+    downloads: ref.watch(updateDownloadsProvider),
     catalogs: services.catalogs,
     runGate: services.runGate,
     // Read at every check; the provider follows the license's `changes`, so a

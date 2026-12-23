@@ -3,6 +3,9 @@
 /// reads it (the chat UI imports these, never `SettingsPaths`).
 const String aiSettingsLocation = '/settings/ai';
 
+/// The Tools sub-page of Settings › AI chat.
+const String aiSettingsToolsLocation = '$aiSettingsLocation/tools';
+
 /// The plugin store filtered to AI chat plugins (`?kind=aiChat`), where
 /// "Thêm dịch vụ AI" leads. Same reason as [aiSettingsLocation]: the store
 /// route belongs to `screens/plugins`.

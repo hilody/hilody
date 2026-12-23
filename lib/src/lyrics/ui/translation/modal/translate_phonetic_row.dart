@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/lyrics_status.dart';
 import '../../../domain/reading/reading_prefs.dart';
+import '../../../state/reading/ai_reading_providers.dart';
 import '../../../state/reading/lyrics_reading_provider.dart';
 import '../../../state/reading/reading_commands.dart';
 import '../../../state/reading/reading_prefs_provider.dart';
@@ -17,6 +18,7 @@ import 'translate_frame.dart';
 import 'translate_links.dart';
 import 'translate_page_parts.dart';
 import 'translate_phonetic_pages.dart';
+import 'translate_reading_row.dart';
 import 'translate_switch_row.dart';
 
 /// The "Phiên âm" block of "Dịch lời" for Japanese, Chinese and Korean
@@ -104,6 +106,16 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
     final style = readingStyleButtonName(l, styleOff ? fallback : chosen);
     final source = prefs.source;
     final name = readingLangName(l, lang);
+    final sourceName = globalSourceName(
+      l,
+      global,
+      ref.watch(readingPluginsProvider).value,
+    );
+    final scope = own.source != null || own.aiPlugin != null
+        ? l.lyricsTranslatePhoneticPerSong(sourceName)
+        : l.lyricsTranslatePhoneticGlobal;
+    void openSource() =>
+        _open((_) => TranslatePhoneticSourcePage(control: control));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -127,21 +139,22 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
         ),
         if (_failed)
           TranslateCaption(l.lyricsTranslatePhoneticSaveFailed, error: true),
-        if (active)
+        if (active && source == ReadingSourceMode.aiPlugin)
+          TranslateAiReadingRow(
+            control: control,
+            lyrics: shown.lyrics,
+            choice: prefs.aiPlugin,
+            scope: scope,
+            onTap: openSource,
+          )
+        else if (active)
           LyricsPlainRows(
             child: KListRow(
               leading: Icon(readingSourceIcon(source)),
               title: Text(readingSourceShortName(l, source)),
-              subtitle: Text(
-                own.source != null
-                    ? l.lyricsTranslatePhoneticPerSong(
-                        readingSourceShortName(l, global.source),
-                      )
-                    : l.lyricsTranslatePhoneticGlobal,
-              ),
+              subtitle: Text(scope),
               trailing: const Icon(KIcons.chevronRight),
-              onTap: () =>
-                  _open((_) => TranslatePhoneticSourcePage(control: control)),
+              onTap: openSource,
             ),
           ),
       ],

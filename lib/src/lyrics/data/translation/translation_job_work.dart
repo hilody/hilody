@@ -26,7 +26,12 @@ class TranslationJobWork {
     required this.now,
     required this.mayRun,
     required this.alive,
+    this.keepSent = false,
   });
+
+  /// A normal run remembers the lines it has: a cache cleared under it sends
+  /// none of them again and gets them back with the next chunk.
+  final bool keepSent;
 
   final TranslateRunner runner;
   final TranslationCacheStore cache;
@@ -36,14 +41,15 @@ class TranslationJobWork {
   /// Milliseconds since the epoch.
   final int Function() now;
 
-  /// Whether translation is on and [installId] is the chosen service.
-  final bool Function(String installId) mayRun;
+  /// Whether this job may send now. Asked at its start, before each chunk,
+  /// once it holds a slot and on an automatic retry.
+  final bool Function(JobKey key, JobRequest request) mayRun;
 
   /// False once the engine is disposed: nothing is written after that.
   final bool Function() alive;
 
   bool _wanted(JobState job) =>
-      alive() && job.wanted && mayRun(job.key.installId);
+      alive() && job.wanted && mayRun(job.key, job.request);
 
   /// Runs [job]; [onProgress] gets the running status before each chunk.
   Future<JobEnd> run(JobState job, void Function(JobStatus) onProgress) async {
@@ -82,9 +88,19 @@ class TranslationJobWork {
           job.dropPartial();
         }
         // A read failure is an error of this job (B1), never "no cache".
-        final have = job.forced
-            ? job.forcedLines
-            : (await cache.lookup(job.cacheKey))?.lines ?? const {};
+        var have = job.forcedLines;
+        if (!job.forced) {
+          final row = await cache.lookup(job.cacheKey);
+          have = row?.lines ?? const {};
+          if (keepSent) {
+            // Kept lines stay marked with their own settings, also after the
+            // row is cleared and written again.
+            if (row != null && have.isNotEmpty) {
+              job.partialSettings ??= row.settingsJson;
+            }
+            have = job.received..addAll(have);
+          }
+        }
         if (!alive()) return const JobDropped();
         final missing = [
           for (final line in lines)
@@ -166,6 +182,10 @@ class TranslationJobWork {
     if (snap == null) {
       return const ChunkFailed(TranslationFailure.pluginGone());
     }
+    final chosen = job.request.installedAt;
+    if (chosen != null && snap.installedAt != chosen) {
+      throw const TranslationSuperseded();
+    }
     if (snap.version != planned.version) {
       return const ChunkRequeue(RequeueReason.pluginChanged);
     }
@@ -177,6 +197,9 @@ class TranslationJobWork {
       song: job.request.song,
       allLines: job.request.lines,
       cancel: job.cancel,
+      stillWanted: () => _wanted(job),
+      version: snap.version,
+      installedAt: chosen,
     );
   }
 
@@ -191,10 +214,13 @@ class TranslationJobWork {
       job.forcedLines.addAll(texts);
       return null;
     }
+    if (keepSent) job.received.addAll(texts);
     final write = await cache.mergeChunk(
       job.cacheKey,
-      texts,
-      settingsJson: snap.settingsJson,
+      keepSent ? job.received : texts,
+      settingsJson: keepSent
+          ? job.partialSettings ?? snap.settingsJson
+          : snap.settingsJson,
       now: now(),
     );
     return _failureOf(write, snap);

@@ -142,17 +142,68 @@ void main() {
       expect(row.createdAt, 7);
     });
 
-    test('a damaged lines_json reads as no lines', () async {
-      await db.customStatement(
-        "INSERT INTO lyrics_translations (content_hash, install_id, target_lang, "
-        "lines_json, settings_json, complete, created_at) VALUES ('h1', 'plugin-a', 'vi', 'not json', '{}', 1, 1)",
-      );
-      final row = await store.lookup(_key());
-      expect(row!.lines, isEmpty);
+    test('a damaged lines_json reads as no lines and not complete', () async {
+      for (final (hash, json) in [('h1', 'not json'), ('h2', '[1]')]) {
+        await db.customStatement(
+          'INSERT INTO lyrics_translations (content_hash, install_id, '
+          'target_lang, lines_json, settings_json, complete, created_at) '
+          "VALUES ('$hash', 'plugin-a', 'vi', '$json', '{}', 1, 1)",
+        );
+        final row = await store.lookup((
+          contentHash: hash,
+          installId: 'plugin-a',
+          targetLang: 'vi',
+        ));
+        expect(row!.lines, isEmpty);
+        expect(row.complete, isFalse, reason: json);
+      }
     });
   });
 
+  group('a damaged row', () {
+    for (final json in ['not json', '{}', '{"a":1}', '{"a":"A","b":null}']) {
+      test('$json: not complete, skipped, nothing of it inherited', () async {
+        await addPlugin('plugin-b');
+        await addComplete('plugin-b', 10);
+        await db.customStatement(
+          'UPDATE lyrics_translations SET lines_json = ?, '
+          "settings_json = 'OLD', source_lang = 'en'",
+          [json],
+        );
+        final key = _key(install: 'plugin-b');
+        final read = await store.lookup(key);
+        expect(read!.complete, isFalse);
+        expect(read.lines, isEmpty);
+        expect(
+          await store.newestOther('h1', 'vi', excluding: 'plugin-a'),
+          isNull,
+        );
+        await store.mergeChunk(key, {'c': ''}, settingsJson: 'NEW', now: 50);
+        await store.markComplete(key);
+        final again = (await store.lookup(key))!;
+        expect(again.lines, {'c': ''});
+        expect(again.complete, isTrue);
+        expect(again.settingsJson, 'NEW');
+        expect(again.sourceLang, isNull);
+        expect(again.createdAt, 50);
+      });
+    }
+  });
+
   group('newestOther', () {
+    test('skips a damaged row and takes the next good one', () async {
+      await addPlugin('plugin-b');
+      await addPlugin('plugin-c');
+      await addComplete('plugin-b', 10);
+      await addComplete('plugin-c', 20);
+      await db.customStatement(
+        "UPDATE lyrics_translations SET lines_json = 'x' "
+        "WHERE install_id = 'plugin-c'",
+      );
+      final row = await store.newestOther('h1', 'vi', excluding: 'plugin-a');
+      expect(row!.key.installId, 'plugin-b');
+    });
+
     test(
       'returns the newest complete row of another live translate plugin',
       () async {
@@ -210,17 +261,5 @@ void main() {
     await addComplete('plugin-a', 1);
     await db.customStatement('UPDATE plugins SET removed_at = 9');
     expect(await store.lookup(_key()), isNotNull);
-  });
-
-  test('watch follows writes', () async {
-    final seen = <bool?>[];
-    final sub = store.watch(_key()).listen((r) => seen.add(r?.complete));
-    await pumpEventQueue();
-    await store.mergeChunk(_key(), {'a': 'A'}, settingsJson: '{}', now: 1);
-    await pumpEventQueue();
-    await store.markComplete(_key());
-    await pumpEventQueue();
-    expect(seen, [null, false, true]);
-    await sub.cancel();
   });
 }

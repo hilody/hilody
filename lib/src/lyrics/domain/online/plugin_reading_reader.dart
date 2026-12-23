@@ -313,28 +313,14 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
       continue;
     }
 
-    final joined = StringBuffer();
-    final spans = <RubySpan>[];
-    var offset = 0;
-    for (final seg in rawSegments) {
-      final segMap = seg as Map;
-      final segText = segMap['text'] as String;
-      final segRubyRaw = segMap['ruby'] as String?;
+    final joined = joinRubySegments([
+      for (final seg in rawSegments)
+        (text: (seg as Map)['text'] as String, ruby: seg['ruby'] as String?),
+    ]);
+    if (joined == null) return const {};
+    final spans = joined.spans;
 
-      final segRuby = segRubyRaw
-          ?.replaceAll(unsafeControlAndBidiChars, '')
-          .trim();
-      if (segRuby != null && segRuby.isNotEmpty) {
-        if (segText.isEmpty) return const {};
-        spans.add(
-          RubySpan(start: offset, end: offset + segText.length, text: segRuby),
-        );
-      }
-      joined.write(segText);
-      offset += segText.length;
-    }
-
-    final full = joined.toString();
+    final full = joined.text;
     final trimmed = full.trim();
     final declared = rawText.trim();
     if (declared != trimmed) return const {};
@@ -357,6 +343,28 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
     }
   }
   return result;
+}
+
+/// [segments] joined into one line, with a span for each ruby that is not
+/// blank once cleaned; null when a ruby sits on an empty text.
+({String text, List<RubySpan> spans})? joinRubySegments(
+  Iterable<({String text, String? ruby})> segments,
+) {
+  final joined = StringBuffer();
+  final spans = <RubySpan>[];
+  var offset = 0;
+  for (final segment in segments) {
+    final ruby = segment.ruby?.replaceAll(unsafeControlAndBidiChars, '').trim();
+    if (ruby != null && ruby.isNotEmpty) {
+      if (segment.text.isEmpty) return null;
+      spans.add(
+        RubySpan(start: offset, end: offset + segment.text.length, text: ruby),
+      );
+    }
+    joined.write(segment.text);
+    offset += segment.text.length;
+  }
+  return (text: joined.toString(), spans: spans);
 }
 
 bool _hasValidRubyShape(List<Object?> raw) {

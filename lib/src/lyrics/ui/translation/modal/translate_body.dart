@@ -8,6 +8,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../state/translation/translation_providers.dart';
 import '../../../state/translation/translation_services_provider.dart';
 import '../../../state/translation/translation_settings.dart';
+import '../../reading/lyrics_open.dart';
 import 'translate_ai_tune_page.dart';
 import 'translate_bottom_bar.dart';
 import 'translate_frame.dart';
@@ -37,6 +38,7 @@ class TranslateBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    watchLyricsOpen(context, ref, control.trackId);
     final on = ref.watch(translationOnProvider);
     final services = ref.watch(translateServicesProvider).value;
     // Asking for the translation is what the lyrics views do too; the modal
@@ -114,12 +116,12 @@ class TranslateBody extends ConsumerWidget {
             ),
           ),
         ),
-        if (on)
-          TranslateBottomBar(
-            control: control,
-            service: current,
-            onRetranslate: retranslate,
-          ),
+        TranslateBottomBar(
+          control: control,
+          on: on,
+          service: current,
+          onRetranslate: retranslate,
+        ),
       ],
     );
   }

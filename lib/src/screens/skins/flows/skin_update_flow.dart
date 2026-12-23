@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,9 +8,10 @@ import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/net/fetch_failure.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
+import '../../plugins/updates/update_failures.dart';
 
 /// Updates one installed repository skin in place and reports the outcome via
-/// a SnackBar.
+/// a SnackBar; a cancel says nothing.
 Future<SkinInstallResult> updateSkinInPlace(
   BuildContext context,
   SkinOps ops, {
@@ -18,14 +20,15 @@ Future<SkinInstallResult> updateSkinInPlace(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
+  final failures = _failuresOf(context);
+  failures.clear(installId);
   final result = await ops.update(installId);
   if (result is SkinInstalled) {
     showAppSnackBarOn(messenger, l10n.skinsUpdated(name));
-  } else {
-    showAppSnackBarOn(
-      messenger,
-      l10n.skinsUpdateFailed(name, _failureReason(l10n, result)),
-    );
+  } else if (!_cancelled(result)) {
+    final reason = _failureReason(l10n, result);
+    failures.set(installId, l10n.pluginsUpdateFailedLine(reason));
+    showAppSnackBarOn(messenger, l10n.skinsUpdateFailed(name, reason));
   }
   return result;
 }
@@ -34,13 +37,29 @@ Future<SkinInstallResult> updateSkinInPlace(
 Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
-  final state = await ops.updateAll();
+  // Taken before the wait: each card is written as its item ends, also when the
+  // page is gone by then.
+  final failures = _failuresOf(context);
+  final state = await ops.updateAll(
+    onStart: failures.clear,
+    onDone: (id, result) {
+      if (result is SkinInstalled ||
+          _cancelled(result) ||
+          _alreadyNewest(result)) {
+        return;
+      }
+      failures.set(
+        id,
+        l10n.pluginsUpdateFailedLine(_failureReason(l10n, result)),
+      );
+    },
+  );
   var updated = 0;
   var failed = 0;
   for (final outcome in state.outcomes) {
     if (outcome.result is SkinInstalled) {
       updated++;
-    } else {
+    } else if (!_cancelled(outcome.result) && !_alreadyNewest(outcome.result)) {
       failed++;
     }
   }
@@ -51,6 +70,19 @@ Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   if (parts.isEmpty) return;
   showAppSnackBarOn(messenger, parts.join(' · '));
 }
+
+UpdateFailures _failuresOf(BuildContext context) => ProviderScope.containerOf(
+  context,
+  listen: false,
+).read(updateFailuresProvider.notifier);
+
+bool _cancelled(SkinInstallResult result) =>
+    result is SkinInstallPrepareFailed && result.failure is PrepareCancelled;
+
+/// Updated on its own before "Cập nhật tất cả" reached it: nothing to do.
+bool _alreadyNewest(SkinInstallResult result) =>
+    result is SkinInstallRefused &&
+    result.failure == InstallFailure.noNewerVersion;
 
 String _failureReason(AppLocalizations l10n, SkinInstallResult result) =>
     switch (result) {

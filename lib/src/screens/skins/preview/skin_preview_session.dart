@@ -42,6 +42,8 @@ class SkinPreviewSession extends ChangeNotifier {
 
   bool _disposed = false;
   SkinPrepareOperation? _prepareOp;
+  StreamSubscription<PrepareProgress>? _progressSub;
+  PrepareProgress? _progress;
   HeldSkinPackage? _held;
   SkinPackage? _previewPackage;
   String? _previewInstallId;
@@ -59,6 +61,7 @@ class SkinPreviewSession extends ChangeNotifier {
   SkinPackage? get previewPackage => _held?.package ?? _previewPackage;
   String? get previewInstallId => _held?.installId ?? _previewInstallId;
   bool get preparing => _preparing;
+  PrepareProgress? get progress => _progress;
   bool get downloadFailed => _downloadFailed;
   bool get busyAction => _busyAction;
   bool get canInstall => _held != null || _previewPackage != null;
@@ -90,7 +93,8 @@ class SkinPreviewSession extends ChangeNotifier {
     SkinPrepareOperation? overrideOp,
     Future<void> Function()? onReadyInstall,
   }) {
-    _prepareOp?.cancel.cancel();
+    _stopPrepare();
+    _progress = null;
     _clearHeld();
     _previewPackage = null;
     _previewInstallId = null;
@@ -113,6 +117,10 @@ class SkinPreviewSession extends ChangeNotifier {
     _prepareOp = op;
     _preparing = true;
     _downloadFailed = false;
+    _progressSub = op.progress.listen((progress) {
+      _progress = progress;
+      _notify();
+    });
     _notify();
     unawaited(_awaitPrepare(op, onReadyInstall: onReadyInstall));
   }
@@ -122,7 +130,10 @@ class SkinPreviewSession extends ChangeNotifier {
     Future<void> Function()? onReadyInstall,
   }) async {
     final result = await op.result;
-    if (_disposed || !identical(_prepareOp, op)) return;
+    if (_disposed || !identical(_prepareOp, op)) {
+      if (result case Ok(:final value)) ops.discard(value.token);
+      return;
+    }
     switch (result) {
       case Err(:final error):
         if (error is PrepareCancelled) return;
@@ -144,6 +155,19 @@ class SkinPreviewSession extends ChangeNotifier {
         _notify();
         if (onReadyInstall != null) unawaited(onReadyInstall());
     }
+  }
+
+  /// Stops the running preparation; its answer is dropped. Called on the way
+  /// out, before the close animation ends and [dispose] runs.
+  void cancelPrepare() {
+    _stopPrepare();
+    _prepareOp = null;
+  }
+
+  void _stopPrepare() {
+    _progressSub?.cancel();
+    _progressSub = null;
+    _prepareOp?.cancel.cancel();
   }
 
   void markDownloadFailed() {
@@ -230,7 +254,7 @@ class SkinPreviewSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _prepareOp?.cancel.cancel();
+    _stopPrepare();
     _clearHeld();
     super.dispose();
   }

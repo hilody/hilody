@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -61,32 +60,33 @@ class TranslationCacheRow {
   final int createdAt;
 }
 
-TranslationCacheRow _fromRow(LyricsTranslationRow r) => TranslationCacheRow(
-  key: (
-    contentHash: r.contentHash,
-    installId: r.installId,
-    targetLang: r.targetLang,
-  ),
-  sourceLang: r.sourceLang,
-  lines: _decodeLines(r.linesJson),
-  settingsJson: r.settingsJson,
-  complete: r.complete,
-  createdAt: r.createdAt,
-);
+TranslationCacheRow _fromRow(LyricsTranslationRow r) {
+  final lines = decodeCachedLines(r.linesJson);
+  return TranslationCacheRow(
+    key: (
+      contentHash: r.contentHash,
+      installId: r.installId,
+      targetLang: r.targetLang,
+    ),
+    sourceLang: r.sourceLang,
+    lines: lines ?? const {},
+    settingsJson: r.settingsJson,
+    complete: r.complete && lines != null,
+    createdAt: r.createdAt,
+  );
+}
 
-/// A damaged `lines_json` reads as no lines, never as an error: the cache is
-/// safe to drop and the engine translates again.
-Map<String, String> _decodeLines(String json) {
+/// Null for a damaged `lines_json` (not a map of strings, or empty), never an
+/// error: the cache is safe to drop and the engine translates again.
+Map<String, String>? decodeCachedLines(String json) {
   try {
     final raw = jsonDecode(json);
-    if (raw is! Map) return const {};
-    return {
-      for (final e in raw.entries)
-        if (e.key is String && e.value is String)
-          e.key as String: e.value as String,
-    };
+    if (raw is! Map || raw.isEmpty || raw.values.any((v) => v is! String)) {
+      return null;
+    }
+    return raw.cast<String, String>();
   } on FormatException {
-    return const {};
+    return null;
   }
 }
 
@@ -145,10 +145,13 @@ class TranslationCacheStore {
             ..orderBy([
               OrderingTerm.desc(_t.createdAt),
               OrderingTerm.asc(_t.installId),
-            ])
-            ..limit(1);
-      final rows = await query.get();
-      return rows.isEmpty ? null : _fromRow(rows.single.readTable(_t));
+            ]);
+      // One row per plugin at most; a damaged one gives way to the next.
+      for (final row in await query.get()) {
+        final read = _fromRow(row.readTable(_t));
+        if (read.complete) return read;
+      }
+      return null;
     } on Object catch (e) {
       _log.warning('Translation cache read failed: ${e.runtimeType}');
       rethrow;
@@ -168,10 +171,12 @@ class TranslationCacheStore {
         final existing = await (_db.select(
           _t,
         )..where((t) => _isKey(key))).getSingleOrNull();
-        final merged = {
-          if (existing != null) ..._decodeLines(existing.linesJson),
-          ...lines,
-        };
+        final old = existing == null
+            ? null
+            : decodeCachedLines(existing.linesJson);
+        // Nothing of a damaged row is inherited.
+        final kept = old == null ? null : existing;
+        final merged = {...?old, ...lines};
         final json = jsonEncode(merged);
         if (json.length > TranslationLimits.maxLinesJsonLength) {
           return TranslationWrite.tooLarge;
@@ -183,13 +188,13 @@ class TranslationCacheStore {
                 contentHash: key.contentHash,
                 installId: key.installId,
                 targetLang: key.targetLang,
-                sourceLang: Value(existing?.sourceLang),
+                sourceLang: Value(kept?.sourceLang),
                 linesJson: json,
                 // The first chunk's settings stay: a row whose chunks span a
                 // settings save reads as differing, so "Dịch lại" is offered.
-                settingsJson: existing?.settingsJson ?? settingsJson,
+                settingsJson: kept?.settingsJson ?? settingsJson,
                 complete: const Value(false),
-                createdAt: existing?.createdAt ?? now,
+                createdAt: kept?.createdAt ?? now,
               ),
             );
         return TranslationWrite.stored;
@@ -249,24 +254,4 @@ class TranslationCacheStore {
       return TranslationWrite.failed;
     }
   }
-
-  /// The row of [key], re-emitted on change; null while there is none. A
-  /// database error arrives as a stream error (logged here, type only).
-  Stream<TranslationCacheRow?> watch(TranslationKey key) =>
-      (_db.select(_t)..where((t) => _isKey(key)))
-          .watchSingleOrNull()
-          .map((r) => r == null ? null : _fromRow(r))
-          .transform(
-            StreamTransformer<
-              TranslationCacheRow?,
-              TranslationCacheRow?
-            >.fromHandlers(
-              handleError: (e, st, sink) {
-                _log.warning(
-                  'Translation cache watch failed: ${e.runtimeType}',
-                );
-                sink.addError(e, st);
-              },
-            ),
-          );
 }

@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `6`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `7`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -69,7 +69,10 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `lyrics_pins` and `online_lyrics` (discarding pre-v5 rows in those two tables)
   with nullable `romanized_text`, `romanized_language`, and `ruby_json` plus
   the updated `online_lyrics_status_columns` CHECK, `< 6` creates
-  `track_edits`). A read-only
+  `track_edits`, and for a v5 or v6 file
+  `< 7` drops and recreates the cache `lyrics_readings` with its index and adds
+  `ai_plugin` and `ai_plugin_installed_at` to `track_reading_prefs` with
+  `ALTER TABLE`, keeping the song choices). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside
@@ -471,8 +474,8 @@ Owner: `lyrics` (see [lyrics.md](lyrics.md), [lyrics-online.md](lyrics-online.md
 | `lyrics_pins` | synced (planned) | User-kept online lyrics copy per track (plus nullable `romanized_text`, `romanized_language`, `ruby_json`) | PK `track_id`; unique `uid` (`pin:`); CHECK `lyrics_pins_body`; no FK to `plugins`; owned child of `tracks` (RESTRICT). |
 | `lyrics_rejects` | per device | User-rejected online results (`content_hash` blocks duplicates) | PK `(track_id, provider_id, remote_id)`; owned child of `tracks` (RESTRICT). |
 | `online_lyrics` | cache | Online lookup cache (`found` or `not_found` CHECK, plus nullable `romanized_text`, `romanized_language`, `ruby_json`) | PK `(cache_key, provider_id)`; CHECK `online_lyrics_status_columns` (`not_found` requires all reading columns NULL); no FK; `cache_key` hashes folded artist, title, album, and rounded seconds (not `tracks.song_key`). |
-| `lyrics_readings` | cache | Cached line-map transliterations (on-device engine or plugin; `engine_version`, `dict_version`, `plugin_version`) | PK `(content_hash, source, language)`; `lyrics_readings_lookup`; CHECK `language` length 2..7 and `lines_json` <= `ReadingLimits.maxLinesJsonLength` (2 097 152 chars); no FK. |
-| `track_reading_prefs` | per device | Per-track transliteration overrides (`enabled`, `style`, `source`; NULL = global) | PK `track_id`; CHECK `source` (`ReadingSourceModeValues`); owned child of `tracks` (RESTRICT). |
+| `lyrics_readings` | cache | Cached line-map transliterations (on-device engine or plugin; `engine_version`, `dict_version`; `settings_json` and `complete` for AI plugin rows) | PK `(content_hash, source, language)`; `lyrics_readings_lookup`; CHECK `language` length 2..7 and `lines_json` <= `ReadingLimits.maxLinesJsonLength` (2 097 152 chars); no FK. |
+| `track_reading_prefs` | per device | Per-track transliteration overrides (`enabled`, `style`, `source`, `ai_plugin` + `ai_plugin_installed_at`; NULL = global) | PK `track_id`; CHECK `source` (`ReadingSourceModeValues`); owned child of `tracks` (RESTRICT). |
 | `lyrics_translations` | cache | Cached line-map translations (`complete = 1` reused) | PK `(content_hash, install_id, target_lang)`; `lyrics_translations_lookup`; CHECK `target_lang` length 2..7 and `lines_json` <= `TranslationLimits.maxLinesJsonLength` (2 097 152 chars); no FK. |
 | `track_translation_prefs` | per device | Per-track target language override | PK `track_id`; CHECK `target_lang` length 2..7; owned child of `tracks` (RESTRICT). |
 

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/data/translation/romanize_script.dart';
+import 'package:hilody/src/lyrics/data/translation/translate_runner.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
@@ -32,6 +34,21 @@ void main() {
 
   Future<TranslationCacheRow?> row([TranslationKey? key]) =>
       rig.store.lookup(key ?? _cacheKey);
+
+  test('a request for one install sends nothing to another under the same '
+      'id', () async {
+    final rig = EngineRig();
+    addTearDown(rig.dispose);
+    rig.services.plugins['plugin-a'] = snapshotOf('plugin-a');
+    rig.jobs.request(
+      keyOf('h'),
+      const JobRequest(lines: ['one'], installedAt: 5),
+      'view',
+    );
+    await rig.jobs.whenIdle();
+    expect(rig.runner.calls, isEmpty);
+    expect(rig.jobs.statuses, isEmpty);
+  });
 
   group('a job', () {
     test(
@@ -122,6 +139,148 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('disposing the engine cancels the forced run in flight', () async {
+    rig.runner.blockUntilCancelled(_a, 'translate');
+    rig.jobs.request(_key, _req(['a']), w1, forced: true);
+    await pumpEventQueue();
+    rig.jobs.dispose();
+    await pumpEventQueue();
+    expect(rig.runner.cancelled, hasLength(1));
+  });
+
+  group('failed jobs nobody watches', () {
+    for (final (name, script, to) in [
+      ('translate', const TranslateScript() as ChunkScript, 'vi'),
+      ('romanize', const RomanizeScript(), 'ja'),
+    ]) {
+      group(name, () {
+        late EngineRig r;
+        setUp(() {
+          r = EngineRig(script: script);
+          r.services.plugins[_a] = snapshotOf(_a, languages: [to]);
+          r.runner.answer(_a, name, const RunFailed(RunFailReason.timeout));
+        });
+        tearDown(() => r.dispose());
+
+        JobKey song(int i) => keyOf('s$i', to: to);
+
+        /// Fails song [i] while [w1] watches it, then lets go unless [keep].
+        Future<void> fail(int i, {bool keep = false}) async {
+          r.jobs.request(song(i), _req(['old$i']), w1);
+          await r.jobs.whenIdle();
+          if (!keep) r.jobs.release(song(i), w1);
+        }
+
+        Future<List<String>> retried(int i) async {
+          r.jobs.request(song(i), _req(['new']), w2, retry: true);
+          await r.jobs.whenIdle();
+          return sentLines(r.runner.calls.last);
+        }
+
+        test('past 20 lose their lyrics, keep the failure, and are not sent '
+            'again when shown', () async {
+          for (var i = 0; i < 21; i++) {
+            await fail(i);
+          }
+          final shown = r.jobs.statuses[song(0)];
+          expect(shown, isA<JobFailed>());
+          r.jobs.request(song(0), _req(['new']), w2);
+          await r.jobs.whenIdle();
+          expect(r.runner.calls, hasLength(21));
+          expect(r.jobs.statuses[song(0)], shown);
+          // "Thử lại" builds the job from the request of now.
+          expect(await retried(0), ['new']);
+        });
+
+        test('only the oldest past 20 is dropped', () async {
+          for (var i = 0; i < 21; i++) {
+            await fail(i);
+          }
+          expect(await retried(1), ['old1']);
+          expect(await retried(0), ['new']);
+        });
+
+        test('a marked forced run is retried as a forced run', () async {
+          await r.store.replace(
+            TranslationCacheRow(
+              key: (contentHash: 's0', installId: _a, targetLang: to),
+              sourceLang: null,
+              lines: const {'new': 'x'},
+              settingsJson: '{}',
+              complete: true,
+              createdAt: 1,
+            ),
+          );
+          r.jobs.request(song(0), _req(['new']), w1, forced: true);
+          await r.jobs.whenIdle();
+          r.jobs.release(song(0), w1);
+          for (var i = 1; i < 21; i++) {
+            await fail(i);
+          }
+          final before = r.runner.calls.length;
+          expect(await retried(0), ['new']);
+          expect(r.runner.calls, hasLength(before + 1));
+        });
+
+        test('a plugin left with only a mark is still watched', () async {
+          r.services.plugins['plugin-b'] = snapshotOf(
+            'plugin-b',
+            languages: [to],
+          );
+          r.runner.answer(
+            'plugin-b',
+            name,
+            const RunFailed(RunFailReason.timeout),
+          );
+          await fail(0);
+          r.service = 'plugin-b';
+          for (var i = 1; i < 21; i++) {
+            r.jobs.request(
+              keyOf('s$i', install: 'plugin-b', to: to),
+              _req(['b$i']),
+              w2,
+            );
+            await r.jobs.whenIdle();
+            r.jobs.release(keyOf('s$i', install: 'plugin-b', to: to), w2);
+          }
+          // Another run of A ends: its watch is looked at again.
+          r.service = _a;
+          r.runner.on(
+            _a,
+            name,
+            (q, _) => const RunCancelled(RunCancelReason.caller),
+          );
+          r.jobs.request(song(99), _req(['z']), w1);
+          await r.jobs.whenIdle();
+          expect(r.services.isWatching(_a), isTrue);
+          r.services.saveConfig(_a);
+          await pumpEventQueue();
+          expect(r.jobs.statuses[song(0)], isNull);
+        });
+
+        test('a watched one is never dropped', () async {
+          await fail(0, keep: true);
+          for (var i = 1; i < 23; i++) {
+            await fail(i);
+          }
+          expect(await retried(0), ['old0']);
+        });
+
+        test('a settings save clears the mark too', () async {
+          for (var i = 0; i < 23; i++) {
+            await fail(i);
+          }
+          final before = r.changes;
+          r.services.saveConfig(_a);
+          await pumpEventQueue();
+          expect(r.changes - before, 1, reason: '3 marks, 20 jobs');
+          expect(r.jobs.statuses, isEmpty);
+          expect(r.services.isWatching(_a), isFalse);
+        });
+      });
+    }
   });
 
   group('the gate', () {

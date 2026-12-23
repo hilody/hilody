@@ -64,10 +64,11 @@ ServiceSnapshot snapshotOf(
   int version = 1,
   int maxLines = 50,
   String settings = '{"pluginVersion":1}',
+  List<String> languages = const ['vi', 'en'],
 }) => ServiceSnapshot(
   installId: installId,
   version: version,
-  spec: TranslateSpec(languages: const ['vi', 'en'], maxLines: maxLines),
+  spec: TranslateSpec(languages: languages, maxLines: maxLines),
   settingsJson: settings,
 );
 
@@ -114,12 +115,16 @@ class BrokenCacheStore extends TranslationCacheStore {
 
 /// An engine over an in-memory database and the fake runner.
 class EngineRig {
-  EngineRig({TranslationCacheStore Function(AppDatabase)? cache}) {
+  EngineRig({
+    TranslationCacheStore Function(AppDatabase)? cache,
+    this.script = const TranslateScript(),
+  }) {
     db = openTestDb();
     store = cache?.call(db) ?? TranslationCacheStore(db);
     jobs = newEngine();
   }
 
+  final ChunkScript script;
   late final AppDatabase db;
   late final TranslationCacheStore store;
   final runner = FakePluginRunner();
@@ -137,10 +142,10 @@ class EngineRig {
   final seen = <Map<JobKey, JobStatus>>[];
 
   TranslationJobs newEngine() => TranslationJobs(
-    runner: TranslateRunner(runner, pauses, now: () => clock),
+    runner: TranslateRunner(runner, pauses, now: () => clock, script: script),
     cache: store,
     services: services,
-    mayRun: (id) => on && service == id,
+    mayRun: (key, _) => on && service == key.installId,
     now: () => clock.millisecondsSinceEpoch,
     onChange: () {
       changes++;

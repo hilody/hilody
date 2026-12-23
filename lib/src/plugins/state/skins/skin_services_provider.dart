@@ -15,6 +15,7 @@ import '../../data/skins/skin_restorer.dart';
 import '../../data/skins/skin_sweeper.dart';
 import '../plugin_services_provider.dart';
 import '../plugin_store_providers.dart';
+import '../update_downloads_provider.dart';
 import 'skin_store_providers.dart';
 
 final _log = Logger('skin_services');
@@ -118,6 +119,7 @@ final skinActionsProvider = Provider<SkinActions>((ref) {
     repoRows: ref.watch(pluginRepoRowsProvider),
     files: ref.watch(skinFilesProvider),
     held: services.held,
+    downloads: ref.watch(updateDownloadsProvider),
     catalogs: pluginServices.catalogs,
     startupRestore: services.startupRestore,
     findMissing: services.findMissingPackages,
