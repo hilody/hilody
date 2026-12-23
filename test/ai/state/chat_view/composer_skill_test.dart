@@ -7,12 +7,14 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
 
 import '../../../support/async_settle.dart';
+import '../../domain/tools/fake_tool_env.dart';
 import '../chat_harness.dart';
 
 class _GatedStore extends ConversationStore {
@@ -263,6 +265,34 @@ void main() {
     await db.customStatement('ALTER TABLE gone RENAME TO ai_skills');
     await t.sendAndWait('hi');
     expect((await sentSkills()).single!.name, 'DJ');
+  });
+
+  test('the short version resend carries the skill', () async {
+    await t.dispose();
+    t = await ChatHarness.create(
+      makeStore: (db) => store = _GatedStore(db),
+      library: FakeLibrary(titles: {1: 'a' * 30000}),
+      playback: FakePlayback(
+        now: const NowPlayingSnapshot(
+          trackId: 1,
+          playing: true,
+          index: 0,
+          length: 1,
+          positionMs: 0,
+          durationMs: null,
+        ),
+      ),
+    );
+    await t.session.newConversation();
+    await pick('Long', text: '{{title}}');
+
+    final offer = await t.session.send('hi');
+    expect((offer as SendOversize).skillName, 'Long');
+    expect(await sentSkills(), isEmpty);
+
+    final sent = await t.session.send('hi', shortVersion: true);
+    await (sent as SendSent).done;
+    expect((await sentSkills()).single!.name, 'Long');
   });
 
   test('a retry after a restart sends the stored copy', () async {
