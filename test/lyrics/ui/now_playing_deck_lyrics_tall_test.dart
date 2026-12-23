@@ -133,6 +133,24 @@ void main() {
     expect(find.text('Later'), findsOneWidget);
   });
 
+  // 80 holds one next line, each further one takes 24.
+  for (final (height, count) in [
+    (103.0, 1),
+    (104.0, 2),
+    (127.0, 2),
+    (128.0, 3),
+  ]) {
+    testWidgets('a row of $height shows $count next lines', (tester) async {
+      await _pump(tester, height, lines: ['Sung', 'A', '', 'B', 'C', 'D']);
+      expect(
+        [
+          for (final l in ['A', 'B', 'C', 'D']) find.text(l).evaluate().length,
+        ],
+        [for (var i = 0; i < 4; i++) i < count ? 1 : 0],
+      );
+    });
+  }
+
   for (final (height, rows) in [(113.0, 1), (114.0, 2)]) {
     testWidgets('with reading and translation a row of $height gives the sung '
         'line $rows', (tester) async {

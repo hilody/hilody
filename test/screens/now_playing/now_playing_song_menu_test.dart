@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show Provider, ProviderContainer;
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
@@ -337,6 +338,13 @@ void main() {
       greaterThanOrEqualTo(40),
     );
     await tester.tap(byIconButton('Back').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsNowPlayingPage), findsNothing);
+    expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
+    await _openMenu(tester);
+    await tester.tap(find.text('Lyrics style…'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(LyricsNowPlayingPage), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);

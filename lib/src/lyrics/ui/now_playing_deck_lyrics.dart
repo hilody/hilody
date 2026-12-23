@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,8 +27,8 @@ const double _side = 14;
 const double _labelHeight = 13 / 11;
 
 /// The deck's lyrics page with a tall row: the line being sung on up to two
-/// lines with its reading and translation, then the next line dimmed where
-/// there is room; or the state in words with its action under it. The whole
+/// lines with its reading and translation, then as many next lines, dimmed, as
+/// there is room for; or the state in words with its action under it. The whole
 /// page is one tap target, so the action only looks like a button. It draws to
 /// [size] and cuts nothing.
 class DeckLyrics extends ConsumerWidget {
@@ -183,7 +185,6 @@ class _SungState extends ConsumerState<_Sung> {
     );
     final lines = lyrics.lines;
     final line = index < 0 || index >= lines.length ? null : lines[index];
-    final next = lines.skip(index + 1).where((l) => !l.isGap).firstOrNull;
     final scheme = Theme.of(context).colorScheme;
     final quiet = scheme.onSurfaceVariant;
 
@@ -223,7 +224,7 @@ class _SungState extends ConsumerState<_Sung> {
     final mainLines = others + 2 * main.heightIn(context) <= room ? 2 : 1;
     final drawn = replace ? translated : original;
 
-    // The next line goes by what the sung one really takes.
+    // The next lines go by what the sung one really takes.
     final taken = drawn == null
         ? 1
         : main.linesIn(
@@ -233,13 +234,13 @@ class _SungState extends ConsumerState<_Sung> {
             maxLines: mainLines,
             locale: replace ? null : locale,
           );
-    final showNext =
-        next != null &&
-        others +
-                taken * main.heightIn(context) +
-                KSpace.x1 +
-                SungLineRow.deckNext.heightIn(context) <=
-            room;
+    final left =
+        room - others - taken * main.heightIn(context) - KSpace.x1 + 1e-6;
+    final next = lines
+        .skip(index + 1)
+        .where((l) => !l.isGap)
+        .take(math.max(0, left ~/ SungLineRow.deckNext.heightIn(context)))
+        .toList();
 
     Widget mainText(String text, {TextDirection? direction, Locale? locale}) =>
         KGroundAccent(
@@ -298,15 +299,14 @@ class _SungState extends ConsumerState<_Sung> {
                 ),
               ),
             ),
-          if (showNext) ...[
-            const SizedBox(height: KSpace.x1),
+          if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
+          for (final l in next)
             SungLineRow.deckNext.deckText(
               context,
-              next.text,
+              l.text,
               color: scheme.onSurface.withValues(alpha: 0.4),
               locale: locale,
             ),
-          ],
         ],
       ),
     );

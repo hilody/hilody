@@ -287,8 +287,10 @@ void _openLyricsPlace(BuildContext context) {
     Navigator.of(context, rootNavigator: true).push(
       // The page draws no ground of its own: in Settings the shell does.
       MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(
-          body: SafeArea(bottom: false, child: LyricsNowPlayingPage()),
+        builder: (_) => const KModalEscScope(
+          child: Scaffold(
+            body: SafeArea(bottom: false, child: LyricsNowPlayingPage()),
+          ),
         ),
       ),
     ),

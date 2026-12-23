@@ -399,7 +399,10 @@ class _KBottomDeckState extends State<KBottomDeck>
                                     _go(_index + 1),
                             },
                             child: KPressable(
-                              radius: KRadius.floating,
+                              // The card has no lower corners on screen.
+                              radius: BorderRadius.vertical(
+                                top: KRadius.floating.topLeft,
+                              ),
                               onTap: page.onOpen,
                               child: ExcludeSemantics(
                                 child: ExcludeFocus(
