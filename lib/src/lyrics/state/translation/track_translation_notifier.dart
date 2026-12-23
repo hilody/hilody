@@ -308,56 +308,48 @@ class TrackTranslation extends Notifier<TranslationView> {
     }
   }
 
-  /// Publishes what the engine says about [key]. A run that failed half way
-  /// (not a forced one, which keeps its old row on screen) then adds the
-  /// lines its saved chunks hold.
+  /// Publishes what the engine says about [key], but for a forced run, which
+  /// keeps its old row on screen. A failed run then adds the lines its saved
+  /// chunks hold. With [showsPartial] every status waits for those lines and
+  /// is published once: emitted bare first, the lines on screen would blink.
   void _emitJob(JobStatus? status, JobKey key) {
     final forced = isForcedJob(status);
     final view = jobTranslationView(status, base: forced ? _shown : null);
-    if (showsPartial &&
-        !forced &&
-        status is JobRunning &&
-        status.linesDone > 0) {
-      // Not emitted bare first: the lines on screen would blink.
-      unawaited(_addPartial(view, key, running: status));
-      return;
+    final partialFirst = showsPartial && !forced;
+    if (!partialFirst) _emit(view, keepShown: forced);
+    if (partialFirst || (status is JobFailed && !forced)) {
+      unawaited(_addPartial(view, key, status));
     }
-    _emit(view, keepShown: forced);
-    if (status is JobFailed && !forced) unawaited(_addPartial(view, key));
   }
 
-  /// Adds the saved lines to [view]: after a failure, or (when [running] is
-  /// the status still in force) while the run goes.
+  /// Publishes [view] with the saved lines added, if [status] is still the
+  /// one in force.
   Future<void> _addPartial(
     TranslationView view,
-    JobKey key, {
-    JobRunning? running,
-  }) async {
+    JobKey key,
+    JobStatus? status,
+  ) async {
     final gen = _gen;
+    // Still the same input, and nothing newer to show.
+    bool current() =>
+        _isCurrent(gen) &&
+        _held == key &&
+        ref.read(jobsProvider)[key] == status;
     try {
       final row = await cacheStore.lookup((
         contentHash: key.hash,
         installId: key.installId,
         targetLang: key.target,
       ));
-      // Still the same input, and nothing newer shown.
-      if (!_isCurrent(gen) || _held != key) return;
-      if (running == null
-          ? state != view
-          : ref.read(jobsProvider)[key] != running) {
-        return;
-      }
+      if (!current()) return;
       final total = readPlan()?.lines.length ?? 0;
       final none =
           row == null || row.complete || row.lines.isEmpty || total == 0;
-      if (!none) {
-        _emit(partialFailureView(view, row, total));
-      } else if (running != null) {
-        _emit(view);
-      }
+      _emit(none ? view : partialFailureView(view, row, total));
     } on Object catch (e) {
-      // The status itself stays on screen; only the saved lines are missing.
+      // The status still shows; only the saved lines are missing.
       _log.warning('Partial translation read failed: ${e.runtimeType}');
+      if (current()) _emit(view);
     }
   }
 

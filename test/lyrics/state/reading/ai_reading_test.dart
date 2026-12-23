@@ -36,6 +36,24 @@ final _chunks = [
   _long.sublist(20),
 ];
 
+/// A saved read can be held back once, or made to fail.
+class _HeldStore extends AiReadingStore {
+  _HeldStore(super.db);
+
+  bool broken = false;
+  Completer<void>? hold;
+
+  @override
+  Future<TranslationCacheRow?> lookup(TranslationKey key) async {
+    if (broken) throw StateError('read failed');
+    final held = hold;
+    hold = null;
+    final row = await super.lookup(key);
+    await held?.future;
+    return row;
+  }
+}
+
 /// The read that follows a counter reset works, the one after it throws.
 class _FailsSecondRead extends AiReadingStore {
   _FailsSecondRead(super.db);
@@ -760,6 +778,77 @@ void main() {
       await t.run();
       expect(t.runs.skip(2).expand(sentLines), [..._chunks[0], ..._chunks[2]]);
       expect(sub.read().map.keys.toSet(), _long.toSet());
+    });
+
+    test('lines on screen never drop out while a run fails, is retried and '
+        'is opened again', () async {
+      final small = await t.install(3, maxLines: 10);
+      await t.useAi(small);
+      t.show(id, _long);
+      final hand = HandRuns();
+      t.h.runner.on(small.installId, 'romanize', hand.call);
+      final counts = <int>[];
+      t.c.listen(
+        trackAiReadingProvider(id),
+        (_, next) => counts.add(next.map.length),
+      );
+      final view = t.open(id);
+      await t.run();
+      hand.answer(romanized);
+      await t.settle();
+      hand.answer((_) => const RunOk('not json'));
+      await t.settle();
+      t.c.read(trackAiReadingProvider(id).notifier).retry();
+      await t.run();
+      view.close();
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      t.open(id);
+      await t.run();
+      while (hand.running.isNotEmpty) {
+        hand.answer(romanized);
+        await t.run();
+      }
+      expect(counts, orderedEquals([...counts]..sort()));
+      expect(counts.last, _long.length);
+    });
+
+    test('a failed read of the saved lines still shows the new status, and a '
+        'late read does not bring an old one back', () async {
+      for (final broken in [true, false]) {
+        await t.dispose();
+        late _HeldStore store;
+        t = AiReadingHarness(
+          extra: [
+            aiReadingStoreProvider.overrideWith(
+              (ref) => store = _HeldStore(ref.watch(appDatabaseProvider)),
+            ),
+          ],
+        );
+        final small = await t.install(3, maxLines: 10);
+        await t.useAi(small);
+        id = await t.song('a.flac', _long);
+        final hand = HandRuns();
+        t.h.runner.on(small.installId, 'romanize', hand.call);
+        final sub = watch();
+        t.open(id);
+        await t.run();
+        final held = Completer<void>();
+        if (broken) {
+          store.broken = true;
+          hand.answer((_) => const RunOk('not json'));
+        } else {
+          store.hold = held;
+          hand.answer(romanized);
+        }
+        await t.settle();
+        hand.answer((_) => const RunOk('not json'));
+        await t.settle();
+        held.complete();
+        await t.settle();
+        expect(sub.read().status, isA<StatusFailed>(), reason: '$broken');
+      }
     });
 
     test('a cache cleared mid run sends no line again', () async {
