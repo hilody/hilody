@@ -14,7 +14,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_summary.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_line.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_labels.dart';
@@ -356,29 +356,25 @@ void main() {
             l.lyrics.lines[1].time == const Duration(seconds: 6),
         'the gap lyrics: a gap line at 0, then the line at 6 s',
       );
-      // The card (Now Playing page): only a low window has it.
+      // The lyrics page of the card: only a low window has it.
       tester.view.physicalSize = const Size(500, 600);
       await app.pumpUntil(
-        () => find.byType(LyricsCard).evaluate().isNotEmpty,
-        what: 'the lyrics card in a low window',
+        () => find.byType(DeckLyricLine).evaluate().isNotEmpty,
+        what: 'the lyrics page of the card in a low window',
       );
       await tester.scrollUntilVisible(
-        find.byType(LyricsCard),
+        find.byType(DeckLyricLine),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await app.pumpUntil(
-        () => find
-            .descendant(
-              of: find.byType(LyricsCard),
-              matching: find.byType(LyricsGapMark),
-            )
-            .evaluate()
-            .isNotEmpty,
-        what: 'the gap mark in the card',
+      expect(
+        find.descendant(
+          of: find.byType(DeckLyricLine),
+          matching: find.byType(LyricsGapMark),
+        ),
+        findsOneWidget,
       );
       expect(line(), 0, reason: 'the gap is the current line during the intro');
-      expect(find.text('Gap first line'), findsOneWidget);
       await shot('mobile-07-card-intro-gap');
 
       // The lyrics screen.

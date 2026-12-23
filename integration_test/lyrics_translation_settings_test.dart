@@ -12,7 +12,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/translation/modal/translate_service_row.dart'
     show TranslateServiceIcon;
@@ -377,7 +377,7 @@ void main() {
     }
 
     for (final size in [TranslationSize.small, TranslationSize.large]) {
-      testWidgets('Now Playing card translation, ${size.name}', (tester) async {
+      testWidgets('Now Playing line translation, ${size.name}', (tester) async {
         final host = LyricsUiHost(
           lyrics: LyricsShown(syncedLyrics(5, text: (i) => _lines[i])),
           line: 2,
@@ -390,17 +390,14 @@ void main() {
           tester,
           const Padding(
             padding: EdgeInsets.all(16),
-            child: LyricsCard(onOpen: null),
+            child: NowPlayingLyricLine(onOpenLyrics: null),
           ),
           size: const Size(480, 360),
         );
         final style = tester.widget<Text>(find.text(_vi[2])).style!;
         expect(style.fontSize, size.card);
-        expect(
-          style.height! * style.fontSize!,
-          closeTo(size.cardLineHeight, 1e-5),
-        );
-        await _shot(tester, 'prc-card-${size.name}');
+        expect(style.height! * style.fontSize!, closeTo(20, 1e-5));
+        await _shot(tester, 'prc-line-${size.name}');
       });
     }
   });
@@ -485,7 +482,7 @@ void main() {
     });
 
     for (final size in [TranslationSize.small, TranslationSize.large]) {
-      testWidgets('Now Playing card translation, ${size.name}', (tester) async {
+      testWidgets('Now Playing line translation, ${size.name}', (tester) async {
         final host = LyricsUiHost(
           lyrics: LyricsShown(syncedLyrics(5, text: (i) => _lines[i])),
           line: 2,
@@ -498,7 +495,7 @@ void main() {
           tester,
           const Padding(
             padding: EdgeInsets.all(16),
-            child: LyricsCard(onOpen: null),
+            child: NowPlayingLyricLine(onOpenLyrics: null),
           ),
           size: const Size(400, 360),
         );
@@ -507,7 +504,7 @@ void main() {
           size.card,
         );
         expect(tester.takeException(), isNull);
-        await _shot(tester, 'prc-m-card-${size.name}');
+        await _shot(tester, 'prc-m-line-${size.name}');
       });
     }
   });
