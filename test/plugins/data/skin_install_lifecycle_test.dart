@@ -9,8 +9,10 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
-import 'package:hilody/src/plugins/data/install/update_downloads.dart';
+import 'package:hilody/src/plugins/data/install/held_token_store.dart';
+import 'package:hilody/src/plugins/data/install/package_sources.dart';
 import 'package:hilody/src/plugins/data/install/remover.dart';
+import 'package:hilody/src/plugins/data/install/update_downloads.dart';
 import 'package:hilody/src/plugins/data/install/write_queue.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_cache.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
@@ -30,9 +32,11 @@ import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 
@@ -139,7 +143,7 @@ void main() {
   late PluginRepoRows repoRows;
   late SkinFiles files;
   late CatalogCache catalogs;
-  late SkinTokenStore tokens;
+  late HeldTokenStore<HeldSkinPackage> tokens;
   late FakeFetcher fetcher;
   late FakeDocumentPicker picker;
   late _PassDecoder decoder;
@@ -221,7 +225,7 @@ void main() {
     repoRows = PluginRepoRows(db);
     files = SkinFiles(dir, clock: () => ++now);
     catalogs = CatalogCache();
-    tokens = SkinTokenStore();
+    tokens = HeldTokenStore();
     picker = FakeDocumentPicker.inMemory();
     decoder = _PassDecoder();
     resolver = (_) async => [publicIp()];
@@ -239,9 +243,11 @@ void main() {
       },
     );
     held = SkinHeldPackages(
-      fetcher: fetcher,
-      guard: guard = RepoAddressGuard(resolver: (host) => resolver(host)),
-      picker: picker,
+      sources: PackageSources(
+        fetcher: fetcher,
+        guard: guard = RepoAddressGuard(resolver: (host) => resolver(host)),
+        picker: picker,
+      ),
       decoder: decoder,
       rows: rows,
       repoRows: repoRows,
@@ -450,6 +456,31 @@ void main() {
           InstallOutcome.revived,
         ),
       );
+    });
+  });
+
+  group('download and file limits', () {
+    test('a picked file over the skin cap is refused as tooLarge', () async {
+      picker.files['big'] = Uint8List(maxSkinPackageBytes + 1);
+      final result = await held
+          .prepareFromFile(const PickedDocument(name: 'big.zip', handle: 'big'))
+          .result;
+      expect(
+        (result as Err<HeldSkinPackage, PrepareFailure>).error,
+        isA<FileUnreadable>().having(
+          (f) => f.error,
+          'error',
+          DocumentError.tooLarge,
+        ),
+      );
+    });
+
+    test('a repository skin downloads under the skin package policy', () async {
+      final zip = _skinZip(id: 'neon');
+      final repoId = await saveRepo([skinEntry(zip: zip)]);
+      await held.prepareFromRepo(repoId, 'neon').result;
+      expect(fetcher.calls.single.policy, NetPolicy.skinPackage);
+      expect(NetPolicy.skinPackage.maxBytes, maxSkinPackageBytes);
     });
   });
 
@@ -1062,9 +1093,11 @@ void main() {
     test('cancelling during the final row lookup does not publish a token or evict existing tokens', () async {
       final delayedRows = _DelayedLookupSkinRows(db, clock: () => ++now);
       final delayedHeld = SkinHeldPackages(
-        fetcher: fetcher,
-        guard: RepoAddressGuard(resolver: (_) async => [publicIp()]),
-        picker: picker,
+        sources: PackageSources(
+          fetcher: fetcher,
+          guard: RepoAddressGuard(resolver: (_) async => [publicIp()]),
+          picker: picker,
+        ),
         decoder: decoder,
         rows: delayedRows,
         repoRows: repoRows,

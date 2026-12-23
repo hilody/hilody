@@ -48,6 +48,7 @@ class PluginIcon extends ConsumerWidget {
     PluginKind.lyrics => KIcons.lyrics,
     PluginKind.translate || PluginKind.aiTranslate => KIcons.languages,
     PluginKind.streaming => KIcons.online,
+    PluginKind.metadata => KIcons.artists,
     PluginKind.aiChat => KIcons.ai,
     null => KIcons.extension,
   };

@@ -8,7 +8,8 @@ import 'package:flutter/widgets.dart';
 /// When both fit on one line (natural widths + [spacing] <= max width) the
 /// label sits at the start, the value at the end, and they share one
 /// alphabetic baseline. Otherwise the value goes under the label, start
-/// aligned, with no gap, and the label may wrap. The decision rule and the
+/// aligned (at the end with [valueAtEnd]), with no gap, and the label may
+/// wrap. The decision rule and the
 /// stacked layout are those of `OverflowBar`; only the one-line vertical
 /// placement differs (baseline instead of centring each box).
 class KLabelValueBar extends MultiChildRenderObjectWidget {
@@ -17,22 +18,28 @@ class KLabelValueBar extends MultiChildRenderObjectWidget {
     required this.spacing,
     required Widget label,
     Widget? value,
+    this.valueAtEnd = false,
   }) : super(children: [label, ?value]);
 
   /// Least gap between label and value on one line.
   final double spacing;
 
+  /// Keeps the value at the end when it goes under the label.
+  final bool valueAtEnd;
+
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderLabelValueBar(
     spacing: spacing,
     textDirection: Directionality.of(context),
+    valueAtEnd: valueAtEnd,
   );
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderLabelValueBar)
       ..spacing = spacing
-      ..textDirection = Directionality.of(context);
+      ..textDirection = Directionality.of(context)
+      ..valueAtEnd = valueAtEnd;
   }
 }
 
@@ -49,11 +56,21 @@ class _RenderLabelValueBar extends RenderBox
   _RenderLabelValueBar({
     required double spacing,
     required TextDirection textDirection,
+    required bool valueAtEnd,
   }) : // Named parameters cannot initialise private fields directly.
        // ignore: prefer_initializing_formals
        _spacing = spacing,
        // ignore: prefer_initializing_formals
-       _textDirection = textDirection;
+       _textDirection = textDirection,
+       // ignore: prefer_initializing_formals
+       _valueAtEnd = valueAtEnd;
+
+  bool _valueAtEnd;
+  set valueAtEnd(bool v) {
+    if (v == _valueAtEnd) return;
+    _valueAtEnd = v;
+    markNeedsLayout();
+  }
 
   double _spacing;
   set spacing(double v) {
@@ -121,7 +138,7 @@ class _RenderLabelValueBar extends RenderBox
         baseline: above,
       );
     }
-    // Stacked: value under the label, start aligned, no gap.
+    // Stacked: value under the label, no gap.
     final width = maxW.isFinite
         ? maxW
         : math.max(label.$1.width, value.$1.width);
@@ -131,7 +148,10 @@ class _RenderLabelValueBar extends RenderBox
       ),
       offsets: [
         Offset(startX(width, label.$1.width), 0),
-        Offset(startX(width, value.$1.width), label.$1.height),
+        Offset(
+          _valueAtEnd == rtl ? 0 : width - value.$1.width,
+          label.$1.height,
+        ),
       ],
       baseline: label.$2,
     );

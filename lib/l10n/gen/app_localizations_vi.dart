@@ -9468,6 +9468,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsKindNounAiChat => 'Plugin AI';
 
   @override
+  String get pluginsKindNounMetadata => 'Plugin metadata';
+
+  @override
   String get pluginsKindHelpLyrics =>
       'Tìm lời cho bài đang nghe, có lời chạy theo dòng.';
 
@@ -9483,6 +9486,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsKindHelpAiChat => 'Kết nối một dịch vụ AI để trò chuyện.';
+
+  @override
+  String get pluginsKindMetadata => 'Metadata';
+
+  @override
+  String get pluginsKindHelpMetadata =>
+      'Tìm thông tin bài hát để điền vào tag.';
 
   @override
   String get pluginsAuthorUnknown => 'Không rõ tác giả';
@@ -9837,6 +9847,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get pluginsPkgConsentUpdate =>
       'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.';
+
+  @override
+  String get pluginsPkgMetadataSends =>
+      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.';
 
   @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
@@ -10413,6 +10427,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get pluginsRemoveKeepTranslations =>
       'Bản dịch đã lưu, cho đến khi bạn chọn Xoá các bản dịch đã lưu';
+
+  @override
+  String get pluginsRemoveKeepSongInfo => 'Thông tin đã điền và lưu vào bài';
 
   @override
   String get pluginsPageConnection => 'Kết nối';

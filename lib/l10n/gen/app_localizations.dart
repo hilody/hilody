@@ -13925,6 +13925,12 @@ abstract class AppLocalizations {
   /// **'AI plugin'**
   String get pluginsKindNounAiChat;
 
+  /// No description provided for @pluginsKindNounMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata plugin'**
+  String get pluginsKindNounMetadata;
+
   /// No description provided for @pluginsKindHelpLyrics.
   ///
   /// In en, this message translates to:
@@ -13954,6 +13960,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connects an AI service you can chat with.'**
   String get pluginsKindHelpAiChat;
+
+  /// No description provided for @pluginsKindMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get pluginsKindMetadata;
+
+  /// No description provided for @pluginsKindHelpMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Finds song info to fill in tags.'**
+  String get pluginsKindHelpMetadata;
 
   /// No description provided for @pluginsAuthorUnknown.
   ///
@@ -14488,6 +14506,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.'**
   String get pluginsPkgConsentUpdate;
+
+  /// No description provided for @pluginsPkgMetadataSends.
+  ///
+  /// In en, this message translates to:
+  /// **'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.'**
+  String get pluginsPkgMetadataSends;
 
   /// No description provided for @pluginsPkgFacts.
   ///
@@ -15394,6 +15418,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved translations, until you choose “Delete saved translations”'**
   String get pluginsRemoveKeepTranslations;
+
+  /// No description provided for @pluginsRemoveKeepSongInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Information filled in and saved to songs'**
+  String get pluginsRemoveKeepSongInfo;
 
   /// No description provided for @pluginsPageConnection.
   ///

@@ -45,7 +45,7 @@ class PluginHeadCard extends ConsumerWidget {
       PluginKind.translate ||
       PluginKind.aiTranslate => _TranslateUseRow(installId: row.installId),
       PluginKind.aiChat => const _AiChatUseRow(),
-      PluginKind.streaming || null => null,
+      PluginKind.streaming || PluginKind.metadata || null => null,
     };
     return SetupCard(
       children: [

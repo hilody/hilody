@@ -244,6 +244,12 @@ void main() {
           kind: PluginKind.streaming,
         ),
         itemOf(
+          'm',
+          StoreItemState.notInstalled,
+          name: 'Meta',
+          kind: PluginKind.metadata,
+        ),
+        itemOf(
           'ac',
           StoreItemState.notInstalled,
           name: 'AiChat',
@@ -256,13 +262,13 @@ void main() {
           kind: null,
         ),
       ],
-      repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 6)],
+      repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 7)],
     );
 
     test('default empty kinds means All and shows every known kind', () async {
       // Every PluginKind value must be represented so hiding any kind under
       // Tất cả turns this test red.
-      expect(PluginKind.values, hasLength(5));
+      expect(PluginKind.values, hasLength(6));
       final c = _container(fixture());
       final filter = c.read(storeFilterProvider);
       expect(filter.kinds, isEmpty);
@@ -272,6 +278,7 @@ void main() {
         'AiChat',
         'AiTrans',
         'Lyr',
+        'Meta',
         'Stream',
         'Trans',
       ]);
@@ -302,6 +309,7 @@ void main() {
         'AiChat',
         'AiTrans',
         'Lyr',
+        'Meta',
         'Stream',
         'Trans',
       ]);

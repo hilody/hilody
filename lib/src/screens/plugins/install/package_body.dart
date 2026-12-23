@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/install/held_package.dart';
+import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
 import '../../settings/ui/soon_row.dart';
 import '../common/hosts_block.dart';
@@ -96,6 +97,9 @@ class PackageBody extends StatelessWidget {
         consent: update
             ? (newHosts.isEmpty ? HostsConsent.none : HostsConsent.update)
             : HostsConsent.install,
+        note: manifest.kind == PluginKind.metadata
+            ? l10n.pluginsPkgMetadataSends
+            : null,
       ),
       _SoonRows(
         facts: update ? l10n.pluginsPkgFactsUpdate : l10n.pluginsPkgFacts,

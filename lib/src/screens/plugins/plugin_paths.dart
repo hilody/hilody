@@ -1,5 +1,5 @@
 /// Locations of the plugin pages under Settings. The store takes an optional
-/// `kind` query (`lyrics`, `translate`, `streaming` or `aiChat`) that opens it
+/// `kind` query (`lyrics`, `translate`, `streaming`, `metadata` or `aiChat`) that opens it
 /// with Lọc › Loại set to that kind.
 abstract final class PluginPaths {
   static const store = '/settings/plugins';

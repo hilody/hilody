@@ -31,7 +31,7 @@ class HeldPackageBuilder {
 
   final ScriptChecker _checker;
   final PluginRows _rows;
-  final HeldTokenStore _tokens;
+  final HeldTokenStore<HeldPackage> _tokens;
   final Future<Result<PluginPackage, PackageProblem>> Function(Uint8List)
   _reader;
   final Duration _scriptTimeout;
@@ -99,7 +99,7 @@ class HeldPackageBuilder {
       review: reviewOf(package, row, problems, source: source),
       snapshot: row != null && row.isLive ? snapshotOfRow(row) : null,
     );
-    _tokens.put(held);
+    _tokens.put(held.token, held);
     return Ok(held);
   }
 }

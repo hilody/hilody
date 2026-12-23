@@ -325,6 +325,47 @@ void main() {
     });
   });
 
+  group('metadata', () {
+    test('needs script.song and keeps a script it does not need', () {
+      final manifest = parseOk(
+        metadataManifest((j) => (j['script']! as Map)['extra'] = 'x.js'),
+      );
+      expect(manifest.kind, PluginKind.metadata);
+      expect(manifest.hosts, ['musicbrainz.org']);
+      expect(manifest.scripts.keys, ['song', 'extra']);
+      expectInvalid(
+        metadataManifest((j) => j['script'] = {'search': 'a.js'}),
+        'script.song',
+      );
+    });
+
+    test('refuses config, which can open addresses outside hosts', () {
+      for (final config in [
+        <String, Object?>{},
+        {
+          'server': {'title': 'S', 'mode': 'input', 'format': 'url'},
+        },
+      ]) {
+        expectInvalid(metadataManifest((j) => j['config'] = config), 'config');
+      }
+      expect(
+        parseOk(metadataManifest((j) => j['config'] = null)).config,
+        isEmpty,
+      );
+    });
+
+    test('refuses a wildcard host', () {
+      expect(
+        problemOf(
+          metadataManifest(
+            (j) => (j['metadata']! as Map)['hosts'] = ['*.musicbrainz.org'],
+          ),
+        ),
+        isA<WildcardHostNotAllowed>(),
+      );
+    });
+  });
+
   group('regexp', () {
     test('is optional', () {
       expect(parseOk(validManifest()).regexp, isNull);
