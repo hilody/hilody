@@ -952,6 +952,278 @@ typedef $$AiMessagesTableProcessedTableManager =
       i1.AiMessageRow,
       i0.PrefetchHooks Function({bool conversationId})
     >;
+typedef $$AiSkillsTableCreateCompanionBuilder = i1.AiSkillsCompanion Function({
+  i0.Value<int> id,
+  required String name,
+  required String description,
+  required String instructions,
+  i0.Value<String?> toolsJson,
+  i0.Value<bool> showInSlash,
+  required int createdAt,
+  required int updatedAt,
+});
+typedef $$AiSkillsTableUpdateCompanionBuilder = i1.AiSkillsCompanion Function({
+  i0.Value<int> id,
+  i0.Value<String> name,
+  i0.Value<String> description,
+  i0.Value<String> instructions,
+  i0.Value<String?> toolsJson,
+  i0.Value<bool> showInSlash,
+  i0.Value<int> createdAt,
+  i0.Value<int> updatedAt,
+});
+
+class $$AiSkillsTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$AiSkillsTable> {
+  $$AiSkillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get instructions => $composableBuilder(
+    column: $table.instructions,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get toolsJson => $composableBuilder(
+    column: $table.toolsJson,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get showInSlash => $composableBuilder(
+    column: $table.showInSlash,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+}
+
+class $$AiSkillsTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$AiSkillsTable> {
+  $$AiSkillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get instructions => $composableBuilder(
+    column: $table.instructions,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get toolsJson => $composableBuilder(
+    column: $table.toolsJson,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get showInSlash => $composableBuilder(
+    column: $table.showInSlash,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+}
+
+class $$AiSkillsTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$AiSkillsTable> {
+  $$AiSkillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get instructions => $composableBuilder(
+    column: $table.instructions,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get toolsJson =>
+      $composableBuilder(column: $table.toolsJson, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get showInSlash => $composableBuilder(
+    column: $table.showInSlash,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AiSkillsTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$AiSkillsTable,
+          i1.AiSkillRow,
+          i1.$$AiSkillsTableFilterComposer,
+          i1.$$AiSkillsTableOrderingComposer,
+          i1.$$AiSkillsTableAnnotationComposer,
+          $$AiSkillsTableCreateCompanionBuilder,
+          $$AiSkillsTableUpdateCompanionBuilder,
+          (
+            i1.AiSkillRow,
+            i0.BaseReferences<
+              i0.GeneratedDatabase,
+              i1.$AiSkillsTable,
+              i1.AiSkillRow
+            >,
+          ),
+          i1.AiSkillRow,
+          i0.PrefetchHooks Function()
+        > {
+  $$AiSkillsTableTableManager(i0.GeneratedDatabase db, i1.$AiSkillsTable table)
+    : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$AiSkillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$$AiSkillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              i1.$$AiSkillsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<int> id = const i0.Value.absent(),
+                i0.Value<String> name = const i0.Value.absent(),
+                i0.Value<String> description = const i0.Value.absent(),
+                i0.Value<String> instructions = const i0.Value.absent(),
+                i0.Value<String?> toolsJson = const i0.Value.absent(),
+                i0.Value<bool> showInSlash = const i0.Value.absent(),
+                i0.Value<int> createdAt = const i0.Value.absent(),
+                i0.Value<int> updatedAt = const i0.Value.absent(),
+              }) => i1.AiSkillsCompanion(
+                id: id,
+                name: name,
+                description: description,
+                instructions: instructions,
+                toolsJson: toolsJson,
+                showInSlash: showInSlash,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                i0.Value<int> id = const i0.Value.absent(),
+                required String name,
+                required String description,
+                required String instructions,
+                i0.Value<String?> toolsJson = const i0.Value.absent(),
+                i0.Value<bool> showInSlash = const i0.Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+              }) => i1.AiSkillsCompanion.insert(
+                id: id,
+                name: name,
+                description: description,
+                instructions: instructions,
+                toolsJson: toolsJson,
+                showInSlash: showInSlash,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$AiSkillsTable, i1.AiSkillRow>(table),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$AiSkillsTable,
+                    i1.AiSkillRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiSkillsTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$AiSkillsTable,
+      i1.AiSkillRow,
+      i1.$$AiSkillsTableFilterComposer,
+      i1.$$AiSkillsTableOrderingComposer,
+      i1.$$AiSkillsTableAnnotationComposer,
+      $$AiSkillsTableCreateCompanionBuilder,
+      $$AiSkillsTableUpdateCompanionBuilder,
+      (
+        i1.AiSkillRow,
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$AiSkillsTable,
+          i1.AiSkillRow
+        >,
+      ),
+      i1.AiSkillRow,
+      i0.PrefetchHooks Function()
+    >;
 i0.Index get aiConversationsLastMessage => i0.Index(
   'ai_conversations_last_message',
   'CREATE INDEX ai_conversations_last_message ON ai_conversations (last_message_at)',
@@ -2458,6 +2730,528 @@ class AiMessagesCompanion extends i0.UpdateCompanion<i1.AiMessageRow> {
           ..write('errorJson: $errorJson, ')
           ..write('usageJson: $usageJson, ')
           ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiSkillsTable extends i2.AiSkills
+    with i0.TableInfo<$AiSkillsTable, i1.AiSkillRow> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiSkillsTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _idMeta = const i0.VerificationMeta('id');
+  @override
+  late final i0.GeneratedColumn<int> id = i0.GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const i0.VerificationMeta _nameMeta = const i0.VerificationMeta(
+    'name',
+  );
+  @override
+  late final i0.GeneratedColumn<String> name = i0.GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _descriptionMeta = const i0.VerificationMeta(
+    'description',
+  );
+  @override
+  late final i0.GeneratedColumn<String> description =
+      i0.GeneratedColumn<String>(
+        'description',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _instructionsMeta =
+      const i0.VerificationMeta('instructions');
+  @override
+  late final i0.GeneratedColumn<String> instructions =
+      i0.GeneratedColumn<String>(
+        'instructions',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _toolsJsonMeta = const i0.VerificationMeta(
+    'toolsJson',
+  );
+  @override
+  late final i0.GeneratedColumn<String> toolsJson = i0.GeneratedColumn<String>(
+    'tools_json',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const i0.VerificationMeta _showInSlashMeta = const i0.VerificationMeta(
+    'showInSlash',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> showInSlash = i0.GeneratedColumn<bool>(
+    'show_in_slash',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_in_slash" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
+  static const i0.VerificationMeta _createdAtMeta = const i0.VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> createdAt = i0.GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _updatedAtMeta = const i0.VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> updatedAt = i0.GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    id,
+    name,
+    description,
+    instructions,
+    toolsJson,
+    showInSlash,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_skills';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.AiSkillRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('instructions')) {
+      context.handle(
+        _instructionsMeta,
+        instructions.isAcceptableOrUnknown(
+          data['instructions']!,
+          _instructionsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_instructionsMeta);
+    }
+    if (data.containsKey('tools_json')) {
+      context.handle(
+        _toolsJsonMeta,
+        toolsJson.isAcceptableOrUnknown(data['tools_json']!, _toolsJsonMeta),
+      );
+    }
+    if (data.containsKey('show_in_slash')) {
+      context.handle(
+        _showInSlashMeta,
+        showInSlash.isAcceptableOrUnknown(
+          data['show_in_slash']!,
+          _showInSlashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {id};
+  @override
+  i1.AiSkillRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.AiSkillRow(
+      id: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      instructions: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}instructions'],
+      )!,
+      toolsJson: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}tools_json'],
+      ),
+      showInSlash: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}show_in_slash'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AiSkillsTable createAlias(String alias) {
+    return $AiSkillsTable(attachedDatabase, alias);
+  }
+}
+
+class AiSkillRow extends i0.DataClass implements i0.Insertable<i1.AiSkillRow> {
+  final int id;
+  final String name;
+  final String description;
+  final String instructions;
+
+  /// JSON array of tool names; NULL = every enabled tool.
+  final String? toolsJson;
+  final bool showInSlash;
+  final int createdAt;
+  final int updatedAt;
+  const AiSkillRow({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.instructions,
+    this.toolsJson,
+    required this.showInSlash,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['id'] = i0.Variable<int>(id);
+    map['name'] = i0.Variable<String>(name);
+    map['description'] = i0.Variable<String>(description);
+    map['instructions'] = i0.Variable<String>(instructions);
+    if (!nullToAbsent || toolsJson != null) {
+      map['tools_json'] = i0.Variable<String>(toolsJson);
+    }
+    map['show_in_slash'] = i0.Variable<bool>(showInSlash);
+    map['created_at'] = i0.Variable<int>(createdAt);
+    map['updated_at'] = i0.Variable<int>(updatedAt);
+    return map;
+  }
+
+  i1.AiSkillsCompanion toCompanion(bool nullToAbsent) {
+    return i1.AiSkillsCompanion(
+      id: i0.Value(id),
+      name: i0.Value(name),
+      description: i0.Value(description),
+      instructions: i0.Value(instructions),
+      toolsJson: toolsJson == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(toolsJson),
+      showInSlash: i0.Value(showInSlash),
+      createdAt: i0.Value(createdAt),
+      updatedAt: i0.Value(updatedAt),
+    );
+  }
+
+  factory AiSkillRow.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return AiSkillRow(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      description: serializer.fromJson<String>(json['description']),
+      instructions: serializer.fromJson<String>(json['instructions']),
+      toolsJson: serializer.fromJson<String?>(json['toolsJson']),
+      showInSlash: serializer.fromJson<bool>(json['showInSlash']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'description': serializer.toJson<String>(description),
+      'instructions': serializer.toJson<String>(instructions),
+      'toolsJson': serializer.toJson<String?>(toolsJson),
+      'showInSlash': serializer.toJson<bool>(showInSlash),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  i1.AiSkillRow copyWith({
+    int? id,
+    String? name,
+    String? description,
+    String? instructions,
+    i0.Value<String?> toolsJson = const i0.Value.absent(),
+    bool? showInSlash,
+    int? createdAt,
+    int? updatedAt,
+  }) => i1.AiSkillRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    instructions: instructions ?? this.instructions,
+    toolsJson: toolsJson.present ? toolsJson.value : this.toolsJson,
+    showInSlash: showInSlash ?? this.showInSlash,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  AiSkillRow copyWithCompanion(i1.AiSkillsCompanion data) {
+    return AiSkillRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      instructions: data.instructions.present
+          ? data.instructions.value
+          : this.instructions,
+      toolsJson: data.toolsJson.present ? data.toolsJson.value : this.toolsJson,
+      showInSlash: data.showInSlash.present
+          ? data.showInSlash.value
+          : this.showInSlash,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiSkillRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('instructions: $instructions, ')
+          ..write('toolsJson: $toolsJson, ')
+          ..write('showInSlash: $showInSlash, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    description,
+    instructions,
+    toolsJson,
+    showInSlash,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.AiSkillRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.description == this.description &&
+          other.instructions == this.instructions &&
+          other.toolsJson == this.toolsJson &&
+          other.showInSlash == this.showInSlash &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AiSkillsCompanion extends i0.UpdateCompanion<i1.AiSkillRow> {
+  final i0.Value<int> id;
+  final i0.Value<String> name;
+  final i0.Value<String> description;
+  final i0.Value<String> instructions;
+  final i0.Value<String?> toolsJson;
+  final i0.Value<bool> showInSlash;
+  final i0.Value<int> createdAt;
+  final i0.Value<int> updatedAt;
+  const AiSkillsCompanion({
+    this.id = const i0.Value.absent(),
+    this.name = const i0.Value.absent(),
+    this.description = const i0.Value.absent(),
+    this.instructions = const i0.Value.absent(),
+    this.toolsJson = const i0.Value.absent(),
+    this.showInSlash = const i0.Value.absent(),
+    this.createdAt = const i0.Value.absent(),
+    this.updatedAt = const i0.Value.absent(),
+  });
+  AiSkillsCompanion.insert({
+    this.id = const i0.Value.absent(),
+    required String name,
+    required String description,
+    required String instructions,
+    this.toolsJson = const i0.Value.absent(),
+    this.showInSlash = const i0.Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+  }) : name = i0.Value(name),
+       description = i0.Value(description),
+       instructions = i0.Value(instructions),
+       createdAt = i0.Value(createdAt),
+       updatedAt = i0.Value(updatedAt);
+  static i0.Insertable<i1.AiSkillRow> custom({
+    i0.Expression<int>? id,
+    i0.Expression<String>? name,
+    i0.Expression<String>? description,
+    i0.Expression<String>? instructions,
+    i0.Expression<String>? toolsJson,
+    i0.Expression<bool>? showInSlash,
+    i0.Expression<int>? createdAt,
+    i0.Expression<int>? updatedAt,
+  }) {
+    return i0.RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (description != null) 'description': description,
+      if (instructions != null) 'instructions': instructions,
+      if (toolsJson != null) 'tools_json': toolsJson,
+      if (showInSlash != null) 'show_in_slash': showInSlash,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  i1.AiSkillsCompanion copyWith({
+    i0.Value<int>? id,
+    i0.Value<String>? name,
+    i0.Value<String>? description,
+    i0.Value<String>? instructions,
+    i0.Value<String?>? toolsJson,
+    i0.Value<bool>? showInSlash,
+    i0.Value<int>? createdAt,
+    i0.Value<int>? updatedAt,
+  }) {
+    return i1.AiSkillsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      instructions: instructions ?? this.instructions,
+      toolsJson: toolsJson ?? this.toolsJson,
+      showInSlash: showInSlash ?? this.showInSlash,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (id.present) {
+      map['id'] = i0.Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = i0.Variable<String>(name.value);
+    }
+    if (description.present) {
+      map['description'] = i0.Variable<String>(description.value);
+    }
+    if (instructions.present) {
+      map['instructions'] = i0.Variable<String>(instructions.value);
+    }
+    if (toolsJson.present) {
+      map['tools_json'] = i0.Variable<String>(toolsJson.value);
+    }
+    if (showInSlash.present) {
+      map['show_in_slash'] = i0.Variable<bool>(showInSlash.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = i0.Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = i0.Variable<int>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiSkillsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('instructions: $instructions, ')
+          ..write('toolsJson: $toolsJson, ')
+          ..write('showInSlash: $showInSlash, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -110,6 +111,83 @@ void main() {
       expect(e.console, ['using ***']);
       expect(e.query, {'title': 'x'});
       expect(e.requests.single.status, 500);
+    });
+
+    test('without logText only kind, status, time and declared hosts '
+        'are kept', () async {
+      final engine = FakePluginEngine((req, fetch) async {
+        await fetch(
+          EngineFetchRequest(
+            installId: req.installId,
+            method: 'GET',
+            url: 'https://music.example.com/search/Hello',
+            headers: const [],
+            body: Uint8List(0),
+            deadlineMs: 1000,
+            maxSends: 1,
+          ),
+        );
+        return const EngineResult(
+          status: EngineStatus.scriptError,
+          errorKind: EngineErrorKind.server,
+          errorMessage: 'no song Hello',
+          jsError: EngineJsError(message: 'Hello threw', stack: 'at Hello'),
+          logs: ['searching Hello'],
+          fetchFailure: FetchFailureInfo(
+            kind: FetchFailureKind.blockedHost,
+            message: 'blocked hello.example',
+          ),
+        );
+      });
+      final handler = RecordingFetchHandler((req, ctx) async {
+        ctx.requests.addAll(const [
+          RunLogRequest(
+            method: 'GET',
+            host: 'music.example.com',
+            path: '/search/Hello',
+            status: 500,
+            ms: 12,
+          ),
+          RunLogRequest(
+            method: 'GET',
+            host: 'hello.example',
+            path: '/Hello',
+            status: null,
+            ms: 3,
+            blocked: true,
+          ),
+        ]);
+        return EngineFetchResponse.failure(EngineFetchOutcome.blockedHost);
+      });
+      await start(engine: engine, handler: handler);
+      final lines = <String>[];
+      final sub = Logger.root.onRecord.listen((rec) => lines.add('$rec'));
+      addTearDown(sub.cancel);
+      final oldLevel = Logger.root.level;
+      addTearDown(() => Logger.root.level = oldLevel);
+      Logger.root.level = Level.ALL;
+
+      // `search` logs its input by default: logText wins over that.
+      await r.runner.run(
+        runRequest(input: const {'title': 'Hello'}, logText: false),
+      );
+
+      final e = (await events()).single;
+      expect(e.kind, 'server');
+      expect(e.query, isNull);
+      expect(e.message, isNull);
+      expect(e.stack, isNull);
+      expect(e.console, isEmpty);
+      expect(
+        [
+          for (final q in e.requests)
+            (q.method, q.host, q.path, q.status, q.ms),
+        ],
+        [('', 'music.example.com', '', 500, 12), ('', '', '', null, 3)],
+      );
+      expect(jsonEncode(e.toJson()), isNot(contains('ello')));
+      expect(lines.join('\n'), isNot(contains('ello')));
+      expect(lines.where((l) => l.contains('failed')), hasLength(1));
     });
 
     test('timeout, memory and internal failures are written', () async {

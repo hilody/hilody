@@ -50,7 +50,7 @@ class RunLogRecorder {
       // A streaming (chat) run writes status and error kind only: its console,
       // stack and message text may carry the conversation.
       final streaming = request.stream != null;
-      final console = streaming
+      final console = streaming || !request.logText
           ? const <String>[]
           : result?.logs ?? const <String>[];
       final kind = _kindOf(outcome, hasConsole: console.isNotEmpty);
@@ -70,18 +70,29 @@ class RunLogRecorder {
         pluginName: prepared.pluginName,
         version: prepared.pluginVersion,
         script: request.script,
-        query: request.logInput && !streaming ? request.input : null,
+        query: request.logInput && request.logText && !streaming
+            ? request.input
+            : null,
         kind: kind,
-        message: streaming
+        message: !request.logText
+            ? null
+            : streaming
             ? _codePrefix(_firstText([result?.errorMessage, jsError?.message]))
             : _firstText([
                 result?.errorMessage,
                 jsError?.message,
                 _fetchFailureOf(outcome)?.message,
               ]),
-        stack: streaming ? null : _firstText([jsError?.stack]),
+        stack: streaming || !request.logText
+            ? null
+            : _firstText([jsError?.stack]),
         console: console,
-        requests: context.requests,
+        requests: request.logText
+            ? context.requests
+            : [
+                for (final r in context.requests)
+                  _withoutText(r, prepared.manifestHosts),
+              ],
       );
       _log.append(
         capRunLogEvent(
@@ -92,7 +103,8 @@ class RunLogRecorder {
       );
       if (kind == runLogKindOk) return;
       final blocked =
-          _fetchFailureOf(outcome)?.kind == FetchFailureKind.blockedHost
+          request.logText &&
+              _fetchFailureOf(outcome)?.kind == FetchFailureKind.blockedHost
           ? context.requests.where((r) => r.blocked).firstOrNull?.host
           : null;
       _applog.info(
@@ -128,6 +140,17 @@ class RunLogRecorder {
     console: [for (final _ in event.console) '…'],
     requests: [for (final r in event.requests) r.copyWith(path: '…')],
   );
+
+  /// What is left of a request of a run whose text is not logged.
+  RunLogRequest _withoutText(RunLogRequest r, Set<String> manifestHosts) =>
+      RunLogRequest(
+        method: '',
+        host: manifestHosts.contains(r.host) ? r.host : '',
+        path: '',
+        status: r.status,
+        ms: r.ms,
+        blocked: r.blocked,
+      );
 
   /// Notes that a caller refused the output of a run of [script]: one
   /// failure event with the caller's fixed [reason] (never the output) and

@@ -664,9 +664,9 @@ so it can be filled into its tags. `script.song` is required, `config` is
 refused (a `format: url` field would open addresses outside `metadata.hosts`)
 and hosts are full names (no wildcards). Other script keys are kept and unused.
 
-**Not in the app yet:** the app installs, lists, updates and removes metadata
-plugins, but nothing calls `song`. The input, reading rules, run options and
-error handling below are the contract the caller will follow.
+**No screen yet:** the app has the caller of `song` (`docs/library.md`, Song
+lookup), but the user cannot open it from any screen. The input, reading rules,
+run options and error handling below are the contract it follows.
 
 **Input:** `{"title": "Shape of You", "artist": "Ed Sheeran"}`. `title` is 1-300
 characters and required; `artist` is 0-300 characters, `""` when unknown. Both
@@ -706,7 +706,10 @@ screen is the installed plugin's name, never taken from the answer.
 
 **Run:** an urgent run with a 30 s timeout that logs no input or script text and
 keeps no `localStorage` between calls; logs hold only the failure kind, status
-code, duration and hosts declared in `metadata.hosts`. A new run starts at least
+code, duration and hosts declared in `metadata.hosts`. `console` output, the
+stack, error messages, request methods and paths, and other hosts are not kept,
+so debug a script with `tools/` in the plugin repository. A new run starts at
+least
 1 s after the previous one ended or was cancelled; space the requests within one
 run yourself.
 
