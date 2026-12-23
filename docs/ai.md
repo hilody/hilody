@@ -259,10 +259,11 @@ the error and stack trace while storing `'tool failed'`.
   data fence.
 
 - **Text cleaner (`lib/src/ai/domain/text/text_sanitizer.dart`):** `sanitizeText`
-  is the one place that drops invisible characters: controls, bidi and
-  zero-width characters, tag characters (U+E0000-E007F), Hangul fillers and
-  other blank code points. A variation selector stays only right after a base
-  character, one per base, so a subdivision flag emoji shows as a black flag.
+  drops controls, bidi and zero-width characters, tag characters, Hangul
+  fillers and the other invisible ranges listed in its doc comment (a fixed
+  list, not every invisible character). A variation selector stays only right
+  after a base character, one per base; a subdivision flag emoji shows as a
+  black flag.
 
 ## Skills: model and `SKILL.md` text (`lib/src/ai/domain/skills/`)
 

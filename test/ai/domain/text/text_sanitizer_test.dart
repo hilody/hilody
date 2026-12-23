@@ -48,6 +48,17 @@ void main() {
       'a${cp([0x34F, 0x2065, 0x206A, 0x206F, 0x115F, 0x1160, 0x3164, 0xFFA0])}b',
       'ab',
     ),
+    (
+      'the other ignorable ranges',
+      'a${cp([0x17B4, 0x17B5, 0xFFF0, 0xFFF8, 0x1BCA0, 0x1BCA3, 0x1D173])}'
+          '${cp([0x1D17A, 0xE0080, 0xE00FF, 0xE01F0, 0xE0FFF])}b',
+      'ab',
+    ),
+    (
+      'extra Mongolian selectors after one letter',
+      'a${cp([0x180B, 0x180C, 0x180D, 0x180F])}b ${cp([0x180F])}',
+      'a${cp([0x180B])}b ',
+    ),
   ];
   for (final (name, input, expected) in hidden) {
     test('drops $name', () {
@@ -63,6 +74,8 @@ void main() {
       0x31, 0xFE0F, 0x20E3, // keycap
     ]);
     expect(sanitizeText(kept), kept);
+    final outside = cp([0x2800, 0x13430, 0x1820, 0x180F]);
+    expect(sanitizeText(outside), outside);
   });
 
   test('clipRunes never splits a surrogate pair', () {
