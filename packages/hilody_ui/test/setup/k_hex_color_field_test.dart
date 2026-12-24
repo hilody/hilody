@@ -296,4 +296,23 @@ void main() {
     expect(input(tester).controller!.text, 'FF0000');
     expect(changed, [const Color(0xFFFF0000)]);
   });
+
+  testWidgets('the focused code field draws no ring of its own', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(360, 640));
+    await tester.pumpWidget(host(field(const Color(0xFF7B2CBF))));
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final primary = Theme.of(tester.element(find.byType(TextField)))
+        .colorScheme
+        .primary;
+    expect(
+      find.byType(InputDecorator),
+      isNot(
+        paints
+          ..rrect(color: primary, strokeWidth: 2, style: PaintingStyle.stroke),
+      ),
+    );
+  });
 }
