@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
+
 /// Centre frequencies of the ten bands, Hz, one octave apart.
 const List<double> equalizerFrequencies = [
   31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000, //
@@ -29,12 +31,7 @@ List<double> _bands(List<double> gains) => List.unmodifiable([
     i < gains.length ? roundEqualizerDb(gains[i]) : 0.0,
 ]);
 
-bool _sameGains(List<double> a, List<double> b) {
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
+const _sameGains = ListEquality<double>();
 
 /// Built-in presets. The id of one is its [name]; labels are translated by
 /// the UI.
@@ -106,7 +103,7 @@ class EqualizerState {
       other.enabled == enabled &&
       other.preset == preset &&
       other.autoVolume == autoVolume &&
-      _sameGains(other.gains, gains);
+      _sameGains.equals(other.gains, gains);
 
   @override
   int get hashCode =>
@@ -137,7 +134,7 @@ class EqualizerUserPreset {
       other is EqualizerUserPreset &&
       other.id == id &&
       other.name == name &&
-      _sameGains(other.gains, gains);
+      _sameGains.equals(other.gains, gains);
 
   @override
   int get hashCode => Object.hash(id, name, Object.hashAll(gains));
