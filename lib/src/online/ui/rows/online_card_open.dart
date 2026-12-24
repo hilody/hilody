@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../playback/state/playback_providers.dart';
 import '../../data/contract/card_reader.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
+import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../detail/detail_hint.dart';
 import '../menus/online_card_menu_present.dart';
 import '../search/online_locations.dart';
@@ -17,6 +19,21 @@ import 'online_row_actions.dart';
 
 /// Plays [card] (a track) with the queue the caller's list gave it.
 typedef PlayCard = void Function(OnlineCard card);
+
+/// Whether [card] is the song playing from the list [listKey]. Only a track
+/// can be: ids are unique per kind, not across kinds.
+bool watchOnlineCardPlaying(
+  WidgetRef ref,
+  OnlineListKey listKey,
+  OnlineCard card,
+) {
+  if (card.kind != OnlineCardKind.track) return false;
+  final id = ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
+  return id != null && ref.watch(isCurrentTrackProvider(id));
+}
+
+/// The widget key of [card] in a list that may mix kinds.
+Key onlineCardKey(OnlineCard card) => ValueKey((card.kind, card.id));
 
 /// The page an album, playlist or artist [card] of install [installId] opens,
 /// or null when it opens none: another kind, a plugin that does not declare

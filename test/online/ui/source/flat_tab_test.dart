@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KMediaCard;
 import 'package:material_ui/material_ui.dart'
     show Color, Brightness, CustomScrollView;
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/browse/tab_state.dart' show TabFailed;
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
@@ -33,6 +34,26 @@ void main() {
       expect(find.text(n), findsNothing);
     }
     expect(find.byType(OnlineCardRow), findsNWidgets(4));
+  });
+
+  testWidgets('a song and an album of one id have two row keys', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedFlat(const [
+          OnlineCard(kind: OnlineCardKind.track, id: '1', title: 'Song'),
+          OnlineCard(kind: OnlineCardKind.album, id: '1', title: 'Album'),
+        ]),
+      ),
+      height: 2000,
+    );
+    final keys = tester
+        .widgetList<OnlineCardRow>(find.byType(OnlineCardRow))
+        .map((r) => r.key)
+        .toSet();
+    expect(keys, hasLength(2));
   });
 
   testWidgets('a list of playlists is a grid of cards', (tester) async {
