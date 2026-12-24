@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:hilody/src/playback/data/load_failure_guard.dart';
+import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/replay_gain.dart';
 
@@ -162,6 +163,13 @@ class FakeAudioEngine implements AudioEngine {
     final error = replayGainError;
     if (error != null) throw error;
   }
+
+  /// Every `setEqualizer` call, in order; not part of the command chain.
+  final List<EqualizerState> equalizers = [];
+
+  @override
+  Future<void> setEqualizer(EqualizerState state) async =>
+      equalizers.add(state);
 
   @override
   Future<void> play() async {
