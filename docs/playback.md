@@ -248,6 +248,10 @@ stale events and repeat-one loops.
   it. A drag or a held compare button is only previewed
   (`equalizerEditorProvider`); release saves once. Closing the page, leaving
   the foreground or a cancelled pointer goes back to the stored setting.
+  One gesture at a time across bands, knobs and compare
+  (`equalizerDragsProvider`); anything else that writes the equalizer cancels
+  it first. A screen reader toggles compare instead of holding it. The wheel
+  changes only the focused band or knob.
 - **Equalizer (`equalizer.dart`, `equalizer_sync.dart`, `mpv_equalizer.dart`):**
   the ten stored levels are the response wanted at the band centres; the filter
   gains are solved from them (filters overlap, so a gain can pass ±12).
