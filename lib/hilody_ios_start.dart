@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'hilody_bootstrap.dart';
 import 'src/database/old_database_file.dart';
+import 'src/extension/domain/local_copies.dart' show localCopiesDirName;
 import 'src/library/data/custom_cover_store.dart' show customCoversDirName;
 import 'src/platform/domain/app_paths.dart';
 import 'src/platform/domain/setting.dart';
@@ -15,6 +16,7 @@ const List<String> databaseCompanions = [
   'plugins',
   pluginLogsDirName,
   'skins',
+  localCopiesDirName,
 ];
 
 /// `bootstrap`'s `recoverDatabase` on iOS. The user cannot reach the database

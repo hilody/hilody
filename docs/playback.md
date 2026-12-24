@@ -140,7 +140,8 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   blocked. Rows follow `changes` through `localCopiesReadyProvider`, each
   selecting its own track.
 - `resetRefusedDatabaseData` deletes `<dataDir>/offline` with the database (a
-  linked folder, even a dangling link, loses only the link).
+  linked folder, even a dangling link, loses only the link). The iOS
+  old-database recovery moves it aside with the database instead.
 - `integration_test/local_copies_selfcheck_test.dart` checks copies on the real
   engine (pin, refusal, gapless, a deleted next).
 
