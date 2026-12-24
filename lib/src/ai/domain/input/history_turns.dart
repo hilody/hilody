@@ -177,6 +177,25 @@ String _missingResultText(HistoryRow? row) {
   };
 }
 
+/// What a flattened turn without a word of its own did, in one line: without
+/// it the request reads as unanswered, and the model may do it all again.
+List<String> _callsAsText(HistoryTurn turn) {
+  final parts = [for (final r in turn.rows) ...r.message.parts];
+  final failed = {
+    for (final p in parts.whereType<ToolResultPart>()) p.id: p.isError,
+  };
+  final lines = {
+    for (final r in turn.assistants)
+      for (final c in r.message.parts.whereType<ToolCallPart>())
+        '${c.name}: ${switch (failed[c.id]) {
+          false => 'done',
+          true => 'not done',
+          null => 'no result',
+        }}',
+  };
+  return [if (lines.isNotEmpty) '[Earlier tool calls: ${lines.join('; ')}]'];
+}
+
 /// Placeholder content of a tool result dropped to fit the size limit.
 const elidedResultText = '[result omitted to fit the size limit]';
 
@@ -207,6 +226,7 @@ List<Map<String, Object?>> wireTurn(
       for (final r in turn.assistants)
         if (_textOf(r.message).trim().isNotEmpty) _textOf(r.message),
     ];
+    if (text.isEmpty) text.addAll(_callsAsText(turn));
     if (text.isNotEmpty) {
       out.add({
         'role': 'assistant',

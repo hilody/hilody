@@ -639,34 +639,88 @@ void main() {
       expect(messagesOf(r)[1]['provider'], {'sig': '1-1'});
     });
 
-    test('an earlier turn that called a tool not offered now is sent as '
-        'text', () {
+    HistoryRow narrowed(String text, {List<String>? tools = const []}) =>
+        row(AiMessageRole.user, [
+          SkillPart(
+            source: SkillSource.user,
+            id: '1',
+            name: 'DJ',
+            tools: tools,
+            content: const [TextPart('x')],
+          ),
+          TextPart(text),
+        ]);
+
+    test('under a skill that narrows the tools, an earlier turn that called '
+        'one not offered is sent as text', () {
       for (final tools in const <List<AiTool>>[
         [],
         [FakeTool('get_queue')],
       ]) {
-        final r = build(twoTurns(binding), tools: tools);
+        final r = build([
+          ...twoTurns(binding)..removeLast(),
+          narrowed('second'),
+        ], tools: tools);
         expect(hasBlobOrCalls(r), isFalse);
         expect(roles(r), ['user', 'assistant', 'user']);
+      }
+      // What is still offered goes as before.
+      final kept = build([
+        ...twoTurns(binding)..removeLast(),
+        narrowed('second', tools: const ['search_library']),
+      ]);
+      expect(hasBlobOrCalls(kept), isTrue);
+    });
+
+    test('without such a skill nothing is sent as text', () {
+      for (final last in [user('second'), narrowed('second', tools: null)]) {
+        final r = build([
+          ...twoTurns(binding)..removeLast(),
+          last,
+        ], tools: const []);
+        expect(roles(r), ['user', 'assistant', 'tool', 'user']);
       }
     });
 
     test('one call to a tool not offered is enough', () {
-      final history = [
+      final r = build([
         user('first'),
-        ...round('1', 1, 'a', ['r']),
-        row(AiMessageRole.assistant, [callPart('x', name: 'gone')]),
-        user('second'),
-      ];
-      expect(hasBlobOrCalls(build(history)), isFalse);
+        row(AiMessageRole.assistant, [
+          const TextPart('a'),
+          callPart('x'),
+          callPart('y', name: 'gone'),
+        ]),
+        narrowed('second', tools: const ['search_library']),
+      ]);
+      expect(hasBlobOrCalls(r), isFalse);
     });
 
     test('the running turn keeps its calls, whatever is offered', () {
       final r = build([
-        user('first'),
+        narrowed('first'),
         ...round('1', 1, 'a', ['r']),
       ], tools: const []);
       expect(roles(r), ['user', 'assistant', 'tool']);
+    });
+
+    test('a turn sent as text without words says what its calls did', () {
+      final r = build([
+        user('first'),
+        row(AiMessageRole.assistant, [
+          callPart('a', name: 'add_to_queue'),
+          callPart('b', name: 'create_playlist'),
+          callPart('c', name: 'gone'),
+          callPart('d', name: 'gone'),
+        ]),
+        row(AiMessageRole.tool, [resultPart('a', 'ok')]),
+        row(AiMessageRole.tool, [resultPart('b', 'no', error: true)]),
+        narrowed('second'),
+      ], tools: const []);
+      expect(roles(r), ['user', 'assistant', 'user']);
+      expect(sentTexts(messagesOf(r)[1]), [
+        '[Earlier tool calls: add_to_queue: done; create_playlist: not done; '
+            'gone: no result]',
+      ]);
     });
   });
 
