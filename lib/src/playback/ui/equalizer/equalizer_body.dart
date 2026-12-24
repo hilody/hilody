@@ -1,0 +1,405 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/equalizer.dart';
+import '../../state/equalizer_editor.dart';
+import 'equalizer_compare_button.dart';
+import 'equalizer_graph.dart';
+import 'equalizer_labels.dart';
+import 'equalizer_now_row.dart';
+import 'equalizer_preset_actions.dart';
+import 'equalizer_presets.dart';
+
+/// Everything under the header: graph card, quick knobs, presets and the
+/// automatic volume. Dimmed and out of reach while the equalizer is off.
+class EqualizerBody extends ConsumerStatefulWidget {
+  const EqualizerBody({super.key, required this.desktop});
+
+  final bool desktop;
+
+  @override
+  ConsumerState<EqualizerBody> createState() => _EqualizerBodyState();
+}
+
+class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
+  int _selected = 5;
+
+  /// Levels at the start of a knob drag: every step is counted from them, so
+  /// the shape of the zone survives hitting the ceiling.
+  List<double>? _knobFrom;
+
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onStateChange: (state) {
+      if (state != AppLifecycleState.resumed) _editor.cancel();
+    },
+  );
+
+  EqualizerEditor get _editor => ref.read(equalizerEditorProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// The levels on screen.
+  List<double> get _gains =>
+      ref.read(equalizerEditorProvider).draft ??
+      ref.read(equalizerProvider).gains;
+
+  List<double> _withBand(int band, double db) => [
+    for (var i = 0; i < equalizerFrequencies.length; i++)
+      i == band ? db : _gains[i],
+  ];
+
+  void _dragBand(int band, double db) => _editor.drag(_withBand(band, db));
+
+  void _nudge(double delta) {
+    final db =
+        ((_gains[_selected] + delta) / equalizerStepDb).round() *
+        equalizerStepDb;
+    final next = roundEqualizerDb(db);
+    if (next == _gains[_selected]) return;
+    _dragBand(_selected, next);
+    _editor.commit();
+  }
+
+  void _knob(int zone, double level) {
+    final from = _knobFrom ??= _gains;
+    _editor.drag(
+      equalizerShiftZone(from, zone, level - equalizerZoneLevel(from, zone)),
+    );
+  }
+
+  void _knobDone() {
+    _knobFrom = null;
+    _editor.commit();
+  }
+
+  void _knobCanceled() {
+    _knobFrom = null;
+    _editor.cancel();
+  }
+
+  void _reset() {
+    final l10n = AppLocalizations.of(context);
+    final before = ref.read(equalizerProvider);
+    final editor = _editor;
+    final container = ProviderScope.containerOf(context);
+    editor.write(
+      equalizerWith(
+        before,
+        preset: EqualizerPreset.flat.name,
+        gains: EqualizerPreset.flat.gains,
+      ),
+    );
+    showAppSnackBar(
+      context,
+      l10n.playbackEqResetDone,
+      actionLabel: l10n.playbackEqUndo,
+      onAction: () {
+        final now = container.read(equalizerProvider);
+        unawaited(
+          container
+              .read(equalizerProvider.notifier)
+              .set(
+                equalizerWith(now, preset: before.preset, gains: before.gains),
+              ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(equalizerProvider);
+    final live = ref.watch(equalizerEditorProvider);
+    final presets = ref.watch(equalizerPresetsProvider);
+    final trackId = ref.watch(equalizerTrackProvider);
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final gains = live.draft ?? state.gains;
+    final preset = live.draft == null ? state.preset : null;
+    final flat = gains.every((g) => g == 0);
+    final large = isLargeText(context);
+    final gutter = widget.desktop ? KSpace.x6 : KSpace.x4;
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(top: KSpace.x5, bottom: KSpace.x2),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          live.comparing ? l10n.playbackEqOriginal : l10n.playbackEqInUse,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          equalizerCurrentName(l10n, preset, presets),
+          maxLines: large ? null : 1,
+          overflow: large ? null : TextOverflow.ellipsis,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+    final reset = FilledButton.tonalIcon(
+      onPressed: flat ? null : _reset,
+      icon: const Icon(KIcons.reset),
+      label: Text(l10n.playbackEqReset),
+    );
+
+    final card = Container(
+      padding: EdgeInsets.fromLTRB(
+        widget.desktop ? KSpace.x4 : KSpace.x3,
+        KSpace.x3,
+        widget.desktop ? KSpace.x4 : KSpace.x3,
+        KSpace.x2,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: KRadius.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (large)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [name, reset],
+            )
+          else
+            Row(
+              spacing: KSpace.x2,
+              children: [
+                Expanded(child: name),
+                reset,
+              ],
+            ),
+          EqualizerGraph(
+            gains: gains,
+            selected: _selected,
+            onSelected: (i) => setState(() => _selected = i),
+            onChanged: _dragBand,
+            onCommitted: () => _editor.commit(),
+            onCanceled: () => _editor.cancel(),
+            desktop: widget.desktop,
+            ghost: live.comparing,
+            off: !state.enabled,
+          ),
+          _stepRow(context, gains),
+          if (trackId != null) EqualizerNowRow(trackId: trackId),
+          const KGap(KSpace.x2),
+          EqualizerCompareButton(
+            holding: live.comparing,
+            onHold: (on) => _editor.compare(on),
+            enabled: !flat && trackId != null,
+          ),
+        ],
+      ),
+    );
+
+    final knobs = [
+      for (var zone = 0; zone < equalizerZones.length; zone++)
+        KKnob(
+          value: equalizerZoneLevel(gains, zone),
+          min: -equalizerMaxDb,
+          max: equalizerMaxDb,
+          step: equalizerStepDb,
+          pageStep: 3,
+          label: equalizerZoneName(l10n, zone),
+          caption: equalizerZoneRanges[zone],
+          color: state.enabled
+              ? equalizerZoneColor(theme.colorScheme, zone)
+              : theme.colorScheme.onSurfaceVariant,
+          valueText: (v) => formatEqualizerDb(context, v),
+          semanticText: (v) => equalizerDbText(context, v),
+          onChanged: (v) => _knob(zone, v),
+          onCommitted: _knobDone,
+          onCanceled: _knobCanceled,
+        ),
+    ];
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              card,
+              heading(l10n.playbackEqQuick),
+              Container(
+                padding: const EdgeInsets.fromLTRB(
+                  KSpace.x1,
+                  KSpace.x4,
+                  KSpace.x1,
+                  KSpace.x3,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerLow,
+                  borderRadius: KRadius.lg,
+                ),
+                child: large
+                    ? Column(children: knobs)
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final knob in knobs) Expanded(child: knob),
+                        ],
+                      ),
+              ),
+              heading(l10n.playbackEqPresets),
+              EqualizerPresetGrid(
+                selected: preset,
+                gains: gains,
+                own: presets,
+                columns: large
+                    ? 2
+                    : widget.desktop
+                    ? 5
+                    : 3,
+                onPick: (id, picked) => _editor.write(
+                  equalizerWith(state, preset: id, gains: picked),
+                ),
+                onSave: () => unawaited(saveEqualizerPreset(context)),
+              ),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: KSpace.x5, bottom: KSpace.x1),
+          child: Divider(height: 1),
+        ),
+        _autoVolume(context, state, gains, gutter),
+        const KGap(KSpace.x5),
+      ],
+    );
+
+    if (state.enabled) return content;
+    return IgnorePointer(
+      child: ExcludeFocus(
+        child: ExcludeSemantics(child: Opacity(opacity: 0.38, child: content)),
+      ),
+    );
+  }
+
+  Widget _stepRow(BuildContext context, List<double> gains) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final size = widget.desktop ? KIconSize.sm : KIconSize.md;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: equalizerNames[_selected],
+      child: Padding(
+        padding: const EdgeInsets.only(top: KSpace.x1),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: KLayout.minTarget),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: KSpace.x1,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: KSpace.x2),
+                child: ExcludeSemantics(
+                  child: Text(
+                    equalizerNames[_selected],
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              KIconButton(
+                icon: KIcons.remove,
+                size: size,
+                padding: const EdgeInsets.all(KSpace.x2),
+                tooltip: l10n.playbackEqStepDown,
+                onPressed: () => _nudge(-equalizerStepDb),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 72),
+                child: Text(
+                  equalizerDbText(context, gains[_selected]),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              KIconButton(
+                icon: KIcons.add,
+                size: size,
+                padding: const EdgeInsets.all(KSpace.x2),
+                tooltip: l10n.playbackEqStepUp,
+                onPressed: () => _nudge(equalizerStepDb),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _autoVolume(
+    BuildContext context,
+    EqualizerState state,
+    List<double> gains,
+    double gutter,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final String now;
+    if (!state.autoVolume) {
+      now = l10n.playbackEqAutoOff;
+    } else {
+      // Solved and searched once per build, only here.
+      final db =
+          (equalizerWith(state, preset: null, gains: gains).reductionDb * 2)
+              .ceil() /
+          2;
+      now = db > 0
+          ? l10n.playbackEqReducing(
+              formatEqualizerDb(context, db).replaceFirst('+', ''),
+            )
+          : l10n.playbackEqNoReduction;
+    }
+    return KSwitchRow(
+      horizontalPadding: gutter,
+      leading: const Icon(KIcons.headroom),
+      title: Text(l10n.playbackEqAutoVolume),
+      subtitle: Text(l10n.playbackEqAutoVolumeDesc(now)),
+      switchLabel: l10n.playbackEqAutoVolume,
+      value: state.autoVolume,
+      onChanged: (on) => _editor.write(
+        equalizerWith(state, preset: state.preset, autoVolume: on),
+      ),
+    );
+  }
+}
