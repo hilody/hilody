@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -45,6 +46,7 @@ Future<EqualizerHost> openEqualizer(
   Size size = phone,
   double textScale = 1,
   bool play = true,
+  List<Override> overrides = const [],
 }) async {
   final engine = FakeAudioEngine();
   final ui = await pumpWithPlayer(
@@ -65,6 +67,7 @@ Future<EqualizerHost> openEqualizer(
         ref.onDispose(sync.dispose);
         return sync;
       }),
+      ...overrides,
     ],
   );
   await ui.run(tester, () async {

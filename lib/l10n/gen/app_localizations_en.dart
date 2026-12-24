@@ -1457,6 +1457,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackEqPresetNight => 'Night';
 
   @override
+  String get playbackEqHeadphones => 'Headphone correction';
+
+  @override
+  String get playbackEqHeadphonesDesc =>
+      'Pick your headphones, the app sets the 10 bands to even them out';
+
+  @override
+  String get playbackEqHeadphonesIntro =>
+      'The app sets the 10 bands to make up for what your headphones add or miss. Measurement data: AutoEq.';
+
+  @override
+  String get playbackEqHeadphonesSearch => 'Search headphones';
+
+  @override
+  String get playbackEqHeadphonesLoading => 'Loading the headphone list…';
+
+  @override
+  String get playbackEqHeadphonesOffline =>
+      'A connection is needed to load the headphone list.';
+
+  @override
+  String playbackEqHeadphonesNone(String query) {
+    return 'Nothing called “$query”. Try a shorter name, or pick a preset.';
+  }
+
+  @override
+  String get playbackEqHeadphonesInEar => 'In-ear';
+
+  @override
+  String get playbackEqHeadphonesOverEar => 'Over-ear';
+
+  @override
+  String get playbackEqHeadphonesEarbud => 'Earbud';
+
+  @override
+  String get playbackEqHeadphonesFetching => 'Loading numbers…';
+
+  @override
+  String get playbackEqHeadphonesFailed =>
+      'Could not load the numbers for these headphones.';
+
+  @override
+  String get playbackEqHeadphonesRetry => 'Retry';
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override

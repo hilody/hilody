@@ -92,6 +92,11 @@ void main() {
 
     test('diacritics aside', () {
       expect(_names(searchHeadphones(all, 'dan')), ['Đàn Tai Nghe']);
+      // Also when putting the names that start with the query first.
+      expect(
+        _names(searchHeadphones([_named('x dan'), _named('Đàn')], 'dan')),
+        ['Đàn', 'x dan'],
+      );
     });
 
     test('nothing typed keeps everything', () {

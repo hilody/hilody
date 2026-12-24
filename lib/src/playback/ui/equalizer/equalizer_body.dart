@@ -11,6 +11,7 @@ import '../../state/equalizer_editor.dart';
 import 'equalizer_compare_button.dart';
 import 'equalizer_drags.dart';
 import 'equalizer_graph.dart';
+import 'headphone_page.dart';
 import 'equalizer_labels.dart';
 import 'equalizer_now_row.dart';
 import 'equalizer_preset_actions.dart';
@@ -346,6 +347,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
           padding: EdgeInsets.only(top: KSpace.x5, bottom: KSpace.x1),
           child: Divider(height: 1),
         ),
+        _headphones(context, presets, preset),
         _autoVolume(context, state, gains, gutter),
         const KGap(KSpace.x5),
       ],
@@ -425,6 +427,29 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Opens the headphone page. Its second line names the headphone while its
+  /// preset is in use.
+  Widget _headphones(
+    BuildContext context,
+    List<EqualizerUserPreset> presets,
+    String? selected,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final inUse = isHeadphonePreset(selected)
+        ? presets.where((p) => p.id == selected).firstOrNull
+        : null;
+    return SelectionRow.action(
+      leading: const Icon(KIcons.outputDevice),
+      title: Text(l10n.playbackEqHeadphones),
+      subtitle: Text(inUse?.name ?? l10n.playbackEqHeadphonesDesc),
+      opensMore: true,
+      onTap: () {
+        _cancelGesture();
+        unawaited(showHeadphones(context));
+      },
     );
   }
 
