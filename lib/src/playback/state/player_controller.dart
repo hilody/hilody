@@ -8,6 +8,7 @@ import '../../media/domain/play_context.dart';
 import '../../media/domain/track_id.dart';
 import '../../platform/domain/setting.dart';
 import '../../platform/domain/settings_store.dart';
+import '../data/local_copy_resolver.dart';
 import '../data/queue_repository.dart';
 import '../data/start_guard.dart';
 import '../domain/audio_engine.dart';
@@ -307,6 +308,9 @@ class PlayerController implements PlaybackCommands {
   // loaded and handed-over tokens only; [_blocks] the paused installs, keyed
   // by install id, and [_offline] the pause that covers every remote entry.
   final Map<EngineToken, _RemoteInfo> _remoteUri = {};
+
+  /// Loaded and handed-over tokens that play a local copy.
+  final Map<EngineToken, LocalCopy> _copyOf = {};
   final Map<RemoteOrigin, _Block> _blocks = {};
   _Block? _offline;
   int _blockEpisode = 0;

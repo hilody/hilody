@@ -217,6 +217,8 @@ extension _Events on PlayerController {
     _pairedFailureToken = null;
     await _settlePlayFade();
     if (_abandoned) return;
+    final copy = _copyOf.remove(token);
+    if (copy != null) return _onCopyFailed(token, copy);
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or
@@ -244,6 +246,29 @@ extension _Events on PlayerController {
     final remote = _remoteUri[token];
     if (remote != null) return _onRemoteFailed(token, remote, code);
     await _skipFailed(token, notice: TrackFailed.new);
+  }
+
+  /// A local copy did not open: its entry plays from the stream instead. No
+  /// notice, no bad mark; a stream that fails too takes the usual path.
+  Future<void> _onCopyFailed(EngineToken token, LocalCopy copy) async {
+    // First: every resolve from here on answers with the stream.
+    if (_resolver case final LocalCopyResolver resolver) resolver.refuse(copy);
+    final current = _loaded;
+    if (current != null && token == _handedNext) {
+      // mpv went idle: the opened current may have been cut short.
+      final f = await _cutOf(current);
+      if (_abandoned) return;
+      if (f != null) return _actOnCut(current, f);
+    }
+    if (token != _loaded && token != _handedNext) return;
+    // Drops the rest of this load's events.
+    _generation++;
+    if (token == _handedNext) {
+      _makeHandedNextCurrent(token);
+    } else if (_loadedOk) {
+      _startAt = _position;
+    }
+    _forceReload = true;
   }
 
   /// Records and emits a track-level failure notice, grouping consecutive
