@@ -27,6 +27,7 @@ FlightLook nowPlayingFlightLook(
   ArcGeometry? arc,
   double? album,
   double? label,
+  double Function()? turn,
 }) => FlightLook(
   title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
@@ -38,6 +39,7 @@ FlightLook nowPlayingFlightLook(
       ? KDiscCover.albumRadius
       : _nowPlayingCoverRadius,
   coverDecodeSize: label ?? album,
+  coverTurn: turn,
   coverArc: arc,
   coverFade: bleed ? NowPlayingBleed.fade : 0,
   coverShade: shade,
@@ -128,6 +130,9 @@ class StripCover extends ConsumerWidget {
       ],
     );
     if (round != null) return _round(context, cover, round, radius);
+    if (_turnAt(t) case final turn? when turn != 0) {
+      return Transform.rotate(angle: turn, child: cover);
+    }
     if (fade.depth == 0 || fade.strength == 0) return cover;
     final stops = NowPlayingBleed.fadeStops(fade.depth);
     // Over what flies behind it: the ground is not at hand out here.
@@ -200,6 +205,17 @@ class StripCover extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// How far the flying label is turned: all of its surface's angle there,
+  /// taken the short way, none at the other end.
+  double? _turnAt(double t) {
+    final leaving = from?.coverTurn != null;
+    final turn = leaving ? from!.coverTurn! : to?.coverTurn;
+    if (turn == null) return null;
+    var angle = turn() % (2 * math.pi);
+    if (angle > math.pi) angle -= 2 * math.pi;
+    return angle * (leaving ? 1 - t : t).clamp(0.0, 1.0);
   }
 
   /// The faded share of the cover and how far that fade has come in: it

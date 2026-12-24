@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -104,6 +105,12 @@ Future<void> _expectStill(WidgetTester tester) async {
 }
 
 Rect _box(WidgetTester tester) => tester.getRect(find.byType(KDiscCover).first);
+
+/// Where the label of the playing record stands.
+Offset _labelBox(WidgetTester tester) {
+  final g = tester.widget<KTonearm>(find.byType(KTonearm)).geometry;
+  return tester.getTopLeft(find.byType(NowPlayingTurntableStage)) + g.centre;
+}
 
 /// A point on the arm's tube and the place the arm shows.
 Offset _onArm(WidgetTester tester) {
@@ -437,4 +444,60 @@ void main() {
       expect(_angle(tester), at);
     },
   );
+
+  for (final toQueue in [false, true]) {
+    testWidgets(
+      'the label flies ${toQueue ? 'to the queue' : 'to the mini '
+                'player'}, turning upright from its angle',
+      (tester) async {
+        final host = await _open(
+          tester,
+          kind: NowPlayingCoverKind.turntable,
+          cover: true,
+        );
+        // Well past half a turn: the short way goes back through it.
+        for (var i = 0; i < 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final angle = _angle(tester);
+        expect(angle, greaterThan(math.pi));
+        final label = _labelBox(tester);
+        if (toQueue) {
+          host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+        } else {
+          collapsePlayer(tester);
+        }
+        var sawStart = false;
+        var last = double.infinity;
+        for (var i = 0; i < 80; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          final flying = find.byType(StripCover);
+          if (flying.evaluate().isEmpty) continue;
+          final turn = find.descendant(
+            of: flying,
+            matching: find.byType(Transform),
+          );
+          final matrix = turn.evaluate().isEmpty
+              ? Matrix4.identity()
+              : tester.widget<Transform>(turn.first).transform;
+          final turned = math.atan2(matrix.entry(1, 0), matrix.entry(0, 0));
+          if (!sawStart) {
+            sawStart = true;
+            // It leaves from the label, at the label's angle.
+            expect(turned, closeTo(angle - 2 * math.pi, 0.2));
+            expect(tester.getRect(flying).center.dx, closeTo(label.dx, 20));
+            expect(tester.getRect(flying).center.dy, closeTo(label.dy, 20));
+          }
+          expect(turned, lessThanOrEqualTo(0.001));
+          expect(turned.abs(), lessThanOrEqualTo(last + 0.001));
+          last = turned.abs();
+          if (panelState(tester).settled.value) break;
+        }
+        expect(sawStart, isTrue);
+        expect(last, lessThan(0.1));
+        await settlePanel(tester, maxFrames: 120);
+        await settleIo(tester);
+      },
+    );
+  }
 }

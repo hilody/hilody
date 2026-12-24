@@ -18,6 +18,7 @@ class FlightLook {
     this.coverShadeHeight = 0,
     this.coverArc,
     this.coverDecodeSize,
+    this.coverTurn,
     this.prominentNext = true,
     this.playInset = 0,
     this.maxTextScale,
@@ -43,6 +44,10 @@ class FlightLook {
   /// The size the surface's picture is decoded at, so that the flight does
   /// not decode it again; null for the cover box's.
   final double? coverDecodeSize;
+
+  /// How far the picture is turned on this surface now, in radians (the label
+  /// of the turntable); a flight turns it upright the short way.
+  final double Function()? coverTurn;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).
