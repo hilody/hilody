@@ -9013,7 +9013,7 @@
   "@aiChatComposerLabel": {
     "description": "Screen-reader label of the message field."
   },
-  "aiChatComposerHint": "Hỏi về nhạc của bạn…",
+  "aiChatComposerHint": "Hỏi về nhạc của bạn… (/ để chọn skill)",
   "@aiChatComposerHint": {
     "description": "Placeholder of the message field."
   },
@@ -10661,7 +10661,7 @@
   },
   "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
   "aiChatSkillButton": "Skill cho tin nhắn",
-  "aiChatSkillButtonActive": "Skill: {name}",
+  "aiChatSkillButtonActive": "Skill: {name} (hoặc gõ / trong ô nhập)",
   "@aiChatSkillButtonActive": {
     "placeholders": {
       "name": {
@@ -10831,6 +10831,8 @@
       }
     }
   },
+  "aiChatSkillButtonTooltip": "Chọn skill (hoặc gõ / trong ô nhập)",
+  "@aiChatSkillButtonTooltip": {},
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
   "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.",

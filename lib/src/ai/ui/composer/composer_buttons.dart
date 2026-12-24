@@ -48,7 +48,7 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
     if (skill == null) {
       return KIconButton(
         icon: KIcons.skillSlash,
-        tooltip: l10n.aiChatSkillButton,
+        tooltip: l10n.aiChatSkillButtonTooltip,
         onPressed: open,
       );
     }
@@ -179,7 +179,8 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
             ),
           ),
         ),
-        KeyedSubtree(key: _skillKey, child: _skillButton(l10n, scheme)),
+        if (view.fieldEditable)
+          KeyedSubtree(key: _skillKey, child: _skillButton(l10n, scheme)),
         SendButton(
           action: view.action,
           canSend: view.canSend,

@@ -90,10 +90,12 @@ class ComposerNoticeView extends ConsumerWidget {
       VoidCallback? onSecond,
       bool dismissible = false,
       IconData icon = KIcons.warning,
+      String? emphasis,
     }) => _warn(
       l10n,
       dismiss,
       message,
+      emphasis: emphasis,
       action: action,
       onAction: onAction,
       second: second,
@@ -163,6 +165,7 @@ class ComposerNoticeView extends ConsumerWidget {
       // No ×: the note goes with the skill it is about.
       NoticeSkillTooLarge(:final skill) => warn(
         l10n.aiChatSkillNoticeTooLarge(skill.name, model ?? ''),
+        emphasis: skill.name,
         action: l10n.aiChatSkillDrop,
         onAction: () => dropSkill(ref),
       ),
@@ -233,6 +236,7 @@ class ComposerNoticeView extends ConsumerWidget {
       icon: KIcons.variable,
       tone: KInlineNoticeTone.warning,
       message: message,
+      emphasis: skill.name,
       actionLabel: l10n.aiChatSkillDrop,
       onAction: () => dropSkill(ref),
       secondaryActionLabel: action,
@@ -270,6 +274,7 @@ class ComposerNoticeView extends ConsumerWidget {
                 modelName,
               )
             : l10n.aiChatSkillNoticeOversize(tags, skill.name, modelName),
+        emphasis: skill.name,
         actionLabel: l10n.aiChatSkillDrop,
         onAction: () => dropSkill(ref),
         secondaryActionLabel: short,
@@ -377,10 +382,12 @@ KInlineNotice _warn(
   VoidCallback? onSecond,
   bool dismissible = false,
   IconData icon = KIcons.warning,
+  String? emphasis,
 }) => KInlineNotice(
   icon: icon,
   tone: KInlineNoticeTone.warning,
   message: message,
+  emphasis: emphasis,
   actionLabel: action,
   onAction: onAction,
   secondaryActionLabel: second,

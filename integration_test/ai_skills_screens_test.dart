@@ -129,7 +129,9 @@ void main() {
         await shot('04-slash-no-match');
         await _type(chat, '');
 
-        await tester.tap(byAnyIconButton('Skill cho tin nhắn'));
+        await tester.tap(
+          byAnyIconButton('Chọn skill (hoặc gõ / trong ô nhập)'),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Không dùng skill'), findsOneWidget);
         await shot('05-picker');

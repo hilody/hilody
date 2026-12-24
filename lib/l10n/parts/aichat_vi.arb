@@ -281,7 +281,7 @@
   "@aiChatComposerLabel": {
     "description": "Screen-reader label of the message field."
   },
-  "aiChatComposerHint": "Hỏi về nhạc của bạn…",
+  "aiChatComposerHint": "Hỏi về nhạc của bạn… (/ để chọn skill)",
   "@aiChatComposerHint": {
     "description": "Placeholder of the message field."
   },
@@ -1799,7 +1799,7 @@
   },
   "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
   "aiChatSkillButton": "Skill cho tin nhắn",
-  "aiChatSkillButtonActive": "Skill: {name}",
+  "aiChatSkillButtonActive": "Skill: {name} (hoặc gõ / trong ô nhập)",
   "@aiChatSkillButtonActive": {"placeholders": {"name": {"type": "String"}}},
   "aiChatSkillPickerCaption": "Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.",
   "aiChatSkillNone": "Không dùng skill",
@@ -1839,5 +1839,7 @@
   "aiChatNoticeMissingValue": "Bài đang phát không có giá trị cho {variable} nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.",
   "@aiChatNoticeMissingValue": {"placeholders": {"variable": {"type": "String"}}},
   "aiChatSkillNoticeValue": "Skill {skill} cần {variable} nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeValue": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}}
+  "@aiChatSkillNoticeValue": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
+  "aiChatSkillButtonTooltip": "Chọn skill (hoặc gõ / trong ô nhập)",
+  "@aiChatSkillButtonTooltip": {}
 }

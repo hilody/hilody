@@ -16993,7 +16993,7 @@ abstract class AppLocalizations {
   /// Placeholder of the message field.
   ///
   /// In en, this message translates to:
-  /// **'Ask about your music…'**
+  /// **'Ask about your music… (/ to choose a skill)'**
   String get aiChatComposerHint;
 
   /// Placeholder of the message field while the chat's plugin is gone.
@@ -18907,7 +18907,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatSkillButtonActive.
   ///
   /// In en, this message translates to:
-  /// **'Skill: {name}'**
+  /// **'Skill: {name} (or type / in the message box)'**
   String aiChatSkillButtonActive(String name);
 
   /// No description provided for @aiChatSkillPickerCaption.
@@ -19068,6 +19068,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.'**
   String aiChatSkillNoticeValue(String skill, String variable);
+
+  /// No description provided for @aiChatSkillButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a skill (or type / in the message box)'**
+  String get aiChatSkillButtonTooltip;
 
   /// No description provided for @aiSetServicesTitle.
   ///

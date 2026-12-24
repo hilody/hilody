@@ -9250,7 +9250,7 @@
   "@aiChatComposerLabel": {
     "description": "Screen-reader label of the message field."
   },
-  "aiChatComposerHint": "Ask about your music…",
+  "aiChatComposerHint": "Ask about your music… (/ to choose a skill)",
   "@aiChatComposerHint": {
     "description": "Placeholder of the message field."
   },
@@ -10899,7 +10899,7 @@
   "aiChatCardAutoAfterSource": "Because the AI just read results from an online source.",
   "aiChatSkillButton": "Skill for the message",
   "@aiChatSkillButton": {},
-  "aiChatSkillButtonActive": "Skill: {name}",
+  "aiChatSkillButtonActive": "Skill: {name} (or type / in the message box)",
   "@aiChatSkillButtonActive": {
     "placeholders": {
       "name": {
@@ -11080,6 +11080,8 @@
       }
     }
   },
+  "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
+  "@aiChatSkillButtonTooltip": {},
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
   "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin and your own API key.",

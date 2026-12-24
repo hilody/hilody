@@ -12424,7 +12424,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatComposerLabel => 'Message';
 
   @override
-  String get aiChatComposerHint => 'Ask about your music…';
+  String get aiChatComposerHint =>
+      'Ask about your music… (/ to choose a skill)';
 
   @override
   String get aiChatComposerHintLocked => 'Choose a plugin to continue…';
@@ -13940,7 +13941,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiChatSkillButtonActive(String name) {
-    return 'Skill: $name';
+    return 'Skill: $name (or type / in the message box)';
   }
 
   @override
@@ -14059,6 +14060,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiChatSkillNoticeValue(String skill, String variable) {
     return 'Skill $skill needs $variable but the playing song has no such value. Nothing was sent; your text is still here.';
   }
+
+  @override
+  String get aiChatSkillButtonTooltip =>
+      'Choose a skill (or type / in the message box)';
 
   @override
   String get aiSetServicesTitle => 'AI services';

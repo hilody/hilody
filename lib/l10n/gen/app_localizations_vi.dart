@@ -11462,7 +11462,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatComposerLabel => 'Tin nhắn';
 
   @override
-  String get aiChatComposerHint => 'Hỏi về nhạc của bạn…';
+  String get aiChatComposerHint => 'Hỏi về nhạc của bạn… (/ để chọn skill)';
 
   @override
   String get aiChatComposerHintLocked => 'Chọn plugin để tiếp tục…';
@@ -12756,7 +12756,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiChatSkillButtonActive(String name) {
-    return 'Skill: $name';
+    return 'Skill: $name (hoặc gõ / trong ô nhập)';
   }
 
   @override
@@ -12875,6 +12875,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiChatSkillNoticeValue(String skill, String variable) {
     return 'Skill $skill cần $variable nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.';
   }
+
+  @override
+  String get aiChatSkillButtonTooltip => 'Chọn skill (hoặc gõ / trong ô nhập)';
 
   @override
   String get aiSetServicesTitle => 'Dịch vụ AI';
