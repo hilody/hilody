@@ -31,6 +31,10 @@ ThemeData buildHilodyTheme({
   String fontFamily = 'Nunito',
 }) {
   final scheme = hilodyColorScheme(seed, brightness);
+  OutlineInputBorder ring(Color color) => OutlineInputBorder(
+    borderRadius: KRadius.md,
+    borderSide: BorderSide(color: color, width: 2),
+  );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -46,6 +50,9 @@ ThemeData buildHilodyTheme({
         borderRadius: KRadius.md,
         borderSide: BorderSide.none,
       ),
+      focusedBorder: ring(scheme.primary),
+      errorBorder: ring(scheme.error),
+      focusedErrorBorder: ring(scheme.error),
     ),
     cardTheme: CardThemeData(
       shape: KShape.of(KRadius.lg),
