@@ -42,6 +42,27 @@ void main() {
     textScale: scale,
   );
 
+  testWidgets('email field: autofill hints, email keyboard, no suggestions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        KTextFieldRow(
+          label: 'Email',
+          controller: controller,
+          latin: KLatinInput.email,
+          autofillHints: const [AutofillHints.email],
+        ),
+      ),
+    );
+    final input = tester.widget<TextField>(find.byType(TextField));
+    expect(input.autofillHints, [AutofillHints.email]);
+    expect(input.keyboardType, TextInputType.emailAddress);
+    expect(input.autocorrect, isFalse);
+    expect(input.enableSuggestions, isFalse);
+    expect(input.enableIMEPersonalizedLearning, isFalse);
+  });
+
   testWidgets('secret field reveals and masks without losing the value', (
     tester,
   ) async {

@@ -24,7 +24,7 @@ import 'k_text_field_footer.dart';
 ///   its text up to three times as many.
 /// - [number]: number / integer field with in-field − / + buttons, see
 ///   [KNumberSpec].
-/// - [latin]: Latin-only text (url, code): matching keyboard and no
+/// - [latin]: Latin-only text (url, email, code): matching keyboard and no
 ///   autocorrect, suggestions or personalised learning.
 /// - [isRequired]: a `*` after the label.
 /// - [maxLength]: a limit with a counter, see there. [warning] is a soft note line.
@@ -57,6 +57,7 @@ class KTextFieldRow extends StatelessWidget {
     this.number,
     this.maxLength,
     this.warning,
+    this.autofillHints,
   }) : assert(label != null || hint != null, 'needs a label or a hint'),
        assert(!obscure || rows == null && number == null),
        assert(!obscure || visibilityLabels != null),
@@ -110,6 +111,9 @@ class KTextFieldRow extends StatelessWidget {
   /// Soft note on its own tinted line under the helper / counter line; the
   /// outline turns tertiary. Not an error: an [error] replaces it.
   final String? warning;
+
+  /// What the platform may fill in, see [AutofillHints].
+  final Iterable<String>? autofillHints;
 
   static const double height = 56;
   static const double denseHeight = 48;
@@ -182,6 +186,8 @@ class KTextFieldRow extends StatelessWidget {
         maxLength != null || (warning != null && warning!.isNotEmpty);
     return TextField(
       controller: controller,
+      // Null would turn autofill off; empty is the TextField default.
+      autofillHints: autofillHints ?? const <String>[],
       obscureText: obscure && !visible,
       focusNode: focusNode,
       autofocus: autofocus,

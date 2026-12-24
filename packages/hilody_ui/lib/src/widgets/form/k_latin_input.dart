@@ -7,6 +7,9 @@ enum KLatinInput {
   /// A web address.
   url(TextInputType.url),
 
+  /// An email address.
+  email(TextInputType.emailAddress),
+
   /// An identifier, key or token, such as a model id or an API key.
   code(TextInputType.visiblePassword);
 
