@@ -208,6 +208,7 @@ void main() {
     );
     expect(() => make(null, null), refused);
     expect(() => make(null, {}), refused);
+    expect(() => make(null, {'password': 1}), refused);
     expect(make(null, {'password': 'x'}), isA<WebDavProvider>());
     expect(make('x', null), isA<WebDavProvider>());
   });

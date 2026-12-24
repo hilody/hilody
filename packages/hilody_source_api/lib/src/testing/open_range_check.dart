@@ -13,6 +13,7 @@ Future<void> checkOpenRange(
     (0, null),
     (total ~/ 2, null),
     (total ~/ 4, total ~/ 2),
+    (total ~/ 2, total + 1),
     (total, null),
   ]) {
     await _checkRange(provider, locator, bytes, start, end);
@@ -54,7 +55,7 @@ Future<void> _checkRange(
         if (encoding != null && encoding.toLowerCase() != 'identity') {
           broken('Content-Encoding $encoding');
         }
-        final last = end ?? total - 1;
+        final last = end == null || end >= total ? total - 1 : end;
         if (status == 206) {
           final range = response.headers['content-range'];
           final wanted = 'bytes $start-$last/$total';
@@ -63,8 +64,12 @@ Future<void> _checkRange(
           }
         }
         read = true;
-        final body = await response.body.expand((chunk) => chunk).toList();
         final wanted = status == 200 ? bytes : bytes.sublist(start, last + 1);
+        final body = <int>[];
+        await for (final chunk in response.body) {
+          body.addAll(chunk);
+          if (body.length > wanted.length) broken('body is longer than asked');
+        }
         if (body.length != wanted.length) {
           broken('body has ${body.length} bytes, wanted ${wanted.length}');
         }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show min;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
@@ -65,7 +66,8 @@ void main() {
           r.response.statusCode = 416;
         } else {
           final start = int.parse(range[1]!);
-          final end = int.tryParse(range[2]!) ?? _bytes.length - 1;
+          final last = _bytes.length - 1;
+          final end = min(int.tryParse(range[2]!) ?? last, last);
           r.response.statusCode = 206;
           r.response.headers.set(
             'content-range',
@@ -76,7 +78,7 @@ void main() {
         await r.response.close();
       });
       await checkOpenRange(WebDavProvider(client), 'song.mp3', _bytes);
-      expect(ranges, 4);
+      expect(ranges, 5);
     });
   }
 }

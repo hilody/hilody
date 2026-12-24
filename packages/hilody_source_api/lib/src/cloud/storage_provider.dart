@@ -17,8 +17,10 @@ abstract interface class StorageProvider {
   /// Byte offsets are inclusive. Omit the end to read through EOF.
   ///
   /// - `Ok` has status 200 or 206, nothing else.
-  /// - 206: the body is exactly the asked range, with
-  ///   `Content-Range: bytes a-b/total`.
+  /// - 206: the body is exactly the asked range, cut at the end of the file
+  ///   when [endInclusive] is past it, with `Content-Range: bytes a-b/total`
+  ///   (`b` is the last byte sent). An HTTP source hands on what the server
+  ///   sent, so a caller still checks the header.
   /// - 200: the server ignored the range. The body is the whole file from byte
   ///   0, also when [start] > 0. `Content-Length` can be missing.
   /// - [start] at or past the end: `Err(SourceError(SourceErrorKind.protocol,

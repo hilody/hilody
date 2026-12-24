@@ -16,7 +16,8 @@ final class ConnectionResult {
   /// The identity known only after sign-in.
   final String? account;
 
-  /// The root to store instead of the typed one. Null = keep what the user
-  /// typed.
+  /// The root to store instead of the typed one, already through
+  /// `CloudSource.normalizeRoot` (account uids are hashed from it). Null = keep
+  /// what the user typed.
   final String? root;
 }

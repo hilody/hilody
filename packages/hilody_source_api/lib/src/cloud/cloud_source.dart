@@ -48,11 +48,19 @@ final class CloudOpenRequest {
   /// user typed. A service with a fixed domain must not send credentials
   /// through it.
   final SourceHttpClient http;
-  final String? root; // already through normalizeRoot
+
+  /// Already through [CloudSource.normalizeRoot].
+  final String? root;
   final String? user;
-  final String? accountUid; // null when the opening is only a check (add, edit)
-  final String? password; // a new login
-  final Map<String, Object?>? storedAuth; // an existing account
+
+  /// Null when the opening is only a check (add, edit).
+  final String? accountUid;
+
+  /// A new login.
+  final String? password;
+
+  /// The login of an existing account.
+  final Map<String, Object?>? storedAuth;
 }
 
 /// Traits decide which path the app takes. Interfaces are only how that path
@@ -66,8 +74,9 @@ final class CloudSourceTraits {
     required this.refreshesSongs,
   });
   final CloudBrowseView browseView;
-  final bool
-  savesCollections; // albums and playlists can be saved in the Library
+
+  /// Albums and playlists can be saved in the Library.
+  final bool savesCollections;
 
   /// Library folders, scans and tag reading. A `locator` of such a source is
   /// parts joined by `/`: it starts with the key of the library folder, and
@@ -76,8 +85,12 @@ final class CloudSourceTraits {
   /// the whole scan; a missing extension means a lost song is never marked as
   /// lost.
   final bool scansIntoLibrary;
-  final bool hasFileNames; // the last part of a locator is a file name
-  final bool refreshesSongs; // one song can be asked again by its locator
+
+  /// The last part of a locator is a file name.
+  final bool hasFileNames;
+
+  /// One song can be asked again by its locator.
+  final bool refreshesSongs;
 }
 
 /// Optional: a provider that holds a connection. Called once per open.

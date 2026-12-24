@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show min;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
@@ -74,7 +75,8 @@ void main() {
           return;
         }
         final start = int.parse(range[1]!);
-        final end = int.tryParse(range[2]!) ?? _bytes.length - 1;
+        final last = _bytes.length - 1;
+        final end = min(int.tryParse(range[2]!) ?? last, last);
         if (start >= _bytes.length) {
           r.response.statusCode = 416;
           return;
@@ -87,7 +89,7 @@ void main() {
         r.response.add(_bytes.sublist(start, end + 1));
       });
       await checkOpenRange(open(s), 'song', _bytes);
-      expect(ranges, 4);
+      expect(ranges, 5);
     });
   }
 }
