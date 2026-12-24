@@ -20,12 +20,15 @@ const double _heldLift = 0.6;
 const Duration _liftTime = Duration(milliseconds: 200);
 const Duration _newSongTime = KMotion.slow;
 
+/// A finger this near to where its drag began has not moved the arm.
+const double _homeReach = 2;
+
 /// The tonearm, over the stage of the turntable ([geometry]): it shows the
 /// position in the song and is the seek bar.
 ///
-/// A finger put on the arm and turned along the record moves the stylus by the
-/// angle the finger went and seeks on release; a tap only lifts the arm and
-/// shows the time. A drag across the record is left to the others. Left/Right
+/// A finger put on the arm and moved across it turns the arm and seeks on
+/// release: the stylus goes as far as the finger went across, wherever the arm
+/// is held. A tap only lifts the arm and shows the time. A drag across the record is left to the others. Left/Right
 /// and the screen reader's increase and decrease seek by [keyStep]. Only the
 /// arm takes touches.
 class KTonearm extends StatefulWidget {
@@ -94,12 +97,16 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
   int? _finger;
   Offset _down = Offset.zero;
 
-  /// The arm's angle at the press: a drag turns it from there.
-  double _downAngle = 0;
+  /// Where the finger is, known here before its drag is.
+  Offset _fingerAt = Offset.zero;
   Object? _downTrack;
   bool _cancelled = false;
 
-  /// The finger is back where it pressed.
+  /// Where the drag began: the finger, and the place the arm had.
+  Offset _origin = Offset.zero;
+  double _originPlace = 0;
+
+  /// The drag is back where it began: nothing to seek.
   bool _home = false;
 
   final _drag = SeekDragTracker();
@@ -211,13 +218,14 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
       _fingers.add(event.pointer);
       if (_finger == null) {
         _finger = event.pointer;
-        _down = event.localPosition;
-        _downAngle = widget.geometry.angleOf(_shown);
+        _down = _fingerAt = event.localPosition;
         _downTrack = widget.track;
         _cancelled = false;
         _focus.pointerDown();
       }
       _raise();
+    } else if (event is PointerMoveEvent) {
+      if (event.pointer == _finger) _fingerAt = event.localPosition;
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _fingers.remove(event.pointer);
       if (event.pointer == _finger) {
@@ -228,28 +236,30 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
     }
   }
 
-  /// The angle at the pivot of [p].
-  double _angleTo(Offset p) {
-    final from = p - widget.geometry.pivot;
-    return math.atan2(from.dy, from.dx);
-  }
-
   /// The place the arm has when the finger stands at [p]: the arm turned from
-  /// the press by the angle the finger went.
+  /// where the drag began by the finger's way across it, over the stylus's
+  /// distance from the pivot.
   double _dragged(Offset p) {
-    var turned = _angleTo(p) - _angleTo(_down);
-    // The short way round.
-    turned = math.atan2(math.sin(turned), math.cos(turned));
-    _home = (p - _down).distance <= kTouchSlop;
-    return widget.geometry.fractionAt(_downAngle + turned);
+    final g = widget.geometry;
+    final angle = g.angleOf(_originPlace);
+    final line = angle + g.bend;
+    final way = p - _origin;
+    final across = way.dy * math.cos(line) - way.dx * math.sin(line);
+    final place = g.fractionAt(angle + across / g.stylusArm);
+    _home =
+        way.distance <= _homeReach ||
+        (place - _originPlace).abs() * widget.duration!.inMilliseconds < 1000;
+    return place;
   }
 
   void _dragStart(DragStartDetails d) {
     // The song changed between the press and the drag: not this one's.
     if (!_seekable || widget.track != _downTrack) return;
+    _originPlace = _shown;
+    _origin = _fingerAt;
     _move.value = 1;
     _drag.start(
-      fraction: _dragged(d.localPosition),
+      fraction: _dragged(_origin),
       track: widget.track,
       originY: 0,
       globalY: 0,
