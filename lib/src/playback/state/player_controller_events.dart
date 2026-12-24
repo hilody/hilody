@@ -428,8 +428,8 @@ extension _Events on PlayerController {
   }
 }
 
-/// A remote row a plugin gave no length for gets the length the engine
-/// measured, once.
+/// A remote row its source gave no length for gets the length the engine
+/// measured, from the stream or from its local copy, once.
 extension _RemoteDuration on PlayerController {
   /// Fire and forget: a failed write is logged and never reaches playback.
   /// The track id is read now, so a quick switch of entries cannot send the
@@ -437,8 +437,9 @@ extension _RemoteDuration on PlayerController {
   void _storeRemoteDuration(EngineToken token, Duration duration) {
     if (_disposed) return;
     final info = _remoteUri[token];
-    final known = info?.durationMs;
-    if (info == null || (known != null && known > 0)) return;
+    final copy = _copyOf[token];
+    final known = info?.durationMs ?? copy?.durationMs;
+    if ((info == null && copy == null) || (known != null && known > 0)) return;
     final ms = duration.inMilliseconds;
     if (ms <= 0) return;
     final index = _queue.indexOfEntry(token.entryId);

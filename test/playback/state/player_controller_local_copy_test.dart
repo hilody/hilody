@@ -338,6 +338,28 @@ void main() {
     expect(w.h.engine.commands, hasLength(calls));
   });
 
+  test(
+    'a cloud track without a length gets the one its copy measured',
+    () async {
+      final w = await _make(
+        {0},
+        prepare: (h, ids) => h.db.customStatement(
+          'UPDATE tracks SET duration_ms = NULL WHERE id = ${ids[0].value}',
+        ),
+      );
+      await w.h.play();
+      await _settle(w.h);
+      await _opens(w.h);
+
+      final row = await w.h.db
+          .customSelect(
+            'SELECT duration_ms FROM tracks WHERE id = ${w.ids[0].value}',
+          )
+          .getSingle();
+      expect(row.read<int>('duration_ms'), 200000);
+    },
+  );
+
   test('a copy that appears leaves the handed next alone', () async {
     final w = await _make({});
     await w.h.play();
