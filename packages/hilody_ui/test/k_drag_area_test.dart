@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 Future<List<String>> _pump(
   WidgetTester tester, {
   bool sidewaysTouch = false,
+  bool Function(Offset)? touchFrom,
 }) async {
   final log = <String>[];
   await tester.pumpWidget(
@@ -20,6 +21,7 @@ Future<List<String>> _pump(
             onEnd: () => log.add('end'),
             onCancel: () => log.add('cancel'),
             sidewaysTouch: sidewaysTouch,
+            touchFrom: touchFrom,
             onDoubleTap: () => log.add('double'),
             child: const SizedBox.expand(),
           ),
@@ -77,6 +79,31 @@ void main() {
       tester,
       at,
       move: const Offset(0, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    expect(log, ['start', 'update', 'end']);
+  });
+
+  testWidgets('touchFrom: a finger outside is left alone, a mouse is not', (
+    tester,
+  ) async {
+    final log = await _pump(tester, touchFrom: (at) => at.dy < 100);
+    final box = tester.getRect(find.byType(KDragArea));
+    final low = box.topCenter + const Offset(0, 200);
+    await _press(tester, low, move: const Offset(0, -150));
+    expect(log, isEmpty);
+    // A finger that started inside may leave.
+    await _press(
+      tester,
+      box.topCenter + const Offset(0, 50),
+      move: const Offset(0, 150),
+    );
+    expect(log, ['start', 'update', 'end']);
+    log.clear();
+    await _press(
+      tester,
+      low,
+      move: const Offset(0, -50),
       kind: PointerDeviceKind.mouse,
     );
     expect(log, ['start', 'update', 'end']);
