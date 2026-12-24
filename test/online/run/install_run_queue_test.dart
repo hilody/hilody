@@ -300,37 +300,19 @@ void main() {
       expect(_ran(results[0]), 'done');
     });
 
-    test('cut a second time: preempted, not run a third time', () async {
+    test('cut on every run: preempted after the last one', () async {
       var runs = 0;
-      final gate = Completer<void>();
-      final cutTwice = queue.run<String>('a', (turn) {
+      final cut = queue.run<String>('a', (turn) {
         runs++;
         return endsOnCut(turn);
       }, preemptedIf: wasCut);
-      await pumpEventQueue();
-      final first = queue.run(
-        'a',
-        (_) async {
-          await gate.future;
-          return 'u1';
-        },
-        priority: true,
-        urgent: true,
-      );
-      await pumpEventQueue();
-      gate.complete();
-      await first;
-      await pumpEventQueue();
-      expect(runs, 2);
-      final second = queue.run(
-        'a',
-        (_) async => 'u2',
-        priority: true,
-        urgent: true,
-      );
-      expect(await cutTwice, isA<QueuePreempted<String>>());
-      await second;
-      expect(runs, 2);
+      for (var i = 1; i <= maxPreemptedRuns; i++) {
+        await pumpEventQueue();
+        expect(runs, i);
+        await queue.run('a', (_) async => 'u$i', priority: true, urgent: true);
+      }
+      expect(await cut, isA<QueuePreempted<String>>());
+      expect(runs, maxPreemptedRuns);
       expect(queue.isIdle('a'), isTrue);
     });
 

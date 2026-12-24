@@ -58,7 +58,7 @@ bool genreReadIsEmpty(GenreListRead read) =>
     read.list.groups.every((g) => g.genres.isEmpty);
 
 /// Finishes a queued run: a call cancelled while it waited is abandoned and
-/// one cut twice is `busy`; a run goes to [finish].
+/// one cut on every run is `busy`; a run goes to [finish].
 Future<OnlineResult<T>> finishQueued<T>(
   QueueResult<RunOutcome> result,
   Future<OnlineResult<T>> Function(RunOutcome outcome) finish,
