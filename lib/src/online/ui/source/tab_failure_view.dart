@@ -110,8 +110,9 @@ List<Widget> tabFailedSlivers(
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: TabFailureView(
           tabTitle: tabTitle,
-          message: AppLocalizations.of(context)
-              .onlineTabFailedMessage(sourceName),
+          message: failure.kind == OnlineFailureKind.busy
+              ? AppLocalizations.of(context).onlineBusyMessage
+              : AppLocalizations.of(context).onlineTabFailedMessage(sourceName),
           onRetry: onRetry,
         ),
       ),

@@ -54,7 +54,8 @@ class AssistantMessage extends ConsumerWidget {
           AssistantBlocks(text: text, streaming: streaming),
           if (running) const _Dots(),
           if (message.state == AiMessageState.stopped) const _Stopped(),
-          if (!streaming) _Footer(message: message, text: text),
+          if (!streaming)
+            _Footer(message: message, text: text, skillName: item.skillName),
         ],
       ),
     );
@@ -101,10 +102,11 @@ class _Stopped extends StatelessWidget {
 }
 
 class _Footer extends ConsumerWidget {
-  const _Footer({required this.message, required this.text});
+  const _Footer({required this.message, required this.text, this.skillName});
 
   final AiMessage message;
   final String text;
+  final String? skillName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,21 +116,53 @@ class _Footer extends ConsumerWidget {
     final known = ChatKnownTracks.of(context);
     // Read before the copy awaits: the footer may be gone by then.
     final loader = ref.read(trackRowLoaderProvider);
-    return Row(
-      children: [
-        MessageTime(at: message.createdAt),
-        if (model != null && model.isNotEmpty) ...[
-          ExcludeSemantics(child: Text(' · ', style: style)),
-          Flexible(
-            child: Text(
-              model,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
-          ),
+    final skill = skillName;
+    Widget dot() => ExcludeSemantics(child: Text(' · ', style: style));
+    Widget line(String text) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final time = MessageTime(
+      at: message.createdAt,
+      opensOnHover: skill == null,
+    );
+    final copy = MessageCopyButton(
+      textBuilder: () => _plainText(loader, known),
+    );
+    final hasModel = model != null && model.isNotEmpty;
+    if (skill == null) {
+      return Row(
+        children: [
+          time,
+          if (hasModel) ...[dot(), Flexible(child: line(model))],
+          copy,
         ],
-        MessageCopyButton(textBuilder: () => _plainText(loader, known)),
+      );
+    }
+    // With a skill the parts go on to further lines instead of being cut. The
+    // dot goes with the part before it, so that no line starts with one.
+    Widget dotted(Widget part) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: part),
+        dot(),
+      ],
+    );
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        dotted(time),
+        if (hasModel) dotted(line(model)),
+        Tooltip(
+          message: AppLocalizations.of(context).aiChatSkillUsed(skill),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(KIcons.skillSlash, size: KIconSize.xs, color: style?.color),
+              const SizedBox(width: KSpace.x1),
+              Flexible(child: line(skill)),
+            ],
+          ),
+        ),
+        copy,
       ],
     );
   }

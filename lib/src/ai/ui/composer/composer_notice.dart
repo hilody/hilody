@@ -8,7 +8,8 @@ import '../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/settings/tool_groups.dart';
 import '../../domain/variables/variable_catalog.dart';
-import '../../domain/variables/variable_values.dart' show queueShortEntries;
+import '../../domain/variables/variable_values.dart'
+    show nothingPlaying, playingSongUnavailable, queueShortEntries;
 import '../../domain/variables/variable_filler.dart';
 import '../../state/chat_attachments.dart';
 import '../../state/chat_send.dart';
@@ -17,6 +18,7 @@ import '../../state/chat_view/composer_view.dart';
 import '../chat_host.dart';
 import '../ai_settings_link.dart';
 import 'chip_labels.dart';
+import 'skill_chip.dart';
 
 /// Opens the lyrics search for the playing song ("Tìm lời bài này"). A
 /// provider so a test can stand in for the modal.
@@ -27,12 +29,26 @@ final chatFindLyricsProvider = Provider<void Function(BuildContext context)>(
   },
 );
 
+/// What a variable that could not be filled lacks.
+enum _Lack { queue, nothingPlaying, unavailable, lyrics, value }
+
+_Lack _lack(AiVariable variable, String reason) => variable == AiVariable.queue
+    ? _Lack.queue
+    : reason == nothingPlaying
+    ? _Lack.nothingPlaying
+    : reason == playingSongUnavailable
+    ? _Lack.unavailable
+    : variable == AiVariable.lyrics
+    ? _Lack.lyrics
+    : _Lack.value;
+
 /// Names of the variables a refused send could not fill, so the field can
 /// paint them as warnings.
 Set<String> missingVariableNames(ComposerNotice? notice) => {
   if (notice is NoticeMissingData)
+    // The skill's own are not in the field, even when the names match.
     for (final i in notice.issues)
-      if (i is VariableIssue)
+      if (i is VariableIssue && i.skillName == null)
         switch (i.issue) {
           FillMissing(:final variable) => variable.name,
           FillGroupOff(:final variable) => variable.name,
@@ -77,10 +93,12 @@ class ComposerNoticeView extends ConsumerWidget {
       VoidCallback? onSecond,
       bool dismissible = false,
       IconData icon = KIcons.warning,
+      String? emphasis,
     }) => _warn(
       l10n,
       dismiss,
       message,
+      emphasis: emphasis,
       action: action,
       onAction: onAction,
       second: second,
@@ -129,19 +147,30 @@ class ComposerNoticeView extends ConsumerWidget {
         onSecond: () => host.openSettings(aiSettingsToolsLocation),
         icon: KIcons.advanced,
       ),
-      NoticeMissingData(:final issues) => _missing(
-        context,
-        ref,
-        l10n,
-        issues.first,
-        dismiss,
-      ),
-      NoticeOversize(:final variables) => _oversize(
+      NoticeMissingData(:final issues, :final skill) =>
+        skill != null && issues.first is VariableIssue
+            ? _skillMissing(
+                context,
+                ref,
+                l10n,
+                skill,
+                (issues.first as VariableIssue).issue,
+              )
+            : _missing(context, ref, l10n, issues.first, dismiss),
+      NoticeOversize(:final variables, :final skill) => _oversize(
         l10n,
         ref,
         variables,
         onSendShort,
         dismiss,
+        skill,
+      ),
+      // No ×: the note goes with the skill it is about.
+      NoticeSkillTooLarge(:final skill) => warn(
+        l10n.aiChatSkillNoticeTooLarge(skill.name, model ?? ''),
+        emphasis: skill.name,
+        action: l10n.aiChatSkillDrop,
+        onAction: () => dropSkill(ref),
       ),
       NoticeSendFailed() => warn(
         l10n.aiChatNoticeSendFailed,
@@ -155,28 +184,118 @@ class ComposerNoticeView extends ConsumerWidget {
     };
   }
 
+  /// A variable of the skill's instructions that could not be filled: [Bỏ
+  /// skill] first, then what the field's own note offers for that variable.
+  Widget _skillMissing(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    SkillOwner skill,
+    FillIssue issue,
+  ) {
+    String tag(AiVariable v) => '{{${v.name}}}';
+    final (message, action, onAction) = switch (issue) {
+      FillMissing(:final variable, :final reason) => switch (_lack(
+        variable,
+        reason,
+      )) {
+        _Lack.lyrics => (
+          l10n.aiChatSkillNoticeLyrics(skill.name, tag(variable)),
+          l10n.aiChatActionFindLyrics,
+          () => ref.read(chatFindLyricsProvider)(context),
+        ),
+        _Lack.queue => (
+          l10n.aiChatSkillNoticeQueue(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+        _Lack.nothingPlaying => (
+          l10n.aiChatSkillNoticePlaying(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+        _Lack.unavailable => (
+          l10n.aiChatSkillNoticeUnavailable(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+        _Lack.value => (
+          l10n.aiChatSkillNoticeValue(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+      },
+      FillGroupOff(:final variable) => (
+        l10n.aiChatSkillNoticeGroupOff(
+          skill.name,
+          tag(variable),
+          toolGroupName(l10n, variable.group ?? AiToolGroup.nowPlaying),
+        ),
+        l10n.aiChatActionAiSettings,
+        () => ref.read(chatHostProvider).openSettings(aiSettingsToolsLocation),
+      ),
+      FillLeftoverInput() => (
+        l10n.aiChatSkillNoticeInput(skill.name, tag(AiVariable.input)),
+        null,
+        null,
+      ),
+    };
+    return KInlineNotice(
+      icon: KIcons.variable,
+      tone: KInlineNoticeTone.warning,
+      message: message,
+      emphasis: skill.name,
+      actionLabel: l10n.aiChatSkillDrop,
+      onAction: () => dropSkill(ref),
+      secondaryActionLabel: action,
+      onSecondaryAction: onAction,
+    );
+  }
+
   /// "{{queue}} có 412 bài, quá giới hạn…" with the short version as the
-  /// main action and Cancel next to it.
+  /// main action and Cancel next to it. When the value is in the skill's
+  /// instructions the note names the skill and offers [Bỏ skill] instead.
   Widget _oversize(
     AppLocalizations l10n,
     WidgetRef ref,
     List<AiVariable> variables,
     VoidCallback onSendShort,
     VoidCallback dismiss,
+    SkillOwner? skill,
   ) {
     final queue = variables.contains(AiVariable.queue);
     final count = queue ? ref.watch(chatQueueLengthProvider) : null;
     final tags = variables.map((v) => '{{${v.name}}}').join(', ');
     final modelName = model ?? '';
+    final short = queue
+        ? l10n.aiChatActionSendShortQueue(queueShortEntries)
+        : l10n.aiChatActionSendShort;
+    if (skill != null) {
+      return KInlineNotice(
+        icon: KIcons.warning,
+        tone: KInlineNoticeTone.warning,
+        message: variables.length == 1 && count != null
+            ? l10n.aiChatSkillNoticeOversizeQueue(
+                tags,
+                skill.name,
+                count,
+                modelName,
+              )
+            : l10n.aiChatSkillNoticeOversize(tags, skill.name, modelName),
+        emphasis: skill.name,
+        actionLabel: l10n.aiChatSkillDrop,
+        onAction: () => dropSkill(ref),
+        secondaryActionLabel: short,
+        onSecondaryAction: onSendShort,
+      );
+    }
     return _warn(
       l10n,
       dismiss,
       variables.length == 1 && count != null
           ? l10n.aiChatNoticeOversizeQueue(tags, count, modelName)
           : l10n.aiChatNoticeOversize(tags, modelName),
-      action: queue
-          ? l10n.aiChatActionSendShortQueue(queueShortEntries)
-          : l10n.aiChatActionSendShort,
+      action: short,
       onAction: onSendShort,
       second: l10n.aiChatActionCancel,
       onSecond: dismiss,
@@ -212,13 +331,20 @@ class ComposerNoticeView extends ConsumerWidget {
     String tag(AiVariable v) => '{{${v.name}}}';
     final host = ref.read(chatHostProvider);
     switch (issue) {
-      case VariableIssue(issue: FillMissing(:final variable)):
-        final lyrics = variable == AiVariable.lyrics;
+      case VariableIssue(issue: FillMissing(:final variable, :final reason)):
+        final lack = _lack(variable, reason);
+        final lyrics = lack == _Lack.lyrics;
         return warn(
-          switch (variable) {
-            AiVariable.lyrics => l10n.aiChatNoticeMissingLyrics(tag(variable)),
-            AiVariable.queue => l10n.aiChatNoticeMissingQueue(tag(variable)),
-            _ => l10n.aiChatNoticeMissingPlaying(tag(variable)),
+          switch (lack) {
+            _Lack.lyrics => l10n.aiChatNoticeMissingLyrics(tag(variable)),
+            _Lack.queue => l10n.aiChatNoticeMissingQueue(tag(variable)),
+            _Lack.nothingPlaying => l10n.aiChatNoticeMissingPlaying(
+              tag(variable),
+            ),
+            _Lack.unavailable => l10n.aiChatNoticeMissingUnavailable(
+              tag(variable),
+            ),
+            _Lack.value => l10n.aiChatNoticeMissingValue(tag(variable)),
           },
           action: lyrics ? l10n.aiChatActionFindLyrics : null,
           onAction: lyrics
@@ -267,10 +393,12 @@ KInlineNotice _warn(
   VoidCallback? onSecond,
   bool dismissible = false,
   IconData icon = KIcons.warning,
+  String? emphasis,
 }) => KInlineNotice(
   icon: icon,
   tone: KInlineNoticeTone.warning,
   message: message,
+  emphasis: emphasis,
   actionLabel: action,
   onAction: onAction,
   secondaryActionLabel: second,

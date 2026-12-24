@@ -32,6 +32,20 @@ void main() {
     expect(page.retries, 1);
   });
 
+  testWidgets('a tab of a busy source does not blame the source', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(const TabFailed(OnlineFailure(OnlineFailureKind.busy))),
+    );
+    expect(
+      find.text('Nguồn đang làm việc khác, ví dụ mở bài hát. Thử lại.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('không trả lời'), findsNothing);
+  });
+
   testWidgets('a single page without a title is named Khám phá', (
     tester,
   ) async {

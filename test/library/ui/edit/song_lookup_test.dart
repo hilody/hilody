@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
@@ -18,9 +20,12 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/song_lookup/song_lookup_providers.dart';
 import 'package:hilody/src/library/state/song_lookup/song_sources_providers.dart';
+import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
 import 'package:hilody/src/library/ui/edit/song_lookup_sheet.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
@@ -37,8 +42,49 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/fake_remote_covers.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/library_harness.dart';
+
+/// A 1x1 picture that decodes.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+
+RemoteCoverFiles _picture() {
+  final dir = Directory.systemTemp.createTempSync('song_cover');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final path = (File('${dir.path}/c.png')..writeAsBytesSync(_png)).path;
+  return RemoteCoverFiles(thumbPath: path, fullPath: path);
+}
+
+Finder _inRow(_Env e, String album, Type type) => find.descendant(
+  of: find.ancestor(of: e.row(album), matching: find.byType(InkWell)),
+  matching: find.byType(type),
+);
+
+/// One release of each album, with a picture link naming [source].
+RunOutcome _linked(String source, List<String> albums) => _ok([
+  _candidate(
+    releases: [
+      for (final a in albums)
+        {..._release(a), 'artworkUrl': 'https://img.example/$source-$a.jpg'},
+    ],
+  ),
+]);
+
+List<String> _asked(FakeRemoteCovers covers) => [
+  for (final l in covers.loads)
+    l.ref.itemId.replaceAll(RegExp(r'^.*/|\.jpg$'), ''),
+];
+
+/// The details line of a row; `\uFFFC` stands for the length difference.
+Finder _line(String text) => find.byWidgetPredicate(
+  (w) => w is RichText && w.text.toPlainText() == text,
+);
+
+Finder _rowOf(Finder line) =>
+    find.ancestor(of: line, matching: find.byType(InkWell));
 
 const _mobile = 412.0;
 const _desktop = 1440.0;
@@ -203,7 +249,9 @@ class _Env {
   }
 
   /// The rows of the list, by their album line.
-  Finder row(String album) => find.text('Taylor Swift · $album');
+  /// Not `find.text`: that also finds the editor's Album field.
+  Finder row(String album) =>
+      find.byWidgetPredicate((w) => w is Text && w.data == album);
 
   String field(TrackEditField f) => tester
       .widget<TextField>(
@@ -239,6 +287,7 @@ Future<_Env> _env(
   String path = 'shake it off.mp3',
   List<String> installed = const ['itunes', 'mb'],
   Set<String> off = const {},
+  FakeRemoteCovers? covers,
 }) async {
   final runner = _Runner();
   final plugins = StreamController<List<PluginRow>>.broadcast();
@@ -253,6 +302,9 @@ Future<_Env> _env(
     rootScaffold: false,
     overrides: [
       pluginRunnerProvider.overrideWithValue(runner),
+      remoteCoversProvider.overrideWithValue(
+        covers ?? FakeRemoteCovers(answer: const RemoteCoverNone()),
+      ),
       pluginRowsProvider.overrideWithValue(_Rows()),
       pluginIconProvider.overrideWith((ref, id) async => null),
       installedPluginsProvider.overrideWith((ref) async* {
@@ -407,13 +459,16 @@ void main() {
       await e.answer('itunes');
       // The same album at both is one row, named after the first source.
       expect(e.row('1989'), findsNWidgets(2));
-      expect(find.textContaining('iTunes', findRichText: true), findsOneWidget);
+      // No name is written; a screen reader still hears the source.
+      expect(find.textContaining('iTunes', findRichText: true), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('iTunes')), findsOneWidget);
       expect(find.text('May be another version'), findsOneWidget);
       expect(find.text('Shake It Off · live'), findsOneWidget);
       expect(
-        find.text('2014 · track 6/13 · 3:55 (16 seconds off) · '),
+        _line('3:55 \uFFFC · 2014 · track 6/13 · Taylor Swift'),
         findsOneWidget,
       );
+      expect(find.text('+16 s'), findsOneWidget);
       expect(find.text('Searching…'), findsNothing);
     });
 
@@ -877,7 +932,8 @@ void main() {
     testWidgets('$shell: 300 rows are built as they come into view', (
       tester,
     ) async {
-      final e = await _env(tester, width: width);
+      final covers = FakeRemoteCovers(answer: const RemoteCoverNone());
+      final e = await _env(tester, covers: covers, width: width);
       await e.open();
       await e.look();
       await e.answer(
@@ -887,7 +943,13 @@ void main() {
             _candidate(
               id: '$i',
               title: 'Shake It Off',
-              releases: [for (var j = 0; j < 5; j++) _release('Album $i-$j')],
+              releases: [
+                for (var j = 0; j < 5; j++)
+                  {
+                    ..._release('Album $i-$j'),
+                    'artworkUrl': 'https://img.example/$i-$j.jpg',
+                  },
+              ],
             ),
         ]),
       );
@@ -902,6 +964,68 @@ void main() {
         ]),
       );
       expect(find.textContaining('track 6/13').evaluate().length, lessThan(40));
+      // A picture is asked for only once its row is built.
+      expect(covers.loads.length, inInclusiveRange(1, 39));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$shell: a row shows its picture; without one, or when it '
+        'fails, the source icon alone', (tester) async {
+      final covers = FakeRemoteCovers();
+      final e = await _env(tester, width: width, covers: covers);
+      await e.open();
+      await e.look();
+      await e.answer(
+        'itunes',
+        _ok([
+          _candidate(
+            releases: [
+              {..._release('Has'), 'artworkUrl': 'https://img.example/h.jpg'},
+              {..._release('Fails'), 'artworkUrl': 'https://img.example/f.jpg'},
+              {
+                ..._release('Broken'),
+                'artworkUrl': 'https://img.example/b.jpg',
+              },
+              _release('None'),
+            ],
+          ),
+        ]),
+      );
+      await e.answer('mb', _ok([]));
+      // The link is the cache item, and the row waits its turn.
+      expect(
+        [for (final l in covers.loads) (l.ref.itemId, l.urgent)],
+        [
+          ('https://img.example/h.jpg', false),
+          ('https://img.example/f.jpg', false),
+          ('https://img.example/b.jpg', false),
+        ],
+      );
+      Finder inRow(String album, Type type) => find.descendant(
+        of: find.ancestor(of: e.row(album), matching: find.byType(InkWell)),
+        matching: find.byType(type),
+      );
+      RemoteCoverFiles files(String path) =>
+          RemoteCoverFiles(thumbPath: path, fullPath: path);
+      covers.loads[1].complete(const RemoteCoverNone());
+      covers.loads[0].complete(files('test/support/missing-but-unread.jpg'));
+      await tester.pump();
+      await tester.pump();
+      expect(inRow('Has', KCover), findsOneWidget);
+      // The corner icon is the small one.
+      expect(tester.getSize(inRow('Has', KSourceAvatar)).width, 18);
+      for (final album in ['Fails', 'None']) {
+        expect(inRow(album, KCover), findsNothing);
+        expect(inRow(album, KSourceAvatar), findsOneWidget);
+        expect(tester.getSize(inRow(album, KSourceAvatar)).width, 32);
+        expect(tester.getSize(inRow(album, SongSourceCover)).width, 56);
+      }
+      // A file that does not decode leaves the icon alone too.
+      covers.loads[2].complete(files('no/such/file.jpg'));
+      await tester.pump();
+      await e.io();
+      expect(inRow('Broken', KCover), findsNothing);
+      expect(inRow('Broken', KSourceAvatar), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -932,6 +1056,237 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a row is title, album, then length, year, track and artist', (
+    tester,
+  ) async {
+    final e = await _env(tester, height: 2000, installed: ['itunes']);
+    await e.open();
+    await e.look();
+    await e.answer(
+      'itunes',
+      _ok([
+        _candidate(releases: [_release('Same')]),
+        _candidate(id: '2', durationMs: 216000, releases: [_release('Near')]),
+        _candidate(id: '3', durationMs: 235000, releases: [_release('Far')]),
+        _candidate(
+          id: '4',
+          releases: [
+            {..._release('Undated'), 'date': null},
+          ],
+        ),
+        {
+          ..._candidate(id: '5', releases: [_release('Untimed')]),
+          'durationMs': null,
+        },
+        _candidate(id: '6', title: 'Shake It Off Again', releases: []),
+      ]),
+    );
+    Finder inRow(String album, Finder what) =>
+        find.descendant(of: _rowOf(find.text(album)), matching: what);
+    const tail = ' · 2014 · track 6/13 · Taylor Swift';
+    expect(inRow('Same', _line('3:39 \uFFFC$tail')), findsOneWidget);
+    expect(inRow('Same', find.text('±0 s')), findsOneWidget);
+    expect(inRow('Near', _line('3:36 \uFFFC$tail')), findsOneWidget);
+    expect(inRow('Near', find.text('−3 s')), findsOneWidget);
+    // The size of the text around it.
+    expect(
+      tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text('−3 s'),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .style!
+          .fontSize,
+      Theme.of(tester.element(find.text('−3 s'))).textTheme.bodySmall!.fontSize,
+    );
+    expect(inRow('Far', find.text('+16 s')), findsOneWidget);
+    final far = find.text('+16 s');
+    final scheme = Theme.of(tester.element(far)).colorScheme;
+    expect(tester.widget<Text>(far).style!.color, scheme.error);
+    expect(
+      tester.widget<Text>(find.text('−3 s')).style!.color,
+      scheme.onSurfaceVariant,
+    );
+    expect(
+      inRow('Undated', _line('3:39 \uFFFC · track 6/13 · Taylor Swift')),
+      findsOneWidget,
+    );
+    expect(
+      inRow('Untimed', _line('2014 · track 6/13 · Taylor Swift')),
+      findsOneWidget,
+    );
+    // No release: the title, then the details.
+    final bare = _rowOf(find.text('Shake It Off Again'));
+    expect(
+      find.descendant(of: bare, matching: _line('3:39 \uFFFC · Taylor Swift')),
+      findsOneWidget,
+    );
+    final title = inRow('Same', find.text('Shake It Off'));
+    final album = tester.getTopLeft(find.text('Same')).dy;
+    expect(tester.getTopLeft(title).dy, lessThan(album));
+    expect(
+      tester.getTopLeft(inRow('Same', _line('3:39 \uFFFC$tail'))).dy,
+      greaterThan(album),
+    );
+  });
+
+  testWidgets('a screen reader hears the difference as a sentence, and a tap '
+      'on it fills', (tester) async {
+    final e = await _env(tester, installed: ['itunes']);
+    await e.open();
+    await e.look();
+    await e.answer('itunes', _ok([_candidate(durationMs: 216000)]));
+    expect(tester.getSemantics(e.row('1989')).tooltip, isEmpty);
+    final spoken = tester.getSemantics(e.row('1989')).label;
+    for (final part in [
+      'iTunes',
+      'Shake It Off',
+      '1989',
+      'Taylor Swift',
+      '3:36',
+      '3 s shorter than the song',
+    ]) {
+      expect(spoken, contains(part));
+    }
+    expect(spoken, isNot(contains('−3 s')));
+    await e.tap(find.text('−3 s'));
+    expect(e.sheet, findsNothing);
+    expect(e.field(.album), '1989');
+  });
+
+  // 1.2999999: what Android 14 gives for its 130 % step.
+  for (final scale in [1.0, 1.2999999, 1.3, 2.0]) {
+    testWidgets('a long album takes two lines; the details are cut only below '
+        '130 % ($scale)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final album = ('The Very Long Album ' * 12).trim();
+      final artist = ('A Very Long Artist Name ' * 6).trim();
+      final e = await _env(tester, width: 360, installed: ['itunes']);
+      await e.open();
+      await e.look();
+      await e.answer(
+        'itunes',
+        _ok([
+          {
+            ..._candidate(releases: [_release(album)]),
+            'artists': ['Taylor Swift', artist],
+          },
+        ]),
+      );
+      final albumText = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(album), matching: find.byType(RichText)),
+      );
+      expect(albumText.maxLines, 2);
+      expect(albumText.didExceedMaxLines, isTrue);
+      final details = tester.renderObject<RenderParagraph>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is RichText && w.text.toPlainText().startsWith('3:39 \uFFFC'),
+        ),
+      );
+      expect(details.maxLines, scale < 1.2 ? 1 : null);
+      expect(details.didExceedMaxLines, scale < 1.2);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the next source of a row is asked only when the picture before '
+      'it cannot be had', (tester) async {
+    final covers = FakeRemoteCovers();
+    final e = await _env(tester, covers: covers);
+    const albums = ['Gone', 'Has', 'Bad', 'Neither', 'Later'];
+    await e.open();
+    await e.look();
+    await e.answer('itunes', _linked('a', albums));
+    await e.answer('mb', _linked('b', albums));
+    expect(_asked(covers), [for (final a in albums) 'a-$a']);
+
+    final picture = _picture();
+    const none = RemoteCoverNone();
+    covers.loads[0].complete(none);
+    covers.loads[1].complete(picture);
+    covers.loads[2].complete(
+      const RemoteCoverFiles(thumbPath: 'no/file', fullPath: 'no/file'),
+    );
+    covers.loads[3].complete(none);
+    // A miss that may pass keeps its link.
+    covers.loads[4].complete(
+      RemoteCoverNone(retryAt: DateTime.now().add(const Duration(hours: 1))),
+    );
+    await e.io();
+    await e.io();
+    expect(
+      _asked(covers).skip(5),
+      unorderedEquals(['b-Gone', 'b-Bad', 'b-Neither']),
+    );
+    for (final l in covers.loads.skip(5)) {
+      l.complete(l.ref.itemId.endsWith('Neither.jpg') ? none : picture);
+    }
+    await e.io();
+    for (final album in ['Gone', 'Has', 'Bad']) {
+      expect(_inRow(e, album, KCover), findsOneWidget, reason: album);
+    }
+    expect(_inRow(e, 'Neither', KCover), findsNothing);
+    expect(_inRow(e, 'Neither', KSourceAvatar), findsOneWidget);
+    expect(_inRow(e, 'Later', KCover), findsNothing);
+    // At its time the same link is asked again, not the next source's.
+    await tester.pump(const Duration(hours: 1, seconds: 1));
+    expect(_asked(covers).skip(8), ['a-Later']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a source that answers late does not change the picture shown', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers();
+    final e = await _env(
+      tester,
+      covers: covers,
+      installed: const ['itunes', 'mb', 'zz'],
+    );
+    await e.open();
+    await e.look();
+    await e.answer(
+      'itunes',
+      _ok([
+        _candidate(releases: [_release('Has')]),
+      ]),
+    );
+    await e.answer('zz', _linked('z', ['Has']));
+    await tester.pump(const Duration(seconds: 5));
+    await e.io();
+    covers.loads.single.complete(_picture());
+    await e.io();
+    expect(_inRow(e, 'Has', KCover), findsOneWidget);
+
+    // Before 'zz' in the user's order, so it goes before it in the row.
+    await e.answer('mb', _linked('m', ['Has']));
+    expect(_asked(covers), ['z-Has']);
+    expect(_inRow(e, 'Has', KCover), findsOneWidget);
+  });
+
+  testWidgets('a result with a picture is a button, not an image', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers(answer: _picture());
+    final e = await _env(tester, covers: covers, installed: ['itunes']);
+    await e.open();
+    await e.look();
+    await e.answer('itunes', _linked('a', ['Has']));
+    // The file is read and decoded outside the fake clock.
+    RawImage raw() => tester.widget(_inRow(e, 'Has', RawImage));
+    await pumpUntil(tester, () => raw().image != null, what: 'picture');
+    await e.io();
+    expect(
+      tester.getSemantics(e.row('Has')),
+      isSemantics(isButton: true, isImage: false),
+    );
+  });
 
   testWidgets('mobile: on its side the header scrolls with the rows', (
     tester,

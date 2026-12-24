@@ -14,6 +14,10 @@ import 'library_cover_items.dart';
 
 final _log = Logger('online.cover');
 
+/// The plugin kinds whose covers are cached. Playback and lyrics stay
+/// streaming only.
+const coverPluginKinds = {PluginKind.streaming, PluginKind.metadata};
+
 /// What is known about a source's install. [unknown] (a failed read) is never
 /// read as live nor as not live: nothing is deleted, nothing is reopened.
 enum Liveness { live, notLive, unknown }
@@ -182,7 +186,7 @@ class CoverRetain {
       final row = await _rows.liveById(installId);
       final live =
           row != null &&
-          row.pluginKind == PluginKind.streaming &&
+          coverPluginKinds.contains(row.pluginKind) &&
           pluginSourceAccount(row) == account;
       return live ? Liveness.live : Liveness.notLive;
     } on Object catch (e) {
@@ -191,11 +195,11 @@ class CoverRetain {
     }
   }
 
-  /// The folders of every live streaming row, parsed or not. Throws when the
-  /// rows cannot be read.
+  /// The folders of every live row of [coverPluginKinds], parsed or not.
+  /// Throws when the rows cannot be read.
   Future<Set<String>> _liveGroups() async => {
     for (final row in await _rows.live())
-      if (row.pluginKind == PluginKind.streaming)
+      if (coverPluginKinds.contains(row.pluginKind))
         coverGroupName(row.installId, pluginSourceAccount(row)),
   };
 

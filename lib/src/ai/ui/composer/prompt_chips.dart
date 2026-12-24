@@ -86,6 +86,7 @@ Future<void> usePrompt(WidgetRef ref, String body) async {
       draft.set(value);
       focus.request();
     case PromptSendNow(:final text):
+      final sentTo = notice.target;
       final result = await session.send(text);
       if (result is! SendSent) {
         // Write the field first: a change of its text ends the send note, so
@@ -98,6 +99,6 @@ Future<void> usePrompt(WidgetRef ref, String body) async {
         );
         focus.request();
       }
-      recordSendResult(notice, result);
+      recordSendResult(notice, result, sentTo: sentTo);
   }
 }

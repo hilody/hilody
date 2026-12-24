@@ -16,6 +16,7 @@ import '../../../plugins/domain/package/plugin_manifest.dart';
 import '../../../plugins/domain/run/run_fault.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';
+import '../../../plugins/domain/sources/sources_at_once.dart';
 import '../../domain/song_lookup/song_candidate.dart';
 import '../../domain/song_lookup/song_match.dart';
 
@@ -99,10 +100,6 @@ final class SongLookupCancelled extends SongLookupResult {
   const SongLookupCancelled();
 }
 
-/// The sources asked at once. The runtime has more slots than this, so the
-/// others stay free for lyrics and the rest.
-const songLookupParallel = 3;
-
 /// When each plugin's last run ended or was cancelled, and the slots of the
 /// lookups. It outlives every client, so closing the sheet cannot shorten the
 /// gap.
@@ -110,7 +107,7 @@ class SongLookupPacer {
   SongLookupPacer({this.now = DateTime.now});
 
   final DateTime Function() now;
-  final slots = RunAdmission(slots: songLookupParallel);
+  final slots = RunAdmission(slots: sourcesAtOnce);
   final _lastEnd = <String, DateTime>{};
 
   void ended(String installId) => _lastEnd[installId] = now();
@@ -159,7 +156,7 @@ final class SongSourceDone extends SongSourceState {
   final SongLookupResult result;
 }
 
-/// One query put to several plugins, [songLookupParallel] at a time in the
+/// One query put to several plugins, [sourcesAtOnce] at a time in the
 /// order they are asked. [cancel] is for closing the sheet: nothing is sent and
 /// [states] stays as it is from then on.
 class SongLookupRound {

@@ -31,7 +31,7 @@ const lyricsQueueWait = Duration(seconds: 10);
 ///
 /// `search` and `stream` run one at a time per install (a `stream` goes
 /// ahead of waiting searches and, by default, cuts a search or browse run in
-/// flight of the same install; the cut run runs again once). `autocomplete`
+/// flight of the same install; the cut run starts over). `autocomplete`
 /// runs outside that queue with empty storage that is never saved, and a
 /// newer autocomplete cancels the older one.
 /// Inputs are never written to the run log: they hold what the user typed.

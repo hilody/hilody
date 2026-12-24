@@ -300,36 +300,50 @@ void main() {
       expect(_ran(results[0]), 'done');
     });
 
-    test('cut a second time: preempted, not run a third time', () async {
+    test('cut by one song after another: runs again until it is not', () async {
       var runs = 0;
+      final result = queue.run<String>(
+        'a',
+        (turn) => ++runs <= 20 ? endsOnCut(turn) : Future.value('done'),
+        preemptedIf: wasCut,
+      );
+      for (var i = 1; i <= 20; i++) {
+        await pumpEventQueue();
+        expect(runs, i);
+        await queue.run('a', (_) async => 'u$i', priority: true, urgent: true);
+      }
+      expect(_ran(await result), 'done');
+      expect(runs, 21);
+      expect(queue.isIdle('a'), isTrue);
+    });
+
+    test('the caller cancelling between two runs ends it', () async {
+      var runs = 0;
+      final cancel = RunCancel();
       final gate = Completer<void>();
-      final cutTwice = queue.run<String>('a', (turn) {
-        runs++;
-        return endsOnCut(turn);
-      }, preemptedIf: wasCut);
-      await pumpEventQueue();
-      final first = queue.run(
+      final result = queue.run<String>(
         'a',
-        (_) async {
-          await gate.future;
-          return 'u1';
+        (turn) {
+          runs++;
+          return endsOnCut(turn);
         },
-        priority: true,
-        urgent: true,
+        preemptedIf: wasCut,
+        cancel: cancel,
       );
       await pumpEventQueue();
-      gate.complete();
-      await first;
+      await queue.run('a', (_) async => 'u1', priority: true, urgent: true);
       await pumpEventQueue();
-      expect(runs, 2);
-      final second = queue.run(
+      final song = queue.run(
         'a',
-        (_) async => 'u2',
+        (_) => gate.future,
         priority: true,
         urgent: true,
       );
-      expect(await cutTwice, isA<QueuePreempted<String>>());
-      await second;
+      await pumpEventQueue();
+      cancel.cancel();
+      expect(await result, isA<QueueCancelled<String>>());
+      gate.complete();
+      await song;
       expect(runs, 2);
       expect(queue.isIdle('a'), isTrue);
     });

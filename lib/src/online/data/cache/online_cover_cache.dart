@@ -152,7 +152,8 @@ class OnlineCoverCache implements RemoteCovers {
   void _cancelJob(CoverJob job) {
     if (_jobs[job.key] == job) _jobs.remove(job.key);
     job.cancel.cancel();
-    job.slot?.release();
+    // A running job frees its slot in [_run], once its work has ended.
+    job.slot?.leave();
     if (!job.done.isCompleted) job.done.complete(const RemoteCoverNone());
   }
 

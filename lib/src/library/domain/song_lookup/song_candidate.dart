@@ -15,6 +15,7 @@ const maxSongArtists = 20;
 const maxSongText = 300;
 const maxSongVersionText = 200;
 const maxSongIdLength = 256;
+const maxSongArtworkUrlLength = 2048;
 
 /// An answer of broken items would otherwise give a reason for each.
 const maxSongDropReasons = 3;
@@ -36,6 +37,7 @@ class SongRelease {
     this.discNo,
     this.discTotal,
     this.compilation = false,
+    this.artworkUrl,
     this.wrong = const {},
   });
 
@@ -52,6 +54,9 @@ class SongRelease {
   final int? discTotal;
   final bool compilation;
 
+  /// The album's picture, `https` only. Shown, never filled into the song.
+  final String? artworkUrl;
+
   /// Fields the source sent but that were unusable: unlike absent ones, they
   /// never clear what the song has.
   final Set<TrackEditField> wrong;
@@ -66,6 +71,7 @@ class SongCandidate {
     this.durationMs,
     this.version = '',
     this.releases = const [],
+    this.artworkUrl,
   });
 
   final String id;
@@ -78,6 +84,9 @@ class SongCandidate {
 
   /// Best first.
   final List<SongRelease> releases;
+
+  /// The recording's own picture, `https` only.
+  final String? artworkUrl;
 }
 
 class SongAnswer {
@@ -209,6 +218,7 @@ SongCandidate? _candidate(Object? item, void Function(String) drop) {
     durationMs: ms != null && ms > 0 && ms < _maxDurationMs ? ms : null,
     version: version,
     releases: releases,
+    artworkUrl: _artworkUrl(item['artworkUrl']),
   );
 }
 
@@ -280,8 +290,21 @@ SongRelease? _release(Object? item) {
     discNo: disc.$1,
     discTotal: disc.$2,
     compilation: item['compilation'] == true,
+    artworkUrl: _artworkUrl(item['artworkUrl']),
     wrong: wrong,
   );
+}
+
+/// A bad link only loses the picture, without a word: the log never sees it.
+String? _artworkUrl(Object? raw) {
+  if (raw is! String || raw.length > maxSongArtworkUrlLength) return null;
+  final uri = Uri.tryParse(raw);
+  return uri != null &&
+          uri.isScheme('https') &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty
+      ? raw
+      : null;
 }
 
 final _breaks = RegExp(r'[\t\n\v\f\r\u0085\u2028\u2029]');

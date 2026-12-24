@@ -494,19 +494,22 @@ void main() {
       },
     );
 
-    test('cut twice: busy, no third run', () async {
+    test('cut by two songs in a row: the search still answers', () async {
+      var n = 0;
       runner
-        ..blockUntilCancelled(id, 'search')
+        ..on(
+          id,
+          'search',
+          (_, _) => ++n <= 2 ? Completer<RunOutcome>().future : pageOk(),
+        )
         ..answer(id, 'stream', streamOk());
       final search = client.search(id, 'q');
       await pumpEventQueue();
       await client.stream(id, 'one');
       await pumpEventQueue();
-      expect(runner.callsOf(id, 'search'), 2);
       await client.stream(id, 'two');
-      expect(failed(await search).kind, OnlineFailureKind.busy);
-      expect(runner.callsOf(id, 'search'), 2);
-      expect(runner.callsOf(id, 'stream'), 2);
+      expect(await search, isA<OnlineOk<PageRead>>());
+      expect(runner.callsOf(id, 'search'), 3);
     });
 
     test(

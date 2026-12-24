@@ -1,4 +1,5 @@
 import '../../../plugins/domain/package/chat_spec.dart';
+import '../conversation/parts.dart' show skillToolScope;
 import '../tools/ai_tool.dart';
 import 'byte_budget.dart';
 import 'history_turns.dart';
@@ -57,7 +58,10 @@ enum _Mode { whole, flat, dropped, userOnly }
 ///
 /// Older turns are sent whole only while [binding] matches the plugin
 /// install, generation, version and model they were written with, else
-/// flattened to text. When the input is over the limit, trimming goes:
+/// flattened to text. While the current turn's skill narrows the tools, so is an
+/// older turn that called a tool this request does not offer: a provider may
+/// refuse calls to tools it is not given, and a model may go on calling them.
+/// When the input is over the limit, trimming goes:
 /// flatten the oldest turns, drop the oldest turns (the first user message
 /// stays), elide the oldest tool-result contents of the current turn (calls,
 /// results and blobs stay as pairs), then [ChatInputTooLarge]. A turn is
@@ -78,10 +82,19 @@ ChatInputResult buildChatInput({
     maxOutputTokens: maxOutputTokens,
   );
   final offered = capabilities.tools ? tools : const <AiTool>[];
-  final modes = [
-    for (final t in turns) t.isWholeFor(binding) ? _Mode.whole : _Mode.flat,
-  ];
+  final offeredNames = {for (final t in offered) t.name};
   final current = turns.length - 1;
+  // Only then: a chat without such a skill keeps its calls and results.
+  final narrowed =
+      turns.isNotEmpty &&
+      skillToolScope(turns[current].user.message.parts) != null;
+  final modes = [
+    for (final (i, t) in turns.indexed)
+      t.isWholeFor(binding) &&
+              (!narrowed || i == current || t.callsOnly(offeredNames))
+          ? _Mode.whole
+          : _Mode.flat,
+  ];
   final elidable = turns.isEmpty || modes[current] != _Mode.whole
       ? const <String>[]
       : elidableResultIds(turns[current]);

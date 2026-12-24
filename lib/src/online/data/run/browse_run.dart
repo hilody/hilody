@@ -14,7 +14,7 @@ import 'streaming_run_client.dart' show pageRunTimeout;
 const _ownCalls = {'search', 'stream', 'autocomplete', 'lyrics'};
 
 /// Runs the browse scripts of an install: non-priority and preemptible (the
-/// current track's `stream` may cut a run once), input never logged. Nothing
+/// current track's `stream` may cut a run), input never logged. Nothing
 /// runs when the install is locked or the lock state cannot be read (fail
 /// closed).
 class BrowseRunner {

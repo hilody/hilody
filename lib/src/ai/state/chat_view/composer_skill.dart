@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../domain/conversation/parts.dart';
 import '../../domain/skills/ai_skill.dart';
@@ -69,7 +70,22 @@ final composerSkillOverridesProvider =
       ComposerSkillOverrides.new,
     );
 
-/// The skill [choice] stands for in a conversation; null = no skill.
+/// The skill a message takes: the [choice], else the skill of the [latest]
+/// user message when it is one of the user's; null = no skill.
+AiSkill? activeSkill(
+  SkillChoice? choice,
+  SkillPart? latest,
+  List<AiSkill> skills,
+) {
+  final id = choice != null
+      ? choice.skillId
+      : latest?.source == SkillSource.user
+      ? latest?.id
+      : null;
+  return skills.firstWhereOrNull((s) => s.id == id);
+}
+
+/// [activeSkill] of a conversation, once its reads are in.
 final _skillForProvider = FutureProvider.autoDispose
     .family<AiSkill?, (int conversationId, SkillChoice? choice)>((
       ref,
@@ -78,24 +94,48 @@ final _skillForProvider = FutureProvider.autoDispose
       final (conversationId, choice) = key;
       if (choice == SkillChoice.none) return null;
       final skills = ref.watch(aiSkillsProvider.future);
-      var id = choice?.skillId;
-      if (id == null) {
-        final last = await ref.watch(
+      SkillPart? latest;
+      if (choice == null) {
+        latest = await ref.watch(
           latestUserSkillProvider((conversationId, null)).future,
         );
-        if (last == null || last.source != SkillSource.user) return null;
-        id = last.id;
+        if (latest == null) return null;
       }
-      return (await skills).firstWhereOrNull((s) => s.id == id);
+      return activeSkill(choice, latest, await skills);
     }, retry: (_, _) => null);
 
+/// [activeSkill] of a conversation as far as it is read, through [read]
+/// (`ref.watch` or `ref.read`).
+AsyncValue<AiSkill?> _skillNow(
+  T Function<T>(ProviderListenable<T>) read,
+  int conversationId,
+  SkillChoice? choice,
+) {
+  if (choice == SkillChoice.none) return const AsyncData(null);
+  SkillPart? latest;
+  if (choice == null) {
+    final last = read(latestUserSkillProvider((conversationId, null)));
+    // An error first: a value kept from before it may be out of date.
+    if (last.hasError) return AsyncError(last.error!, last.stackTrace!);
+    if (!last.hasValue) return const AsyncLoading();
+    latest = last.value;
+    if (latest == null) return const AsyncData(null);
+  }
+  final skills = read(aiSkillsProvider);
+  if (skills.hasError) return AsyncError(skills.error!, skills.stackTrace!);
+  if (!skills.hasValue) return const AsyncLoading();
+  return AsyncData(activeSkill(choice, latest, skills.requireValue));
+}
+
 /// [_skillForProvider] for a send: reads the latest message again and retries
-/// a catalogue that failed before. Throws when a read fails.
+/// a catalogue that failed before. Throws when a read fails, and once after a
+/// failed one: the chip was empty, so the skill shows before it can go.
 Future<AiSkill?> readSkillFor(
   Ref ref,
   int conversationId,
   SkillChoice? choice,
 ) async {
+  final unseen = _skillNow(ref.read, conversationId, choice).hasError;
   if (ref.read(aiSkillsProvider).hasError) ref.invalidate(aiSkillsProvider);
   ref.invalidate(latestUserSkillProvider((conversationId, null)));
   final provider = _skillForProvider((conversationId, choice));
@@ -103,18 +143,20 @@ Future<AiSkill?> readSkillFor(
   // read invalidated meanwhile would then never end.
   final sub = ref.container.listen(provider.future, (_, _) {});
   try {
-    return await sub.read();
+    final skill = await sub.read();
+    if (unseen) throw StateError('the skill was not on screen');
+    return skill;
   } finally {
     sub.close();
   }
 }
 
-/// The skill the next message of the open conversation takes. Loading and
-/// error are not "no skill", and while it loads after a chat switch `value` is
-/// still the skill of the previous chat.
-final activeSkillProvider = FutureProvider.autoDispose<AiSkill?>((ref) {
+/// The skill the chip, the button and a skill note show: what a send takes.
+/// Loading and error are not "no skill"; every read is keyed by the open
+/// conversation, so it never holds the skill of another chat.
+final composerSkillProvider = Provider.autoDispose<AsyncValue<AiSkill?>>((ref) {
   final id = ref.watch(chatSessionProvider.select((s) => s.conversationId));
-  if (id == null) return null;
+  if (id == null) return const AsyncData(null);
   final choice = ref.watch(composerSkillOverridesProvider.select((m) => m[id]));
-  return ref.watch(_skillForProvider((id, choice)).future);
-}, retry: (_, _) => null);
+  return _skillNow(ref.watch, id, choice);
+});

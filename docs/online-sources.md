@@ -59,9 +59,11 @@ scripts.
   `maxWait` (mid-track refresh passes up to 20 s) -> `busy`.
 - **Preemption (cut rule).** `search`, browse, and `lyrics` runs are
   preemptible: an urgent `stream` for the **same install** cancels the in-flight
-  run, which requeues behind priority waiters and retries once from the start
-  (cut twice -> `QueuePreempted` -> `busy`). `lyrics` runs also set
-  `yieldsToPriority: true` (cut by any priority waiter) and a 10 s queue cap.
+  run, which requeues behind priority waiters and starts over each
+  time (no limit: only the player asking for a link cuts it, and the
+  caller's cancel ends it). `lyrics` runs also set `yieldsToPriority: true` (cut by any
+  priority waiter; cut twice -> `QueuePreempted` -> `busy`) and a 10 s queue
+  cap.
   A caller's own cancel wins over preemption; a run that already completed is
   kept; cross-install runs never preempt each other (urgent `stream` runs
   with `forPlayback: true`: `RunAdmission`'s playback queue and reserved slot).
@@ -197,6 +199,10 @@ wired in `lib/hilody.dart` via `onlineRemoteCoversProvider` (app-lifetime) and
 `onlineRemoteCoverColorsProvider`. Rendered via `OnlineCardCover` (hero, rows,
 tiles, top result, menus).
 
+- **Which plugins.** Live `streaming` and `metadata` installs
+  (`coverPluginKinds`); the proxy and online lyrics stay `streaming` only.
+  Nothing in the library needs a `metadata` cover, so removing that plugin
+  deletes its whole folder.
 - **Layout (`cover_names.dart`).**
   `<cacheDir>/online-covers/<group>/<itemKey>.<coverKey>.<thumb|full>.jpg`
   (`thumb` 256 px, `full` 1024 px JPEG). `itemKey` = sha256(installId, kind,

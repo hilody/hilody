@@ -59,7 +59,6 @@ void main() {
     for (final kind in [
       OnlineFailureKind.server,
       OnlineFailureKind.timeout,
-      OnlineFailureKind.busy,
       OnlineFailureKind.gone,
       OnlineFailureKind.unsupported,
       OnlineFailureKind.pluginChanged,
@@ -78,6 +77,22 @@ void main() {
         expect(search.retries, 1);
       });
     }
+
+    testWidgets('busy: says so, does not blame the server', (tester) async {
+      final (_, search) = await openResults(
+        tester,
+        failed(OnlineFailureKind.busy),
+      );
+      expect(find.textContaining('đang bận.'), findsOneWidget);
+      expect(
+        find.text('Nguồn đang làm việc khác, ví dụ mở bài hát. Thử lại.'),
+        findsOneWidget,
+      );
+      expect(find.text(_serverDown), findsNothing);
+      expect(find.text(resultsTitle), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      expect(search.retries, 1);
+    });
 
     semanticsTest('429 with an end: countdown, then Thử lại', (tester) async {
       final clock = TestClock();
@@ -248,6 +263,17 @@ void main() {
       expect(find.text(_more), findsNothing);
       await tester.tap(find.text('Thử lại'));
       expect(search.retries, 1);
+    });
+
+    testWidgets('busy: footer says so', (tester) async {
+      await openResults(
+        tester,
+        resultsWithFailedPage(pagingFailed(OnlineFailureKind.busy)),
+      );
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('đang bận.'), findsOneWidget);
+      expect(find.text(_serverDown), findsNothing);
     });
 
     testWidgets('offline: footer says Không có mạng.', (tester) async {

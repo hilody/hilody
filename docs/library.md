@@ -473,6 +473,10 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   no shown row: their new rows go below all of them, under "More results".
   `song_lookup_sources.dart` lists one source alone and asks a switched-off one;
   with no row to list, its field shows only while a source is switched off.
+  A row is the title, the album (two lines at most), then length with its
+  difference from the song (`durationDelta`, `ui/duration_delta_label.dart`,
+  shared with the lyrics picker), year, track and artists on one line, which
+  wraps from 130 % text.
   Closing the sheet cancels every run. The sheet only reads the draft and
   returns the tapped result; the editor fills it (`songFillCells`, `fillSong`)
   and shows a snack bar with Undo, naming the fields it emptied. On desktop the
@@ -480,7 +484,8 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   (`KSheetToastHost(overBottom: true)`).
 - **Client** (`data/song_lookup/song_lookup_client.dart`): `ask` returns a
   `SongLookupRound` that sends only the two texts to each source, three at a
-  time, leaving one runtime slot for lyrics. One source failing does not affect
+  time (`sourcesAtOnce`, shared with the manual lyrics search), so runtime
+  slots stay free for the rest. One source failing does not affect
   another; removing or updating a plugin stops only its own run. Runs of one
   plugin start at least 1 s apart. A run keeps no storage and no script text in
   the logs. Contract and error table:
@@ -492,6 +497,13 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   the artist fits), `songFillCells` turns one release into draft
   text: the album fields as one set, title and artist only when empty (or the
   title is the file name). Saving is the normal tag edit path.
+- **Pictures** (`songArtworkUrl`): a recording on one release at most shows its
+  own picture, else the album's; on several, each row shows its album's, else
+  the recording's. A merged row holds one link per source (`SongRow.artworks`),
+  and `SongSourceCover` (`ui/covers/`) asks the next one only when the one
+  before has no picture for good or its file does not decode. A picture already
+  shown stays when a later source joins the row. It is only shown, never filled
+  into the song.
 
 ## History and Most played
 
