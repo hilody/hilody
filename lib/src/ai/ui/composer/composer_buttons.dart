@@ -14,8 +14,8 @@ import 'send_button.dart';
 import 'skill_picker.dart';
 
 /// The button row under the field: plugin icon, permission icon with a
-/// chevron, the model, the skill, then Send / Stop. The pickers open from here (a
-/// dropdown above the button on desktop, a sheet on the phone).
+/// chevron, the model, the skill, then Send / Stop. The pickers open from here
+/// (a dropdown above the button on desktop, a sheet on the phone).
 class ComposerButtons extends ConsumerStatefulWidget {
   const ComposerButtons({
     super.key,

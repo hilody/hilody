@@ -16,8 +16,13 @@ import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/ui/ai_settings_link.dart';
 import 'package:hilody/src/ai/ui/composer/composer_notice.dart';
 import 'package:hilody/src/ai/ui/composer/skill_slash.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -665,6 +670,112 @@ void main() {
         ),
         {'queue'},
       );
+    });
+
+    for (final (what, result) in [
+      (
+        'a long queue',
+        SendOversize(
+          const [AiVariable.queue],
+          skillName: _run.name,
+          skill: owner(_run),
+        ),
+      ),
+      ('a skill too large', SendSkillTooLarge(owner(_run))),
+    ]) {
+      testWidgets('[Bỏ skill] works on the note about $what', (t) async {
+        final s = await refused(t, result: result);
+        await t.tap(find.text('Remove skill'));
+        await t.pump();
+        await t.pump();
+        await t.pump();
+        expect(_choice(s), SkillChoice.none);
+        expect(find.byType(KInlineNotice), findsNothing);
+      });
+    }
+
+    testWidgets('its second button finds the lyrics', (t) async {
+      var asked = 0;
+      final s = await pumpComposer(
+        t,
+        overrides: [chatFindLyricsProvider.overrideWithValue((_) => asked++)],
+      );
+      s.container.read(fakeSkillsProvider.notifier).set(_all);
+      await _choose(s, _run);
+      s.session.sendResult = missingLyrics(_run);
+      await _type(t, 'hỏi');
+      await pressEnter(t);
+      await t.pump();
+      await t.tap(find.text('Find lyrics for this song'));
+      expect(asked, 1);
+    });
+
+    testWidgets('its second button opens the AI tools', (t) async {
+      final s = await refused(
+        t,
+        result: SendMissingData([
+          VariableIssue(
+            const FillGroupOff(AiVariable.queue),
+            skillName: _run.name,
+          ),
+        ], skill: owner(_run)),
+      );
+      await t.tap(find.text(l10n.aiChatActionAiSettings));
+      expect(s.host.calls, ['openSettings $aiSettingsToolsLocation']);
+    });
+
+    testWidgets('says the queue is empty', (t) async {
+      await refused(
+        t,
+        result: SendMissingData([
+          VariableIssue(
+            const FillMissing(AiVariable.queue, 'the queue is empty'),
+            skillName: _run.name,
+          ),
+        ], skill: owner(_run)),
+      );
+      expect(
+        find.text(l10n.aiChatSkillNoticeQueue(_run.name, '{{queue}}')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a note of the field stays when the song changes', (t) async {
+      final song = NotifierProvider<_Song, int>(_Song.new);
+      final s = await pumpComposer(
+        t,
+        overrides: [
+          chatLoadedSongProvider.overrideWith((ref) => ref.watch(song)),
+        ],
+      );
+      await _type(t, 'hỏi');
+      s.session.sendResult = const SendMissingData([
+        VariableIssue(FillMissing(AiVariable.lyrics, 'no lyrics')),
+      ]);
+      await pressEnter(t);
+      await t.pump();
+      s.container.read(song.notifier).next();
+      await t.pump();
+      await t.pump();
+      expect(s.container.read(composerSendNoticeProvider), isNotNull);
+    });
+
+    test('the loaded song follows the player', () async {
+      final now = StreamController<NowPlaying>();
+      final c = ProviderContainer(
+        overrides: [
+          playerCreatedProvider.overrideWithValue(true),
+          nowPlayingProvider.overrideWith((ref) => now.stream),
+        ],
+      );
+      addTearDown(now.close);
+      addTearDown(c.dispose);
+      final sub = c.listen(chatLoadedSongProvider, (_, _) {});
+      for (final id in [1, 2]) {
+        now.add(NowPlaying(entryId: id, trackId: TrackId(id)));
+        await pumpEventQueue();
+        expect(sub.read(), TrackId(id));
+      }
     });
 
     testWidgets('goes with another pick', (t) async {

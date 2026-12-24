@@ -395,6 +395,7 @@ void main() {
 
     final offer = await t.session.send('hi');
     expect((offer as SendOversize).skillName, 'Long');
+    expect(offer.skill?.name, 'Long');
     expect(await sentSkills(), isEmpty);
 
     final sent = await t.session.send('hi', shortVersion: true);
