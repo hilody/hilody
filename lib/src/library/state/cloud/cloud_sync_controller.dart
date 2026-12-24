@@ -269,7 +269,9 @@ class CloudSyncController implements AccountSync {
   Future<void> fullRescan(String uid, {bool allowMetered = false}) =>
       _start(uid, full: true, allowMetered: allowMetered);
   Future<void> pauseEnrich(String uid) async {
-    _requireScans(await accounts.live(uid));
+    final account = await accounts.live(uid);
+    if (_disposed) return;
+    _requireScans(account);
     final s = _session(uid);
     s.paused = true;
     final current = s.status;
