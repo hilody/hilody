@@ -86,7 +86,7 @@ Override cloudServicesOverride({
         ref.read(extensionRegistryProvider).cloudSource(kind)?.source,
     blockOf: (kind) => ref.read(cloudSourceBlockProvider(kind)),
   );
-  // Providers close before their client.
+  // Providers start to close before their client does.
   ref.onDispose(() => unawaited(connections.closeAll()));
   ref.onDispose(http.close);
 

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'subsonic_client.dart';
+import 'subsonic_mapping.dart';
 
 Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   try {
@@ -12,9 +13,22 @@ Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   }
 }
 
-final class SubsonicProvider implements StorageProvider {
+final class SubsonicProvider
+    implements StorageProvider, SongRefreshProvider, LyricsCertainty {
   const SubsonicProvider(this.client);
   final SubsonicClient client;
+
+  @override
+  bool get lyricsUncertain => client.extensionsPending;
+
+  @override
+  Future<Result<CloudSongItem, SourceError>> fetchSong(
+    String locator, {
+    required CancelToken cancel,
+  }) => _result(
+    () async =>
+        subsonicSongItem(await client.getSong(locator, cancel), detail: true),
+  );
 
   @override
   Future<Result<ConnectionResult, SourceError>> connect({

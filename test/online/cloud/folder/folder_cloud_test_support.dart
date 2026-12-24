@@ -370,7 +370,9 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
       cloudAccountRepositoryProvider.overrideWithValue(repo),
       playbackCommandsProvider.overrideWithValue(playback),
       favoritesControllerProvider.overrideWithValue(favorites),
-      browseTrackWriterProvider.overrideWithValue(BrowseTrackWriter(db)),
+      browseTrackWriterProvider.overrideWithValue(
+        BrowseTrackWriter(db, traitsOf: testTraitsOf),
+      ),
       cloudBrowseLookupProvider.overrideWithValue(
         (uid, cancel) async => adapters[uid],
       ),

@@ -5,11 +5,10 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/network_cost_provider.dart';
-import '../../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../../storage/data/webdav/webdav_provider.dart';
 import '../../../data/cloud/browse/account_browse_runner.dart';
 import '../../../data/cloud/browse/browse_session_cache.dart';
 import '../../../data/cloud/browse/browse_track_writer.dart';
@@ -400,15 +399,9 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   return BrowseTrackWriter(
     db,
     covers: covers,
-    clientFor: (uid) async {
-      final storage = await storageLookup.resolve(uid);
-      return storage is SubsonicProvider ? storage.client : null;
-    },
     webDavCovers: webDavCovers,
-    webDavProviderFor: (uid) async {
-      final storage = await storageLookup.resolve(uid);
-      return storage is WebDavProvider ? storage : null;
-    },
+    providerFor: storageLookup.resolve,
+    traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
     onNoWebDavLrc: lyricsMisses.mark,
     onWebDavLrcUpdated: lyricsMisses.clearLocator,
     readRules: () => ref.read(currentReadRulesProvider),

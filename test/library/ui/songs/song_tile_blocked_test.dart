@@ -32,6 +32,8 @@ import '../../../support/fake_playback_commands.dart';
 import '../../../playback/support/fake_local_copies.dart';
 import '../../../support/memory_settings_store.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 const _context = PlayContext(PlayContextKind.songs);
 
 class _Host {
@@ -240,6 +242,7 @@ void main() {
       var refreshCalls = 0;
       var recoverOnNext = false;
       final touch = CloudPlayTouch(
+        traitsOf: testTraitsOf,
         db: db,
         now: () => now,
         touchAccount: (_) async {},
