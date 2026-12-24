@@ -20,7 +20,7 @@ Future<OpenOutcome> sniffPlaythrough(
     failureOfRefusal(why, origin: p.origin, sourceName: sourceName),
   );
   final builder = BytesBuilder();
-  // A tag plus padding and one frame is the most a decision may need.
+  // A tag plus the padding or junk after it and three frames is the most a decision may need.
   final cap = limits.maxTagBytes + 2 * limits.markerScan;
   while (true) {
     final remaining = left();
