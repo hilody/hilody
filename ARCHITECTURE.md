@@ -171,7 +171,8 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `localCopies`, `localCopiesUi` (each set once; null by default)
 
 Local copies of remote tracks, who gives what to whom (no module reads
-`localCopies` / `localCopiesUi` yet, and nothing implements `TrackBytes`):
+`localCopies` / `localCopiesUi` yet; `TrackBytes` is implemented for cloud
+accounts, `cloudAppOverrides` in `lib/hilody.dart`):
 
 | From | To | Contract |
 |---|---|---|
