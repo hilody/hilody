@@ -7,15 +7,16 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/now_playing_panel.dart';
 import '../playback_settings_link.dart';
 import 'sound_density.dart';
+import 'sound_equalizer_row.dart';
 import 'sound_output_section.dart';
 import 'sound_replay_gain_row.dart';
 import 'sound_speed_binding.dart';
 import 'sound_volume_section.dart';
 
 /// Content shared by the sound sheet and the sound panel: the title, then
-/// volume, speed, output (Android) and the ReplayGain line. The title stays
-/// put; the rest scrolls when the container is shorter than the content
-/// (large text, landscape, a short window).
+/// volume, speed, output (Android), the equalizer and the ReplayGain lines.
+/// The title stays put; the rest scrolls when the container is shorter than the
+/// content (large text, landscape, a short window).
 ///
 /// [density] decides every size. [volumeAutofocus] puts keyboard focus on the
 /// volume slider, ring shown (a panel opened with the keyboard). [onLeave] runs
@@ -101,6 +102,7 @@ class _SoundBodyState extends ConsumerState<SoundBody> {
                       ),
                       color: theme.colorScheme.outlineVariant,
                     ),
+                    const SoundEqualizerRow(),
                     SoundReplayGainRow(onTap: _openSettings),
                     const SizedBox(height: KSpace.x2),
                   ],

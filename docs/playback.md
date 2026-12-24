@@ -242,6 +242,33 @@ stale events and repeat-one loops.
   `replaygain-preamp`, `replaygain-clip`, `replaygain` on its **own serial
   queue** after mpv starts. Mode `off` matches `engineDefault` (no mpv calls).
   `ReplayGainMode.auto` checks `isAlbumRun` via `AlbumKeyCache`.
+- **Equalizer page (`ui/equalizer/`, `state/equalizer_editor.dart`):**
+  `showEqualizer` is the one way in (sound sheet / panel row, Settings ›
+  Playback › Audio): a pushed page below the desktop width, a 640 dialog from
+  it. A drag or a held compare button is only previewed
+  (`equalizerEditorProvider`); release saves once. Closing the page, leaving
+  the foreground or a cancelled pointer goes back to the stored setting.
+  One gesture at a time across bands, knobs and compare
+  (`equalizerDragsProvider`); anything else that writes the equalizer cancels
+  it first. A screen reader toggles compare instead of holding it. The wheel
+  changes only the focused band or knob.
+- **Equalizer (`equalizer.dart`, `equalizer_sync.dart`, `mpv_equalizer.dart`):**
+  the ten stored levels are the response wanted at the band centres; the filter
+  gains are solved from them (filters overlap, so a gain can pass ±12).
+  `equalizerSyncProvider.preview` plays an unsaved drag. The mpv side is one
+  `af` value and must stay so, do not split it:
+  - **One `lavfi` graph** for all bands. On the Android libmpv two separate
+    `lavfi` filters fail and three or more hang playback; desktop mpv does not,
+    so local tests cannot catch it.
+  - **`format=doublep` first:** the Android build has no `aresample`; without it
+    mpv disables the filter and only logs.
+  - **Level lowered inside the graph** (a very wide peaking filter, the Android
+    build has no `volume` filter). mpv's `volume` applies after the conversion
+    to s16, so a boost would already have clipped.
+  - **A change replaces `af`**, coalesced to one per 150 ms (about 9 ms of audio
+    is lost each time). `af-command` cannot address one band on Android and is
+    lost on seek and track change.
+  - **Off or all levels 0 -> empty `af`**, a clean path.
 - **Sleep timer (`sleep_timer_provider.dart`):** session-only, gated on
   `playerCreatedProvider`. Modes: `minutes` (1..720, wall clock + `onResume`,
   10 s `fadeOutForSleep`; `startAt` runs it to a clock time, up to 12 h ahead,
@@ -357,6 +384,8 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 | `playback.replay_gain_mode` | `replayGainModeSetting` | `off` (`off`/`track`/`album`/`auto`) |
 | `playback.replay_gain_preamp_db` | `replayGainPreampSetting` | `0` (`replayGainPreampPresets`, `-6..+6` dB) |
 | `playback.replay_gain_prevent_clipping` | `replayGainPreventClippingSetting` | `true` |
+| `playback.equalizer` | `equalizerSetting` | off, flat (`{enabled, gains, preset, auto_volume}`; levels ±12, 0.1 dB) |
+| `playback.equalizer_presets` | `equalizerPresetsSetting` | `[]` (`{id, name, gains}`; broken entries dropped) |
 | `playback.fade_in_ms` | `fadeInMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
 | `playback.fade_out_ms` | `fadeOutMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
 | `playback.pause_at_silence` | `pauseAtSilenceSetting` | `true` |

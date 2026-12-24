@@ -9,6 +9,7 @@ import 'package:hilody/src/playback/data/media_kit_engine.dart';
 import 'package:hilody/src/playback/data/mpv_append.dart';
 import 'package:hilody/src/playback/data/mpv_log_filter.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/domain/replay_gain.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
@@ -120,6 +121,39 @@ void main() {
     await engine.setReplayGain(ReplayGainOptions.engineDefault);
     expect(await engine.get('replaygain'), 'no');
     expect(await engine.get('replaygain-clip'), 'no');
+  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
+
+  test('the equalizer stays in af across a seek and the next entry', () async {
+    final engine = await newEngine();
+    addTearDown(engine.dispose);
+    final errors = <String>[];
+    final sub = Logger.root.onRecord.listen((r) {
+      if (r.level >= Level.WARNING) errors.add(r.message);
+    });
+    addTearDown(sub.cancel);
+    await engine.setEqualizer(
+      EqualizerState(enabled: true, gains: EqualizerPreset.rock.gains),
+    );
+    await engine.load(m(1, 'a.wav'), next: m(2, 'b.wav'), play: true);
+    await engine.position
+        .firstWhere((p) => p > Duration.zero)
+        .timeout(const Duration(seconds: 5));
+    final af = await engine.get('af');
+    debugPrint('af read back: $af');
+    expect(af, contains('equalizer@pre='));
+    expect(af, contains('equalizer@b9='));
+    await engine.seek(const Duration(milliseconds: 2400));
+    expect(await engine.get('af'), af);
+    await engine.events
+        .firstWhere((e) => e is EngineAdvanced)
+        .timeout(const Duration(seconds: 5));
+    await engine.position
+        .firstWhere((p) => p > Duration.zero)
+        .timeout(const Duration(seconds: 5));
+    expect(await engine.get('af'), af);
+    expect(errors, isEmpty);
+    await engine.setEqualizer(EqualizerState());
+    expect(await engine.get('af'), isEmpty);
   }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
   test(

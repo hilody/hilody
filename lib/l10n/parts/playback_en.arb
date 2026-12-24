@@ -556,5 +556,85 @@
         "type": "String"
       }
     }
-  }
+  },
+  "playbackEqTitle": "Equalizer",
+  "playbackEqEntry": "Equalizer · {value}",
+  "@playbackEqEntry": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqOff": "Off",
+  "playbackEqEdited": "Edited",
+  "playbackEqInUse": "In use",
+  "playbackEqOriginal": "Hearing the original",
+  "playbackEqCompare": "Hold to hear the original",
+  "playbackEqReset": "Reset",
+  "playbackEqResetDone": "Reset to Flat",
+  "playbackEqUndo": "Undo",
+  "playbackEqZoneBass": "Bass",
+  "playbackEqZoneMid": "Mid",
+  "playbackEqZoneTreble": "Treble",
+  "playbackEqBands": "10 frequency bands",
+  "playbackEqDb": "{value} dB",
+  "@playbackEqDb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqStepDown": "Lower by 0.5 dB",
+  "playbackEqStepUp": "Raise by 0.5 dB",
+  "playbackEqQuick": "Quick adjust",
+  "playbackEqPresets": "Presets",
+  "playbackEqSaveShort": "Save…",
+  "playbackEqMore": "More",
+  "playbackEqSaveAs": "Save as preset…",
+  "playbackEqRename": "Rename…",
+  "playbackEqDelete": "Delete preset",
+  "playbackEqSaveTitle": "Save preset",
+  "playbackEqRenameTitle": "Rename preset",
+  "playbackEqName": "Name",
+  "playbackEqNameTaken": "A preset with this name exists",
+  "playbackEqSave": "Save",
+  "playbackEqDeleted": "Deleted “{name}”",
+  "@playbackEqDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqAutoVolume": "Lower the volume automatically",
+  "playbackEqAutoVolumeDesc": "So that boosted bands do not clip. {state}.",
+  "@playbackEqAutoVolumeDesc": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqReducing": "Lowering by {db} dB",
+  "@playbackEqReducing": {
+    "placeholders": {
+      "db": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqNoReduction": "No need to lower yet",
+  "playbackEqAutoOff": "Off now",
+  "playbackEqPresetFlat": "Flat",
+  "playbackEqPresetBass": "Bass boost",
+  "playbackEqPresetTreble": "Treble boost",
+  "playbackEqPresetVocal": "Vocal",
+  "playbackEqPresetPop": "Pop",
+  "playbackEqPresetRock": "Rock",
+  "playbackEqPresetEdm": "Electronic",
+  "playbackEqPresetJazz": "Jazz",
+  "playbackEqPresetClassic": "Classical",
+  "playbackEqPresetNight": "Night"
 }
