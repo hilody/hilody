@@ -35,6 +35,8 @@ class _Resolver implements PlayableResolver {
   /// Track ids answered with a stream instead of a file.
   final remote = <int>{};
 
+  int durationMs = 1000;
+
   @override
   Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async => {
     for (final id in ids)
@@ -45,7 +47,7 @@ class _Resolver implements PlayableResolver {
               installId: 'i',
               sourceName: 's',
             )
-          : LocalFile('${dir.path}/${id.value}.flac', 1000),
+          : LocalFile('${dir.path}/${id.value}.flac', durationMs),
   };
 }
 
@@ -206,6 +208,14 @@ void main() {
     // Not retried on its own.
     await Future<void>.delayed(const Duration(milliseconds: 500));
     expect(jobs, hasLength(1));
+  });
+
+  test('a track over an hour is not decoded', () async {
+    resolver.durationMs = 60 * 60 * 1000 + 1;
+    final sub = watch();
+    await settle();
+    expect(sub.read(), isNull);
+    expect(jobs, isEmpty);
   });
 
   test('a remote stream has no spectrum', () async {

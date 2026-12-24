@@ -14,6 +14,10 @@ final _log = Logger('spectrum');
 /// Tracks whose spectrum stays in memory (about 216 KB for four minutes).
 const _remembered = 2;
 
+/// The native side gives no spectrum past this length, after decoding up to it
+/// (`MAX_SECONDS` in `hilody_media::spectrum`).
+const _longestMs = 60 * 60 * 1000;
+
 final spectrumStarterProvider = Provider<SpectrumStarter>(
   (ref) => startNativeSpectrum,
 );
@@ -45,6 +49,7 @@ final _trackSpectrumProvider = FutureProvider.autoDispose
       try {
         final playable = (await resolver.resolve([id]))[id];
         if (disposed || playable is! LocalFile) return null;
+        if ((playable.durationMs ?? 0) > _longestMs) return null;
         final stat = await statForKey(playable.path);
         if (disposed || stat == null) return null;
         final key = waveformCacheKey(playable.path, stat.$1, stat.$2);
