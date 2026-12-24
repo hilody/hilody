@@ -8,6 +8,8 @@ import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/domain/run/run_request.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:logging/logging.dart';
 
 import '../../support/async_settle.dart';
@@ -53,7 +55,11 @@ class _LateAdmission extends RunAdmission {
   _LateAdmission() : super(slots: 1);
 
   @override
-  Future<RunSlot?> acquire({CancelToken? abort, bool priority = false}) async {
+  Future<RunSlot?> acquire({
+    CancelToken? abort,
+    bool priority = false,
+    bool forPlayback = false,
+  }) async {
     final slot = await super.acquire(priority: priority);
     // reuse-ok: test-real-sleep: simulated-latency: a grant that arrives after the caller's timer fired
     await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -280,6 +286,28 @@ void main() {
       expect(r.engine.beginCalls, 0);
     },
   );
+
+  test('app runs wait for the slots of runAdmissionProvider', () async {
+    await start();
+    final admission = RunAdmission(slots: 1);
+    final state = StateHarness(
+      more: [
+        pluginEngineProvider.overrideWithValue(FakePluginEngine()),
+        runAdmissionProvider.overrideWithValue(admission),
+        pluginRowsProvider.overrideWithValue(h.rows),
+        pluginFilesProvider.overrideWithValue(h.files),
+        pluginConfigStoreProvider.overrideWithValue(h.config),
+        pluginStorageStoreProvider.overrideWithValue(h.storage),
+      ],
+    );
+    addTearDown(state.dispose);
+    final held = (await admission.acquire())!;
+    final run = state.container.read(pluginRunnerProvider).run(runRequest());
+    await until(() => admission.waiting == 1);
+    held.release();
+    expect(await run, isA<RunOk>());
+    expect(admission.inUse, 0);
+  });
 
   test('rebuilding pluginRunnerProvider keeps the stream slot held', () async {
     // Only so the shared tear-down has something to dispose.

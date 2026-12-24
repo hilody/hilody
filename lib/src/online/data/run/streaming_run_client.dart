@@ -100,6 +100,8 @@ class StreamingRunClient {
   /// [urgent] (the current track) cuts a search or browse run in flight of
   /// the same install; a prefetch passes false. A `stream` is never cut.
   /// [maxWait] overrides how long the call waits for its turn.
+  /// An urgent call may take the slot reserved for playback: a link that is
+  /// not fetched to be played (a download) passes `urgent: false`.
   Future<OnlineResult<StreamRead>> stream(
     String installId,
     String itemId, {
@@ -119,6 +121,7 @@ class StreamingRunClient {
         kinds: const {PluginKind.streaming},
         logInput: false,
         urgent: urgent,
+        forPlayback: urgent,
       ),
       urgent: urgent,
       cancel: cancel,

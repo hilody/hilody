@@ -163,6 +163,29 @@ fn reset_ends_jobs_waiting_for_a_host_that_never_answers() {
 }
 
 #[test]
+fn twelve_jobs_wait_in_fetch_at_the_same_time() {
+    let _s = serial();
+    let rt = Arc::new(PluginRuntime::new(RuntimeConfig::default()));
+    let host = FakeHost::never_answering();
+    let code = "function execute() { fetch('https://t.test/'); return Response.success(1); }";
+    let jobs: Vec<_> = (0..12)
+        .map(|_| start_with_host(&rt, code, host.clone()))
+        .collect();
+    let end = Instant::now() + Duration::from_secs(5);
+    while host.requests().len() < 12 && Instant::now() < end {
+        thread::sleep(Duration::from_millis(5));
+    }
+    let asked = host.requests().len();
+    rt.reset();
+    for h in jobs {
+        let r = h.join().unwrap();
+        assert_eq!(r.status, S::Cancelled, "{r:?}");
+    }
+    assert_eq!(asked, 12, "every job reached the host");
+    common::assert_no_missing_install_id();
+}
+
+#[test]
 fn reset_forgets_ids_that_have_not_started() {
     let _s = serial();
     let rt = PluginRuntime::new(RuntimeConfig::default());

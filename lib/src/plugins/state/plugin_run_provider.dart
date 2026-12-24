@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
+import '../../platform/state/device_memory_provider.dart';
 import '../data/net/plugin_http.dart';
 import '../data/net/plugin_http_stream.dart';
 import '../data/run/fetch_handler.dart';
@@ -43,6 +45,15 @@ final pluginStreamHandlerProvider = Provider<StreamFetchHandler>(
   ),
 );
 
+/// The slots of non-streaming runs, by the RAM of this device; one is kept for the
+/// link about to play.
+final runAdmissionProvider = Provider<RunAdmission>((ref) {
+  final memoryMb = ref.watch(deviceMemoryMbProvider);
+  final slots = runSlotsFor(memoryMb);
+  Logger('plugin_run').info('$slots run slots (RAM: ${memoryMb ?? '?'} MiB)');
+  return RunAdmission(slots: slots, reserved: 1);
+});
+
 /// The one slot of streaming runs. Watches nothing, so a rebuilt
 /// [pluginRunnerProvider] still sees a stream that is running.
 final streamRunAdmissionProvider = Provider<RunAdmission>(
@@ -74,6 +85,7 @@ final pluginRunnerProvider = Provider<PluginRunner>(
     handler: ref.watch(pluginFetchHandlerProvider),
     gate: ref.watch(pluginServicesProvider).runGate,
     pauses: ref.watch(pluginPausesProvider),
+    admission: ref.watch(runAdmissionProvider),
     streamAdmission: ref.watch(streamRunAdmissionProvider),
     streamHandler: ref.watch(pluginStreamHandlerProvider),
     rows: ref.watch(pluginRowsProvider),

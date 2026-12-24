@@ -63,8 +63,8 @@ scripts.
   (cut twice -> `QueuePreempted` -> `busy`). `lyrics` runs also set
   `yieldsToPriority: true` (cut by any priority waiter) and a 10 s queue cap.
   A caller's own cancel wins over preemption; a run that already completed is
-  kept; cross-install runs never preempt each other (urgent `stream` uses
-  `RunAdmission`'s priority FIFO instead).
+  kept; cross-install runs never preempt each other (urgent `stream` runs
+  with `forPlayback: true`: `RunAdmission`'s playback queue and reserved slot).
 - **`autocomplete` isolation.** Runs outside `InstallRunQueue` with
   `persistStorage: false` (empty storage, never saved) so typing never waits
   behind a search. Newer calls (or `cancelAutocomplete`) cancel older ones

@@ -249,8 +249,8 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
     services: ref.read(readingServicesProvider),
     mayRun: _maySend,
     keepSent: true,
-    // The plugin runtime has four slots: two readings and one translation
-    // still leave one for music.
+    // Two at a time is enough for a song and easy on the AI service; the link
+    // of the song to play has a plugin run slot of its own.
     parallel: 2,
     // AI services often fail once and answer the next time.
     serverRetryDelays: const [Duration(seconds: 2), Duration(seconds: 5)],
