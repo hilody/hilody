@@ -106,6 +106,28 @@ void main() {
     expect(await rig.fetch(refOf(again)), isA<RemoteCoverFiles>());
   });
 
+  // Installing from the repo again revives the row, so the folder name stays.
+  test(
+    'removing and installing from the repo again reopens the folder',
+    () async {
+      serve();
+      final row = await installKind('metadata');
+      final cache = rig.start();
+      await rig.fetch(refOf(row));
+
+      final purged = cache.changes.firstWhere((c) => c is CoverPurged);
+      await rig.rows.remove(row.installId);
+      await purged;
+      await cache.whenIdle();
+
+      final again = await installKind('metadata');
+      expect(groupOf(again), groupOf(row));
+      await pumpEventQueue();
+      await cache.whenIdle();
+      expect(await rig.fetch(refOf(again)), isA<RemoteCoverFiles>());
+    },
+  );
+
   test('a restart keeps the covers of an installed plugin', () async {
     serve();
     final row = await installKind('metadata');
