@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
+import '../../extension/domain/local_copies.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/remote_covers.dart'
     show DoneRemoteCoverLoad, remoteCoverOfTrack;
@@ -20,6 +21,7 @@ import '../domain/playable.dart';
 import '../domain/playback_focus.dart';
 import '../domain/remote_duration_store.dart';
 import '../domain/remote_playback.dart';
+import '../domain/track_bytes.dart';
 import '../domain/track_title_lookup.dart';
 import 'media_session_bridge.dart';
 
@@ -44,6 +46,14 @@ final cloudRemotePlaybackProvider = Provider<RemotePlayback>(
 final remotePlaybackProvider = Provider<RemotePlayback>(
   (ref) => const NoRemotePlayback(),
 );
+
+/// Opens the bytes of remote tracks. The library module overrides it for
+/// cloud accounts (lib/hilody.dart); default: nothing can be opened.
+final trackBytesProvider = Provider<TrackBytes>((ref) => const NoTrackBytes());
+
+/// Local copies kept by an extension; null when no extension keeps any.
+/// The app root overrides it from the extension registry.
+final localCopiesProvider = Provider<LocalCopies?>((ref) => null);
 
 final playableResolverProvider = Provider<PlayableResolver>(
   (ref) => LocalPlayableResolver(

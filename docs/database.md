@@ -386,9 +386,14 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
 
 ### Pro contract and external track references
 
-- Key columns of `tracks`, `sources`, `playlists`, `playlist_entries`, and
-  `play_log`, plus the four `tracks.status` values, are stable API for
-  `hilody-pro`. Albums are derived (no table).
+- Stable API for `hilody-pro`: the key columns of `play_log`, the four
+  `tracks.status` values, and these columns, which an extension may read with
+  SQL (albums are derived, no table):
+  - `tracks`: `id`, `uid`, `source_id`, `locator`, `status`, `size_bytes`,
+    `scan_error` (including the value `'cloud_gone'`)
+  - `sources`: `id`, `uid`, `kind`, `name`, `deleted_at`
+  - `playlists`: `id`, `uid`, `name`, `deleted_at`
+  - `playlist_entries`: `playlist_id`, `track_id`, `deleted_at`
 - `hilody-pro` tables share `hilody.db` via `AppDatabase.openedConnection()`,
   track their own schema version in `extension_schema`, never add indexes or
   triggers to public tables, use `ON DELETE RESTRICT` into `tracks`, and run the

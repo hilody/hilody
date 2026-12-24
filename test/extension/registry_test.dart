@@ -36,7 +36,48 @@ NavItem _nav(
   onSelect: onSelect,
 );
 
+class _Copies implements LocalCopies {
+  @override
+  Map<int, LocalCopyFile> get ready => const {};
+  @override
+  Stream<void> get changes => const Stream.empty();
+  @override
+  void reportBroken(int trackId) {}
+}
+
 void main() {
+  test('local copies and their UI are absent by default', () {
+    final registry = ExtensionRegistry();
+    expect(registry.localCopies, isNull);
+    expect(registry.localCopiesUi, isNull);
+  });
+
+  test('local copies and their UI are each set only once', () {
+    final registry = ExtensionRegistry()
+      ..setLocalCopies(_Copies())
+      ..setLocalCopiesUi(const LocalCopiesUi());
+    expect(() => registry.setLocalCopies(_Copies()), throwsStateError);
+    expect(
+      () => registry.setLocalCopiesUi(const LocalCopiesUi()),
+      throwsStateError,
+    );
+  });
+
+  test('an installed extension provides local copies and their UI', () {
+    final copies = _Copies();
+    const ui = LocalCopiesUi();
+    final registry = ExtensionRegistry()
+      ..install([
+        _Ext('copies', (r) {
+          r
+            ..setLocalCopies(copies)
+            ..setLocalCopiesUi(ui);
+        }),
+      ]);
+    expect(registry.localCopies, same(copies));
+    expect(registry.localCopiesUi, same(ui));
+  });
+
   test('nav items sort by order, ties keep registration order', () {
     final r = ExtensionRegistry()
       ..install([

@@ -165,7 +165,18 @@ list-like extension points (sorted stably by ascending `order` where ordered):
   `cloudSourceBlockProvider` says whether a kind is usable now)
 - `startupHooks`, `flushHooks`, `liveFlushHooks`, `beforeExitHooks`
 - `l10nDelegates`
+- `appStartHooks`: run after the first frame, once per `ProviderScope`
+  (`appStartHooksProvider`, called by `HilodyApp`)
 - `licenseService` (at most one extension may set it; defaults to `FreeLicenseService`)
+- `localCopies`, `localCopiesUi` (each set once; null by default)
+
+Local copies of remote tracks, who gives what to whom (no module reads
+`localCopies` / `localCopiesUi` yet, and nothing implements `TrackBytes`):
+
+| From | To | Contract |
+|---|---|---|
+| extension | app | `LocalCopies`, `LocalCopiesUi` |
+| app | extension | `TrackBytes` (`trackBytesProvider`), `networkCostProvider`, `StartupContext` |
 
 Each public module splits its registration by concern (`*_registration.dart`)
 and uses the DAG (not the registry) for direct cross-module composition.

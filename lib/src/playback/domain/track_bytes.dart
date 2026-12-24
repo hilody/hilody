@@ -1,0 +1,107 @@
+import '../../foundation/async/cancel_token.dart';
+
+/// The bytes of a remote track, for work that is not playback. Uses the
+/// lowest network priority.
+abstract interface class TrackBytes {
+  /// The tracks of [trackIds] whose bytes this build can open. The answer can
+  /// change when the `sources` table changes or a licence changes; callers ask
+  /// again then.
+  Future<Set<int>> supported(List<int> trackIds);
+
+  /// Opens the bytes of [trackId] from byte [start]. The body may stall
+  /// forever: the caller keeps its own timeout.
+  Future<TrackBytesResult> open(
+    int trackId, {
+    required int start,
+    required CancelToken cancel,
+  });
+}
+
+sealed class TrackBytesResult {
+  const TrackBytesResult();
+}
+
+final class TrackBody extends TrackBytesResult {
+  const TrackBody({
+    required this.bytes,
+    required this.offset,
+    required this.close,
+    this.totalBytes,
+    this.validator,
+    this.format,
+  });
+
+  /// Single subscription. Cancelling it closes the connection.
+  final Stream<List<int>> bytes;
+
+  /// First byte of [bytes]: the requested start, or 0 when the source sent
+  /// the file from the beginning instead.
+  final int offset;
+
+  /// Size of the whole file: from the answer, else the size the library
+  /// knows; null when neither is known.
+  final int? totalBytes;
+
+  /// An ETag when the source gave one.
+  final String? validator;
+
+  /// The detected audio format; only set when [offset] is 0.
+  final String? format;
+
+  /// Gives the connection up without reading [bytes].
+  final void Function() close;
+}
+
+final class TrackBytesRefused extends TrackBytesResult {
+  const TrackBytesRefused(this.kind, {this.retryAfter});
+
+  final TrackBytesFailure kind;
+
+  /// Only with [TrackBytesFailure.busy].
+  final Duration? retryAfter;
+}
+
+enum TrackBytesFailure {
+  /// A plugin track, or a source this build cannot use.
+  unsupported,
+
+  /// The device has no network.
+  offline,
+
+  /// No connection or a timeout: temporary.
+  unreachable,
+
+  /// The server asked to wait (429, 503, a host in backoff).
+  busy,
+
+  /// The account must sign in again.
+  needsLogin,
+
+  /// This one file may not be read.
+  denied,
+
+  /// The track is no longer on the server.
+  gone,
+
+  /// The requested start is at or past the end of the file.
+  pastEnd,
+
+  /// The first bytes are not an accepted audio format, or the body is
+  /// compressed.
+  notAudio,
+}
+
+/// Default: no remote track can be opened.
+class NoTrackBytes implements TrackBytes {
+  const NoTrackBytes();
+
+  @override
+  Future<Set<int>> supported(List<int> trackIds) async => const {};
+
+  @override
+  Future<TrackBytesResult> open(
+    int trackId, {
+    required int start,
+    required CancelToken cancel,
+  }) async => const TrackBytesRefused(TrackBytesFailure.unsupported);
+}
