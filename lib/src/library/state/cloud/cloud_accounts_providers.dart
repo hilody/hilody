@@ -1,6 +1,8 @@
 import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show RangeReadProvider;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -12,7 +14,6 @@ import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/cover_providers.dart';
 import '../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
 import '../../data/cloud/cloud_connections.dart';
@@ -73,7 +74,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   final controller = CloudSyncController(
     db,
     () => services().connections,
-    (provider) => provider is WebDavProvider
+    (provider) => provider is RangeReadProvider
         ? EnrichRunner.webDav(
             db,
             provider,

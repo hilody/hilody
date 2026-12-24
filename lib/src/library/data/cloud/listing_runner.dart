@@ -8,8 +8,7 @@ import '../../../database/database.dart' hide TrackEdits;
 import '../../../database/remote_library_folders.dart';
 import '../../../database/track_relocate.dart';
 import '../../../media/domain/library_keys.dart';
-import '../../../storage/data/webdav/webdav_depth1.dart';
-import '../../../storage/data/webdav/webdav_provider.dart';
+import '../../../platform/domain/local_audio_catalog.dart';
 import '../../domain/cloud/listing_scope.dart';
 import '../../domain/cloud/move_match.dart';
 import '../../domain/cloud/paged_listing.dart';
@@ -68,9 +67,6 @@ class ListingRunner {
     final rules = readRules?.call();
     final account = await CloudAccountsQuery(db).live(uid);
     final source = account.source;
-    if (source.kind != SourceKind.webdav) {
-      throw StateError('Cannot scan this source');
-    }
     final id = source.id;
     final live = LibraryFolders(
       (await liveRemoteLibraryFolders(db, id)).map((f) => f.folderKey),
@@ -80,9 +76,7 @@ class ListingRunner {
         .toSet();
     if (requested.isEmpty) return 0;
     final cursor = readCursor(account.mount.scanCursor, live);
-    if (provider case final WebDavProvider dav) {
-      dav.beginScan(cursor?.caps, full: full);
-    }
+    provider.beginScan(cursor?.caps, full: full);
     final state = ScanStateReaderImpl(db, id);
     final held = <String, int>{};
     final absent = <String>{};
@@ -799,5 +793,5 @@ bool _policyExcluded(String folderKey, String locator) {
       : locator.startsWith('$folderKey/')
       ? locator.substring(folderKey.length + 1)
       : locator;
-  return !audioKey(locator) || !scanKey(rel);
+  return !isAudioPath(locator) || rel.split('/').any(isSkippedFolderName);
 }

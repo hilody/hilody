@@ -94,6 +94,22 @@ class EtagListing extends FakeScanProvider {
   }
 }
 
+class Calls extends FakeScanProvider {
+  Calls(Fixture f) : super(files: f.files, probes: f.probes);
+  final calls = <Object>[];
+  @override
+  void beginScan(ScanCapabilities? stored, {required bool full}) =>
+      calls.addAll([?stored?.toJson(), full]);
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) {
+    calls.add('probe');
+    return super.probe(folderKey, cancel: cancel);
+  }
+}
+
 void main() {
   late Fixture f;
   late String uid;
@@ -114,6 +130,17 @@ void main() {
       'a': [song],
       'b': [b],
     });
+  });
+  test('a run starts the scan once, with the stored caps', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    await runner.run(uid, CancelToken());
+    for (final full in [false, true]) {
+      final provider = Calls(f);
+      await ListingRunner(f.db, provider).run(uid, CancelToken(), full: full);
+      expect(provider.calls.take(2), [caps.toJson(), full]);
+      expect(provider.calls.skip(2), isNotEmpty);
+      expect(provider.calls.skip(2), everyElement('probe'));
+    }
   });
   group('without a move key', () {
     const noKey = ScanCapabilities(

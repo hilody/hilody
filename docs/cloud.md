@@ -299,7 +299,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   truncated XML, depth >= 64, values > 65 536 chars, and > 32 MiB decompressed
   when `!infinity` (infinity yields 256-entry partial upserts). Guards repeats,
   depth > 32, `maxDavChildren` (20 000). Walks run <= 4 concurrent (`HostLimiter`,
-  30 s body-idle cancel). `DavBranchState` (`retainPresentTree`) skips equal-etag
+  30 s body-idle cancel). `ScanBranchState` (`retainPresentTree`) skips equal-etag
   branches; `listedChildren` returns saved subdirs for resumed generations.
 - **Range tags, sidecars, folder covers:** enrichment skips servers without range
   support; requires HTTP 206 with exact `Content-Range`/length (identity), closing

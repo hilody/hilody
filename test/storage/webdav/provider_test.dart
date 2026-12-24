@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_tree_listing.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -16,7 +15,7 @@ T unwrap<T>(Result<T, SourceError> result) => switch (result) {
   Err(:final error) => throw error,
 };
 
-class State implements DavBranchState {
+class State implements ScanBranchState {
   bool safe = true;
   @override
   Future<ScanNode?> readNode(String key) async =>
