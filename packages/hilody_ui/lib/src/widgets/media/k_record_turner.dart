@@ -12,13 +12,22 @@ const double recordDegreesPerSecond = 26;
 const Duration _longestStep = Duration(milliseconds: 100);
 
 /// The one ticker of the records below it, so that the labels of neighbours
-/// share one angle. It runs only while [turning] and without reduced motion,
-/// and [TickerMode] mutes it; the angle stays where it stopped.
+/// share one angle. It runs only while [turning], [seen] and without reduced
+/// motion, and [TickerMode] mutes it; the angle stays where it stopped.
 class KRecordTurner extends StatefulWidget {
-  const KRecordTurner({super.key, required this.turning, required this.child});
+  const KRecordTurner({
+    super.key,
+    required this.turning,
+    this.seen = true,
+    required this.child,
+  });
 
   /// The song plays. Records below are also drawn paler without it.
   final bool turning;
+
+  /// False while nothing of the records shows: they stand still and keep
+  /// their colour.
+  final bool seen;
   final Widget child;
 
   static KRecordTurn of(BuildContext context) =>
@@ -65,7 +74,10 @@ class _KRecordTurnerState extends State<KRecordTurner>
   }
 
   void _run() {
-    final run = widget.turning && !MediaQuery.disableAnimationsOf(context);
+    final run =
+        widget.turning &&
+        widget.seen &&
+        !MediaQuery.disableAnimationsOf(context);
     final ticker = _ticker ??= run ? createTicker(_tick) : null;
     if (ticker == null || run == ticker.isActive) return;
     if (run) {

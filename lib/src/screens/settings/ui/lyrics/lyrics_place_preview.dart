@@ -11,7 +11,11 @@ class LyricsPlacePreview extends StatelessWidget {
     required this.place,
     this.bleed = false,
     this.arc = false,
+    this.disc = false,
   });
+
+  /// The record behind the album cover in the square's place.
+  final bool disc;
 
   /// The full-width cover with a round lower edge (with [bleed]).
   final bool arc;
@@ -27,6 +31,32 @@ class LyricsPlacePreview extends StatelessWidget {
 
   Widget _roundEdge(Widget cover) =>
       arc ? ClipPath(clipper: const _ArcEdge(), child: cover) : cover;
+
+  /// The record behind, the album cover in front of its right half.
+  Widget _disc(ColorScheme scheme) => SizedBox.square(
+    dimension: _cover,
+    child: Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: _cover * 0.09,
+          child: _record(scheme, _cover * 0.82),
+        ),
+        Positioned(
+          left: _cover * 0.345,
+          top: _cover * 0.18,
+          width: _cover * 0.64,
+          height: _cover * 0.64,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              borderRadius: KRadius.xs,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -56,49 +86,52 @@ class LyricsPlacePreview extends StatelessWidget {
       child: ClipRect(
         child: Column(
           children: [
-            _roundEdge(
-              Container(
-                width: bleed ? double.infinity : _cover,
-                height: bleed ? _cover + KSpace.x2 : _cover,
-                decoration: BoxDecoration(
-                  color: bleed && !arc
+            if (disc)
+              _disc(scheme)
+            else
+              _roundEdge(
+                Container(
+                  width: bleed ? double.infinity : _cover,
+                  height: bleed ? _cover + KSpace.x2 : _cover,
+                  decoration: BoxDecoration(
+                    color: bleed && !arc
+                        ? null
+                        : scheme.primary.withValues(alpha: 0.55),
+                    borderRadius: bleed ? null : KRadius.sm,
+                    // Its lower part fades into the page, as the picture does.
+                    gradient: !bleed || arc
+                        ? null
+                        : LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              scheme.primary.withValues(alpha: 0.55),
+                              for (final s in fade)
+                                scheme.primary.withValues(
+                                  alpha: 0.55 * (1 - s.coverage),
+                                ),
+                            ],
+                            stops: [0, for (final s in fade) s.stop],
+                          ),
+                  ),
+                  // The lyrics side of the cover: the sung line among its lines.
+                  child: place != LyricsNowPlayingPlace.cover
                       ? null
-                      : scheme.primary.withValues(alpha: 0.55),
-                  borderRadius: bleed ? null : KRadius.sm,
-                  // Its lower part fades into the page, as the picture does.
-                  gradient: !bleed || arc
-                      ? null
-                      : LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            scheme.primary.withValues(alpha: 0.55),
-                            for (final s in fade)
-                              scheme.primary.withValues(
-                                alpha: 0.55 * (1 - s.coverage),
-                              ),
-                          ],
-                          stops: [0, for (final s in fade) s.stop],
+                      : Padding(
+                          padding: const EdgeInsets.all(KSpace.x3),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            spacing: 6,
+                            children: [
+                              bar(5),
+                              bar(7, scheme.primary),
+                              bar(5),
+                              bar(5),
+                            ],
+                          ),
                         ),
                 ),
-                // The lyrics side of the cover: the sung line among its lines.
-                child: place != LyricsNowPlayingPlace.cover
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsets.all(KSpace.x3),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          spacing: 6,
-                          children: [
-                            bar(5),
-                            bar(7, scheme.primary),
-                            bar(5),
-                            bar(5),
-                          ],
-                        ),
-                      ),
               ),
-            ),
             gap,
             if (place == LyricsNowPlayingPlace.under) ...[
               part(1, 5, scheme.primary),
@@ -172,6 +205,27 @@ class LyricsPlacePreview extends StatelessWidget {
     );
   }
 }
+
+/// A small record: black with its label.
+Widget _record(ColorScheme scheme, double side) => Container(
+  width: side,
+  height: side,
+  alignment: Alignment.center,
+  decoration: const BoxDecoration(
+    color: Color(0xFF09090A),
+    shape: BoxShape.circle,
+  ),
+  child: FractionallySizedBox(
+    widthFactor: 0.42,
+    heightFactor: 0.42,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.55),
+        shape: BoxShape.circle,
+      ),
+    ),
+  ),
+);
 
 /// The round lower edge, squeezed to the box of the drawing.
 class _ArcEdge extends CustomClipper<Path> {

@@ -4556,6 +4556,8 @@
   "settingsCoverBleedDesc": "To the screen edges, fading into the page",
   "settingsCoverArc": "Arc",
   "settingsCoverArcDesc": "Round lower edge with the seek bar along it",
+  "settingsCoverDisc": "Record",
+  "settingsCoverDiscDesc": "Album cover with a turning record behind it",
   "settingsAppearanceSeekBar": "Seek bar",
   "settingsAppearanceWindowFrame": "System window frame",
   "settingsSeekBarStyleBars": "Bars",

@@ -26,6 +26,7 @@ import '../../../../playback/domain/now_playing_cover.dart';
 import '../../../../playback/state/cover_top_color_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
+import '../../../../playback/ui/play_mark_for.dart';
 import '../../../../playback/ui/playback_time_row.dart';
 import '../../../../playback/ui/playback_waveform_seek_bar.dart';
 import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
@@ -125,6 +126,16 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   /// Keeps the deck's page when it moves between pinned and scrolled.
   final _deckKey = GlobalKey();
 
+  /// Set while records show, so that they may turn.
+  final _records = ValueNotifier(false);
+
+  void _showRecords(bool show) {
+    if (_records.value == show) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _records.value = show;
+    });
+  }
+
   /// The lyrics kind the page last drew.
   NowPlayingLyricsKind _drawn = NowPlayingLyricsKind.card;
 
@@ -212,6 +223,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   @override
   void dispose() {
     _topCovered.dispose();
+    _records.dispose();
     _swipe.dispose();
     super.dispose();
   }
@@ -226,7 +238,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     // one of those where it fits.
     final kind = ref.watch(nowPlayingCoverProvider);
     final bleed =
-        kind != NowPlayingCoverKind.square && NowPlayingBleed.drawnOn(context);
+        (kind == NowPlayingCoverKind.bleed ||
+            kind == NowPlayingCoverKind.arc) &&
+        NowPlayingBleed.drawnOn(context);
+    final disc = kind == NowPlayingCoverKind.disc;
     final trackId = ref.watch(
       nowPlayingProvider.select((n) => n.value?.trackId),
     );
@@ -396,6 +411,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                     Theme.of(context).textTheme,
                     bleed: bleed && arc == null,
                     arc: arc,
+                    album: disc ? KDiscCover.albumSide(budget) : null,
                     shade: !overPicture
                         ? null
                         : dark
@@ -403,6 +419,8 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                         : scrim,
                     shadeHeight: topInset * 2,
                   );
+                  // The lyrics side covers the record.
+                  _showRecords(disc && !dark);
                   _report(
                     overPicture && !_topCovered.value
                         ? (dark ? Brightness.light : ink)
@@ -419,6 +437,8 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                       heightBudget: budget,
                       twoSided: twoSided,
                       onOpenLyrics: widget.onOpenLyrics,
+                      disc: disc,
+                      panelProgress: widget.panelProgress,
                     ),
                   );
                 },
@@ -512,8 +532,42 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     );
   }
 
-  Widget _wrapBody(Widget body) =>
-      MobileNowPlaying.debugBodyWrapper?.call(body) ?? body;
+  Widget _wrapBody(Widget body) => _Turner(
+    flight: widget.flight,
+    records: _records,
+    child: MobileNowPlaying.debugBodyWrapper?.call(body) ?? body,
+  );
+}
+
+/// Turns the records of the page: only while sound plays, there is a song and
+/// they are what is seen. A flight and the queue stop them where they are.
+class _Turner extends ConsumerWidget {
+  const _Turner({
+    required this.flight,
+    required this.records,
+    required this.child,
+  });
+
+  final FlightSource flight;
+  final ValueListenable<bool> records;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playing =
+        ref.watch(isPlayingProvider) &&
+        !ref.watch(isWaitingForSoundProvider) &&
+        ref.watch(hasCurrentTrackProvider);
+    return ListenableBuilder(
+      listenable: Listenable.merge([flight.hidden, records]),
+      child: child,
+      builder: (context, child) => KRecordTurner(
+        turning: playing,
+        seen: records.value && !flight.hidden.value,
+        child: child!,
+      ),
+    );
+  }
 }
 
 /// The cover as the page's handle: a mouse pull from it collapses the page

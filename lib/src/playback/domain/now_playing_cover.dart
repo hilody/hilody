@@ -9,4 +9,7 @@ enum NowPlayingCoverKind {
   /// The picture from the top edge with a round lower edge, the seek bar
   /// bent along it.
   arc,
+
+  /// A record behind the album cover, in the square's place.
+  disc,
 }

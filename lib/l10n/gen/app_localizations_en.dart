@@ -5944,6 +5944,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Round lower edge with the seek bar along it';
 
   @override
+  String get settingsCoverDisc => 'Record';
+
+  @override
+  String get settingsCoverDiscDesc =>
+      'Album cover with a turning record behind it';
+
+  @override
   String get settingsAppearanceSeekBar => 'Seek bar';
 
   @override

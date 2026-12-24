@@ -5267,6 +5267,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsCoverArcDesc => 'Mép dưới cong, thanh tua chạy theo mép';
 
   @override
+  String get settingsCoverDisc => 'Đĩa';
+
+  @override
+  String get settingsCoverDiscDesc => 'Bìa album, đĩa than quay ở sau';
+
+  @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
 
   @override

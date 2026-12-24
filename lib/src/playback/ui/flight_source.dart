@@ -17,6 +17,7 @@ class FlightLook {
     this.coverShade,
     this.coverShadeHeight = 0,
     this.coverArc,
+    this.coverDecodeSize,
     this.prominentNext = true,
     this.playInset = 0,
     this.maxTextScale,
@@ -38,6 +39,10 @@ class FlightLook {
 
   /// The round lower edge the cover is cut to on this surface.
   final ArcGeometry? coverArc;
+
+  /// The size the surface's picture is decoded at, so that the flight does
+  /// not decode it again; null for the cover box's.
+  final double? coverDecodeSize;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).

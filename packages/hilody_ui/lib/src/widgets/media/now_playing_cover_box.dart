@@ -15,7 +15,12 @@ class NowPlayingCoverBox extends StatelessWidget {
     required this.builder,
     this.wrapCover,
     this.heightBudget,
+    this.plain = false,
   });
+
+  /// The box alone, without corners and shadow: what [builder] draws has its
+  /// own shape (the disc).
+  final bool plain;
 
   /// The cover never shrinks below this to make room (the page scrolls
   /// instead), unless the width allows less.
@@ -85,6 +90,13 @@ class NowPlayingCoverBox extends StatelessWidget {
           return Center(child: wrapCover?.call(picture) ?? picture);
         }
         final side = sideWithin(box.maxWidth, heightBudget);
+        if (plain) {
+          final box = SizedBox.square(
+            dimension: side,
+            child: builder(context, side),
+          );
+          return Center(child: wrapCover?.call(box) ?? box);
+        }
         final scheme = Theme.of(context).colorScheme;
         final cover = DecoratedBox(
           decoration: BoxDecoration(

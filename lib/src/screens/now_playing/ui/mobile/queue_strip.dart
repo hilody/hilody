@@ -25,12 +25,16 @@ FlightLook nowPlayingFlightLook(
   Color? shade,
   double shadeHeight = 0,
   ArcGeometry? arc,
+  double? album,
 }) => FlightLook(
   title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
   coverRadius: bleed || arc != null
       ? BorderRadius.zero
+      : album != null
+      ? KDiscCover.albumRadius
       : _nowPlayingCoverRadius,
+  coverDecodeSize: album,
   coverArc: arc,
   coverFade: bleed ? NowPlayingBleed.fade : 0,
   coverShade: shade,
@@ -97,6 +101,8 @@ class StripCover extends ConsumerWidget {
         round != null || (from?.coverFade ?? 0) > 0 || (to?.coverFade ?? 0) > 0;
     final fullDecode =
         decodeSize ??
+        from?.coverDecodeSize ??
+        to?.coverDecodeSize ??
         NowPlayingCoverBox.fullDecodeSizeOf(context, bleed: bleed);
     final cover = Stack(
       fit: StackFit.passthrough,

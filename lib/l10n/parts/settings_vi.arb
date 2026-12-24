@@ -65,6 +65,8 @@
   "settingsCoverBleedDesc": "Tới mép màn, mờ dần vào nền",
   "settingsCoverArc": "Cong",
   "settingsCoverArcDesc": "Mép dưới cong, thanh tua chạy theo mép",
+  "settingsCoverDisc": "Đĩa",
+  "settingsCoverDiscDesc": "Bìa album, đĩa than quay ở sau",
   "settingsAppearanceSeekBar": "Thanh tua",
   "settingsAppearanceWindowFrame": "Khung cửa sổ của hệ thống",
   "settingsSeekBarStyleBars": "Vạch",

@@ -7356,6 +7356,18 @@ abstract class AppLocalizations {
   /// **'Round lower edge with the seek bar along it'**
   String get settingsCoverArcDesc;
 
+  /// No description provided for @settingsCoverDisc.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get settingsCoverDisc;
+
+  /// No description provided for @settingsCoverDiscDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Album cover with a turning record behind it'**
+  String get settingsCoverDiscDesc;
+
   /// No description provided for @settingsAppearanceSeekBar.
   ///
   /// In en, this message translates to:
