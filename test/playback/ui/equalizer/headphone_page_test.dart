@@ -176,6 +176,25 @@ void main() {
     expect(find.text('In-ear · c · 4620'), findsOneWidget);
   });
 
+  testWidgets('undoing a delete leaves one headphone preset', (tester) async {
+    final host = await _open(tester, FakeAutoEqFetcher());
+    await _openList(tester);
+    await _pick(tester, _hd600);
+    await tapShown(tester, find.byType(KMoreButton));
+    await tester.tap(find.text('Delete preset'));
+    await settle(tester);
+    // Kept now: the bar closes by itself while the list is used.
+    final undo = tester
+        .widget<SnackBarAction>(find.byType(SnackBarAction))
+        .onPressed;
+    await _openList(tester);
+    await _pick(tester, _earpods);
+    undo();
+    await settle(tester);
+    expect([for (final p in host.presets) p.name], [_hd600]);
+    expect(host.saved.preset, host.presets.single.id);
+  });
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(
