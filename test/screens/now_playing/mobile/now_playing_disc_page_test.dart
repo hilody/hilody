@@ -357,7 +357,18 @@ void main() {
         matching: find.byType(FadeTransition),
       );
       final panel = host.container.read(nowPlayingPanelProvider.notifier);
-      for (final go in [panel.openQueue, panel.open]) {
+      // From the page, back, and straight from the mini player.
+      for (final (fromMini, go) in [
+        (false, panel.openQueue),
+        (false, panel.open),
+        (true, panel.openQueue),
+      ]) {
+        if (fromMini) {
+          collapsePlayer(tester);
+          await tester.pump();
+          await settlePanel(tester);
+          await settleIo(tester);
+        }
         go();
         final seen = <double>[];
         for (var i = 0; i < 80; i++) {
