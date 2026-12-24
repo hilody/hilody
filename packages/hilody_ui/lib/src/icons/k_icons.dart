@@ -221,6 +221,9 @@ abstract final class KIcons {
   static const IconData skill = FluentIcons.lightbulb_filament_24_regular;
   static const IconData skillSlash = FluentIcons.slash_forward_24_regular;
 
+  /// The "no skill" row of the skill picker.
+  static const IconData skillNone = FluentIcons.prohibited_24_regular;
+
   /// The prompt templates of the AI chat.
   static const IconData promptTemplates = FluentIcons.chat_multiple_24_regular;
 

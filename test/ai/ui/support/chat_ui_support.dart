@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/state/ai_skill_providers.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -410,6 +413,26 @@ AiConversation historyConversation(
   lastMessageAt: at,
 );
 
+/// The user's skills of every chat screen test.
+class FakeSkills extends Notifier<List<AiSkill>> {
+  @override
+  List<AiSkill> build() => const [];
+
+  void set(List<AiSkill> skills) => state = skills;
+}
+
+final fakeSkillsProvider = NotifierProvider<FakeSkills, List<AiSkill>>(
+  FakeSkills.new,
+);
+
+/// Reads the skill of the latest user message of a conversation (below
+/// `beforeSeq` when given); a test overrides it to answer, or to hold.
+final fakeLatestSkillProvider =
+    Provider<Future<SkillPart?> Function(int conversationId, int? beforeSeq)>(
+      (ref) =>
+          (_, _) async => null,
+    );
+
 /// Overrides that stand in for the engine behind the chat screens.
 List<Override> chatUiOverrides({
   required FakeChatSession session,
@@ -418,6 +441,10 @@ List<Override> chatUiOverrides({
   DateTime Function()? historyClock,
 }) => [
   chatSessionProvider.overrideWith(() => session),
+  aiSkillsProvider.overrideWith((ref) async => ref.watch(fakeSkillsProvider)),
+  latestUserSkillProvider.overrideWith(
+    (ref, key) => ref.watch(fakeLatestSkillProvider)(key.$1, key.$2),
+  ),
   chatPluginsProvider.overrideWith(
     (ref) => AsyncData(
       plugins ?? (withPlugin ? ref.watch(fakeChatPluginsProvider) : const []),

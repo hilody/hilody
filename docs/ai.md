@@ -65,7 +65,11 @@ A disabled group hides its tools from the model and causes `mayExecute` to
 refuse them. The skill of the latest user message narrows the offered tools
 (`offeredTools(allowed:)`, from `skillToolScope`): a call to a tool it does not
 list is a parser refusal, stored `skipped`; `mayExecute` knows nothing of
-skills. `AiTool.run` validates arguments against the schema (returning an
+skills.
+While it does, an older turn that called a tool the request does not offer is
+sent as text (`buildChatInput`): a provider may refuse such calls, and a model
+may repeat them. A turn sent as text that has no text of its own says in one
+line which calls were done. `AiTool.run` validates arguments against the schema (returning an
 error outcome on schema failures without crash reporting) and lets unexpected
 exceptions from `call` propagate to `ToolBatch` so `ctx.report(e, s)` receives
 the error and stack trace while storing `'tool failed'`.
@@ -281,12 +285,20 @@ the error and stack trace while storing `'tool failed'`.
 - **The chosen skill (`state/chat_view/composer_skill.dart`):** `send` takes it
   itself, so every caller carries it; a failed read is `SendFailed`, never a
   send without it. The choice per conversation (`composerSkillOverridesProvider`,
-  a skill or none) is in memory; without one `activeSkillProvider` follows the
+  a skill or none) is in memory; without one `composerSkillProvider` follows the
   latest user message, so after a restart a removed skill is back. A deleted
   skill reads as none. An accepted send stores what it sent as the choice
   unless the user chose meanwhile; `newConversation` and deleting clear it.
   A send while its chat is being closed is refused, so the text never lands in
   another chat without its skill.
+- **Size check of a skill:** `ChatSessionController.send` builds the round's
+  request with `buildChatInput` before storing. Too large with the skill and
+  fine without it, or parts over `partsJsonBytes`, gives `SendSkillTooLarge`
+  and stores nothing.
+- **What shows is what is sent (`composer_skill.dart`):** `activeSkill` is the
+  one rule for the chip and the send. After a failed read the chip is empty, so
+  the next send only reads again, shows the skill and fails ("could not send");
+  the one after it goes.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

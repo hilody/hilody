@@ -11,6 +11,7 @@ import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_draft.dart';
 import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/composer_send.dart';
+import '../../state/chat_view/composer_skill.dart';
 import '../../state/chat_view/composer_view.dart';
 import '../../state/chat_view/prompt_apply.dart';
 import '../composer_draft_binding.dart';
@@ -21,6 +22,7 @@ import 'composer_text_controller.dart';
 import 'context_chips.dart';
 import 'plugin_picker.dart';
 import 'prompt_chips.dart';
+import 'skill_chip.dart';
 
 final _log = Logger('ai.composer');
 
@@ -53,9 +55,11 @@ class Composer extends StatelessWidget {
             const PromptChips(large: false),
             const SizedBox(height: KSpace.x2),
           ],
-          ComposerDraftBinding(
-            builder: (context, controller, focus) =>
-                _ComposerBox(controller: controller, focusNode: focus),
+          Flexible(
+            child: ComposerDraftBinding(
+              builder: (context, controller, focus) =>
+                  _ComposerBox(controller: controller, focusNode: focus),
+            ),
           ),
         ],
       ),
@@ -153,11 +157,13 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
     final scheme = Theme.of(context).colorScheme;
     final view = ref.watch(composerViewProvider);
     final notice = view.notice;
+    final skill = ref.watch(composerSkillProvider).value;
     return ComposerField(
       controller: widget.controller,
       focusNode: widget.focusNode,
       editable: view.fieldEditable,
       missing: missingVariableNames(notice),
+      skillsEnabled: view.skillPickerEnabled,
       onSubmit: _send,
       frame: (field) => DecoratedBox(
         decoration: BoxDecoration(
@@ -175,22 +181,42 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (notice != null) ...[
-                ComposerNoticeView(
-                  notice: notice,
-                  model: view.model,
-                  onPickPlugin: () => showPluginPicker(context, ref),
-                  // The button row opens it, anchored to the model button.
-                  onPickModel: () =>
-                      ref.read(modelPickerRequestProvider.notifier).request(),
-                  onSendShort: () => _send(shortVersion: true),
+              // In a short window what is above the field scrolls; the field
+              // and the buttons stay.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (notice != null) ...[
+                        ComposerNoticeView(
+                          notice: notice,
+                          model: view.model,
+                          onPickPlugin: () => showPluginPicker(context, ref),
+                          // The button row opens it, anchored to the model button.
+                          onPickModel: () => ref
+                              .read(modelPickerRequestProvider.notifier)
+                              .request(),
+                          onSendShort: () => _send(shortVersion: true),
+                        ),
+                        const SizedBox(height: KSpace.x2),
+                      ],
+                      if (view.fieldEditable) ...[
+                        ContextChips(
+                          struck: view.struckChips,
+                          leading: skill == null
+                              ? null
+                              : SkillChip(
+                                  skill: skill,
+                                  struck: notice?.skill?.skillId == skill.id,
+                                ),
+                        ),
+                        const SizedBox(height: KSpace.x2),
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: KSpace.x2),
-              ],
-              if (view.fieldEditable) ...[
-                ContextChips(struck: view.struckChips),
-                const SizedBox(height: KSpace.x2),
-              ],
+              ),
               field,
               const SizedBox(height: KSpace.x1),
               ComposerButtons(view: view, onSend: _send, onStop: _stop),

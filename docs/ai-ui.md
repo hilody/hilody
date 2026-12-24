@@ -102,6 +102,36 @@ so swaps are seamless:
     `ChatSurface` puts around its body and composer. It takes no focus; a tap
     outside closes it and still lands; Esc closes only the list (`KEscClaim`).
     Desktop tints the first row, mobile none until an arrow key.
+  - **Skills in the composer (`skill_slash.dart`, `skill_picker.dart`,
+    `skill_chip.dart`):** a field that is one `/word` with the caret at its end
+    opens the "/" list; unlike `{{` the composing text counts, and a field
+    that starts with `/` never opens `{{`. It lists skills with `showInSlash`
+    by name or name slug, then description; a skill with a bad variable is
+    dimmed (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
+    Enter / Tab, the phone by tap; while the list has rows Enter never sends,
+    nor does a held Enter. The marked row is kept by skill id. The skill button
+    opens a picker of every skill. Both are locked while a turn runs; the
+    chip's × is not; a chat whose plugin is gone draws no button. Chip, button
+    and notes read `composerSkillProvider` (an `AsyncValue`: loading and error
+    are not "no skill"), which never holds another chat's skill. While it
+    loads, Send, Enter and the prompt chips do nothing.
+  - **Skill notes:** a refused send that the skill caused (missing variable,
+    too long a value, the whole block over the model's window) leaves a note
+    carrying conversation and skill (`SkillOwner`), with [Bỏ skill] and no ×.
+    It goes with that skill, the loaded song, a tool group switched on or an
+    edit of the text; a late result for another skill or chat shows none, nor
+    does a skill too large for another model than the chosen one. The
+    size notes (the field's too) also go with another model or plugin. The
+    listeners write after the frame: a paused one fires while the returning
+    chat builds. A skill's missing variable does not mark the field.
+  - **Short windows:** `ChatSurface` bounds the composer by the chat's height
+    and what is above the field scrolls. The field itself does not shrink:
+    six lines at 200 % in a chat under about 370 high still push the buttons
+    out.
+  - **On messages:** the bubble shows "/ name" before the context chips, the
+    answer's footer "time · model · / name", wrapping onto more lines, the dot
+    after a part; its time opens by tap or focus, not by hover. A turn that starts above the
+    loaded window takes its name from `latestUserSkillProvider`.
 - **Cards (`lib/src/ai/ui/cards/`):**
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
     `UnknownResultCard`, `TurnNoticeCard`. `SkippedCard` derives its

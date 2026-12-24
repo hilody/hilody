@@ -12424,7 +12424,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatComposerLabel => 'Message';
 
   @override
-  String get aiChatComposerHint => 'Ask about your music…';
+  String get aiChatComposerHint =>
+      'Ask about your music… (/ to choose a skill)';
 
   @override
   String get aiChatComposerHintLocked => 'Choose a plugin to continue…';
@@ -13934,6 +13935,145 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiChatCardAutoAfterSource =>
       'Because the AI just read results from an online source.';
+
+  @override
+  String get aiChatSkillButton => 'Skill for the message';
+
+  @override
+  String aiChatSkillButtonActive(String name) {
+    return 'Skill: $name (or type / in the message box)';
+  }
+
+  @override
+  String get aiChatSkillPickerCaption =>
+      'Sent with this message and the next ones, until you take the skill off.';
+
+  @override
+  String get aiChatSkillNone => 'No skill';
+
+  @override
+  String get aiChatSkillManage => 'Manage skills';
+
+  @override
+  String get aiChatSkillManageMore => 'Manage skills…';
+
+  @override
+  String get aiChatSkillBroken => 'Bad variable · fix it in Settings';
+
+  @override
+  String get aiChatSkillListLabel => 'Choose a skill';
+
+  @override
+  String get aiChatSkillListTitle => 'Skill';
+
+  @override
+  String aiChatSkillListTitleQuery(String query) {
+    return 'Skill · “/$query”';
+  }
+
+  @override
+  String get aiChatSkillKeyHint => '↑ ↓ select · Enter use · Esc close';
+
+  @override
+  String get aiChatSkillKeyHintSend => 'Enter sends as a message · Esc close';
+
+  @override
+  String aiChatSkillNoMatch(String query) {
+    return 'No skill matches “/$query”.';
+  }
+
+  @override
+  String aiChatSkillRemove(String name) {
+    return 'Remove skill $name';
+  }
+
+  @override
+  String get aiChatSkillStruckHint => 'This skill cannot be sent yet';
+
+  @override
+  String get aiChatSkillDrop => 'Remove skill';
+
+  @override
+  String aiChatSkillUsed(String name) {
+    return 'Skill used: $name';
+  }
+
+  @override
+  String aiChatSkillNoticeLyrics(String skill, String variable) {
+    return 'Skill $skill needs $variable but the playing song has no lyrics. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticePlaying(String skill, String variable) {
+    return 'Skill $skill needs $variable but nothing is playing. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeQueue(String skill, String variable) {
+    return 'Skill $skill needs $variable but the queue is empty. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeGroupOff(
+    String skill,
+    String variable,
+    String group,
+  ) {
+    return 'Skill $skill needs $variable but the “$group” tool is off. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeInput(String skill, String variable) {
+    return '$variable cannot be filled in skill $skill. Fix the skill in Settings. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeOversize(
+    String variables,
+    String skill,
+    String model,
+  ) {
+    return '$variables of skill $skill is too large to send to $model.';
+  }
+
+  @override
+  String aiChatSkillNoticeOversizeQueue(
+    String variable,
+    String skill,
+    int count,
+    String model,
+  ) {
+    return '$variable of skill $skill has $count songs, over the limit $model accepts.';
+  }
+
+  @override
+  String aiChatSkillNoticeTooLarge(String skill, String model) {
+    return 'Skill $skill with this message is over the limit $model accepts. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatNoticeMissingValue(String variable) {
+    return 'The playing song has no value for $variable, so it could not be filled. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeValue(String skill, String variable) {
+    return 'Skill $skill needs $variable but the playing song has no such value. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatNoticeMissingUnavailable(String variable) {
+    return 'The assistant cannot read the playing song, so $variable cannot be filled. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeUnavailable(String skill, String variable) {
+    return 'Skill $skill needs $variable but the assistant cannot read the playing song. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String get aiChatSkillButtonTooltip =>
+      'Choose a skill (or type / in the message box)';
 
   @override
   String get aiSetServicesTitle => 'AI services';

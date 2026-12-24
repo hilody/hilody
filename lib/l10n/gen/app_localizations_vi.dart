@@ -11462,7 +11462,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatComposerLabel => 'Tin nhắn';
 
   @override
-  String get aiChatComposerHint => 'Hỏi về nhạc của bạn…';
+  String get aiChatComposerHint => 'Hỏi về nhạc của bạn… (/ để chọn skill)';
 
   @override
   String get aiChatComposerHintLocked => 'Chọn plugin để tiếp tục…';
@@ -12750,6 +12750,144 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiChatCardAutoAfterSource =>
       'Vì AI vừa đọc kết quả từ nguồn online.';
+
+  @override
+  String get aiChatSkillButton => 'Skill cho tin nhắn';
+
+  @override
+  String aiChatSkillButtonActive(String name) {
+    return 'Skill: $name (hoặc gõ / trong ô nhập)';
+  }
+
+  @override
+  String get aiChatSkillPickerCaption =>
+      'Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.';
+
+  @override
+  String get aiChatSkillNone => 'Không dùng skill';
+
+  @override
+  String get aiChatSkillManage => 'Quản lý skill';
+
+  @override
+  String get aiChatSkillManageMore => 'Quản lý skill…';
+
+  @override
+  String get aiChatSkillBroken => 'Biến lỗi · sửa trong Cài đặt';
+
+  @override
+  String get aiChatSkillListLabel => 'Chọn skill';
+
+  @override
+  String get aiChatSkillListTitle => 'Skill';
+
+  @override
+  String aiChatSkillListTitleQuery(String query) {
+    return 'Skill · “/$query”';
+  }
+
+  @override
+  String get aiChatSkillKeyHint => '↑ ↓ chọn · Enter dùng · Esc đóng';
+
+  @override
+  String get aiChatSkillKeyHintSend => 'Enter gửi như tin thường · Esc đóng';
+
+  @override
+  String aiChatSkillNoMatch(String query) {
+    return 'Không có skill khớp “/$query”.';
+  }
+
+  @override
+  String aiChatSkillRemove(String name) {
+    return 'Bỏ skill $name';
+  }
+
+  @override
+  String get aiChatSkillStruckHint => 'Skill này chưa gửi được';
+
+  @override
+  String get aiChatSkillDrop => 'Bỏ skill';
+
+  @override
+  String aiChatSkillUsed(String name) {
+    return 'Skill đã dùng: $name';
+  }
+
+  @override
+  String aiChatSkillNoticeLyrics(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng bài đang phát không có lời. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticePlaying(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng không có bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeQueue(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng hàng đợi trống. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeGroupOff(
+    String skill,
+    String variable,
+    String group,
+  ) {
+    return 'Skill $skill cần $variable nhưng công cụ “$group” đang tắt. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeInput(String skill, String variable) {
+    return '$variable không điền được trong skill $skill. Sửa skill trong Cài đặt. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeOversize(
+    String variables,
+    String skill,
+    String model,
+  ) {
+    return '$variables của skill $skill quá lớn để gửi tới $model.';
+  }
+
+  @override
+  String aiChatSkillNoticeOversizeQueue(
+    String variable,
+    String skill,
+    int count,
+    String model,
+  ) {
+    return '$variable của skill $skill có $count bài, quá giới hạn gửi của $model.';
+  }
+
+  @override
+  String aiChatSkillNoticeTooLarge(String skill, String model) {
+    return 'Skill $skill cùng tin này quá lớn so với giới hạn gửi của $model. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatNoticeMissingValue(String variable) {
+    return 'Bài đang phát không có giá trị cho $variable nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeValue(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatNoticeMissingUnavailable(String variable) {
+    return 'AI không đọc được bài đang phát nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeUnavailable(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String get aiChatSkillButtonTooltip => 'Chọn skill (hoặc gõ / trong ô nhập)';
 
   @override
   String get aiSetServicesTitle => 'Dịch vụ AI';

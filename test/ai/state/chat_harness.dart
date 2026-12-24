@@ -63,6 +63,7 @@ class ChatHarness {
     FakeLibrary? library,
     FakePlayback? playback,
     ConversationStore Function(AppDatabase db)? makeStore,
+    void Function(Map<String, Object?> json)? manifest,
   }) async {
     final c = ChatHarness._();
     c.playbackWrite = playbackWrite ?? FakePlaybackWrite();
@@ -72,6 +73,7 @@ class ChatHarness {
     await c.r.install(
       manifest: chatManifest((m) {
         (m['metadata']! as Map<String, Object?>)['author'] = 'someone';
+        manifest?.call(m);
       }),
       extra: {'src/chat.js': 'function execute(req) { return req; }'},
     );

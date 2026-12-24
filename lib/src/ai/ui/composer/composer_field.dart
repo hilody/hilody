@@ -4,19 +4,28 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/skills/ai_skill.dart';
 import '../../domain/variables/variable_catalog.dart';
+import '../../state/ai_skill_providers.dart';
+import '../../state/chat_session.dart';
 import '../../state/chat_view/composer_inputs.dart';
+import '../../state/chat_view/composer_skill.dart';
+import '../ai_settings_link.dart';
+import '../chat_host.dart';
 import 'composer_text_controller.dart';
+import 'skill_slash.dart';
 import 'variable_list.dart';
 
-/// The message field: painted `{{variables}}`, the `{{` list, and the keys.
+/// The message field: painted `{{variables}}`, the `{{` list, the "/" list of
+/// skills and the keys.
 ///
 /// The list floats above the whole message box, which [frame] builds around
 /// the field.
 ///
 /// Desktop: Enter sends, Shift+Enter starts a new line. Phone: Enter starts a
 /// new line (the send button sends). While an input method composes text,
-/// Enter and `{{` belong to it: nothing is sent and no list opens.
+/// Enter and `{{` belong to it: nothing is sent and the `{{` list does not
+/// open. A field that starts with "/" has no `{{` list.
 class ComposerField extends ConsumerStatefulWidget {
   const ComposerField({
     super.key,
@@ -26,6 +35,7 @@ class ComposerField extends ConsumerStatefulWidget {
     required this.onSubmit,
     required this.frame,
     this.missing = const {},
+    this.skillsEnabled = false,
   });
 
   final ComposerTextController controller;
@@ -43,6 +53,9 @@ class ComposerField extends ConsumerStatefulWidget {
   /// Names of variables the last send could not fill.
   final Set<String> missing;
 
+  /// False while a turn runs: the "/" list stays away.
+  final bool skillsEnabled;
+
   @override
   ConsumerState<ComposerField> createState() => _ComposerFieldState();
 }
@@ -53,8 +66,14 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   /// What follows `{{` so far; null while no list is open.
   String? _query;
 
-  /// The row the arrow keys moved to; null until they do.
+  /// What follows the "/" of a field that is one "/word"; null otherwise, and
+  /// after the list was closed.
+  String? _slash;
+
+  /// The row the arrow keys moved to; null until they do. A skill's row is
+  /// kept by id: the list can change under it.
   int? _selected;
+  String? _markedSkill;
 
   @override
   void initState() {
@@ -85,7 +104,9 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   // Another text field shares the default tap group, so a click into it is not
   // a tap outside the list.
   void _onFocus() {
-    if (!widget.focusNode.hasFocus && _query != null) _close();
+    if (!widget.focusNode.hasFocus && (_query != null || _slash != null)) {
+      _close();
+    }
   }
 
   List<AiVariable> get _matches {
@@ -100,24 +121,121 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
 
   void _onChanged() {
     final value = widget.controller.value;
+    final slash = widget.focusNode.hasFocus ? slashQuery(value) : null;
     String? query;
     // Losing the focus ends composing: that change must not open the list.
     if (widget.focusNode.hasFocus &&
+        !value.text.startsWith('/') &&
         !isComposing(value) &&
         value.selection.isValid &&
         value.selection.isCollapsed) {
       final before = value.text.substring(0, value.selection.baseOffset);
       query = _open.firstMatch(before)?[1];
     }
-    if (query == _query) return;
+    if (query == _query && slash == _slash) return;
     setState(() {
       _query = query;
+      _slash = slash;
       _selected = null;
+      _markedSkill = null;
     });
   }
 
   /// Closes the list; the text stays.
-  void _close() => setState(() => _query = null);
+  void _close() => setState(() {
+    _query = null;
+    _slash = null;
+  });
+
+  /// The "/" list's skills; null while it is not shown.
+  List<AiSkill>? _skills(List<AiSkill>? all) {
+    final query = _slash;
+    if (query == null ||
+        all == null ||
+        !widget.editable ||
+        !widget.skillsEnabled ||
+        ref.read(chatSessionProvider).conversationId == null) {
+      return null;
+    }
+    return slashMatches(all, query);
+  }
+
+  /// The rows of [skills] that can be chosen.
+  List<int> _usable(List<AiSkill> skills) {
+    final broken = ref.read(brokenSkillIdsProvider);
+    return [
+      for (final (i, s) in skills.indexed)
+        if (!broken.contains(s.id)) i,
+    ];
+  }
+
+  /// The row Enter would use: the one the arrow keys marked, or the first
+  /// usable one once that is gone. Unmarked, the first on the desktop shell
+  /// and none on the phone.
+  int? _highlightedSkill(List<AiSkill> skills) {
+    final usable = _usable(skills);
+    if (usable.isEmpty) return null;
+    final marked = _markedSkill;
+    if (marked != null) {
+      return usable.firstWhere(
+        (i) => skills[i].id == marked,
+        orElse: () => usable.first,
+      );
+    }
+    return FormFactor.of(context) == FormFactor.desktop ? usable.first : null;
+  }
+
+  void _chooseSkill(AiSkill skill) {
+    final id = ref.read(chatSessionProvider).conversationId;
+    if (id == null) return;
+    ref
+        .read(composerSkillOverridesProvider.notifier)
+        .choose(id, SkillChoice.skill(skill.id));
+    widget.controller.clear();
+    widget.focusNode.requestFocus();
+  }
+
+  void _manageSkills() {
+    _close();
+    ref.read(chatHostProvider).openSettings(aiSettingsSkillsLocation);
+  }
+
+  /// The keys of the open "/" list; null leaves the key to the field.
+  KeyEventResult? _onSkillKey(KeyEvent event, List<AiSkill> skills) {
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (KEscClaim.take(event)) _close();
+      return KeyEventResult.handled;
+    }
+    final at = _highlightedSkill(skills);
+    final usable = _usable(skills);
+    final down = key == LogicalKeyboardKey.arrowDown;
+    if (usable.isNotEmpty && (down || key == LogicalKeyboardKey.arrowUp)) {
+      final from = at == null ? -1 : usable.indexOf(at);
+      final to = from < 0
+          ? 0
+          : (from + (down ? 1 : -1) + usable.length) % usable.length;
+      setState(() => _markedSkill = skills[usable[to]].id);
+      return KeyEventResult.handled;
+    }
+    // The phone chooses by tap: its Enter stays a new line.
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final enter =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    if (desktop && (enter || key == LogicalKeyboardKey.tab) && at != null) {
+      _chooseSkill(skills[at]);
+      return KeyEventResult.handled;
+    }
+    // While the list has rows Enter never sends, also when none can be chosen.
+    if (desktop &&
+        enter &&
+        skills.isNotEmpty &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      return KeyEventResult.handled;
+    }
+    return null;
+  }
 
   void _choose(AiVariable variable) {
     final value = widget.controller.value;
@@ -148,6 +266,11 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     }
     if (isComposing(widget.controller.value)) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final skills = _skills(ref.read(aiSkillsProvider).value);
+    if (skills != null) {
+      final handled = _onSkillKey(event, skills);
+      if (handled != null) return handled;
+    }
     final matches = _matches;
     if (matches.isNotEmpty) {
       final at = _highlighted(matches);
@@ -183,7 +306,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     if (enter &&
         FormFactor.of(context) == FormFactor.desktop &&
         !HardwareKeyboard.instance.isShiftPressed) {
-      widget.onSubmit();
+      // A key held since it chose a row must not send.
+      if (event is KeyDownEvent) widget.onSubmit();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -197,6 +321,9 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       ..groupEnabled = settings.groupEnabled
       ..missing = widget.missing;
     final matches = _matches;
+    // Watched with no "/" typed too, so the list is there on its first key.
+    final skills = _skills(ref.watch(aiSkillsProvider).value);
+    final broken = ref.watch(brokenSkillIdsProvider);
     final field = Focus(
       onKeyEvent: _onKey,
       child: Semantics(
@@ -214,12 +341,21 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
             hintText: widget.editable
                 ? l10n.aiChatComposerHint
                 : l10n.aiChatComposerHintLocked,
-          ),
+          ).copyWith(hintMaxLines: 1),
         ),
       ),
     );
     return KSuggestionAnchor(
-      list: matches.isEmpty
+      list: skills != null
+          ? SkillSlashList(
+              query: _slash!,
+              items: skills,
+              broken: broken,
+              selected: _highlightedSkill(skills),
+              onChoose: _chooseSkill,
+              onManage: _manageSkills,
+            )
+          : matches.isEmpty
           ? null
           : VariableList(
               items: matches,
