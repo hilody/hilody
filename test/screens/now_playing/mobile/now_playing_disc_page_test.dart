@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -439,6 +440,34 @@ void main() {
       findsOneWidget,
     );
     expect(statusBarIcons(tester), isNotNull);
+  });
+
+  testWidgets('the turntable ends on a whole pixel, and nothing marks its '
+      'foot', (tester) async {
+    await _open(
+      tester,
+      kind: NowPlayingCoverKind.turntable,
+      phone: true,
+      cover: true,
+    );
+    await waitForPlainCover(tester);
+    final foot =
+        tester.getRect(find.byType(NowPlayingTurntableStage)).bottom * _ratio;
+    expect(foot, closeTo(foot.roundToDouble(), 1e-6));
+    final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+    await tester.runAsync(() async {
+      final image = await layer.toImage(Offset.zero & _phone);
+      final data = (await image.toByteData())!;
+      int green(int x, int y) => data.getUint8((y * image.width + x) * 4 + 1);
+      // Beside and under the record.
+      for (final x in [2, 100, 200, 400, 900]) {
+        final below = green(x, foot.round() + 1);
+        for (var y = foot.round() - 3; y <= foot.round(); y++) {
+          expect(green(x, y), closeTo(below, 3), reason: 'row $y at $x');
+        }
+      }
+      image.dispose();
+    });
   });
 
   testWidgets('a window that is wide draws the square, one too low the full '

@@ -14,6 +14,9 @@ typedef NowPlayingTurntable = ({double stage, TurntableGeometry geometry});
 /// cover or the title, it is asked for the card as well, so that a taller
 /// window does not lose the turntable a lower one has.
 ///
+/// The stage ends on a whole pixel ([pixelRatio]): in a row it covers only in
+/// part, the fade over its foot would leave a line.
+///
 /// The stage takes the picture's room and, the page drawing no seek band, the
 /// band's [seekBand] height too, so everything under it stands where the full
 /// bleed puts it, less the band. It does not fit a window that is not upright
@@ -27,13 +30,15 @@ nowPlayingTurntable({
   required double width,
   required double topInset,
   required double seekBand,
+  required double pixelRatio,
 }) {
   NowPlayingTurntable? over(NowPlayingLayout layout) {
     if (layout.picture == 0 || layout.arc != null) return null;
-    final stage =
+    final height =
         NowPlayingScrollPage.bleedHeight(layout, topInset) -
         NowPlayingScrollPage.lineGap +
         seekBand;
+    final stage = (height * pixelRatio).floorToDouble() / pixelRatio;
     final geometry = TurntableGeometry.fit(
       width: width,
       topInset: topInset,

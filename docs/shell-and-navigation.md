@@ -285,7 +285,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `appearance.now_playing_cover = turntable` (phone only) lays out the full
   bleed and then `nowPlayingTurntable`: a stage from the top edge
   (`NowPlayingTurntableStage`: the blurred cover as the ground, the slab, the
-  record, the fade into the page, the tonearm and the status shade), with no
+  record, the fade into the page, the tonearm and the status shade), ending on
+  a whole pixel so the fade leaves no line at its foot, with no
   seek band under the title, the time row staying. Where the stage does not fit
   it is the full bleed, and the square in a window not higher than wide; where
   the lyrics under the cover or the title leave it no room they go to the card.

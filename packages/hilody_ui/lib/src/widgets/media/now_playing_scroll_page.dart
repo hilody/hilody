@@ -568,6 +568,7 @@ class NowPlayingScrollPage extends StatelessWidget {
               width: box.maxWidth,
               topInset: topInset,
               seekBand: turntable!.seekBand,
+              pixelRatio: MediaQuery.devicePixelRatioOf(context),
             );
       final layout = over?.layout ?? layoutFor(lyrics);
       final deckStage = over?.turntable;

@@ -122,6 +122,7 @@ NowPlayingLayout _bleed(
   width: size.width,
   topInset: 24,
   seekBand: _seekBand,
+  pixelRatio: 1,
 );
 
 void main() {
@@ -135,12 +136,13 @@ void main() {
           continue;
         }
         expect(got, isNotNull, reason: reason);
-        expect(got!.stage, closeTo(stage, 1e-9), reason: reason);
+        expect(got!.stage, stage.floorToDouble(), reason: reason);
         expect(got.geometry.unit, closeTo(unit, 0.01), reason: reason);
         // The stage is the full bleed's picture room and the seek band.
         expect(
           got.stage,
-          NowPlayingScrollPage.bleedHeight(layout, 24) - 8 + _seekBand,
+          (NowPlayingScrollPage.bleedHeight(layout, 24) - 8 + _seekBand)
+              .floorToDouble(),
         );
         expect(got.geometry.lowest, lessThanOrEqualTo(got.stage - 64));
       }
