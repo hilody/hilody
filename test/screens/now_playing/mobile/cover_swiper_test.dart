@@ -522,6 +522,36 @@ void main() {
     });
   }
 
+  testWidgets('two skips that land as one change leave a third slide alone '
+      'when the wait for the other ends', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    Future<void> flick() async {
+      final g = await tester.startGesture(const Offset(350, 150));
+      await g.moveBy(const Offset(-200, 0));
+      await g.up();
+    }
+
+    await flick();
+    await _finish(tester);
+    await flick();
+    await _finish(tester);
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    // The wait ends 950 ms after the second skip, sent 200 ms ago.
+    await tester.pump(const Duration(milliseconds: 700));
+    await flick();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final sliding = _x(tester);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_x(tester), lessThan(sliding));
+    await _finish(tester);
+    expect(events, ['next', 'next', 'next']);
+    await tester.pumpWidget(_swiper(entry: 3, events: events));
+    await _settle(tester);
+    expect(_x(tester), closeTo(resting, 0.5));
+  });
+
   testWidgets('a fling against the side the cover is on changes nothing', (
     tester,
   ) async {

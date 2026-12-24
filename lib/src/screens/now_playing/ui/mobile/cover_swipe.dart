@@ -96,8 +96,9 @@ class CoverSwipe extends ChangeNotifier {
     _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
       if (_disposed) return;
       _owed = 0;
-      // Two skips can come as one change, the other never does.
-      if (!_pending.value) return;
+      // Two skips can come as one change, the other never does. A later slide
+      // still holds its own skip.
+      if (!_pending.value || _skip != null) return;
       if (_dragging) _ignored = true;
       _waiting = false;
       _pending.value = false;
