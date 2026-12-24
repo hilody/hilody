@@ -144,7 +144,7 @@ Test seams: `onlineStreamingLocksProvider` and `onlineProxyLimitsProvider`.
      `stream.js` once with `fresh: true` inside the same deadline (`open_retry.dart`).
   3. **Sniff or HLS open:** progressive streams fetch the first chunk and run
      full-window sniff (`media_sniff.dart`: >= `markerScan` 64 KiB or EOF, ID3
-     skip up to `maxTagBytes` 1 MiB) deciding `mp3`, `mov`, or `matroska`.
+     skip up to `maxTagBytes` 1 MiB) deciding `mp3`, `mov`, `matroska`, `flac` (bare or behind ID3) or `ogg` from the bytes, whatever `mimeType` says.
      `StreamContainer.hls` branches to `openHls` (below).
   4. **Check B:** re-check `LockGate`, install, `gen`, and not-ended
      synchronously before incrementing `refs`. Any failure is recorded in
