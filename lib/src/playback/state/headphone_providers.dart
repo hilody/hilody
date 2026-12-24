@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../plugins/domain/net/fetch_failure.dart';
 import '../../plugins/state/plugin_services_provider.dart';
 import '../data/autoeq_source.dart';
 import '../domain/equalizer.dart';
@@ -18,7 +19,16 @@ final autoEqSourceProvider = Provider<AutoEqSource>(
 /// The AutoEq list, fetched once and kept until the app closes. A failure is
 /// not retried on its own: the page offers it.
 final headphoneListProvider = FutureProvider<List<Headphone>>(
-  (ref) => ref.watch(autoEqSourceProvider).headphones(),
+  (ref) async {
+    try {
+      return await ref.watch(autoEqSourceProvider).headphones();
+    } on Exception catch (e) {
+      // The page only asks for a connection, whatever failed.
+      final why = e is FetchFailure ? e.kind.name : '${e.runtimeType}';
+      _log.info('Headphone list not read: $why');
+      rethrow;
+    }
+  },
   retry: (_, _) => null,
 );
 
