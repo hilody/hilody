@@ -48,6 +48,19 @@ final _broken = _skill('3', 'Hỏng nhạc', instructions: 'Say {{nope}}.');
 final _hidden = _skill('4', 'Ẩn nhạc', showInSlash: false);
 final _all = [_run, _clean, _broken, _hidden];
 
+/// Counts the reads of its instructions, which only validating makes.
+class _Counted extends AiSkill {
+  _Counted() : super(id: 'c', name: 'dj', instructions: 'Do it.');
+
+  int reads = 0;
+
+  @override
+  String get instructions {
+    reads++;
+    return super.instructions;
+  }
+}
+
 class _Song extends Notifier<int> {
   @override
   int build() => 0;
@@ -205,10 +218,117 @@ void main() {
   testWidgets('desktop: Esc closes the list and keeps the text', (t) async {
     final s = await _pump(t);
     await _type(t, '/nhac');
+    // The chat behind the list goes back only for an Esc nobody claimed.
+    var back = 0;
+    bool goBack(KeyEvent event) {
+      if (event is KeyDownEvent) KEscClaim.later(event, () => back++);
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(goBack);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(goBack));
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await _settle(t);
+    expect(back, 0);
     expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
     expect(s.controller.text, '/nhac');
+  });
+
+  testWidgets('desktop: Enter on a list with no usable row sends nothing', (
+    t,
+  ) async {
+    final s = await _pump(t, skills: [_broken]);
+    await _type(t, '/');
+    await pressEnter(t);
+    expect(s.sends, isEmpty);
+    expect(s.controller.text, '/');
+  });
+
+  testWidgets('desktop: a held Enter does not send', (t) async {
+    final s = await _pump(t);
+    s.container
+        .read(chatAttachmentsProvider.notifier)
+        .attach(
+          const ChipPart(kind: ChipKind.nowPlaying, label: '', ref: null),
+        );
+    await _type(t, '/nhac');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    expect(_choice(s), SkillChoice.skill(_run.id));
+    expect(s.sends, isEmpty);
+  });
+
+  testWidgets('desktop: the marked row is kept by skill', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/nhac');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    // A skill is added above the marked one.
+    s.container.read(fakeSkillsProvider.notifier).set([
+      _skill('0', 'Một nhạc'),
+      ..._all,
+    ]);
+    await t.pump();
+    await t.pump();
+    await pressEnter(t);
+    expect(_choice(s), SkillChoice.skill(_clean.id));
+  });
+
+  testWidgets('desktop: a marked row that is gone marks the first', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/nhac');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    s.container.read(fakeSkillsProvider.notifier).set([_run, _broken]);
+    await t.pump();
+    await t.pump();
+    await pressEnter(t);
+    expect(_choice(s), SkillChoice.skill(_run.id));
+  });
+
+  testWidgets('a key in "/" does not validate the skills again', (t) async {
+    final counted = _Counted();
+    await _pump(t, skills: [counted]);
+    await _type(t, '/');
+    final reads = counted.reads;
+    await _type(t, '/d');
+    await _type(t, '/dj');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    expect(counted.reads, reads);
+  });
+
+  testWidgets('leaving the field closes the list', (t) async {
+    await _pump(t);
+    await _type(t, '/');
+    FocusManager.instance.primaryFocus!.unfocus();
+    await t.pump();
+    await _settle(t);
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
+  });
+
+  testWidgets('a field locked by a gone plugin has no list', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/');
+    s.container
+        .read(fakeChatReadinessProvider.notifier)
+        .set(const ChatPluginRemoved());
+    await _settle(t);
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
+  });
+
+  testWidgets('a skill that asks for {{input}} cannot be chosen', (t) async {
+    final s = await _pump(
+      t,
+      skills: [_skill('5', 'Cần chữ', instructions: 'Say {{input}}.')],
+    );
+    await _type(t, '/');
+    expect(_row('Bad variable · fix it in Settings'), findsOneWidget);
+    await t.tap(_row('Cần chữ'));
+    await t.pump();
+    expect(_choice(s), isNull);
   });
 
   testWidgets('desktop: Enter with no match sends the text', (t) async {
@@ -241,6 +361,8 @@ void main() {
     await t.tap(find.text('Manage skills'));
     await t.pump();
     expect(s.host.calls, ['openSettings /settings/ai/skills']);
+    await _settle(t);
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
   });
 
   testWidgets('a running turn closes the list and locks the button', (t) async {

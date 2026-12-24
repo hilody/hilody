@@ -70,8 +70,10 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   /// after the list was closed.
   String? _slash;
 
-  /// The row the arrow keys moved to; null until they do.
+  /// The row the arrow keys moved to; null until they do. A skill's row is
+  /// kept by id: the list can change under it.
   int? _selected;
+  String? _markedSkill;
 
   @override
   void initState() {
@@ -135,6 +137,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       _query = query;
       _slash = slash;
       _selected = null;
+      _markedSkill = null;
     });
   }
 
@@ -157,16 +160,28 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     return slashMatches(all, query);
   }
 
-  /// The row Enter would use, among the ones that can be chosen: the first on
-  /// the desktop shell, none on the phone until an arrow key is used.
-  int? _highlightedSkill(List<AiSkill> skills) {
-    final usable = [
+  /// The rows of [skills] that can be chosen.
+  List<int> _usable(List<AiSkill> skills) {
+    final broken = ref.read(brokenSkillIdsProvider);
+    return [
       for (final (i, s) in skills.indexed)
-        if (!skillHasBadVariable(s)) i,
+        if (!broken.contains(s.id)) i,
     ];
+  }
+
+  /// The row Enter would use: the one the arrow keys marked, or the first
+  /// usable one once that is gone. Unmarked, the first on the desktop shell
+  /// and none on the phone.
+  int? _highlightedSkill(List<AiSkill> skills) {
+    final usable = _usable(skills);
     if (usable.isEmpty) return null;
-    final selected = _selected;
-    if (selected != null && usable.contains(selected)) return selected;
+    final marked = _markedSkill;
+    if (marked != null) {
+      return usable.firstWhere(
+        (i) => skills[i].id == marked,
+        orElse: () => usable.first,
+      );
+    }
     return FormFactor.of(context) == FormFactor.desktop ? usable.first : null;
   }
 
@@ -193,28 +208,30 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       return KeyEventResult.handled;
     }
     final at = _highlightedSkill(skills);
-    final usable = [
-      for (final (i, s) in skills.indexed)
-        if (!skillHasBadVariable(s)) i,
-    ];
-    if (usable.isEmpty) return null;
+    final usable = _usable(skills);
     final down = key == LogicalKeyboardKey.arrowDown;
-    if (down || key == LogicalKeyboardKey.arrowUp) {
+    if (usable.isNotEmpty && (down || key == LogicalKeyboardKey.arrowUp)) {
       final from = at == null ? -1 : usable.indexOf(at);
       final to = from < 0
           ? 0
           : (from + (down ? 1 : -1) + usable.length) % usable.length;
-      setState(() => _selected = usable[to]);
+      setState(() => _markedSkill = skills[usable[to]].id);
       return KeyEventResult.handled;
     }
     // The phone chooses by tap: its Enter stays a new line.
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final chooses =
-        key == LogicalKeyboardKey.tab ||
+    final enter =
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
-    if (desktop && chooses && at != null) {
+    if (desktop && (enter || key == LogicalKeyboardKey.tab) && at != null) {
       _chooseSkill(skills[at]);
+      return KeyEventResult.handled;
+    }
+    // While the list has rows Enter never sends, also when none can be chosen.
+    if (desktop &&
+        enter &&
+        skills.isNotEmpty &&
+        !HardwareKeyboard.instance.isShiftPressed) {
       return KeyEventResult.handled;
     }
     return null;
@@ -289,7 +306,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     if (enter &&
         FormFactor.of(context) == FormFactor.desktop &&
         !HardwareKeyboard.instance.isShiftPressed) {
-      widget.onSubmit();
+      // A key held since it chose a row must not send.
+      if (event is KeyDownEvent) widget.onSubmit();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -305,6 +323,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final matches = _matches;
     // Watched with no "/" typed too, so the list is there on its first key.
     final skills = _skills(ref.watch(aiSkillsProvider).value);
+    final broken = ref.watch(brokenSkillIdsProvider);
     final field = Focus(
       onKeyEvent: _onKey,
       child: Semantics(
@@ -331,6 +350,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
           ? SkillSlashList(
               query: _slash!,
               items: skills,
+              broken: broken,
               selected: _highlightedSkill(skills),
               onChoose: _chooseSkill,
               onManage: _manageSkills,

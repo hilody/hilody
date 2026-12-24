@@ -26,6 +26,7 @@ Future<void> showSkillPicker(
   final choices = ref.read(composerSkillOverridesProvider.notifier);
   final host = ref.read(chatHostProvider);
   final skills = ref.read(aiSkillsProvider).value ?? const [];
+  final broken = ref.read(brokenSkillIdsProvider);
   var manage = false;
   Widget line(String text) =>
       Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
@@ -54,12 +55,12 @@ Future<void> showSkillPicker(
           value: skill.id,
           title: line(skill.name),
           subtitle: line(
-            skillHasBadVariable(skill)
+            broken.contains(skill.id)
                 ? l10n.aiChatSkillBroken
                 : skill.description,
           ),
           leading: const _SkillTile(),
-          enabled: !skillHasBadVariable(skill),
+          enabled: !broken.contains(skill.id),
         ),
     ],
   );

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../../../foundation/text/text_fold.dart';
 import '../../domain/skills/ai_skill.dart';
 import '../../domain/skills/skill_md_codec.dart';
 import '../../domain/skills/skill_validation.dart';
+import '../../state/ai_skill_providers.dart';
 
 final _slash = RegExp(r'^/(\S*)$');
 
@@ -29,6 +31,15 @@ bool skillHasBadVariable(AiSkill skill) =>
           i.kind == SkillIssueKind.unknownVariable ||
           i.kind == SkillIssueKind.inputVariable,
     );
+
+/// The ids of the skills with a bad variable, worked out once per catalogue
+/// and not on every key.
+final brokenSkillIdsProvider = Provider<Set<String>>(
+  (ref) => {
+    for (final s in ref.watch(aiSkillsProvider).value ?? const <AiSkill>[])
+      if (skillHasBadVariable(s)) s.id,
+  },
+);
 
 /// The skills "/[query]" lists: those shown in "/", by name (or the slug of
 /// the name) first, then by description.
@@ -56,6 +67,7 @@ class SkillSlashList extends StatelessWidget {
     super.key,
     required this.query,
     required this.items,
+    required this.broken,
     required this.selected,
     required this.onChoose,
     required this.onManage,
@@ -63,6 +75,9 @@ class SkillSlashList extends StatelessWidget {
 
   final String query;
   final List<AiSkill> items;
+
+  /// Ids of [items] that cannot be chosen.
+  final Set<String> broken;
   final int? selected;
   final ValueChanged<AiSkill> onChoose;
   final VoidCallback onManage;
@@ -91,11 +106,11 @@ class SkillSlashList extends StatelessWidget {
           KSuggestion(
             value: skill,
             title: skill.name,
-            subtitle: skillHasBadVariable(skill)
+            subtitle: broken.contains(skill.id)
                 ? l10n.aiChatSkillBroken
                 : skill.description,
             icon: KIcons.skill,
-            enabled: !skillHasBadVariable(skill),
+            enabled: !broken.contains(skill.id),
           ),
       ],
     );
