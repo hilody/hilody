@@ -12,8 +12,6 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
-import 'package:hilody/src/platform/domain/network_cost.dart';
-import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';

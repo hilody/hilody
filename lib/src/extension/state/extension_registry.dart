@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../domain/license.dart';
+import '../domain/local_copies.dart';
 import '../hilody_extension.dart';
 import 'registry_entries.dart';
 
@@ -18,12 +19,15 @@ class ExtensionRegistry {
   final _panelSurfaces = <PanelSurface>[];
   final _songDetailSections = <SongDetailSection>[];
   final _startupHooks = <StartupHook>[];
+  final _appStartHooks = <AppStartHook>[];
   final _flushHooks = <FlushHook>[];
   final _liveFlushHooks = <FlushHook>[];
   final _beforeExitHooks = <FlushHook>[];
   final _l10nDelegates = <LocalizationsDelegate<Object?>>[];
   LicenseService _licenseService = const FreeLicenseService();
   bool _licenseServiceSet = false;
+  LocalCopies? _localCopies;
+  LocalCopiesUi? _localCopiesUi;
 
   /// All routes, including those of nav items.
   List<RouteBase> get routes => List.unmodifiable(_routes);
@@ -60,6 +64,7 @@ class ExtensionRegistry {
   }
 
   List<StartupHook> get startupHooks => List.unmodifiable(_startupHooks);
+  List<AppStartHook> get appStartHooks => List.unmodifiable(_appStartHooks);
   List<FlushHook> get flushHooks => List.unmodifiable(_flushHooks);
   List<FlushHook> get liveFlushHooks => List.unmodifiable(_liveFlushHooks);
   List<FlushHook> get beforeExitHooks => List.unmodifiable(_beforeExitHooks);
@@ -68,6 +73,11 @@ class ExtensionRegistry {
 
   /// The one license service; only one extension may set it.
   LicenseService get licenseService => _licenseService;
+
+  /// Local copies of remote tracks and their UI; only one extension may set
+  /// each.
+  LocalCopies? get localCopies => _localCopies;
+  LocalCopiesUi? get localCopiesUi => _localCopiesUi;
 
   /// Stable sort (ties keep registration order) into an unmodifiable list.
   static List<T> _byOrder<T>(List<T> items, int Function(T) order) {
@@ -159,6 +169,7 @@ class ExtensionRegistry {
   }
 
   void addStartupHook(StartupHook hook) => _startupHooks.add(hook);
+  void addAppStartHook(AppStartHook hook) => _appStartHooks.add(hook);
 
   /// Adds work to run when the app goes to the background or exits (after the
   /// settings store is flushed). Hooks run in registration order; one that
@@ -183,6 +194,16 @@ class ExtensionRegistry {
     if (_licenseServiceSet) throw StateError('License service already set');
     _licenseServiceSet = true;
     _licenseService = service;
+  }
+
+  void setLocalCopies(LocalCopies copies) {
+    if (_localCopies != null) throw StateError('Local copies already set');
+    _localCopies = copies;
+  }
+
+  void setLocalCopiesUi(LocalCopiesUi ui) {
+    if (_localCopiesUi != null) throw StateError('Local copies UI already set');
+    _localCopiesUi = ui;
   }
 
   /// Registers [extensions] in order. Throws [StateError] on a repeated id.

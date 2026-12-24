@@ -71,6 +71,12 @@ UI imports `state/`, never `data/`.
   (`lib/src/screens/settings/ui/playback/`) serves `/settings/playback`
   .
 
+`TrackBytes` (`domain/track_bytes.dart`, `trackBytesProvider`) opens the bytes
+of a remote track for work that is not playback; the default `NoTrackBytes`
+refuses everything and no module implements it yet. `localCopiesProvider` hands
+the app the `LocalCopies` an extension registered (null without one); playback
+does not read it yet.
+
 ## Queue model and persistence
 
 Pure Dart in `lib/src/playback/domain/queue_*.dart` (no Flutter/`media_kit`).

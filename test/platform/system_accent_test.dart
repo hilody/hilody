@@ -14,9 +14,7 @@ import 'package:hilody/src/platform/data/system_accent/dbus_portal_accent_source
 import 'package:hilody/src/platform/data/system_accent/linux_system_accent.dart';
 import 'package:hilody/src/platform/data/system_accent/system_accent_holder.dart';
 import 'package:hilody/src/platform/data/system_accent/unsupported_system_accent.dart';
-import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/domain/system_accent.dart';
-import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/system_accent_provider.dart';
 import 'package:logging/logging.dart';
 
