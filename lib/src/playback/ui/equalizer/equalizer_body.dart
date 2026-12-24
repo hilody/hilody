@@ -11,11 +11,11 @@ import '../../state/equalizer_editor.dart';
 import 'equalizer_compare_button.dart';
 import 'equalizer_drags.dart';
 import 'equalizer_graph.dart';
-import 'headphone_page.dart';
 import 'equalizer_labels.dart';
 import 'equalizer_now_row.dart';
 import 'equalizer_preset_actions.dart';
 import 'equalizer_presets.dart';
+import 'headphone_page.dart';
 
 /// Everything under the header: graph card, quick knobs, presets and the
 /// automatic volume. Dimmed and out of reach while the equalizer is off.
