@@ -23,6 +23,7 @@ import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/lyrics/state/lyrics_facts_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -258,6 +259,25 @@ void main() {
       watch.close();
     }
   });
+
+  for (final (kind, status, expected) in [
+    (SourceKind.subsonic, TrackStatus.present, 's1'),
+    (SourceKind.webdav, TrackStatus.remote, 'a/b.lrc'),
+  ]) {
+    _scoped('lyrics facts of a $kind song', kind, (app) async {
+      final id = await addTrack(
+        app.db,
+        app.sourceId,
+        locator: kind == SourceKind.subsonic ? 's1' : 'a/b.mp3',
+        status: status,
+      );
+      final provider = lyricsFactsProvider(TrackId(id));
+      final watch = app.container.listen(provider, (_, _) {});
+      final facts = (await app.container.read(provider.future))!;
+      expect(facts.cloudItem?.locator, expected);
+      watch.close();
+    });
+  }
 
   _scoped('lyrics of a Subsonic song are not a sidecar', SourceKind.subsonic, (
     app,

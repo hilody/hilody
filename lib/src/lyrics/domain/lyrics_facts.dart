@@ -4,7 +4,7 @@ import '../../media/domain/track_id.dart';
 import 'online/lyrics_candidate.dart';
 import 'online/source_item.dart';
 
-/// Cloud lyrics lookup target for a live Subsonic or WebDAV track.
+/// Cloud lyrics lookup target for a live track of a cloud source.
 class CloudLyricsItem {
   const CloudLyricsItem({
     required this.sourceUid,
