@@ -14,7 +14,6 @@ import '../../../media/domain/track_info.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../domain/scan/artist_split.dart';
 import '../../domain/tags/tag_editor.dart';
-import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../../state/edit/track_edits_providers.dart';
 import '../../state/scan/read_rules_settings.dart';
@@ -207,7 +206,7 @@ class TagForm extends ConsumerWidget {
       else if (!draft.multi &&
           f == .title &&
           _clears(f) &&
-          !noFileNameKinds.contains(draft.songs.first.sourceKind))
+          draft.songs.first.hasFileName)
         l10n.tagEditTitleHint
       else if (f == .albumArtist)
         l10n.tagEditAlbumArtistHint,

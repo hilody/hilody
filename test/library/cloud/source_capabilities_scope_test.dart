@@ -17,6 +17,7 @@ import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
+import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -197,6 +198,21 @@ void main() {
     );
     expect(app.endpoints.where((e) => e == 'getSong.view'), hasLength(1));
     watch.close();
+  });
+
+  _scoped('the tag editor asks a WebDAV song', SourceKind.webdav, (app) async {
+    final id = await addTrack(
+      app.db,
+      app.sourceId,
+      locator: 'a.mp3',
+      title: 'a',
+    );
+    await app.db.customStatement('UPDATE tracks SET in_library = 1');
+    final data = await app.container.read(tagEditorStoreProvider).load([
+      TrackId(id),
+    ]);
+    final song = data.songs.single;
+    expect((song.hasFileName, song.unread), (true, true));
   });
 
   _scoped('lyrics of a Subsonic song are not a sidecar', SourceKind.subsonic, (

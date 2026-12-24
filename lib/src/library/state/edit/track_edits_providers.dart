@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../data/edits/tag_editor_loader.dart';
 import '../../data/edits/track_edits_service.dart';
 import '../../data/edits/track_rebuilder.dart';
@@ -43,5 +44,8 @@ final selectionEditableProvider = FutureProvider.autoDispose<bool>((ref) {
 
 /// What the edit screen reads.
 final tagEditorStoreProvider = Provider<TagEditorStore>(
-  (ref) => DriftTagEditorStore(ref.watch(appDatabaseProvider)),
+  (ref) => DriftTagEditorStore(
+    ref.watch(appDatabaseProvider),
+    traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
+  ),
 );

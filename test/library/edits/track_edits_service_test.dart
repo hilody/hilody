@@ -37,6 +37,7 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/test_cloud_connections.dart';
 import '../scan/support/scan_fixtures.dart';
 
 typedef F = TrackEditField;
@@ -1188,8 +1189,12 @@ void main() {
     });
 
     group('filled from a lookup', () {
-      Future<TagDraft> open(int id) async =>
-          TagDraft((await DriftTagEditorStore(db).load([TrackId(id)])).songs);
+      Future<TagDraft> open(int id) async => TagDraft(
+        (await DriftTagEditorStore(
+          db,
+          traitsOf: testTraitsOf,
+        ).load([TrackId(id)])).songs,
+      );
 
       /// The draft of song [id] with the release [album] filled in.
       Future<TagDraft> filled(int id, String album) async {
