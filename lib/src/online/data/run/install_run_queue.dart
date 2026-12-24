@@ -3,9 +3,9 @@ import 'dart:async';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../foundation/async/cancel_token.dart';
 
-/// Runs of a cut body that the user waits for. Skipping songs cuts it once per
-/// song opened, so two are not enough; the limit keeps it from going on forever.
-const maxPreemptedRuns = 6;
+/// Runs of a cut body that the user waits for. Three skips cut a search up to
+/// five times on a phone; the limit only keeps it from going on forever.
+const maxPreemptedRuns = 12;
 
 /// A waiter's turn did not come within its `maxWait`.
 class QueueWaitExceeded implements Exception {
