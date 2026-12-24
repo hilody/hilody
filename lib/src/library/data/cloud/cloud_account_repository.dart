@@ -94,7 +94,6 @@ class CloudAccountRepository {
     Map<String, Object?>? storedAuth,
     CancelToken? cancel,
   }) {
-    connections.usable(kind);
     _checkCancel(cancel);
     return connections.openCheck(
       kind,
@@ -311,6 +310,7 @@ class CloudAccountRepository {
       return null;
     }
 
+    connections.usable(src.kind);
     final checked = _openCheck(
       src.kind,
       url,
