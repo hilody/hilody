@@ -195,6 +195,29 @@ void main() {
     expect(host.saved.preset, host.presets.single.id);
   });
 
+  testWidgets('a screen reader is told of loading and failure', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final answer = Completer<String?>();
+    final fetcher = FakeAutoEqFetcher()..numbers[_hd600] = answer;
+    await _open(tester, fetcher);
+    await _openList(tester);
+    bool live() => tester
+        .getSemantics(
+          find.descendant(of: _row(_hd600), matching: find.text(_hd600)),
+        )
+        .getSemanticsData()
+        .flagsCollection
+        .isLiveRegion;
+    expect(live(), isFalse);
+    await _pick(tester, _hd600);
+    expect(live(), isTrue);
+    answer.complete(null);
+    await settle(tester);
+    expect(find.textContaining('Could not load the numbers'), findsOneWidget);
+    expect(live(), isTrue);
+    semantics.dispose();
+  });
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(

@@ -131,17 +131,22 @@ class _HeadphoneListState extends ConsumerState<HeadphoneList> {
       ?headphone.rig,
     ].join(' · ');
     void choose() => unawaited(_pick(headphone));
+    final loading = pick.loading == id;
+    final second = Text(
+      loading
+          ? l10n.playbackEqHeadphonesFetching
+          : failed
+          ? '$about\n${l10n.playbackEqHeadphonesFailed}'
+          : about,
+    );
     return SelectionRow(
       key: ValueKey(id),
       leading: const Icon(KIcons.outputDevice),
       title: Text(headphone.name),
-      subtitle: Text(
-        pick.loading == id
-            ? l10n.playbackEqHeadphonesFetching
-            : failed
-            ? '$about\n${l10n.playbackEqHeadphonesFailed}'
-            : about,
-      ),
+      // Read out when it starts loading or fails.
+      subtitle: loading || failed
+          ? Semantics(liveRegion: true, child: second)
+          : second,
       problem: failed,
       selected: inUse == id,
       alikeOptions: true,
