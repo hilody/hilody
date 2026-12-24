@@ -267,7 +267,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   the cover (`coverTopColorProvider`), and with the lyrics side up the top
   counts as dark whatever the cover. The page reports them through `statusInk`
   and `MobilePlayerPanel` applies them up to half way to the queue, also under
-  a sheet or a dialog, which never cover the status bar. They are the picture's only while the top edge of the page is
+  a sheet or a dialog, which never cover the status bar. They are the picture's
+  only while the top edge of the page is
   under the upper half of the bar: pulled further down, the page behind is what
   shows there. An opaque page over the whole screen hides the panel and takes
   them back. The flight to the mini player or the queue strip starts from the
