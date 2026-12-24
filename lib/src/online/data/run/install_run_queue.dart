@@ -48,7 +48,7 @@ class InstallRunQueue {
   /// priority waiter cancels its token, and if the result then satisfies
   /// [preemptedIf] (a throwing predicate counts as no) the call waits again
   /// (after the priority waiters, before the others) and runs again, as often
-  /// as it is cut: each cut is a song being opened, and [cancel] ends it. With
+  /// as it is cut: each cut is the player asking for a link, and [cancel] ends it. With
   /// [yieldsToPriority] (background work) any priority waiter cuts the body,
   /// urgent or not (also one already waiting when the body starts), the second
   /// wait is limited by [maxWait] again, and cut twice it is

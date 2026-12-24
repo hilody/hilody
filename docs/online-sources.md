@@ -60,8 +60,8 @@ scripts.
 - **Preemption (cut rule).** `search`, browse, and `lyrics` runs are
   preemptible: an urgent `stream` for the **same install** cancels the in-flight
   run, which requeues behind priority waiters and starts over each
-  time (no limit: only a song being opened cuts it, and leaving the page
-  cancels it). `lyrics` runs also set `yieldsToPriority: true` (cut by any
+  time (no limit: only the player asking for a link cuts it, and the
+  caller's cancel ends it). `lyrics` runs also set `yieldsToPriority: true` (cut by any
   priority waiter; cut twice -> `QueuePreempted` -> `busy`) and a 10 s queue
   cap.
   A caller's own cancel wins over preemption; a run that already completed is

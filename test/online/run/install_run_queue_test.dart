@@ -304,16 +304,16 @@ void main() {
       var runs = 0;
       final result = queue.run<String>(
         'a',
-        (turn) => ++runs <= 5 ? endsOnCut(turn) : Future.value('done'),
+        (turn) => ++runs <= 20 ? endsOnCut(turn) : Future.value('done'),
         preemptedIf: wasCut,
       );
-      for (var i = 1; i <= 5; i++) {
+      for (var i = 1; i <= 20; i++) {
         await pumpEventQueue();
         expect(runs, i);
         await queue.run('a', (_) async => 'u$i', priority: true, urgent: true);
       }
       expect(_ran(await result), 'done');
-      expect(runs, 6);
+      expect(runs, 21);
       expect(queue.isIdle('a'), isTrue);
     });
 
