@@ -14,6 +14,12 @@ class CoverSlot {
   /// when [release] came first.
   Future<bool> get granted => _granted.future;
 
+  /// Leaves the queue; a slot already given stays taken until its work calls
+  /// [release].
+  void leave() {
+    if (!_holding) release();
+  }
+
   /// Leaves the queue, or frees the slot. Idempotent.
   void release() {
     if (_ended) return;

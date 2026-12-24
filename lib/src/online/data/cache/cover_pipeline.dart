@@ -102,6 +102,7 @@ class CoverPipeline {
     } on FileSystemException {
       return _later();
     }
+    if (job.cancelled) return const RemoteCoverNone();
     final CoverImportResult imported;
     try {
       imported = await importer
