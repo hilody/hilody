@@ -81,7 +81,7 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
 
   Widget _alone(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius: KRadius.sm,
     ),
     child: Center(child: _avatar(KIconSize.lg)),
