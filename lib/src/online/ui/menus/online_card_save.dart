@@ -19,6 +19,7 @@ import '../../state/actions/online_library_state.dart'
 import '../../state/detail/detail_call.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/online_browse_providers.dart';
+import '../rows/online_card_lines.dart' show onlineCardArtist;
 import 'online_save_flow.dart';
 
 final _log = Logger('online.card_save');
@@ -181,7 +182,7 @@ Future<void> saveDetailCardToLibrary(
           card.kind,
           artists: header?.artists ?? const [],
           subtitle: header?.subtitle,
-          fallback: card.artist,
+          fallback: onlineCardArtist(card),
         ),
         year: header?.year,
         alreadyCapped: first.capped,

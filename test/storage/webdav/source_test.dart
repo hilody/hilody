@@ -30,6 +30,17 @@ void main() {
     );
   });
 
+  test('normalizes a typed address and refuses one with a password', () {
+    final root = _source
+        .normalizeRoot(' HTTPS://Example.COM:443/dav ')
+        .fold((v) => v, (e) => e.name);
+    expect(root, 'https://example.com/dav');
+    expect(
+      _source.normalizeRoot('https://u:pw@example.com/'),
+      isA<Err<String, SourceAddressError>>(),
+    );
+  });
+
   test('browses only its own provider', () {
     final http = SourceHttpClient();
     addTearDown(http.close);

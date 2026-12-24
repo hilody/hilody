@@ -57,7 +57,8 @@ class CloudAccountRow extends ConsumerWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final kind = CloudKind.values.byName(account.kind);
+    final kind = cloudKindOf(account.kind);
+    if (kind == null) return const SizedBox.shrink();
     final status =
         ref.watch(cloudStatusProvider(account.uid)).value ??
         const CloudSyncStatus(SyncPhase.idle);

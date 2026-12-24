@@ -118,6 +118,27 @@ export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
     show trackBytesProvider;
 
+// What the account page of an extension's cloud source needs.
+export 'src/library/data/cloud/cloud_account_repository.dart'
+    show
+        AccountPrefill,
+        AccountResult,
+        Added,
+        AlreadyAdded,
+        CloudAccountRepository,
+        DifferentRoot,
+        DuplicateOf,
+        Edited,
+        NeedsFolderDecision,
+        NeedsPassword;
+export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
+export 'src/library/state/cloud/cloud_account_states_impl.dart'
+    show checkingRepository;
+export 'src/library/state/cloud/cloud_accounts_providers.dart'
+    show cloudAccountRepositoryProvider, cloudAccountsProvider;
+export 'src/online/ui/cloud/accounts/account_list_page.dart'
+    show CloudAccountPage;
+
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [
   ScreensExtension(),

@@ -66,7 +66,9 @@ class CloudLyricsImpl implements CloudLyrics {
     CloudLyricsMissCache? misses,
   }) {
     final impl = CloudLyricsImpl(
-      providerFor: sessions.providerFor,
+      providerFor: (uid) => sessions
+          .providerFor(uid)
+          .fold<StorageProvider?>((p) => p, (_) => null),
       kindOf: (uid) => sessions.live(uid)?.kind,
       reportAuthFailed: sessions.reportAuthFailed,
       maxMissed: maxMissed,
