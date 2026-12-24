@@ -9,9 +9,9 @@ import 'disk_lru_scan.dart';
 /// [reopen], when the same source is live again.
 ///
 /// A folder falls under an eviction rule only on proof. Live cap: only a
-/// folder a live row of a cover plugin is known to own ([markOwned]). Sealed cap:
-/// only a sealed folder whose trim has finished ([markTrimmed]). A folder in
-/// any other state (unknown after a failed read, sealed and not trimmed yet)
+/// folder a live row of a cover plugin is known to own ([markOwned]). Sealed
+/// cap: only a sealed folder whose trim has finished ([markTrimmed]). A folder
+/// in any other state (unknown after a failed read, sealed and not trimmed yet)
 /// counts on no side and is never evicted.
 class LruIndex {
   final _entries = <String, LruEntry>{};
@@ -74,8 +74,8 @@ class LruIndex {
     _owned.remove(group);
   }
 
-  /// A live row of a cover plugin owns [group]: it counts against the live cap.
-  /// Ignored for a sealed or dead folder.
+  /// A live row of a cover plugin owns [group]: it counts against the live
+  /// cap. Ignored for a sealed or dead folder.
   void markOwned(String group) {
     if (isOpen(group)) _owned.add(group);
   }
