@@ -30,6 +30,8 @@ import '../../database/support/test_db.dart';
 import '../../storage/subsonic/server.dart';
 import '../cloud/fixture.dart';
 
+import '../../support/test_cloud_connections.dart';
+
 class _CandidateReads extends QueryInterceptor {
   int editedQueries = 0;
   int singleReads = 0;
@@ -424,13 +426,16 @@ void main() {
             now: 1,
           );
           if (browse) {
-            await BrowseTrackWriter(db).addToLibrary(src.sourceUid, [
-              CloudSongItem(
-                accountUid: src.sourceUid,
-                locator: 'music/a.flac',
-                relPath: 'music/a.flac',
-              ),
-            ]);
+            await BrowseTrackWriter(db, traitsOf: testTraitsOf).addToLibrary(
+              src.sourceUid,
+              [
+                CloudSongItem(
+                  accountUid: src.sourceUid,
+                  locator: 'music/a.flac',
+                  relPath: 'music/a.flac',
+                ),
+              ],
+            );
           } else {
             await listSong(db, src.sourceUid, 'a');
           }
@@ -1064,14 +1069,17 @@ void main() {
         sourceKind: TrackEditSourceKind.subsonic,
         now: 1,
       );
-      await BrowseTrackWriter(db).addToLibrary(accountUid, [
-        subsonicItem(
-          id: 'again',
-          title: 'Original',
-          artist: 'Artist',
-          album: 'Album',
-        ),
-      ]);
+      await BrowseTrackWriter(db, traitsOf: testTraitsOf).addToLibrary(
+        accountUid,
+        [
+          subsonicItem(
+            id: 'again',
+            title: 'Original',
+            artist: 'Artist',
+            album: 'Album',
+          ),
+        ],
+      );
       final row = await db.select(db.tracks).getSingle();
       expect((row.uid, row.title), (uid, 'Saved'));
       expect((await db.select(db.trackDetails).getSingle()).comment, 'Note');
@@ -1094,7 +1102,7 @@ void main() {
         root: 'https://sub.example',
       );
       await addMount(store, source, root: 'https://sub.example');
-      final writer = BrowseTrackWriter(store);
+      final writer = BrowseTrackWriter(store, traitsOf: testTraitsOf);
       CloudSongItem item(String id, int n) => subsonicItem(
         id: id,
         title: 'Song $n',
@@ -1130,7 +1138,11 @@ void main() {
     });
 
     test('Subsonic relink matches raw source values (not edited columns), skips weak signal, and preserves edits', () async {
-      final writer = BrowseTrackWriter(db, now: () => 5000);
+      final writer = BrowseTrackWriter(
+        db,
+        traitsOf: testTraitsOf,
+        now: () => 5000,
+      );
 
       Future<Track> byLocator(String locator) => (db.select(
         db.tracks,
@@ -1321,7 +1333,8 @@ void main() {
           addTearDown(() => dir.deleteSync(recursive: true));
           final refresh = SubsonicSongRefresh(
             db,
-            clientFor: (_) => server.client,
+            traitsOf: testTraitsOf,
+            providerFor: (_) => server.provider,
             reportAuthFailed: (_) async {},
             covers: SubsonicCoverImport(
               db,
@@ -1388,7 +1401,8 @@ void main() {
       });
       final refresh = SubsonicSongRefresh(
         store,
-        clientFor: (_) => server.client,
+        traitsOf: testTraitsOf,
+        providerFor: (_) => server.provider,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           store,
@@ -1465,13 +1479,14 @@ void main() {
         now: 1000,
       );
 
-      final client = server.client;
+      final provider = server.provider;
       final cacheDir = Directory.systemTemp.createTempSync('hilody_sub_cov_');
       addTearDown(() => cacheDir.deleteSync(recursive: true));
 
       final refresher = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == accountUid ? client : null,
+        traitsOf: testTraitsOf,
+        providerFor: (uid) => uid == accountUid ? provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           db,

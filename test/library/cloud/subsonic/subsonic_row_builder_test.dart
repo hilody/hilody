@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
@@ -11,6 +10,8 @@ import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
+
+import '../../../support/test_cloud_connections.dart';
 
 void main() {
   test(
@@ -44,13 +45,13 @@ void main() {
   test(
     'buildSubsonicRow forwards parsed SubsonicSong ReplayGain into extra_tags',
     () {
-      final song = SubsonicSong.fromJson({
+      final item = subsonicSongItem({
         'id': 'tr-2',
         'title': 'Track Only',
         'replayGain': {'trackGain': 0.0, 'trackPeak': 0.9},
       }, detail: true);
-      final built = buildSubsonicRow(
-        song,
+      final built = buildCloudItemRow(
+        item,
         sourceId: 3,
         sourceUid: 'sub-1',
         now: 1000,
@@ -74,7 +75,7 @@ void main() {
       name: 'Navidrome',
     );
     await addMount(db, sourceId, root: 'https://navidrome.example');
-    final writer = BrowseTrackWriter(db);
+    final writer = BrowseTrackWriter(db, traitsOf: testTraitsOf);
 
     Future<ExtraTags> readExtra(int trackId) async {
       final row = await db

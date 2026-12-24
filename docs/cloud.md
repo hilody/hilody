@@ -91,7 +91,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   opens one gives it back, which closes a `ClosableProvider`. `openAccount`
   opens a stored account, `openCheck` only checks a login (no account uid),
   `usable` also refuses a locked kind. A provider whose `RemoteScanProvider`
-  does not match `traits.scansIntoLibrary` throws `CloudSourceMisconfigured`.
+  does not match `traits.scansIntoLibrary`, or whose `SongRefreshProvider` does
+  not match `traits.refreshesSongs`, throws `CloudSourceMisconfigured`.
   What is still open starts to close with the services, which does not wait for
   it, and is closed by a before-exit hook, which does.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
@@ -208,19 +209,21 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `playerCreatedProvider` flips true (never creates player during build). Fires
   only once loaded with play intent active, deduped by `(entryId, loadId)`,
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
-  for live signed-in Subsonic accounts schedules unawaited
+  for live signed-in accounts whose source `refreshesSongs` schedules unawaited
   `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
   logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
   and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
-  throttle. For WebDAV rows missing `cover_key` with a stored `cover_src`,
+  throttle. For rows of a source that `hasFileNames`, missing `cover_key` with a
+  stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
-  session LRU miss cache (`maxMissed`, skipped while Subsonic `extensionsPending`;
+  session LRU miss cache (`maxMissed`, skipped while the provider's
+  `LyricsCertainty.lyricsUncertain`, Subsonic `extensionsPending`;
   no transient caching), cancels in-flight + clears misses on drop
   (`clearAccount`), and reports auth errors via `reportAuthFailed` ([lyrics.md](lyrics.md)).
 
@@ -228,9 +231,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
-- **Passive adapter:** `StorageProvider` only (no scheduled job, scanner, folder
-  tree, or cursor; folder calls return protocol error). Browse uses
-  `SubsonicClient.api` and `SubsonicSong.fromJson`.
+- **Passive adapter:** `StorageProvider` and `SongRefreshProvider` (no scheduled
+  job, scanner, folder tree, or cursor; folder calls return protocol error).
+  Browse uses `SubsonicClient.api`; browse and `fetchSong` share
+  `subsonicSongItem`.
 - **Auth, protocol, lazy extensions:** ping sends `'1.16.1'` with 16-byte hex
   salt + `MD5(utf8(password) + salt)`; only code 41 retries LDAP `enc:` hex.
   Codes 40/50 and HTTP 401/403 -> `authFailed`. `getOpenSubsonicExtensions`
@@ -244,7 +248,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
 - **Song identity, covers, refresh:** `buildSubsonicTrackRow`
-  (`subsonic_row_builder.dart`, wrapped by `buildSubsonicRow`) sets opaque song ID
+  (`subsonic_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
+  item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
@@ -254,14 +259,17 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
   `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
-  `songDetailsProvider`, and `cloudGoneRetryProvider`) runs coalesced refresh
+  `songDetailsProvider`, and `cloudGoneRetryProvider`) asks the account's
+  `SongRefreshProvider.fetchSong`, fetches covers with `fetchCover`, and runs
+  coalesced refresh
   (10 s scan deadline with `deadlineIncludesQueue`, unchanged-revision skip
   while still importing a missing cover and reconciling the six ReplayGain keys
   in `track_details.extra_tags` in place via `updateExtraTagsReplayGain`,
   metadata-version CAS that merges concurrent artwork writes and preserves
-  non-ReplayGain `extra_tags` keys inside the transaction, code 70 -> `cloud_gone`,
+  non-ReplayGain `extra_tags` keys inside the transaction, `SourceError.trackGone`
+  (Subsonic code 70) -> `cloud_gone`,
   keeps membership/ratings/status, notifies `TrackNameTable` updates and
-  resolves affected album grouping on write). Subsonic stream error 70 in
+  resolves affected album grouping on write). A `trackGone` stream error in
   `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
   or mid-stream so the row dims immediately while staying in the Library.
 
@@ -373,10 +381,14 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
   obsolete art on remote rows while preserving scanned `present` ownership;
-  Subsonic: `buildSubsonicTrackRow`, writing ReplayGain on insert and backfilling
-  missing ReplayGain only when the item revision matches the stored row revision
-  while preserving non-ReplayGain keys in `track_details.extra_tags`; WebDAV:
-  `present` in live folders else `remote`), caches known-absent WebDAV `.lrc`
+  the registered source's `CloudSourceTraits` pick the path, read when a song is
+  written: `scansIntoLibrary` -> `present` in live folders else `remote`;
+  `hasFileNames` -> a new row is named from the file name (`tagsVersion` 0), else
+  built from `serverTags` (`buildCloudItemRow`); `refreshesSongs` allows
+  relinking. Cover id, ReplayGain and sidecars follow what the item carries;
+  missing ReplayGain is backfilled only when the item revision matches the stored
+  row revision, preserving non-ReplayGain keys in `track_details.extra_tags`),
+  caches known-absent WebDAV `.lrc`
   sidecars in `CloudLyricsImpl` for the session, and imports up to
   `maxBrowseEnsureCoverImports` (16) missing Subsonic or WebDAV sidecar covers
   asynchronously off the playback path, prioritizing `priorityIndex` (the
@@ -470,7 +482,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   changed after server re-tagging keeps its songs in v1. Both `CloudFavoriteButton` and `openCloudSongMenu` route favorites
   through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
-  cancelled).
+  cancelled). While the favourite state cannot be read, the row heart and the
+  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/

@@ -22,6 +22,8 @@ import '../../../database/support/test_db.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
 import '../../../storage/subsonic/server.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 CloudSongItem _song(
   String accountUid,
   String locator, {
@@ -155,7 +157,7 @@ void main() {
       root: 'http://192.168.1.10:4533',
     );
     await addMount(db, sourceId, root: 'http://192.168.1.10:4533');
-    writer = BrowseTrackWriter(db, now: () => clock);
+    writer = BrowseTrackWriter(db, traitsOf: testTraitsOf, now: () => clock);
     savedItems = SavedItemStore(db);
   });
 
@@ -171,6 +173,7 @@ void main() {
       final groupedKeys = <Set<String>>[];
       final passingWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () => clock,
         runLibraryPasses: (keys) async => groupedKeys.add(keys),
       );
@@ -609,6 +612,7 @@ void main() {
       Future<Unsave?>? unsaveFuture;
       final racingWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () {
           if (!fired) {
             fired = true;
@@ -1034,8 +1038,9 @@ void main() {
       );
       final relinkWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: subCovers,
-        clientFor: (uid) => uid == accountUid ? server.client : null,
+        providerFor: (uid) => uid == accountUid ? server.provider : null,
         now: () => clock,
       );
 
@@ -1118,7 +1123,8 @@ void main() {
       // Next SubsonicSongRefresh does NOT skip writing detail-only tags.
       final refresher = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == accountUid ? server.client : null,
+        traitsOf: testTraitsOf,
+        providerFor: (uid) => uid == accountUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: subCovers,
       );

@@ -23,10 +23,16 @@ class _Plain implements StorageProvider, ClosableProvider {
 
 class _Scanning extends _Plain implements RemoteScanProvider {}
 
+class _Refreshing extends _Plain implements SongRefreshProvider {}
+
 final class _Source implements CloudSource {
-  _Source({this.scans = false, _Plain Function()? build})
-    : build = build ?? _Plain.new;
+  _Source({
+    this.scans = false,
+    this.refreshes = false,
+    _Plain Function()? build,
+  }) : build = build ?? _Plain.new;
   final bool scans;
+  final bool refreshes;
   final _Plain Function() build;
   final requests = <CloudOpenRequest>[];
   final opened = <_Plain>[];
@@ -40,7 +46,7 @@ final class _Source implements CloudSource {
     savesCollections: false,
     scansIntoLibrary: scans,
     hasFileNames: false,
-    refreshesSongs: false,
+    refreshesSongs: refreshes,
   );
 
   @override
@@ -103,6 +109,8 @@ void main() {
     for (final source in [
       _Source(scans: true),
       _Source(build: _Scanning.new),
+      _Source(refreshes: true),
+      _Source(build: _Refreshing.new),
     ]) {
       expect(
         () => build(source).openAccount(_account),
