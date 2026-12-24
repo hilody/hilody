@@ -55,11 +55,14 @@ class EqualizerPresetGrid extends StatelessWidget {
                 for (var i = at; i < at + columns; i++)
                   Expanded(
                     child: i < cards.length
-                        ? _PresetCard(
-                            name: cards[i].$2,
-                            gains: cards[i].$3,
-                            selected: cards[i].$1 == selected,
-                            onTap: () => onPick(cards[i].$1, cards[i].$3),
+                        // Its curve is solved again only when it changes.
+                        ? RepaintBoundary(
+                            child: _PresetCard(
+                              name: cards[i].$2,
+                              gains: cards[i].$3,
+                              selected: cards[i].$1 == selected,
+                              onTap: () => onPick(cards[i].$1, cards[i].$3),
+                            ),
                           )
                         : const SizedBox.shrink(),
                   ),

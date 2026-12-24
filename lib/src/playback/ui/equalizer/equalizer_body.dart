@@ -230,7 +230,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
       label: Text(l10n.playbackEqReset),
     );
 
-    final card = Container(
+    final graphCard = Container(
       padding: EdgeInsets.fromLTRB(
         widget.desktop ? KSpace.x4 : KSpace.x3,
         KSpace.x3,
@@ -279,6 +279,9 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
         ],
       ),
     );
+
+    // Scrolling the page does not paint the graph again.
+    final card = RepaintBoundary(child: graphCard);
 
     final knobs = [
       for (var zone = 0; zone < equalizerZones.length; zone++)

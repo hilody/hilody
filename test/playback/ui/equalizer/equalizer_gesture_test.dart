@@ -1,9 +1,11 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/state/equalizer_editor.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_compare_button.dart';
+import 'package:hilody/src/playback/ui/equalizer/equalizer_graph.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -249,5 +251,41 @@ void main() {
     await drag.up();
     await settle(tester);
     expect(host.saved.gains, _at(3, 8));
+  });
+
+  testWidgets('a drag repaints no preset card, a scroll no graph', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester, state: _on(_at(5, 2)));
+    final graph = tester.renderObject(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is EqualizerGraphPainter,
+      ),
+    );
+    final curve = tester.renderObject(
+      find.descendant(
+        of: _card('Rock'),
+        matching: find.byWidgetPredicate(
+          (w) => w is CustomPaint && '${w.painter}'.contains('_MiniPainter'),
+        ),
+      ),
+    );
+    final painted = <RenderObject>[];
+    debugOnProfilePaint = painted.add;
+    final band = await dragUp(tester, dotOf(tester, 5), 40);
+    final dragged = [...painted];
+    await band.cancel();
+    await settle(tester);
+
+    painted.clear();
+    final scroll = Scrollable.of(tester.element(find.byType(KSwitchRow)));
+    scroll.position.jumpTo(120);
+    await tester.pump();
+    debugOnProfilePaint = null;
+
+    expect(dragged, contains(graph));
+    expect(dragged, isNot(contains(curve)));
+    expect(painted, isNot(contains(graph)));
+    expect(host.writes, 0);
   });
 }
