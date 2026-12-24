@@ -17,8 +17,12 @@ class QueueStage extends ConsumerStatefulWidget {
     required this.flight,
     required this.onStart,
     required this.onClose,
+    this.pageLook,
   });
   final Animation<double> value;
+
+  /// How the page under the queue draws its cover, read along the way.
+  final FlightLook? Function()? pageLook;
 
   /// Null while the shell flies the mini player straight to the strip.
   final FlightSource? flight;
@@ -83,7 +87,7 @@ class _QueueStageState extends ConsumerState<QueueStage> {
                     behavior: HitTestBehavior.opaque,
                     onTap: _close,
                     child: FadeTransition(
-                      opacity: progress,
+                      opacity: value.drive(_StripGround(widget.pageLook)),
                       child: CoverTintBackground(
                         palette: tint.palette,
                         loading: tint.loading,
@@ -193,4 +197,19 @@ class _Sheet extends StatelessWidget {
 class QueueProgress extends Animatable<double> {
   @override
   double transform(double t) => (t - 1).clamp(0.0, 1.0);
+}
+
+/// The strip's ground comes in with the way to the queue; over a record or a
+/// stage, only once that has gone, or its edge would cross it.
+class _StripGround extends Animatable<double> {
+  _StripGround(this.pageLook);
+
+  final FlightLook? Function()? pageLook;
+
+  @override
+  double transform(double t) {
+    final p = QueueProgress().transform(t);
+    if (!(pageLook?.call()?.coverOnRecord ?? false)) return p;
+    return ((p - recordFadeShare) / (1 - recordFadeShare)).clamp(0.0, 1.0);
+  }
 }

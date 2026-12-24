@@ -551,6 +551,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       _queue = QueueStage(
         value: _animation,
         flight: flight,
+        pageLook: () => _pageFlight?.look,
         onStart: startDrag,
         onClose: _closeQueue,
       );

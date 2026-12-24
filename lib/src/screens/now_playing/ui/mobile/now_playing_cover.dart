@@ -14,9 +14,10 @@ import 'cover_swiper.dart';
 import 'now_playing_cover_sides.dart';
 import 'swipe_neighbours.dart';
 
-/// The records of a record cover are gone over the first 30 % of the panel's
-/// way from the page and come back over the last.
-const double _recordFadeStart = 0.7, _recordFadeEnd = 1.3;
+/// The records of a record cover go early on the panel's way from the page and
+/// come back late.
+const double _recordFadeStart = 1 - recordFadeShare,
+    _recordFadeEnd = 1 + recordFadeShare;
 
 /// The page's cover: swipe to change track, and the piece that flies between
 /// player surfaces.

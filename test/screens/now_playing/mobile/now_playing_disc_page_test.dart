@@ -14,6 +14,7 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/ui/play_mark_for.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/settings/state/display_settings.dart';
 import 'package:hilody/src/foundation/format/duration_clock.dart';
@@ -304,6 +305,50 @@ void main() {
     await g.up();
     await settlePanel(tester);
   });
+
+  for (final kind in [
+    NowPlayingCoverKind.disc,
+    NowPlayingCoverKind.turntable,
+    NowPlayingCoverKind.square,
+    NowPlayingCoverKind.bleed,
+  ]) {
+    final waits =
+        kind == NowPlayingCoverKind.disc ||
+        kind == NowPlayingCoverKind.turntable;
+    testWidgets('the strip\'s ground comes in '
+        '${waits ? 'after the record has gone' : 'with the way'}, '
+        '${kind.name}', (tester) async {
+      final host = await _open(tester, kind: kind);
+      final ground = find.ancestor(
+        of: find.descendant(
+          of: find.byType(QueueStage),
+          matching: find.byType(CoverTintBackground),
+        ),
+        matching: find.byType(FadeTransition),
+      );
+      final panel = host.container.read(nowPlayingPanelProvider.notifier);
+      for (final go in [panel.openQueue, panel.open]) {
+        go();
+        final seen = <double>[];
+        for (var i = 0; i < 80; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (ground.evaluate().isNotEmpty) {
+            final way = (panelState(tester).value - 1).clamp(0.0, 1.0);
+            seen.add(way);
+            expect(
+              tester.widget<FadeTransition>(ground.first).opacity.value,
+              closeTo(waits ? ((way - 0.3) / 0.7).clamp(0.0, 1.0) : way, 0.001),
+              reason: 'at $way of the way',
+            );
+          }
+          if (panelState(tester).settled.value) break;
+        }
+        expect(seen.any((w) => w > 0.05 && w < 0.3), isTrue);
+        await settlePanel(tester, maxFrames: 120);
+        await settleIo(tester);
+      }
+    });
+  }
 
   testWidgets('a window as wide as high keeps the kind\'s record in the '
       'square\'s place', (tester) async {

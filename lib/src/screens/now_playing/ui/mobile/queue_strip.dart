@@ -42,6 +42,7 @@ FlightLook nowPlayingFlightLook(
   coverDecodeSize: label ?? album,
   coverTurn: turn,
   coverPaused: paused,
+  coverOnRecord: label != null || album != null,
   coverArc: arc,
   coverFade: bleed ? NowPlayingBleed.fade : 0,
   coverShade: shade,

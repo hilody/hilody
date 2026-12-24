@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 /// queue strip).
 enum FlightPiece { cover, text, play, next }
 
+/// The records and the stage of a record cover are gone over this share of the
+/// panel's way off the page.
+const double recordFadeShare = 0.3;
+
 /// How a surface draws its title, artist, cover corners and buttons, so a
 /// flight can move between any two looks. Styles are already resolved from the
 /// theme. A null style means "the Now Playing text".
@@ -20,6 +24,7 @@ class FlightLook {
     this.coverDecodeSize,
     this.coverTurn,
     this.coverPaused,
+    this.coverOnRecord = false,
     this.prominentNext = true,
     this.playInset = 0,
     this.maxTextScale,
@@ -52,6 +57,10 @@ class FlightLook {
 
   /// Whether that label is drawn paler now; set with [coverTurn].
   final bool Function()? coverPaused;
+
+  /// The surface draws a record or a stage around the cover, going over
+  /// [recordFadeShare]: what would be drawn across it waits.
+  final bool coverOnRecord;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).

@@ -21,9 +21,8 @@ import 'swipe_neighbours.dart';
 /// The ground is the cover blurred this much.
 const double _groundBlur = 20;
 
-/// The stage goes over the first 30 % of the panel's way from the page and
-/// comes back over the last.
-const double _fadeStart = 0.7, _fadeEnd = 1.3;
+/// The stage goes early on the panel's way from the page and comes back late.
+const double _fadeStart = 1 - recordFadeShare, _fadeEnd = 1 + recordFadeShare;
 
 /// The stage of the turntable: the blurred cover, the slab, the record (swipe
 /// to change track), the fade into the page and, on top, the arm that seeks.
