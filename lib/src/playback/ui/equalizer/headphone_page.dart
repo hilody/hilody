@@ -167,7 +167,7 @@ class _HeadphoneListState extends ConsumerState<HeadphoneList> {
       sliver: SliverToBoxAdapter(child: child),
     );
 
-    return CustomScrollView(
+    final scroll = CustomScrollView(
       slivers: [
         padded(Text(l10n.playbackEqHeadphonesIntro, style: quiet)),
         padded(
@@ -241,6 +241,11 @@ class _HeadphoneListState extends ConsumerState<HeadphoneList> {
           },
         ),
       ],
+    );
+    // Neither the page nor its dialog tells the rows how to meet their edges.
+    return KRowEdgesScope(
+      edges: widget.desktop ? KRowEdges.inset : KRowEdges.card,
+      child: scroll,
     );
   }
 }

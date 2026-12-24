@@ -138,6 +138,28 @@ void main() {
     });
   }
 
+  for (final (name, size) in [('phone', phone), ('desktop', desktopSize)]) {
+    testWidgets('$name: rows share the search field edge and tint inside it', (
+      tester,
+    ) async {
+      await _open(tester, FakeAutoEqFetcher(), size: size);
+      await _openList(tester);
+      final edges = KRowEdgesScope.maybeOf(tester.element(_row(_hd600)));
+      expect(edges, size == phone ? KRowEdges.card : KRowEdges.inset);
+      expect(
+        tester
+            .getTopLeft(
+              find.descendant(
+                of: _row(_hd600),
+                matching: find.byIcon(KIcons.outputDevice),
+              ),
+            )
+            .dx,
+        tester.getTopLeft(find.byType(KFilterField)).dx,
+      );
+    });
+  }
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(
