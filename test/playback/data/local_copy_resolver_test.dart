@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
@@ -18,6 +20,7 @@ import 'package:path/path.dart' as p;
 
 import '../../database/support/test_db.dart';
 import '../../support/test_app_paths.dart';
+import '../support/controller_harness.dart' show ManualTicker;
 import '../support/fake_local_copies.dart';
 
 /// Answers what a test scripts, so every inner answer can be tried.
@@ -235,6 +238,48 @@ void main() {
   test('a format outside the cloud list is refused', () async {
     keep(id, null, 'matroska');
     expect(await one(), same(inner.answer));
+  });
+
+  test('a file whose disk does not answer in time keeps the inner answer, and '
+      'the others of the batch still answer', () async {
+    final other = await addTrack(
+      db,
+      cloud,
+      locator: 'o',
+      status: TrackStatus.remote,
+    );
+    put('$other.flac');
+    keep(id);
+    keep(other);
+    final stuck = Completer<FileSystemEntityType>();
+    addTearDown(() => stuck.complete(FileSystemEntityType.notFound));
+    final asked = Completer<void>();
+    final limit = ManualTicker();
+    resolver = LocalCopyResolver(
+      inner,
+      db,
+      copies: copies,
+      dataDir: data.path,
+      typeOf: (path) {
+        if (!path.endsWith('/$id.flac')) {
+          return SynchronousFuture(FileSystemEntityType.file);
+        }
+        asked.complete();
+        return stuck.future;
+      },
+      timer: limit.call,
+    );
+    final got = resolver.resolve([TrackId(id), TrackId(other)]);
+    await asked.future;
+    await pumpEventQueue();
+    expect(limit.made.single.length, const Duration(seconds: 2));
+    limit.fire();
+
+    final answers = await got;
+    expect(answers[TrackId(id)], same(inner.answer));
+    expect(answers[TrackId(other)], isA<LocalCopy>());
+    expect(copies.broken, isEmpty);
+    expect(limit.active, 0);
   });
 
   test('the copies folder itself may be a link', () async {

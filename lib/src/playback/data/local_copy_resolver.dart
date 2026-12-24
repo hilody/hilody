@@ -24,7 +24,12 @@ class LocalCopyResolver implements PlayableResolver {
     required this._copies,
     required this._dataDir,
     this._typeOf = _fileType,
+    this._timer = Timer.new,
   });
+
+  /// One limit for a whole batch of files: a sleeping or hung disk keeps the
+  /// inner answers instead of holding the player.
+  static const _fileTimeout = Duration(seconds: 2);
 
   static Future<FileSystemEntityType> _fileType(String path) =>
       FileSystemEntity.type(path, followLinks: false);
@@ -34,6 +39,7 @@ class LocalCopyResolver implements PlayableResolver {
   final LocalCopies _copies;
   final String _dataDir;
   final Future<FileSystemEntityType> Function(String path) _typeOf;
+  final Timer Function(Duration, void Function()) _timer;
 
   /// Track id -> the copy that did not open in this run. A new entry from the
   /// keeper is tried again, once: after two refusals the track streams until
@@ -131,24 +137,43 @@ class LocalCopyResolver implements PlayableResolver {
         )
         .get();
     final out = {...answers};
-    for (final row in rows) {
-      final id = row.read<int>('id');
-      final file = wanted[id]!;
-      final path = _pathOf(id, file);
-      if (path == null) continue;
-      out[TrackId(id)] = LocalCopy(
-        path,
-        row.readNullable<int>('duration_ms'),
-        trackId: id,
-        file: file,
-      );
+    final late = Completer<bool>();
+    final timer = _timer(_fileTimeout, () => late.complete(false));
+    try {
+      await Future.wait([
+        for (final row in rows)
+          () async {
+            final id = row.read<int>('id');
+            final file = wanted[id]!;
+            final path = _pathOf(id, file);
+            if (path == null) return;
+            if (!await Future.any([_isFile(path), late.future])) return;
+            out[TrackId(id)] = LocalCopy(
+              path,
+              row.readNullable<int>('duration_ms'),
+              trackId: id,
+              file: file,
+            );
+          }(),
+      ]);
+    } finally {
+      timer.cancel();
     }
     return out;
   }
 
-  /// The path of [file], or null unless it is `<trackId>.<extension>`, a plain
-  /// file (not a link) directly in the copies folder, with a format the engine
-  /// can be pinned to. The folder itself may be a link (another disk).
+  Future<bool> _isFile(String path) async {
+    try {
+      return await _typeOf(path) == FileSystemEntityType.file;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// The path of [file], or null unless it is `<trackId>.<extension>` directly
+  /// in the copies folder, with a format the engine can be pinned to. The
+  /// folder itself may be a link (another disk); [_isFile] rejects a file that
+  /// is one.
   String? _pathOf(int trackId, LocalCopyFile file) {
     final name = file.fileName;
     if (name.contains('/') || name.contains(r'\')) return null;
@@ -160,12 +185,6 @@ class LocalCopyResolver implements PlayableResolver {
         !cloudSniffFormats.contains(file.format)) {
       return null;
     }
-    final path = p.join(_dataDir, localCopiesDirName, name);
-    try {
-      final type = FileSystemEntity.typeSync(path, followLinks: false);
-      return type == FileSystemEntityType.file ? path : null;
-    } on FileSystemException {
-      return null;
-    }
+    return p.join(_dataDir, localCopiesDirName, name);
   }
 }
