@@ -29,10 +29,32 @@ pub struct Decoded {
 /// helps the probe and refuses formats this build cannot decode. `cancel` is
 /// checked before every packet.
 pub fn decode_levels(
-    mut source: Box<dyn MediaSource>,
+    source: Box<dyn MediaSource>,
     ext_hint: Option<&str>,
     cancel: &Cancel,
 ) -> Result<Decoded, MediaError> {
+    let mut state = Streaming::new();
+    decode_stream(source, ext_hint, cancel, |rate, channels, samples| {
+        state.push(rate, channels, samples)
+    })?;
+    let (levels, frames, sample_rate) = state.finish()?;
+    Ok(Decoded {
+        levels,
+        frames,
+        sample_rate,
+    })
+}
+
+/// Decodes every packet of `source` and hands each buffer to `on_buffer` as
+/// `(sample rate, channels, interleaved samples)`. The refusals, the error
+/// budget and cancellation are the same for every caller; the shape and length
+/// of what comes out are the caller's to check.
+pub(crate) fn decode_stream(
+    mut source: Box<dyn MediaSource>,
+    ext_hint: Option<&str>,
+    cancel: &Cancel,
+    mut on_buffer: impl FnMut(u32, usize, &[f32]) -> Result<(), MediaError>,
+) -> Result<(), MediaError> {
     cancel.check()?;
     // Compressed formats the probe would take for MP3 are refused up front.
     let mut magic = [0u8; 4];
@@ -56,7 +78,6 @@ pub fn decode_levels(
         .map_err(map_error)?;
     let (mut decoder, mut track_id) = open_decoder(format.as_ref())?;
 
-    let mut state = Streaming::new();
     let mut budget = ErrorBudget::default();
     let mut samples: Vec<f32> = Vec::new();
     loop {
@@ -81,18 +102,13 @@ pub fn decode_levels(
                 budget.packet_decoded();
                 let spec = buffer.spec();
                 buffer.copy_to_vec_interleaved(&mut samples);
-                state.push(spec.rate(), spec.channels().count(), &samples)?;
+                on_buffer(spec.rate(), spec.channels().count(), &samples)?;
             }
             Err(Error::DecodeError(_) | Error::IoError(_)) => budget.packet_failed()?,
             Err(e) => return Err(map_error(e)),
         }
     }
-    let (levels, frames, sample_rate) = state.finish()?;
-    Ok(Decoded {
-        levels,
-        frames,
-        sample_rate,
-    })
+    Ok(())
 }
 
 /// A decoder for the first audio track that has one, and its id. The shape a
