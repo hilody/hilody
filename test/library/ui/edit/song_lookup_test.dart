@@ -18,9 +18,12 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/song_lookup/song_lookup_providers.dart';
 import 'package:hilody/src/library/state/song_lookup/song_sources_providers.dart';
+import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
 import 'package:hilody/src/library/ui/edit/song_lookup_sheet.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';
+import 'package:hilody/src/media/domain/remote_covers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/state/remote_covers_provider.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
@@ -37,6 +40,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/fake_remote_covers.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/library_harness.dart';
 
@@ -239,6 +243,7 @@ Future<_Env> _env(
   String path = 'shake it off.mp3',
   List<String> installed = const ['itunes', 'mb'],
   Set<String> off = const {},
+  FakeRemoteCovers? covers,
 }) async {
   final runner = _Runner();
   final plugins = StreamController<List<PluginRow>>.broadcast();
@@ -253,6 +258,9 @@ Future<_Env> _env(
     rootScaffold: false,
     overrides: [
       pluginRunnerProvider.overrideWithValue(runner),
+      remoteCoversProvider.overrideWithValue(
+        covers ?? FakeRemoteCovers(answer: const RemoteCoverNone()),
+      ),
       pluginRowsProvider.overrideWithValue(_Rows()),
       pluginIconProvider.overrideWith((ref, id) async => null),
       installedPluginsProvider.overrideWith((ref) async* {
@@ -407,11 +415,13 @@ void main() {
       await e.answer('itunes');
       // The same album at both is one row, named after the first source.
       expect(e.row('1989'), findsNWidgets(2));
-      expect(find.textContaining('iTunes', findRichText: true), findsOneWidget);
+      // No name is written; a screen reader still hears the source.
+      expect(find.textContaining('iTunes', findRichText: true), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('iTunes')), findsOneWidget);
       expect(find.text('May be another version'), findsOneWidget);
       expect(find.text('Shake It Off · live'), findsOneWidget);
       expect(
-        find.text('2014 · track 6/13 · 3:55 (16 seconds off) · '),
+        find.text('2014 · track 6/13 · 3:55 (16 seconds off)'),
         findsOneWidget,
       );
       expect(find.text('Searching…'), findsNothing);
@@ -877,7 +887,8 @@ void main() {
     testWidgets('$shell: 300 rows are built as they come into view', (
       tester,
     ) async {
-      final e = await _env(tester, width: width);
+      final covers = FakeRemoteCovers(answer: const RemoteCoverNone());
+      final e = await _env(tester, covers: covers, width: width);
       await e.open();
       await e.look();
       await e.answer(
@@ -887,7 +898,13 @@ void main() {
             _candidate(
               id: '$i',
               title: 'Shake It Off',
-              releases: [for (var j = 0; j < 5; j++) _release('Album $i-$j')],
+              releases: [
+                for (var j = 0; j < 5; j++)
+                  {
+                    ..._release('Album $i-$j'),
+                    'artworkUrl': 'https://img.example/$i-$j.jpg',
+                  },
+              ],
             ),
         ]),
       );
@@ -902,6 +919,68 @@ void main() {
         ]),
       );
       expect(find.textContaining('track 6/13').evaluate().length, lessThan(40));
+      // A picture is asked for only once its row is built.
+      expect(covers.loads.length, inInclusiveRange(1, 39));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$shell: a row shows its picture; without one, or when it '
+        'fails, the source icon alone', (tester) async {
+      final covers = FakeRemoteCovers();
+      final e = await _env(tester, width: width, covers: covers);
+      await e.open();
+      await e.look();
+      await e.answer(
+        'itunes',
+        _ok([
+          _candidate(
+            releases: [
+              {..._release('Has'), 'artworkUrl': 'https://img.example/h.jpg'},
+              {..._release('Fails'), 'artworkUrl': 'https://img.example/f.jpg'},
+              {
+                ..._release('Broken'),
+                'artworkUrl': 'https://img.example/b.jpg',
+              },
+              _release('None'),
+            ],
+          ),
+        ]),
+      );
+      await e.answer('mb', _ok([]));
+      // The link is the cache item, and the row waits its turn.
+      expect(
+        [for (final l in covers.loads) (l.ref.itemId, l.urgent)],
+        [
+          ('https://img.example/h.jpg', false),
+          ('https://img.example/f.jpg', false),
+          ('https://img.example/b.jpg', false),
+        ],
+      );
+      Finder inRow(String album, Type type) => find.descendant(
+        of: find.ancestor(of: e.row(album), matching: find.byType(InkWell)),
+        matching: find.byType(type),
+      );
+      RemoteCoverFiles files(String path) =>
+          RemoteCoverFiles(thumbPath: path, fullPath: path);
+      covers.loads[1].complete(const RemoteCoverNone());
+      covers.loads[0].complete(files('test/support/missing-but-unread.jpg'));
+      await tester.pump();
+      await tester.pump();
+      expect(inRow('Has', KCover), findsOneWidget);
+      // The corner icon is the small one.
+      expect(tester.getSize(inRow('Has', KSourceAvatar)).width, 18);
+      for (final album in ['Fails', 'None']) {
+        expect(inRow(album, KCover), findsNothing);
+        expect(inRow(album, KSourceAvatar), findsOneWidget);
+        expect(tester.getSize(inRow(album, KSourceAvatar)).width, 32);
+        expect(tester.getSize(inRow(album, SongSourceCover)).width, 56);
+      }
+      // A file that does not decode leaves the icon alone too.
+      covers.loads[2].complete(files('no/such/file.jpg'));
+      await tester.pump();
+      await e.io();
+      expect(inRow('Broken', KCover), findsNothing);
+      expect(inRow('Broken', KSourceAvatar), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

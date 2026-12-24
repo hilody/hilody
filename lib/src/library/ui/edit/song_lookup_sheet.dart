@@ -13,6 +13,7 @@ import '../../domain/tags/tag_editor.dart';
 import '../../state/scan/read_rules_settings.dart';
 import '../../state/song_lookup/song_lookup_providers.dart';
 import '../../state/song_lookup/song_sources_providers.dart';
+import '../covers/song_source_cover.dart';
 import 'song_lookup_model.dart';
 import 'song_lookup_sources.dart';
 
@@ -480,37 +481,33 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
               KSpace.x4,
               KSpace.x2,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Row(
+              spacing: KSpace.x4,
               children: [
-                Text(songRowTitle(c), style: theme.textTheme.bodyLarge),
-                Text(
-                  [
-                    c.artists.join(', '),
-                    ?release?.album,
-                  ].where((t) => t.isNotEmpty).join(' · '),
-                  style: theme.textTheme.bodySmall,
+                SongSourceCover(
+                  sourceId: entry.sourceId,
+                  sourceName: source,
+                  artwork: row.artwork,
                 ),
-                // A wrap, so the icon never parts from its name.
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (details.isNotEmpty)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(songRowTitle(c), style: theme.textTheme.bodyLarge),
                       Text(
-                        '${details.join(' · ')} · ',
+                        [
+                          c.artists.join(', '),
+                          ?release?.album,
+                        ].where((t) => t.isNotEmpty).join(' · '),
                         style: theme.textTheme.bodySmall,
                       ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: KSpace.x1,
-                      children: [
-                        SongSourceAvatar(entry.sourceId, source, size: 16),
-                        Flexible(
-                          child: Text(source, style: theme.textTheme.bodySmall),
+                      if (details.isNotEmpty)
+                        Text(
+                          details.join(' · '),
+                          style: theme.textTheme.bodySmall,
                         ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
