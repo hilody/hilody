@@ -10,6 +10,7 @@ import 'api/lyrics.dart';
 import 'api/native_info.dart';
 import 'api/plugin_runtime.dart';
 import 'api/plugin_stream.dart';
+import 'api/spectrum.dart';
 import 'api/tags.dart';
 import 'api/text.dart';
 import 'api/waveform.dart';
@@ -39,6 +40,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_SpectrumJobPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJobPtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_WaveformJobPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJobPtr;
 
@@ -58,6 +63,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SpectrumJob
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    dynamic raw,
+  );
+
+  @protected
   WaveformJob
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
     dynamic raw,
@@ -72,6 +83,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RomanizeJob
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    dynamic raw,
+  );
+
+  @protected
+  SpectrumJob
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
     dynamic raw,
   );
 
@@ -105,6 +122,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RomanizeJob
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    dynamic raw,
+  );
+
+  @protected
+  SpectrumJob
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
     dynamic raw,
   );
 
@@ -399,6 +422,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RubySpanDto dco_decode_ruby_span_dto(dynamic raw);
 
   @protected
+  SpectrumDto dco_decode_spectrum_dto(dynamic raw);
+
+  @protected
   SyncedLyricLineDto dco_decode_synced_lyric_line_dto(dynamic raw);
 
   @protected
@@ -444,6 +470,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SpectrumJob
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   WaveformJob
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
     SseDeserializer deserializer,
@@ -458,6 +490,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RomanizeJob
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SpectrumJob
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
     SseDeserializer deserializer,
   );
 
@@ -479,6 +517,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RomanizeJob
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SpectrumJob
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
     SseDeserializer deserializer,
   );
 
@@ -855,6 +899,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RubySpanDto sse_decode_ruby_span_dto(SseDeserializer deserializer);
 
   @protected
+  SpectrumDto sse_decode_spectrum_dto(SseDeserializer deserializer);
+
+  @protected
   SyncedLyricLineDto sse_decode_synced_lyric_line_dto(
     SseDeserializer deserializer,
   );
@@ -908,6 +955,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    SpectrumJob self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
     WaveformJob self,
     SseSerializer serializer,
@@ -924,6 +978,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
     RomanizeJob self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    SpectrumJob self,
     SseSerializer serializer,
   );
 
@@ -962,6 +1023,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
     RomanizeJob self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    SpectrumJob self,
     SseSerializer serializer,
   );
 
@@ -1447,6 +1515,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ruby_span_dto(RubySpanDto self, SseSerializer serializer);
 
   @protected
+  void sse_encode_spectrum_dto(SpectrumDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_synced_lyric_line_dto(
     SyncedLyricLineDto self,
     SseSerializer serializer,
@@ -1560,6 +1631,40 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJobPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_hilody_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJobPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJobPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_hilody_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJobPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
