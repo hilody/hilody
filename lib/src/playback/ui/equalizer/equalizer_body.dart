@@ -476,9 +476,9 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
     } else {
       // Solved and searched once per build, only here.
       final db =
-          (equalizerWith(state, preset: null, gains: gains).reductionDb * 2)
-              .ceil() /
-          2;
+          (equalizerWith(state, preset: null, gains: gains).reductionDb * 10)
+              .round() /
+          10;
       now = db > 0
           ? l10n.playbackEqReducing(
               formatEqualizerDb(context, db).replaceFirst('+', ''),

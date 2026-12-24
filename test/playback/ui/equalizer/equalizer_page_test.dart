@@ -335,9 +335,9 @@ void main() {
     tester,
   ) async {
     final host = await openEqualizer(tester, state: _rock());
-    final db = (_rock().reductionDb * 2).ceil() / 2;
-    final shown = db == db.roundToDouble() ? '${db.round()}' : '$db';
-    expect(find.textContaining('Lowering by $shown dB.'), findsOneWidget);
+    // To 0.1: the peak itself, not the next half.
+    expect(_rock().reductionDb, closeTo(5, 0.05));
+    expect(find.textContaining('Lowering by 5 dB.'), findsOneWidget);
     await tapShown(tester, find.text('Lower the volume automatically'));
     expect(host.saved.autoVolume, isFalse);
     expect(find.textContaining('Off now.'), findsOneWidget);
