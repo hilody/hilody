@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show Image;
 
+import 'package:flutter/rendering.dart' show ColorFilterLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Image;
 
 import '../support/host.dart';
 
@@ -59,8 +61,11 @@ double _angle(WidgetTester tester, [int i = 0]) {
   return math.atan2(matrix.entry(1, 0), matrix.entry(0, 0));
 }
 
-ColorFilter _filter(WidgetTester tester) =>
-    tester.widget<ColorFiltered>(find.byType(ColorFiltered).first).colorFilter;
+/// The filters the labels are drawn through.
+List<ColorFilter?> _filters(WidgetTester tester) => [
+  for (final layer in tester.layers.whereType<ColorFilterLayer>())
+    layer.colorFilter,
+];
 
 /// Ends the ticker's first frame, then pumps [seconds] in small steps.
 Future<void> _run(WidgetTester tester, double seconds) async {
@@ -78,6 +83,47 @@ void main() {
     expect(_angle(tester, 1), _angle(tester));
   });
 
+  testWidgets('the disc is drawn once for two records over many frames, and '
+      'let go with them', (tester) async {
+    final before = debugRecordDrawings;
+    await tester.pumpWidget(_page());
+    await _run(tester, 1);
+    await tester.pumpWidget(_page(turning: false));
+    await tester.pumpAndSettle();
+    expect(debugRecordDrawings, before + 1);
+    expect(debugRecordFaces, 1);
+    await tester.pumpWidget(const SizedBox());
+    expect(debugRecordFaces, 0);
+  });
+
+  testWidgets('another pixel ratio draws the disc again, at its pixels', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_page());
+    final before = debugRecordDrawings;
+    void shows(int pixels) => expect(
+      find
+          .descendant(
+            of: find.byType(KRecord).first,
+            matching: find.byType(CustomPaint),
+          )
+          .first,
+      paints..something(
+        (name, args) =>
+            name == #drawImageRect && (args[0] as Image).width == pixels,
+      ),
+    );
+    // 200 wide and the shadow's 46 on each side.
+    shows(584);
+    tester.view.devicePixelRatio = 2.75;
+    await tester.pumpWidget(_page());
+    shows(803);
+    expect(debugRecordDrawings, before + 1);
+    expect(debugRecordFaces, 1);
+  });
+
   testWidgets('a frame of turning paints no picture again', (tester) async {
     final paints = <int>[];
     await tester.pumpWidget(_page(paints: paints));
@@ -93,25 +139,25 @@ void main() {
     await tester.pumpWidget(_page());
     await _run(tester, 1);
     final at = _angle(tester);
-    final full = _filter(tester);
+    // No filter layer to pay for while it turns.
+    expect(_filters(tester), isEmpty);
     await tester.pumpWidget(_page(turning: false));
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(_angle(tester), at);
-    expect(_filter(tester), isNot(full));
+    expect(_filters(tester), hasLength(2));
     // Playing again goes on from there.
     await tester.pumpWidget(_page());
     await _run(tester, 1);
+    expect(_filters(tester), isEmpty);
     expect(_angle(tester), closeTo(at + 26 * math.pi / 180, 0.01));
   });
 
   testWidgets('no ticker with reduced motion, in full colour', (tester) async {
-    await tester.pumpWidget(_page());
-    final full = _filter(tester);
     await tester.pumpWidget(_page(reduceMotion: true));
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
-    expect(_filter(tester), full);
+    expect(_filters(tester), isEmpty);
   });
 
   testWidgets('no ticker where TickerMode is off; time off moves nothing', (

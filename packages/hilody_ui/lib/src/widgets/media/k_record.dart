@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
@@ -18,11 +20,59 @@ const Color _holeShade = Color(0x99000000);
 const Color _labelRing = Color(0x80000000);
 const Color _shadow = Color(0x66000000);
 
+/// How far the shadow reaches past the disc: its drop and three sigmas.
+const double _shadowDrop = 10;
+const double _shadowReach = _shadowDrop + 3 * KSpace.x3;
+
 /// From one groove to the next.
 const double _grooveStep = 3;
 
 /// The colour a label keeps while the song is paused.
 const double _pausedSaturation = 0.45;
+
+/// What stands still on a record, drawn once: [under] the label (the disc
+/// with its grooves, edge and shadow) and [over] it (ring, streak and hole).
+/// A live shadow and a hundred circles would be drawn again each frame on a
+/// renderer that does not cache them.
+class _Face {
+  _Face(_FaceKey key)
+    : under = _draw(key, const _DiscPainter(), _shadowReach),
+      over = _draw(
+        key,
+        _SheenPainter(labelShare: key.label, holeShare: key.hole),
+        0,
+      );
+
+  final ui.Image under;
+  final ui.Image over;
+  int users = 0;
+
+  static ui.Image _draw(_FaceKey key, CustomPainter painter, double reach) {
+    final pixels = math.max(1, ((key.side + 2 * reach) * key.ratio).ceil());
+    final recorder = ui.PictureRecorder();
+    painter.paint(
+      Canvas(recorder)
+        ..scale(key.ratio)
+        ..translate(reach, reach),
+      Size.square(key.side),
+    );
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(pixels, pixels);
+    picture.dispose();
+    return image;
+  }
+}
+
+typedef _FaceKey = ({double side, double ratio, double label, double hole});
+
+/// The faces on screen: the records of a row share one.
+final _faces = <_FaceKey, _Face>{};
+
+/// How many faces are held, and how many were ever drawn.
+@visibleForTesting
+int get debugRecordFaces => _faces.length;
+@visibleForTesting
+int debugRecordDrawings = 0;
 
 /// A record filling its box (a square): grooves, edge and a streak of light
 /// that stands still, [label] in the middle turning with the [KRecordTurner]
@@ -44,16 +94,86 @@ class KRecord extends StatelessWidget {
   final Widget label;
 
   @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _Record(
+      face: (
+        side: box.biggest.shortestSide,
+        ratio: MediaQuery.devicePixelRatioOf(context),
+        label: labelShare,
+        hole: holeShare,
+      ),
+      label: label,
+    ),
+  );
+}
+
+class _Record extends StatefulWidget {
+  const _Record({required this.face, required this.label});
+
+  final _FaceKey face;
+  final Widget label;
+
+  @override
+  State<_Record> createState() => _RecordState();
+}
+
+class _RecordState extends State<_Record> {
+  late _Face _face;
+
+  static _Face _take(_FaceKey key) {
+    final face = _faces.putIfAbsent(key, () {
+      debugRecordDrawings++;
+      return _Face(key);
+    });
+    face.users++;
+    return face;
+  }
+
+  static void _leave(_FaceKey key) {
+    final face = _faces[key]!;
+    if (--face.users > 0) return;
+    _faces.remove(key);
+    face.under.dispose();
+    face.over.dispose();
+  }
+
+  @override
+  void didUpdateWidget(_Record old) {
+    super.didUpdateWidget(old);
+    if (old.face == widget.face) return;
+    _face = _take(widget.face);
+    _leave(old.face);
+  }
+
+  // Taken here, so that dispose never leaves a face it did not take.
+  @override
+  void initState() {
+    super.initState();
+    _face = _take(widget.face);
+  }
+
+  @override
+  void dispose() {
+    _leave(widget.face);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final turn = KRecordTurner.of(context);
+    final ratio = widget.face.ratio;
     return Stack(
       fit: StackFit.expand,
       children: [
-        const RepaintBoundary(child: CustomPaint(painter: _DiscPainter())),
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: _FacePainter(_face.under, ratio, _shadowReach),
+          ),
+        ),
         Center(
           child: FractionallySizedBox(
-            widthFactor: labelShare,
-            heightFactor: labelShare,
+            widthFactor: widget.face.label,
+            heightFactor: widget.face.label,
             child: RepaintBoundary(
               child: ValueListenableBuilder<double>(
                 valueListenable: turn.angle,
@@ -64,11 +184,9 @@ class KRecord extends StatelessWidget {
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : KMotion.slow,
-                  builder: (context, saturation, child) => ColorFiltered(
-                    colorFilter: _saturate(saturation),
-                    child: child,
-                  ),
-                  child: RepaintBoundary(child: ClipOval(child: label)),
+                  builder: (context, saturation, child) =>
+                      _Saturation(saturation: saturation, child: child),
+                  child: RepaintBoundary(child: ClipOval(child: widget.label)),
                 ),
               ),
             ),
@@ -76,26 +194,89 @@ class KRecord extends StatelessWidget {
         ),
         IgnorePointer(
           child: RepaintBoundary(
-            child: CustomPaint(
-              painter: _SheenPainter(
-                labelShare: labelShare,
-                holeShare: holeShare,
-              ),
-            ),
+            child: CustomPaint(painter: _FacePainter(_face.over, ratio, 0)),
           ),
         ),
       ],
     );
   }
+}
 
-  static ColorFilter _saturate(double s) {
+/// [image] pixel for pixel over the box and [reach] around it.
+class _FacePainter extends CustomPainter {
+  const _FacePainter(this.image, this.ratio, this.reach);
+
+  final ui.Image image;
+  final double ratio;
+  final double reach;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    final corner = size.center(Offset(-side / 2 - reach, -side / 2 - reach));
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      corner & Size(image.width / ratio, image.height / ratio),
+      Paint()..filterQuality = FilterQuality.low,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FacePainter old) => old.image != image;
+}
+
+/// The child at a [saturation] under 1; at full colour it is painted as it is,
+/// with no filter layer, and it is the same child either way.
+class _Saturation extends SingleChildRenderObjectWidget {
+  const _Saturation({required this.saturation, super.child});
+
+  final double saturation;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSaturation(saturation);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderSaturation).saturation = saturation;
+}
+
+class _RenderSaturation extends RenderProxyBox {
+  _RenderSaturation(this._saturation);
+
+  double _saturation;
+  set saturation(double value) {
+    if (value == _saturation) return;
+    final filtered = alwaysNeedsCompositing;
+    _saturation = value;
+    if (alwaysNeedsCompositing != filtered) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => child != null && _saturation < 1;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_saturation >= 1) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
     const r = 0.2126, g = 0.7152, b = 0.0722;
-    return ColorFilter.matrix([
-      r + (1 - r) * s, g - g * s, b - b * s, 0, 0, //
-      r - r * s, g + (1 - g) * s, b - b * s, 0, 0, //
-      r - r * s, g - g * s, b + (1 - b) * s, 0, 0, //
-      0, 0, 0, 1, 0,
-    ]);
+    final s = _saturation;
+    layer = context.pushColorFilter(
+      offset,
+      ColorFilter.matrix([
+        r + (1 - r) * s, g - g * s, b - b * s, 0, 0, //
+        r - r * s, g + (1 - g) * s, b - b * s, 0, 0, //
+        r - r * s, g - g * s, b + (1 - b) * s, 0, 0, //
+        0, 0, 0, 1, 0,
+      ]),
+      super.paint,
+      oldLayer: layer as ColorFilterLayer?,
+    );
   }
 }
 
@@ -107,7 +288,7 @@ class _DiscPainter extends CustomPainter {
     final centre = size.center(Offset.zero);
     final r = size.shortestSide / 2;
     canvas.drawCircle(
-      centre.translate(0, 10),
+      centre.translate(0, _shadowDrop),
       r,
       Paint()
         ..color = _shadow
