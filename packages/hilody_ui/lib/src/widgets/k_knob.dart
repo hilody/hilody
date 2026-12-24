@@ -12,8 +12,9 @@ import 'k_focus_ring.dart';
 /// A round control for one value: a ring from [min] to [max] filled from the
 /// middle, the number inside, [label] and [caption] under it.
 ///
-/// Dragging up or to the right raises the value (no turning needed), a double
-/// tap goes to 0 (or runs [onDoubleTap]), the arrow keys step by [step], Page
+/// Dragging up or to the right raises the value (no turning needed). A finger
+/// only turns it sideways: an up or down swipe scrolls the page. A double tap
+/// goes to 0 (or runs [onDoubleTap]), the arrow keys step by [step], Page
 /// Up / Page Down by [pageStep]. The wheel steps it too, but only while it has
 /// the focus (pressed, or reached with Tab); otherwise the page scrolls.
 ///
@@ -93,6 +94,7 @@ class _KKnobState extends State<KKnob> {
   /// Where the running drag is counted from, and the value it started at.
   Offset _from = Offset.zero;
   double? _start;
+  bool _touch = false;
 
   /// The last value reported, until the parent brings it back: steps within
   /// one frame add up.
@@ -133,7 +135,7 @@ class _KKnobState extends State<KKnob> {
   void _drag(Offset at) {
     final start = _start;
     if (start == null) return;
-    final travel = (_from.dy - at.dy) + (at.dx - _from.dx);
+    final travel = at.dx - _from.dx + (_touch ? 0 : _from.dy - at.dy);
     final steps = (travel / KKnob.pixelsPerUnit / widget.step).round();
     _send(start + steps * widget.step);
   }
@@ -211,8 +213,10 @@ class _KKnobState extends State<KKnob> {
             child: Listener(
               onPointerSignal: _onSignal,
               child: KDragArea(
-                onStart: (_, _) {
+                sidewaysTouch: true,
+                onStart: (_, kind) {
                   _node.requestFocus();
+                  _touch = kind == PointerDeviceKind.touch;
                   _start = _origin;
                   _sent = null;
                   setState(() => _byPointer = true);

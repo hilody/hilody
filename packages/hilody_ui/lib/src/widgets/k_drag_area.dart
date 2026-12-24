@@ -50,6 +50,9 @@ class KDragGroupScope extends InheritedWidget {
 /// A press that stays within the touch slop of its pointer is a tap and reports
 /// no update. Past it the press is a drag, to be counted from [onDragStart].
 ///
+/// With [sidewaysTouch] a finger only takes a sideways drag: an up or down
+/// swipe ends the press with [onCancel] and scrolls the page.
+///
 /// Every press ends with exactly one of [onEnd] or [onCancel] (the system took
 /// the pointer), except when the widget leaves the tree first.
 class KDragArea extends StatefulWidget {
@@ -62,6 +65,7 @@ class KDragArea extends StatefulWidget {
     this.onUpdate,
     this.onCancel,
     this.onDoubleTap,
+    this.sidewaysTouch = false,
   });
 
   final Widget child;
@@ -80,6 +84,9 @@ class KDragArea extends StatefulWidget {
   /// after [onEnd]. Neither press of the two may have become a drag.
   final VoidCallback? onDoubleTap;
 
+  /// For a surface inside a scrolling page. Mouse and pen are not affected.
+  final bool sidewaysTouch;
+
   @override
   State<KDragArea> createState() => _KDragAreaState();
 }
@@ -87,7 +94,12 @@ class KDragArea extends StatefulWidget {
 class _KDragAreaState extends State<KDragArea> {
   int? _pointer;
   Offset _down = Offset.zero;
+  Offset _at = Offset.zero;
   bool _moved = false;
+
+  /// The running press may drag; a finger with [KDragArea.sidewaysTouch] has to
+  /// win against the page first.
+  bool _won = false;
 
   /// How far this pointer may wander and still tap.
   double _slop = 0;
@@ -125,22 +137,43 @@ class _KDragAreaState extends State<KDragArea> {
       kPrecisePointerPanSlop,
     );
     _pointer = e.pointer;
-    _down = e.localPosition;
+    _down = _at = e.localPosition;
     _moved = false;
+    _won = !(widget.sidewaysTouch && e.kind == PointerDeviceKind.touch);
     widget.onStart(e.localPosition, e.kind);
   }
 
   void _onMove(PointerMoveEvent e) {
     if (e.pointer != _pointer) return;
+    _at = e.localPosition;
+    _track();
+  }
+
+  void _track() {
     if (!_moved) {
-      final travel = e.localPosition - _down;
+      final travel = _at - _down;
       if (travel.distance <= _slop) return;
+      if (!_won) {
+        if (travel.dy.abs() > travel.dx.abs()) _taken();
+        return;
+      }
       _moved = true;
       widget.onDragStart?.call(
         _down + Offset.fromDirection(travel.direction, _slop),
       );
     }
-    widget.onUpdate?.call(e.localPosition);
+    widget.onUpdate?.call(_at);
+  }
+
+  void _onSidewaysWon(DragStartDetails _) {
+    if (_pointer == null) return;
+    _won = true;
+    _track();
+  }
+
+  /// Also runs after a tap, whose press has already ended.
+  void _onSidewaysLost() {
+    if (_pointer != null && !_won) _taken();
   }
 
   void _onUp(PointerUpEvent e) {
@@ -181,8 +214,22 @@ class _KDragAreaState extends State<KDragArea> {
               onMove: (_) {},
               onEnd: () {},
             ),
-            (_) {},
+            (recognizer) => recognizer.supportedDevices = widget.sidewaysTouch
+                ? (PointerDeviceKind.values.toSet()
+                    ..remove(PointerDeviceKind.touch))
+                : null,
           ),
+      if (widget.sidewaysTouch)
+        KSidewaysDragRecognizer:
+            GestureRecognizerFactoryWithHandlers<KSidewaysDragRecognizer>(
+              KSidewaysDragRecognizer.new,
+              (recognizer) => recognizer
+                ..supportedDevices = const {PointerDeviceKind.touch}
+                ..onlyAcceptDragOnThreshold = true
+                ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+                ..onStart = _onSidewaysWon
+                ..onCancel = _onSidewaysLost,
+            ),
     },
     child: Listener(
       behavior: HitTestBehavior.opaque,

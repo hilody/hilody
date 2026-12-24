@@ -4,7 +4,10 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the area told its owner, in order.
-Future<List<String>> _pump(WidgetTester tester) async {
+Future<List<String>> _pump(
+  WidgetTester tester, {
+  bool sidewaysTouch = false,
+}) async {
   final log = <String>[];
   await tester.pumpWidget(
     MaterialApp(
@@ -15,6 +18,8 @@ Future<List<String>> _pump(WidgetTester tester) async {
             onStart: (_, _) => log.add('start'),
             onUpdate: (_) => log.add('update'),
             onEnd: () => log.add('end'),
+            onCancel: () => log.add('cancel'),
+            sidewaysTouch: sidewaysTouch,
             onDoubleTap: () => log.add('double'),
             child: const SizedBox.expand(),
           ),
@@ -51,6 +56,30 @@ void main() {
     await second.up();
     expect(log, ['start', 'end', 'start', 'end', 'double']);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('sidewaysTouch: up or down is no drag and no tap, sideways is', (
+    tester,
+  ) async {
+    final log = await _pump(tester, sidewaysTouch: true);
+    final at = tester.getCenter(find.byType(KDragArea));
+    // Nothing on this page scrolls, so nothing else takes the swipe.
+    await _press(tester, at, move: const Offset(0, 40));
+    expect(log, ['start', 'cancel']);
+    await _press(tester, at);
+    expect(log, ['start', 'cancel', 'start', 'end']);
+    await tester.pump(const Duration(seconds: 1));
+    log.clear();
+    await _press(tester, at, move: const Offset(40, 0));
+    expect(log, ['start', 'update', 'end']);
+    log.clear();
+    await _press(
+      tester,
+      at,
+      move: const Offset(0, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    expect(log, ['start', 'update', 'end']);
   });
 
   testWidgets('a drag starts where the pointer leaves the slop', (
