@@ -440,6 +440,55 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets('at a song change under a finger the arm sets out from where '
+      'it is drawn', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final finger = await _turn(tester, _onArm(0.5), 0.2);
+    final held = log.scrubs.last!.inMilliseconds / 200000;
+    expect(held, greaterThan(0.6));
+    await tester.pumpWidget(_page(log, track: 'b', position: Duration.zero));
+    expect(_arm, _drawnAt(held));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(_arm, _drawnAt(0));
+    expect(log.seeks, isEmpty);
+  });
+
+  testWidgets('a press stops the travel to a new song; it goes on without a '
+      'drag', (tester) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    await tester.pumpWidget(_page(log, track: 'b', position: Duration.zero));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final finger = await tester.startGesture(_onArm(0.25));
+    await tester.pumpAndSettle();
+    expect(_arm, _drawnAt(0.25));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(_arm, _drawnAt(0));
+    expect(log.seeks, isEmpty);
+  });
+
+  testWidgets('a drag during the travel begins where the arm is drawn', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    await tester.pumpWidget(_page(log, track: 'b', position: Duration.zero));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final press = _onArm(0.25);
+    final finger = await tester.startGesture(press);
+    await tester.pump(const Duration(milliseconds: 150));
+    await finger.moveTo(press + _across(0.25) * 19);
+    await tester.pump();
+    expect(log.scrubs.single!.inSeconds, closeTo(50, 1));
+    await finger.cancel();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('with reduced motion a new song stands at once', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log, reduceMotion: true));

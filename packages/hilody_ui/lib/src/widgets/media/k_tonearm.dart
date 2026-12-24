@@ -144,9 +144,10 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
   void didUpdateWidget(KTonearm old) {
     super.didUpdateWidget(old);
     final newTrack = widget.track != old.track;
+    // Where it is drawn now, under a finger or not.
+    if (newTrack) _from = _drag.fraction ?? _resting(old);
     if (newTrack || !_seekable) _drag.drop();
     if (newTrack) {
-      _from = _resting(old);
       if (MediaQuery.disableAnimationsOf(context)) {
         _move.value = 1;
       } else {
@@ -219,6 +220,8 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
       if (_finger == null) {
         _finger = event.pointer;
         _down = _fingerAt = event.localPosition;
+        // The travel to a new song waits under the finger.
+        _move.stop();
         _downTrack = widget.track;
         _cancelled = false;
         _focus.pointerDown();
@@ -231,6 +234,7 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
       if (event.pointer == _finger) {
         _finger = null;
         _cancelled = event is PointerCancelEvent;
+        if (!_drag.seeking && _move.value < 1) _move.forward();
       }
       _raise();
     }
