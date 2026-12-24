@@ -38,7 +38,7 @@ Short roles for the three foundational data/shared modules that do not have
 their own standalone doc:
 
 - `lib/src/foundation/`: pure Dart utilities (`Result`, `SerialChain`, ULID
-  ids, text folding, clock/time formatting, POSIX path helpers, logging setup).
+  ids, text folding, clock/time formatting, logging setup).
 - `lib/src/media/`: shared music value types (`TrackId`, `TrackInfo`,
   `PlayContext`, library keys, playability rules, `RemoteSources`, cover and
   color port providers).
@@ -59,6 +59,8 @@ Outside the DAG:
   directory may import it.
 - `packages/hilody_ui`: design system ([docs/design-system.md](docs/design-system.md));
   never imports `package:hilody/`.
+- `packages/hilody_source_api`: source contracts and the helpers they share
+  (`Result`, `CancelToken`, POSIX paths); never imports `package:hilody/`.
 - `packages/hilody_extensions`: build-specific extension list (`bundledExtensions`);
   empty in the public repository.
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 void main() {
   test('cancel calls each listener once, even when cancelled twice', () {

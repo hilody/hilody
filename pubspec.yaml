@@ -10,6 +10,7 @@ environment:
 # Pub workspace: members share one lockfile. hilody_extensions is NOT a member
 # (so external builds can override it), only a plain path dependency.
 workspace:
+  - packages/hilody_source_api
   - packages/hilody_ui
   - rust_builder
 
@@ -61,6 +62,8 @@ dependencies:
   pointycastle: ^4.0.0
 
   # Workspace packages
+  hilody_source_api:
+    path: packages/hilody_source_api
   hilody_ui:
     path: packages/hilody_ui
   hilody_extensions:

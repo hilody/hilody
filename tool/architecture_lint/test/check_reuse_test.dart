@@ -273,6 +273,23 @@ void main() {
       expect(out(r), contains('[test-real-sleep]'));
     });
 
+    test('hilody_source_api is in the lib and test scopes', () {
+      final lib = check(
+        repo({'packages/hilody_source_api/lib/a.dart': '$hit\n'}),
+      );
+      expect(lib.exitCode, 1);
+      expect(
+        out(lib),
+        contains('packages/hilody_source_api/lib/a.dart:1: [$ruleId]'),
+      );
+      const sleep = 'Future<void> f() => Future<void>.delayed(d5);\n';
+      final test = check(
+        repo({'packages/hilody_source_api/test/a_test.dart': sleep}),
+      );
+      expect(test.exitCode, 1);
+      expect(out(test), contains('[test-real-sleep]'));
+    });
+
     test('a rule only looks inside its scope', () {
       final r = check(
         repo({'lib/src/other/a.dart': 'final x = FetchFailureKind.timeout;\n'}),

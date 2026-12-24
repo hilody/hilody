@@ -1,0 +1,16 @@
+name: hilody_source_api
+description: "Contracts and network client of Hilody's remote sources. Knows nothing about the app."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  logging: ^1.3.0
+  meta: ^1.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

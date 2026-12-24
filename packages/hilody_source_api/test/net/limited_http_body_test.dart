@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/platform/data/limited_http_body.dart';
+import 'package:hilody_source_api/net.dart';
 
 void main() {
   for (final declared in [true, false]) {

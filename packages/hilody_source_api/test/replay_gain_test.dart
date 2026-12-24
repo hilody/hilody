@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/media/domain/replay_gain.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 void main() {
   test('normalizeReplayGainDb validates range, rounds to 2 decimals, and normalizes -0', () {

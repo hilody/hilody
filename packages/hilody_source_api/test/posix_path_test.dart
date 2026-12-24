@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/path/posix_path.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 void main() {
   test('normalizeRootPath strips every trailing slash', () {
