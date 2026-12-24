@@ -16,6 +16,7 @@ jpeg-encoder.workspace = true
 blake3.workspace = true
 material-colors.workspace = true
 whatlang.workspace = true
+realfft.workspace = true
 
 [lints]
 workspace = true
