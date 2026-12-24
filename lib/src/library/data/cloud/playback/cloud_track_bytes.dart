@@ -88,13 +88,22 @@ class CloudTrackBytes implements TrackBytes {
       return _unreachable;
     }
     final uid = track.read<String>('uid');
-    final account = sessions.live(uid);
-    if (account == null) return _unsupported;
-    if (account.needsLogin) {
-      return const TrackBytesRefused(TrackBytesFailure.needsLogin);
+    final StorageProvider provider;
+    switch (sessions.providerFor(uid)) {
+      case Ok(:final value):
+        provider = value;
+      case Err(:final error):
+        return switch (error) {
+          CloudProviderFailure.needsLogin => const TrackBytesRefused(
+            TrackBytesFailure.needsLogin,
+          ),
+          CloudProviderFailure.removed ||
+          CloudProviderFailure.notRegistered => _unsupported,
+          CloudProviderFailure.notReady ||
+          CloudProviderFailure.misconfigured ||
+          CloudProviderFailure.failed => _unreachable,
+        };
     }
-    final provider = sessions.providerFor(uid);
-    if (provider == null) return _unreachable;
 
     final SourceStreamResponse response;
     try {

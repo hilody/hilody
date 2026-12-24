@@ -18,6 +18,7 @@ import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/test_cloud_connections.dart';
 
 /// A provider that answers [result] without a server.
 class _Provider extends Fake implements StorageProvider {
@@ -152,12 +153,17 @@ void main() {
         );
         sessions = CloudAccountSessions(
           db,
-          (of, address, user, {password, storedAuth}) =>
-              of == SourceKind.subsonic
-              ? SubsonicProvider(
-                  SubsonicClient.login(http, address, user, 'pw'),
-                )
-              : WebDavProvider(WebDavClient(http, address, user, 'pw')),
+          testCloudConnections(http: http, (of, request) {
+            final address = (SourceAddress.parse(
+              request.root!,
+            ) as Ok<SourceAddress, Object>).value;
+            final user = request.user!;
+            return of == SourceKind.subsonic
+                ? SubsonicProvider(
+                    SubsonicClient.login(http, address, user, 'pw'),
+                  )
+                : WebDavProvider(WebDavClient(http, address, user, 'pw'));
+          }),
           isNeedsLogin: needsLogin.contains,
           onAuthFailed: authFailed.add,
         );
@@ -375,11 +381,11 @@ void main() {
         (await open(other) as TrackBody).close();
       });
 
-      /// [bytes] on sessions that hand out [provider].
-      void use(StorageProvider provider, {bool Function()? isOffline}) {
+      /// [bytes] on sessions that open accounts with [build].
+      void use(StorageProvider Function() build, {bool Function()? isOffline}) {
         final fake = CloudAccountSessions(
           db,
-          (of, address, user, {password, storedAuth}) => provider,
+          testCloudConnections((_, _) => build()),
           isNeedsLogin: needsLogin.contains,
           onAuthFailed: authFailed.add,
         );
@@ -416,7 +422,7 @@ void main() {
           }),
           onCancel: () => dropped = true,
         );
-        use(streaming(source, 0));
+        use(() => streaming(source, 0));
         final result = await open(track, cancel: cancel) as TrackBytesRefused;
         expect(result.kind, TrackBytesFailure.unreachable);
         expect(dropped, isTrue);
@@ -424,7 +430,7 @@ void main() {
 
       test('a paused listener pauses the source', () async {
         final source = StreamController<List<int>>();
-        use(streaming(source, 10));
+        use(() => streaming(source, 10));
         final body = await open(track, start: 10) as TrackBody;
         final sub = body.bytes.listen((_) {});
         addTearDown(sub.cancel);
@@ -439,14 +445,14 @@ void main() {
         final provider = _Provider(
           const Err(SourceError(SourceErrorKind.notFound)),
         );
-        use(provider);
+        use(() => provider);
         await refused(track);
         expect(provider.asked, SourcePriority.scan);
       });
 
       test('a failure without a network is offline', () async {
         use(
-          _Provider(const Err(SourceError(SourceErrorKind.unreachable))),
+          () => _Provider(const Err(SourceError(SourceErrorKind.unreachable))),
           isOffline: () => true,
         );
         expect((await refused(track)).kind, TrackBytesFailure.offline);
@@ -467,6 +473,26 @@ void main() {
         needsLogin.add(uid);
         expect((await refused(track)).kind, TrackBytesFailure.needsLogin);
         expect(server.requests, isEmpty);
+      });
+
+      test('an account that cannot be opened says why', () async {
+        for (final (error, failure) in [
+          (StateError('boom'), TrackBytesFailure.unreachable),
+          (
+            const SourceError(SourceErrorKind.authFailed),
+            TrackBytesFailure.needsLogin,
+          ),
+        ]) {
+          use(() => throw error);
+          expect((await refused(track)).kind, failure);
+        }
+        final unknown = await addTrack(
+          db,
+          await addAccount('fake', sourceKind: 'fake-cloud'),
+          locator: 'f',
+        );
+        use(() => throw StateError('not asked'));
+        expect((await refused(unknown)).kind, TrackBytesFailure.unsupported);
       });
 
       test('a removed or missing song is gone', () async {
