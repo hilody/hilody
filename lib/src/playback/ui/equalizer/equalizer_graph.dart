@@ -7,6 +7,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/equalizer.dart';
 import 'equalizer_curve.dart';
 import 'equalizer_labels.dart';
+import 'equalizer_spectrum_bars.dart';
 
 /// The ten bands as vertical sliders over the response curve, the zone names
 /// above and the frequencies below.
@@ -226,25 +227,36 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
                       // The hover and focus marks lie under the picture.
                       Positioned.fill(child: _marks(scheme)),
                       Positioned.fill(
+                        child: EqualizerSpectrumBars(
+                          gains: widget.gains,
+                          // Hearing the original: the curve adds nothing.
+                          raw: widget.ghost || widget.off,
+                          off: widget.off,
+                        ),
+                      ),
+                      Positioned.fill(
                         child: ExcludeSemantics(
-                          child: CustomPaint(
-                            painter: EqualizerGraphPainter(
-                              gains: widget.gains,
-                              selected: widget.selected,
-                              zoom: _zoom,
-                              ghost: widget.ghost,
-                              off: widget.off,
-                              scheme: scheme,
-                              ground: scheme.surfaceContainerLow,
-                              scale: small.copyWith(
-                                color: scheme.onSurfaceVariant,
+                          // Its own layer: the moving bars do not repaint it.
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: EqualizerGraphPainter(
+                                gains: widget.gains,
+                                selected: widget.selected,
+                                zoom: _zoom,
+                                ghost: widget.ghost,
+                                off: widget.off,
+                                scheme: scheme,
+                                ground: scheme.surfaceContainerLow,
+                                scale: small.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                zoomLabel: _zoom == null
+                                    ? null
+                                    : '${equalizerShortNames[_zoom!]} · '
+                                          '${equalizerDbText(context, widget.gains[_zoom!])}',
+                                textScaler: MediaQuery.textScalerOf(context),
+                                direction: Directionality.of(context),
                               ),
-                              zoomLabel: _zoom == null
-                                  ? null
-                                  : '${equalizerShortNames[_zoom!]} · '
-                                        '${equalizerDbText(context, widget.gains[_zoom!])}',
-                              textScaler: MediaQuery.textScalerOf(context),
-                              direction: Directionality.of(context),
                             ),
                           ),
                         ),
