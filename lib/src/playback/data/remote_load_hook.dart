@@ -102,12 +102,58 @@ bool _isLocalPath(String path) {
   return path.startsWith('/') && Uri.tryParse(path)?.scheme == '';
 }
 
+/// Writes the per-file pins for [format] (and the start offset, if any) and
+/// reads them back. Null = they did not stick, else whether `usetoc=1` did.
+Future<bool?> _pin(
+  MpvProperties mpv,
+  String format,
+  String options, {
+  Duration start = Duration.zero,
+}) async {
+  await mpv.set(_pinFormat, format);
+  await mpv.set(_pinOptions, options);
+  if (start > Duration.zero) {
+    final s = (start.inMicroseconds / 1e6).toStringAsFixed(3);
+    await mpv.set(_pinStart, s);
+  }
+  final gotFormat = await mpv.get(_pinFormat);
+  // mpv returns its own bracket-free form of the list.
+  final gotOptions = (await mpv.get(_pinOptions))
+      .replaceAll('[', '')
+      .replaceAll(']', '');
+  return gotFormat == format ? _readBackOptions(gotOptions) : null;
+}
+
+/// A local path with a known [format] (the app's own copy of a remote track):
+/// same pins as a cloud stream, so its bytes cannot pick the demuxer or make
+/// it open anything else.
+Future<HookOutcome> _pinLocal(
+  MpvProperties mpv,
+  String format,
+  bool quiet,
+) async {
+  if (!cloudRemoteFormats.contains(format)) {
+    await _refuse(mpv, null, quiet, 'format "$format" is not allowed');
+    return HookOutcome.refused;
+  }
+  try {
+    if (await _pin(mpv, format, 'protocol_whitelist=[none]') != null) {
+      return HookOutcome.local;
+    }
+    await _refuse(mpv, null, quiet, 'pins did not stick');
+  } on Object catch (e) {
+    await _refuse(mpv, null, quiet, 'pinning failed: ${e.runtimeType}');
+  }
+  return HookOutcome.refused;
+}
+
 /// One `on_load`. Only property reads and writes: never a command, never the
 /// port (media_kit awaits hooks inside its event handler, so a wait or a
 /// command here freezes the player). The options were resolved before
 /// `loadfile` and wait in [slots].
 ///
-/// A local path is left alone. A URL handed out gets its per-file pins, read
+/// A local path is left alone, unless [formatOf] names its format: then it is
+/// pinned or refused. A URL handed out gets its per-file pins, read
 /// back, and (when [remoteCache] is given) a capped demuxer cache. Anything
 /// else (no slot, unreadable path, another scheme, a pin that did not stick)
 /// is refused: mpv opens `hilody-refused://` and moves on.
@@ -116,6 +162,7 @@ Future<HookOutcome> runRemoteLoadHook({
   required HandedOutSlots slots,
   required void Function(EngineToken token, String code) onCode,
   void Function(String path, EngineToken? token)? onAccepted,
+  String? Function(String path)? formatOf,
   Map<String, int> remoteCache = const {},
   bool quiet = false,
 }) async {
@@ -126,8 +173,12 @@ Future<HookOutcome> runRemoteLoadHook({
     // an unreadable path is refused below
   }
   if (_isLocalPath(path)) {
-    onAccepted?.call(path, null);
-    return HookOutcome.local;
+    final format = formatOf?.call(path);
+    final outcome = format == null
+        ? HookOutcome.local
+        : await _pinLocal(mpv, format, quiet);
+    if (outcome == HookOutcome.local) onAccepted?.call(path, null);
+    return outcome;
   }
 
   final slot = slots.take(path);
@@ -147,19 +198,13 @@ Future<HookOutcome> runRemoteLoadHook({
     return HookOutcome.refused;
   }
   try {
-    await mpv.set(_pinFormat, format);
-    await mpv.set(_pinOptions, _lavfOptions(format));
-    if (slot.start > Duration.zero) {
-      final s = (slot.start.inMicroseconds / 1e6).toStringAsFixed(3);
-      await mpv.set(_pinStart, s);
-    }
-    final gotFormat = await mpv.get(_pinFormat);
-    // mpv returns its own bracket-free form of the list.
-    final gotOptions = (await mpv.get(_pinOptions))
-        .replaceAll('[', '')
-        .replaceAll(']', '');
-    final toc = _readBackOptions(gotOptions);
-    if (gotFormat == format && toc != null) {
+    final toc = await _pin(
+      mpv,
+      format,
+      _lavfOptions(format),
+      start: slot.start,
+    );
+    if (toc != null) {
       // A missing `usetoc` only makes seeks slow, so it never refuses.
       if (format == 'mp3' && !toc && !quiet) {
         _log.warning('mp3 seek TOC option did not stick; seeks read forward');
