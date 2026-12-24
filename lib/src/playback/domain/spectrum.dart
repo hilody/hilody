@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Bands per frame: thirds of an octave, three around each band of a 10-band
@@ -9,6 +10,35 @@ const spectrumFrameRate = 30;
 
 /// Silence, in dBFS.
 const spectrumFloorDb = -96.0;
+
+/// Centre frequency of [band], Hz.
+double spectrumBandHz(int band) =>
+    31.25 * math.pow(2, (band - 1) / 3).toDouble();
+
+/// What the bars behind the equalizer curve span, dB. Measured on broadband
+/// material at -18..-11 LUFS, this fills about half of the graph.
+const _barFloorDb = -42.0;
+const _barCeilDb = 6.0;
+
+/// Music thins out towards the top: 3 dB per octave is added for the eye.
+const _barTiltDbPerBand = 1.0;
+
+/// How tall the bar of [band] is, 0..1 of the plot: the track's level plus
+/// what the equalizer adds there ([eqDb]).
+double spectrumBarHeight(double levelDb, double eqDb, int band) =>
+    ((levelDb + eqDb + band * _barTiltDbPerBand - _barFloorDb) /
+            (_barCeilDb - _barFloorDb))
+        .clamp(0.0, 1.0);
+
+/// How many dB one unit of [spectrumBarHeight] stands for.
+const spectrumBarRangeDb = _barCeilDb - _barFloorDb;
+
+/// The next height of a bar at [shown] heading for [target] after [seconds]:
+/// up at once, down by 18 % of the way per 1/60 s, at any frame rate.
+double spectrumBarFall(double shown, double target, double seconds) =>
+    target >= shown
+    ? target
+    : target + (shown - target) * math.pow(0.82, seconds * 60).toDouble();
 
 /// The band levels of one track over time.
 class Spectrum {
@@ -22,8 +52,11 @@ class Spectrum {
 
   /// The level of each band in dBFS at [position], between the two frames
   /// around it. Silence before the track and from its end on.
-  Float32List levelsAt(Duration position) {
-    final out = Float32List(spectrumBandCount);
+  ///
+  /// Written into [into] when given, so a caller drawing every frame does not
+  /// allocate.
+  Float32List levelsAt(Duration position, [Float32List? into]) {
+    final out = into ?? Float32List(spectrumBandCount);
     final frames = bands.length ~/ spectrumBandCount;
     final us = position.inMicroseconds;
     if (us < 0 || us >= durationMs * 1000 || frames == 0) {
