@@ -13,8 +13,9 @@ import 'k_focus_ring.dart';
 /// middle, the number inside, [label] and [caption] under it.
 ///
 /// Dragging up or to the right raises the value (no turning needed), a double
-/// tap goes to 0 (or runs [onDoubleTap]), the wheel and the arrow keys step by [step], Page Up / Page
-/// Down by [pageStep].
+/// tap goes to 0 (or runs [onDoubleTap]), the arrow keys step by [step], Page
+/// Up / Page Down by [pageStep]. The wheel steps it too, but only while it has
+/// the focus (pressed, or reached with Tab); otherwise the page scrolls.
 ///
 /// [onChanged] runs for every new value, [onCommitted] once when the finger
 /// lets go and after each key, wheel or screen reader step. [onCanceled] runs
@@ -166,7 +167,9 @@ class _KKnobState extends State<KKnob> {
   }
 
   void _onSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
+    // Without focus the wheel is the page's: a knob that scrolls under a
+    // resting pointer must not turn.
+    if (event is! PointerScrollEvent || !_node.hasPrimaryFocus) return;
     // Claimed, so the page under the knob does not scroll.
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       _scroll += event.scrollDelta.dy;

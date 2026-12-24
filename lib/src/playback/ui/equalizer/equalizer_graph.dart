@@ -183,7 +183,8 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
   }
 
   void _onSignal(int band, PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
+    // Only the focused band: otherwise the page scrolls.
+    if (event is! PointerScrollEvent || !_nodes[band].hasPrimaryFocus) return;
     // Claimed, so the page under the graph does not scroll.
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       _scroll += event.scrollDelta.dy;

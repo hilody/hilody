@@ -404,4 +404,34 @@ void main() {
     expect(host.heard.enabled, isTrue);
     semantics.dispose();
   });
+
+  testWidgets('the wheel changes a band only when it has the focus', (
+    tester,
+  ) async {
+    final host = await openEqualizer(
+      tester,
+      size: const Size(1400, 480),
+      state: _on(_at(5, 2)),
+    );
+    final page = Scrollable.of(tester.element(find.byType(KSwitchRow)));
+    final mouse = TestPointer(3, PointerDeviceKind.mouse);
+    Future<void> wheel(Offset at, double by) async {
+      await tester.sendEventToBinding(mouse.hover(at));
+      await tester.sendEventToBinding(mouse.scroll(Offset(0, by)));
+      await settle(tester);
+    }
+
+    await wheel(dotOf(tester, 5), 50);
+    expect(host.writes, 0);
+    expect(page.position.pixels, 50);
+    await tester.tapAt(dotOf(tester, 5));
+    await settle(tester);
+    await wheel(dotOf(tester, 5), -50);
+    expect(host.saved.gains[5], 2.5);
+    expect(page.position.pixels, 50);
+    // Another band is not the focused one.
+    await wheel(dotOf(tester, 7), 50);
+    expect(host.saved.gains[7], 0);
+    expect(page.position.pixels, 100);
+  });
 }

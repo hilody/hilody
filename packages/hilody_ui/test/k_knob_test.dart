@@ -109,14 +109,13 @@ void main() {
     final log = await _pump(tester);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     final at = tester.getCenter(find.byType(KKnob));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
     await tester.sendEventToBinding(pointer.hover(at));
     await tester.sendEventToBinding(pointer.scroll(const Offset(0, -50)));
     await tester.pump();
     expect(log.value, 0.5);
     expect(tester.getCenter(find.byType(KKnob)), at);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
     for (final (key, expected) in [
       (LogicalKeyboardKey.arrowUp, 1.0),
       (LogicalKeyboardKey.arrowRight, 1.5),
@@ -163,5 +162,16 @@ void main() {
     expect(log.value, 2.5);
     expect(log.commits, 1);
     semantics.dispose();
+  });
+
+  testWidgets('without focus the wheel scrolls the page', (tester) async {
+    final log = await _pump(tester);
+    final before = tester.getCenter(find.byType(KKnob));
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(before));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 50)));
+    await tester.pump();
+    expect(log.changes, isEmpty);
+    expect(tester.getCenter(find.byType(KKnob)).dy, before.dy - 50);
   });
 }

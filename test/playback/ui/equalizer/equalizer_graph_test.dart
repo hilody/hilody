@@ -178,6 +178,8 @@ void main() {
       state: _on(_at(1, 2.3)),
     );
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.tapAt(dotOf(tester, 8));
+    await settle(tester);
     await tester.sendEventToBinding(pointer.hover(dotOf(tester, 8)));
     await tester.sendEventToBinding(pointer.scroll(const Offset(0, -50)));
     await settle(tester);
