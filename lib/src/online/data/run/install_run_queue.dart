@@ -3,10 +3,6 @@ import 'dart:async';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../foundation/async/cancel_token.dart';
 
-/// Runs of a cut body that the user waits for. Three skips cut a search up to
-/// five times on a phone; the limit only keeps it from going on forever.
-const maxPreemptedRuns = 12;
-
 /// A waiter's turn did not come within its `maxWait`.
 class QueueWaitExceeded implements Exception {
   const QueueWaitExceeded();
@@ -29,7 +25,7 @@ final class QueueCancelled<T> extends QueueResult<T> {
   const QueueCancelled();
 }
 
-/// Every run the body was allowed was cut: it is not run again.
+/// A body that yields to priority was cut a second time: it is not run again.
 final class QueuePreempted<T> extends QueueResult<T> {
   const QueuePreempted();
 }
@@ -51,13 +47,13 @@ class InstallRunQueue {
   /// A non-null [preemptedIf] makes the body preemptible: an [urgent]
   /// priority waiter cancels its token, and if the result then satisfies
   /// [preemptedIf] (a throwing predicate counts as no) the call waits again
-  /// (after the priority waiters, before the others) and runs again, up to
-  /// [maxPreemptedRuns] runs in all, then it is [QueuePreempted]. With
+  /// (after the priority waiters, before the others) and runs again, as often
+  /// as it is cut: each cut is a song being opened, and [cancel] ends it. With
   /// [yieldsToPriority] (background work) any priority waiter cuts the body,
-  /// urgent or not (also one already waiting when the body starts), it runs
-  /// twice at most and the second wait is limited by [maxWait] again. A run
-  /// that finished before the cut landed is kept, and the caller's own cancel
-  /// wins: [QueueRan], no re-run.
+  /// urgent or not (also one already waiting when the body starts), the second
+  /// wait is limited by [maxWait] again, and cut twice it is
+  /// [QueuePreempted]. A run that finished before the cut landed is kept, and
+  /// the caller's own cancel wins: [QueueRan], no re-run.
   Future<QueueResult<T>> run<T>(
     String installId,
     Future<T> Function(RunCancel turn) body, {
@@ -78,8 +74,7 @@ class InstallRunQueue {
       final t = await _wait(existing, waiter, cancel, maxWait);
       if (t == _Turn.cancelled) return QueueCancelled<T>();
     }
-    final maxRuns = yieldsToPriority ? 2 : maxPreemptedRuns;
-    var runs = 0;
+    var wasCut = false;
     while (true) {
       final lane = _lanes[installId]!;
       final flight = _Flight(
@@ -107,11 +102,14 @@ class InstallRunQueue {
         _release(installId);
         return QueueRan<T>(result);
       }
+      if (yieldsToPriority && wasCut) {
+        _release(installId);
+        return QueuePreempted<T>();
+      }
+      wasCut = true;
       final again = _Waiter(priority: false, urgent: false);
-      final runAgain = ++runs < maxRuns;
-      if (runAgain) lane.addResumed(again);
+      lane.addResumed(again);
       _release(installId);
-      if (!runAgain) return QueuePreempted<T>();
       final next = await _wait(
         lane,
         again,

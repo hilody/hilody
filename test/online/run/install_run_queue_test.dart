@@ -300,19 +300,51 @@ void main() {
       expect(_ran(results[0]), 'done');
     });
 
-    test('cut on every run: preempted after the last one', () async {
+    test('cut by one song after another: runs again until it is not', () async {
       var runs = 0;
-      final cut = queue.run<String>('a', (turn) {
-        runs++;
-        return endsOnCut(turn);
-      }, preemptedIf: wasCut);
-      for (var i = 1; i <= maxPreemptedRuns; i++) {
+      final result = queue.run<String>(
+        'a',
+        (turn) => ++runs <= 5 ? endsOnCut(turn) : Future.value('done'),
+        preemptedIf: wasCut,
+      );
+      for (var i = 1; i <= 5; i++) {
         await pumpEventQueue();
         expect(runs, i);
         await queue.run('a', (_) async => 'u$i', priority: true, urgent: true);
       }
-      expect(await cut, isA<QueuePreempted<String>>());
-      expect(runs, maxPreemptedRuns);
+      expect(_ran(await result), 'done');
+      expect(runs, 6);
+      expect(queue.isIdle('a'), isTrue);
+    });
+
+    test('the caller cancelling between two runs ends it', () async {
+      var runs = 0;
+      final cancel = RunCancel();
+      final gate = Completer<void>();
+      final result = queue.run<String>(
+        'a',
+        (turn) {
+          runs++;
+          return endsOnCut(turn);
+        },
+        preemptedIf: wasCut,
+        cancel: cancel,
+      );
+      await pumpEventQueue();
+      await queue.run('a', (_) async => 'u1', priority: true, urgent: true);
+      await pumpEventQueue();
+      final song = queue.run(
+        'a',
+        (_) => gate.future,
+        priority: true,
+        urgent: true,
+      );
+      await pumpEventQueue();
+      cancel.cancel();
+      expect(await result, isA<QueueCancelled<String>>());
+      gate.complete();
+      await song;
+      expect(runs, 2);
       expect(queue.isIdle('a'), isTrue);
     });
 

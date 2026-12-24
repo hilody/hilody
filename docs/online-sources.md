@@ -59,10 +59,11 @@ scripts.
   `maxWait` (mid-track refresh passes up to 20 s) -> `busy`.
 - **Preemption (cut rule).** `search`, browse, and `lyrics` runs are
   preemptible: an urgent `stream` for the **same install** cancels the in-flight
-  run, which requeues behind priority waiters and starts over, up to
-  `maxPreemptedRuns` = 12 runs (each song opened cuts it once or twice), then
-  `QueuePreempted` -> `busy`. `lyrics` runs also set `yieldsToPriority: true`
-  (cut by any priority waiter, two runs at most) and a 10 s queue cap.
+  run, which requeues behind priority waiters and starts over each
+  time (no limit: only a song being opened cuts it, and leaving the page
+  cancels it). `lyrics` runs also set `yieldsToPriority: true` (cut by any
+  priority waiter; cut twice -> `QueuePreempted` -> `busy`) and a 10 s queue
+  cap.
   A caller's own cancel wins over preemption; a run that already completed is
   kept; cross-install runs never preempt each other (urgent `stream` runs
   with `forPlayback: true`: `RunAdmission`'s playback queue and reserved slot).

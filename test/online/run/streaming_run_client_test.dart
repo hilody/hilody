@@ -512,19 +512,6 @@ void main() {
       expect(runner.callsOf(id, 'search'), 3);
     });
 
-    test('cut on every run: busy after the last one', () async {
-      runner
-        ..blockUntilCancelled(id, 'search')
-        ..answer(id, 'stream', streamOk());
-      final search = client.search(id, 'q');
-      for (var i = 0; i < maxPreemptedRuns; i++) {
-        await pumpEventQueue();
-        await client.stream(id, 'song $i');
-      }
-      expect(failed(await search).kind, OnlineFailureKind.busy);
-      expect(runner.callsOf(id, 'search'), maxPreemptedRuns);
-    });
-
     test(
       'the caller cancelling wins over the cut: abandoned, one run',
       () async {
