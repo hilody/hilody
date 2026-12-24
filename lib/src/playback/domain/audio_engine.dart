@@ -1,3 +1,4 @@
+import 'equalizer.dart';
 import 'replay_gain.dart';
 
 /// Names one load of one queue entry. [generation] increases on every
@@ -120,6 +121,11 @@ abstract interface class AudioEngine {
   /// thrown, and the same options are sent again by the next call (mpv's own
   /// error codes are not reported by media_kit).
   Future<void> setReplayGain(ReplayGainOptions options);
+
+  /// Puts [state] on the audio of what plays now and of what follows. Runs
+  /// apart from the command chain; quick successive calls are coalesced and
+  /// the last one wins. A failure is logged, never thrown.
+  Future<void> setEqualizer(EqualizerState state);
 
   Future<void> play();
   Future<void> pause();
