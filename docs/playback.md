@@ -242,6 +242,12 @@ stale events and repeat-one loops.
   `replaygain-preamp`, `replaygain-clip`, `replaygain` on its **own serial
   queue** after mpv starts. Mode `off` matches `engineDefault` (no mpv calls).
   `ReplayGainMode.auto` checks `isAlbumRun` via `AlbumKeyCache`.
+- **Equalizer page (`ui/equalizer/`, `state/equalizer_editor.dart`):**
+  `showEqualizer` is the one way in (sound sheet / panel row, Settings ›
+  Playback › Audio): a pushed page below the desktop width, a 640 dialog from
+  it. A drag or a held compare button is only previewed
+  (`equalizerEditorProvider`); release saves once. Closing the page, leaving
+  the foreground or a cancelled pointer goes back to the stored setting.
 - **Equalizer (`equalizer.dart`, `equalizer_sync.dart`, `mpv_equalizer.dart`):**
   the ten stored levels are the response wanted at the band centres; the filter
   gains are solved from them (filters overlap, so a gain can pass ±12).
