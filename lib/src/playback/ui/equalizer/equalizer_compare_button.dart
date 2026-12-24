@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 
 /// Hears the original only while held: by finger or mouse, or by holding
-/// Space / Enter. Lifting, sliding off and losing focus all give it back.
+/// Space / Enter. Lifting, sliding off and losing focus all give it back. A
+/// screen reader cannot hold, so activating toggles it.
 class EqualizerCompareButton extends StatefulWidget {
   const EqualizerCompareButton({
     super.key,
@@ -62,18 +63,28 @@ class _EqualizerCompareButtonState extends State<EqualizerCompareButton> {
             }
           },
           onEnd: () => _hold(false),
-          child: FilledButton.tonalIcon(
-            onPressed: widget.enabled ? () {} : null,
-            style: widget.holding
-                ? FilledButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                  )
-                : null,
-            icon: const Icon(KIcons.compare),
-            label: Text(
-              widget.holding ? l10n.playbackEqOriginal : l10n.playbackEqCompare,
-              textAlign: TextAlign.center,
+          child: MergeSemantics(
+            child: Semantics(
+              toggled: widget.holding,
+              onDidLoseAccessibilityFocus: () => _hold(false),
+              // Only a screen reader gets here: the drag area takes every
+              // pointer, the focus above takes the keys.
+              child: FilledButton.tonalIcon(
+                onPressed: widget.enabled ? () => _hold(!widget.holding) : null,
+                style: widget.holding
+                    ? FilledButton.styleFrom(
+                        backgroundColor: scheme.primary,
+                        foregroundColor: scheme.onPrimary,
+                      )
+                    : null,
+                icon: const Icon(KIcons.compare),
+                label: Text(
+                  widget.holding
+                      ? l10n.playbackEqOriginal
+                      : l10n.playbackEqCompare,
+                  textAlign: TextAlign.center,
+                ),
+              ),
             ),
           ),
         ),

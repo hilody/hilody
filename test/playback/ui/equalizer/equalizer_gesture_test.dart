@@ -334,4 +334,74 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('a screen reader switches compare on and off', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(5, 2)),
+    );
+    Finder node(String label) => find.bySemanticsLabel(label).last;
+    Future<void> activate(String label) async {
+      tester.semantics.tap(find.semantics.byLabel(label).last);
+      await settle(tester);
+    }
+
+    const off = 'Hold to hear the original';
+    const on = 'Hearing the original';
+    expect(
+      tester.getSemantics(node(off)),
+      isSemantics(isButton: true, hasToggledState: true, isToggled: false),
+    );
+    await activate(off);
+    expect(host.heard.enabled, isFalse);
+    expect(
+      tester.getSemantics(node(on)),
+      isSemantics(hasToggledState: true, isToggled: true),
+    );
+    await activate(on);
+    expect(host.heard.enabled, isTrue);
+
+    // Leaving the foreground gives it back.
+    await activate(off);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(host.heard.enabled, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+
+    // And so does closing the page.
+    await activate(off);
+    Navigator.of(tester.element(_compare)).pop();
+    await settle(tester);
+    expect(host.heard.enabled, isTrue);
+    expect(host.writes, 0);
+    semantics.dispose();
+  });
+
+  testWidgets('a toggled compare is given back when focus leaves', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(5, 2)),
+    );
+    Focus.of(
+      tester.element(
+        find.descendant(of: _compare, matching: find.byType(Text)),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    tester.semantics.tap(find.semantics.byLabel('Hold to hear the original'));
+    await settle(tester);
+    expect(host.heard.enabled, isFalse);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    await tester.pump();
+    expect(host.heard.enabled, isTrue);
+    semantics.dispose();
+  });
 }
