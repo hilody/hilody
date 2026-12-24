@@ -136,6 +136,83 @@ void main() {
       expect(out, isNot(contains('shell/s.dart')));
     });
 
+    group('hilody_source_api doors', () {
+      const api = 'package:hilody_source_api';
+      List<String> reported(Map<String, String> files) {
+        for (final e in files.entries) {
+          write('lib/src/${e.key}', '${e.value};\n');
+        }
+        final out = check().$2;
+        return [
+          for (final f in files.keys)
+            if (out.contains(RegExp('lib/src/$f:.*source_api_door'))) f,
+        ];
+      }
+
+      test('net.dart is closed outside storage, library data and state', () {
+        final files = {
+          'online/ui/a.dart': "import '$api/net.dart'",
+          'plugins/data/a.dart': "import '$api/net.dart'",
+          'library/domain/a.dart': "import '$api/net.dart'",
+          'media/a.dart': "export '$api/net.dart'",
+        };
+        expect(reported(files), files.keys.toList());
+      });
+
+      test('net.dart is open to storage, library data and state', () {
+        expect(
+          reported({
+            'storage/data/a.dart': "import '$api/net.dart'",
+            'library/data/a.dart': "import '$api/net.dart'",
+            'library/state/a.dart': "export '$api/net.dart'",
+          }),
+          isEmpty,
+        );
+      });
+
+      const limited = 'platform/data/limited_http_body.dart';
+
+      test('the body limit file may re-export its two helpers', () {
+        expect(
+          reported({limited: "export '$api/net.dart' show discardBody, limitedHttpBody"}),
+          isEmpty,
+        );
+      });
+
+      test('the body limit file may not re-export all of net.dart', () {
+        expect(reported({limited: "export '$api/net.dart'"}), [limited]);
+      });
+
+      test('the body limit file may not show one more name', () {
+        expect(
+          reported({limited: "export '$api/net.dart' show limitedHttpBody, SourceHttpClient"}),
+          [limited],
+        );
+      });
+
+      test('testing.dart and src/ are closed everywhere', () {
+        final files = {
+          'storage/data/t.dart': "import '$api/testing.dart'",
+          'storage/data/s.dart': "import '$api/src/result.dart'",
+        };
+        expect(reported(files), files.keys.toList());
+      });
+
+      test('the pure door is open to domain files', () {
+        expect(
+          reported({'library/domain/a.dart': "import '$api/hilody_source_api.dart'"}),
+          isEmpty,
+        );
+      });
+
+      test('hilody_source_api importing the app is reported', () {
+        write('packages/hilody_source_api/lib/x.dart', "import 'package:app/hilody.dart';\n");
+        final out = check().$2;
+        expect(out, contains('packages/hilody_source_api/lib/x.dart'));
+        expect(out, contains('hilody_source_api may not import the app'));
+      });
+    });
+
     test('ignore comments for architecture rules fail the gate', () {
       write('lib/src/media/m.dart', '// ignore: module_dependency\nvoid f() {}\n');
       final (code, out) = check();

@@ -85,7 +85,8 @@ Enforced by `tool/architecture_lint` (via `dart analyze` and
 | `screens_no_data` | `screens/` never imports `data/` or `database/`. |
 | `rust_only_from_data` | `lib/src/rust/` is imported only from a module's `data/` layer. |
 | `layout_api_outside_shell` | Width-based layout APIs (`MediaQuery.sizeOf`, `LayoutBuilder`, etc.) live only in `packages/hilody_ui` and `lib/src/shell/`. |
-| `package_imports_app` | `packages/hilody_ui` never imports `package:hilody/`. |
+| `package_imports_app` | `packages/hilody_ui` and `packages/hilody_source_api` never import `package:hilody/`. |
+| `source_api_door` | In `lib/src/`, `hilody_source_api.dart` is open everywhere; `net.dart` only to `storage/`, `library/data/`, `library/state/` (and `platform/data/limited_http_body.dart` for its two body helpers); `testing.dart` and `src/` never. |
 | `architecture_ignore` | CLI gate rejects `// ignore:` or `ignore_for_file:` targeting any rule above. |
 
 Never hand-edit generated files: `*.g.dart`, `*.drift.dart`, `lib/src/rust/`,

@@ -19,6 +19,7 @@ const ruleCodes = {
   'rust_only_from_data',
   'layout_api_outside_shell',
   'package_imports_app',
+  'source_api_door',
 };
 
 /// Packages `domain/` may never import, whatever `domain_forbidden` says.

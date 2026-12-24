@@ -7,6 +7,7 @@ import 'package:analyzer/error/error.dart';
 import 'package:path/path.dart' as p;
 
 import 'architecture_core.dart';
+import 'cli.dart' show shownNames;
 import 'config_cache.dart';
 
 /// One rule per violation code (`module_dependency`, `domain_no_flutter`, ...)
@@ -43,16 +44,20 @@ class _DirectiveVisitor extends SimpleAstVisitor<void> {
 
   @override
   void visitImportDirective(ImportDirective node) =>
-      _check(node.uri, node.configurations.map((c) => c.uri));
+      _check(node.uri, node.configurations.map((c) => c.uri), shownNames(node));
 
   @override
   void visitExportDirective(ExportDirective node) =>
-      _check(node.uri, node.configurations.map((c) => c.uri));
+      _check(node.uri, node.configurations.map((c) => c.uri), shownNames(node));
 
   @override
-  void visitPartDirective(PartDirective node) => _check(node.uri, const []);
+  void visitPartDirective(PartDirective node) => _check(node.uri, const [], null);
 
-  void _check(StringLiteral main, Iterable<StringLiteral> alternatives) {
+  void _check(
+    StringLiteral main,
+    Iterable<StringLiteral> alternatives,
+    Set<String>? shown,
+  ) {
     final unit = context.currentUnit ?? context.definingUnit;
     final loaded = ConfigCache.load(unit.file);
     if (loaded == null) return;
@@ -62,7 +67,9 @@ class _DirectiveVisitor extends SimpleAstVisitor<void> {
     final fileRel = p.isWithin(src, unit.file.path)
         ? p.posix.joinAll(p.split(p.relative(unit.file.path, from: src)))
         : null;
-    final inPackage = p.isWithin(p.join(root, 'packages', 'hilody_ui'), unit.file.path);
+    final package = workspacePackages
+        .where((n) => p.isWithin(p.join(root, 'packages', n), unit.file.path))
+        .firstOrNull;
     for (final lit in [main, ...alternatives]) {
       final uri = lit.stringValue;
       if (uri == null) continue;
@@ -85,8 +92,9 @@ class _DirectiveVisitor extends SimpleAstVisitor<void> {
           uri: uri,
           targetRel: target,
           targetRootFile: rootFile,
+          shown: shown,
         ),
-        if (inPackage) ...[packageImportsApp(cfg, uri)].nonNulls,
+        if (package != null) ...[packageImportsApp(cfg, uri, package)].nonNulls,
       ];
       for (final v in violations) {
         if (v.code == rule.name) rule.reportAtNode(lit, arguments: [v.message]);

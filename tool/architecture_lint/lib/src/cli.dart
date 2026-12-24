@@ -44,6 +44,13 @@ int run(List<String> args, {StringSink? out, StringSink? err}) {
   return reports.isEmpty ? 0 : 1;
 }
 
+/// Names of the `show` combinators of [directive], null when it has none.
+Set<String>? shownNames(NamespaceDirective directive) {
+  final shows = directive.combinators.whereType<ShowCombinator>();
+  if (shows.isEmpty) return null;
+  return {for (final s in shows) ...s.shownNames.map((n) => n.name)};
+}
+
 /// App sources plus workspace package sources, minus generated code.
 Iterable<File> _dartFiles(String root) sync* {
   final dirs = [
@@ -72,11 +79,11 @@ List<Directory>? _packageLibs(String root) {
 List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
   final content = file.readAsStringSync();
   final unit = parseString(content: content, path: file.path, throwIfDiagnostics: false).unit;
-  final shown = p.relative(file.path, from: root);
+  final shownPath = p.relative(file.path, from: root);
   final out = <String>[];
   void report(int offset, String message, String code) {
     final loc = unit.lineInfo.getLocation(offset);
-    out.add('$shown:${loc.lineNumber}:${loc.columnNumber}: error: $message [$code]');
+    out.add('$shownPath:${loc.lineNumber}:${loc.columnNumber}: error: $message [$code]');
   }
 
   // Forbidden ignore comments.
@@ -89,21 +96,24 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
   }
 
   // Import / export / part rules apply to files inside the app's lib/src; a
-  // hilody_ui may not import the app.
+  // workspace package may not import the app.
   final src = p.join(root, 'lib', 'src');
   final fileRel = p.isWithin(src, file.path)
       ? p.posix.joinAll(p.split(p.relative(file.path, from: src)))
       : null;
-  final inPackage = p.isWithin(p.join(root, 'packages', 'hilody_ui'), file.path);
+  final package = workspacePackages
+      .where((n) => p.isWithin(p.join(root, 'packages', n), file.path))
+      .firstOrNull;
   if (fileRel != null) {
     final loose = fileOutsideModule(fileRel);
     if (loose != null) {
       report(0, loose.message, loose.code);
     }
   }
-  if (fileRel != null || inPackage) {
+  if (fileRel != null || package != null) {
     for (final d in unit.directives.whereType<UriBasedDirective>()) {
       final lits = [d.uri, if (d is NamespaceDirective) ...d.configurations.map((c) => c.uri)];
+      final shown = d is NamespaceDirective ? shownNames(d) : null;
       for (final lit in lits) {
         final uri = lit.stringValue;
         if (uri == null) continue;
@@ -112,6 +122,7 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
             config: cfg,
             fileRel: fileRel,
             uri: uri,
+            shown: shown,
             targetRel: resolveToLibSrc(
               uri: uri,
               filePath: file.path,
@@ -125,7 +136,7 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
               packageName: cfg.package,
             ),
           ),
-          if (inPackage) ...[packageImportsApp(cfg, uri)].nonNulls,
+          if (package != null) ...[packageImportsApp(cfg, uri, package)].nonNulls,
         ];
         for (final v in violations) {
           // Reported once per file above.
