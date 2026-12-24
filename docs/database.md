@@ -241,14 +241,14 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   transaction and notify `tracks`, `sources`, `remote_scan_nodes`,
   `source_mounts`. Disabling a mount or removing a local source sets
   `present`/`missing` rows to `hidden` and clears `scan_cursor`, `last_scan_at`,
-  and `remote_scan_nodes`. Removing a `webdav`/`subsonic` source calls
-  `retireCloudTracks` (`lib/src/database/remote_library_folders.dart`), turning
+  and `remote_scan_nodes`. Removing a cloud source (any kind but `local` and
+  `plugin`) calls `retireCloudTracks` (`lib/src/database/remote_library_folders.dart`), turning
   saved (`in_library = 1` or live user/Favorites playlist entry) `present`/
   `missing` rows into `remote` and unsaved rows into `hidden`. Unhiding
   (`reviveSource`, `setMountEnabled(true)`, `unhideTracks`) turns `hidden` rows
   not covered by a live folder exclusion into `missing` (`missing_since = now`,
-  never directly `present` — a full scan decides); WebDAV revival then calls
-  `rehideOutsideLibraryFolders`. `setMountEnabled(true)` and `unhideTracks`
+  never directly `present` — a full scan decides); `reviveSource` with `scansIntoLibrary`
+  (what the source's traits say) then calls `rehideOutsideLibraryFolders`. `setMountEnabled(true)` and `unhideTracks`
   throw `StateError` for a removed source.
 - **Folder exclusion (`folder_exclusion.dart`, `folder_range.dart`, `exclusion_sql.dart`):**
   `folderLocatorRange(key)` returns `[key/, key0)` (`'/'` = 0x2F, `'0'` = 0x30;

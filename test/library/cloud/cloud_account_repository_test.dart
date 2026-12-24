@@ -145,6 +145,21 @@ void main() {
     expect(f.scans, 0);
     expect(f.checks, 0);
   });
+  test(
+    'an account added again with no library folder brings no song back',
+    () async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, '');
+      final id = (await f.repo.accounts.live(uid)).source.id;
+      await addTrack(f.db, id, locator: 'a.mp3');
+      await f.repo.removeLibraryFolder(uid, '');
+      await f.repo.remove(uid);
+      expect(await f.add(), uid);
+      expect((await f.db.select(f.db.tracks).get()).map((t) => t.status), [
+        TrackStatus.hidden,
+      ]);
+    },
+  );
   test('empty account can move but cannot overwrite another account', () async {
     final uid = await f.add();
     final other = await f.add('webdav', 'https://other/dav');

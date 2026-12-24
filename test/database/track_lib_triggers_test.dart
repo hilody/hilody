@@ -359,6 +359,7 @@ void main() {
         account: null,
         configJson: '{}',
         credentialRef: null,
+        scansIntoLibrary: false,
       );
       await sameRows('source revived');
       await upsertTrackSnapshots(db, db.tracks, [
