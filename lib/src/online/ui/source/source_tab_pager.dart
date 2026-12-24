@@ -67,19 +67,12 @@ class _SourceTabPagerState extends ConsumerState<SourceTabPager> {
   }
 
   Future<void> _goTo(int i) async {
-    if (!_pages.hasClients || _pages.page?.round() == i) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(i);
-      return;
-    }
+    // Skip only at rest: while a move runs, the nearest page is just passing by.
+    if (!_pages.hasClients || (!_moving && _pages.page == i.toDouble())) return;
     final mine = ++_move;
     _moving = true;
     try {
-      await _pages.animateToPage(
-        i,
-        duration: KMotion.normal,
-        curve: KMotion.slide,
-      );
+      await KMotion.goToPage(context, _pages, i);
     } finally {
       if (mine == _move) _moving = false;
     }
