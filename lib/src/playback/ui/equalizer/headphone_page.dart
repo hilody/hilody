@@ -95,8 +95,6 @@ class _HeadphoneListState extends ConsumerState<HeadphoneList> {
 
   Future<void> _pick(Headphone headphone) async {
     final route = ModalRoute.of(context)!;
-    // Kept alive by this page; the editor by the equalizer below it.
-    ref.read(equalizerEditorProvider);
     final applied = await ref
         .read(headphonePickerProvider.notifier)
         .pick(headphone, stillOpen: () => mounted && route.isActive);
