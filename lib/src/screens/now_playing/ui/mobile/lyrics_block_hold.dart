@@ -68,6 +68,8 @@ mixin LyricsBlockHold<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   /// Call on every skip command: a second tap may follow it.
   void holdForSkip() {
+    // A swipe's skip can be sent as the page goes.
+    if (!mounted) return;
     _skipWindow?.cancel();
     _skipWindow = Timer(kDoubleTapTimeout, _reopen);
   }

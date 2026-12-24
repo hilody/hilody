@@ -6,7 +6,18 @@ import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 /// A drawing of the phone's Now Playing with the lyrics (in `primary`) where
 /// [place] puts them.
 class LyricsPlacePreview extends StatelessWidget {
-  const LyricsPlacePreview({super.key, required this.place});
+  const LyricsPlacePreview({
+    super.key,
+    required this.place,
+    this.bleed = false,
+    this.arc = false,
+  });
+
+  /// The full-width cover with a round lower edge (with [bleed]).
+  final bool arc;
+
+  /// The cover across the whole width, from the top.
+  final bool bleed;
 
   final LyricsNowPlayingPlace place;
 
@@ -14,9 +25,13 @@ class LyricsPlacePreview extends StatelessWidget {
 
   static const double _cover = 84;
 
+  Widget _roundEdge(Widget cover) =>
+      arc ? ClipPath(clipper: const _ArcEdge(), child: cover) : cover;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final fade = NowPlayingBleed.fadeStops(NowPlayingBleed.fade);
     final ink = scheme.onSurface.withValues(alpha: 0.22);
     Widget bar(double height, [Color? color]) => Container(
       height: height,
@@ -41,29 +56,48 @@ class LyricsPlacePreview extends StatelessWidget {
       child: ClipRect(
         child: Column(
           children: [
-            Container(
-              width: _cover,
-              height: _cover,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.55),
-                borderRadius: KRadius.sm,
-              ),
-              // The lyrics side of the cover: the sung line among its lines.
-              child: place != LyricsNowPlayingPlace.cover
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.all(KSpace.x3),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 6,
-                        children: [
-                          bar(5),
-                          bar(7, scheme.primary),
-                          bar(5),
-                          bar(5),
-                        ],
+            _roundEdge(
+              Container(
+                width: bleed ? double.infinity : _cover,
+                height: bleed ? _cover + KSpace.x2 : _cover,
+                decoration: BoxDecoration(
+                  color: bleed && !arc
+                      ? null
+                      : scheme.primary.withValues(alpha: 0.55),
+                  borderRadius: bleed ? null : KRadius.sm,
+                  // Its lower part fades into the page, as the picture does.
+                  gradient: !bleed || arc
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            scheme.primary.withValues(alpha: 0.55),
+                            for (final s in fade)
+                              scheme.primary.withValues(
+                                alpha: 0.55 * (1 - s.coverage),
+                              ),
+                          ],
+                          stops: [0, for (final s in fade) s.stop],
+                        ),
+                ),
+                // The lyrics side of the cover: the sung line among its lines.
+                child: place != LyricsNowPlayingPlace.cover
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.all(KSpace.x3),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 6,
+                          children: [
+                            bar(5),
+                            bar(7, scheme.primary),
+                            bar(5),
+                            bar(5),
+                          ],
+                        ),
                       ),
-                    ),
+              ),
             ),
             gap,
             if (place == LyricsNowPlayingPlace.under) ...[
@@ -137,4 +171,20 @@ class LyricsPlacePreview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The round lower edge, squeezed to the box of the drawing.
+class _ArcEdge extends CustomClipper<Path> {
+  const _ArcEdge();
+
+  @override
+  Path getClip(Size size) {
+    final geometry = ArcGeometry(width: size.width);
+    return geometry.coverClip().transform(
+      Matrix4.diagonal3Values(1, size.height / geometry.coverHeight, 1).storage,
+    );
+  }
+
+  @override
+  bool shouldReclip(_ArcEdge old) => false;
 }

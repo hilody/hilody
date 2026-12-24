@@ -117,8 +117,8 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
 
   final _drag = SeekDragTracker();
 
-  /// [KSeekGestureArea.track] when the latest pointer went down: a tap seeks
-  /// only on that track (a hold may outlive it).
+  /// [KSeekGestureArea.track] when the first finger went down: a tap or a drag
+  /// seeks only on that track (a hold may outlive it).
   Object? _downTrack;
 
   /// The latest touch was cancelled by the system.
@@ -189,19 +189,21 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
 
   void _endDrag({required bool commit}) {
     _hold.stop();
-    final wasDragging = _drag.dragging;
+    final wasSeeking = _drag.dragging || _drag.seeking;
     final (:seekTo, :ended) = _drag.end(
       commit: commit && _seekable,
       track: widget.track,
     );
-    if (wasDragging) setState(() {});
+    // Also after a dropped drag: the pan kept for its release can go now.
+    if (wasSeeking) setState(() {});
     _scrub.report();
     if (seekTo != null) widget.onSeek(_at(seekTo));
     if (ended) widget.onSeekEnd?.call();
   }
 
   void _dragStart(DragStartDetails d, double width) {
-    if (!_seekable) return;
+    // The track changed between the press and the drag: not this one's time.
+    if (!_seekable || widget.track != _downTrack) return;
     _hold.stop(notify: false);
     _drag.start(
       fraction: _fractionOf(d.localPosition.dx, width),
@@ -246,11 +248,9 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
       // The handlers check [_seekable] themselves, so the one-direction
       // recognizer stays while a track change drops a drag and its release
       // still reports the end. A pan claims any drag, so without a duration
-      // it is left out (the drag then belongs to an ancestor) unless one is
-      // running. Known gap: a track change drops the drag (no longer
-      // `dragging`), so when the duration also goes to zero the pan of an
-      // any-direction band is removed mid-drag and the end is NOT reported.
-      pan: _seekable || _drag.dragging,
+      // it is left out (the drag then belongs to an ancestor) unless one still
+      // owes its end, dropped or not.
+      pan: _seekable || _drag.seeking,
       drag: SeekDragHandlers(
         onStart: (d) => _dragStart(d, width),
         onUpdate: (d) => _dragUpdate(d, width),
@@ -336,7 +336,7 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
               return Listener(
                 onPointerDown: (e) {
                   _cancelled = false;
-                  _downTrack = widget.track;
+                  if (_hold.downGlobal == null) _downTrack = widget.track;
                   _focus.pointerDown();
                   _hold.down(
                     e,

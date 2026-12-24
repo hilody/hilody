@@ -20,7 +20,15 @@ import 'track_format_lines.dart';
 /// empty line and the loading text never react. [tail] is the room under the
 /// row that belongs to the button.
 class PlaybackTimeRow extends ConsumerWidget {
-  const PlaybackTimeRow({super.key, this.onFormat, this.tail = 0});
+  const PlaybackTimeRow({
+    super.key,
+    this.onFormat,
+    this.tail = 0,
+    this.times = true,
+  });
+
+  /// False: the format line alone, without the two times.
+  final bool times;
 
   /// Tap on the format line; null keeps it plain text.
   final VoidCallback? onFormat;
@@ -57,8 +65,10 @@ class PlaybackTimeRow extends ConsumerWidget {
             bitrate: fields.$4,
           );
     return KTimeRow(
-      start: const PlaybackTimeLabel(followScrub: true),
-      end: const PlaybackTimeLabel(total: true, textAlign: TextAlign.end),
+      start: times ? const PlaybackTimeLabel(followScrub: true) : null,
+      end: times
+          ? const PlaybackTimeLabel(total: true, textAlign: TextAlign.end)
+          : null,
       details: lines,
       onDetails: loading ? null : onFormat,
       detailsActionLabel: l10n.playbackOpenSongInfo,

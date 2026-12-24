@@ -18,6 +18,7 @@ import 'ui/ai/prompt_editor_page.dart';
 import 'ui/ai/skill_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
+import 'ui/appearance/now_playing_cover_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
@@ -40,6 +41,7 @@ abstract final class SettingsPaths {
   static const appearance = '/settings/appearance';
   static const fonts = '/settings/appearance/fonts';
   static const seekBar = '/settings/appearance/seek-bar';
+  static const nowPlayingCover = '/settings/appearance/now-playing-cover';
   static const library = '/settings/library';
   static const artistSplit = '/settings/library/artist-split';
   static const genreSplit = '/settings/library/genre-split';
@@ -79,6 +81,10 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'fonts',
           pageBuilder: (_, s) => _page(s, const FontsSettingsPage()),
+        ),
+        GoRoute(
+          path: 'now-playing-cover',
+          pageBuilder: (_, s) => _page(s, const NowPlayingCoverPage()),
         ),
         GoRoute(
           path: 'seek-bar',

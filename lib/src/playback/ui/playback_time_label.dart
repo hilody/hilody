@@ -49,24 +49,15 @@ class PlaybackTimeLabel extends ConsumerWidget {
     return _text(context, seconds);
   }
 
-  /// The length: the published one, else the track's own (the player drops
-  /// its length for a few milliseconds when a new entry starts), else
-  /// [_unknownClock] while an entry is current. Nothing current reads 0:00.
+  /// The length (see [watchPlayingLength]), else [_unknownClock] while an
+  /// entry is current. Nothing current reads 0:00.
   Widget _total(BuildContext context, WidgetRef ref) {
-    final (entryId, seconds) = ref.watch(
-      playbackPositionProvider.select(
-        (p) => (p.value?.entryId, p.value?.duration?.inSeconds),
-      ),
+    final length = watchPlayingLength(ref);
+    if (length != null) return _text(context, length.inSeconds);
+    final none = ref.watch(
+      playbackPositionProvider.select((p) => p.value?.entryId == null),
     );
-    if (seconds != null) return _text(context, seconds);
-    if (entryId == null) return _text(context, 0);
-    final track = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
-    final ms = track == null
-        ? null
-        : ref.watch(
-            trackInfoProvider(track).select((i) => i.value?.durationMs),
-          );
-    return _text(context, ms == null ? null : ms ~/ 1000);
+    return _text(context, none ? 0 : null);
   }
 
   Widget _text(BuildContext context, int? seconds) {
@@ -79,6 +70,23 @@ class PlaybackTimeLabel extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The length of what is current: the published one, else the track's own (the
+/// player drops its length for a few milliseconds when a new entry starts).
+Duration? watchPlayingLength(WidgetRef ref) {
+  final (entryId, published) = ref.watch(
+    playbackPositionProvider.select(
+      (p) => (p.value?.entryId, p.value?.duration),
+    ),
+  );
+  if (published != null || entryId == null) return published;
+  final track = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
+  if (track == null) return null;
+  final ms = ref.watch(
+    trackInfoProvider(track).select((i) => i.value?.durationMs),
+  );
+  return ms == null ? null : Duration(milliseconds: ms);
 }
 
 /// Flat seek bar bound to the player: position in, `seek` out.

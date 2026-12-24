@@ -53,6 +53,7 @@ Future<SettingsHarness> openAiSettings(
   String location = SettingsPaths.ai,
   ThemeData? theme,
   double textScale = 1,
+  bool shell = false,
   Locale locale = const Locale('en'),
 
   /// What the history block reads (default: 3 conversations, 1.8 MB).
@@ -67,6 +68,7 @@ Future<SettingsHarness> openAiSettings(
     size: size,
     theme: theme,
     textScale: textScale,
+    shell: shell,
     locale: locale,
     store: store,
     scaffold: true,

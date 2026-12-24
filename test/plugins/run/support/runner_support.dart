@@ -62,6 +62,7 @@ class RunnerHarness {
     Duration spacing = Duration.zero,
     Duration grace = const Duration(milliseconds: 80),
     int slots = 4,
+    int reserved = 0,
     PluginConfigStore? config,
     PluginStorageStore? storage,
     DateTime Function()? clock,
@@ -73,7 +74,7 @@ class RunnerHarness {
   }) : engine = engine ?? FakePluginEngine(),
        handler = handler ?? RecordingFetchHandler(),
        pauses = PluginPauses(),
-       admission = RunAdmission(slots: slots),
+       admission = RunAdmission(slots: slots, reserved: reserved),
        streamAdmission = streamAdmission ?? RunAdmission(slots: 1) {
     runner = PluginRunner(
       engine: this.engine,
@@ -143,6 +144,7 @@ PluginRunRequest runRequest({
   StreamOptions? stream,
   bool persistStorage = true,
   bool urgent = false,
+  bool forPlayback = false,
   bool pausesOnRateLimit = true,
   bool logText = true,
   bool Function()? stillWanted,
@@ -156,6 +158,7 @@ PluginRunRequest runRequest({
   stream: stream,
   persistStorage: persistStorage,
   urgent: urgent,
+  forPlayback: forPlayback,
   pausesOnRateLimit: pausesOnRateLimit,
   logText: logText,
   stillWanted: stillWanted,

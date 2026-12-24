@@ -12,6 +12,8 @@ import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/install_ops.dart';
@@ -31,6 +33,7 @@ import '../test/screens/settings/ai/ai_settings_host.dart';
 import '../test/screens/settings/ai/ai_skills_host.dart';
 import '../test/screens/settings/support/settings_host.dart'
     show SettingsHarness;
+import '../test/support/fake_document_picker.dart';
 import '../test/support/memory_settings_store.dart';
 import 'support/ai_settings_shots.dart';
 
@@ -383,6 +386,73 @@ void main() {
         await shot(tester, '14a-skill-editor-tools');
         await aiSettingsReveal(tester, find.text(_l.aiSetSkillDeleteRow));
         await shot(tester, '14b-skill-editor-bottom');
+      });
+
+      testWidgets('15 skill import: the dialog and an error', (tester) async {
+        final picker = FakeDocumentPicker.inMemory()
+          ..onOpen = (_) async =>
+              const PickedDocument(name: 'chay-bo.md', handle: 'h');
+        picker.put(
+          'h',
+          '---\nname: "Playlist chạy bộ"\ndescription: "Nhịp nhanh"\n'
+              'allowed-tools: "get_queue web_search"\n---\n\n'
+              'Chọn bài nhịp nhanh. Hàng đợi: {{queue}}\n',
+        );
+        await open(
+          tester,
+          location: SettingsPaths.aiSkills,
+          overrides: [
+            ...SkillDb().overrides,
+            documentPickerProvider.overrideWithValue(picker),
+          ],
+        );
+        await aiSettingsReveal(tester, find.text(_l.aiSetSkillImport));
+        await tester.tap(find.text(_l.aiSetSkillImport));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(_l.aiSetSkillImpTitle('Playlist chạy bộ')),
+          findsOneWidget,
+        );
+        await shot(tester, '15a-skill-import');
+        await tester.tap(find.text(_l.aiSetSkillImpConfirm));
+        await tester.pumpAndSettle(const Duration(seconds: 6));
+
+        picker.put('h', 'Chỉ có chữ.');
+        await aiSettingsReveal(tester, find.text(_l.aiSetSkillImport));
+        await tester.tap(find.text(_l.aiSetSkillImport));
+        await tester.pumpAndSettle();
+        expect(find.text(_l.aiSetSkillImpErrTitle), findsOneWidget);
+        await shot(tester, '15b-skill-import-error');
+      });
+
+      testWidgets('16 skill export: the menu and the editor row', (
+        tester,
+      ) async {
+        final db = SkillDb();
+        final id = await db.add('DJ buổi tối');
+        final overrides = [
+          ...db.overrides,
+          documentPickerProvider.overrideWithValue(
+            FakeDocumentPicker.inMemory(),
+          ),
+        ];
+        await open(
+          tester,
+          location: SettingsPaths.aiSkills,
+          overrides: overrides,
+        );
+        await tester.tap(find.byType(KMoreButton));
+        await tester.pumpAndSettle();
+        expect(find.text(_l.aiSetSkillExport), findsOneWidget);
+        await shot(tester, '16a-skill-menu-export');
+        await tester.pumpWidget(const SizedBox());
+        await open(
+          tester,
+          location: SettingsPaths.aiSkill(id),
+          overrides: overrides,
+        );
+        await aiSettingsReveal(tester, find.text(_l.aiSetSkillExport));
+        await shot(tester, '16b-skill-editor-export');
       });
 
       testWidgets('08a history: N conversations', (tester) async {

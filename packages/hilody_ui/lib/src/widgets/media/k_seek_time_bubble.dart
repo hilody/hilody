@@ -22,6 +22,7 @@ class KSeekTimeBubble extends StatefulWidget {
     required this.child,
     this.cancelLabel,
     this.horizontalInset = 0,
+    this.centreX,
   });
 
   /// The bar's state; the bubble shows while it is holding or dragging.
@@ -39,6 +40,9 @@ class KSeekTimeBubble extends StatefulWidget {
 
   /// Room at each side of the bar's time axis, as on its gesture area.
   final double horizontalInset;
+
+  /// Where to centre the bubble, for a bar whose x is not linear in time.
+  final double? centreX;
 
   /// The bar.
   final Widget child;
@@ -93,7 +97,7 @@ class _KSeekTimeBubbleState extends State<KSeekTimeBubble> {
           );
     final scaler = MediaQuery.textScalerOf(context);
     final inset = widget.horizontalInset;
-    final x = inset + fraction * (state.width - 2 * inset);
+    final x = widget.centreX ?? inset + fraction * (state.width - 2 * inset);
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
       color: foreground,
       fontSize: _fontSize,

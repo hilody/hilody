@@ -485,4 +485,97 @@ void main() {
       handle.dispose();
     });
   });
+  testWidgets('a drag that starts after the track changed is refused', (
+    tester,
+  ) async {
+    final seeks = <Duration>[];
+    final events = <String>[];
+    Future<void> pump(Object track) => tester.pumpWidget(
+      host(
+        Center(
+          child: _bar(seeks: seeks, events: events, track: track),
+        ),
+      ),
+    );
+    await pump('a');
+    final box = tester.getRect(find.byType(KSeekBar));
+    final finger = await tester.startGesture(
+      Offset(box.left + 40, box.center.dy),
+    );
+    await pump('b');
+    await finger.moveBy(const Offset(40, 0));
+    await finger.moveBy(const Offset(40, 0));
+    await finger.up();
+    await tester.pump();
+    expect(seeks, isEmpty);
+    expect(events, isEmpty);
+  });
+
+  testWidgets('a second finger does not adopt the new track for the first', (
+    tester,
+  ) async {
+    final seeks = <Duration>[];
+    Future<void> pump(Object track) => tester.pumpWidget(
+      host(
+        Center(
+          child: SizedBox(
+            width: 200,
+            child: KSeekBar(
+              track: track,
+              position: Duration.zero,
+              duration: _total,
+              onSeek: seeks.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await pump('a');
+    final box = tester.getRect(find.byType(KSeekBar));
+    final first = await tester.startGesture(
+      Offset(box.left + 40, box.center.dy),
+    );
+    await pump('b');
+    final second = await tester.startGesture(box.center);
+    await first.moveBy(const Offset(40, 0));
+    await first.moveBy(const Offset(40, 0));
+    await first.up();
+    await second.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(seeks, isEmpty);
+  });
+
+  testWidgets('a pan that lost its duration still reports its end', (
+    tester,
+  ) async {
+    var ends = 0;
+    Future<void> pump(Object track, Duration? duration) => tester.pumpWidget(
+      host(
+        Center(
+          child: SizedBox(
+            width: 200,
+            child: KSeekGestureArea(
+              position: Duration.zero,
+              duration: duration,
+              track: track,
+              anyDirection: true,
+              height: 24,
+              onSeek: (_) => fail('must not seek'),
+              onSeekEnd: () => ends++,
+              builder: (context, state) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await pump('a', _total);
+    final box = tester.getRect(find.byType(KSeekGestureArea));
+    final finger = await tester.startGesture(box.center);
+    await finger.moveBy(const Offset(40, 0));
+    await finger.moveBy(const Offset(10, 0));
+    await pump('b', null);
+    await finger.up();
+    await tester.pump();
+    expect(ends, 1);
+  });
 }

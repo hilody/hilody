@@ -249,12 +249,15 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
 | Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost`. `KPullArea` is for a handle the scroll view does not drive: a block pinned outside it, or a mouse drag (a scrolling page swallows those) |
 | Phone player page (flexible cover, lyric line or card, deck pinned or scrolled) | `NowPlayingScrollPage`; the gap, cover and deck row come from `nowPlayingLayout`; lyrics kinds `card`, `cover` (from `NowPlayingCoverBox.coverLyricsMinSide`), `under`, `title` |
+| Player cover from the screen's top edge, fading into the page | `NowPlayingScrollPage(bleed: true)`, which provides `NowPlayingBleed` to `NowPlayingCoverBox` |
+| A lower edge that fades into the page ground, over a picture or a scrolled block | `KGroundFade` (the ground's own colours, no mask or layer); `KStatusScrim` behind a status bar over a picture |
 | Card peeking over a player page's bottom edge (swipeable pages) | `KBottomDeck`, `KDeckPage`, `KDeckRow` (height: `KBottomDeck.heightOf`; a taller `row` from `tallRowHeights` draws a page's `tall` content, given the page's size, whose lower edge fades unless `fade` is off; `KBottomDeck.pageShownOf` says whether that page is on screen); at most `KLayout.sheet` wide, the page gives it its side margins. A page's `action` word is always whole: its `text` is cut instead |
 | Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
 | Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
+| Seek bar bent along a round cover edge | `KArcSeekBar` over `ArcGeometry` (which also clips the cover and places what is under it); flat styles only, rests as a faint line and comes out on a touch, a new song or play. On the phone player page it comes with `NowPlayingScrollPage(arc: NowPlayingArcParts(...))` |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |

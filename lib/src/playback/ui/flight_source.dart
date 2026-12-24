@@ -1,3 +1,4 @@
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The four pieces that fly between player surfaces (mini player, Now Playing,
@@ -12,6 +13,10 @@ class FlightLook {
     this.title,
     this.artist,
     required this.coverRadius,
+    this.coverFade = 0,
+    this.coverShade,
+    this.coverShadeHeight = 0,
+    this.coverArc,
     this.prominentNext = true,
     this.playInset = 0,
     this.maxTextScale,
@@ -22,6 +27,17 @@ class FlightLook {
   final TextStyle? title;
   final TextStyle? artist;
   final BorderRadius coverRadius;
+
+  /// Share of the cover's height that fades out at its lower edge.
+  final double coverFade;
+
+  /// The shade behind the status bar over the top of the cover, and how far
+  /// down it reaches; null draws none.
+  final Color? coverShade;
+  final double coverShadeHeight;
+
+  /// The round lower edge the cover is cut to on this surface.
+  final ArcGeometry? coverArc;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).

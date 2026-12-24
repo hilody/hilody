@@ -19,10 +19,22 @@ const _stripCoverRadius = BorderRadius.all(Radius.circular(8));
 const _nowPlayingCoverRadius = BorderRadius.all(Radius.circular(20));
 
 /// Default [FlightLook] of the Now Playing page.
-FlightLook nowPlayingFlightLook(TextTheme text) => FlightLook(
+FlightLook nowPlayingFlightLook(
+  TextTheme text, {
+  bool bleed = false,
+  Color? shade,
+  double shadeHeight = 0,
+  ArcGeometry? arc,
+}) => FlightLook(
   title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-  coverRadius: _nowPlayingCoverRadius,
+  coverRadius: bleed || arc != null
+      ? BorderRadius.zero
+      : _nowPlayingCoverRadius,
+  coverArc: arc,
+  coverFade: bleed ? NowPlayingBleed.fade : 0,
+  coverShade: shade,
+  coverShadeHeight: shadeHeight,
   prominentNext: true,
   playIconSize: KIconSize.xl,
   nextIconSize: KIconSize.lg,
@@ -79,9 +91,14 @@ class StripCover extends ConsumerWidget {
           t.clamp(0.0, 1.0),
         ) ??
         _stripCoverRadius;
+    final fade = _fadeAt(t);
+    final round = from?.coverArc ?? to?.coverArc;
+    final bleed =
+        round != null || (from?.coverFade ?? 0) > 0 || (to?.coverFade ?? 0) > 0;
     final fullDecode =
-        decodeSize ?? NowPlayingCoverBox.fullDecodeSizeOf(context);
-    return Stack(
+        decodeSize ??
+        NowPlayingCoverBox.fullDecodeSizeOf(context, bleed: bleed);
+    final cover = Stack(
       fit: StackFit.passthrough,
       children: [
         TrackCover(
@@ -89,19 +106,136 @@ class StripCover extends ConsumerWidget {
           size: CoverSize.thumb,
           dimension: rect.width,
           decodeSize: KMediaCard.coverSize,
-          radius: radius,
+          radius: round == null ? radius : BorderRadius.zero,
         ),
         TrackCover(
           art: art,
           size: CoverSize.full,
           dimension: rect.width,
           decodeSize: fullDecode,
-          radius: radius,
+          radius: round == null ? radius : BorderRadius.zero,
           blankUntilImage: true,
         ),
       ],
     );
+    if (round != null) return _round(context, cover, round, radius);
+    if (fade.depth == 0 || fade.strength == 0) return cover;
+    final stops = NowPlayingBleed.fadeStops(fade.depth);
+    // Over what flies behind it: the ground is not at hand out here.
+    final faded = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.black,
+          for (final s in stops)
+            Colors.black.withValues(alpha: 1 - fade.strength * s.coverage),
+        ],
+        stops: [0, for (final s in stops) s.stop],
+      ).createShader(bounds),
+      child: cover,
+    );
+    // The page draws its shade over its picture: the cover flying over the
+    // page draws the same one, coming and going with the fade.
+    final look = (to?.coverFade ?? 0) > 0 ? to : from;
+    final shade = look?.coverShade;
+    if (shade == null) return faded;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        faded,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: math.min(look!.coverShadeHeight, rect.height),
+          child: KStatusScrim(color: shade, strength: fade.strength),
+        ),
+      ],
+    );
   }
+
+  /// The cover turning from the round edge into the other look's shape: the
+  /// rim and the status shade go over the first stretch of the way and come
+  /// back over the last.
+  Widget _round(
+    BuildContext context,
+    Widget cover,
+    ArcGeometry arc,
+    BorderRadius radius,
+  ) {
+    final leaving = from?.coverArc != null;
+    final p = (leaving ? t : 1 - t).clamp(0.0, 1.0);
+    final strength = (1 - p / arcRimSpan).clamp(0.0, 1.0);
+    final look = leaving ? from! : to!;
+    final shade = look.coverShade;
+    return ClipPath(
+      clipper: _FlightClip(arc, p, radius),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          cover,
+          if (strength > 0)
+            Positioned.fill(
+              child: CustomPaint(painter: _FlightRim(arc, strength)),
+            ),
+          if (shade != null && strength > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: math.min(look.coverShadeHeight, rect.height),
+              child: KStatusScrim(color: shade, strength: strength),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The faded share of the cover and how far that fade has come in: it
+  /// builds over the last 30 % towards a look that has it.
+  ({double depth, double strength}) _fadeAt(double t) {
+    const span = 0.3;
+    final start = from?.coverFade ?? 0, end = to?.coverFade ?? 0;
+    if (end > 0) {
+      return (depth: end, strength: ((t - 1 + span) / span).clamp(0.0, 1.0));
+    }
+    return (depth: start, strength: (1 - t / span).clamp(0.0, 1.0));
+  }
+}
+
+class _FlightClip extends CustomClipper<Path> {
+  const _FlightClip(this.arc, this.p, this.radius);
+
+  final ArcGeometry arc;
+  final double p;
+  final BorderRadius radius;
+
+  @override
+  Path getClip(Size size) => arcFlightPath(arc, size, p, radius);
+
+  @override
+  bool shouldReclip(_FlightClip old) =>
+      old.arc != arc || old.p != p || old.radius != radius;
+}
+
+/// The rim of the round cover, stretched with the flying box.
+class _FlightRim extends CustomPainter {
+  const _FlightRim(this.arc, this.strength);
+
+  final ArcGeometry arc;
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / arc.width, size.height / arc.coverHeight);
+    paintArcRim(canvas, arc, strength: strength);
+  }
+
+  @override
+  bool shouldRepaint(_FlightRim old) =>
+      old.arc != arc || old.strength != strength;
 }
 
 /// Line heights of the title and artist on Now Playing and in the strip. The

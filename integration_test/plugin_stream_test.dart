@@ -268,6 +268,7 @@ void main() {
       files: h.files,
       config: h.config,
       storage: h.storage,
+      admission: RunAdmission(reserved: 1),
       recorder: RunLogRecorder(
         log: h.logs,
         rows: h.rows,

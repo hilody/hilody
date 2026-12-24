@@ -228,11 +228,66 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   lyrics side is `LyricsBody` (or the state with its action) over the cover
   decoded tiny, which blurs it once per song, under its own `KPullScope`
   (`pullAtEnd: false`) and `PrimaryScrollController`; a hold opens
-  `LyricsScreen`, a swipe still changes the song. A song
+  `LyricsScreen`, a swipe still changes the song.
+  The cover swipe is one `CoverSwipe` (distance in covers, finish, return,
+  pending skip and its give-up timer), owned by `MobileNowPlaying`, which tells
+  it about track changes; cover and title listen and change only transforms and
+  opacities. `SwipeNeighbours` takes the two neighbours from `neighboursOf`
+  (where Previous and Next go; unknown draws the placeholder, none resists),
+  keeps their covers built off screen, and holds them while a skip is pending.
+  Past 25 % of the cover or a flick over 160 dp/s the slide finishes, then the
+  skip is sent; a flick back against the side the cover is on returns it. The
+  skip is also sent at once by a new touch (that drag then moves the new
+  cover), by a timer where no frame is drawn, and when the page goes. With the
+  lyrics side up the neighbours are its blurred ground. A skip that brings no
+  new track returns after a moment, and a
+  cancelled pointer (system Back) or a track change from outside puts the
+  cover at rest. Reduced motion cross fades; the direction does not follow
+  right to left. A swipe calls `previous()` (never a restart); the buttons keep
+  their instant change. The title and artist ride along at 75 % of their width
+  a song and fade; ♥ and ⋮ stand still. A song
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
-  ⋮ menu. `LyricsScreen` (`lyrics_screen_route.dart`) pushes as
-  `KPullPageRoute` on the root navigator and closes before collapse.
+  ⋮ menu.
+
+  `appearance.now_playing_cover = bleed` (phone only) draws the cover from the
+  top edge of the screen, under the status bar, as wide as the window, while the
+  window is higher than it is wide (`NowPlayingBleed.drawnIn`, the window's own
+  size). Otherwise it is drawn as the square kind in full. `nowPlayingLayout`
+  keeps a gap of 8 and places the title where the square cover would, and the
+  picture ends 8 above it (in a low window it is cropped and scrolls with the
+  page, and the page ground comes in behind the status bar). In a window wider
+  than 484, where the square cover no longer follows the width, the picture
+  grows towards a square, to 63 % of the window's height at most, taking free
+  height and the deck row's extra but never the room of the title, seek bar,
+  buttons or compact deck. `NowPlayingBleed` tells `NowPlayingCoverBox`,
+  `CoverSwiper` and the lyrics side of the cover; `KGroundFade` (the ground over
+  the last 23 %, on the curve `NowPlayingBleed.coverage`) and `KStatusScrim`
+  stand still over the swiped pictures. The status bar's icons follow the top of
+  the cover (`coverTopColorProvider`), and with the lyrics side up the top
+  counts as dark whatever the cover. The page reports them through `statusInk`
+  and `MobilePlayerPanel` applies them while the panel is between half open and
+  half way to the queue, also under a sheet or a dialog, which never cover the
+  status bar. An opaque page over the whole screen hides the panel and takes
+  them back. The flight to the mini player or the queue strip starts from the
+  whole picture with its shade; fade and shade go over the first 30 % of that
+  way, and come in over the last 30 % of the way back.
+
+  `appearance.now_playing_cover = arc` (phone only) is the full-width cover cut
+  by the circle of `ArcGeometry`, with a soft shadow and a dark rim, the seek
+  bar bent along it (`KArcSeekBar`), the text on the left and ♥ · Ask AI ·
+  sleep timer · ⋮ on the right. `nowPlayingArcLayout` places them: spare height
+  goes to the deck's row first (up to 82, with the lyrics page 144, at least
+  78 / 96), then to the cover (at most 30 % of the width). The lyrics block,
+  which on this kind stands over the title, is drawn for both "under the cover" and "under the title";
+  where it does not fit they move to the deck, and where the text or column
+  still does not fit the page is the full bleed (the square in a window not
+  higher than wide). The sizes follow the text size, never the song. The text
+  keeps 34 free under the arc and moves down with the bar (still under reduced
+  motion). On the lyrics side of the cover the lyrics stop above the bar's
+  touch band. A flight turns the round edge into the other shape
+  (`arcFlightPath`); the rim and shade go and come as above. `LyricsScreen`
+  (`lyrics_screen_route.dart`) pushes as `KPullPageRoute` on the root navigator and closes before collapse.
 - **Desktop Now Playing (`desktop_now_playing_overlay.dart`, `lib/src/screens/now_playing/ui/desktop/`):**
   covers only the left region (sets `covered` after slide-in so left region
   goes `Offstage` + `ExcludeFocus`). `DesktopNowPlaying` cycles three
@@ -298,7 +353,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
-  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), desktop
+  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), on the phone
+  the Now Playing cover kind (`/settings/appearance/now-playing-cover`), desktop
   window-frame placeholder, and `LibraryTabsSection`.
 - **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,
   open-source licenses, and `nativeVersionsProvider`.
@@ -327,4 +383,5 @@ and `right_panel.dart` (`library.number_style` in
 | `app.pure_black` | `pureBlackSetting` / `pureBlackProvider` | `false` (AMOLED black base surface in dark mode) |
 | `app.motion` | `motionSetting` / `appMotionProvider` | `true` (`false` disables animations and transitions) |
 | `app.text_scale` | `textScaleSetting` / `appTextScaleProvider` | `100` (snapped to `textScaleSteps`: `80..150`) |
+| `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`, `arc`; an unknown name is `square`) |
 | `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |

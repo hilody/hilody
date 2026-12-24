@@ -13,6 +13,7 @@ import '../../../../ai/domain/variables/variable_catalog.dart';
 import '../../../../ai/state/ai_skill_providers.dart';
 import '../../../../ai/state/skill_ops.dart';
 import '../../../../ai/ui/ai_builtin_texts.dart';
+import '../../../../platform/state/document_picker_provider.dart';
 import '../../settings_routes.dart';
 import '../../state/ai_prompt_editor_guard.dart';
 import '../../state/ai_skill_editor.dart';
@@ -20,6 +21,7 @@ import '../settings_scaffold.dart';
 import 'prompt_editor_fields.dart' show LimitedController;
 import 'prompt_editor_footer.dart';
 import 'skill_editor_sections.dart';
+import 'skill_export_flow.dart';
 
 /// Settings › AI chat › Skill › "Sửa skill" / "Skill mới". Typing changes
 /// nothing until Lưu; every way out of an edited form asks "Bỏ thay đổi?"
@@ -328,6 +330,24 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
     context.go(SettingsPaths.aiSkillCopy(widget.id!), extra: state.draft);
   }
 
+  /// What is on screen, cleaned as Lưu would store it; the form stays unsaved.
+  void _export(SkillEditorState state) {
+    if (_busy) return;
+    unawaited(
+      exportSkillFile(
+        context,
+        ref,
+        AiSkill(
+          id: widget.id!,
+          name: cleanSkillLine(state.name),
+          description: cleanSkillLine(state.description),
+          instructions: cleanSkillInstructions(state.instructions),
+          tools: state.tools,
+        ),
+      ),
+    );
+  }
+
   void _insert(AiVariable variable) {
     if (_writing || !_filled) return;
     _instructions.insertAtCaret(variableToken(variable));
@@ -379,6 +399,13 @@ class _AiSkillEditorPageState extends ConsumerState<AiSkillEditorPage> {
                           onInsert: _insert,
                           onDuplicate: () => _duplicate(state),
                           onDelete: _delete,
+                          filesSupported: ref.watch(
+                            documentPickerSupportedProvider,
+                          ),
+                          onExport:
+                              _filled && !_writing && state.canSave(issues)
+                              ? () => _export(state)
+                              : null,
                         ),
                 ),
               ),

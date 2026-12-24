@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -62,6 +63,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   );
   final ValueNotifier<bool> _up = ValueNotifier(false);
   final ValueNotifier<bool> _settled = ValueNotifier(true);
+
+  /// What the page asks of the status bar's icons over its picture.
+  final ValueNotifier<Brightness?> _statusInk = ValueNotifier(null);
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _pageKey = GlobalKey();
   final FocusScopeNode _panelFocusScope = FocusScopeNode(
@@ -194,6 +198,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _panelFocusScope.dispose();
     _up.dispose();
     _settled.dispose();
+    _statusInk.dispose();
     final lyrics = _lyricsRoute;
     _lyricsRoute = null;
     if (lyrics != null) {
@@ -529,6 +534,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
           scrollController: _pageScroll,
           settled: _settled,
           panelProgress: _animation,
+          statusInk: _statusInk,
           flight: _pageFlight!,
           onClose: _collapse,
           onQueue: _openQueue,
@@ -694,6 +700,13 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                       child: IgnorePointer(child: _movingFlight()),
                     ),
                   ),
+                // From half open on, and not under the queue.
+                if (isUp)
+                  _StatusInk(
+                    ink: _statusInk,
+                    animation: _animation,
+                    height: _topInset,
+                  ),
                 if (isUp && !isSettled)
                   PanelDragLayer(
                     animation: _animation,
@@ -707,4 +720,48 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       ),
     );
   }
+}
+
+/// The status bar's icons as the Now Playing picture wants them, while the
+/// panel is at least half way to that page and short of half way to the queue.
+class _StatusInk extends StatelessWidget {
+  const _StatusInk({
+    required this.ink,
+    required this.animation,
+    required this.height,
+  });
+
+  final ValueListenable<Brightness?> ink;
+  final Animation<double> animation;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([ink, animation]),
+    builder: (context, _) {
+      final icons = ink.value;
+      final at = animation.value;
+      if (icons == null || at < 0.5 || at >= 1.5) {
+        return const SizedBox.shrink();
+      }
+      return Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        height: height,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            systemStatusBarContrastEnforced: false,
+            statusBarIconBrightness: icons,
+            // iOS names the brightness of what is behind the icons.
+            statusBarBrightness: icons == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      );
+    },
+  );
 }

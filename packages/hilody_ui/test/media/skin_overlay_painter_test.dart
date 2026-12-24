@@ -89,6 +89,14 @@ void main() {
     expect(clamped.size, const Size(32, 16));
   });
 
+  test('an unturned thumb is painted on an untouched canvas', () {
+    final canvas = TestRecordingCanvas();
+    painter(KSeekSkin(thumb: sprite(const Size(16, 16)))).paint(canvas, _band);
+    final calls = canvas.invocations.map((i) => i.invocation.memberName);
+    expect(calls, isNot(contains(#translate)));
+    expect(calls, isNot(contains(#rotate)));
+  });
+
   test('anchor [0.5, 0.95] puts the feet on the centre line', () {
     final r = painter(
       KSeekSkin(

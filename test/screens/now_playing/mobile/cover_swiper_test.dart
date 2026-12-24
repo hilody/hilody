@@ -10,22 +10,35 @@ Widget _swiper({
   bool hasNext = true,
   double? heightBudget,
   required List<String> events,
+  bool still = false,
+  bool muted = false,
+  Widget? previousCover,
+  Widget? nextCover,
 }) => MaterialApp(
   theme: buildHilodyTheme(brightness: Brightness.light),
-  home: Scaffold(
-    body: CoverSwiper(
-      entryId: entry,
-      hasPrevious: hasPrevious,
-      hasNext: hasNext,
-      onPrevious: () => events.add('previous'),
-      onNext: () => events.add('next'),
-      heightBudget: heightBudget,
-      child: NowPlayingCoverBox(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: still),
+    child: child!,
+  ),
+  home: TickerMode(
+    enabled: !muted,
+    child: Scaffold(
+      body: CoverSwiper(
+        entryId: entry,
+        hasPrevious: hasPrevious,
+        hasNext: hasNext,
+        onPrevious: () => events.add('previous'),
+        onNext: () => events.add('next'),
         heightBudget: heightBudget,
-        builder: (context, side) => ColoredBox(
-          key: const ValueKey('cover'),
-          color: Colors.teal,
-          child: Text('$entry'),
+        previousCover: previousCover,
+        nextCover: nextCover,
+        child: NowPlayingCoverBox(
+          heightBudget: heightBudget,
+          builder: (context, side) => ColoredBox(
+            key: const ValueKey('cover'),
+            color: Colors.teal,
+            child: Text('$entry'),
+          ),
         ),
       ),
     ),
@@ -45,6 +58,21 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// A neighbour's cover, laid out like the current one.
+Widget _neighbour(String name) => NowPlayingCoverBox(
+  builder: (context, side) =>
+      ColoredBox(key: ValueKey(name), color: Colors.pink),
+);
+
+/// Lets the slide finish, so the skip is sent.
+Future<void> _finish(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 200));
+}
+
+double _left(WidgetTester tester, String key) =>
+    tester.getTopLeft(find.byKey(ValueKey(key))).dx;
+
 double _x(WidgetTester tester) =>
     tester.getTopLeft(find.byKey(const ValueKey('cover'))).dx;
 
@@ -61,7 +89,7 @@ void main() {
       const Offset(-90, 0),
       const Duration(seconds: 1),
     );
-    await tester.pump();
+    await _finish(tester);
     expect(events, ['next']);
   });
 
@@ -89,7 +117,7 @@ void main() {
     await drag(-60);
     expect(events, ['next']);
 
-    // With nowhere to go it moves 30 % of the same width.
+    // With nowhere to go it follows at 30 %.
     await tester.pumpWidget(
       _swiper(entry: 1, hasNext: false, heightBudget: 200, events: events),
     );
@@ -99,7 +127,7 @@ void main() {
     );
     await g.moveBy(const Offset(-180, 0));
     await tester.pump();
-    expect(_x(tester), closeTo((400 - 200) / 2 - 60, 0.5));
+    expect(_x(tester), closeTo((400 - 200) / 2 - 54, 0.5));
     await g.up();
     await _settle(tester);
   });
@@ -134,7 +162,7 @@ void main() {
       );
     }
     await g.up(timeStamp: const Duration(milliseconds: 40));
-    await tester.pump();
+    await _finish(tester);
     expect(events, ['previous']);
   });
 
@@ -149,7 +177,7 @@ void main() {
     await g.cancel();
   });
 
-  testWidgets('at the last entry it moves at most 30 % and bounces back', (
+  testWidgets('at the last entry it moves 30 % of the way and bounces back', (
     tester,
   ) async {
     final events = <String>[];
@@ -159,7 +187,7 @@ void main() {
     );
     await g.moveBy(const Offset(-200, 0));
     await tester.pump();
-    expect(_x(tester), closeTo(resting - 0.3 * 336, 0.5));
+    expect(_x(tester), closeTo(resting - 0.3 * 200, 0.5));
     await g.up();
     await _settle(tester);
     expect(events, isEmpty);
@@ -179,7 +207,7 @@ void main() {
     );
     await g.moveBy(const Offset(250, 0));
     await tester.pump();
-    expect(_x(tester), closeTo(resting + 0.3 * 336, 0.5));
+    expect(_x(tester), closeTo(resting + 0.3 * 250, 0.5));
     await g.up();
     await _settle(tester);
     expect(events, isEmpty);
@@ -197,25 +225,148 @@ void main() {
     expect(_x(tester), resting);
   });
 
-  testWidgets('the new cover slides in once the track has changed', (
+  testWidgets('the neighbour comes one page behind, the slide finishes, then '
+      'the track changes and the new cover stands where it stood', (
+    tester,
+  ) async {
+    final events = <String>[];
+    Widget app(int entry) => _swiper(
+      entry: entry,
+      events: events,
+      previousCover: _neighbour('before'),
+      nextCover: _neighbour('after'),
+    );
+    await _pumpApp(tester, app(1));
+    // Built at rest, so its picture is ready, but not on screen.
+    expect(
+      find.byKey(const ValueKey('after'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('after')), findsNothing);
+
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await g.moveBy(
+      const Offset(-120, 0),
+      timeStamp: const Duration(seconds: 1),
+    );
+    await tester.pump();
+    expect(_left(tester, 'after'), closeTo(resting + 400 - 120, 0.5));
+    expect(find.byKey(const ValueKey('before')), findsNothing);
+    await g.up(timeStamp: const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(events, isEmpty);
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(events, ['next']);
+    expect(_left(tester, 'after'), closeTo(resting, 0.5));
+
+    await tester.pumpWidget(app(2));
+    expect(_x(tester), resting);
+    expect(find.byKey(const ValueKey('after')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(_x(tester), resting);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a pointer the system takes back changes nothing', (
     tester,
   ) async {
     final events = <String>[];
     await _pumpApp(tester, _swiper(entry: 1, events: events));
-    await tester.timedDrag(
-      find.byKey(const ValueKey('cover')),
-      const Offset(-120, 0),
-      const Duration(seconds: 1),
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
     );
-    await tester.pump(const Duration(milliseconds: 300));
-    // Out of the way, the controller moves on.
-    expect(_x(tester), lessThan(0));
-    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    await g.moveBy(const Offset(-200, 0));
     await tester.pump();
-    expect(_x(tester), greaterThan(resting));
+    await g.cancel();
     await _settle(tester);
+    expect(events, isEmpty);
     expect(_x(tester), closeTo(resting, 0.5));
-    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('a track change under the finger puts the cover back and the '
+      'release changes nothing', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await g.moveBy(const Offset(-150, 0));
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    expect(_x(tester), resting);
+    await g.moveBy(const Offset(-50, 0));
+    await tester.pump();
+    expect(_x(tester), resting);
+    await g.up();
+    await _settle(tester);
+    expect(events, isEmpty);
+  });
+
+  testWidgets('a track change during the finish sends no skip', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    await tester.drag(find.byType(CoverSwiper), const Offset(-120, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    await tester.pump(const Duration(seconds: 2));
+    expect(events, isEmpty);
+    expect(_x(tester), resting);
+  });
+
+  testWidgets('reduced motion cross fades in place', (tester) async {
+    final events = <String>[];
+    await _pumpApp(
+      tester,
+      _swiper(
+        entry: 1,
+        events: events,
+        still: true,
+        nextCover: _neighbour('after'),
+      ),
+    );
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await g.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(_x(tester), resting);
+    expect(_left(tester, 'after'), resting);
+    double opacityOf(String key) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byKey(ValueKey(key)),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(opacityOf('cover'), closeTo(0.75, 0.01));
+    expect(opacityOf('after'), closeTo(0.25, 0.01));
+    await g.up();
+    await _finish(tester);
+    expect(events, ['next']);
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+  });
+
+  testWidgets('a vertical pull that begins sideways is left alone', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await g.moveBy(const Offset(-6, 2));
+    await g.moveBy(const Offset(-4, 120));
+    await g.up();
+    await _settle(tester);
+    expect(events, isEmpty);
+    expect(_x(tester), resting);
   });
 
   testWidgets('it comes back when the track never changes', (tester) async {
@@ -236,7 +387,7 @@ void main() {
     final events = <String>[];
     await _pumpApp(tester, _swiper(entry: 1, events: events));
     Future<void> swipe() =>
-        tester.drag(find.byKey(const ValueKey('cover')), const Offset(-120, 0));
+        tester.drag(find.byType(CoverSwiper), const Offset(-120, 0));
     await swipe();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 30));
@@ -244,11 +395,11 @@ void main() {
     await swipe();
     await tester.pump(const Duration(seconds: 2));
     await _settle(tester);
-    expect(events, ['next']);
+    expect(events, ['next', 'next']);
     expect(_x(tester), closeTo(resting, 0.5));
     await swipe();
-    await tester.pump();
-    expect(events, ['next', 'next']);
+    await _finish(tester);
+    expect(events, ['next', 'next', 'next']);
     await tester.pump(const Duration(seconds: 2));
     await _settle(tester);
   });
@@ -257,8 +408,7 @@ void main() {
   Future<TestGesture> heldDuringSkip(WidgetTester tester, double dx) async {
     final cover = find.byType(CoverSwiper);
     await tester.drag(cover, const Offset(-120, 0));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 30));
+    await _finish(tester);
     final g = await tester.startGesture(tester.getCenter(cover));
     await g.moveBy(Offset(dx, 0));
     await tester.pump(const Duration(milliseconds: 60));
@@ -287,7 +437,7 @@ void main() {
     final g = await heldDuringSkip(tester, 40);
     // The ignored drag does not stop the cover on its way out.
     await tester.pump(const Duration(milliseconds: 200));
-    const away = resting - 336 - 24;
+    const away = resting - 400;
     expect(_x(tester), closeTo(away, 0.5));
     for (var i = 0; i < 100 && _x(tester) < away + 1; i++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -297,5 +447,134 @@ void main() {
     await _settle(tester);
     expect(events, ['next']);
     expect(_x(tester), closeTo(resting, 0.5));
+  });
+
+  testWidgets('a touch during the finish sends the skip at once', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    await tester.drag(find.byType(CoverSwiper), const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(events, isEmpty);
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    expect(events, ['next']);
+    await g.up();
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    await _settle(tester);
+    expect(events, ['next']);
+  });
+
+  testWidgets('the drag that hurried a skip lives on for the new track', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    await tester.drag(find.byType(CoverSwiper), const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 60));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await g.moveBy(const Offset(-150, 0));
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    expect(_x(tester), closeTo(resting - 150, 0.5));
+    await g.up(timeStamp: const Duration(seconds: 2));
+    await _finish(tester);
+    expect(events, ['next', 'next']);
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+  });
+
+  testWidgets('a fling against the side the cover is on changes nothing', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    var at = const Duration(seconds: 1);
+    await g.moveBy(const Offset(-200, 0), timeStamp: at);
+    for (var i = 0; i < 4; i++) {
+      at += const Duration(milliseconds: 16);
+      await g.moveBy(const Offset(10, 0), timeStamp: at);
+    }
+    await g.up(timeStamp: at);
+    await _settle(tester);
+    expect(events, isEmpty);
+    expect(_x(tester), closeTo(resting, 0.5));
+  });
+
+  testWidgets('a fling needs more than 160 dp a second', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    Future<void> fling(double speed) async {
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(CoverSwiper)),
+      );
+      // A first step past the touch slop, then even ones at [speed].
+      var at = const Duration(milliseconds: 100);
+      await g.moveBy(const Offset(-30, 0), timeStamp: at);
+      for (var i = 0; i < 10; i++) {
+        at += const Duration(milliseconds: 10);
+        await g.moveBy(Offset(-speed / 100, 0), timeStamp: at);
+      }
+      await g.up(timeStamp: at);
+      await _finish(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await _settle(tester);
+    }
+
+    await fling(150);
+    expect(events, isEmpty);
+    await fling(200);
+    expect(events, ['next']);
+  });
+
+  testWidgets('a page removed during the finish still sends the skip', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    await tester.drag(find.byType(CoverSwiper), const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 48));
+    await tester.pumpWidget(const SizedBox());
+    expect(events, ['next']);
+  });
+
+  testWidgets('a skip does not wait for a frame of the slide', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    await tester.drag(find.byType(CoverSwiper), const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 48));
+    await tester.pumpWidget(_swiper(entry: 1, events: events, muted: true));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(events, ['next']);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a cover caught on its way back does not jump', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, hasNext: false, events: events));
+    final first = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await first.moveBy(const Offset(-230, 0));
+    await first.up();
+    await tester.pump(const Duration(milliseconds: 16));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(CoverSwiper)),
+    );
+    await g.moveBy(const Offset(-19, 0));
+    await tester.pump();
+    final caught = _x(tester);
+    expect(caught, lessThan(resting - 30));
+    await g.moveBy(const Offset(-10, 0));
+    await tester.pump();
+    expect(_x(tester), closeTo(caught - 3, 0.5));
+    await g.up();
+    await _settle(tester);
   });
 }

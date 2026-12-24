@@ -1,25 +1,18 @@
-import 'dart:async';
-
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../playback/ui/spring_to_rest.dart';
+import 'cover_swipe.dart';
 
-/// Share of the cover width a drag must pass to change track.
-const double coverSwipeThreshold = 0.25;
-
-/// A faster fling than this (40 dp in 250 ms) changes track at any distance.
-const double coverSwipeFlingVelocity = 160;
-
-/// How far the cover may be pulled where there is no track to go to.
-const double coverSwipeResist = 0.3;
+export 'cover_swipe.dart';
 
 /// Swipe the cover sideways to change track: left = next, right = previous.
-/// The cover follows the finger; past 25 % of its width, or on a fast fling,
-/// it slides out and the new one slides in when [entryId] changes. Short of
-/// that it springs back. At the first or last entry it moves at most 30 % and
-/// springs back (the buttons raise the "first/last track" notice). Vertical
+/// The cover follows the finger and the neighbour's cover comes in one page
+/// behind it. Past 25 % of the cover, or on a fast fling, the slide finishes
+/// and then the track changes: the new cover stands where the neighbour stood.
+/// Short of that, or when the change fails, it returns. With nowhere to go it
+/// follows at 30 % and springs back (the buttons raise the "first/last track"
+/// notice). With reduced motion the two covers cross fade in place. Vertical
 /// drags are not taken: the page scrolls.
 class CoverSwiper extends StatefulWidget {
   const CoverSwiper({
@@ -30,10 +23,22 @@ class CoverSwiper extends StatefulWidget {
     required this.onPrevious,
     required this.onNext,
     this.heightBudget,
+    this.swipe,
+    this.previousCover,
+    this.nextCover,
     required this.child,
   });
 
-  /// The current queue entry; a change after a swipe brings the new cover in.
+  /// The motion, when others follow it too; its owner reports a track change
+  /// to it. Null makes one, told by [entryId].
+  final CoverSwipe? swipe;
+
+  /// The neighbours' covers, laid out like [child]; kept built at rest so
+  /// their pictures are ready.
+  final Widget? previousCover;
+  final Widget? nextCover;
+
+  /// The current queue entry; a change puts the cover at rest.
   final int? entryId;
   final bool hasPrevious;
   final bool hasNext;
@@ -53,98 +58,111 @@ class CoverSwiper extends StatefulWidget {
 
 class _CoverSwiperState extends State<CoverSwiper>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _x = AnimationController.unbounded(
-    vsync: this,
-  );
-  double _side = 1;
-  double _gap = 0;
+  CoverSwipe? _own;
+  CoverSwipe get _swipe => widget.swipe ?? (_own ??= CoverSwipe(vsync: this));
 
-  /// +1 when the cover left to the right (previous), -1 to the left (next).
-  double _leftTo = 0;
-  Timer? _giveUp;
-
-  /// The drag under the finger began while a skip was pending: it stays dead
-  /// until released, even if the skip ends meanwhile.
-  bool _ignored = false;
+  /// The system took the finger (the Back gesture): the release that follows
+  /// is not one.
+  bool _taken = false;
 
   @override
   void dispose() {
-    _giveUp?.cancel();
-    _x.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
   @override
   void didUpdateWidget(CoverSwiper oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entryId != widget.entryId && _leftTo != 0) {
-      // The new track is here: its cover enters from the opposite side.
-      _giveUp?.cancel();
-      final from = -_leftTo * (_side + _gap);
-      _leftTo = 0;
-      _x.value = from;
-      animateSpringTo(context, _x, 0, KSpring.gentle);
-    }
+    if (oldWidget.entryId != widget.entryId) _own?.entryChanged();
   }
 
   void _start(DragStartDetails _) {
-    // Stopping the slide-out now would leave the cover wherever it is.
-    _ignored = _leftTo != 0;
-    if (_ignored) return;
     final width = context.size?.width ?? 1;
-    _side = NowPlayingCoverBox.sideWithin(width, widget.heightBudget);
-    _gap = KSpace.x6;
-    _x.stop();
+    final side =
+        context.getInheritedWidgetOfExactType<NowPlayingBleed>() == null
+        ? NowPlayingCoverBox.sideWithin(width, widget.heightBudget)
+        : width;
+    _swipe.start(side: side, step: width);
   }
 
-  void _update(DragUpdateDetails d) {
-    if (_ignored) return;
-    var v = _x.value + d.delta.dx;
-    if (v < 0 && !widget.hasNext) v = v.clamp(-coverSwipeResist * _side, 0);
-    if (v > 0 && !widget.hasPrevious) v = v.clamp(0, coverSwipeResist * _side);
-    _x.value = v;
-  }
-
-  Future<void> _end(DragEndDetails d) async {
-    if (_ignored) return;
-    final velocity = d.velocity.pixelsPerSecond.dx;
-    final fast = velocity.abs() > coverSwipeFlingVelocity;
-    final far = _x.value.abs() >= coverSwipeThreshold * _side;
-    final sign = fast ? velocity.sign : _x.value.sign;
-    final allowed = sign < 0 ? widget.hasNext : widget.hasPrevious;
-    final commit = (fast || far) && sign != 0 && allowed;
-    if (!commit) {
-      await animateSpringTo(context, _x, 0, KSpring.snappy);
+  void _end(DragEndDetails d) {
+    if (_taken) {
+      _swipe.cancel(context);
       return;
     }
-    _leftTo = sign;
-    // No new track after a while (the change failed): come back.
-    _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
-      if (!mounted || _leftTo == 0) return;
-      _leftTo = 0;
-      animateSpringTo(context, _x, 0, KSpring.snappy);
-    });
-    sign < 0 ? widget.onNext() : widget.onPrevious();
-    await _x.animateTo(
-      sign * (_side + _gap),
-      duration: KMotion.fast,
-      curve: Curves.easeOut,
+    _swipe.end(
+      context,
+      velocity: d.velocity.pixelsPerSecond.dx,
+      hasPrevious: widget.hasPrevious,
+      hasNext: widget.hasNext,
+      // Taken now: the skip may be sent after this state is gone.
+      onPrevious: widget.onPrevious,
+      onNext: widget.onNext,
     );
+  }
+
+  /// [cover] at [place] pages from the current one (-1 previous, 0, 1 next).
+  Widget _page(int place, Widget cover, {required bool still}) {
+    final page = ListenableBuilder(
+      listenable: _swipe,
+      builder: (context, child) {
+        final d = _swipe.distance;
+        final coming = d < 0 ? 1 : -1;
+        final faded = d < 0 ? widget.nextCover : widget.previousCover;
+        final opacity = !still || faded == null
+            ? 1.0
+            : place == 0
+            ? 1 - d.abs()
+            : d.abs();
+        return Offstage(
+          offstage: place != 0 && (d == 0 || place != coming),
+          child: Transform.translate(
+            offset: Offset(still ? 0 : _swipe.offset, 0),
+            child: FractionalTranslation(
+              translation: Offset(still ? 0 : place.toDouble(), 0),
+              child: Opacity(opacity: opacity, child: child),
+            ),
+          ),
+        );
+      },
+      child: cover,
+    );
+    return place == 0
+        ? page
+        : Positioned.fill(
+            child: IgnorePointer(child: ExcludeSemantics(child: page)),
+          );
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      dragStartBehavior: DragStartBehavior.down,
-      onHorizontalDragStart: _start,
-      onHorizontalDragUpdate: _update,
-      onHorizontalDragEnd: _end,
-      child: AnimatedBuilder(
-        animation: _x,
-        builder: (context, child) =>
-            Transform.translate(offset: Offset(_x.value, 0), child: child),
-        child: widget.child,
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: (_) {
+        _taken = false;
+        _swipe.flush();
+      },
+      onPointerCancel: (_) => _taken = true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: _start,
+        onHorizontalDragUpdate: (d) => _swipe.update(
+          d.delta.dx,
+          hasPrevious: widget.hasPrevious,
+          hasNext: widget.hasNext,
+        ),
+        onHorizontalDragEnd: _end,
+        child: Stack(
+          children: [
+            _page(0, widget.child, still: still),
+            if (widget.previousCover case final cover?)
+              _page(-1, cover, still: still),
+            if (widget.nextCover case final cover?)
+              _page(1, cover, still: still),
+          ],
+        ),
       ),
     );
   }

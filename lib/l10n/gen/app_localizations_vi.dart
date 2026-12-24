@@ -5239,6 +5239,34 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Hiển thị';
 
   @override
+  String get settingsAppearanceNowPlayingCover => 'Bìa Now Playing';
+
+  @override
+  String get settingsCoverSection => 'Kiểu bìa';
+
+  @override
+  String get settingsCoverHint =>
+      'Chỉ đổi màn Đang phát trên điện thoại. Mini player, danh sách và thông báo giữ bìa vuông. Bài không có ảnh bìa vẫn giữ kiểu, với ảnh mặc định.';
+
+  @override
+  String get settingsCoverSquare => 'Vuông';
+
+  @override
+  String get settingsCoverSquareDesc => 'Ảnh bo góc ở giữa';
+
+  @override
+  String get settingsCoverBleed => 'Tràn viền';
+
+  @override
+  String get settingsCoverBleedDesc => 'Tới mép màn, mờ dần vào nền';
+
+  @override
+  String get settingsCoverArc => 'Cong';
+
+  @override
+  String get settingsCoverArcDesc => 'Mép dưới cong, thanh tua chạy theo mép';
+
+  @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
 
   @override
@@ -13730,6 +13758,190 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetSkillReloadKeep => 'Tiếp tục sửa';
+
+  @override
+  String get aiSetSkillImport => 'Nhập từ tệp (.md)…';
+
+  @override
+  String get aiSetSkillImpFileType => 'Tệp skill';
+
+  @override
+  String aiSetSkillImpTitle(String name) {
+    return 'Nhập skill “$name”?';
+  }
+
+  @override
+  String get aiSetSkillImpFile => 'Tệp';
+
+  @override
+  String get aiSetSkillImpDesc => 'Mô tả';
+
+  @override
+  String get aiSetSkillImpNoDesc => 'Không có mô tả';
+
+  @override
+  String get aiSetSkillImpCut =>
+      'Mô tả trong tệp dài hơn 1.024 ký tự nên đã được cắt.';
+
+  @override
+  String get aiSetSkillImpInsBox => 'Hướng dẫn của skill';
+
+  @override
+  String get aiSetSkillImpIns => 'Hướng dẫn';
+
+  @override
+  String get aiSetSkillImpVars => 'Biến dùng trong hướng dẫn';
+
+  @override
+  String get aiSetSkillImpNoVars => 'Không dùng biến';
+
+  @override
+  String get aiSetSkillImpVarOff => 'công cụ đang tắt';
+
+  @override
+  String get aiSetSkillImpVarBad =>
+      'không có trong Hilody: skill được nhập với nhãn Biến lỗi';
+
+  @override
+  String get aiSetSkillImpVarInput =>
+      'chỉ dùng trong prompt mẫu: skill được nhập với nhãn Biến lỗi';
+
+  @override
+  String get aiSetSkillImpTools => 'Công cụ';
+
+  @override
+  String get aiSetSkillImpAllTools =>
+      'Mọi công cụ đang bật (tệp không có dòng allowed-tools)';
+
+  @override
+  String aiSetSkillImpUnknownCount(int count) {
+    return '$count tên không có trong Hilody';
+  }
+
+  @override
+  String aiSetSkillImpUnknownTools(String names) {
+    return '$names · không có trong Hilody';
+  }
+
+  @override
+  String get aiSetSkillImpNoTool =>
+      'Skill này chưa dùng được công cụ nào. Chọn công cụ trong trình sửa.';
+
+  @override
+  String aiSetSkillImpRenamed(String name, String suffix) {
+    return 'Đã có skill “$name” nên tên được thêm “$suffix”.';
+  }
+
+  @override
+  String get aiSetSkillImpInvisible => 'Đã bỏ các ký tự ẩn trong tệp.';
+
+  @override
+  String get aiSetSkillImpNote =>
+      'Hướng dẫn chỉ là lời dặn cho AI; mọi thay đổi vẫn theo quyền của cuộc trò chuyện.';
+
+  @override
+  String get aiSetSkillImpConfirm => 'Nhập';
+
+  @override
+  String aiSetSkillImpDone(String name) {
+    return 'Đã nhập “$name”';
+  }
+
+  @override
+  String get aiSetSkillImpErrTitle => 'Không nhập được skill';
+
+  @override
+  String aiSetSkillImpErrNotMd(String file) {
+    return '“$file” không phải tệp .md.';
+  }
+
+  @override
+  String aiSetSkillImpErrRead(String file) {
+    return 'Không đọc được tệp “$file”.';
+  }
+
+  @override
+  String aiSetSkillImpErrBig(String file) {
+    return 'Tệp “$file” lớn hơn 64 KB nên Hilody không đọc.';
+  }
+
+  @override
+  String aiSetSkillImpErrUtf8(String file) {
+    return 'Tệp “$file” không phải văn bản UTF-8 nên Hilody không đọc được.';
+  }
+
+  @override
+  String aiSetSkillImpErrFront(String file) {
+    return 'Tệp “$file” không có phần đầu của SKILL.md: hai dòng “---” với name và description ở giữa.';
+  }
+
+  @override
+  String aiSetSkillImpErrLine(String file, int line) {
+    return 'Không đọc được phần đầu của tệp “$file” (dòng $line).';
+  }
+
+  @override
+  String aiSetSkillImpErrMissing(String file) {
+    return 'Tệp “$file” thiếu name hoặc description trong phần đầu.';
+  }
+
+  @override
+  String aiSetSkillImpErrEmpty(String file) {
+    return 'Tệp “$file” không có hướng dẫn.';
+  }
+
+  @override
+  String aiSetSkillImpErrLong(String count) {
+    return 'Hướng dẫn trong tệp dài $count ký tự, quá giới hạn 8.000 ký tự của một skill. Rút gọn tệp rồi nhập lại.';
+  }
+
+  @override
+  String get aiSetSkillImpErrTaken =>
+      'Vừa có thêm skill trùng tên. Nhập lại tệp.';
+
+  @override
+  String get aiSetSkillImpErrPicker => 'Không mở được hộp chọn tệp.';
+
+  @override
+  String get aiSetSkillImpErrOther => 'Đã xảy ra lỗi. Skill chưa được nhập.';
+
+  @override
+  String get aiSetSkillExport => 'Xuất ra tệp…';
+
+  @override
+  String aiSetSkillExpReplaceTitle(String name) {
+    return 'Thay “$name”?';
+  }
+
+  @override
+  String get aiSetSkillExpReplaceBody =>
+      'Tệp này đã có trong thư mục bạn chọn. Nội dung cũ của nó sẽ mất.';
+
+  @override
+  String get aiSetSkillExpReplace => 'Thay';
+
+  @override
+  String aiSetSkillExpDone(String name) {
+    return 'Đã xuất “$name”';
+  }
+
+  @override
+  String aiSetSkillExpErrWrite(String name) {
+    return 'Không xuất được “$name”: không ghi được vào thư mục này';
+  }
+
+  @override
+  String aiSetSkillExpErrPicker(String name) {
+    return 'Không xuất được “$name”: không mở được hộp lưu tệp';
+  }
+
+  @override
+  String get aiSetSkillExpErrTitle => 'Không xuất được skill';
+
+  @override
+  String aiSetSkillExpErrOther(String name) {
+    return 'Đã xảy ra lỗi. “$name” chưa được xuất.';
+  }
 
   @override
   String get onlineTitle => 'Trực tuyến';

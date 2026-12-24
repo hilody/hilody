@@ -18,7 +18,6 @@ use std::time::{Duration, Instant};
 use flutter_rust_bridge::DartFnFuture;
 use hilody_bridge::api::plugin_runtime::*;
 use hilody_bridge::api::plugin_stream::*;
-use hilody_bridge::pools::config;
 use hilody_bridge::runtime_holder::runtime;
 
 struct ThreadWaker(thread::Thread);
@@ -213,9 +212,10 @@ fn cancelling_during_a_fetch_ends_the_run_cancelled() {
 }
 
 #[test]
-fn the_twenty_first_concurrent_job_is_busy() {
+fn the_twenty_ninth_concurrent_job_is_busy() {
     let _t = serial();
-    let total = config::PLUGIN_WORKERS + config::PLUGIN_QUEUE + 1;
+    // 12 workers, 16 queued, one too many.
+    let total = 29;
     let (done_tx, done) = channel();
     let mut guards = Vec::new();
     let mut runs = Vec::new();
@@ -250,7 +250,8 @@ fn the_twenty_first_concurrent_job_is_busy() {
 #[test]
 fn reset_frees_every_worker_held_by_unanswered_callbacks() {
     let _t = serial();
-    let held = config::PLUGIN_WORKERS + 2;
+    // Two more than the 12 workers, so some runs wait in the queue.
+    let held = 14;
     let (reached_tx, reached) = channel();
     let mut guards = Vec::new();
     let mut runs = Vec::new();
@@ -263,7 +264,7 @@ fn reset_frees_every_worker_held_by_unanswered_callbacks() {
             never(req)
         }));
     }
-    for _ in 0..config::PLUGIN_WORKERS {
+    for _ in 0..12 {
         reached
             .recv_timeout(Duration::from_secs(10))
             .expect("every worker is inside a fetch");
@@ -279,7 +280,7 @@ fn reset_frees_every_worker_held_by_unanswered_callbacks() {
         );
     }
     // Every worker is free again: as many runs as workers all succeed.
-    let again: Vec<_> = (0..config::PLUGIN_WORKERS)
+    let again: Vec<_> = (0..12)
         .map(|_| spawn_run(request(begin_plugin_job(), OK_SCRIPT), never))
         .collect();
     for run in again {

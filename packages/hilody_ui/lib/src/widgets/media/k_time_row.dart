@@ -18,16 +18,18 @@ import '../k_press_dim.dart';
 class KTimeRow extends StatefulWidget {
   const KTimeRow({
     super.key,
-    required this.start,
-    required this.end,
+    this.start,
+    this.end,
     this.details = const [],
     this.onDetails,
     this.detailsActionLabel = '',
     this.tail = 0,
   });
 
-  final Widget start;
-  final Widget end;
+  /// The two times; without them (both null) the row is the details alone,
+  /// at its start.
+  final Widget? start;
+  final Widget? end;
 
   /// Candidate texts, longest first. Empty: nothing between the times.
   final List<String> details;
@@ -157,8 +159,10 @@ class _KTimeRowState extends State<KTimeRow> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            time(widget.start),
-            const SizedBox(width: KTimeRow.gap),
+            if (widget.start case final start?) ...[
+              time(start),
+              const SizedBox(width: KTimeRow.gap),
+            ],
             Expanded(
               child: details.isEmpty
                   ? const SizedBox.shrink()
@@ -172,10 +176,15 @@ class _KTimeRowState extends State<KTimeRow> {
                           locale,
                         );
                         final line = Align(
-                          alignment: Alignment.topCenter,
+                          alignment: widget.start == null
+                              ? AlignmentDirectional.topStart
+                              : Alignment.topCenter,
                           child: SizedBox(
                             height: rowHeight,
-                            child: Center(
+                            child: Align(
+                              alignment: widget.start == null
+                                  ? AlignmentDirectional.centerStart
+                                  : Alignment.center,
                               child: Text(
                                 text,
                                 maxLines: 1,
@@ -204,8 +213,10 @@ class _KTimeRowState extends State<KTimeRow> {
                       },
                     ),
             ),
-            const SizedBox(width: KTimeRow.gap),
-            time(widget.end, align: AlignmentDirectional.centerEnd),
+            if (widget.end case final end?) ...[
+              const SizedBox(width: KTimeRow.gap),
+              time(end, align: AlignmentDirectional.centerEnd),
+            ],
           ],
         ),
       ),
