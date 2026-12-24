@@ -9,8 +9,8 @@ import 'install_view.dart';
 
 final _log = Logger('online.proxy');
 
-/// The installs of [_kinds] (streaming by default), kept in memory from `PluginRows.watchLive()`, and
-/// the drop watcher: [onDrop] runs once for every install that is gone or
+/// The installs of [_kinds] (streaming by default), kept in memory from
+/// `PluginRows.watchLive()`, and the drop watcher: [onDrop] runs once for every install that is gone or
 /// whose `installed_at` changed (removed, or removed and installed again).
 ///
 /// An update keeps `installed_at`: it refreshes the view (hosts included)

@@ -195,8 +195,8 @@ class CoverRetain {
     }
   }
 
-  /// The folders of every live row of [coverPluginKinds], parsed or not. Throws when the
-  /// rows cannot be read.
+  /// The folders of every live row of [coverPluginKinds], parsed or not.
+  /// Throws when the rows cannot be read.
   Future<Set<String>> _liveGroups() async => {
     for (final row in await _rows.live())
       if (coverPluginKinds.contains(row.pluginKind))

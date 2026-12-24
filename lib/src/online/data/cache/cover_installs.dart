@@ -17,8 +17,8 @@ import 'library_cover_items.dart';
 
 final _log = Logger('online.cover');
 
-/// The folder of one live row of [coverPluginKinds], from the raw row (a manifest that
-/// does not parse still has one).
+/// The folder of one live row of [coverPluginKinds], from the raw row (a
+/// manifest that does not parse still has one).
 typedef _Owner = ({String group, String? account, int installedAt});
 
 /// The installs the cover cache works for: the live views, the folder each

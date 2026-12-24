@@ -88,7 +88,7 @@ class DiskLru {
   bool isUnreadable(String group) =>
       _rootUnreadable || _unreadable.contains(group);
 
-  /// A live streaming row owns [group]: its pairs count against the live cap.
+  /// A live row of a cover plugin owns [group]: its pairs count against the live cap.
   void markOwned(String group) => _index.markOwned(group);
 
   /// Keeps [item] from eviction until the matching [unhold].
