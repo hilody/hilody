@@ -156,6 +156,8 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
 
   KeyEventResult _onKey(int band, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // Any key, Tab and the side arrows too, brings the ring back.
+    if (_byPointer) setState(() => _byPointer = false);
     final key = event.logicalKey;
     final delta = switch (key) {
       LogicalKeyboardKey.arrowUp => equalizerStepDb,
@@ -165,7 +167,6 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
       _ => null,
     };
     if (delta != null) {
-      setState(() => _byPointer = false);
       _stepTo(band, _level(band) + delta);
     } else if (key == LogicalKeyboardKey.digit0 ||
         key == LogicalKeyboardKey.numpad0) {

@@ -288,4 +288,20 @@ void main() {
     expect(painted, isNot(contains(graph)));
     expect(host.writes, 0);
   });
+
+  testWidgets('the focus ring comes back with any key after a press', (
+    tester,
+  ) async {
+    await openEqualizer(tester, size: desktopSize);
+    Finder rings() =>
+        find.byWidgetPredicate((w) => w is KFocusRing && w.focused);
+    for (final key in [LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.tab]) {
+      await tester.tapAt(dotOf(tester, 4));
+      await settle(tester);
+      expect(rings(), findsNothing);
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+      expect(rings(), findsOneWidget, reason: key.keyLabel);
+    }
+  });
 }
