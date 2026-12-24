@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import 'equalizer_body.dart';
 import 'equalizer_header.dart';
+import 'equalizer_phone_header.dart';
 
 /// Width of the desktop dialog.
 const double _dialogWidth = 640;
@@ -41,10 +42,8 @@ class EqualizerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    void close() => unawaited(Navigator.of(context).maybePop());
     return KModalEscScope(
-      onDismiss: close,
+      onDismiss: () => unawaited(Navigator.of(context).maybePop()),
       // Its own messenger, so an undo bar leaves with the page.
       child: ScaffoldMessenger(
         child: Scaffold(
@@ -53,40 +52,13 @@ class EqualizerPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    KSpace.x1,
-                    KSpace.x2,
-                    KSpace.x4,
-                    KSpace.x2,
-                  ),
-                  child: Row(
-                    spacing: KSpace.x1,
-                    children: [
-                      KIconButton(
-                        icon: KIcons.back,
-                        padding: const EdgeInsets.all(KSpace.x3),
-                        tooltip: MaterialLocalizations.of(context)
-                            .backButtonTooltip,
-                        onPressed: close,
-                      ),
-                      Expanded(
-                        child: Semantics(
-                          container: true,
-                          header: true,
-                          child: Text(
-                            AppLocalizations.of(context).playbackEqTitle,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const EqualizerMenuButton(),
-                      const KGap(KSpace.x1),
-                      const EqualizerSwitch(),
-                    ],
-                  ),
+                EqualizerPhoneHeader(
+                  title: AppLocalizations.of(context).playbackEqTitle,
+                  actions: const [
+                    EqualizerMenuButton(),
+                    KGap(KSpace.x1),
+                    EqualizerSwitch(),
+                  ],
                 ),
                 Expanded(
                   child: SingleChildScrollView(
