@@ -2,7 +2,7 @@
 # Read only when the PR itself changes this file, so the copy on dev is inert: the
 # entries below do nothing for other PRs. A PR that wants extras edits this file.
 # Optional first entry `runs: <1..50>` sets the total runs (default 20, 4 runners).
-# One test path per line (test/**/*_test.dart); use it for users of a changed test
+# One test path per line (test/**/*_test.dart, or the same under packages/hilody_source_api/); use it for users of a changed test
 # support file, which the workflow does not guess.
 runs: 20
 # Users of the test support files this PR changes (fixture_upstream, impl_rig, pump_harness, services_test_support, add_to_playlist_support) that are not changed test files themselves.

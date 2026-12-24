@@ -4,12 +4,13 @@
 # .claude/rules/parallel-worktrees.md "Test Runs").
 #
 #   tool/repeat_tests.sh select <base> <head>
-#       Prints "runs <n>" then one test file per line: `test/**/*_test.dart`
-#       (also directly under test/; `packages/*/test` is not covered)
+#       Prints "runs <n>" then one test file per line: `test/**/*_test.dart` and
+#       `packages/hilody_source_api/test/**/*_test.dart` (also directly under test/;
+#       other packages are not covered)
 #       added/modified/renamed between <base>...<head>, plus the paths listed in
 #       .github/repeat-tests.txt, but only when that file is in the diff itself.
 #       List file: one path per line, `#` comments, optional first entry `runs: <1..50>`.
-#       Every selected path (diff or list) must match ^test/[A-Za-z0-9_./-]+_test\.dart$,
+#       Every selected path (diff or list) must match PATH_RE below,
 #       else exit 1 (no spaces, no shell metacharacters ever reach `flutter test`).
 #       Exit 1 also when nothing is left to repeat.
 #   tool/repeat_tests.sh plan <runs> [min-runners]
@@ -18,10 +19,14 @@
 #       (5 x 10 min timeout + setup fits the 60 min job limit). Also `total=<per * runners>`,
 #       the number of runs that really execute (summary checks it).
 #   tool/repeat_tests.sh run <runs> <files...>
-#       Runs `flutter test` <runs> times, never stopping at a red run. Writes
+#       Runs `flutter test` <runs> times, never stopping at a red run. Package files run
+#       from their package, app files from the root; one run holds both. Writes
 #       $REPEAT_OUT (default repeat-results) with runs.tsv (run, exit) and
 #       failures.tsv (run, file, test) and a summary.md; exit 1 if any run was red.
 #       Each run is limited to $REPEAT_TIMEOUT (default 10m); a timeout is a red run.
+#   tool/repeat_tests.sh once <json-prefix> <files...>
+#       One run (used by `run`): writes <json-prefix>-app.json / -package.json,
+#       exit 1 if either half was red.
 #       Needs `flutter gen-l10n` done and jq.
 #   tool/repeat_tests.sh summary <dir> <expected-total> <files...>
 #       Merges the runs.tsv / failures.tsv found under <dir> into markdown on
@@ -35,7 +40,8 @@ DEFAULT_RUNNERS=4
 MAX_RUNNERS=10
 MAX_PER_RUNNER=5
 DEFAULT_TIMEOUT=10m   # per run; MAX_PER_RUNNER x this + setup must stay under the job timeout (60 min)
-PATH_RE='^test/[A-Za-z0-9_./-]+_test\.dart$'
+PKG=packages/hilody_source_api
+PATH_RE="^($PKG/)?test/"'[A-Za-z0-9_./-]+_test\.dart$'
 
 die() { echo "::error::$*" >&2; exit 1; }
 
@@ -44,15 +50,16 @@ cmd_select() {
   local runs=$DEFAULT_RUNS
   local -a files=()
   # NUL-separated (no C-quoting); ':(glob)' so `**/` also matches test/x_test.dart.
-  mapfile -d '' -t files < <(git diff -z --name-only --diff-filter=AMR "$base...$head" -- ':(glob)test/**/*_test.dart')
+  mapfile -d '' -t files < <(git diff -z --name-only --diff-filter=AMR "$base...$head" -- ':(glob)test/**/*_test.dart' ":(glob)$PKG/test/**/*_test.dart")
   local f
   for f in "${files[@]}"; do
     [[ $f =~ $PATH_RE ]] || die "changed test path '$f' has characters outside [A-Za-z0-9_./-]; rename it"
   done
 
-  # Support files under test/ changed: their users are not guessed.
-  if git diff -z --name-only --diff-filter=AMRD "$base...$head" -- test/ | grep -zv '_test\.dart$' | grep -qz .; then
-    echo "::notice::A non-test file under test/ changed; its users are not guessed. List them in $LIST." >&2
+  # Support files changed: their users are not guessed.
+  if git diff -z --name-only --diff-filter=AMRD "$base...$head" -- test/ "$PKG/test/" "$PKG/lib/src/testing/" \
+    | grep -zv '_test\.dart$' | grep -qz .; then
+    echo "::notice::A test support file changed; its users are not guessed. List them in $LIST." >&2
   fi
 
   # The list is read only when this PR changes it, so a stale copy on dev is inert.
@@ -70,7 +77,7 @@ cmd_select() {
       fi
       first=0
       path=$line
-      [[ $path =~ $PATH_RE ]] || die "$LIST: '$path' must be a test/**/*_test.dart path"
+      [[ $path =~ $PATH_RE ]] || die "$LIST: '$path' must be a test/**/*_test.dart or $PKG/test/**/*_test.dart path"
       git cat-file -e "$head:$path" 2>/dev/null || die "$LIST: '$path' does not exist in $head"
       files+=("$path")
     done < <(git show "$head:$LIST")
@@ -101,13 +108,30 @@ cmd_plan() {
 # jq: failing tests of one json report as "<file>\t<test name>" (loading errors included).
 # shellcheck disable=SC2016
 # suite.path is absolute (verified on Flutter 3.47.4): $ws is stripped so it equals the
-# relative path of the files list.
+# path of the files list (package files keep their prefix).
 FAILED_JQ='
   (map(select(.type=="suite") | {key:(.suite.id|tostring), value:(.suite.path | ltrimstr($ws + "/"))}) | from_entries) as $suite
   | (map(select(.type=="testStart") | {key:(.test.id|tostring), value:.test}) | from_entries) as $t
   | map(select(.type=="testDone" and .hidden!=true and (.result=="error" or .result=="failure")))
   | .[] | $t[(.testID|tostring)] as $x
   | [($suite[($x.suiteID|tostring)] // "?"), ($x.name | gsub("[\t\n|]"; " "))] | @tsv'
+
+cmd_once() {
+  local json=${1:?json-prefix}; shift
+  [[ $json == /* ]] || json=$PWD/$json
+  local -a app=() pkg=()
+  local f rc=0
+  for f in "$@"; do
+    if [[ $f == "$PKG"/* ]]; then pkg+=("${f#"$PKG"/}"); else app+=("$f"); fi
+  done
+  if [ "${#app[@]}" -gt 0 ]; then
+    flutter test --reporter expanded --file-reporter "json:$json-app.json" "${app[@]}" || rc=1
+  fi
+  if [ "${#pkg[@]}" -gt 0 ]; then
+    (cd "$PKG" && flutter test --reporter expanded --file-reporter "json:$json-package.json" "${pkg[@]}") || rc=1
+  fi
+  return "$rc"
+}
 
 cmd_run() {
   local runs=${1:?runs}; shift
@@ -118,7 +142,8 @@ cmd_run() {
   for ((i = 1; i <= runs; i++)); do
     echo "::group::run $label.$i of $runs"
     rc=0
-    timeout -k 30s "${REPEAT_TIMEOUT:-$DEFAULT_TIMEOUT}" flutter test --reporter expanded --file-reporter "json:$out/run-$i.json" "$@" || rc=$?
+    # One timeout around both halves: the limit is per run.
+    timeout -k 30s "${REPEAT_TIMEOUT:-$DEFAULT_TIMEOUT}" "$BASH" "$SELF" once "$out/run-$i" "$@" || rc=$?
     echo "::endgroup::"
     printf '%s.%s\t%s\n' "$label" "$i" "$rc" >> "$out/runs.tsv"
     if [ "$rc" -ne 0 ]; then
@@ -127,7 +152,11 @@ cmd_run() {
       if [ "$rc" -eq 124 ]; then
         printf '%s.%s\t*\t(timeout after %s)\n' "$label" "$i" "${REPEAT_TIMEOUT:-$DEFAULT_TIMEOUT}" >> "$out/failures.tsv"
       else
-        jq -rs --arg ws "$PWD" "$FAILED_JQ" "$out/run-$i.json" 2>/dev/null | sort -u \
+        # One file at a time: test ids start again in each.
+        local json
+        for json in "$out/run-$i"-*.json; do
+          [ -f "$json" ] && jq -rs --arg ws "$PWD" "$FAILED_JQ" "$json" 2>/dev/null || true
+        done | sort -u \
           | awk -F'\t' -v r="$label.$i" '{print r "\t" $1 "\t" $2}' >> "$out/failures.tsv" || true
       fi
       # Nonzero exit with nothing parsed (crash, timeout): never lose the red run.
@@ -135,7 +164,7 @@ cmd_run() {
         printf '%s.%s\t*\t(exit %s, no failing test parsed)\n' "$label" "$i" "$rc" >> "$out/failures.tsv"
       fi
     fi
-    command rm -f "$out/run-$i.json"
+    command rm -f "$out/run-$i"-*.json
   done
   cmd_summary "$out" "$runs" "$@" | tee "$out/summary.md" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
   [ "$red" = 0 ]
@@ -175,10 +204,13 @@ cmd_summary() {
   [ "$red" = 0 ]
 }
 
+SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+
 case ${1:-} in
   select) shift; cmd_select "$@" ;;
   plan) shift; cmd_plan "$@" ;;
   run) shift; cmd_run "$@" ;;
+  once) shift; cmd_once "$@" ;;
   summary) shift; cmd_summary "$@" ;;
   *) echo "usage: tool/repeat_tests.sh select <base> <head> | plan <runs> [runners] | run <runs> <files...> | summary <dir> <expected-total> <files...>" >&2; exit 2 ;;
 esac

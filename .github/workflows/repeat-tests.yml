@@ -1,7 +1,8 @@
 name: Repeat tests
 
 # Flake proof on CI instead of local loops: add the label `repeat-tests` to a PR.
-# Repeats the PR's changed test/**/*_test.dart files (plus the paths and `runs: <n>`
+# Repeats the PR's changed test/**/*_test.dart files, those of packages/hilody_source_api
+# included (plus the paths and `runs: <n>`
 # of .github/repeat-tests.txt when the PR changes that file) N times (default 20)
 # spread over 4+ runners (more when runs > 20, so each runner does <= 5 runs of <= 10 min). See docs/code-standards.md "Tests" and tool/repeat_tests.sh.
 on:
@@ -84,7 +85,7 @@ jobs:
           PER: ${{ needs.select.outputs.per }}
           FILES: ${{ needs.select.outputs.files }}
         run: |
-          # `select` only emits paths matching ^test/[A-Za-z0-9_./-]+_test\.dart$ (no
+          # `select` only emits paths matching PATH_RE of tool/repeat_tests.sh (no
           # spaces, no glob characters), so splitting into an array is safe.
           read -ra files <<< "$FILES"
           tool/repeat_tests.sh run "$PER" "${files[@]}"
