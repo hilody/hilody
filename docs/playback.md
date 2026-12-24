@@ -327,6 +327,16 @@ size and mtime; nothing is written to disk. Remote streams, files over 60
 minutes, formats that are not decoded and any failure give no spectrum and no
 message.
 
+**Bars on the equalizer page** (`ui/equalizer/equalizer_spectrum_bars.dart`):
+30 bars behind the curve. A bar's height is the level plus the equalizer
+response at the band centre (not while the original is heard or the equalizer is
+off) plus 3 dB per octave for the eye, -42..6 dB over the plot
+(`spectrumBarHeight`). It rises at once and falls by time, not by frame
+(`spectrumBarFall`). Between two position reports the clock runs on at the
+playback speed, one second at most. The ticker runs only while playing and while
+the bars still fall; `TickerMode` mutes it under another route. With reduced
+motion nothing is drawn and `spectrumProvider` is not read.
+
 ## Media controls and audio session
 
 `mediaControlsProvider` selects `MprisMediaControls` (Linux),
