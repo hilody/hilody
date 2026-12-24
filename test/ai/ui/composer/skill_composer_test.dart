@@ -764,6 +764,30 @@ void main() {
       expect(s.container.read(composerSendNoticeProvider), isNotNull);
     });
 
+    testWidgets('a note set meanwhile is not the one dropped', (t) async {
+      final song = NotifierProvider<_Song, int>(_Song.new);
+      final s = await pumpComposer(
+        t,
+        overrides: [
+          chatLoadedSongProvider.overrideWith((ref) => ref.watch(song)),
+        ],
+      );
+      s.container.read(fakeSkillsProvider.notifier).set(_all);
+      await _choose(s, _run);
+      final notes = s.container.read(composerSendNoticeProvider.notifier);
+      notes.set(NoticeSkillTooLarge(owner(_run)));
+      s.container.read(song.notifier).next();
+      // Runs the listener now; its write waits for a microtask.
+      s.container.read(chatLoadedSongProvider);
+      notes.set(const NoticeSendFailed());
+      await t.pump();
+      await t.pump();
+      expect(
+        s.container.read(composerSendNoticeProvider),
+        isA<NoticeSendFailed>(),
+      );
+    });
+
     test('the loaded song follows the player', () async {
       final now = StreamController<NowPlaying>();
       final c = ProviderContainer(
