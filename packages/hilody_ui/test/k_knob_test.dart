@@ -51,13 +51,62 @@ Future<_Log> _pump(WidgetTester tester, {double value = 0}) async {
 }
 
 void main() {
-  testWidgets('drags up or right, commits once and does not scroll', (
+  testWidgets('a finger turns it sideways, commits once, does not scroll', (
     tester,
   ) async {
     final log = await _pump(tester);
     final at = tester.getCenter(find.byType(KKnob));
     final gesture = await tester.startGesture(at);
-    await gesture.moveBy(const Offset(0, -kTouchSlop));
+    await gesture.moveBy(const Offset(kTouchSlop, 0));
+    await gesture.moveBy(const Offset(24, 0));
+    expect(log.value, 3);
+    // Once it turns, a finger that wanders up or down changes nothing.
+    await gesture.moveBy(const Offset(0, -80));
+    await gesture.moveBy(const Offset(-8, 0));
+    await tester.pump();
+    expect(log.value, 2);
+    expect(log.commits, 0);
+    expect(tester.getCenter(find.byType(KKnob)), at);
+    await gesture.up();
+    expect(log.commits, 1);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a finger swiping up scrolls the page, also when it turns', (
+    tester,
+  ) async {
+    final log = await _pump(tester, value: 4);
+    final at = tester.getCenter(find.byType(KKnob));
+    final gesture = await tester.startGesture(at);
+    for (var i = 0; i < 5; i++) {
+      await gesture.moveBy(const Offset(2, -20));
+    }
+    await gesture.moveBy(const Offset(80, 0));
+    await tester.pump();
+    expect(tester.getCenter(find.byType(KKnob)).dy, lessThan(at.dy - 50));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(log.changes, isEmpty);
+    expect(log.commits + log.cancels, 0);
+    // The next press works, and the swipe was not the first of two taps.
+    await tester.tap(find.byType(KKnob));
+    await tester.pump(const Duration(seconds: 1));
+    expect(log.changes, isEmpty);
+    await tester.drag(find.byType(KKnob), const Offset(40, 0));
+    expect(log.value, greaterThan(4));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a mouse drags it up or right and does not scroll', (
+    tester,
+  ) async {
+    final log = await _pump(tester);
+    final at = tester.getCenter(find.byType(KKnob));
+    final gesture = await tester.startGesture(
+      at,
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(0, -kPrecisePointerPanSlop));
     await gesture.moveBy(const Offset(0, -16));
     await gesture.moveBy(const Offset(8, 0));
     await tester.pump();
@@ -77,7 +126,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(log.changes, isEmpty);
     expect(log.commits, 0);
-    await tester.drag(find.byType(KKnob), const Offset(0, -500));
+    await tester.drag(find.byType(KKnob), const Offset(500, 0));
     expect(log.value, 12);
     await tester.pump(const Duration(seconds: 1));
   });
@@ -89,8 +138,8 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(KKnob)),
     );
-    await gesture.moveBy(const Offset(0, -kTouchSlop));
-    await gesture.moveBy(const Offset(0, -16));
+    await gesture.moveBy(const Offset(kTouchSlop, 0));
+    await gesture.moveBy(const Offset(16, 0));
     await gesture.cancel();
     expect(log.cancels, 1);
     expect(log.commits, 0);

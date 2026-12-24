@@ -135,6 +135,21 @@ Future<TestGesture> dragUp(
   return gesture;
 }
 
+/// Puts a finger on the knob at [at] and drags it right by [right] pixels past
+/// the touch slop, without lifting.
+Future<TestGesture> turnKnob(
+  WidgetTester tester,
+  Offset at,
+  double right,
+) async {
+  final gesture = await tester.startGesture(at);
+  await tester.pump();
+  await gesture.moveBy(Offset(right.sign * kTouchSlop, 0));
+  await gesture.moveBy(Offset(right, 0));
+  await tester.pump();
+  return gesture;
+}
+
 /// Taps [finder] once it is in view.
 Future<void> tapShown(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
