@@ -191,6 +191,21 @@ String? _normaliseHost(String raw) {
   return joined.length > 253 ? null : joined;
 }
 
+/// The stored form of an `http` / `https` address.
+Result<String, SourceAddressError> normalizeHttpRoot(String input) =>
+    switch (SourceAddress.parse(input)) {
+      Ok(:final value) => Ok(value.toString()),
+      Err(:final error) => Err(error),
+    };
+
+/// Same scheme, host and port. False when either is not a valid address.
+bool sameHttpServer(String rootA, String rootB) =>
+    switch ((SourceAddress.parse(rootA), SourceAddress.parse(rootB))) {
+      (Ok(value: final a), Ok(value: final b)) =>
+        a.scheme == b.scheme && a.host == b.host && a.port == b.port,
+      _ => false,
+    };
+
 /// The `host:port` key of [url] (default port filled in), the same text as
 /// [SourceAddress.hostKey] for the same server.
 String sourceHostKey(Uri url) {

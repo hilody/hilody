@@ -4,10 +4,19 @@ final class ConnectionResult {
     required this.auth,
     this.serverName,
     this.serverVersion,
+    this.account,
+    this.root,
   });
 
   /// Opaque adapter credential to store as config_json.auth. Secret, never log.
   final Map<String, Object?> auth;
   final String? serverName;
   final String? serverVersion;
+
+  /// The identity known only after sign-in.
+  final String? account;
+
+  /// The root to store instead of the typed one. Null = keep what the user
+  /// typed.
+  final String? root;
 }
