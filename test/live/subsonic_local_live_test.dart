@@ -15,6 +15,8 @@ import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';
 
+import '../support/test_cloud_connections.dart';
+
 T _ok<T>(Result<T, SourceError> result) => result.fold(
   (v) => v,
   (e) => fail('Unexpected ${e.kind} (${e.statusCode})'),
@@ -257,6 +259,7 @@ void main() {
         final provider = SubsonicProvider(client);
         final refresh = SubsonicSongRefresh(
           db,
+          traitsOf: testTraitsOf,
           providerFor: (_) => provider,
           reportAuthFailed: (_) async => fail('Unexpected auth failure'),
           covers: SubsonicCoverImport(db, temp.path),

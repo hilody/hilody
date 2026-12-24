@@ -1123,6 +1123,7 @@ void main() {
       // Next SubsonicSongRefresh does NOT skip writing detail-only tags.
       final refresher = SubsonicSongRefresh(
         db,
+        traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: subCovers,

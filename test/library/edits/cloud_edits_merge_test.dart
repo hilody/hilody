@@ -1333,6 +1333,7 @@ void main() {
           addTearDown(() => dir.deleteSync(recursive: true));
           final refresh = SubsonicSongRefresh(
             db,
+            traitsOf: testTraitsOf,
             providerFor: (_) => server.provider,
             reportAuthFailed: (_) async {},
             covers: SubsonicCoverImport(
@@ -1400,6 +1401,7 @@ void main() {
       });
       final refresh = SubsonicSongRefresh(
         store,
+        traitsOf: testTraitsOf,
         providerFor: (_) => server.provider,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
@@ -1483,6 +1485,7 @@ void main() {
 
       final refresher = SubsonicSongRefresh(
         db,
+        traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(

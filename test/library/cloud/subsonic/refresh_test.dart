@@ -130,6 +130,7 @@ void main() {
     provider = server.provider;
     refresh = SubsonicSongRefresh(
       db,
+      traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (uid) async {
         failures.add(uid);
@@ -275,6 +276,7 @@ void main() {
     ];
     final customRefresh = SubsonicSongRefresh(
       db,
+      traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(db, 'unused', importer: importer),
@@ -336,6 +338,26 @@ void main() {
     song['title'] = 'New';
     await refresh.refresh(id);
     expect((await track(id)).title, 'New');
+  });
+
+  test('a song of a source that cannot refresh is never asked', () async {
+    final dav = await addTrack(
+      db,
+      await addSource(db, kind: SourceKind.webdav),
+      locator: 'a.mp3',
+    );
+    final asked = <String>[];
+    await SubsonicSongRefresh(
+      db,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) {
+        asked.add(uid);
+        return null;
+      },
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+    ).refresh(dav);
+    expect(asked, isEmpty);
   });
 
   test('a cover the server refuses stays inside the importer', () async {
@@ -415,6 +437,7 @@ void main() {
       song['coverArt'] = 'art-same';
       final failingRefresh = SubsonicSongRefresh(
         db,
+        traitsOf: testTraitsOf,
         providerFor: (uid) => uid == 'account' ? provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
@@ -436,6 +459,7 @@ void main() {
     final passedKeys = <Set<String>>[];
     final groupingRefresh = SubsonicSongRefresh(
       db,
+      traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(db, 'unused', importer: importer),
@@ -508,6 +532,7 @@ void main() {
       );
       final refresher = SubsonicSongRefresh(
         db,
+        traitsOf: testTraitsOf,
         providerFor: (uid) => uid == 'account' ? heldProvider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(db, 'unused', importer: importer),

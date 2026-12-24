@@ -632,6 +632,7 @@ void main() {
       await installUpdateCounter();
       final refresh = SubsonicSongRefresh(
         db,
+        traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
@@ -1679,6 +1680,7 @@ void main() {
           await installUpdateCounter();
           final refresh = SubsonicSongRefresh(
             db,
+            traitsOf: testTraitsOf,
             providerFor: (uid) => uid == subsonicUid ? server.provider : null,
             reportAuthFailed: (_) async {},
             covers: SubsonicCoverImport(
@@ -1824,6 +1826,7 @@ void main() {
       rawSong['musicBrainzId'] = 'mb-changed';
       final refresh = SubsonicSongRefresh(
         db,
+        traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(

@@ -209,13 +209,14 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `playerCreatedProvider` flips true (never creates player during build). Fires
   only once loaded with play intent active, deduped by `(entryId, loadId)`,
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
-  for live signed-in Subsonic accounts schedules unawaited
+  for live signed-in accounts whose source `refreshesSongs` schedules unawaited
   `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
   logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
   and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
-  throttle. For WebDAV rows missing `cover_key` with a stored `cover_src`,
+  throttle. For rows of a source that `hasFileNames`, missing `cover_key` with a
+  stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**

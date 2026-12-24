@@ -31,6 +31,7 @@ final class SubsonicSongRefresh {
   SubsonicSongRefresh(
     this.db, {
     required this.providerFor,
+    required this.traitsOf,
     required this.reportAuthFailed,
     required this.covers,
     this.readRules,
@@ -40,6 +41,7 @@ final class SubsonicSongRefresh {
 
   /// Return the current account provider, or null for a disabled or signed-out source.
   final StorageProvider? Function(String uid) providerFor;
+  final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<void> Function(String uid) reportAuthFailed;
   final SubsonicCoverImport covers;
   final LibraryReadRules Function()? readRules;
@@ -58,15 +60,16 @@ final class SubsonicSongRefresh {
     final row = await db
         .customSelect(
           '''
- SELECT t.composer,t.source_id,s.uid AS source_uid,t.uid AS track_uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
+ SELECT t.composer,t.source_id,s.uid AS source_uid,s.kind,t.uid AS track_uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
  FROM tracks t JOIN sources s ON s.id=t.source_id
  LEFT JOIN track_details d ON d.track_id=t.id
- WHERE t.id=? AND s.kind='subsonic' AND s.deleted_at IS NULL
+ WHERE t.id=? AND s.deleted_at IS NULL
  ''',
           variables: [Variable(id)],
         )
         .getSingleOrNull();
     if (row == null) return null;
+    if (traitsOf(row.read<String>('kind'))?.refreshesSongs != true) return null;
     return (
       sourceId: row.read<int>('source_id'),
       sourceUid: row.read<String>('source_uid'),
