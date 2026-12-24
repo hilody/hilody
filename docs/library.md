@@ -492,6 +492,13 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   the artist fits), `songFillCells` turns one release into draft
   text: the album fields as one set, title and artist only when empty (or the
   title is the file name). Saving is the normal tag edit path.
+- **Pictures** (`songArtworkUrl`): a recording on one release at most shows its
+  own picture, else the album's; on several, each row shows its album's, else
+  the recording's. A merged row holds one link per source (`SongRow.artworks`),
+  and `SongSourceCover` (`ui/covers/`) asks the next one only when the one
+  before has no picture for good or its file does not decode. A picture already
+  shown stays when a later source joins the row. It is only shown, never filled
+  into the song.
 
 ## History and Most played
 
