@@ -263,48 +263,62 @@ void main() {
     final at = _angle(tester);
     await tester.pump(const Duration(milliseconds: 500));
     expect(_angle(tester), at);
+    // Cut round, as the square cover is.
+    expect(
+      find.descendant(
+        of: find.byType(NowPlayingCoverSides),
+        matching: find.byWidgetPredicate(
+          (w) => w is ClipRRect && w.borderRadius == KRadius.lg,
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('the record goes early in a flight and comes back late', (
-    tester,
-  ) async {
-    await _open(tester);
-    double opacity() => KPanelFade.opacityOfRenderObject(
-      tester.renderObject(
-        find
-            .ancestor(
-              of: find.byType(KRecord),
-              matching: find.byType(KPanelFade),
-            )
-            .first,
-      ),
-    )!;
-    expect(opacity(), 1);
-    final state = panelState(tester);
-    final g = await tester.startGesture(const Offset(200, 200));
-    await g.moveBy(const Offset(0, 40));
-    // Past the slop the flight begins.
-    await g.moveBy(const Offset(0, 40));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(state.value, lessThan(1));
-    final at = _angle(tester);
-    var last = state.value;
-    while (state.value > 0.5) {
+  for (final kind in [
+    NowPlayingCoverKind.disc,
+    NowPlayingCoverKind.turntable,
+  ]) {
+    testWidgets('the record goes early in a flight and comes back late, '
+        '${kind.name}', (tester) async {
+      await _open(tester, kind: kind);
+      double opacity() => KPanelFade.opacityOfRenderObject(
+        tester.renderObject(
+          find
+              .ancestor(
+                of: find.byType(KRecord),
+                matching: find.byType(KPanelFade),
+              )
+              .first,
+        ),
+      )!;
+      expect(opacity(), 1);
+      final state = panelState(tester);
+      final g = await tester.startGesture(const Offset(200, 200));
       await g.moveBy(const Offset(0, 40));
+      // Past the slop the flight begins.
+      await g.moveBy(const Offset(0, 40));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
-      if (state.value < 0.7) expect(opacity(), 0);
-      if (state.value > 0.7 && state.value < 1) {
-        expect(opacity(), closeTo((state.value - 0.7) / 0.3, 0.02));
+      expect(state.value, lessThan(1));
+      final at = _angle(tester);
+      var last = state.value;
+      while (state.value > 0.5) {
+        await g.moveBy(const Offset(0, 40));
+        await tester.pump(const Duration(milliseconds: 16));
+        if (state.value < 0.7) expect(opacity(), 0);
+        if (state.value > 0.7 && state.value < 1) {
+          expect(opacity(), closeTo((state.value - 0.7) / 0.3, 0.02));
+        }
+        expect(state.value, lessThan(last));
+        last = state.value;
       }
-      expect(state.value, lessThan(last));
-      last = state.value;
-    }
-    // Stopped where the flight found them.
-    expect(_angle(tester), at);
-    await g.up();
-    await settlePanel(tester);
-  });
+      // Stopped where the flight found them.
+      expect(_angle(tester), at);
+      await g.up();
+      await settlePanel(tester);
+    });
+  }
 
   for (final kind in [
     NowPlayingCoverKind.disc,
@@ -427,17 +441,28 @@ void main() {
       ),
       findsOneWidget,
     );
-    // A second finger flings the record.
-    await tester.runAsync(() async {
-      await tester.flingFrom(const Offset(60, 180), const Offset(-200, 0), 900);
-    });
-    await tester.pump(const Duration(seconds: 1));
-    await host.run(tester, () async {});
+    Future<void> swipeRecord() async {
+      final swipe = await tester.startGesture(const Offset(200, 180));
+      await swipe.moveBy(const Offset(-40, 0));
+      await swipe.moveBy(const Offset(-340, 0));
+      await host.run(tester, swipe.up);
+      await tester.pump(const Duration(seconds: 1));
+      await host.run(tester, () async {});
+    }
+
+    // A second finger swipes the record.
+    await swipeRecord();
     expect(host.container.read(nowPlayingProvider).value?.entryId, entry);
     await host.run(tester, arm.up);
     expect(
       host.h.engine.commands.where((c) => c.startsWith('seek:')),
       hasLength(1),
+    );
+    // Let go, the records take a swipe again.
+    await swipeRecord();
+    expect(
+      host.container.read(nowPlayingProvider).value?.entryId,
+      isNot(entry),
     );
   });
 

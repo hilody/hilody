@@ -64,9 +64,9 @@ _Shadow _drawShadow(TurntableGeometry g, double ratio) {
 ///
 /// A finger put on the arm and moved across it turns the arm and seeks on
 /// release: the stylus goes as far as the finger went across, wherever the arm
-/// is held. A tap only lifts the arm and shows the time. A drag across the record is left to the others. Left/Right
-/// and the screen reader's increase and decrease seek by [keyStep]. Only the
-/// arm takes touches.
+/// is held. A tap only lifts the arm and shows the time. A drag across the
+/// record is left to the others. Left/Right and the screen reader's increase and
+/// decrease seek by [keyStep]. Only the arm takes touches.
 class KTonearm extends StatefulWidget {
   const KTonearm({
     super.key,

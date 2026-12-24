@@ -266,8 +266,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   stand still over the swiped pictures. The status bar's icons follow the top of
   the cover (`coverTopColorProvider`), and with the lyrics side up the top
   counts as dark whatever the cover. The page reports them through `statusInk`
-  and `MobilePlayerPanel` applies them up to half way to the queue, also under a sheet or a dialog, which never cover the
-  status bar. They are the picture's only while the top edge of the page is
+  and `MobilePlayerPanel` applies them up to half way to the queue, also under
+  a sheet or a dialog, which never cover the status bar. They are the picture's only while the top edge of the page is
   under the upper half of the bar: pulled further down, the page behind is what
   shows there. An opaque page over the whole screen hides the panel and takes
   them back. The flight to the mini player or the queue strip starts from the
@@ -278,7 +278,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   layout and swipe with `KDiscCover` in the box: a record behind the album
   cover, its label the same picture (one decode). The pages of a swipe stand
   `discCoverStep` apart. The album cover is the flight's piece; the record goes
-  over the first 30 % of a flight and comes back over the last.
+  over the first 30 % of a flight and comes back over the last, and on the way to
+  the queue the strip's ground comes in only once it has gone.
 
   `appearance.now_playing_cover = turntable` (phone only) lays out the full
   bleed and then `nowPlayingTurntable`: a stage from the top edge
@@ -291,9 +292,13 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   records stand `turntableStep` apart in a swipe (the ground cross fades, the
   slab stands still, the arm is lifted); while the arm is dragged a swipe does
   nothing. The label is the flight's piece: it turns the short way upright
-  while its circle becomes the target's corners, and the rest of the stage goes
-  and comes like the disc's record. With the lyrics on the cover the lyrics
-  side covers the stage, and record and arm are not drawn.
+  while its circle becomes the target's corners, loses the paused colour, ring,
+  streak and hole over the first 30 % of the way and regains them over the last
+  (`KRecordLabel`; the streak never turns), and is cut only at the top and
+  bottom, where the page scrolls. The rest of the stage goes and comes like the
+  disc's record, and the strip's ground waits for it the same way. With the
+  lyrics on the cover the lyrics side covers the stage, and record and arm are
+  not drawn.
 
   On both record kinds one `KRecordTurner` turns the labels (26° a second) only
   while sound plays, there is a song and the records are what is seen: not
