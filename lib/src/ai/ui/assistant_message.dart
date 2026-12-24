@@ -120,7 +120,10 @@ class _Footer extends ConsumerWidget {
     Widget dot() => ExcludeSemantics(child: Text(' · ', style: style));
     Widget line(String text) =>
         Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
-    final time = MessageTime(at: message.createdAt);
+    final time = MessageTime(
+      at: message.createdAt,
+      opensOnHover: skill == null,
+    );
     final copy = MessageCopyButton(
       textBuilder: () => _plainText(loader, known),
     );

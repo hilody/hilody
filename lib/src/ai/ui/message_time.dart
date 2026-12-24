@@ -47,9 +47,13 @@ class _HoverState extends InheritedWidget {
 /// "14:32" under a message. A tap (or the pointer over the message, or focus
 /// on the time) opens it to "14:32 · 14/11/2026"; a tap again closes it.
 class MessageTime extends StatefulWidget {
-  const MessageTime({super.key, required this.at});
+  const MessageTime({super.key, required this.at, this.opensOnHover = true});
 
   final DateTime at;
+
+  /// False where the wider time could wrap the footer: the chat would move
+  /// under the pointer.
+  final bool opensOnHover;
 
   @override
   State<MessageTime> createState() => _MessageTimeState();
@@ -65,7 +69,9 @@ class _MessageTimeState extends State<MessageTime> {
     final open =
         _tapped ||
         _focused ||
-        (desktop && MessageHoverScope.hoveredOf(context));
+        (desktop &&
+            widget.opensOnHover &&
+            MessageHoverScope.hoveredOf(context));
     final full = chatClockWithDate(widget.at);
     final style = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);

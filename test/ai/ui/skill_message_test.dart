@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
@@ -204,9 +205,53 @@ void main() {
         ]) {
           expect(window.contains(t.getCenter(kept)), isTrue);
         }
+        // What does not fit is reached by scrolling.
+        await t.ensureVisible(find.byType(KContextChip).first);
+        await t.pumpAndSettle();
+        await t.drag(
+          find.byType(KInlineNotice),
+          const Offset(0, 400),
+          warnIfMissed: false,
+        );
+        await t.pumpAndSettle();
+        final above = Scrollable.of(t.element(find.byType(KInlineNotice)));
+        expect(above.position.pixels, 0);
+        if (above.position.maxScrollExtent > 0) {
+          await t.dragFrom(
+            t.getRect(find.byWidget(above.widget)).center,
+            const Offset(0, -400),
+          );
+          await t.pumpAndSettle();
+          expect(above.position.pixels, greaterThan(0));
+        }
       });
     }
   }
+
+  testWidgets('the pointer over an answer with a skill moves nothing', (
+    t,
+  ) async {
+    final list = await pumpChatList(t);
+    await list.setMessages(t, [
+      _user(1, skill: 'Giải nghĩa lời bài hát'),
+      chatMessage(
+        2,
+        parts: const [TextPart('a')],
+        model: 'claude-sonnet-4-5-20250929',
+      ),
+    ]);
+    final time = find.byType(MessageTime).last;
+    final width = t.getSize(time).width;
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: t.getCenter(find.text('a')));
+    await t.pumpAndSettle();
+    expect(t.getSize(time).width, width);
+    // Without a skill it opens as before.
+    await mouse.moveTo(t.getCenter(find.text('q')));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byType(MessageTime).first).width, greaterThan(width));
+  });
 
   testWidgets('a big prompt chip sends with the chip kept', (t) async {
     final list = await pumpChatList(t);
