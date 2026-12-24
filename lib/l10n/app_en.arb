@@ -11061,6 +11061,25 @@
       }
     }
   },
+  "aiChatNoticeMissingValue": "The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.",
+  "@aiChatNoticeMissingValue": {
+    "placeholders": {
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSkillNoticeValue": "Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.",
+  "@aiChatSkillNoticeValue": {
+    "placeholders": {
+      "skill": {
+        "type": "String"
+      },
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
   "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin and your own API key.",

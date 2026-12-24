@@ -38,6 +38,9 @@ class VariableFound extends VariableRead {
   final String short;
 }
 
+/// The [VariableMissing] reason when the player holds no song.
+const nothingPlaying = 'nothing is playing';
+
 /// Nothing to fill with; [reason] is a short English phrase.
 class VariableMissing extends VariableRead {
   const VariableMissing(this.reason);
@@ -77,7 +80,7 @@ Future<({TrackRow? row, String? missing, NowPlayingSnapshot? now})>
 _currentTrack(ToolEnv env, {required bool playable}) async {
   final now = await env.playback.nowPlaying();
   final id = now.trackId;
-  if (id == null) return (row: null, missing: 'nothing is playing', now: now);
+  if (id == null) return (row: null, missing: nothingPlaying, now: now);
   final found = playable
       ? await env.library.playableOf([id])
       : await env.library.visibleOf([id]);

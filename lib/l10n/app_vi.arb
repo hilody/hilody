@@ -10812,6 +10812,25 @@
       }
     }
   },
+  "aiChatNoticeMissingValue": "Bài đang phát không có giá trị cho {variable} nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.",
+  "@aiChatNoticeMissingValue": {
+    "placeholders": {
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSkillNoticeValue": "Skill {skill} cần {variable} nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.",
+  "@aiChatSkillNoticeValue": {
+    "placeholders": {
+      "skill": {
+        "type": "String"
+      },
+      "variable": {
+        "type": "String"
+      }
+    }
+  },
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
   "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.",

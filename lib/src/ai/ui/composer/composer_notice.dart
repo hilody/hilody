@@ -8,7 +8,8 @@ import '../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/settings/tool_groups.dart';
 import '../../domain/variables/variable_catalog.dart';
-import '../../domain/variables/variable_values.dart' show queueShortEntries;
+import '../../domain/variables/variable_values.dart'
+    show nothingPlaying, queueShortEntries;
 import '../../domain/variables/variable_filler.dart';
 import '../../state/chat_attachments.dart';
 import '../../state/chat_send.dart';
@@ -27,6 +28,17 @@ final chatFindLyricsProvider = Provider<void Function(BuildContext context)>(
     if (id != null) showLyricsForTrack(context, id);
   },
 );
+
+/// What a variable that could not be filled lacks.
+enum _Lack { queue, nothingPlaying, lyrics, value }
+
+_Lack _lack(AiVariable variable, String reason) => variable == AiVariable.queue
+    ? _Lack.queue
+    : reason == nothingPlaying
+    ? _Lack.nothingPlaying
+    : variable == AiVariable.lyrics
+    ? _Lack.lyrics
+    : _Lack.value;
 
 /// Names of the variables a refused send could not fill, so the field can
 /// paint them as warnings.
@@ -177,21 +189,31 @@ class ComposerNoticeView extends ConsumerWidget {
   ) {
     String tag(AiVariable v) => '{{${v.name}}}';
     final (message, action, onAction) = switch (issue) {
-      FillMissing(:final variable) when variable == AiVariable.lyrics => (
-        l10n.aiChatSkillNoticeLyrics(skill.name, tag(variable)),
-        l10n.aiChatActionFindLyrics,
-        () => ref.read(chatFindLyricsProvider)(context),
-      ),
-      FillMissing(:final variable) when variable == AiVariable.queue => (
-        l10n.aiChatSkillNoticeQueue(skill.name, tag(variable)),
-        null,
-        null,
-      ),
-      FillMissing(:final variable) => (
-        l10n.aiChatSkillNoticePlaying(skill.name, tag(variable)),
-        null,
-        null,
-      ),
+      FillMissing(:final variable, :final reason) => switch (_lack(
+        variable,
+        reason,
+      )) {
+        _Lack.lyrics => (
+          l10n.aiChatSkillNoticeLyrics(skill.name, tag(variable)),
+          l10n.aiChatActionFindLyrics,
+          () => ref.read(chatFindLyricsProvider)(context),
+        ),
+        _Lack.queue => (
+          l10n.aiChatSkillNoticeQueue(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+        _Lack.nothingPlaying => (
+          l10n.aiChatSkillNoticePlaying(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+        _Lack.value => (
+          l10n.aiChatSkillNoticeValue(skill.name, tag(variable)),
+          null,
+          null,
+        ),
+      },
       FillGroupOff(:final variable) => (
         l10n.aiChatSkillNoticeGroupOff(
           skill.name,
@@ -296,13 +318,17 @@ class ComposerNoticeView extends ConsumerWidget {
     String tag(AiVariable v) => '{{${v.name}}}';
     final host = ref.read(chatHostProvider);
     switch (issue) {
-      case VariableIssue(issue: FillMissing(:final variable)):
-        final lyrics = variable == AiVariable.lyrics;
+      case VariableIssue(issue: FillMissing(:final variable, :final reason)):
+        final lack = _lack(variable, reason);
+        final lyrics = lack == _Lack.lyrics;
         return warn(
-          switch (variable) {
-            AiVariable.lyrics => l10n.aiChatNoticeMissingLyrics(tag(variable)),
-            AiVariable.queue => l10n.aiChatNoticeMissingQueue(tag(variable)),
-            _ => l10n.aiChatNoticeMissingPlaying(tag(variable)),
+          switch (lack) {
+            _Lack.lyrics => l10n.aiChatNoticeMissingLyrics(tag(variable)),
+            _Lack.queue => l10n.aiChatNoticeMissingQueue(tag(variable)),
+            _Lack.nothingPlaying => l10n.aiChatNoticeMissingPlaying(
+              tag(variable),
+            ),
+            _Lack.value => l10n.aiChatNoticeMissingValue(tag(variable)),
           },
           action: lyrics ? l10n.aiChatActionFindLyrics : null,
           onAction: lyrics

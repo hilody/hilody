@@ -10,6 +10,7 @@ import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
+import 'package:hilody/src/ai/domain/variables/variable_values.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
@@ -440,6 +441,40 @@ void main() {
       expect(notice, findsNothing);
       expect(s.controller.text, 'hỏi');
     });
+
+    for (final (variable, reason, words) in [
+      (AiVariable.lyrics, nothingPlaying, 'but nothing is playing'),
+      (AiVariable.album, 'the song has no album', 'has no such value'),
+    ]) {
+      testWidgets('says why {{${variable.name}}} is missing', (t) async {
+        await refused(
+          t,
+          result: SendMissingData([
+            VariableIssue(FillMissing(variable, reason), skillName: _run.name),
+          ], skill: owner(_run)),
+        );
+        expect(find.textContaining(words), findsOneWidget);
+        expect(find.text('Find lyrics for this song'), findsNothing);
+      });
+
+      testWidgets('says why the field lacks {{${variable.name}}}', (t) async {
+        await refused(
+          t,
+          result: SendMissingData([
+            VariableIssue(FillMissing(variable, reason)),
+          ]),
+        );
+        expect(
+          find.text(
+            reason == nothingPlaying
+                ? l10n.aiChatNoticeMissingPlaying('{{lyrics}}')
+                : l10n.aiChatNoticeMissingValue('{{album}}'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Find lyrics for this song'), findsNothing);
+      });
+    }
 
     testWidgets('goes with another pick', (t) async {
       final s = await refused(t);

@@ -1835,5 +1835,9 @@
   "aiChatSkillNoticeOversizeQueue": "{variable} của skill {skill} có {count} bài, quá giới hạn gửi của {model}.",
   "@aiChatSkillNoticeOversizeQueue": {"placeholders": {"variable": {"type": "String"}, "skill": {"type": "String"}, "count": {"type": "int"}, "model": {"type": "String"}}},
   "aiChatSkillNoticeTooLarge": "Skill {skill} cùng tin này quá lớn so với giới hạn gửi của {model}. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeTooLarge": {"placeholders": {"skill": {"type": "String"}, "model": {"type": "String"}}}
+  "@aiChatSkillNoticeTooLarge": {"placeholders": {"skill": {"type": "String"}, "model": {"type": "String"}}},
+  "aiChatNoticeMissingValue": "Bài đang phát không có giá trị cho {variable} nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.",
+  "@aiChatNoticeMissingValue": {"placeholders": {"variable": {"type": "String"}}},
+  "aiChatSkillNoticeValue": "Skill {skill} cần {variable} nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.",
+  "@aiChatSkillNoticeValue": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}}
 }

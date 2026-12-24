@@ -14051,6 +14051,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiChatNoticeMissingValue(String variable) {
+    return 'The playing song has no value for $variable, so it could not be filled. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeValue(String skill, String variable) {
+    return 'Skill $skill needs $variable but the playing song has no such value. Nothing was sent; your text is still here.';
+  }
+
+  @override
   String get aiSetServicesTitle => 'AI services';
 
   @override

@@ -19057,6 +19057,18 @@ abstract class AppLocalizations {
   /// **'Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.'**
   String aiChatSkillNoticeTooLarge(String skill, String model);
 
+  /// No description provided for @aiChatNoticeMissingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.'**
+  String aiChatNoticeMissingValue(String variable);
+
+  /// No description provided for @aiChatSkillNoticeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeValue(String skill, String variable);
+
   /// No description provided for @aiSetServicesTitle.
   ///
   /// In en, this message translates to:

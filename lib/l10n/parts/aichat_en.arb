@@ -1847,5 +1847,9 @@
   "aiChatSkillNoticeOversizeQueue": "{variable} of skill {skill} has {count} songs, over the limit {model} accepts.",
   "@aiChatSkillNoticeOversizeQueue": {"placeholders": {"variable": {"type": "String"}, "skill": {"type": "String"}, "count": {"type": "int"}, "model": {"type": "String"}}},
   "aiChatSkillNoticeTooLarge": "Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeTooLarge": {"placeholders": {"skill": {"type": "String"}, "model": {"type": "String"}}}
+  "@aiChatSkillNoticeTooLarge": {"placeholders": {"skill": {"type": "String"}, "model": {"type": "String"}}},
+  "aiChatNoticeMissingValue": "The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.",
+  "@aiChatNoticeMissingValue": {"placeholders": {"variable": {"type": "String"}}},
+  "aiChatSkillNoticeValue": "Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.",
+  "@aiChatSkillNoticeValue": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}}
 }

@@ -12867,6 +12867,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String aiChatNoticeMissingValue(String variable) {
+    return 'Bài đang phát không có giá trị cho $variable nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeValue(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
   String get aiSetServicesTitle => 'Dịch vụ AI';
 
   @override
