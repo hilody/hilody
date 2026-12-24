@@ -138,7 +138,7 @@ class _FakeProvider
     if (_refused case final error?) return Err(error);
     final song = server.songs[locator];
     if (song == null) {
-      return const Err(SourceError(SourceErrorKind.notFound));
+      return const Err(SourceError(SourceErrorKind.notFound, trackGone: true));
     }
     return Ok(song);
   }

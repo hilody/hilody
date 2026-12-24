@@ -261,9 +261,10 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   while still importing a missing cover and reconciling the six ReplayGain keys
   in `track_details.extra_tags` in place via `updateExtraTagsReplayGain`,
   metadata-version CAS that merges concurrent artwork writes and preserves
-  non-ReplayGain `extra_tags` keys inside the transaction, code 70 -> `cloud_gone`,
+  non-ReplayGain `extra_tags` keys inside the transaction, `SourceError.trackGone`
+  (Subsonic code 70) -> `cloud_gone`,
   keeps membership/ratings/status, notifies `TrackNameTable` updates and
-  resolves affected album grouping on write). Subsonic stream error 70 in
+  resolves affected album grouping on write). A `trackGone` stream error in
   `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
   or mid-stream so the row dims immediately while staying in the Library.
 

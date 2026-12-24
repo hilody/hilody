@@ -166,9 +166,7 @@ final class SubsonicSongRefresh {
       if (!current()) return;
       if (e.kind == SourceErrorKind.authFailed) {
         await reportAuthFailed(old.sourceUid);
-      } else if (e.kind == SourceErrorKind.notFound &&
-          e.statusCode == 70 &&
-          old.error != 'cloud_gone') {
+      } else if (e.trackGone && old.error != 'cloud_gone') {
         await db.transaction(() async {
           final latest = await _target(id);
           if (latest != null && _sameTrackVersion(latest, old) && current()) {

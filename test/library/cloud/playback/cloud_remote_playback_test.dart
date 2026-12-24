@@ -1727,7 +1727,9 @@ void main() {
     var subCalls = 0;
     providers['subsonic:sub-gone'] = _FakeCloudProvider((_, _, _, _) async {
       subCalls++;
-      return const Err(SourceError(SourceErrorKind.notFound, statusCode: 70));
+      return const Err(
+        SourceError(SourceErrorKind.notFound, statusCode: 70, trackGone: true),
+      );
     });
     providers['webdav:dav-404'] = _FakeCloudProvider(
       (_, _, _, _) async =>
@@ -1834,7 +1836,13 @@ void main() {
             ),
           );
         }
-        return const Err(SourceError(SourceErrorKind.notFound, statusCode: 70));
+        return const Err(
+          SourceError(
+            SourceErrorKind.notFound,
+            statusCode: 70,
+            trackGone: true,
+          ),
+        );
       });
 
       final stream = (await resolver.resolve([track]))[track]! as RemoteStream;
@@ -1994,7 +2002,9 @@ void main() {
           ),
         );
       }
-      return const Err(SourceError(SourceErrorKind.notFound, statusCode: 70));
+      return const Err(
+        SourceError(SourceErrorKind.notFound, statusCode: 70, trackGone: true),
+      );
     });
 
     final routed = RoutedRemotePlayback(

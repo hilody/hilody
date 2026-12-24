@@ -210,6 +210,41 @@ void main() {
       ));
     });
   }
+  test('code 70 says the song is gone', () async {
+    await s.start((r) {
+      r.response.headers.set('content-type', 'application/json');
+      respond(r, code: 70);
+    });
+    final provider = SubsonicProvider(s.client);
+    for (final result in [
+      await provider.fetchSong('i', cancel: cancel),
+      await provider.openRange('i', start: 0, cancel: cancel),
+    ]) {
+      expect(result.fold((_) => null, (e) => e.trackGone), isTrue);
+    }
+  });
+  test('an HTTP 404 does not say the song is gone', () async {
+    await s.start((r) => r.response.statusCode = 404);
+    final result = await SubsonicProvider(s.client)
+        .openRange('i', start: 0, cancel: cancel);
+    expect(result.fold((_) => null, (e) => (e.kind, e.trackGone)), (
+      SourceErrorKind.notFound,
+      false,
+    ));
+  });
+  test(
+    'a server that answers 70 to the extensions call still signs in',
+    () async {
+      await s.start(
+        (r) => respond(
+          r,
+          code: r.uri.path.contains('getOpenSubsonicExtensions') ? 70 : null,
+        ),
+      );
+      final result = await SubsonicProvider(s.client).connect(cancel: cancel);
+      expect(result, isA<Ok<Object?, SourceError>>());
+    },
+  );
   test('stream maps XML errors at HTTP 200', () async {
     await s.start((r) {
       r.response.headers.set('content-type', 'text/xml');
