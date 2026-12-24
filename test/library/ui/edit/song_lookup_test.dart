@@ -1130,14 +1130,8 @@ void main() {
     await e.answer('itunes', _linked('a', ['Has']));
     // The file is read and decoded outside the fake clock.
     RawImage raw() => tester.widget(_inRow(e, 'Has', RawImage));
-    for (var i = 0; i < 50 && raw().image == null; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await pumpUntil(tester, () => raw().image != null, what: 'picture');
     await e.io();
-    expect(raw().image, isNotNull);
     expect(
       tester.getSemantics(e.row('Has')),
       isSemantics(isButton: true, isImage: false),
