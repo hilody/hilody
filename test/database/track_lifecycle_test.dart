@@ -194,6 +194,10 @@ void main() {
   });
 
   test('remote rows are untouched by every helper', () async {
+    await db.customStatement(
+      'UPDATE tracks SET in_library = 1 WHERE id = ?',
+      [remoteTrack],
+    );
     await setMountEnabled(db, plugin, false, 51);
     await setMountEnabled(db, plugin, true, 52);
     await removeSource(db, plugin, 50);
@@ -212,6 +216,7 @@ void main() {
       db.tracks,
     )..where((t) => t.id.equals(remoteTrack))).getSingle();
     expect(row.status, TrackStatus.remote);
+    expect(row.inLibrary, 1);
     expect(row.updatedAt, 1000);
     expect(row.missingSince, isNull);
   });
