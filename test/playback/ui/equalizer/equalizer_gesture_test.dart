@@ -168,6 +168,24 @@ void main() {
     expect(host.heard.gains, EqualizerPreset.rock.gains);
   });
 
+  testWidgets('a step button mid drag drops the drag', (tester) async {
+    final host = await openEqualizer(tester, size: _tall);
+    // The selected band is one of the zone under the knob.
+    await tester.tapAt(dotOf(tester, 2));
+    await settle(tester);
+    final bass = await dragUp(
+      tester,
+      tester.getCenter(find.byType(KKnob).first),
+      4 * KKnob.pixelsPerUnit,
+    );
+    await tester.tap(find.widgetWithIcon(KIconButton, KIcons.add));
+    await settle(tester);
+    await bass.up();
+    await settle(tester);
+    expect(host.saved.gains, _at(2, 0.5));
+    expect(painterOf(tester).gains, _at(2, 0.5));
+  });
+
   testWidgets('saving what is already stored still drops the draft', (
     tester,
   ) async {

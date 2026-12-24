@@ -71,12 +71,13 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
   void _dragBand(int band, double db) => _editor.drag(_withBand(band, db));
 
   void _nudge(double delta) {
+    // First: the step counts from the saved level, not from a half drag.
+    _cancelGesture();
     final db =
         ((_gains[_selected] + delta) / equalizerStepDb).round() *
         equalizerStepDb;
     final next = roundEqualizerDb(db);
     if (next == _gains[_selected]) return;
-    _cancelGesture();
     _dragBand(_selected, next);
     _editor.commit();
   }
