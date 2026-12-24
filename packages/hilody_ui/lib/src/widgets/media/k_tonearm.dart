@@ -651,31 +651,48 @@ class _ArmPainter extends CustomPainter {
         ? position
         : Duration(milliseconds: (total.inMilliseconds * place).round());
     final start = on(0), end = on(1);
-    _text(canvas, size, at(now), start + const Offset(8, 4), shown);
+    _text(canvas, size, at(now), shown, (_, ascent) {
+      return start + Offset(8, 4 - ascent);
+    });
+    // Under the arc's end and ending there: the arc runs up and away from it.
     if (length case final length?) {
-      _text(canvas, size, at(length), end + const Offset(-34, 16), shown);
+      _text(canvas, size, at(length), shown, (width, _) {
+        return end + Offset(-width, 4);
+      });
     }
   }
 
-  /// [text] with its baseline at [from], kept on the stage.
-  void _text(Canvas canvas, Size size, String text, Offset from, double shown) {
+  /// [text] with its top left corner at [corner] of its width and ascent, kept
+  /// on the stage.
+  void _text(
+    Canvas canvas,
+    Size size,
+    String text,
+    double shown,
+    Offset Function(double width, double ascent) corner,
+  ) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: style.copyWith(color: style.color!.withValues(alpha: shown)),
+        style: style.copyWith(
+          color: style.color!.withValues(alpha: shown),
+          // Read on a light ground too.
+          shadows: [
+            Shadow(color: Color.fromRGBO(0, 0, 0, 0.6 * shown), blurRadius: 4),
+          ],
+        ),
       ),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
     )..layout();
-    final x = from.dx.clamp(4.0, math.max(4.0, size.width - painter.width - 4));
-    painter.paint(
-      canvas,
-      Offset(
-        x.toDouble(),
-        from.dy -
-            painter.computeDistanceToActualBaseline(TextBaseline.alphabetic),
-      ),
+    final from = corner(
+      painter.width,
+      painter.computeDistanceToActualBaseline(TextBaseline.alphabetic),
     );
+    final x = from.dx
+        .clamp(4.0, math.max(4.0, size.width - painter.width - 4))
+        .toDouble();
+    painter.paint(canvas, Offset(x, from.dy));
     painter.dispose();
   }
 

@@ -8,6 +8,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/nunito.dart';
 
 const _total = Duration(seconds: 200);
 final _g = TurntableGeometry(width: 360, unit: 360, topInset: 24);
@@ -156,6 +157,9 @@ final PaintPattern _arcShown = paints
   ..path(style: PaintingStyle.stroke, strokeWidth: 3);
 
 void main() {
+  // Real widths: the test font's digits are twice as wide.
+  setUpAll(loadBundledNunito);
+
   for (final slop in [8.0, 18.0]) {
     testWidgets('slop $slop: a drag begins at the arm\'s place, and a dp is '
         'worth the same wherever the arm is held', (tester) async {
@@ -486,6 +490,83 @@ void main() {
     await tester.pump();
     expect(log.scrubs.single!.inSeconds, closeTo(50, 1));
     await finger.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  for (final (scale, text) in [(1.0, '1:02:03'), (2.0, '1:02:03')]) {
+    testWidgets('$text at ${scale}x: the length ends where the arc ends, '
+        'clear of it', (tester) async {
+      final log = _Log();
+      await tester.pumpWidget(
+        _page(log, textScale: scale, timeLabel: (_) => text),
+      );
+      final finger = await tester.startGesture(_onArm(0.5));
+      await tester.pumpAndSettle();
+      final places = <Offset>[];
+      expect(
+        _arm,
+        paints..everything((name, args) {
+          if (name == #drawParagraph) places.add(args[1] as Offset);
+          return true;
+        }),
+      );
+      // The arm disposes its painters: measure the same text again.
+      final context = tester.element(find.byType(KTonearm));
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: Theme.of(context).textTheme.labelMedium!.copyWith(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: TextScaler.linear(scale),
+      )..layout();
+      // The length is written last.
+      final length = places.last & painter.size;
+      painter.dispose();
+      final radius = _g.stylusArm * 1.03;
+      Offset on(double f) =>
+          _g.pivot + Offset.fromDirection(_g.angleOf(f) + _g.bend, radius);
+      expect(length.right, closeTo(on(1).dx, 0.5));
+      for (var f = 0.0; f <= 1; f += 0.01) {
+        // Half the arc's width.
+        expect(length.inflate(1.5).contains(on(f)), isFalse, reason: '$f');
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('the times have a dark shade, for a light ground', (
+    tester,
+  ) async {
+    final log = _Log();
+    await tester.pumpWidget(_page(log, timeLabel: (_) => '1:02:03'));
+    final finger = await tester.startGesture(_onArm(0.5));
+    await tester.pumpAndSettle();
+    final at =
+        _g.pivot +
+        Offset.fromDirection(_g.angleOf(1) + _g.bend, _g.stylusArm * 1.03);
+    final dark = await tester.runAsync(() async {
+      final image = await captureImage(find.byType(KTonearm).evaluate().single);
+      final data = (await image.toByteData())!;
+      var dark = 0;
+      // The box of the length: under the arc's end, ending there.
+      for (var y = at.dy.toInt() + 4; y < at.dy + 20; y++) {
+        for (var x = at.dx.toInt() - 40; x < at.dx; x++) {
+          final i = (y * image.width + x) * 4;
+          final alpha = data.getUint8(i + 3);
+          if (alpha > 40 && data.getUint8(i) < alpha ~/ 3) dark++;
+        }
+      }
+      image.dispose();
+      return dark;
+    });
+    expect(dark, greaterThan(20));
+    await finger.up();
     await tester.pumpAndSettle();
   });
 
