@@ -99,8 +99,8 @@ final class SongLookupCancelled extends SongLookupResult {
   const SongLookupCancelled();
 }
 
-/// The sources asked at once. The runtime has one slot more, and an urgent run
-/// gives up after a few seconds: that one stays free for lyrics.
+/// The sources asked at once. The runtime has more slots than this, so the
+/// others stay free for lyrics and the rest.
 const songLookupParallel = 3;
 
 /// When each plugin's last run ended or was cancelled, and the slots of the
