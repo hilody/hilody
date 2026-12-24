@@ -4,11 +4,12 @@ import 'package:logging/logging.dart';
 
 import '../../../database/tables.dart' show PluginRow;
 import '../../../plugins/data/store/plugin_rows.dart';
+import '../../../plugins/domain/package/plugin_kind.dart';
 import 'install_view.dart';
 
 final _log = Logger('online.proxy');
 
-/// The streaming installs, kept in memory from `PluginRows.watchLive()`, and
+/// The installs of [_kinds] (streaming by default), kept in memory from `PluginRows.watchLive()`, and
 /// the drop watcher: [onDrop] runs once for every install that is gone or
 /// whose `installed_at` changed (removed, or removed and installed again).
 ///
@@ -16,7 +17,11 @@ final _log = Logger('online.proxy');
 /// and drops nothing. While the stream is in error the last snapshot stays.
 /// It holds no lock state.
 class InstallWatcher implements InstallLookup {
-  InstallWatcher(this._rows, {required this._onDrop}) {
+  InstallWatcher(
+    this._rows, {
+    required this._onDrop,
+    this._kinds = const {PluginKind.streaming},
+  }) {
     _subscription = _rows.watchLive().listen(
       _onRows,
       onError: (Object e) =>
@@ -26,6 +31,7 @@ class InstallWatcher implements InstallLookup {
 
   final PluginRows _rows;
   final void Function(String installId) _onDrop;
+  final Set<PluginKind> _kinds;
   late final StreamSubscription<List<PluginRow>> _subscription;
   final _ready = Completer<void>();
   final _names = <String, String>{};
@@ -47,7 +53,7 @@ class InstallWatcher implements InstallLookup {
   void _onRows(List<PluginRow> rows) {
     final next = <String, InstallView>{};
     for (final row in rows) {
-      final view = viewOf(row, _rows.manifestOf(row));
+      final view = viewOf(row, _rows.manifestOf(row), kinds: _kinds);
       if (view != null) next[view.installId] = view;
     }
     final dropped = [

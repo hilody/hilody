@@ -4,7 +4,7 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
 import 'upstream_judge.dart';
 
-/// One live streaming install as the proxy sees it. A value: an update
+/// One live install as the proxy or the cover cache sees it. A value: an update
 /// replaces it, a removal drops it.
 class InstallView {
   const InstallView({
@@ -42,10 +42,14 @@ class InstallView {
   String toString() => 'InstallView';
 }
 
-/// The view of [row], or null unless it is a live streaming plugin whose
+/// The view of [row], or null unless it is a live plugin of [kinds] whose
 /// stored manifest parses ([manifest] null = it does not).
-InstallView? viewOf(PluginRow row, PluginManifest? manifest) {
-  if (!row.isLive || row.pluginKind != PluginKind.streaming) return null;
+InstallView? viewOf(
+  PluginRow row,
+  PluginManifest? manifest, {
+  Set<PluginKind> kinds = const {PluginKind.streaming},
+}) {
+  if (!row.isLive || !kinds.contains(row.pluginKind)) return null;
   if (manifest == null) return null;
   return InstallView(
     installId: row.installId,

@@ -6,10 +6,12 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/data/proxy/install_watcher.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
 import '../../plugins/data/store_test_support.dart';
+import '../../plugins/domain/plugin_test_support.dart';
 import '../tracks/tracks_test_support.dart';
 
 class _Rows extends PluginRows {
@@ -81,6 +83,30 @@ void main() {
     expect(f.site.installId, file.installId);
     expect(f.site.sourceName, 'Audius');
     expect(f.site.manifestHosts, {'b.example.com'});
+  });
+
+  test('a metadata plugin has no view unless it is asked for', () async {
+    final json = metadataManifest();
+    final package = packageOf(json, {
+      for (final f in (json['script']! as Map).values)
+        'src/$f': 'function execute(i) { return i; }',
+    });
+    final (_, row) = await rows.installOrRevive(
+      testInstallId(3),
+      draftOf(package),
+      repoSource,
+    );
+    watcher = InstallWatcher(rows, onDrop: drops.add);
+    await watcher.ready;
+    expect(watcher.view(row.installId), isNull);
+    final covers = InstallWatcher(
+      rows,
+      onDrop: drops.add,
+      kinds: const {PluginKind.metadata},
+    );
+    await covers.ready;
+    expect(covers.view(row.installId), isNotNull);
+    await covers.close();
   });
 
   test('a removal drops once and keeps the name', () async {
