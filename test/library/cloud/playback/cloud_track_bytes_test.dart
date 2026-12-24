@@ -8,6 +8,7 @@ import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'package:hilody/src/playback/domain/track_bytes.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
@@ -236,6 +237,60 @@ void main() {
       test('404 is gone', () async {
         answer(404);
         expect((await refused(track)).kind, TrackBytesFailure.gone);
+      });
+
+      test('a silent server during the head read is unreachable', () async {
+        stall(100);
+        bytes = CloudTrackBytes(
+          db: db,
+          sessions: sessions,
+          usable: (_) => true,
+          limits: const ProxyLimits(openDeadline: Duration(milliseconds: 200)),
+        );
+        expect((await refused(track)).kind, TrackBytesFailure.unreachable);
+        answer(200, body: _audio);
+        (await open(other) as TrackBody).close();
+      });
+
+      test('a status about one file never reads as unreachable', () async {
+        for (final (status, failure) in [
+          (400, TrackBytesFailure.denied),
+          (410, TrackBytesFailure.gone),
+          (423, TrackBytesFailure.denied),
+          (408, TrackBytesFailure.unreachable),
+          (500, TrackBytesFailure.unreachable),
+        ]) {
+          answer(status);
+          expect((await refused(track)).kind, failure, reason: '$status');
+        }
+      });
+
+      if (kind == SourceKind.subsonic) {
+        test('code 50 is about this file, not the login', () async {
+          answer(
+            200,
+            headers: {'content-type': 'application/json'},
+            body:
+                '{"subsonic-response":{"status":"failed",'
+                        '"error":{"code":50}}}'
+                    .codeUnits,
+          );
+          expect((await refused(track)).kind, TrackBytesFailure.denied);
+          expect(authFailed, isEmpty);
+        });
+      }
+
+      test('416 from byte 0 is an empty file, not past the end', () async {
+        answer(416, headers: {'content-range': 'bytes */0'});
+        expect((await refused(track)).kind, TrackBytesFailure.notAudio);
+      });
+
+      test('a hidden song is unsupported', () async {
+        await (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
+          const TracksCompanion(status: Value(TrackStatus.hidden)),
+        );
+        expect((await refused(track)).kind, TrackBytesFailure.unsupported);
+        expect(server.requests, isEmpty);
       });
 
       test('429 is busy with the wait the server asked for', () async {

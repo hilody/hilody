@@ -75,7 +75,10 @@ class CloudTrackBytes implements TrackBytes {
       return _unsupported;
     }
     final status = track.read<String>('status');
-    if (track.readNullable<String>('scan_error') == 'cloud_gone' ||
+    final removed = track.readNullable<String>('scan_error') == 'cloud_gone';
+    // Left out of the library by the user; the file is still on the server.
+    if (!removed && status == TrackStatus.hidden) return _unsupported;
+    if (removed ||
         (status != TrackStatus.present && status != TrackStatus.remote)) {
       return const TrackBytesRefused(TrackBytesFailure.gone);
     }
@@ -103,12 +106,12 @@ class CloudTrackBytes implements TrackBytes {
       );
       switch (result) {
         case Err(:final error):
-          return _refusal(error);
+          return _refusal(error, start: start);
         case Ok(:final value):
           response = value;
       }
     } on SourceError catch (e) {
-      return _refusal(e);
+      return _refusal(e, start: start);
     } on Object catch (e) {
       _log.warning('open threw (${e.runtimeType})');
       return _unreachable;
@@ -168,7 +171,9 @@ class CloudTrackBytes implements TrackBytes {
         offset = 0;
         total = int.tryParse(headers['content-length']?.trim() ?? '');
       default:
-        return refuse(_refusal(SourceError.fromStatus(response.status)));
+        return refuse(
+          _refusal(SourceError.fromStatus(response.status), start: start),
+        );
     }
     // The size of this answer, which may end the sniff; the library's size
     // may be stale, so it only fills the result.
@@ -179,7 +184,9 @@ class CloudTrackBytes implements TrackBytes {
     if (offset == 0) {
       final unlisten = cancel.listen(body.close);
       try {
-        format = await body.sniff(answered, limits);
+        format = await body
+            .sniff(answered, limits)
+            .timeout(limits.openDeadline);
       } on Object catch (e) {
         _log.fine('head read failed (${e.runtimeType})');
         return refuse(_unreachable);
@@ -201,13 +208,18 @@ class CloudTrackBytes implements TrackBytes {
     );
   }
 
-  TrackBytesRefused _refusal(SourceError error) {
-    if (error.statusCode == 416) {
-      return const TrackBytesRefused(TrackBytesFailure.pastEnd);
+  TrackBytesRefused _refusal(SourceError error, {required int start}) {
+    final status = error.statusCode ?? 0;
+    if (status == 416) {
+      // Nothing is readable even from byte 0: the file is empty.
+      return start == 0
+          ? _notAudio
+          : const TrackBytesRefused(TrackBytesFailure.pastEnd);
     }
     return switch (error.kind) {
-      // 403 is about this file; anything else refused is about the login.
-      SourceErrorKind.authFailed when error.statusCode == 403 =>
+      // 403 and Subsonic's code 50 are about this file; anything else refused
+      // is about the login.
+      SourceErrorKind.authFailed when status == 403 || status == 50 =>
         const TrackBytesRefused(TrackBytesFailure.denied),
       SourceErrorKind.authFailed || SourceErrorKind.authUnsupported =>
         const TrackBytesRefused(TrackBytesFailure.needsLogin),
@@ -224,6 +236,11 @@ class CloudTrackBytes implements TrackBytes {
       _ when isOffline?.call() ?? false => const TrackBytesRefused(
         TrackBytesFailure.offline,
       ),
+      // Any other 4xx is about this one request, so it must not read as a
+      // server that does not answer.
+      _ when status == 410 => const TrackBytesRefused(TrackBytesFailure.gone),
+      _ when status >= 400 && status < 500 && status != 408 =>
+        const TrackBytesRefused(TrackBytesFailure.denied),
       _ => _unreachable,
     };
   }

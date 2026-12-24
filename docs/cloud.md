@@ -215,7 +215,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   It waits for the account list, then calls `openRange` at
   `SourcePriority.scan`, so it never takes a playback slot and it waits out a
   host's backoff (the caller's cancel token ends the wait). 401 answers
-  `needsLogin` and 403 answers `denied` without changing the account. A 200 to
+  `needsLogin`; 403, Subsonic code 50 and any other 4xx without its own meaning
+  answer `denied`; 404 and 410 answer `gone`; none of them changes the account.
+  The head read is bounded by `ProxyLimits.openDeadline`, so a silent server
+  answers `unreachable`. A 200 to
   a request from the middle restarts at offset 0; a compressed body, or a body
   from offset 0 that `sniffMedia` with `cloudSniffFormats` refuses, is
   `notAudio`. `validator` is the ETag only (Navidrome 0.65 sends none).
