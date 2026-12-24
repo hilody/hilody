@@ -62,10 +62,11 @@ _Shadow _drawShadow(TurntableGeometry g, double ratio) {
 /// The tonearm, over the stage of the turntable ([geometry]): it shows the
 /// position in the song and is the seek bar.
 ///
-/// A finger put on the arm and moved across it turns the arm and seeks on
-/// release: the stylus goes as far as the finger went across, wherever the arm
-/// is held. A tap only lifts the arm and shows the time. A drag across the
-/// record is left to the others. Left/Right and the screen reader's increase and
+/// A finger put on the arm and moved across it, or at least as much sideways as
+/// up or down, turns the arm and seeks on release: the stylus goes as far as
+/// the finger went across, wherever the arm is held. A tap only lifts the arm
+/// and shows the time. A drag steeply up or down along the arm is left to the
+/// others. Left/Right and the screen reader's increase and
 /// decrease seek by [keyStep]. Only the arm takes touches.
 class KTonearm extends StatefulWidget {
   const KTonearm({
@@ -341,9 +342,12 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
     if (seekTo != null) widget.onSeek(_at(seekTo));
   }
 
-  /// Whether a move of [delta] from the press runs along the record there:
-  /// across the line from the pivot to the finger.
+  /// Whether a move of [delta] from the press is the arm's: along the record
+  /// there (across the line from the pivot to the finger), or sideways, which
+  /// would else swipe the record.
   bool _runsAlong(Offset delta) {
+    // Half a pixel: a drag at 45° counts as sideways.
+    if (delta.dy.abs() - delta.dx.abs() < 0.5) return true;
     final from = _down - widget.geometry.pivot;
     return (delta.dx * from.dy - delta.dy * from.dx).abs() >=
         (delta.dx * from.dx + delta.dy * from.dy).abs();

@@ -81,9 +81,10 @@ said about the change, and no waveform is decoded.
 The phone's turntable cover draws no seek band: `PlaybackTonearm` binds
 `KTonearm` to the player through the same path as the bar (`SeekSettling`: the
 scrub provider, the settling target). The stylus stands by the rim at the start
-and by the label at the end. A finger moved across the arm turns it and seeks
-on release (the elapsed time follows), a drag along the record is left to the
-swipe, Left/Right and the screen reader seek 5 s, and an unknown length is
+and by the label at the end. A finger moved across the arm, or at
+least as much sideways as up or down, turns it and seeks on release (the elapsed
+time follows), so a drag that starts on the arm never swipes the songs; one
+steeply up or down along the arm is left to the page, Left/Right and the screen reader seek 5 s, and an unknown length is
 drawn but not seekable. No waveform is decoded.
 
 ## Waveform decode, cache, and loader

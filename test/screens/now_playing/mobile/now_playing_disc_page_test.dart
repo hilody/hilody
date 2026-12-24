@@ -36,6 +36,11 @@ import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
 import 'support/now_playing_cover_pixels.dart';
 
+/// The test phone: its screen, pixel ratio and status bar, in pixels.
+const _phone = Size(1080, 2400);
+const _ratio = 2.75;
+const double _statusBar = 103;
+
 Future<UiHost> _open(
   WidgetTester tester, {
   Size size = const Size(393, 873),
@@ -44,7 +49,9 @@ Future<UiHost> _open(
   LyricsNowPlayingPlace place = LyricsNowPlayingPlace.card,
   List<Override> overrides = const [],
   bool cover = false,
+  bool phone = false,
 }) async {
+  if (phone) size = _phone / _ratio;
   tester.view.padding = const FakeViewPadding(top: 24);
   tester.view.viewPadding = const FakeViewPadding(top: 24);
   addTearDown(tester.view.reset);
@@ -64,6 +71,13 @@ Future<UiHost> _open(
       ...overrides,
     ],
   );
+  if (phone) {
+    const padding = FakeViewPadding(top: _statusBar, bottom: 48);
+    tester.view.devicePixelRatio = _ratio;
+    tester.view.physicalSize = _phone;
+    tester.view.padding = padding;
+    tester.view.viewPadding = padding;
+  }
   await host.run(tester, () async {
     await host.container.read(nowPlayingCoverProvider.notifier).set(kind);
     await host.container
@@ -491,6 +505,55 @@ void main() {
       host.container.read(nowPlayingProvider).value?.entryId,
       isNot(entry),
     );
+  });
+
+  // Ways in the phone's pixels, sideways and down along the arm.
+  for (final way in const [Offset(-130, 75), Offset(-106, 106)]) {
+    testWidgets('a drag from the arm by $way seeks and moves no record', (
+      tester,
+    ) async {
+      final host = await _open(
+        tester,
+        kind: NowPlayingCoverKind.turntable,
+        phone: true,
+        overrides: [_fourMinutes],
+      );
+      final record = tester.getRect(find.byType(KRecord).first);
+      final entry = host.container.read(nowPlayingProvider).value?.entryId;
+      final arm = await tester.startGesture(_onArm(tester));
+      for (var i = 0; i < 10; i++) {
+        await arm.moveBy(way / _ratio / 10);
+      }
+      await tester.pump();
+      expect(host.container.read(playbackScrubProvider), isNotNull);
+      expect(tester.getRect(find.byType(KRecord).first), record);
+      await host.run(tester, arm.up);
+      expect(
+        host.h.engine.commands.where((c) => c.startsWith('seek:')),
+        hasLength(1),
+      );
+      expect(host.container.read(nowPlayingProvider).value?.entryId, entry);
+    });
+  }
+
+  testWidgets('a drag straight down from the arm pulls the page', (
+    tester,
+  ) async {
+    final host = await _open(
+      tester,
+      kind: NowPlayingCoverKind.turntable,
+      phone: true,
+      overrides: [_fourMinutes],
+    );
+    final arm = await tester.startGesture(_onArm(tester));
+    for (var i = 0; i < 6; i++) {
+      await arm.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(panelState(tester).value, lessThan(1));
+    expect(host.container.read(playbackScrubProvider), isNull);
+    await arm.up();
+    await settlePanel(tester, maxFrames: 120);
   });
 
   testWidgets('a swipe lifts the arm, moves the records a step apart and '
