@@ -64,7 +64,7 @@ BootstrapResult _bootstrapResult(AppDatabase db, Directory dir) =>
       settings: MemorySettingsStore(),
       deviceId: 'test-device',
       database: db,
-      registry: ExtensionRegistry(),
+      registry: ExtensionRegistry()..install(const [OnlineExtension()]),
     );
 
 void main() {
