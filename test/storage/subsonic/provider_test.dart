@@ -234,6 +234,48 @@ void main() {
         .openRange('i', start: 0, cancel: cancel);
     expect(result.fold((_) => null, (e) => e.kind), SourceErrorKind.protocol);
   });
+  test('fetchSong follows a server that sends only id and title', () async {
+    var title = 'Old';
+    await s.start(
+      (r) => respond(
+        r,
+        data: {
+          'song': {'id': 'i', 'title': title},
+        },
+      ),
+    );
+    final provider = SubsonicProvider(s.client);
+    final old = value(await provider.fetchSong('i', cancel: cancel));
+    title = 'New';
+    final next = value(await provider.fetchSong('i', cancel: cancel));
+    expect(old.locator, 'i');
+    expect(old.revision, isNotNull);
+    expect(next.revision, isNot(old.revision));
+  });
+  test('fetchSong carries the server tags', () async {
+    await s.start(
+      (r) => respond(
+        r,
+        data: {
+          'song': {
+            'id': 'i',
+            'title': 'T',
+            'artist': 'A',
+            'album': 'B',
+            'coverArt': 'c',
+            'replayGain': {'trackGain': -3, 'trackPeak': 0.5},
+          },
+        },
+      ),
+    );
+    final tags = value(
+      await SubsonicProvider(s.client).fetchSong('i', cancel: cancel),
+    ).serverTags!;
+    expect(tags.artists, ['A']);
+    expect(tags.album, 'B');
+    expect(tags.coverRef, 'c');
+    expect((tags.rgTrackGain, tags.rgTrackPeak), (-3, 0.5));
+  });
   test('getSong accepts a matching numeric id', () async {
     await s.start(
       (r) => respond(

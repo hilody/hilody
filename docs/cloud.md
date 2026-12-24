@@ -91,7 +91,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   opens one gives it back, which closes a `ClosableProvider`. `openAccount`
   opens a stored account, `openCheck` only checks a login (no account uid),
   `usable` also refuses a locked kind. A provider whose `RemoteScanProvider`
-  does not match `traits.scansIntoLibrary` throws `CloudSourceMisconfigured`.
+  does not match `traits.scansIntoLibrary`, or whose `SongRefreshProvider` does
+  not match `traits.refreshesSongs`, throws `CloudSourceMisconfigured`.
   What is still open starts to close with the services, which does not wait for
   it, and is closed by a before-exit hook, which does.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
@@ -228,9 +229,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
-- **Passive adapter:** `StorageProvider` only (no scheduled job, scanner, folder
-  tree, or cursor; folder calls return protocol error). Browse uses
-  `SubsonicClient.api` and `SubsonicSong.fromJson`.
+- **Passive adapter:** `StorageProvider` and `SongRefreshProvider` (no scheduled
+  job, scanner, folder tree, or cursor; folder calls return protocol error).
+  Browse uses `SubsonicClient.api`; browse and `fetchSong` share
+  `subsonicSongItem`.
 - **Auth, protocol, lazy extensions:** ping sends `'1.16.1'` with 16-byte hex
   salt + `MD5(utf8(password) + salt)`; only code 41 retries LDAP `enc:` hex.
   Codes 40/50 and HTTP 401/403 -> `authFailed`. `getOpenSubsonicExtensions`
