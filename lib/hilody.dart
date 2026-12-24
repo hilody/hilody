@@ -104,6 +104,16 @@ export 'src/extension/state/extension_providers.dart'
 export 'src/extension/state/extension_registry.dart';
 export 'src/extension/state/registry_entries.dart';
 export 'src/platform/domain/app_paths.dart' show AppPaths;
+// Local copies of remote tracks: what an extension gives the app and what the
+// app gives it. test/extension/local_copies_exports_test.dart pins this group.
+export 'src/extension/domain/local_copies.dart';
+export 'src/foundation/async/cancel_token.dart';
+export 'src/library/ui/info/song_info_formats.dart' show formatBytes;
+export 'src/platform/domain/network_cost.dart';
+export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;
+export 'src/playback/domain/track_bytes.dart';
+export 'src/playback/state/playback_data_providers.dart'
+    show trackBytesProvider;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [
