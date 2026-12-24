@@ -65,4 +65,43 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Kết nối server'), findsOneWidget);
   });
+
+  testWidgets('an account of an unknown source shows nothing', (t) async {
+    final registry = ExtensionRegistry();
+    registerFirstRun(registry);
+    final router = GoRouter(
+      initialLocation: '/welcome',
+      routes: registry.routes,
+      redirect: (_, s) => s.uri.path == '/welcome' ? null : '/welcome',
+    );
+    addTearDown(router.dispose);
+    await pumpFirstRun(
+      t,
+      child: Router.withConfig(config: router),
+      settings: MemorySettingsStore()..write('app.language', 'vi'),
+      android: true,
+      overrides: [
+        cloudAccountsProvider.overrideWith(
+          (_) => Stream.value([
+            (
+              uid: 'x',
+              kind: 'other',
+              name: 'Kho lạ',
+              account: 'an',
+              root: '',
+              addedAt: 1,
+              lastScanAt: null,
+            ),
+          ]),
+        ),
+        cloudStatusProvider.overrideWith(
+          (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+        ),
+      ],
+    );
+    expect(t.takeException(), isNull);
+    expect(find.text('Kho lạ'), findsNothing);
+    final next = t.widget<SetupNextButton>(find.byType(SetupNextButton));
+    expect(next.visible, false);
+  });
 }

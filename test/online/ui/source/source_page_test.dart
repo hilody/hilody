@@ -168,6 +168,42 @@ void main() {
     expect(bar(), closeTo(2, 0.001));
   });
 
+  testWidgets('a tap back while the page has barely moved goes back', (
+    tester,
+  ) async {
+    final h = await pumpSource(tester, tabsPage(3));
+    double bar() => tester
+        .widget<KSecondaryTabBar>(find.byType(KSecondaryTabBar))
+        .position!
+        .value;
+    await tester.tap(find.text('Tab 2'));
+    await tester.pump(); // starts the page animation
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(bar(), inExclusiveRange(0, 0.5));
+    await tester.tap(find.text('Tab 0'));
+    await tester.pumpAndSettle();
+    expect(h.page.selects, [2, 0]);
+    expect(bar(), closeTo(0, 0.001));
+    expect(_rows(0), findsWidgets);
+    expect(_rows(2), findsNothing);
+  });
+
+  testWidgets('a tap on the tab passing by stops there', (tester) async {
+    await pumpSource(tester, tabsPage(3));
+    double bar() => tester
+        .widget<KSecondaryTabBar>(find.byType(KSecondaryTabBar))
+        .position!
+        .value;
+    await tester.tap(find.text('Tab 2'));
+    await tester.pump(); // starts the page animation
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bar(), inExclusiveRange(0.5, 1.5));
+    await tester.tap(find.text('Tab 1'));
+    await tester.pumpAndSettle();
+    expect(bar(), closeTo(1, 0.001));
+    expect(_rows(1), findsWidgets);
+  });
+
   testWidgets('a short drag that springs back selects nothing', (tester) async {
     final h = await pumpSource(tester, tabsPage(3));
     await tester.drag(find.byType(PageView), const Offset(-40, 0));

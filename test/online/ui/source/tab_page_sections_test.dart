@@ -1,4 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/source/tab_page.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KMediaCard;
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -161,6 +166,42 @@ void main() {
     expect(find.byType(OnlineCardRow), findsNWidgets(5));
     expect(find.text('Levitating 4'), findsOneWidget);
     expect(find.text('Blinding Lights 5'), findsNothing);
+  });
+
+  testWidgets('an album sharing the id of the playing song is not marked', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections([
+          const PageSection(
+            title: 'Songs',
+            layout: SectionLayout.list,
+            cards: [
+              OnlineCard(kind: OnlineCardKind.track, id: '1', title: 'Song'),
+            ],
+          ),
+          const PageSection(
+            title: 'Albums',
+            layout: SectionLayout.list,
+            cards: [
+              OnlineCard(kind: OnlineCardKind.album, id: '1', title: 'Album'),
+            ],
+          ),
+        ]),
+      ),
+      height: 2000,
+      overrides: [
+        isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
+      ],
+    );
+    ProviderScope.containerOf(tester.element(find.byType(TabPage)))
+        .read(playedIdsProvider(BrowseListKey(pageKey, 0)).notifier)
+        .record({'1': const TrackId(7)});
+    await tester.pump();
+    final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+    expect(cards.map((c) => c.current), [true, false]);
   });
 
   testWidgets('a section with no cards is dropped', (tester) async {

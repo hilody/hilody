@@ -28,7 +28,7 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   AnchoredPanelLayout(
     this.anchor, {
     this.align = KAnchorAlign.start,
-    this.bottomInset = 0,
+    this.system = EdgeInsets.zero,
     this.stayBelow = false,
     this.side,
   });
@@ -36,8 +36,8 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   final Rect anchor;
   final KAnchorAlign align;
 
-  /// Space at the bottom the panel must stay clear of (system navigation).
-  final double bottomInset;
+  /// The system bars: the panel keeps clear of them, over the usual margin.
+  final EdgeInsets system;
 
   /// The panel always sits under the anchor and gets only the room below it
   /// (its content scrolls), instead of moving up over the anchor when it is
@@ -61,16 +61,24 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
         : null;
   }
 
+  double get _top => math.max(KSpace.x4, system.top + KSpace.x1);
+  double get _left => math.max(KSpace.x4, system.left + KSpace.x1);
+  double get _right => math.max(KSpace.x4, system.right + KSpace.x1);
+
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final maxWidth = constraints.maxWidth - 2 * KSpace.x4;
+    final maxWidth = math.max(0.0, constraints.maxWidth - _left - _right);
     if (!stayBelow) {
       return BoxConstraints(
         maxWidth: maxWidth,
-        maxHeight: constraints.maxHeight - 2 * KSpace.x4 - bottomInset,
+        maxHeight: math.max(
+          0.0,
+          constraints.maxHeight - _top - KSpace.x4 - system.bottom,
+        ),
       );
     }
-    final room = constraints.maxHeight - KSpace.x4 - bottomInset - _belowAnchor;
+    final room =
+        constraints.maxHeight - KSpace.x4 - system.bottom - _belowAnchor;
     return BoxConstraints(
       maxWidth: maxWidth,
       maxHeight: math.max(room, minStayBelowHeight),
@@ -86,18 +94,18 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
       KAnchorAlign.end => anchor.right - childSize.width,
     };
     final x = wanted.clamp(
-      KSpace.x4,
-      (size.width - childSize.width - KSpace.x4).clamp(KSpace.x4, size.width),
+      _left,
+      (size.width - childSize.width - _right).clamp(_left, size.width),
     );
-    final limit = size.height - KSpace.x4 - bottomInset;
+    final limit = size.height - KSpace.x4 - system.bottom;
     final below = _belowAnchor;
     if (stayBelow) return Offset(x, below);
     final top = anchor.top - KSpace.x1 - childSize.height;
     final above =
-        side?.above ?? (below + childSize.height > limit && top >= KSpace.x4);
+        side?.above ?? (below + childSize.height > limit && top >= _top);
     side?.above = above;
     final y = (above ? top : math.min(below, limit - childSize.height)).clamp(
-      KSpace.x4,
+      _top,
       size.height,
     );
     return Offset(x, y);
@@ -107,6 +115,6 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(AnchoredPanelLayout oldDelegate) =>
       anchor != oldDelegate.anchor ||
       align != oldDelegate.align ||
-      bottomInset != oldDelegate.bottomInset ||
+      system != oldDelegate.system ||
       stayBelow != oldDelegate.stayBelow;
 }

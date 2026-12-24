@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
-import 'package:hilody/src/library/data/cloud/cloud_address.dart';
+import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
@@ -141,18 +141,14 @@ class _Fixture {
   final db = openTestDb();
   final http = _Http();
   late final CloudServices services = (
-    factory: (kind, address, user, {password, storedAuth}) {
-      expect(kind, SourceKind.subsonic);
-      return const SubsonicSource().open(
-        CloudOpenRequest(
-          http: http,
-          root: address.toString(),
-          user: user,
-          password: password,
-          storedAuth: storedAuth,
-        ),
-      );
-    },
+    connections: CloudConnections(
+      http: http,
+      sourceOf: (kind) {
+        expect(kind, SourceKind.subsonic);
+        return const SubsonicSource();
+      },
+      blockOf: (_) => null,
+    ),
     decode: (_, _) => fail('Unexpected enrichment'),
     saveCover: (_) => fail('Unexpected cover'),
     metered: () => false,
@@ -174,12 +170,7 @@ class _Fixture {
     final row = await repo.accounts.live(uid);
     expect(row.mount.enabled, isTrue);
     final src = row.source;
-    return services.factory(
-      src.kind,
-      cloudAddressOf(src, row.mount),
-      src.account!,
-      storedAuth: cloudAuth(src.configJson),
-    ) as SubsonicProvider;
+    return services.connections.openAccount(src) as SubsonicProvider;
   }
 
   Future<SourceError?> connect(String uid) async {

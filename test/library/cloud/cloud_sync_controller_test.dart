@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
@@ -28,6 +30,7 @@ import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import '../../database/support/test_db.dart' show addTrack;
 import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
+import '../../support/test_cloud_connections.dart';
 
 class _Cost extends NetworkCostHolder {
   @override
@@ -149,14 +152,15 @@ void main() {
     created = read = maintenance = made = 0;
     metered = false;
     reader = (t, _) async => TagRead(path: t.locator);
+    final connections = testCloudConnections((kind, request) {
+      created++;
+      expect(request.password, isNull);
+      expect(request.storedAuth, {'password': 'secret'});
+      return f;
+    });
     sync = CloudSyncController(
       f.db,
-      (kind, address, user, {password, storedAuth}) {
-        created++;
-        expect(password, isNull);
-        expect(storedAuth, {'password': 'secret'});
-        return f;
-      },
+      () => connections,
       (p) {
         made++;
         return EnrichRunner(f.db, (t, c) {
@@ -170,7 +174,7 @@ void main() {
         maintenance++;
       },
     );
-    repo = CloudAccountRepository(f.db, sync.factory, sync, f);
+    repo = CloudAccountRepository(f.db, sync.connections(), sync, f);
     addTearDown(sync.dispose);
   }
 
@@ -241,11 +245,9 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final factory = container.read(cloudServicesProvider).factory;
-    final address = SourceAddress.parse('http://a.example')
-        .fold((v) => v, (e) => throw StateError(e.name));
+    final connections = container.read(cloudServicesProvider).connections;
     expect(
-      () => factory('other', address, 'u'),
+      () => connections.openCheck('other', root: 'http://a.example'),
       throwsA(
         isA<CloudSourceBlocked>().having(
           (e) => e.reason,
@@ -287,7 +289,7 @@ void main() {
       final fixture = Fixture();
       addTearDown(fixture.db.close);
       CloudServices services() => (
-        factory: fixture.repo.factory,
+        connections: fixture.repo.connections,
         decode: (locator, _) async => TagRead(path: locator),
         saveCover: (_) async => 'key',
         metered: () => false,
@@ -331,6 +333,27 @@ void main() {
       expect(sync.status(uid).pending, 0);
     },
   );
+  test('the schedule starts nothing for an unknown source', () async {
+    await setup(Fixture());
+    final id = await f.db
+        .into(f.db.sources)
+        .insert(
+          SourcesCompanion.insert(
+            uid: 'other',
+            kind: 'other',
+            name: 'other',
+            root: const Value(''),
+            addedAt: 0,
+            updatedAt: 0,
+          ),
+        );
+    await f.db
+        .into(f.db.sourceMounts)
+        .insert(SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0));
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(sync.status('other').phase, SyncPhase.idle);
+  });
   test('scheduled errors leave other accounts running', () async {
     await setup(Fixture());
     await f.repo.addLibraryFolder(uid, '');
@@ -562,7 +585,7 @@ void main() {
     final token = CancelToken();
     final cancellingRepo = CloudAccountRepository(
       f.db,
-      sync.factory,
+      sync.connections(),
       _CancellingSync(sync, token.cancel),
       f,
     );
@@ -593,7 +616,7 @@ void main() {
       final token = CancelToken();
       final cancellingRepo = CloudAccountRepository(
         f.db,
-        sync.factory,
+        sync.connections(),
         _CancellingSync(sync, token.cancel),
         f,
       );
@@ -669,7 +692,7 @@ void main() {
           MemorySettingsStore()..write('cloud.fullRescanInterval', 'launch'),
         ),
         cloudServicesProvider.overrideWithValue((
-          factory: sync.factory,
+          connections: sync.connections(),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => 'key',
           metered: () => cost.current != NetworkCostLevel.unmetered,
@@ -728,7 +751,7 @@ void main() {
     final token = CancelToken();
     final cancellingRepo = CloudAccountRepository(
       f.db,
-      controller.factory,
+      controller.connections(),
       _CancellingSync(controller, token.cancel),
       f,
     );
@@ -870,7 +893,7 @@ void main() {
       final entered = Completer<void>();
       final lateSync = CloudSyncController(
         f.db,
-        sync.factory,
+        sync.connections,
         (_) => _LateProgressRunner(f.db, reader, entered),
         network: () =>
             const CloudNetwork(metered: false, useMeteredData: false),
@@ -966,19 +989,20 @@ void main() {
     );
     var slowScans = 0;
     var fastScans = 0;
+    final connections = testCloudConnections((kind, request) {
+      if (request.root!.contains('fast')) {
+        fastScans++;
+        return FakeScanProvider(
+          files: {'': const []},
+          probes: {'': const ScanProbe(caps: caps)},
+        );
+      }
+      slowScans++;
+      return slow;
+    });
     final serialSync = CloudSyncController(
       f.db,
-      (kind, address, user, {password, storedAuth}) {
-        if (address.toString().contains('fast')) {
-          fastScans++;
-          return FakeScanProvider(
-            files: {'': const []},
-            probes: {'': const ScanProbe(caps: caps)},
-          );
-        }
-        slowScans++;
-        return slow;
-      },
+      () => connections,
       (p) => EnrichRunner(f.db, reader),
       network: () => const CloudNetwork(metered: false, useMeteredData: false),
       interval: () => const Duration(days: 1),
@@ -1040,7 +1064,7 @@ void main() {
     fixture.fullAt = clock;
     final timedSync = CloudSyncController(
       f.db,
-      sync.factory,
+      sync.connections,
       (p) => EnrichRunner(f.db, reader),
       network: () => const CloudNetwork(metered: false, useMeteredData: false),
       interval: () => const Duration(days: 1),
@@ -1088,7 +1112,7 @@ void main() {
 
     final realRepo = CloudAccountRepository(
       f.db,
-      controller.factory,
+      controller.connections(),
       controller,
       f,
     );

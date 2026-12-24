@@ -17,7 +17,6 @@ import '../../screens/now_playing/ui/favorite_button.dart';
 import '../../screens/settings/state/app_color_tint.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../state/right_panel.dart';
-import 'panel_toggle_button.dart';
 
 /// Left-part widths below which the bar drops controls: under [wide] no
 /// volume, sleep timer or favorite; under [narrow] no shuffle or repeat.
@@ -211,12 +210,13 @@ class _ToolsPart extends ConsumerWidget {
           tooltip: l10n.playbackLyrics,
           onPressed: panel.open,
         ),
-        PanelToggleButton(
+        KTonalToggleButton(
           // Keyed: the buttons before it come and go with the bar's width, and
           // the toggle must keep its state and focus when they do.
           key: const ValueKey('queue-toggle'),
           icon: KIcons.queueMusic,
           tooltip: l10n.playbackNavQueue,
+          size: KIconSize.md,
           selected: queueOpen,
           onPressed: () => ref
               .read(rightPanelProvider.notifier)

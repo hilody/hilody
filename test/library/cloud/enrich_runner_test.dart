@@ -39,6 +39,7 @@ import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 import 'fixture.dart';
+import '../../support/test_cloud_connections.dart';
 
 class Covers extends Fixture {
   int requests = 0;
@@ -316,7 +317,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => newKey,
           metered: () => false,
@@ -489,14 +490,14 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) {
+          connections: testCloudConnections((kind, request) {
             if (kind == SourceKind.subsonic) {
-              return address.host == 'sub-fail.example'
+              return Uri.parse(request.root!).host == 'sub-fail.example'
                   ? SubsonicProvider(failServer.client)
                   : SubsonicProvider(okServer.client);
             }
             return f;
-          },
+          }),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => keyOk,
           metered: () => false,
@@ -606,7 +607,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => newKey,
           metered: () => false,
@@ -672,7 +673,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async {
             remoteFetches++;
@@ -756,7 +757,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => newKey,
           metered: () => false,
@@ -899,8 +900,11 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) =>
-              kind == SourceKind.subsonic ? SubsonicProvider(server.client) : f,
+          connections: testCloudConnections(
+            (kind, request) => kind == SourceKind.subsonic
+                ? SubsonicProvider(server.client)
+                : f,
+          ),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => subKey,
           metered: () => false,
@@ -999,8 +1003,10 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) =>
-              kind == SourceKind.subsonic ? SubsonicProvider(subClient) : f,
+          connections: testCloudConnections(
+            (kind, request) =>
+                kind == SourceKind.subsonic ? SubsonicProvider(subClient) : f,
+          ),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => subKey1,
           metered: () => false,
@@ -1036,7 +1042,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => 'aa/0123456789abcdef0123456789abcdef',
           metered: () => false,

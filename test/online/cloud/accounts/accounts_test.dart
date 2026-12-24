@@ -38,6 +38,7 @@ import '../../../database/support/test_db.dart' show addTrack;
 import '../../../library/cloud/fixture.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/test_cloud_connections.dart';
 
 class _Server extends Fixture {
   SourceErrorKind? failure;
@@ -800,10 +801,10 @@ void main() {
           cloudAccountRepositoryProvider.overrideWith(
             (ref) => CloudAccountRepository(
               f.db,
-              (kind, address, user, {password, storedAuth}) {
+              testCloudConnections((kind, request) {
                 f.auth = const {'mode': 'token', 't': 'tok', 's': 'salt'};
                 return f;
-              },
+              }),
               f,
               ref.watch(cloudAccountPrefsProvider.notifier),
             ),
@@ -910,10 +911,10 @@ void main() {
           cloudAccountRepositoryProvider.overrideWith(
             (ref) => CloudAccountRepository(
               f.db,
-              (kind, address, user, {password, storedAuth}) {
+              testCloudConnections((kind, request) {
                 f.auth = const {'mode': 'token', 't': 'tok', 's': 'salt'};
                 return f;
-              },
+              }),
               f,
               ref.watch(cloudAccountPrefsProvider.notifier),
             ),
@@ -1350,9 +1351,10 @@ void main() {
         for (var i = 0; i < 4; i++)
           RemoteEntry(locator: 'song$i', name: 'song$i'),
       ];
+      final connections = testCloudConnections((_, _) => f);
       final sync = CloudSyncController(
         f.db,
-        (kind, address, user, {password, storedAuth}) => f,
+        () => connections,
         (_) => EnrichRunner(
           f.db,
           (track, _) async => TagRead(path: track.locator),
@@ -1363,7 +1365,12 @@ void main() {
         maintenance: () async {},
       );
       addTearDown(sync.dispose);
-      final realRepo = CloudAccountRepository(f.db, sync.factory, sync, f);
+      final realRepo = CloudAccountRepository(
+        f.db,
+        sync.connections(),
+        sync,
+        f,
+      );
       await f.repo.addLibraryFolder(uid, '');
       await sync.pauseEnrich(uid);
       await sync.trigger(uid);
@@ -1847,7 +1854,7 @@ void main() {
 
 class _PostCommitFailRepo extends CloudAccountRepository {
   _PostCommitFailRepo(Fixture f, this._entered, this._afterCommit)
-    : super(f.db, f.repo.factory, f, f);
+    : super(f.db, f.repo.connections, f, f);
   final Completer<void> _entered;
   final Future<void> _afterCommit;
 
@@ -1868,7 +1875,7 @@ class _PostCommitFailRepo extends CloudAccountRepository {
 class _SlowDuplicateRepo extends CloudAccountRepository {
   _SlowDuplicateRepo(Fixture f, Future<void> gate, Completer<void> entered)
     : _accounts = _GatedAccountsQuery(f.db, gate, entered),
-      super(f.db, f.repo.factory, f, f);
+      super(f.db, f.repo.connections, f, f);
   final CloudAccountsQuery _accounts;
   @override
   CloudAccountsQuery get accounts => _accounts;

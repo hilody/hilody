@@ -47,6 +47,7 @@ import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../playback/support/controller_harness.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/test_cloud_connections.dart';
 
 class _FakeNetworkCost implements NetworkCost {
   NetworkCostLevel _current = NetworkCostLevel.unmetered;
@@ -182,8 +183,9 @@ void main() {
     providers = {};
     sessions = CloudAccountSessions(
       db,
-      (kind, address, user, {password, storedAuth}) =>
-          providers['$kind:$user']!,
+      testCloudConnections(
+        (kind, request) => providers['$kind:${request.user}']!,
+      ),
       isNeedsLogin: needsLoginUids.contains,
       onAuthFailed: (uid) {
         needsLoginUids.add(uid);
