@@ -88,10 +88,12 @@ void main() {
     });
 
     group('a size stated too small', () {
-      // 128 kbps at 44.1 kHz: 417 bytes a frame. MPEG-2, 64 kbps at
-      // 22.05 kHz: 208.
+      // 128 kbps at 44.1 kHz: 417 bytes a frame, 418 when padded. MPEG-2,
+      // 64 kbps at 22.05 kHz: 208. MPEG-2.5, 64 kbps at 11.025 kHz: 417.
       const frame1 = (header: [0xFF, 0xFB, 0x90, 0x00], length: 417);
+      const padded = (header: [0xFF, 0xFB, 0x92, 0x00], length: 418);
       const frame2 = (header: [0xFF, 0xF3, 0x80, 0x00], length: 208);
+      const frame25 = (header: [0xFF, 0xE3, 0x80, 0x00], length: 417);
       Uint8List frames(({List<int> header, int length}) f, int count) =>
           concat([
             for (var i = 0; i < count; i++) ...[
@@ -104,7 +106,7 @@ void main() {
       final rest = junk(_window);
 
       test('the frames after the rest of the tag are found', () {
-        for (final f in [frame1, frame2]) {
+        for (final f in [frame1, padded, frame2, frame25]) {
           final head = concat([id3Tag(881), junk(575), frames(f, 3), rest]);
           expect(_sniff(head), _format('mp3'));
         }
@@ -125,6 +127,14 @@ void main() {
       test('a playlist marker before the frames is refused', () {
         final head = concat([id3Tag(881), m3uText(), frames(frame1, 3), rest]);
         expect(_sniff(head), isA<SniffRefused>());
+        // Also past the first window, in the bytes read for the frames.
+        final late = concat([
+          id3Tag(_window),
+          m3uText(),
+          frames(frame1, 3),
+          rest,
+        ]);
+        expect(_sniff(late), isA<SniffRefused>());
       });
 
       test('a head that ends too early asks for more, a whole body not', () {

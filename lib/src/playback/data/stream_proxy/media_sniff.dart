@@ -66,7 +66,7 @@ String contentTypeOf(String format) => switch (format) {
 /// Decides what [head] (the first bytes of a body of [total] bytes) is.
 ///
 /// It answers only on a full window: `min(markerScan, total)` bytes, more when
-/// an ID3 tag (and the zero padding after it) needs it. A head that already
+/// an ID3 tag (the zero padding or the junk after it too) needs it. A head that already
 /// holds the whole body (`head.length >= total`) is final. The playlist
 /// marker scan covers every byte of [head], tag bytes included, so a
 /// playlist cannot hide behind a valid first frame. Only formats present in
