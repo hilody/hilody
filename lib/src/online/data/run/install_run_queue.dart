@@ -14,7 +14,7 @@ sealed class QueueResult<T> {
   const QueueResult();
 }
 
-/// The body ran (the last run, when it was cut once and run again).
+/// The body ran (the last run, when it was cut and run again).
 final class QueueRan<T> extends QueueResult<T> {
   const QueueRan(this.value);
   final T value;
@@ -25,7 +25,7 @@ final class QueueCancelled<T> extends QueueResult<T> {
   const QueueCancelled();
 }
 
-/// An urgent waiter cut the body a second time: it is not run a third time.
+/// A body that yields to priority was cut a second time: it is not run again.
 final class QueuePreempted<T> extends QueueResult<T> {
   const QueuePreempted();
 }
@@ -44,15 +44,16 @@ class InstallRunQueue {
   /// waiting; [QueueWaitExceeded] is thrown past [maxWait]; a throwing body
   /// rethrows and frees the slot.
   ///
-  /// A non-null [preemptedIf] makes the body preemptible: an [urgent]
-  /// priority waiter cancels its token, and if the result then satisfies
-  /// [preemptedIf] (a throwing predicate counts as no) the call waits again
-  /// (after the priority waiters, before the others) and runs once more; cut
-  /// twice it is [QueuePreempted]. With [yieldsToPriority] any priority
-  /// waiter cuts the body, urgent or not (also one already waiting when the
-  /// body starts), and the second wait is limited by [maxWait] again. A run
-  /// that finished before the cut landed is kept, and the caller's own cancel
-  /// wins: [QueueRan], no re-run.
+  /// A non-null [preemptedIf] makes the body preemptible: an [urgent] priority
+  /// waiter cancels its token, and if the result then satisfies [preemptedIf]
+  /// (a throwing predicate counts as no) the call waits again (after the
+  /// priority waiters, before the others) and runs again, as often as it is
+  /// cut: each cut is the player asking for a link, and [cancel] ends it. With
+  /// [yieldsToPriority] (background work) any priority waiter cuts the body,
+  /// urgent or not (also one already waiting when the body starts), the second
+  /// wait is limited by [maxWait] again, and cut twice it is [QueuePreempted].
+  /// A run that finished before the cut landed is kept, and the caller's own
+  /// cancel wins: [QueueRan], no re-run.
   Future<QueueResult<T>> run<T>(
     String installId,
     Future<T> Function(RunCancel turn) body, {
@@ -73,7 +74,7 @@ class InstallRunQueue {
       final t = await _wait(existing, waiter, cancel, maxWait);
       if (t == _Turn.cancelled) return QueueCancelled<T>();
     }
-    var cuts = 0;
+    var wasCut = false;
     while (true) {
       final lane = _lanes[installId]!;
       final flight = _Flight(
@@ -101,17 +102,21 @@ class InstallRunQueue {
         _release(installId);
         return QueueRan<T>(result);
       }
+      if (yieldsToPriority && wasCut) {
+        _release(installId);
+        return QueuePreempted<T>();
+      }
+      wasCut = true;
       final again = _Waiter(priority: false, urgent: false);
-      if (++cuts == 1) lane.addResumed(again);
+      lane.addResumed(again);
       _release(installId);
-      if (cuts > 1) return QueuePreempted<T>();
-      final second = await _wait(
+      final next = await _wait(
         lane,
         again,
         cancel,
         yieldsToPriority ? maxWait : null,
       );
-      if (second == _Turn.cancelled) {
+      if (next == _Turn.cancelled) {
         return QueueCancelled<T>();
       }
     }

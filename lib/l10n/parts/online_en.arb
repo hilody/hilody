@@ -31,6 +31,15 @@
     }
   },
   "onlineServerDownMessage": "The source's server is not answering. Try again in a few minutes.",
+  "onlineBusyTitle": "{source} is busy.",
+  "@onlineBusyTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineBusyMessage": "The source is doing something else, such as opening a song. Try again.",
   "onlineNeedsConfigTitle": "Needs setting up: {field}",
   "@onlineNeedsConfigTitle": {
     "placeholders": {

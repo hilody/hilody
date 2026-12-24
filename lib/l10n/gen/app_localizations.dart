@@ -20614,6 +20614,18 @@ abstract class AppLocalizations {
   /// **'The source\'s server is not answering. Try again in a few minutes.'**
   String get onlineServerDownMessage;
 
+  /// No description provided for @onlineBusyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is busy.'**
+  String onlineBusyTitle(String source);
+
+  /// No description provided for @onlineBusyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The source is doing something else, such as opening a song. Try again.'**
+  String get onlineBusyMessage;
+
   /// No description provided for @onlineNeedsConfigTitle.
   ///
   /// In en, this message translates to:

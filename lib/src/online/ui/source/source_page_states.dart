@@ -78,8 +78,8 @@ class SourcePageStateView extends ConsumerWidget {
       case SourcePageReady():
         return const SizedBox.shrink();
       case SourcePageFailed(:final failure, :final retryAt, :final span):
-        // Busy and internal (unreadable settings, abandoned home) have no
-        // strip with a retry, so the retry view stands in for them.
+        // Busy keeps the header's search, and internal (unreadable settings,
+        // abandoned home) has no strip with a retry: both get the retry view.
         if (failure.kind == OnlineFailureKind.busy ||
             failure.kind == OnlineFailureKind.internal) {
           return TabFailureView(

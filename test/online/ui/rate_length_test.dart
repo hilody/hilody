@@ -27,6 +27,7 @@ void main() {
       failureStyleOf(OnlineFailureKind.pluginChanged),
       OnlineFailureStyle.serverDown,
     );
+    expect(failureStyleOf(OnlineFailureKind.busy), OnlineFailureStyle.busy);
     expect(
       failureStyleOf(OnlineFailureKind.blockedHost),
       OnlineFailureStyle.invalid,

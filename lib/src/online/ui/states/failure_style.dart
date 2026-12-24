@@ -8,6 +8,9 @@ enum OnlineFailureStyle {
   /// The source's server does not answer.
   serverDown,
 
+  /// The app gave the source other work first: nothing is wrong with it.
+  busy,
+
   /// 429 or a pause.
   rateLimited,
 
@@ -25,10 +28,10 @@ OnlineFailureStyle failureStyleOf(OnlineFailureKind kind) => switch (kind) {
   OnlineFailureKind.network => OnlineFailureStyle.offline,
   OnlineFailureKind.server ||
   OnlineFailureKind.timeout ||
-  OnlineFailureKind.busy ||
   OnlineFailureKind.gone ||
   OnlineFailureKind.unsupported ||
   OnlineFailureKind.pluginChanged => OnlineFailureStyle.serverDown,
+  OnlineFailureKind.busy => OnlineFailureStyle.busy,
   OnlineFailureKind.rateLimited ||
   OnlineFailureKind.paused => OnlineFailureStyle.rateLimited,
   OnlineFailureKind.needsConfig ||

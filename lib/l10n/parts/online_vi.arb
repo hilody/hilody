@@ -31,6 +31,15 @@
     }
   },
   "onlineServerDownMessage": "Máy chủ của nguồn không trả lời. Thử lại sau ít phút.",
+  "onlineBusyTitle": "{source} đang bận.",
+  "@onlineBusyTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineBusyMessage": "Nguồn đang làm việc khác, ví dụ mở bài hát. Thử lại.",
   "onlineNeedsConfigTitle": "Cần cấu hình: {field}",
   "@onlineNeedsConfigTitle": {
     "placeholders": {

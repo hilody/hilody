@@ -23,7 +23,7 @@ export 'ai_run_options.dart' show AiRunOptions;
 /// sections, `genre`, `album`, `playlist`, `artist`, `related`, `resolve`).
 ///
 /// Every call goes through the shared per-install queue as a non-priority,
-/// preemptible run (the current track's `stream` may cut it once), with
+/// preemptible run (the current track's `stream` may cut it), with
 /// inputs never logged. A locked install, or a lock state that cannot be
 /// read, runs nothing (fail closed). Every call takes the install's
 /// [DeclaredScripts] first; the install id is theirs.
