@@ -6,6 +6,8 @@ import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
 
+import '../../support/test_cloud_connections.dart';
+
 const caps = ScanCapabilities(
   listingMode: ListingMode.propfindDepth1,
   changeSignal: ChangeSignal.treeEtag,
@@ -28,7 +30,8 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
   );
   late final repo = CloudAccountRepository(
     db,
-    (kind, address, user, {password, storedAuth}) {
+    testCloudConnections((kind, request) {
+      final CloudOpenRequest(:password, :storedAuth) = request;
       if ((password == null) == (storedAuth == null)) throw ArgumentError();
       restored = storedAuth;
       auth =
@@ -41,7 +44,7 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
                 }
               : {'password': password});
       return this;
-    },
+    }),
     this,
     this,
   );

@@ -36,6 +36,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/test_cloud_connections.dart';
 
 class _MemSettings implements SettingsStore {
   final _data = <String, Object?>{};
@@ -258,7 +259,7 @@ void main() {
 
       final sessions = CloudAccountSessions(
         db,
-        (kind, address, user, {password, storedAuth}) {
+        testCloudConnections((kind, request) {
           providerVersion++;
           final version = providerVersion;
           return _FakeLyricsProvider((locator, cancel) {
@@ -272,7 +273,7 @@ void main() {
             }
             return Future.value(const Ok('[00:09.00]Fresh account lyrics'));
           });
-        },
+        }),
         isNeedsLogin: (_) => false,
         onAuthFailed: authFailed.add,
       );

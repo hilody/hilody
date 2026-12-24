@@ -418,10 +418,10 @@ void main() {
     final address = (SourceAddress.parse(
       'http://127.0.0.1:${server.port}',
     ) as Ok<SourceAddress, Object>).value;
-    final provider = services.factory(
+    final provider = services.connections.openCheck(
       'webdav',
-      address,
-      'user',
+      root: address.toString(),
+      user: 'user',
       password: 'pw',
     );
 

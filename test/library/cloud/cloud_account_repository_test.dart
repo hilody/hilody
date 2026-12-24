@@ -275,7 +275,7 @@ void main() {
       final entered = Completer<void>();
       final queuedRepo = CloudAccountRepository(
         f.db,
-        f.repo.factory,
+        f.repo.connections,
         _GatedSync(f, gate.future, entered),
         f,
       );

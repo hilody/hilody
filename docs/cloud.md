@@ -75,8 +75,8 @@ User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (pl
 Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 - **Root wiring (`lib/hilody.dart`):** `buildHilodyRoot` installs
-  `cloudServicesOverride` (factory, which opens the registered cloud source of
-  the kind, `CloudTagDecoder`, `SaveCloudCover`, metering;
+  `cloudServicesOverride` (`CloudConnections`, `CloudTagDecoder`,
+  `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
   `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
@@ -84,6 +84,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
+- **Connections (`CloudConnections`, `data/cloud/cloud_connections.dart`):**
+  the only place that opens a provider of a registered `CloudSource`; whoever
+  opens one gives it back, which closes a `ClosableProvider`. `openAccount`
+  opens a stored account, `openCheck` only checks a login (no account uid),
+  `usable` also refuses a locked kind. A provider whose `RemoteScanProvider`
+  does not match `traits.scansIntoLibrary` throws `CloudSourceMisconfigured`.
+  What is still open is closed with the services and by a before-exit hook.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
   normalized address/username, `sources`, and enabled `source_mounts` in one
   transaction. Live duplicate -> `AlreadyAdded`; matching tombstone revives
@@ -105,7 +112,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `SubsonicSource` and `WebDavSource`
-  (`lib/src/storage/data/`) build the providers.
+  (`lib/src/storage/data/`) build the providers and their browse adapters.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
   >= 1 hit or no samples -> address-only change; all not-found -> atomic rebase
@@ -179,10 +186,12 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 ## Playback, play touch, and lyrics
 
 - **`CloudAccountSessions` (`lib/src/library/data/cloud/playback/cloud_account_sessions.dart`):**
-  watches live `sources` + `source_mounts`, caches one `StorageProvider`/uid,
+  watches live `sources` + `source_mounts`, caches one `StorageProvider`/uid
+  (`providerFor` answers it or a `CloudProviderFailure`),
   ignoring viewed-account prefs so any live account plays, serves lyrics, and
   refreshes metadata. Credential/address edits or removals drop the session and
-  notify listeners (stopping playthroughs + in-flight lyrics).
+  notify listeners (stopping playthroughs + in-flight lyrics), then give the
+  provider back. `providerFor` never asks for the licence.
 - **Loopback playback (`CloudRemotePlayback`, `CloudRouteHandler`, `CloudUpstreamOpener`):**
   `cloudPlaybackProvider` -> `cloudRemotePlaybackProvider`; serves
   `source-cloud/<uid>/<trackId>` on its own loopback listener over `stream_proxy/`
@@ -325,8 +334,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `webDavDepth1`, `supportsServerSearch == false`). Both interactive browse
   adapters pass `cloudBrowseRequestDeadline` (9 s, under
   `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
-  `rateLimited`. `browseFor(provider, uid)`
-  maps adapters; callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+  `rateLimited`. `CloudConnections.browse`
+  asks the source for the adapter; callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
   `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).

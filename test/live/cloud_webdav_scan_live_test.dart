@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/domain/cloud/network_rules.dart';
@@ -237,24 +238,14 @@ class _Fixture {
     overrides: [settingsStoreProvider.overrideWithValue(MemorySettingsStore())],
   );
   late final favorites = FavoritesRepository(db);
-  StorageProvider createProvider(
-    String kind,
-    SourceAddress address,
-    String user, {
-    String? password,
-    Map<String, Object?>? storedAuth,
-  }) => const WebDavSource().open(
-    CloudOpenRequest(
-      http: http,
-      root: address.toString(),
-      user: user,
-      password: password,
-      storedAuth: storedAuth,
-    ),
+  late final connections = CloudConnections(
+    http: http,
+    sourceOf: (_) => const WebDavSource(),
+    blockOf: (_) => null,
   );
   late final sync = CloudSyncController(
     db,
-    createProvider,
+    () => connections,
     (p) => EnrichRunner.webDav(
       db,
       p as WebDavProvider,
@@ -280,7 +271,7 @@ class _Fixture {
   );
   late final repo = CloudAccountRepository(
     db,
-    createProvider,
+    connections,
     sync,
     prefs.read(cloudAccountPrefsProvider.notifier),
   );

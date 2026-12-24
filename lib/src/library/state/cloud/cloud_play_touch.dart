@@ -36,7 +36,7 @@ final cloudAccountSessionsProvider = Provider<CloudAccountSessions>((ref) {
   final sync = ref.watch(cloudSyncProvider);
   final sessions = CloudAccountSessions(
     db,
-    services.factory,
+    services.connections,
     isNeedsLogin: (uid) => sync.status(uid).phase == SyncPhase.needsLogin,
     onAuthFailed: sync.reportAuthFailed,
   );
@@ -364,7 +364,9 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
     importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
       await sessions.ready;
       if (!ref.mounted) return;
-      final provider = sessions.providerFor(uid);
+      final provider = sessions
+          .providerFor(uid)
+          .fold<StorageProvider?>((p) => p, (_) => null);
       if (provider == null) return;
       await webDavCovers.load(
         sourceId,

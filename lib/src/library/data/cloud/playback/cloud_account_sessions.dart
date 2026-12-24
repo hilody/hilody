@@ -7,9 +7,8 @@ import 'package:logging/logging.dart';
 import '../../../../database/database.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
-import '../cloud_account_repository.dart' show CloudFactory;
-import '../cloud_address.dart';
-import '../cloud_credentials.dart';
+import '../../../../extension/domain/cloud_source_block.dart';
+import '../cloud_connections.dart';
 
 final _log = Logger('cloud.sessions');
 
@@ -20,6 +19,26 @@ typedef CloudLiveAccount = ({
   String name,
   bool needsLogin,
 });
+
+enum CloudProviderFailure {
+  /// The account list has not been read yet, or the sessions are closed.
+  notReady,
+
+  /// No live account with this uid.
+  removed,
+
+  /// The login was refused, or there are no stored credentials.
+  needsLogin,
+
+  /// This build has no source of this kind.
+  notRegistered,
+
+  /// The source breaks its own contract.
+  misconfigured,
+
+  /// Anything else while building the provider.
+  failed,
+}
 
 class _Entry {
   _Entry({
@@ -44,7 +63,7 @@ class _Entry {
 class CloudAccountSessions {
   CloudAccountSessions(
     this._db,
-    this._factory, {
+    this._connections, {
     required this.isNeedsLogin,
     required this.onAuthFailed,
   }) {
@@ -62,7 +81,7 @@ class CloudAccountSessions {
   }
 
   final AppDatabase _db;
-  final CloudFactory _factory;
+  final CloudConnections _connections;
   final bool Function(String uid) isNeedsLogin;
   final void Function(String uid) onAuthFailed;
 
@@ -93,46 +112,57 @@ class CloudAccountSessions {
 
   String nameOf(String uid) => _entries[uid]?.source.name ?? '';
 
-  /// Returns a cached authenticated [StorageProvider] for [uid], or null if
-  /// the account is not live, needs login, or has unusable credentials.
-  StorageProvider? providerFor(String uid) {
-    if (_closed) return null;
+  /// Returns the cached authenticated [StorageProvider] for [uid], opening it
+  /// when needed, or why there is none. Never asks for the licence: a song
+  /// that is playing plays to its end.
+  Result<StorageProvider, CloudProviderFailure> providerFor(String uid) {
+    if (_closed || !isReady) return const Err(CloudProviderFailure.notReady);
     final entry = _entries[uid];
-    if (entry == null || isNeedsLogin(uid)) return null;
+    if (entry == null) return const Err(CloudProviderFailure.removed);
+    if (isNeedsLogin(uid)) return const Err(CloudProviderFailure.needsLogin);
     final existing = entry.provider;
-    if (existing != null) return existing;
-    final user = entry.source.account;
-    if (user == null) return null;
+    if (existing != null) return Ok(existing);
     try {
-      final created = _factory(
-        entry.source.kind,
-        cloudAddressOf(entry.source, entry.mount),
-        user,
-        storedAuth: cloudAuth(entry.source.configJson),
-      );
-      return entry.provider = created;
+      return Ok(entry.provider = _connections.openAccount(entry.source));
+    } on CloudSourceBlocked {
+      return const Err(CloudProviderFailure.notRegistered);
+    } on CloudSourceMisconfigured catch (e) {
+      _log.warning('cloud provider build failed (${e.runtimeType})');
+      return const Err(CloudProviderFailure.misconfigured);
     } on Object catch (e) {
       _log.warning('cloud provider build failed (${e.runtimeType})');
-      return null;
+      return Err(
+        e is SourceError && e.kind == SourceErrorKind.authFailed
+            ? CloudProviderFailure.needsLogin
+            : CloudProviderFailure.failed,
+      );
     }
+  }
+
+  void _giveBack(StorageProvider? provider) {
+    if (provider != null) unawaited(_connections.giveBack(provider));
   }
 
   /// Returns the cached [SubsonicClient] for [uid], or null when unavailable.
   SubsonicClient? subsonicClientFor(String uid) {
-    final provider = providerFor(uid);
+    final provider = providerFor(uid)
+        .fold<StorageProvider?>((p) => p, (_) => null);
     return provider is SubsonicProvider ? provider.client : null;
   }
 
   void reportAuthFailed(String uid) {
     final entry = _entries[uid];
-    if (entry != null) entry.provider = null;
+    final provider = entry?.provider;
+    entry?.provider = null;
     onAuthFailed(uid);
+    _giveBack(provider);
   }
 
   void _onRows(List<TypedResult> rows) {
     if (_closed) return;
     final next = <String, _Entry>{};
     final dropped = <String>[];
+    final stale = <StorageProvider?>[];
     for (final row in rows) {
       final source = row.readTable(_db.sources);
       final mount = row.readTable(_db.sourceMounts);
@@ -148,11 +178,14 @@ class CloudAccountSessions {
         entry.provider = prev.provider;
       } else if (prev != null) {
         dropped.add(source.uid);
+        stale.add(prev.provider);
       }
       next[source.uid] = entry;
     }
     for (final uid in _entries.keys) {
-      if (!next.containsKey(uid)) dropped.add(uid);
+      if (next.containsKey(uid)) continue;
+      dropped.add(uid);
+      stale.add(_entries[uid]!.provider);
     }
     _entries
       ..clear()
@@ -163,6 +196,7 @@ class CloudAccountSessions {
         listener(uid);
       }
     }
+    stale.forEach(_giveBack);
   }
 
   void _onError(Object e) {
@@ -174,6 +208,9 @@ class CloudAccountSessions {
     _closed = true;
     await _sub?.cancel();
     _sub = null;
+    for (final entry in _entries.values) {
+      _giveBack(entry.provider);
+    }
     _entries.clear();
     _dropListeners.clear();
     if (!_ready.isCompleted) _ready.complete();

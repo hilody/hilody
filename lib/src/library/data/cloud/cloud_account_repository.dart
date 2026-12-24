@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:drift/drift.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -6,15 +8,8 @@ import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_address.dart';
+import 'cloud_connections.dart';
 import 'cloud_credentials.dart';
-
-typedef CloudFactory = StorageProvider Function(
-  String kind,
-  SourceAddress address,
-  String username, {
-  String? password,
-  Map<String, Object?>? storedAuth,
-});
 
 abstract interface class AccountEvents {
   Future<void> select(String kind, String uid);
@@ -68,13 +63,17 @@ class NeedsPassword extends AccountResult {}
 class CloudAccountRepository {
   CloudAccountRepository(
     this.db,
-    this.factory,
+    this.connections,
     this.sync,
     this.events, {
     this.defaultCancel,
+    this.wrapCheck,
   }) : accounts = CloudAccountsQuery(db);
   final AppDatabase db;
-  final CloudFactory factory;
+  final CloudConnections connections;
+
+  /// Guards the provider of an add or edit check.
+  final StorageProvider Function(StorageProvider)? wrapCheck;
   final AccountSync sync;
   final AccountEvents events;
   final CancelToken? defaultCancel;
@@ -87,30 +86,33 @@ class CloudAccountRepository {
     }
   }
 
-  Future<({StorageProvider provider, Map<String, Object?> auth})> _connect(
+  /// Opens a provider only to check a login. The caller gives it back.
+  StorageProvider _openCheck(
     String kind,
     SourceAddress address,
     String user, {
     String? password,
     Map<String, Object?>? storedAuth,
     CancelToken? cancel,
-  }) async {
-    if (kind != SourceKind.webdav && kind != SourceKind.subsonic) {
-      throw ArgumentError('Unsupported account');
-    }
+  }) {
+    connections.usable(kind);
     _checkCancel(cancel);
-    final provider = factory(
+    return connections.openCheck(
       kind,
-      address,
-      user,
+      root: address.toString(),
+      user: user,
       password: password,
       storedAuth: storedAuth,
     );
-    return switch (await provider.connect(cancel: cancel ?? CancelToken())) {
-      Err(:final error) => throw error,
-      Ok(:final value) => (provider: provider, auth: value.auth),
-    };
   }
+
+  Future<Map<String, Object?>> _connect(
+    StorageProvider provider,
+    CancelToken? cancel,
+  ) async => switch (await provider.connect(cancel: cancel ?? CancelToken())) {
+    Err(:final error) => throw error,
+    Ok(:final value) => value.auth,
+  };
 
   Future<AccountResult> add(
     String kind,
@@ -124,13 +126,19 @@ class CloudAccountRepository {
     final token = cancel ?? defaultCancel;
     _checkCancel(token);
     final url = normalizeCloudAddress(address);
-    final connection = await _connect(
+    final checked = _openCheck(
       kind,
       url,
       username,
       password: password,
       cancel: token,
     );
+    final Map<String, Object?> auth;
+    try {
+      auth = await _connect(wrapCheck?.call(checked) ?? checked, token);
+    } finally {
+      unawaited(connections.giveBack(checked));
+    }
     _checkCancel(token);
     final root = url.toString();
     final result = await db.transaction<AccountResult>(() async {
@@ -149,7 +157,7 @@ class CloudAccountRepository {
           now,
           name: displayName,
           account: username,
-          configJson: cloudConfig(old.configJson, connection.auth),
+          configJson: cloudConfig(old.configJson, auth),
           credentialRef: null,
         );
       } else {
@@ -164,7 +172,7 @@ class CloudAccountRepository {
                 name: displayName,
                 account: Value(username),
                 root: Value(root),
-                configJson: Value(cloudConfig('{}', connection.auth)),
+                configJson: Value(cloudConfig('{}', auth)),
                 addedAt: now,
                 updatedAt: now,
               ),
@@ -275,15 +283,6 @@ class CloudAccountRepository {
     if (keep && !sameCloudOrigin(oldAddress, url)) {
       return NeedsPassword();
     }
-    final (:provider, :auth) = await _connect(
-      src.kind,
-      url,
-      user,
-      password: keep ? null : password,
-      storedAuth: keep ? cloudAuth(src.configJson) : null,
-      cancel: token,
-    );
-    _checkCancel(token);
     Future<DuplicateOf?> duplicate() async {
       final match = await remoteSourceIdentity(db, src.kind, user, root);
       if (match.sourceId != null &&
@@ -294,42 +293,58 @@ class CloudAccountRepository {
       return null;
     }
 
-    if (await duplicate() case final DuplicateOf match) return match;
-    _checkCancel(token);
+    final checked = _openCheck(
+      src.kind,
+      url,
+      user,
+      password: keep ? null : password,
+      storedAuth: keep ? cloudAuth(src.configJson) : null,
+      cancel: token,
+    );
+    final Map<String, Object?> auth;
     var rebase = false;
-    if (src.kind == SourceKind.webdav && root != old) {
-      final keys = (await liveRemoteLibraryFolders(
-        db,
-        src.id,
-      )).map((f) => f.folderKey).toList();
-      final tracks = await db
-          .customSelect(
-            "SELECT locator FROM tracks WHERE source_id=? AND locator NOT GLOB '../*' ORDER BY status='present' DESC,id LIMIT 5",
-            variables: [Variable(src.id)],
-          )
-          .map((r) => r.read<String>('locator'))
-          .get();
-      final samples = tracks.isEmpty ? keys.take(5).toList() : tracks;
-      if (samples.isNotEmpty &&
-          !await _found(
-            provider as RemoteScanProvider,
-            samples,
-            cancel: token,
-          )) {
-        _checkCancel(token);
-        final Set<String> outside;
-        try {
-          outside = outsideKeys(old, root, keys);
-        } on ArgumentError {
-          return DifferentRoot(
-            AccountPrefill(src.kind, root, user, webDavPrefillPassword(auth)),
-          );
+    try {
+      final provider = wrapCheck?.call(checked) ?? checked;
+      auth = await _connect(provider, token);
+      _checkCancel(token);
+      if (await duplicate() case final DuplicateOf match) return match;
+      _checkCancel(token);
+      if (src.kind == SourceKind.webdav && root != old) {
+        final keys = (await liveRemoteLibraryFolders(
+          db,
+          src.id,
+        )).map((f) => f.folderKey).toList();
+        final tracks = await db
+            .customSelect(
+              "SELECT locator FROM tracks WHERE source_id=? AND locator NOT GLOB '../*' ORDER BY status='present' DESC,id LIMIT 5",
+              variables: [Variable(src.id)],
+            )
+            .map((r) => r.read<String>('locator'))
+            .get();
+        final samples = tracks.isEmpty ? keys.take(5).toList() : tracks;
+        if (samples.isNotEmpty &&
+            !await _found(
+              provider as RemoteScanProvider,
+              samples,
+              cancel: token,
+            )) {
+          _checkCancel(token);
+          final Set<String> outside;
+          try {
+            outside = outsideKeys(old, root, keys);
+          } on ArgumentError {
+            return DifferentRoot(
+              AccountPrefill(src.kind, root, user, webDavPrefillPassword(auth)),
+            );
+          }
+          if (!(dropFolderKeys ?? const <String>{}).containsAll(outside)) {
+            return NeedsFolderDecision(outside);
+          }
+          rebase = true;
         }
-        if (!(dropFolderKeys ?? const <String>{}).containsAll(outside)) {
-          return NeedsFolderDecision(outside);
-        }
-        rebase = true;
       }
+    } finally {
+      unawaited(connections.giveBack(checked));
     }
     _checkCancel(token);
     final result = await sync.exclusive(uid, () {
