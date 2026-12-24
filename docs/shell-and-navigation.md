@@ -266,12 +266,39 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   stand still over the swiped pictures. The status bar's icons follow the top of
   the cover (`coverTopColorProvider`), and with the lyrics side up the top
   counts as dark whatever the cover. The page reports them through `statusInk`
-  and `MobilePlayerPanel` applies them while the panel is between half open and
-  half way to the queue, also under a sheet or a dialog, which never cover the
-  status bar. An opaque page over the whole screen hides the panel and takes
+  and `MobilePlayerPanel` applies them up to half way to the queue, also under a sheet or a dialog, which never cover the
+  status bar. They are the picture's only while the top edge of the page is
+  under the upper half of the bar: pulled further down, the page behind is what
+  shows there. An opaque page over the whole screen hides the panel and takes
   them back. The flight to the mini player or the queue strip starts from the
   whole picture with its shade; fade and shade go over the first 30 % of that
   way, and come in over the last 30 % of the way back.
+
+  `appearance.now_playing_cover = disc` (phone only) is the square kind's
+  layout and swipe with `KDiscCover` in the box: a record behind the album
+  cover, its label the same picture (one decode). The pages of a swipe stand
+  `discCoverStep` apart. The album cover is the flight's piece; the record goes
+  over the first 30 % of a flight and comes back over the last.
+
+  `appearance.now_playing_cover = turntable` (phone only) lays out the full
+  bleed and then `nowPlayingTurntable`: a stage from the top edge
+  (`NowPlayingTurntableStage`: the blurred cover as the ground, the slab, the
+  record, the fade into the page, the tonearm and the status shade), with no
+  seek band under the title, the time row staying. Where the stage does not fit
+  it is the full bleed, and the square in a window not higher than wide; where
+  the lyrics under the cover or the title leave it no room they go to the card.
+  The tonearm is the seek bar (`PlaybackTonearm`, see `seek-bar.md`). The
+  records stand `turntableStep` apart in a swipe (the ground cross fades, the
+  slab stands still, the arm is lifted); while the arm is dragged a swipe does
+  nothing. The label is the flight's piece: it turns the short way upright
+  while its circle becomes the target's corners, and the rest of the stage goes
+  and comes like the disc's record. With the lyrics on the cover the lyrics
+  side covers the stage, and record and arm are not drawn.
+
+  On both record kinds one `KRecordTurner` turns the labels (26° a second) only
+  while sound plays, there is a song and the records are what is seen: not
+  while paused or waiting, under the queue, during a flight, under a page that
+  covers it, in the background, with the lyrics side up or with reduced motion.
 
   `appearance.now_playing_cover = arc` (phone only) is the full-width cover cut
   by the circle of `ArcGeometry`, with a soft shadow and a dark rim, the seek
@@ -383,5 +410,5 @@ and `right_panel.dart` (`library.number_style` in
 | `app.pure_black` | `pureBlackSetting` / `pureBlackProvider` | `false` (AMOLED black base surface in dark mode) |
 | `app.motion` | `motionSetting` / `appMotionProvider` | `true` (`false` disables animations and transitions) |
 | `app.text_scale` | `textScaleSetting` / `appTextScaleProvider` | `100` (snapped to `textScaleSteps`: `80..150`) |
-| `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`, `arc`; an unknown name is `square`) |
+| `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`, `arc`, `disc`, `turntable`; an unknown name is `square`) |
 | `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |

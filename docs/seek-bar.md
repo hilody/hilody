@@ -76,6 +76,16 @@ said about the change, and no waveform is decoded.
   a level drag or one following the track never cancels. Left/Right seek 5 s; the
   semantics are a slider.
 
+## The turntable's tonearm
+
+The phone's turntable cover draws no seek band: `PlaybackTonearm` binds
+`KTonearm` to the player through the same path as the bar (`SeekSettling`: the
+scrub provider, the settling target). The stylus stands by the rim at the start
+and by the label at the end. A finger moved across the arm turns it and seeks
+on release (the elapsed time follows), a drag along the record is left to the
+swipe, Left/Right and the screen reader seek 5 s, and an unknown length is
+drawn but not seekable. No waveform is decoded.
+
 ## Waveform decode, cache, and loader
 
 - **Rust decode (`rust/crates/hilody_media/src/waveform/`):** symphonia decodes
