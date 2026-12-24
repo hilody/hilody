@@ -816,7 +816,8 @@ class TagFileRows extends StatelessWidget {
                     tooltip: l10n.tagEditCopyPath,
                     onPressed: () {
                       unawaited(Clipboard.setData(ClipboardData(text: value)));
-                      showAppSnackBar(context, l10n.tagEditCopied);
+                      // The desktop dialog has a toast host of its own.
+                      KSheetToastHost.show(context, l10n.tagEditCopied);
                     },
                   )
                 : null,

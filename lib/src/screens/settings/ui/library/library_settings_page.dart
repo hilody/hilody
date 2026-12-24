@@ -15,6 +15,7 @@ import 'cloud_settings_section.dart';
 import 'library_overview_card.dart';
 import 'organise_block.dart';
 import 'scan_rules_block.dart';
+import 'song_sources_section.dart';
 
 /// Settings › Library: the overview, the permissions (Android), the first-run
 /// blocks for folders and exclusions, then the scan rules, the arrangement and
@@ -46,6 +47,7 @@ class LibrarySettingsPage extends ConsumerWidget {
         const CloudSettingsSection(),
         const ScanRulesBlock(),
         const OrganiseBlock(),
+        const SongSourcesSection(),
         const RemovedBlock(),
       ],
     );

@@ -1,46 +1,37 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../plugins/state/plugin_store_providers.dart';
-import '../../domain/song_lookup/song_candidate.dart';
+import '../../../foundation/format/duration_clock.dart';
 import '../../domain/song_lookup/song_fill.dart';
 import '../../domain/song_lookup/song_match.dart';
+import '../../domain/song_lookup/song_rows.dart';
 import '../../domain/tags/tag_editor.dart';
-import '../../domain/tags/track_edits.dart';
 import '../../state/scan/read_rules_settings.dart';
 import '../../state/song_lookup/song_lookup_providers.dart';
-import 'song_lookup_compare.dart';
-import 'tag_field.dart';
+import '../../state/song_lookup/song_sources_providers.dart';
+import 'song_lookup_model.dart';
+import 'song_lookup_sources.dart';
 
-final _log = Logger('library.song_lookup');
+export 'song_lookup_model.dart' show songLookupShowAfter;
 
-const _maxQueryLength = 300;
+/// The result the user tapped and the name of the source it is filled from.
+typedef SongLookupPick = ({SongRowEntry entry, String source});
 
-/// After this long a running lookup says why it takes so long.
-const songLookupSlowAfter = Duration(seconds: 5);
-
-enum _Step { find, compare, pick }
-
-/// Looks the one song of [draft] up and lets the user choose what to fill in.
-/// The chosen rows, or null when closed. [draft] is only read.
-Future<List<SongFillRow>?> showSongLookup(
+/// Asks every source that is on about the one song of [draft] and lets the
+/// user tap a result. Null when closed. [draft] is only read.
+Future<SongLookupPick?> showSongLookup(
   BuildContext context, {
   required TagDraft draft,
-}) => showKSheet<List<SongFillRow>>(
+}) => showKSheet<SongLookupPick>(
   context,
   maxWidth: 460,
-  desktopMaxHeight: 720,
+  desktopMaxHeight: 640,
   fixedHeight: true,
-  // Dragging down would skip the step back.
-  draggable: false,
-  // A toast from the sheet has to show over it.
-  builder: (context) => KSheetToastHost(child: _SongLookupSheet(draft: draft)),
+  builder: (context) => _SongLookupSheet(draft: draft),
 );
 
 class _SongLookupSheet extends ConsumerStatefulWidget {
@@ -53,505 +44,478 @@ class _SongLookupSheet extends ConsumerStatefulWidget {
 }
 
 class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
-  final _title = TextEditingController();
-  final _artist = TextEditingController();
-  final _focus = FocusNode(debugLabel: 'song lookup', skipTraversal: true);
-  _Step _step = _Step.find;
-
-  /// The plugin of the last search, and the one the texts name.
-  PluginRow? _asked;
-  PluginRow? _row;
-
-  RunCancel? _cancel;
-  bool _running = false;
-  bool _slow = false;
-  Timer? _slowTimer;
-  SongLookupResult? _result;
-  List<SongMatch> _matches = const [];
-  Timer? _countdown;
-
-  /// The seconds a busy server was first said to need.
-  int _busySeconds = 0;
-
-  SongMatch? _match;
-  SongQuery _query = const SongQuery(title: '');
-  SongRelease? _release;
-  SongFill? _fill;
-  final _ticked = <TrackEditField>{};
-  bool _group = true;
+  late final SongLookupModel _model;
 
   @override
   void initState() {
     super.initState();
     final draft = widget.draft;
-    final query = songLookupQuery(
-      draft.shown(.title) ?? '',
-      draft.shown(.artist) ?? '',
-      rules: ref.read(currentReadRulesProvider).artistSplit,
+    final rules = ref.read(currentReadRulesProvider).artistSplit;
+    final sources = ref.read(songSourcesProvider) ?? const <SongSource>[];
+    final round = ref.read(songLookupClientProvider).ask(
+      songLookupQuery(
+        draft.shown(.title) ?? '',
+        draft.shown(.artist) ?? '',
+        rules: rules,
+      ),
+      [
+        for (final s in sources)
+          if (s.enabled) s.id,
+      ],
     );
-    _title.text = _limit(query.title);
-    _artist.text = _limit(query.artist);
+    _model = SongLookupModel(
+      round: round,
+      sources: sources,
+      results: SongResults(
+        query: round.query,
+        sourceOrder: [for (final s in sources) s.id],
+        albums: songAlbums(draft),
+        durationMs: draft.songs.single.durationMs,
+        rules: rules,
+      ),
+    );
   }
-
-  static String _limit(String text) =>
-      text.characters.take(_maxQueryLength).toString();
 
   @override
   void dispose() {
-    _stop();
-    _title.dispose();
-    _artist.dispose();
-    _focus.dispose();
+    _model.dispose();
     super.dispose();
-  }
-
-  void _stop() {
-    _cancel?.cancel();
-    _cancel = null;
-    _slowTimer?.cancel();
-    _countdown?.cancel();
-    _running = false;
-    _slow = false;
-  }
-
-  DateTime _now() => ref.read(songLookupPacerProvider).now();
-
-  Duration get _busyLeft {
-    final result = _result;
-    if (result is! SongLookupServerBusy) return Duration.zero;
-    final left = result.until.difference(_now());
-    return left.isNegative ? Duration.zero : left;
-  }
-
-  static int _ceilSeconds(Duration d) => (d.inMilliseconds / 1000).ceil();
-
-  bool get _canSearch =>
-      !_running && _busyLeft == Duration.zero && _title.text.trim().isNotEmpty;
-
-  /// The main button: turns the setting on first when it is off.
-  Future<void> _go() async {
-    if (!_canSearch) return;
-    if (!ref.read(songLookupEnabledProvider)) {
-      final failed = AppLocalizations.of(context).settingsSaveFailed;
-      try {
-        await ref.read(songLookupEnabledProvider.notifier).set(true);
-      } on Object catch (e, st) {
-        // The user agreed: search anyway.
-        _log.warning('saving the lookup setting failed', e, st);
-        if (mounted) KSheetToastHost.show(context, failed);
-      }
-      if (!mounted) return;
-    }
-    await _search();
-  }
-
-  Future<void> _search() async {
-    if (!_canSearch) return;
-    _stop();
-    final cancel = _cancel = RunCancel();
-    setState(() {
-      _asked = ref.read(songLookupPluginProvider);
-      _running = true;
-      _result = null;
-    });
-    _slowTimer = Timer(songLookupSlowAfter, () {
-      if (mounted) setState(() => _slow = true);
-    });
-    final query = SongQuery(
-      title: _title.text.trim(),
-      artist: _artist.text.trim(),
-    );
-    final result = await ref
-        .read(songLookupClientProvider)
-        .search(query, cancel: cancel);
-    if (!mounted || _cancel != cancel || result is SongLookupCancelled) return;
-    _slowTimer?.cancel();
-    setState(() {
-      _running = false;
-      _slow = false;
-      _result = result;
-      if (result is SongLookupFound) {
-        _query = result.query;
-        _matches = rankSongMatches(
-          query: result.query,
-          candidates: result.candidates,
-          albums: songAlbums(widget.draft),
-          durationMs: widget.draft.songs.single.durationMs,
-          rules: ref.read(currentReadRulesProvider).artistSplit,
-        );
-      }
-    });
-    if (result is SongLookupServerBusy) {
-      _busySeconds = _ceilSeconds(_busyLeft);
-      _countdown = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted || _busyLeft == Duration.zero) timer.cancel();
-        if (mounted) setState(() {});
-      });
-    }
-  }
-
-  /// The setting was turned off: nothing found stays.
-  void _reset() => setState(() {
-    _stop();
-    _result = null;
-    _step = _Step.find;
-  });
-
-  void _buildFill() {
-    _fill = buildSongFill(
-      widget.draft,
-      match: _match!,
-      query: _query,
-      release: _release,
-      rules: ref.read(currentReadRulesProvider).artistSplit,
-    );
-  }
-
-  void _compare(SongMatch match) {
-    _focus.requestFocus();
-    setState(() {
-      _match = match;
-      _release = null;
-      _buildFill();
-      _ticked
-        ..clear()
-        ..addAll([
-          for (final r in [..._fill!.rows, ..._fill!.albumRows])
-            if (r.ticked) r.cells.first.field,
-        ]);
-      _group = true;
-      _step = _Step.compare;
-    });
-  }
-
-  void _pick(SongRelease release) {
-    _focus.requestFocus();
-    setState(() {
-      _release = release;
-      _buildFill();
-      // The title and artist keep their ticks; the album starts over.
-      _ticked.removeWhere((f) => f != .title && f != .artist);
-      _group = true;
-      _step = _Step.compare;
-    });
-  }
-
-  void _back() {
-    _focus.requestFocus();
-    setState(() => _step = _step == _Step.pick ? _Step.compare : _Step.find);
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(songLookupEnabledProvider, (_, on) {
-      if (!on) _reset();
-    });
-    final l10n = AppLocalizations.of(context);
-    final enabled = ref.watch(songLookupEnabledProvider);
-    final plugin = ref.watch(songLookupPluginProvider);
-    _row = plugin ?? _row;
-    final name = _row?.name ?? '';
-    // Like Back and Esc: one step, then the sheet.
-    final close = TextButton(
-      onPressed: () => unawaited(Navigator.of(context).maybePop()),
-      child: Text(
-        _step == _Step.find ? l10n.tagEditLookupClose : l10n.tagEditCancel,
-      ),
-    );
-    final Widget frame;
-    switch (_step) {
-      case _Step.find:
-        frame = _find(l10n, enabled: enabled, plugin: plugin, close: close);
-      case _Step.compare:
-        final fill = _fill!;
-        final selected = songSelectedRows(fill, _ticked, group: _group);
-        frame = SongLookupFrame(
-          scrollKey: _match!.candidate.id,
-          title: l10n.tagEditFillTitle,
-          subtitle: _candidateLine(_match!.candidate),
-          onBack: _back,
-          body: SongCompareBody(
-            draft: widget.draft,
-            match: _match!,
-            fill: fill,
-            source: name,
-            ticked: _ticked,
-            group: _group,
-            onTick: (f) => setState(
-              () => _ticked.contains(f) ? _ticked.remove(f) : _ticked.add(f),
-            ),
-            onGroup: () => setState(() => _group = !_group),
-            onPickAlbum: () {
-              _focus.requestFocus();
-              setState(() => _step = _Step.pick);
-            },
-          ),
-          actions: [
-            close,
-            FilledButton(
-              onPressed: selected.isEmpty
-                  ? null
-                  : () => Navigator.of(context).pop(selected),
-              child: Text(
-                selected.isEmpty
-                    ? l10n.tagEditFillApplyNone
-                    : l10n.tagEditFillApply(selected.length),
-              ),
-            ),
-          ],
-        );
-      case _Step.pick:
-        frame = SongLookupFrame(
-          scrollKey: 'pick',
-          title: l10n.tagEditFillPickTitle,
-          subtitle: _candidateLine(_match!.candidate),
-          onBack: _back,
-          body: SongReleaseList(
-            releases: _fill!.releases,
-            selected: _release,
-            onPick: _pick,
-          ),
-          actions: [close],
-        );
-    }
+    ref.listen(songSourcesProvider, (_, next) => _model.keep(next ?? const []));
     return PopScope(
-      canPop: _step == _Step.find,
+      // Nothing more is sent from the moment the sheet starts to close.
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (didPop) _model.round.cancel();
       },
-      child: Focus(focusNode: _focus, child: frame),
+      child: ListenableBuilder(
+        listenable: _model,
+        builder: (context, _) => _frame(context),
+      ),
     );
   }
 
-  static String _candidateLine(SongCandidate c) =>
-      '${c.title} · ${c.artists.join(', ')}';
-
-  Widget _find(
-    AppLocalizations l10n, {
-    required bool enabled,
-    required PluginRow? plugin,
-    required Widget close,
-  }) {
-    final name = _row?.name ?? '';
-    final row = _row;
-    final hosts = row == null
-        ? ''
-        : ref.read(pluginRowsProvider).manifestOf(row)?.hosts.join(', ') ?? '';
-    if (plugin == null) {
-      return SongLookupFrame(
-        scrollKey: 'gone',
-        title: l10n.tagEditLookupTitle,
-        body: SongLookupNotice(
-          child: KInlineNotice(
-            icon: KIcons.info,
-            message: l10n.tagEditLookupRemoved(name),
+  Widget _frame(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final query = _model.round.query;
+    final states = _model.states;
+    final allOff = states.isEmpty && query.title.trim().isNotEmpty;
+    // With no row, only a switched off source is left to pick.
+    final sourceField =
+        query.title.trim().isNotEmpty &&
+        (_model.results.rows.isNotEmpty ||
+            !_model.searchingFirst &&
+                _model.sources.values.any((s) => !s.enabled));
+    // With little height (keyboard, a phone on its side) the header scrolls.
+    final pinned =
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+        (FormFactor.of(context) == FormFactor.desktop ||
+            MediaQuery.orientationOf(context) == Orientation.portrait);
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x6,
+            KSpace.x4,
+            KSpace.x4,
+            KSpace.x2,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.tagEditLookupTitle,
+                  style: pickerTitleStyle(theme.textTheme),
+                ),
+              ),
+              Text(
+                [
+                  query.title,
+                  query.artist,
+                ].where((t) => t.isNotEmpty).join(' · '),
+                style: theme.textTheme.bodySmall,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ),
-        actions: [close],
-      );
-    }
-    final empty = _title.text.trim().isEmpty;
-    final asked = _asked;
-    final updated =
-        asked != null &&
-        (asked.installId != plugin.installId ||
-            asked.updatedAt != plugin.updatedAt);
-    final fields = Column(
-      spacing: KSpace.x2,
-      children: [
-        _field(l10n.tagEditFieldTitle, _title, enabled: enabled),
-        _field(l10n.tagEditFieldArtist, _artist, enabled: enabled),
+        if (sourceField)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x4,
+              0,
+              KSpace.x4,
+              KSpace.x2,
+            ),
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              label: switch (_model.firstCount) {
+                final n? => l10n.lyricsPickerSourcesResults(n),
+                null => null,
+              },
+              child: _sourceField(l10n),
+            ),
+          ),
       ],
     );
-    final Widget? state;
-    if (empty) {
-      state = Semantics(
-        liveRegion: true,
-        child: SongLookupNote(l10n.tagEditLookupNeedTitle),
-      );
-    } else if (!enabled) {
-      state = null;
-    } else if (_running) {
-      state = _spinner(l10n, name);
-    } else if (updated) {
-      state = _retry(l10n, l10n.tagEditLookupUpdated(name));
-    } else {
-      state = switch (_result) {
-        null =>
-          songTitleIsFileName(widget.draft)
-              ? SongLookupNote(l10n.tagEditLookupFromFileName)
-              : null,
-        SongLookupFound() => SongResultList(
-          matches: _matches,
-          source: name,
-          durationMs: widget.draft.songs.single.durationMs,
-          onPick: _compare,
+    final items = _items(l10n, allOff: allOff);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (pinned) header,
+        Expanded(
+          child: CustomScrollView(
+            // Another source is another list: it starts at its top.
+            key: ValueKey(_model.filter),
+            slivers: [
+              if (!pinned) SliverToBoxAdapter(child: header),
+              SliverList.builder(
+                itemCount: items.length,
+                itemBuilder: (context, i) => items[i](context),
+              ),
+            ],
+          ),
         ),
-        SongLookupNotFound() => _notFound(l10n, name),
-        SongLookupNoConnection() => _retry(
-          l10n,
-          l10n.tagEditLookupNetwork(name),
-          icon: KIcons.offlineNetwork,
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x4,
+            KSpace.x2,
+            KSpace.x4,
+            KSpace.x3,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () => unawaited(Navigator.of(context).maybePop()),
+              child: Text(l10n.tagEditLookupClose),
+            ),
+          ),
         ),
-        SongLookupServerBusy(:final until) => _busy(l10n, name, until),
-        SongLookupAppBusy() => _retry(l10n, l10n.tagEditLookupAppBusy),
-        SongLookupPluginRemoved() || SongLookupPluginUpdated() => _retry(
-          l10n,
-          l10n.tagEditLookupUpdated(name),
-        ),
-        SongLookupPluginFailed() => _retry(
-          l10n,
-          l10n.tagEditLookupPluginError(name),
-          icon: KIcons.errorCircle,
-        ),
-        // The plugin is there again: an earlier answer says nothing.
-        SongLookupNoPlugin() ||
-        SongLookupOff() ||
-        SongLookupCancelled() => null,
-      };
-    }
-    return SongLookupFrame(
-      scrollKey: '${_result.runtimeType} $_running $enabled',
-      title: l10n.tagEditLookupTitle,
-      top: enabled ? fields : null,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      ],
+    );
+  }
+
+  Widget _sourceField(AppLocalizations l10n) {
+    final filter = _model.filter;
+    final label = filter == null
+        ? l10n.lyricsPickerFilterAll
+        : _model.name(filter);
+    return KChip.field(
+      onRaised: true,
+      semanticLabel: label,
+      onTap: () => unawaited(showSongSourcesSheet(context, _model)),
+      label: Row(
+        spacing: KSpace.x2,
         children: [
-          // Off: the explanation and the fields scroll together, so the button
-          // stays on screen at large text.
-          if (!enabled) ...[
-            SongLookupNote(
-              l10n.tagEditLookupConsent(name, hosts),
-              strong: true,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
-              child: fields,
-            ),
-          ] else
-            SongLookupNote(l10n.tagEditLookupReady(name, hosts)),
-          ?state,
+          if (filter != null) SongSourceAvatar(filter, label, size: 16),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const Icon(KIcons.collapse),
         ],
       ),
-      actions: [
-        close,
-        FilledButton(
-          onPressed: _canSearch ? () => unawaited(_go()) : null,
-          child: Text(
-            enabled ? l10n.tagEditLookupSearch : l10n.tagEditLookupEnableSearch,
+    );
+  }
+
+  /// The scrolling body, built lazily: there can be hundreds of rows.
+  List<WidgetBuilder> _items(AppLocalizations l10n, {required bool allOff}) {
+    if (_model.round.query.title.trim().isEmpty) {
+      return [(_) => _said(_note(l10n.tagEditLookupNeedTitle))];
+    }
+    if (allOff) {
+      return [(_) => _said(_note(l10n.tagEditLookupAllOff))];
+    }
+    if (_model.firstCount == null) {
+      if (_model.anyPending) {
+        return [(_) => _said(_searching(l10n))];
+      }
+      return _empty(l10n);
+    }
+    final rows = _model.rows;
+    final filter = _model.filter;
+    String? heading(SongRow row) => row.more
+        ? l10n.tagEditLookupMore
+        : switch (row.group) {
+            SongRowGroup.main => null,
+            SongRowGroup.otherVersion => l10n.tagEditLookupOtherVersion,
+            SongRowGroup.other => l10n.tagEditLookupOther,
+          };
+    return [
+      for (final (i, row) in rows.indexed) ...[
+        if (heading(row) case final text?
+            when i == 0 || heading(rows[i - 1]) != text)
+          (_) => _heading(text),
+        (context) => _row(context, row),
+      ],
+      if (filter == null ? _model.anyPending : _model.pending(filter))
+        (_) => _searching(l10n),
+      ..._problems(l10n),
+    ];
+  }
+
+  /// Every source has answered and none has a row.
+  List<WidgetBuilder> _empty(AppLocalizations l10n) {
+    final results = [
+      for (final state in _model.states.values)
+        if (state is SongSourceDone) state.result,
+    ];
+    // A source that only timed out says nothing about the network.
+    if (results.every((r) => r is SongLookupNoConnection && !r.timedOut)) {
+      final ids = _model.states.keys.toList();
+      return [
+        (_) => _said(
+          _card(
+            KInlineNotice(
+              icon: KIcons.offlineNetwork,
+              message: l10n.tagEditLookupOffline,
+              actionLabel: l10n.tagEditLookupRetry,
+              onAction: () => ids.forEach(_model.round.ask),
+            ),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    required bool enabled,
-  }) => TextField(
-    controller: controller,
-    textInputAction: TextInputAction.search,
-    inputFormatters: [LengthLimitingTextInputFormatter(_maxQueryLength)],
-    onChanged: (_) => setState(() {}),
-    // Off: Enter never stands for "turn on and search".
-    onSubmitted: (_) {
-      if (enabled) unawaited(_search());
-      _focus.requestFocus();
-    },
-    decoration: tagFieldDecoration(context, label: Text(label)),
-  );
-
-  Widget _spinner(AppLocalizations l10n, String name) {
-    final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsets.all(KSpace.x4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: KSpace.x3,
-          children: [
-            SizedBox.square(
-              dimension: KIconSize.sm,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: MediaQuery.disableAnimationsOf(context) ? 0.3 : null,
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: KSpace.x1,
-                children: [
-                  Text(
-                    l10n.tagEditLookupRunning(name),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  if (_slow)
-                    Text(
-                      l10n.tagEditLookupSlow,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+      ];
+    }
+    return [
+      if (results.any((r) => r is SongLookupNotFound))
+        (_) => _said(
+          _card(
+            KInlineNotice(icon: KIcons.info, message: l10n.tagEditLookupNone),
+          ),
         ),
-      ),
-    );
+      ..._problems(l10n, live: true),
+    ];
   }
 
-  Widget _retry(
+  /// One line for each source that did not answer.
+  List<WidgetBuilder> _problems(AppLocalizations l10n, {bool live = false}) {
+    final filter = _model.filter;
+    final lines = <Widget>[];
+    final appBusy = <String>[];
+    for (final MapEntry(key: id, value: state) in _model.states.entries) {
+      if (state is! SongSourceDone || (filter != null && filter != id)) {
+        continue;
+      }
+      final name = _model.name(id);
+      final text = switch (state.result) {
+        SongLookupServerBusy() => l10n.tagEditLookupSourceBusy(name),
+        SongLookupNoConnection() => l10n.tagEditLookupNetwork(name),
+        SongLookupPluginFailed() => l10n.tagEditLookupPluginError(name),
+        SongLookupPluginRemoved() => l10n.tagEditLookupRemoved(name),
+        SongLookupPluginUpdated() => l10n.tagEditLookupUpdated(name),
+        SongLookupAppBusy() ||
+        SongLookupFound() ||
+        SongLookupNotFound() ||
+        SongLookupCancelled() => null,
+      };
+      if (state.result is SongLookupAppBusy) appBusy.add(id);
+      if (text == null) continue;
+      lines.add(
+        _problem(
+          l10n,
+          text,
+          avatar: SongSourceAvatar(id, name, size: 16),
+          // A removed plugin has nothing to ask again.
+          onRetry: state.result is SongLookupPluginRemoved
+              ? null
+              : () => _model.round.ask(id),
+        ),
+      );
+    }
+    if (appBusy.isNotEmpty) {
+      lines.add(
+        _problem(
+          l10n,
+          l10n.tagEditLookupAppBusy,
+          onRetry: () => appBusy.forEach(_model.round.ask),
+        ),
+      );
+    }
+    return [for (final line in lines) (_) => live ? _said(line) : line];
+  }
+
+  Widget _problem(
     AppLocalizations l10n,
-    String message, {
-    IconData icon = KIcons.info,
-  }) => SongLookupNotice(
-    child: KInlineNotice(
-      icon: icon,
-      message: message,
-      actionLabel: l10n.tagEditLookupRetry,
-      onAction: () => unawaited(_search()),
+    String text, {
+    Widget? avatar,
+    VoidCallback? onRetry,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.x4,
+      vertical: KSpace.x1,
+    ),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: KSpace.x2,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              if (avatar != null) ...[
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: avatar,
+                ),
+                const TextSpan(text: ' '),
+              ],
+              TextSpan(text: text),
+            ],
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (onRetry != null)
+          TextButton(onPressed: onRetry, child: Text(l10n.tagEditLookupRetry)),
+      ],
     ),
   );
 
-  Widget _busy(AppLocalizations l10n, String name, DateTime until) {
-    final left = _busyLeft;
-    if (left == Duration.zero) {
-      return _retry(l10n, l10n.tagEditLookupBusyDone(name));
-    }
-    return SongLookupNotice(
-      child: KInlineNotice(
-        icon: KIcons.info,
-        message: l10n.tagEditLookupBusyCount(name, _ceilSeconds(left)),
-        // The seconds are not read out one by one.
-        messageSemanticsLabel: l10n.tagEditLookupBusyCount(name, _busySeconds),
-        actionLabel: l10n.tagEditLookupRetry,
-        onAction: () => unawaited(_search()),
-        retryAt: until,
-        retryLabelOf: (_) => l10n.tagEditLookupRetry,
-        readyAnnouncement: l10n.tagEditLookupBusyDone(name),
-        retryNow: _now,
+  static Widget _said(Widget child) =>
+      Semantics(liveRegion: true, child: child);
+
+  static Widget _card(Widget child) =>
+      Padding(padding: const EdgeInsets.all(KSpace.x2), child: child);
+
+  Widget _note(String text) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.x6,
+      vertical: KSpace.x2,
+    ),
+    child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+  );
+
+  Widget _searching(AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.x6,
+      vertical: KSpace.x3,
+    ),
+    child: Row(
+      spacing: KSpace.x3,
+      children: [
+        SizedBox.square(
+          dimension: KIconSize.sm,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            value: MediaQuery.disableAnimationsOf(context) ? 0.3 : null,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            l10n.tagEditLookupSearching,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _heading(String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        KSpace.x6,
+        KSpace.x4,
+        KSpace.x4,
+        KSpace.x1,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }
 
-  Widget _notFound(AppLocalizations l10n, String name) {
-    final artist = _artist.text.trim();
-    final first = splitForCompare(
-      artist,
-      ref.read(currentReadRulesProvider).artistSplit,
-    ).firstOrNull;
-    final shorter = first != null && first != artist;
-    return SongLookupNotice(
-      child: KInlineNotice(
-        icon: KIcons.info,
-        message: l10n.tagEditLookupNone(name),
-        actionLabel: shorter ? l10n.tagEditLookupOnlyArtist(first) : null,
-        // Only changes the field: nothing is sent.
-        onAction: shorter ? () => setState(() => _artist.text = first) : null,
+  Widget _row(BuildContext context, SongRow row) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final entry = row.entries.first;
+    final c = entry.match.candidate;
+    final release = entry.release;
+    final source = _model.name(entry.sourceId);
+    final length = c.durationMs;
+    final own = widget.draft.songs.single.durationMs;
+    final off = length == null || own == null
+        ? 0
+        : ((own - length).abs() / 1000).round();
+    final year = release?.date;
+    final details = [
+      if (year != null && year.length >= 4) year.substring(0, 4),
+      if (release?.trackNo case final no?)
+        l10n.tagEditLookupTrack(
+          release?.trackTotal == null ? '$no' : '$no/${release!.trackTotal}',
+        ),
+      if (length != null)
+        [
+          formatClock(Duration(milliseconds: length)),
+          if (off > 2) '(${l10n.tagEditLookupDurationOff(off)})',
+        ].join(' '),
+    ];
+    final edges = KRowEdgesScope.maybeOf(context);
+    return Semantics(
+      button: true,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+        child: InkWell(
+          customBorder: KShape.of(edges.corners(KRadius.md)),
+          onTap: () =>
+              Navigator.of(context).pop((entry: entry, source: source)),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              KSpace.x6 - edges.sideGap,
+              KSpace.x2,
+              KSpace.x4,
+              KSpace.x2,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(songRowTitle(c), style: theme.textTheme.bodyLarge),
+                Text(
+                  [
+                    c.artists.join(', '),
+                    ?release?.album,
+                  ].where((t) => t.isNotEmpty).join(' · '),
+                  style: theme.textTheme.bodySmall,
+                ),
+                // A wrap, so the icon never parts from its name.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (details.isNotEmpty)
+                      Text(
+                        '${details.join(' · ')} · ',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: KSpace.x1,
+                      children: [
+                        SongSourceAvatar(entry.sourceId, source, size: 16),
+                        Flexible(
+                          child: Text(source, style: theme.textTheme.bodySmall),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

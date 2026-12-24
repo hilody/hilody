@@ -5443,16 +5443,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditCopied => 'Path copied';
 
   @override
-  String get tagEditLookupButton => 'Find info online';
+  String get tagEditLookupButton => 'Find info';
 
   @override
   String get tagEditLookupTitle => 'Find song info';
-
-  @override
-  String get tagEditLookupSearch => 'Search';
-
-  @override
-  String get tagEditLookupEnableSearch => 'Turn on and search';
 
   @override
   String get tagEditLookupRetry => 'Try again';
@@ -5461,53 +5455,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditLookupClose => 'Close';
 
   @override
-  String tagEditLookupConsent(String source, String hosts) {
-    return 'Hilody will send the title and artist in the two fields below to $source ($hosts) to find song info. Your music files, album and music list are not sent. You can turn this off in Settings › Library.';
-  }
-
-  @override
-  String tagEditLookupReady(String source, String hosts) {
-    return 'Searches $source ($hosts). Only the two fields above are sent, when you press Search.';
-  }
-
-  @override
-  String get tagEditLookupFromFileName =>
-      'The title comes from the file name. Correct it to get better results.';
-
-  @override
   String get tagEditLookupNeedTitle => 'Enter a title to search.';
 
   @override
-  String tagEditLookupRunning(String source) {
-    return 'Searching $source…';
-  }
-
-  @override
-  String get tagEditLookupSlow =>
-      'The server may be busy. Hilody waits about 30 seconds.';
-
-  @override
-  String tagEditLookupCount(String source, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count results',
-      one: '1 result',
-    );
-    return '$_temp0 from $source';
-  }
-
-  @override
-  String get tagEditLookupMatch => 'Match';
-
-  @override
-  String get tagEditLookupMaybe => 'Possible match';
-
-  @override
   String get tagEditLookupOther => 'Other results';
-
-  @override
-  String get tagEditLookupExactDuration => 'same length';
 
   @override
   String tagEditLookupDurationOff(int seconds) {
@@ -5521,65 +5472,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get tagEditLookupNoDuration => 'length unknown';
-
-  @override
-  String tagEditLookupAndOthers(int count, String album) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count other albums',
-      one: '1 other album',
-    );
-    return '$album and $_temp0';
-  }
-
-  @override
-  String get tagEditLookupNoAlbum => 'no album';
-
-  @override
-  String get tagEditLookupWhyLive => 'live version';
-
-  @override
-  String tagEditLookupWhyVersion(String version) {
-    return 'other version: $version';
-  }
-
-  @override
-  String get tagEditLookupWhyAlbum => 'different album';
-
-  @override
-  String get tagEditLookupWhyNoArtist => 'no artist to compare';
-
-  @override
-  String tagEditLookupNone(String source) {
-    return 'This song was not found on $source. Try editing the title or artist.';
-  }
-
-  @override
-  String tagEditLookupOnlyArtist(String artist) {
-    return 'Use only \"$artist\"';
-  }
+  String get tagEditLookupNone =>
+      'This song was not found. Edit the title or artist and search again.';
 
   @override
   String tagEditLookupNetwork(String source) {
     return 'Can\'t connect to $source.';
-  }
-
-  @override
-  String tagEditLookupBusyCount(String source, int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds seconds',
-      one: '1 second',
-    );
-    return '$source is busy. Try again in $_temp0.';
-  }
-
-  @override
-  String tagEditLookupBusyDone(String source) {
-    return '$source said it was busy. You can try again.';
   }
 
   @override
@@ -5602,128 +5500,49 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get tagEditFillTitle => 'Choose what to fill in';
+  String get tagEditLookupSearching => 'Searching…';
 
   @override
-  String get tagEditFillApplyNone => 'Fill';
+  String get tagEditLookupOtherVersion => 'May be another version';
 
   @override
-  String tagEditFillApply(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Fill $count fields',
-      one: 'Fill 1 field',
-    );
-    return '$_temp0';
-  }
+  String get tagEditLookupMore => 'More results';
 
   @override
-  String get tagEditFillCleared => '(cleared)';
-
-  @override
-  String tagEditFillSame(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count fields already match',
-      one: '1 field already matches',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String tagEditFillMaybeNotice(String reason) {
-    return 'This result may be another version ($reason). Hilody selects no field for you.';
-  }
-
-  @override
-  String get tagEditFillArtistWarning =>
-      'This song has no album artist; changing Artist may change its album.';
-
-  @override
-  String get tagEditFillGroup => 'Album and related fields';
-
-  @override
-  String tagEditFillAlbumChange(String from, String to) {
-    return 'Album: “$from” → “$to”';
-  }
-
-  @override
-  String tagEditFillAlbumNew(String to) {
-    return 'Album: (empty) → “$to”';
-  }
-
-  @override
-  String tagEditFillChooseAlbum(int count) {
-    return 'Choose album ($count)';
-  }
-
-  @override
-  String get tagEditFillChangeAlbum => 'Change album';
-
-  @override
-  String tagEditFillSameAlbum(String album) {
-    return 'Same album \"$album\"';
-  }
-
-  @override
-  String get tagEditFillClearedNote =>
-      'Fields the source doesn\'t have are cleared because they belong to the old album.';
-
-  @override
-  String tagEditFillNoRelease(String source) {
-    return '$source has no album for this song.';
-  }
-
-  @override
-  String get tagEditFillNothing =>
-      'Everything already matches. Nothing to fill in.';
-
-  @override
-  String get tagEditFillPickTitle => 'Choose album';
-
-  @override
-  String tagEditFillTrack(String number) {
+  String tagEditLookupTrack(String number) {
     return 'track $number';
   }
 
   @override
-  String tagEditFillDiscTrack(String number, int disc) {
-    return 'disc $disc, track $number';
+  String get tagEditLookupOffline => 'No network connection.';
+
+  @override
+  String get tagEditLookupAllOff =>
+      'Every source is off. Open the source list to search one of them.';
+
+  @override
+  String tagEditLookupSourceBusy(String source) {
+    return '$source is busy';
   }
 
   @override
-  String get tagEditFillCompilation => 'Compilation';
+  String get tagEditLookupBusyShort => 'Busy';
 
   @override
-  String get tagEditFillSayEmpty => 'empty';
+  String get tagEditLookupFailedShort => 'Could not search';
 
   @override
-  String tagEditFillSayChange(String from, String to, String field) {
-    return '$field: $from, changes to $to';
+  String tagEditLookupFilled(String source) {
+    return 'Filled in from $source, not saved yet';
   }
 
   @override
-  String tagEditFillSayClear(String from, String field) {
-    return '$field: $from, will be cleared';
+  String tagEditLookupFilledCleared(String source, String fields) {
+    return 'Filled in from $source, not saved yet, cleared $fields';
   }
 
   @override
-  String tagEditFillSayPair(String number, String total) {
-    return '$number of $total';
-  }
-
-  @override
-  String tagEditFillSayGroup(int count, String from, String to) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count related fields',
-      one: '1 related field',
-    );
-    return 'Album: $from, changes to $to, with $_temp0';
-  }
+  String get tagEditLookupSame => 'The info is already the same';
 
   @override
   String get settingsAbout => 'About';
@@ -7405,11 +7224,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataUnknown => 'Size unavailable';
 
   @override
-  String get settingsSongLookup => 'Find song info online';
+  String get settingsSongSources => 'Song info sources';
 
   @override
-  String get settingsSongLookupHint =>
-      'Sends only the title and artist, and only when you press Search in Edit song info.';
+  String settingsSongSourceSwitch(String name) {
+    return '$name: use when finding song info';
+  }
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';
