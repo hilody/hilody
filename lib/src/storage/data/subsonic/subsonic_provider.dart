@@ -13,9 +13,13 @@ Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   }
 }
 
-final class SubsonicProvider implements StorageProvider, SongRefreshProvider {
+final class SubsonicProvider
+    implements StorageProvider, SongRefreshProvider, LyricsCertainty {
   const SubsonicProvider(this.client);
   final SubsonicClient client;
+
+  @override
+  bool get lyricsUncertain => client.extensionsPending;
 
   @override
   Future<Result<CloudSongItem, SourceError>> fetchSong(

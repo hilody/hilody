@@ -222,7 +222,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
-  session LRU miss cache (`maxMissed`, skipped while Subsonic `extensionsPending`;
+  session LRU miss cache (`maxMissed`, skipped while the provider's
+  `LyricsCertainty.lyricsUncertain`, Subsonic `extensionsPending`;
   no transient caching), cancels in-flight + clears misses on drop
   (`clearAccount`), and reports auth errors via `reportAuthFailed` ([lyrics.md](lyrics.md)).
 

@@ -108,6 +108,13 @@ class CloudAccountSessions {
     );
   }
 
+  /// What the source of [uid] can do; null when the account is not live or
+  /// this build has no such source.
+  CloudSourceTraits? traitsOf(String uid) {
+    final kind = _entries[uid]?.source.kind;
+    return kind == null ? null : _connections.sourceOf(kind)?.traits;
+  }
+
   String nameOf(String uid) => _entries[uid]?.source.name ?? '';
 
   /// Returns the cached authenticated [StorageProvider] for [uid], opening it

@@ -173,10 +173,11 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     network-backed file-tier reader for a live `RemoteStream` with `CloudOrigin`
     and `facts.cloudItem != null`. It calls `cloudLyricsProvider.fetch`
     (`CloudLyricsImpl`: `StorageProvider.fetchLyrics`, 512-entry per-session
-    LRU miss cache skipping transient errors and Subsonic `extensionsPending`,
+    LRU miss cache skipping transient errors and `LyricsCertainty.lyricsUncertain`
+    (Subsonic `extensionsPending`),
     per-account drop cancellation, auth failure reporting), parses via
-    `parseLyricsText` (offloaded > `16 KiB`) as `LyricsOrigin.lrc` (WebDAV
-    sidecars) or `LyricsOrigin.tag` (Subsonic), and publishes hits to
+    `parseLyricsText` (offloaded > `16 KiB`) as `LyricsOrigin.lrc` (sidecars of a
+    source that `hasFileNames`) or `LyricsOrigin.tag` (others), and publishes hits to
     `_publishedCloudLyricsProvider` (128-entry LRU).
   - `resolveLyricsState(ref, id, lookup:)` backs both `trackLyricsProvider(id)`
     (`lookup: true`, starts cloud lyrics fetch when `!f.off` and no pin wins or
