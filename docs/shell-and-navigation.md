@@ -291,7 +291,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   it is the full bleed, and the square in a window not higher than wide; where
   the lyrics under the cover or the title leave it no room they go to the card.
   The tonearm is the seek bar (`PlaybackTonearm`, see `seek-bar.md`). The
-  records stand `turntableStep` apart in a swipe (the ground cross fades, the
+  records stand `turntableStep` apart in a swipe, and on both record kinds a drag
+  past 25 % of the page's width changes the song (the ground cross fades, the
   slab stands still, the arm is lifted); while the arm is dragged a swipe does
   nothing. The label is the flight's piece: it turns the short way upright
   while its circle becomes the target's corners, loses the paused colour, ring,

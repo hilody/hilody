@@ -36,8 +36,8 @@ class CoverSwiper extends StatefulWidget {
   final bool Function()? locked;
 
   /// How far apart the pages stand, as for the records: a neighbour is that
-  /// far off and a drag past half of it changes track. Null: a page is the
-  /// cover's width and 25 % of the cover does it.
+  /// far off and a drag past 25 % of this widget's width changes track. Null: a
+  /// page is that width and 25 % of the cover does it.
   final double? step;
 
   /// The motion, when others follow it too; its owner reports a track change
@@ -96,12 +96,11 @@ class _CoverSwiperState extends State<CoverSwiper>
   void _start(DragStartDetails _) {
     _lockedDrag = _isLocked;
     if (_lockedDrag) return;
+    final width = context.size?.width ?? 1;
     if (widget.step case final step?) {
-      // [coverSwipeThreshold] of this is half a step.
-      _swipe.start(side: step * 0.5 / coverSwipeThreshold, step: step);
+      _swipe.start(side: width, step: step);
       return;
     }
-    final width = context.size?.width ?? 1;
     final side =
         context.getInheritedWidgetOfExactType<NowPlayingBleed>() == null
         ? NowPlayingCoverBox.sideWithin(width, widget.heightBudget)

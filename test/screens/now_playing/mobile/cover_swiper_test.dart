@@ -640,10 +640,10 @@ void main() {
       await _settle(tester);
     });
 
-    testWidgets('changes the song past half a step', (tester) async {
+    testWidgets('changes the song past 25 % of the page', (tester) async {
       for (final (way, expected) in [
-        (290.0, <String>[]),
-        (310.0, ['next']),
+        (90.0, <String>[]),
+        (110.0, ['next']),
       ]) {
         final events = <String>[];
         await _pumpApp(tester, records(events));

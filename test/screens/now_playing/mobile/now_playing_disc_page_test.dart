@@ -586,7 +586,7 @@ void main() {
   });
 
   testWidgets('a swipe lifts the arm, moves the records a step apart and '
-      'changes the song past half of it', (tester) async {
+      'changes the song', (tester) async {
     final host = await _open(tester, kind: NowPlayingCoverKind.turntable);
     final g = tester.widget<KTonearm>(find.byType(KTonearm)).geometry;
     final slab = tester.getRect(find.byType(KTurntableSlab));
@@ -615,6 +615,39 @@ void main() {
       isNot(entry),
     );
   });
+
+  for (final (kind, name) in [
+    (NowPlayingCoverKind.disc, 'Đĩa'),
+    (NowPlayingCoverKind.turntable, 'Mâm đĩa'),
+  ]) {
+    testWidgets('on $name a swipe changes the song past a quarter of the page, '
+        'also with the finger still before the release', (tester) async {
+      final host = await _open(tester, kind: kind, phone: true);
+      int? entry() => host.container.read(nowPlayingProvider).value?.entryId;
+      // [way] in the phone's pixels, in five moves [apart] ms from each other.
+      Future<bool> swipes(int way, {required int apart, int rest = 0}) async {
+        final before = entry();
+        var at = Duration.zero;
+        final finger = await tester.startGesture(const Offset(370, 200));
+        for (var i = 0; i < 5; i++) {
+          at += Duration(milliseconds: apart);
+          await tester.pump(Duration(milliseconds: apart));
+          await finger.moveBy(Offset(-way / 5 / _ratio, 0), timeStamp: at);
+        }
+        await tester.pump(Duration(milliseconds: rest));
+        await host.run(tester, () => finger.up(timeStamp: at));
+        await tester.pump(const Duration(seconds: 1));
+        await host.run(tester, () async {});
+        await tester.pump(const Duration(seconds: 1));
+        return entry() != before;
+      }
+
+      // 20 % and 30 % of the page, too slow to be a flick.
+      expect(await swipes(216, apart: 600), isFalse);
+      expect(await swipes(324, apart: 600), isTrue);
+      expect(await swipes(800, apart: 20, rest: 50), isTrue);
+    });
+  }
 
   testWidgets(
     'Mâm đĩa\'s lyrics side covers the stage, without record and arm',
