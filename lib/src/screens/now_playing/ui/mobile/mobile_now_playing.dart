@@ -415,13 +415,14 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
               final twoSided = drawn == NowPlayingLyricsKind.cover;
               final dark = twoSided && lyricsSideUp;
               // Without a dependency: pausing must not rebuild the page.
-              final angle = context
-                  .getInheritedWidgetOfExactType<KRecordTurn>()!
-                  .angle;
+              final turner = context
+                  .getElementForInheritedWidgetOfExactType<KRecordTurn>()!;
+              KRecordTurn turn() => turner.widget as KRecordTurn;
               widget.flight.look = nowPlayingFlightLook(
                 Theme.of(context).textTheme,
                 label: geometry.record.width * turntableLabelShare,
-                turn: () => angle.value,
+                turn: () => turn().angle.value,
+                paused: () => !turn().turning,
               );
               // The lyrics side covers the record.
               _showRecords(!dark);

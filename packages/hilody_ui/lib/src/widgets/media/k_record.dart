@@ -202,6 +202,85 @@ class _RecordState extends State<_Record> {
   }
 }
 
+/// A [KRecord]'s label away from its record, as in a flight. [strength] is how
+/// much of the record it still wears: the paused colour, the ring, the streak
+/// of light and the hole. Only [child] turns by [angle].
+class KRecordLabel extends StatelessWidget {
+  const KRecordLabel({
+    super.key,
+    required this.labelShare,
+    required this.holeShare,
+    required this.paused,
+    required this.strength,
+    this.angle = 0,
+    required this.child,
+  });
+
+  final double labelShare;
+  final double holeShare;
+  final bool paused;
+  final double strength;
+  final double angle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    clipBehavior: Clip.none,
+    children: [
+      // Both always there: the picture keeps its state along the way.
+      Transform.rotate(
+        angle: angle,
+        child: _Saturation(
+          saturation: paused ? 1 - (1 - _pausedSaturation) * strength : 1,
+          child: child,
+        ),
+      ),
+      if (strength > 0)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: strength,
+              child: CustomPaint(painter: _LabelPainter(labelShare, holeShare)),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// What [_SheenPainter] draws on and around the label, the box being the label.
+class _LabelPainter extends CustomPainter {
+  const _LabelPainter(this.labelShare, this.holeShare);
+
+  final double labelShare;
+  final double holeShare;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide / labelShare;
+    final centre = size.center(Offset.zero);
+    canvas
+      ..save()
+      // With the ring, which lies just outside the label.
+      ..clipPath(
+        Path()..addOval(
+          Rect.fromCircle(center: centre, radius: size.shortestSide / 2 + 1),
+        ),
+      )
+      ..translate(centre.dx - side / 2, centre.dy - side / 2);
+    _SheenPainter(
+      labelShare: labelShare,
+      holeShare: holeShare,
+    ).paint(canvas, Size.square(side));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LabelPainter old) =>
+      old.labelShare != labelShare || old.holeShare != holeShare;
+}
+
 /// [image] pixel for pixel over the box and [reach] around it.
 class _FacePainter extends CustomPainter {
   const _FacePainter(this.image, this.ratio, this.reach);

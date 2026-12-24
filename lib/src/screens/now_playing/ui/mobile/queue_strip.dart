@@ -28,6 +28,7 @@ FlightLook nowPlayingFlightLook(
   double? album,
   double? label,
   double Function()? turn,
+  bool Function()? paused,
 }) => FlightLook(
   title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
@@ -40,6 +41,7 @@ FlightLook nowPlayingFlightLook(
       : _nowPlayingCoverRadius,
   coverDecodeSize: label ?? album,
   coverTurn: turn,
+  coverPaused: paused,
   coverArc: arc,
   coverFade: bleed ? NowPlayingBleed.fade : 0,
   coverShade: shade,
@@ -130,9 +132,7 @@ class StripCover extends ConsumerWidget {
       ],
     );
     if (round != null) return _round(context, cover, round, radius);
-    if (_turnAt(t) case final turn? when turn != 0) {
-      return Transform.rotate(angle: turn, child: cover);
-    }
+    if (_turnAt(t) case final turn?) return _label(cover, turn);
     if (fade.depth == 0 || fade.strength == 0) return cover;
     final stops = NowPlayingBleed.fadeStops(fade.depth);
     // Over what flies behind it: the ground is not at hand out here.
@@ -204,6 +204,21 @@ class StripCover extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+
+  /// The turntable's label: it leaves its record over the first 30 % of the
+  /// way and is back on it over the last.
+  Widget _label(Widget cover, double turn) {
+    final leaving = from?.coverTurn != null;
+    final look = leaving ? from! : to!;
+    return KRecordLabel(
+      labelShare: turntableLabelShare,
+      holeShare: turntableHoleShare,
+      paused: look.coverPaused!(),
+      strength: (1 - (leaving ? t : 1 - t) / 0.3).clamp(0.0, 1.0),
+      angle: turn,
+      child: cover,
     );
   }
 

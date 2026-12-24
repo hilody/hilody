@@ -456,6 +456,94 @@ void main() {
     },
   );
 
+  for (final (playing, toQueue) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
+    testWidgets('the flying label starts and lands as the resting one looks, '
+        '${playing ? 'playing' : 'paused'}, '
+        '${toQueue ? 'to the queue' : 'to the mini player'}', (tester) async {
+      final host = await _open(
+        tester,
+        kind: NowPlayingCoverKind.turntable,
+        cover: true,
+      );
+      await waitForPlainCover(tester);
+      // About a quarter turn, where a streak that turned would be gone.
+      for (var i = 0; i < 35; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(_angle(tester), closeTo(math.pi / 2, 0.4));
+      if (!playing) await host.run(tester, host.h.c.playPause);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      final r =
+          tester.widget<KTonearm>(find.byType(KTonearm)).geometry.record.width /
+          2;
+      // Beside the centre, in the streak of light, on the ring, on the hole.
+      final offsets = [
+        Offset(r * 0.3, 0),
+        Offset(r * 0.25, r * 0.25),
+        Offset(r * turntableLabelShare + 0.5, 0),
+        Offset.zero,
+      ];
+      final label = _labelBox(tester);
+      final rest = await windowPixels(tester, [
+        for (final o in offsets) label + o,
+      ]);
+      Future<void> expectAsAtRest(String when) async {
+        await settleIo(tester);
+        final centre = tester.getRect(find.byType(StripCover)).center;
+        final now = await windowPixels(tester, [
+          for (final o in offsets) centre + o,
+        ]);
+        for (var i = 0; i < offsets.length; i++) {
+          expect(
+            math.max(
+              (now[i].r - rest[i].r).abs(),
+              math.max(
+                (now[i].g - rest[i].g).abs(),
+                (now[i].b - rest[i].b).abs(),
+              ),
+            ),
+            lessThan(12 / 255),
+            reason: '$when, point $i: ${now[i]} against ${rest[i]}',
+          );
+        }
+      }
+
+      TestGesture? g;
+      if (toQueue) {
+        host.container.read(nowPlayingPanelProvider.notifier).openQueue();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 4));
+      } else {
+        g = await tester.startGesture(const Offset(200, 200));
+        await g.moveBy(const Offset(0, 40));
+        await g.moveBy(const Offset(0, -2));
+        await tester.pump();
+      }
+      await expectAsAtRest('leaving');
+      if (g != null) {
+        // Away from both ends it is off its record; then back.
+        await g.moveBy(const Offset(0, 300));
+        await tester.pump();
+        expect(
+          tester.widget<KRecordLabel>(find.byType(KRecordLabel)).strength,
+          0,
+        );
+        await g.moveBy(const Offset(0, -300));
+        await tester.pump();
+        await expectAsAtRest('turned back');
+        await g.up();
+      }
+      await settlePanel(tester, maxFrames: 120);
+      await settleIo(tester);
+    });
+  }
+
   for (final toQueue in [false, true]) {
     testWidgets(
       'the label flies ${toQueue ? 'to the queue' : 'to the mini '
