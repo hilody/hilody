@@ -12,6 +12,7 @@ use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
+use symphonia::core::units::TimeBase;
 
 use crate::{Cancel, MediaError};
 
@@ -34,7 +35,7 @@ pub fn decode_levels(
     cancel: &Cancel,
 ) -> Result<Decoded, MediaError> {
     let mut state = Streaming::new();
-    decode_stream(source, ext_hint, cancel, |rate, channels, samples| {
+    decode_stream(source, ext_hint, cancel, |rate, channels, samples, _| {
         state.push(rate, channels, samples)
     })?;
     let (levels, frames, sample_rate) = state.finish()?;
@@ -46,14 +47,17 @@ pub fn decode_levels(
 }
 
 /// Decodes every packet of `source` and hands each buffer to `on_buffer` as
-/// `(sample rate, channels, interleaved samples)`. The refusals, the error
+/// `(sample rate, channels, interleaved samples, at)`, where `at` is the sample
+/// frame the container puts the buffer at, counted from the first packet; it
+/// is past the frames handed over so far when packets were lost. It comes from
+/// the file: check it before spending anything on it. The refusals, the error
 /// budget and cancellation are the same for every caller; the shape and length
 /// of what comes out are the caller's to check.
 pub(crate) fn decode_stream(
     mut source: Box<dyn MediaSource>,
     ext_hint: Option<&str>,
     cancel: &Cancel,
-    mut on_buffer: impl FnMut(u32, usize, &[f32]) -> Result<(), MediaError>,
+    mut on_buffer: impl FnMut(u32, usize, &[f32], u64) -> Result<(), MediaError>,
 ) -> Result<(), MediaError> {
     cancel.check()?;
     // Compressed formats the probe would take for MP3 are refused up front.
@@ -80,6 +84,10 @@ pub(crate) fn decode_stream(
 
     let mut budget = ErrorBudget::default();
     let mut samples: Vec<f32> = Vec::new();
+    // `at` of a buffer is `base` plus its time since `origin`; `end` is the
+    // frame after the last buffer.
+    let (mut origin, mut base, mut end) = (None, 0u64, 0u64);
+    let mut time_base = time_base_of(format.as_ref(), track_id);
     loop {
         cancel.check()?;
         let packet = match format.next_packet() {
@@ -88,6 +96,9 @@ pub(crate) fn decode_stream(
             Err(Error::ResetRequired) => {
                 budget.reset()?;
                 (decoder, track_id) = open_decoder(format.as_ref())?;
+                // The next stream of a chain restarts its timestamps.
+                time_base = time_base_of(format.as_ref(), track_id);
+                (origin, base) = (None, end);
                 continue;
             }
             // A truncated file plays up to where it ends.
@@ -97,18 +108,59 @@ pub(crate) fn decode_stream(
         if packet.track_id != track_id {
             continue;
         }
+        // The first frame kept of this packet, in ticks.
+        let ts = i128::from(packet.pts.get()) + i128::from(packet.trim_start.get());
         match decoder.decode(&packet) {
             Ok(buffer) => {
                 budget.packet_decoded();
                 let spec = buffer.spec();
                 buffer.copy_to_vec_interleaved(&mut samples);
-                on_buffer(spec.rate(), spec.channels().count(), &samples)?;
+                let (rate, channels) = (spec.rate(), spec.channels().count());
+                // A packet trimmed to nothing (encoder delay) does not mark
+                // the start of the stream.
+                let ticks = if samples.is_empty() {
+                    0
+                } else {
+                    ts - *origin.get_or_insert(ts)
+                };
+                let at = time_base.map_or(end, |t| base.saturating_add(frames_in(ticks, t, rate)));
+                end = end
+                    .max(at)
+                    .saturating_add((samples.len() / channels.max(1)) as u64);
+                on_buffer(rate, channels, &samples, at)?;
             }
-            Err(Error::DecodeError(_) | Error::IoError(_)) => budget.packet_failed()?,
+            Err(Error::DecodeError(_) | Error::IoError(_)) => {
+                budget.packet_failed()?;
+                // A lost first packet still marks the start.
+                if packet.trim_start.get() == 0 {
+                    origin.get_or_insert(ts);
+                }
+            }
             Err(e) => return Err(map_error(e)),
         }
     }
     Ok(())
+}
+
+fn time_base_of(format: &dyn FormatReader, track_id: u32) -> Option<TimeBase> {
+    format
+        .tracks()
+        .iter()
+        .find(|t| t.id == track_id)
+        .and_then(|t| t.time_base)
+}
+
+/// Sample frames at `rate` in `ticks` of `time_base`; 0 for negative ticks,
+/// `u64::MAX` when it does not fit.
+fn frames_in(ticks: i128, time_base: TimeBase, rate: u32) -> u64 {
+    let Ok(ticks) = u128::try_from(ticks) else {
+        return 0;
+    };
+    ticks
+        .checked_mul(u128::from(time_base.numer.get()) * u128::from(rate))
+        .map(|n| n / u128::from(time_base.denom.get()))
+        .and_then(|n| u64::try_from(n).ok())
+        .unwrap_or(u64::MAX)
 }
 
 /// A decoder for the first audio track that has one, and its id. The shape a

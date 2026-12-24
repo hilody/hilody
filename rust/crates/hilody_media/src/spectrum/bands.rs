@@ -6,7 +6,7 @@ use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
 
 use crate::waveform::limits::check_shape;
-use crate::MediaError;
+use crate::{Cancel, MediaError};
 
 use super::{Spectrum, BAND_COUNT, FLOOR_DB, FRAMES_PER_SECOND, MAX_SECONDS};
 
@@ -179,6 +179,35 @@ impl SpectrumAccumulator {
             buffer.extend(samples.chunks_exact(channels).map(|f| f[c]));
         }
         stream.drain(&mut self.bands, stream.frames)
+    }
+
+    /// Fills with silence up to sample frame `at`, where the container puts
+    /// the next buffer, so a lost packet does not pull the later frames early.
+    /// A gap under 10 ms is timestamp rounding and is left alone. `at` comes
+    /// from the file: over [`MAX_SECONDS`] is `TooLarge` before any work.
+    pub fn fill_to(
+        &mut self,
+        rate: u32,
+        channels: usize,
+        at: u64,
+        cancel: &Cancel,
+    ) -> Result<(), MediaError> {
+        let mut done = self.stream.as_ref().map_or(0, |s| s.frames);
+        if at <= done.saturating_add(u64::from(rate / 100)) {
+            return Ok(());
+        }
+        check_shape(rate, channels)?;
+        if at > u64::from(rate) * MAX_SECONDS {
+            return Err(MediaError::TooLarge);
+        }
+        let silence = vec![0.0; 4096 * channels];
+        while done < at {
+            cancel.check()?;
+            let frames = (at - done).min(4096);
+            self.push(rate, channels, &silence[..frames as usize * channels])?;
+            done += frames;
+        }
+        Ok(())
     }
 
     /// The frames of every instant inside the track; `Corrupt` when nothing

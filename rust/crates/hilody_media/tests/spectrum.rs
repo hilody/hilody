@@ -166,6 +166,122 @@ fn cancelling_mid_decode_stops_at_the_next_packet() {
     assert!(reads < 40, "{reads}");
 }
 
+const FLAC_BLOCK: usize = 1024;
+
+fn crc(bytes: &[u8], poly: u16, width: u32) -> u16 {
+    let top = 1u32 << (width - 1);
+    let crc = bytes.iter().fold(0u32, |crc, &b| {
+        (0..8).fold(crc ^ (u32::from(b) << (width - 8)), |c, _| {
+            (c << 1) ^ if c & top != 0 { u32::from(poly) } else { 0 }
+        })
+    });
+    (crc & ((top << 1) - 1)) as u16
+}
+
+/// A mono 16 kHz 16-bit FLAC with verbatim frames, and where each frame
+/// starts. `sample` gives the sample number written in a frame's header.
+fn flac(samples: &[f32], sample: impl Fn(usize) -> u64) -> (Vec<u8>, Vec<usize>) {
+    let mut out = b"fLaC\x80\0\0\x22".to_vec();
+    // Unequal block sizes: frames are numbered by sample, not by frame.
+    out.extend((FLAC_BLOCK as u16).to_be_bytes());
+    out.extend((FLAC_BLOCK as u16 + 1).to_be_bytes());
+    out.extend([0; 6]);
+    // 20 bits rate, 3 channels - 1, 5 bits per sample - 1, 36 total samples.
+    out.extend(((16_000u64 << 44) | (15 << 36)).to_be_bytes());
+    out.extend([0; 16]);
+    let mut starts = Vec::new();
+    for (i, block) in samples.as_chunks::<FLAC_BLOCK>().0.iter().enumerate() {
+        let start = out.len();
+        starts.push(start);
+        // Variable block size, 1024 samples, 16 kHz, mono, 16 bits, and the
+        // sample number in the 7-byte UTF-8 form (36 bits).
+        out.extend([0xFF, 0xF9, 0xA5, 0x08, 0xFE]);
+        let n = sample(i);
+        out.extend((0..6).rev().map(|k| 0x80 | (n >> (6 * k)) as u8 & 0x3F));
+        out.push(crc(&out[start..], 0x07, 8) as u8);
+        out.push(0x02);
+        for &s in block {
+            out.extend(((s * 32767.0) as i16).to_be_bytes());
+        }
+        let sum = crc(&out[start..], 0x8005, 16);
+        out.extend(sum.to_be_bytes());
+    }
+    (out, starts)
+}
+
+fn compute_flac(bytes: Vec<u8>) -> Result<Spectrum, MediaError> {
+    compute(Box::new(Cursor::new(bytes)), Some("flac"), &Cancel::new())
+}
+
+/// The first frame where the 1 kHz band is near the level of the tone.
+fn tone_start(s: &Spectrum) -> usize {
+    (0..s.bands.len() / BAND_COUNT)
+        .find(|&n| db(frame(s, n)[B1K]) > -13.0)
+        .expect("tone")
+}
+
+#[test]
+fn a_damaged_packet_does_not_move_what_follows() {
+    // 6 s with a tone from 4 s on.
+    let mut samples = vec![0.0; 4 * 16_000];
+    samples.extend(tone(16_000, 1000.0, 0.5, 2.0));
+    let (intact, starts) = flac(&samples, |i| (i * FLAC_BLOCK) as u64);
+    let expected = tone_start(&compute_flac(intact.clone()).expect("intact"));
+    assert!((119..=121).contains(&expected), "{expected}");
+    for damaged in [vec![10], (5..45).step_by(2).collect()] {
+        let mut bytes = intact.clone();
+        for &i in &damaged {
+            bytes[starts[i] + 100] ^= 0xFF;
+        }
+        let s = compute_flac(bytes).expect("damaged");
+        let got = tone_start(&s);
+        assert!(got.abs_diff(expected) <= 1, "{damaged:?}: {got}");
+    }
+}
+
+#[test]
+fn a_huge_timestamp_is_too_large() {
+    let (bytes, _) = flac(&vec![0.0; 8 * FLAC_BLOCK], |i| {
+        (i * FLAC_BLOCK) as u64 + if i < 4 { 0 } else { 1 << 35 }
+    });
+    assert_eq!(compute_flac(bytes), Err(MediaError::TooLarge));
+    let mut state = SpectrumAccumulator::new();
+    let result = state.fill_to(8000, 1, u64::MAX, &Cancel::new());
+    assert_eq!(result, Err(MediaError::TooLarge));
+    // Refused before any silence was made.
+    assert!(matches!(state.finish(), Err(MediaError::Corrupt(_))));
+}
+
+#[test]
+fn a_stream_starting_at_a_late_timestamp_has_no_leading_silence() {
+    let (bytes, _) = flac(&vec![0.0; 16 * FLAC_BLOCK], |i| {
+        (1 << 35) + (i * FLAC_BLOCK) as u64
+    });
+    assert_eq!(compute_flac(bytes).expect("late").duration_ms, 1024);
+}
+
+#[test]
+fn a_gap_of_timestamp_rounding_is_not_filled() {
+    let mut state = SpectrumAccumulator::new();
+    state.push(8000, 1, &[0.0; 8000]).expect("first");
+    state.fill_to(8000, 1, 8080, &Cancel::new()).expect("10 ms");
+    state
+        .fill_to(8000, 1, 100, &Cancel::new())
+        .expect("backwards");
+    assert_eq!(state.finish().expect("finish").duration_ms, 1000);
+}
+
+#[test]
+fn chained_ogg_streams_follow_each_other() {
+    let one = waveform_support::fixture("tone.ogg");
+    let ogg = |bytes: Vec<u8>| {
+        compute(Box::new(Cursor::new(bytes)), Some("ogg"), &Cancel::new()).expect("ogg")
+    };
+    let single = ogg(one.clone()).duration_ms;
+    let chained = ogg([one.clone(), one].concat()).duration_ms;
+    assert_eq!(chained, 2 * single);
+}
+
 /// Manual timing: `HILODY_SPECTRUM_FILE=/path/to/track.flac cargo test
 /// --release -p hilody_media --test spectrum -- --ignored --nocapture`.
 #[test]

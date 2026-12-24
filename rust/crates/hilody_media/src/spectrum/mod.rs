@@ -41,8 +41,52 @@ pub fn compute(
     cancel: &Cancel,
 ) -> Result<Spectrum, MediaError> {
     let mut state = SpectrumAccumulator::new();
-    decode_stream(source, ext_hint, cancel, |rate, channels, samples| {
+    decode_stream(source, ext_hint, cancel, |rate, channels, samples, at| {
+        state.fill_to(rate, channels, at, cancel)?;
         state.push(rate, channels, samples)
     })?;
     state.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use super::*;
+
+    #[test]
+    fn an_intact_file_gets_no_silence_filled_in() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/waveform_fixtures");
+        let mut checked = 0;
+        for entry in std::fs::read_dir(dir).expect("fixtures") {
+            let bytes = std::fs::read(entry.expect("entry").path()).expect("read");
+            let source = || Box::new(Cursor::new(bytes.clone()));
+            let mut plain = SpectrumAccumulator::new();
+            let decoded = decode_stream(source(), None, &Cancel::new(), |r, c, s, _| {
+                plain.push(r, c, s)
+            });
+            if decoded.is_err() {
+                continue;
+            }
+            assert_eq!(compute(source(), None, &Cancel::new()), plain.finish());
+            checked += 1;
+        }
+        assert!(checked >= 6, "{checked}");
+    }
+
+    #[test]
+    fn a_chained_stream_is_placed_after_the_one_before() {
+        let one = include_bytes!("../../tests/waveform_fixtures/tone.ogg");
+        let chain = Box::new(Cursor::new([&one[..], one].concat()));
+        let (mut pushed, mut off) = (0u64, 0u64);
+        decode_stream(chain, None, &Cancel::new(), |_, channels, samples, at| {
+            if !samples.is_empty() {
+                off = off.max(at.abs_diff(pushed));
+            }
+            pushed += (samples.len() / channels) as u64;
+            Ok(())
+        })
+        .expect("chain");
+        assert!(pushed > 24_000 && off <= 160, "{pushed} {off}");
+    }
 }
