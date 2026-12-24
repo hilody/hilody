@@ -4,13 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/ui/detail/detail_hint.dart';
 import 'package:hilody/src/online/ui/rows/online_card_open.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/online/ui/rows/online_section.dart';
 import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
+import 'package:hilody/src/online/ui/search/one_kind_slivers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -171,6 +175,33 @@ void main() {
     expect(hint.owner, isNull);
   });
 
+  testWidgets('a playlist listing several artists keeps them as its owner', (
+    tester,
+  ) async {
+    final extras = <Object?>[];
+    await _pump(
+      tester,
+      (_) => const _Cell(
+        OnlineCardTile(
+          card: OnlineCard(
+            kind: OnlineCardKind.playlist,
+            id: 'pl',
+            title: 'Duets',
+            artists: [
+              CardRef(name: 'Dua Lipa'),
+              CardRef(name: 'Elton John'),
+            ],
+          ),
+          listKey: _listKey,
+        ),
+      ),
+      extras: extras,
+    );
+    await tester.tap(find.text('Duets'));
+    await tester.pumpAndSettle();
+    expect((extras.single! as DetailHint).owner, 'Dua Lipa, Elton John');
+  });
+
   testWidgets('a tile of a plugin without the script does nothing', (
     tester,
   ) async {
@@ -221,5 +252,41 @@ void main() {
     await tester.tap(find.text("Today's Top Hits"));
     await tester.pumpAndSettle();
     expect(find.text('page playlist'), findsOneWidget);
+  });
+
+  testWidgets('section and one-kind rows are keyed by kind and id', (
+    tester,
+  ) async {
+    const cards = [
+      OnlineCard(kind: OnlineCardKind.track, id: '1', title: 'Song'),
+      OnlineCard(kind: OnlineCardKind.album, id: '1', title: 'Album'),
+    ];
+    const section = PageSection(layout: SectionLayout.list, cards: cards);
+    for (final slivers in <List<Widget> Function(BuildContext)>[
+      (context) => onlineSectionSlivers(
+        context,
+        section,
+        listKey: _listKey,
+        page: null,
+        onPlay: (_) {},
+      ),
+      (context) => oneKindSlivers(
+        context,
+        const SearchResults(sections: [section], rowsLoaded: 2, oneKind: true),
+        listKey: _listKey,
+        onPlay: (_) {},
+      ),
+    ]) {
+      await _pump(
+        tester,
+        (context) => CustomScrollView(slivers: slivers(context)),
+      );
+      final keys = tester
+          .widgetList<OnlineCardRow>(find.byType(OnlineCardRow))
+          .map((r) => r.key)
+          .toSet();
+      expect(keys, hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }
