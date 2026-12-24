@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
+import 'package:hilody/src/playback/state/equalizer_editor.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_compare_button.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_now_row.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_page.dart';
@@ -123,6 +124,25 @@ void main() {
     Navigator.of(tester.element(_compare)).pop();
     await settle(tester);
     expect(_compare, findsNothing);
+    expect(host.heard, _rock());
+  });
+
+  testWidgets('an editor let go of drops whatever was only heard', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester, state: _rock());
+    Navigator.of(tester.element(_compare)).pop();
+    await settle(tester);
+    // No widget gives the pointer back here: only disposal can.
+    final editor = host.ui.container.listen(
+      equalizerEditorProvider.notifier,
+      (_, _) {},
+    );
+    editor.read().compare(true);
+    await tester.pump();
+    expect(host.heard.enabled, isFalse);
+    editor.close();
+    await settle(tester);
     expect(host.heard, _rock());
   });
 
