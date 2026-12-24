@@ -44,16 +44,16 @@ class InstallRunQueue {
   /// waiting; [QueueWaitExceeded] is thrown past [maxWait]; a throwing body
   /// rethrows and frees the slot.
   ///
-  /// A non-null [preemptedIf] makes the body preemptible: an [urgent]
-  /// priority waiter cancels its token, and if the result then satisfies
-  /// [preemptedIf] (a throwing predicate counts as no) the call waits again
-  /// (after the priority waiters, before the others) and runs again, as often
-  /// as it is cut: each cut is the player asking for a link, and [cancel] ends it. With
+  /// A non-null [preemptedIf] makes the body preemptible: an [urgent] priority
+  /// waiter cancels its token, and if the result then satisfies [preemptedIf]
+  /// (a throwing predicate counts as no) the call waits again (after the
+  /// priority waiters, before the others) and runs again, as often as it is
+  /// cut: each cut is the player asking for a link, and [cancel] ends it. With
   /// [yieldsToPriority] (background work) any priority waiter cuts the body,
   /// urgent or not (also one already waiting when the body starts), the second
-  /// wait is limited by [maxWait] again, and cut twice it is
-  /// [QueuePreempted]. A run that finished before the cut landed is kept, and
-  /// the caller's own cancel wins: [QueueRan], no re-run.
+  /// wait is limited by [maxWait] again, and cut twice it is [QueuePreempted].
+  /// A run that finished before the cut landed is kept, and the caller's own
+  /// cancel wins: [QueueRan], no re-run.
   Future<QueueResult<T>> run<T>(
     String installId,
     Future<T> Function(RunCancel turn) body, {
