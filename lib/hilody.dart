@@ -72,6 +72,7 @@ import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/platform/state/system_accent_provider.dart';
+import 'src/playback/data/autoeq_source.dart';
 import 'src/playback/data/routed_remote_playback.dart';
 import 'src/playback/domain/skin_seek_style.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
@@ -463,6 +464,7 @@ Future<void> runHilody({
   if (!_loggingInitialized) {
     _loggingInitialized = true;
     setupLogging();
+    registerAutoEqLicense();
   }
   await _launchHilody(extensions: extensions, overrides: overrides);
 }
