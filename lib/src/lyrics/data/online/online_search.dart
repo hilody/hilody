@@ -24,9 +24,9 @@ class OnlineSearch {
   final LyricsRunClient _client;
 
   /// Asks every source of [sources] for [text], each holding one of [slots]
-  /// while it runs ([priority] goes ahead of the queued ones); [onSource] gets
-  /// each source's part as it finishes (not for a source [cancel]led by a newer
-  /// search). The future ends when every source has.
+  /// while it runs; [onSource] gets each source's part as it finishes (not for
+  /// a source [cancel]led by a newer search). The future ends when every
+  /// source has.
   Future<void> search({
     required String text,
     required List<LyricsSource> sources,
@@ -35,11 +35,10 @@ class OnlineSearch {
     required RunCancel cancel,
     required RunAdmission slots,
     required void Function(String id, SourceSearch part) onSource,
-    bool priority = false,
   }) => Future.wait([
     for (final source in sources)
       () async {
-        final slot = await slots.acquire(abort: cancel, priority: priority);
+        final slot = await slots.acquire(abort: cancel);
         if (slot == null) return;
         try {
           final part = await _searchOne(

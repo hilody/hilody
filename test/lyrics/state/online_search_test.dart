@@ -113,28 +113,6 @@ void main() {
     expect(sub.read().bySource[ids[4]]!.phase, SourceSearchPhase.empty);
   });
 
-  test('a retried source goes ahead of the queued ones', () async {
-    await start();
-    final (ids, runs) = await held(6);
-    final sub = listen();
-    final done = notifier().search('x');
-    await h.until(() => h.runner.calls.length == 3);
-    runs[0].complete(const RunFailed(RunFailReason.timeout));
-    await h.until(() => h.runner.calls.length == 4);
-    h.runner.answer(ids[0], 'search', searchAnswer([]));
-    final again = notifier().retrySource(ids[0]);
-    await settle();
-    expect(h.runner.calls, hasLength(4), reason: 'it takes a slot too');
-    runs[1].complete(searchAnswer([]));
-    await h.until(() => h.runner.calls.length >= 5);
-    expect(asked()[4], ids[0]);
-    for (final i in [2, 3, 4, 5]) {
-      runs[i].complete(searchAnswer([]));
-    }
-    await Future.wait([done, again]);
-    expect(sub.read().bySource[ids[0]]!.phase, SourceSearchPhase.empty);
-  });
-
   test('switched-off sources wait in the same queue', () async {
     await start();
     final (ids, runs) = await held(3);

@@ -23,8 +23,8 @@ final _log = Logger('online_search');
 
 /// The manual search of the picker for one track. Enabled sources are asked
 /// [sourcesAtOnce] at a time; a newer search cancels the older one and its late
-/// answers are dropped. Disabled sources are asked only on request, and settings stay as
-/// they are.
+/// answers are dropped. Disabled sources are asked only on request, and
+/// settings stay as they are.
 class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
   OnlineSearchNotifier(this.trackId);
 
@@ -109,34 +109,18 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     await _run(query, todo, generation, _cancel);
   }
 
-  /// Asks the source [id] again alone.
-  Future<void> retrySource(String id) async {
-    final generation = _generation;
-    final source = ref
-        .read(lyricsSourcesProvider)
-        .where((s) => s.id == id)
-        .firstOrNull;
-    if (source == null || state.text.isEmpty || !_current(generation)) return;
-    state = state.copyWith(
-      bySource: {...state.bySource, id: SourceSearch.loading},
-    );
-    await _run(state.text, [source], generation, _cancel, priority: true);
-  }
-
   Future<void> _run(
     String text,
     List<LyricsSource> sources,
     int generation,
-    RunCancel cancel, {
-    bool priority = false,
-  }) => _search.search(
+    RunCancel cancel,
+  ) => _search.search(
     text: text,
     sources: sources,
     rejected: _rejected,
     trackDuration: _duration,
     cancel: cancel,
     slots: _slots,
-    priority: priority,
     onSource: (id, part) {
       if (!_current(generation)) return;
       state = state.copyWith(bySource: {...state.bySource, id: part});
