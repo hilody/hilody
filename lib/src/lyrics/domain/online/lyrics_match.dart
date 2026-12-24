@@ -1,4 +1,5 @@
 import '../../../library/domain/scan/artist_split.dart';
+import '../../../library/domain/duration_delta.dart';
 import 'lyrics_artist_match.dart';
 import 'lyrics_candidate.dart';
 import 'lyrics_match_keys.dart';
@@ -8,11 +9,6 @@ import 'online_text.dart';
 export 'lyrics_artist_match.dart' show isUnknownArtist;
 export 'lyrics_match_similarity.dart';
 export 'lyrics_rank.dart';
-
-/// Largest difference between the song's and the result's duration,
-/// inclusive. Also the picker's threshold between a plain and a warning
-/// difference label.
-const maxDurationDelta = Duration(seconds: 3);
 
 /// A candidate with its verdict for one query.
 class LyricsMatch {

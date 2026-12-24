@@ -1,19 +1,23 @@
-import '../../domain/online/lyrics_match.dart';
+/// How far the length of a found result (lyrics, song info) is from the song's.
+library;
+
+/// Beyond this gap a result is possibly another version.
+const maxDurationDelta = Duration(seconds: 3);
 
 /// Which way a result's length differs from the song's.
-enum ResultDeltaKind { equal, longer, shorter }
+enum DurationDeltaKind { equal, longer, shorter }
 
 /// The signed difference of a result's length against the song's, always
 /// shown. Within [maxDurationDelta] it is the difference rounded to the
 /// nearest second (so 0.4 s is equal) in a plain colour; beyond it the whole
 /// seconds rounded up, so a 3.4 s gap never reads as "+3 s", marked as a
 /// warning ([beyond]).
-class ResultDelta {
-  const ResultDelta(this.kind, this.seconds, {this.beyond = false});
+class DurationDelta {
+  const DurationDelta(this.kind, this.seconds, {this.beyond = false});
 
-  final ResultDeltaKind kind;
+  final DurationDeltaKind kind;
 
-  /// Zero for [ResultDeltaKind.equal].
+  /// Zero for [DurationDeltaKind.equal].
   final int seconds;
 
   /// More than [maxDurationDelta] apart: possibly another version.
@@ -21,7 +25,7 @@ class ResultDelta {
 
   @override
   bool operator ==(Object other) =>
-      other is ResultDelta &&
+      other is DurationDelta &&
       other.kind == kind &&
       other.seconds == seconds &&
       other.beyond == beyond;
@@ -30,9 +34,9 @@ class ResultDelta {
   int get hashCode => Object.hash(kind, seconds, beyond);
 }
 
-/// The [ResultDelta] of [result] against [song]; null when either length is
+/// The [DurationDelta] of [result] against [song]; null when either length is
 /// unknown (the row then shows no difference).
-ResultDelta? resultDelta(Duration? result, Duration? song) {
+DurationDelta? durationDelta(Duration? result, Duration? song) {
   if (result == null || song == null) return null;
   final diff = result - song;
   final beyond = diff.abs() > maxDurationDelta;
@@ -40,9 +44,9 @@ ResultDelta? resultDelta(Duration? result, Duration? song) {
   final seconds = beyond
       ? (micros / Duration.microsecondsPerSecond).ceil()
       : (micros / Duration.microsecondsPerSecond).round();
-  if (seconds == 0) return const ResultDelta(ResultDeltaKind.equal, 0);
-  return ResultDelta(
-    diff.isNegative ? ResultDeltaKind.shorter : ResultDeltaKind.longer,
+  if (seconds == 0) return const DurationDelta(DurationDeltaKind.equal, 0);
+  return DurationDelta(
+    diff.isNegative ? DurationDeltaKind.shorter : DurationDeltaKind.longer,
     seconds,
     beyond: beyond,
   );

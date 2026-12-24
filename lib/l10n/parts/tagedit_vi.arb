@@ -826,15 +826,6 @@
   "@tagEditLookupOther": {
     "description": "Song info lookup: tagLookupOther"
   },
-  "tagEditLookupDurationOff": "lệch {seconds} giây",
-  "@tagEditLookupDurationOff": {
-    "description": "Song info lookup: tagLookupDurationOff",
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "tagEditLookupNone": "Không thấy bài này. Sửa tên bài hoặc nghệ sĩ rồi tìm lại.",
   "@tagEditLookupNone": {
     "description": "Song lookup: tagEditLookupNone"

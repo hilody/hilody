@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../domain/duration_delta.dart';
 import '../../domain/song_lookup/song_fill.dart';
 import '../../domain/song_lookup/song_match.dart';
 import '../../domain/song_lookup/song_rows.dart';
@@ -14,6 +15,7 @@ import '../../state/scan/read_rules_settings.dart';
 import '../../state/song_lookup/song_lookup_providers.dart';
 import '../../state/song_lookup/song_sources_providers.dart';
 import '../covers/song_source_cover.dart';
+import '../duration_delta_label.dart';
 import 'song_lookup_model.dart';
 import 'song_lookup_sources.dart';
 
@@ -447,24 +449,46 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
     final c = entry.match.candidate;
     final release = entry.release;
     final source = _model.name(entry.sourceId);
-    final length = c.durationMs;
-    final own = widget.draft.songs.single.durationMs;
-    final off = length == null || own == null
-        ? 0
-        : ((own - length).abs() / 1000).round();
+    final length = switch (c.durationMs) {
+      final ms? => Duration(milliseconds: ms),
+      null => null,
+    };
+    final delta = durationDelta(
+      length,
+      switch (widget.draft.songs.single.durationMs) {
+        final ms? => Duration(milliseconds: ms),
+        null => null,
+      },
+    );
     final year = release?.date;
-    final details = [
-      if (year != null && year.length >= 4) year.substring(0, 4),
-      if (release?.trackNo case final no?)
-        l10n.tagEditLookupTrack(
-          release?.trackTotal == null ? '$no' : '$no/${release!.trackTotal}',
-        ),
+    final artists = c.artists.join(', ');
+    final details = <InlineSpan>[
       if (length != null)
-        [
-          formatClock(Duration(milliseconds: length)),
-          if (off > 2) '(${l10n.tagEditLookupDurationOff(off)})',
-        ].join(' '),
+        TextSpan(
+          children: [
+            TextSpan(text: formatClock(length)),
+            if (delta != null) ...[
+              const TextSpan(text: ' '),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: DurationDeltaLabel(delta: delta, spoken: true),
+              ),
+            ],
+          ],
+        ),
+      if (year != null && year.length >= 4)
+        TextSpan(text: year.substring(0, 4)),
+      if (release?.trackNo case final no?)
+        TextSpan(
+          text: l10n.tagEditLookupTrack(
+            release?.trackTotal == null ? '$no' : '$no/${release!.trackTotal}',
+          ),
+        ),
+      if (artists.isNotEmpty) TextSpan(text: artists),
     ];
+    // With large text the details wrap instead of being cut.
+    final wrap = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     final edges = KRowEdgesScope.maybeOf(context);
     return Semantics(
       button: true,
@@ -494,17 +518,29 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(songRowTitle(c), style: theme.textTheme.bodyLarge),
-                      Text(
-                        [
-                          c.artists.join(', '),
-                          ?release?.album,
-                        ].where((t) => t.isNotEmpty).join(' · '),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      if (details.isNotEmpty)
+                      if (release?.album case final album?
+                          when album.isNotEmpty)
                         Text(
-                          details.join(' · '),
+                          album,
                           style: theme.textTheme.bodySmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      if (details.isNotEmpty)
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              for (final (i, part) in details.indexed) ...[
+                                if (i > 0) const TextSpan(text: ' · '),
+                                part,
+                              ],
+                            ],
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: wrap ? null : 1,
+                          overflow: wrap ? null : TextOverflow.ellipsis,
                         ),
                     ],
                   ),

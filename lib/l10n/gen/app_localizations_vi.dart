@@ -4833,11 +4833,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditLookupOther => 'Kết quả khác';
 
   @override
-  String tagEditLookupDurationOff(int seconds) {
-    return 'lệch $seconds giây';
-  }
-
-  @override
   String get tagEditLookupNone =>
       'Không thấy bài này. Sửa tên bài hoặc nghệ sĩ rồi tìm lại.';
 

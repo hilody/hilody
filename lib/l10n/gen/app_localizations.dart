@@ -6642,12 +6642,6 @@ abstract class AppLocalizations {
   /// **'Other results'**
   String get tagEditLookupOther;
 
-  /// Song info lookup: tagLookupDurationOff
-  ///
-  /// In en, this message translates to:
-  /// **'{seconds, plural, =1{1 second} other{{seconds} seconds}} off'**
-  String tagEditLookupDurationOff(int seconds);
-
   /// Song lookup: tagEditLookupNone
   ///
   /// In en, this message translates to:
