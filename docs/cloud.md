@@ -129,8 +129,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account. Changing server or username cancels active browse requests,
   invalidates cached pages, details, covers and local search entries for that
   UID, and reissues an active search query once on the rebuilt runner.
-- **Subsonic scope:** connection + saved refs only; sync skips Subsonic and
-  folder/scan reject it (errors publish via `CloudSyncController`).
+- **Subsonic scope:** connection + saved refs only; its source does not scan
+  (`scansIntoLibrary` false), so sync skips it and folder/scan reject it (errors
+  publish via `CloudSyncController`).
 - **Selection prefs (`cloud.accounts`):** selected uid/kind + last-use
   (`cloudAccountPrefsProvider`). `select` on choice, `touch` on content/playback
   open; pass newest-first live uids to `viewing`/`sorted` (ties keep creation).
@@ -146,7 +147,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   tracks (saved songs stay `remote`); add/undo triggers full scan for affected
   keys keeping unrelated checkpoints.
 - **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
-  `startSchedule` checks WebDAV at startup and every 5 min (`every`) while
+  the traits of the registered source decide who is scanned. A kind without a
+  source, or one that does not scan, is left alone. A locked source is skipped in
+  the background and a manual scan throws `CloudSourceBlocked`; neither changes
+  the status, and a pass that already runs is not stopped.
+  `startSchedule` checks accounts that scan at startup and every 5 min (`every`) while
   `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
   checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
   reliable unchanged tree etag skips between full scans. Metered sync defaults off
@@ -179,7 +184,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and folder-removal reconciliation leave Resume available while paused pending
   work remains (with Wi-Fi waiting and login precedence). A full request during
   backoff runs on the next permitted listing. Edits retain a pending Wi-Fi wait.
-  Scheduler passes run serially, launching each idle WebDAV account without
+  Scheduler passes run serially, launching each idle scanning account without
   awaiting it (a per-account busy check stops duplicate queueing), and skip
   missing accounts. Unexpected scheduler, background scan, reconcile, paged list
   and search errors log operation and type only.

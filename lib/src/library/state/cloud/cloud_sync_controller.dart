@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
+import '../../../extension/domain/cloud_source_block.dart';
 import '../../../foundation/async/serial_chain.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_connections.dart';
@@ -167,6 +168,15 @@ class CloudSyncController implements AccountSync {
     }
   }
 
+  bool _scans(String kind) =>
+      connections().sourceOf(kind)?.traits.scansIntoLibrary ?? false;
+
+  void _requireScans(CloudAccount account) {
+    if (!_scans(account.source.kind)) {
+      throw StateError('Account has no scan runner');
+    }
+  }
+
   Future<void> _reconcile(String uid, _Session s) async {
     if (_disposed) return;
     final account = await accounts.find(uid);
@@ -175,7 +185,7 @@ class CloudSyncController implements AccountSync {
       s.epoch++;
       _sessions.remove(uid);
       _changes.add(uid);
-    } else if (account.source.kind == SourceKind.webdav) {
+    } else if (_scans(account.source.kind)) {
       final folders = await liveRemoteLibraryFolders(db, account.source.id);
       if (_disposed) return;
       final counts = await _counts(account.source.id);
@@ -241,14 +251,6 @@ class CloudSyncController implements AccountSync {
     });
   }
 
-  Future<CloudAccount> _webdav(String uid) async {
-    final row = await accounts.live(uid);
-    if (row.source.kind != SourceKind.webdav) {
-      throw StateError('Account has no scan runner');
-    }
-    return row;
-  }
-
   @override
   void requestFull(String uid, {Set<String>? keys}) {
     unawaited(_start(uid, full: true, keys: keys, background: true));
@@ -267,7 +269,7 @@ class CloudSyncController implements AccountSync {
   Future<void> fullRescan(String uid, {bool allowMetered = false}) =>
       _start(uid, full: true, allowMetered: allowMetered);
   Future<void> pauseEnrich(String uid) async {
-    await _webdav(uid);
+    _requireScans(await accounts.live(uid));
     final s = _session(uid);
     s.paused = true;
     final current = s.status;
@@ -326,19 +328,20 @@ class CloudSyncController implements AccountSync {
       Future<void> Function()? giveBack;
       try {
         if (stopped()) return;
-        final CloudAccount account;
-        if (background) {
-          final found = await accounts.find(uid);
-          if (found == null ||
-              found.source.deletedAt != null ||
-              found.source.kind != SourceKind.webdav) {
-            return;
-          }
-          account = found;
-        } else {
-          account = await _webdav(uid);
+        final account = background
+            ? await accounts.find(uid)
+            : await accounts.live(uid);
+        if (stopped() || account == null || account.source.deletedAt != null) {
+          return;
         }
-        if (stopped()) return;
+        final kind = account.source.kind;
+        if (background) {
+          // Unknown and locked sources keep their songs and their status.
+          if (!_scans(kind) || connections().blockOf(kind) != null) return;
+        } else {
+          _requireScans(account);
+          connections().usable(kind);
+        }
         if (s.retryAt?.isAfter(_now()) == true) {
           if (full) s.pendingFull = true;
           return;
@@ -457,6 +460,9 @@ class CloudSyncController implements AccountSync {
         if (!stopped() && !(s.paused && cancel.isCancelled)) {
           reportError(uid, error);
         }
+      } on CloudSourceBlocked {
+        // A locked source is not a server failure: the status stays.
+        if (!background) rethrow;
       } catch (error) {
         // Background scans have no awaiting caller. Publish a safe error
         // without leaking addresses or raw server messages.
@@ -491,9 +497,12 @@ class CloudSyncController implements AccountSync {
       if (_disposed) return;
       _scheduling = true;
       try {
-        final List<CloudAccountView> rows;
+        final List<String> uids;
         try {
-          rows = await accounts.watch().first;
+          uids = [
+            for (final row in await accounts.watch().first)
+              if (!_disposed && _scans(row.kind)) row.uid,
+          ];
         } catch (error) {
           if (!_disposed) {
             _log.warning(
@@ -502,10 +511,10 @@ class CloudSyncController implements AccountSync {
           }
           return;
         }
-        for (final row in rows) {
+        for (final uid in uids) {
           if (_disposed) return;
-          if (row.kind == SourceKind.webdav && !_session(row.uid).busy) {
-            unawaited(_start(row.uid, background: true));
+          if (!_session(uid).busy) {
+            unawaited(_start(uid, background: true));
           }
         }
       } finally {
