@@ -31,6 +31,9 @@ class FakePluginRunner implements PluginRunner {
   /// Runs admitted at once; null admits every run.
   final int? slots;
 
+  /// Whether a run goes on after its cancel, as one stuck in the runtime.
+  bool ignoresCancel = false;
+
   /// Every request, in the order it was asked.
   final calls = <PluginRunRequest>[];
 
@@ -91,7 +94,7 @@ class FakePluginRunner implements PluginRunner {
           ? handlers.first
           : handlers.removeAt(0);
       final done = Completer<RunOutcome>();
-      final stop = cancel?.listen(() {
+      final stop = (ignoresCancel ? null : cancel)?.listen(() {
         if (!done.isCompleted) {
           cancelled.add(request);
           done.complete(const RunCancelled(RunCancelReason.caller));
@@ -100,7 +103,7 @@ class FakePluginRunner implements PluginRunner {
       unawaited(
         Future.sync(() => handler(request, cancel)).then((outcome) {
           if (!done.isCompleted) done.complete(outcome);
-        }),
+        }, onError: done.completeError),
       );
       final outcome = await done.future;
       stop?.call();

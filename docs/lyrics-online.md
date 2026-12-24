@@ -242,9 +242,13 @@ the single pure priority ladder:
   `INSERT ... SELECT ... FROM tracks WHERE id = ?` so GC'd tracks return
   `StoreResult.notStored` instead of throwing.
 - **Manual search (`online_search.dart`, `online_search_provider.dart`):**
-  `OnlineSearch` queries every selected lyrics plugin in parallel with free text
-  (never feeds automatic backoff; `rankCandidates` keeps rejected results marked
-  so the user can still inspect/override them) and fetches candidate bodies on
+  `OnlineSearch` queries every selected lyrics plugin with free text,
+  `sourcesAtOnce` (3) at a time in list order: the next starts when one ends,
+  and each source's results show as they arrive. One search and its
+  switched-off sources asked on request share one `RunAdmission`; a new search
+  gets a new one, so it never waits for cancelled runs. It never feeds automatic
+  backoff; `rankCandidates` keeps rejected results marked so the user can still
+  inspect/override them, and candidate bodies are fetched on
   demand (`fetchBody`).
 - **UI entry points:** `showLyricsForTrack` (`lyrics_for_track_modal.dart`)
   opens the source modal; `showLyricsPicker` / `LyricsPickerHost`

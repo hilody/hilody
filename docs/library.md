@@ -480,7 +480,8 @@ a tag draft. Looking up never writes: only the edit screen's Save does.
   (`KSheetToastHost(overBottom: true)`).
 - **Client** (`data/song_lookup/song_lookup_client.dart`): `ask` returns a
   `SongLookupRound` that sends only the two texts to each source, three at a
-  time, leaving one runtime slot for lyrics. One source failing does not affect
+  time (`sourcesAtOnce`, shared with the manual lyrics search), so runtime
+  slots stay free for the rest. One source failing does not affect
   another; removing or updating a plugin stops only its own run. Runs of one
   plugin start at least 1 s apart. A run keeps no storage and no script text in
   the logs. Contract and error table:
