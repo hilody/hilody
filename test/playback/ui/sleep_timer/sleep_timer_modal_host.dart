@@ -16,6 +16,9 @@ import '../../support/ui_host.dart';
 /// [calls] and changes [state] the way the real one does, so the screens can
 /// be driven without a clock. A test moves it with [set].
 class FakeSleepTimer extends SleepTimer {
+  /// The next clock times are refused, as by a player whose clock is past them.
+  bool refuse = false;
+
   final calls = <String>[];
   int _serial = 0;
 
@@ -40,6 +43,22 @@ class FakeSleepTimer extends SleepTimer {
         endsAt: DateTime.now().add(length),
       ),
     );
+  }
+
+  @override
+  bool startAt(DateTime at) {
+    if (refuse) return false;
+    calls.add('startAt:${at.hour}:${at.minute}:${at.second}');
+    final length = const Duration(minutes: 34, seconds: 30);
+    _start(
+      SleepTimerState(
+        mode: SleepTimerMode.minutes,
+        remaining: length,
+        setLength: length,
+        endsAt: at,
+      ),
+    );
+    return true;
   }
 
   @override
@@ -224,6 +243,7 @@ Future<SleepModalHost> pumpSleepModal(
   int queueTracks = 7,
   SleepTimerState? initial,
   bool play = true,
+  List<Override> overrides = const [],
 }) async {
   final ui = await pumpWithPlayer(
     tester,
@@ -239,6 +259,7 @@ Future<SleepModalHost> pumpSleepModal(
         queueRepeatsOne: queueRepeatsOne,
         queueTracks: queueTracks,
       ),
+      ...overrides,
     ],
   );
   final announced = <String>[];

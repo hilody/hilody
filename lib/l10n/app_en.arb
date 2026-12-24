@@ -5732,6 +5732,28 @@
   "sleepTimerAnnounceResumed": "Counting resumed",
   "sleepTimerAnnounceCancelled": "Sleep timer turned off",
   "sleepTimerAnnounceExpired": "Sleep timer ended, playback paused",
+  "sleepTimerKindAt": "At time",
+  "sleepTimerAtTitle": "At a time…",
+  "sleepTimerAtCaption": "Set it like an alarm",
+  "sleepTimerFieldAt": "Stop time",
+  "sleepTimerToday": "today",
+  "sleepTimerTomorrow": "tomorrow",
+  "sleepTimerPillLeft": "{duration} left",
+  "@sleepTimerPillLeft": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepTimerAtTooFar": "Only the next 12 hours, up to {time}",
+  "@sleepTimerAtTooFar": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "historyTitle": "History",
   "historyHeroPlays": "{count, plural, =1{1 play} other{{count} plays}}",
   "@historyHeroPlays": {

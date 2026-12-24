@@ -63,7 +63,7 @@ void main() {
       await pumpSleepModal(tester, size: size);
       await openSleepModal(tester);
       final card = find.ancestor(
-        of: find.byType(SelectionRow).first,
+        of: holding(SelectionRow, 'Hết bài này'),
         matching: find.byWidgetPredicate(
           (w) =>
               w is Material &&
@@ -142,6 +142,7 @@ void main() {
         tester.widget<KStartTile>(custom).focusNode!.requestFocus();
         await tester.pumpAndSettle();
         for (final title in [
+          'Vào lúc…',
           'Hết bài này',
           if (!noAlbum) 'Hết album này',
           'Hết hàng đợi',

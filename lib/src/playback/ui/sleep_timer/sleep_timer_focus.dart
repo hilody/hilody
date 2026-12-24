@@ -11,6 +11,14 @@ class SleepTimerFocus {
   /// The "Tuỳ chỉnh…" tile of the first screen.
   final customTile = FocusNode(debugLabel: 'sleep custom tile');
 
+  /// Wraps the "Vào lúc…" row of the first screen; [focusAtTime] gives focus
+  /// to the button inside it.
+  final atTime = FocusNode(
+    debugLabel: 'sleep at time',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
   /// Wraps the "Sau số bài…" row of the first screen; [focusAfterTracks] gives
   /// focus to the button inside it.
   final afterTracks = FocusNode(
@@ -43,6 +51,9 @@ class SleepTimerFocus {
   /// Gives focus to the button inside the "Đang chạy" card, if it is built.
   bool focusRunningCard() => _focusFirstDescendant(runningCard);
 
+  /// Gives focus to the button inside the "Vào lúc…" row, if it is built.
+  bool focusAtTime() => _focusFirstDescendant(atTime);
+
   /// Gives focus to the button inside the "Sau số bài…" row, if it is built.
   bool focusAfterTracks() => _focusFirstDescendant(afterTracks);
 
@@ -60,6 +71,7 @@ class SleepTimerFocus {
     for (final node in [
       tile45,
       customTile,
+      atTime,
       afterTracks,
       runningCard,
       number,

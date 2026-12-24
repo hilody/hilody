@@ -139,6 +139,29 @@ class SleepTimer extends Notifier<SleepTimerState> {
     );
   }
 
+  /// Pauses at [at]: the minutes mode with its deadline exactly there. False,
+  /// with nothing changed, when [at] is not ahead, is more than
+  /// [sleepTimerMaxMinutes] ahead, or the player is not attached.
+  bool startAt(DateTime at) {
+    if (!_ready()) return false;
+    final deadline = at.millisecondsSinceEpoch;
+    final leftMs = deadline - _controller!.nowMs;
+    const most = sleepTimerMaxMinutes * Duration.millisecondsPerMinute;
+    if (leftMs <= 0 || leftMs > most) return false;
+    _dropRuntime();
+    _setPolicy(null);
+    _arm(
+      leftMs,
+      deadlineMs: deadline,
+      // Rounded as `remaining` is, so the bar begins exactly full.
+      from: _startState(
+        SleepTimerMode.minutes,
+        setLength: Duration(seconds: (leftMs + 999) ~/ 1000),
+      ),
+    );
+    return true;
+  }
+
   /// The state of a fresh start: what the user set, when, and a new serial.
   /// Only the public `start*` methods build it; every later state of the same
   /// run is a [SleepTimerState.copyWith] of the one before.
@@ -279,11 +302,11 @@ class SleepTimer extends Notifier<SleepTimerState> {
 
   /// Starts counting [leftMs] from now. A fresh start passes its state in
   /// [from]; a resume carries the one it is on.
-  void _arm(int leftMs, {SleepTimerState? from}) {
+  void _arm(int leftMs, {SleepTimerState? from, int? deadlineMs}) {
     final c = _controller!;
     _stopTicker();
     _fadeStarted = false;
-    _deadlineMs = c.nowMs + leftMs;
+    _deadlineMs = deadlineMs ?? c.nowMs + leftMs;
     _publish(leftMs, from: from);
     _ticker = ref.read(sleepTickerProvider)(sleepTimerTick, _tick);
     _tick();

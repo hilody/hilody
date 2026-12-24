@@ -11,8 +11,8 @@ import 'sleep_timer_parts.dart';
 import 'sleep_timer_texts.dart';
 
 /// First screen: every tile and row starts a timer at once ([onStart] starts,
-/// announces and closes the modal); "Tuỳ chỉnh" and "Sau số bài" open the
-/// custom screen; while a timer runs a card leads back to it. It has no
+/// announces and closes the modal); "Tuỳ chỉnh", "Vào lúc" and "Sau số bài" open
+/// the custom screen; while a timer runs a card leads back to it. It has no
 /// footer: the modal closes by drag, scrim, Back or Esc.
 class SleepTimerTilesView extends ConsumerWidget {
   const SleepTimerTilesView({
@@ -115,6 +115,23 @@ class SleepTimerTilesView extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+            const KGap(KSpace.x2),
+            _Gutter(
+              KStartRowGroup(
+                children: [
+                  Focus(
+                    focusNode: focus.atTime,
+                    child: SelectionRow.action(
+                      leading: const Icon(KIcons.sleepAt),
+                      title: Text(l10n.sleepTimerAtTitle),
+                      subtitle: Text(l10n.sleepTimerAtCaption),
+                      opensMore: true,
+                      onTap: () => onCustom(SleepTimerKind.at),
+                    ),
+                  ),
+                ],
               ),
             ),
             const KGap(KSpace.x2),

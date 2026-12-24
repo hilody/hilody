@@ -18,7 +18,8 @@ extension SleepTimerAnnouncements on SleepTimerTexts {
   String announceStart(SleepTimerState started, DateTime now) {
     switch (started.mode) {
       case SleepTimerMode.minutes:
-        final minutes = started.setLength.inMinutes;
+        // Rounded up as the pill is: a clock time start has odd seconds.
+        final minutes = (started.setLength.inSeconds + 59) ~/ 60;
         return l10n.sleepTimerAnnounceStartMinutes(
           durationWords(minutes),
           clockAt(started.endsAt ?? now.add(started.setLength)),

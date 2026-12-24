@@ -5681,6 +5681,28 @@
   "sleepTimerAnnounceResumed": "Đã tiếp tục đếm",
   "sleepTimerAnnounceCancelled": "Đã tắt hẹn giờ ngủ",
   "sleepTimerAnnounceExpired": "Hẹn giờ ngủ đã hết, nhạc đã tạm dừng",
+  "sleepTimerKindAt": "Vào lúc",
+  "sleepTimerAtTitle": "Vào lúc…",
+  "sleepTimerAtCaption": "Đặt giờ tắt như báo thức",
+  "sleepTimerFieldAt": "Giờ tắt",
+  "sleepTimerToday": "hôm nay",
+  "sleepTimerTomorrow": "ngày mai",
+  "sleepTimerPillLeft": "Còn {duration}",
+  "@sleepTimerPillLeft": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepTimerAtTooFar": "Chỉ hẹn được trong 12 giờ tới, đến {time}",
+  "@sleepTimerAtTooFar": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "historyTitle": "Lịch sử",
   "historyHeroPlays": "{count, plural, other{{count} lượt nghe}}",
   "@historyHeroPlays": {
