@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart'
@@ -23,7 +22,8 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../storage/webdav/server.dart';

@@ -2,14 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
-import '../../domain/net/source_address.dart';
-import '../../domain/net/source_http_types.dart';
-import '../../domain/net/source_net_error.dart';
-import '../../domain/net/source_priority.dart';
 import 'host_limiter.dart';
 import 'source_call.dart';
 import 'source_exchange.dart';

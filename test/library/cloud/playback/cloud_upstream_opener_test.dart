@@ -3,8 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_upstream_opener.dart';
 import 'package:hilody/src/playback/data/remote_open_coordinator.dart'
     show OpenClock, SystemOpenClock;
@@ -23,13 +21,7 @@ import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
-import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
-import 'package:hilody/src/storage/domain/cloud/storage_provider.dart';
-import 'package:hilody/src/storage/domain/net/source_address.dart';
-import 'package:hilody/src/storage/domain/net/source_http_types.dart';
-import 'package:hilody/src/storage/domain/net/source_priority.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 class _FakeProvider implements StorageProvider {

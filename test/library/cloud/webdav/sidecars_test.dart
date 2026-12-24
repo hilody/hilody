@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/cloud/webdav/webdav_sidecars.dart';
-import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 void main() {
   test(

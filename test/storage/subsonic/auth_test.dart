@@ -3,9 +3,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import 'server.dart';

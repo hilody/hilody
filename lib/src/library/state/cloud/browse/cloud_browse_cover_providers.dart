@@ -3,12 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/platform_providers.dart';
-import '../../../../storage/domain/cloud/browse/library_cloud_browse.dart';
 import '../../../data/cloud/browse/browse_cover_cache.dart';
 import '../../../data/cloud/browse/local_library_cover_lookup.dart';
-import '../cloud_account_states_impl.dart';
 import 'cloud_browse_lookup.dart';
 
 /// Looks up existing account-scoped library artwork bytes before falling back

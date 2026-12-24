@@ -1,13 +1,7 @@
 import 'dart:typed_data';
 
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
-import '../../domain/cloud/cloud_folder.dart';
-import '../../domain/cloud/connection_result.dart';
-import '../../domain/cloud/source_error.dart';
-import '../../domain/cloud/storage_provider.dart';
-import '../../domain/net/source_http_types.dart';
-import '../../domain/net/source_priority.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import 'subsonic_client.dart';
 
 Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
+import '../cancel_token.dart';
 import '../net/source_http_types.dart';
 import '../net/source_priority.dart';
+import '../result.dart';
 import 'cloud_folder.dart';
 import 'connection_result.dart';
 import 'source_error.dart';

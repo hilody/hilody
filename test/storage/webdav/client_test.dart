@@ -2,10 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_caps_probe.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_capabilities.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'server.dart';
 

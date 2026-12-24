@@ -1,4 +1,4 @@
-import '../../../foundation/result.dart';
+import '../result.dart';
 import 'punycode.dart';
 
 /// Why an address typed by the user was refused. The UI maps each to a line

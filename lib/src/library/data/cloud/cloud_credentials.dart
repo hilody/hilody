@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../../storage/domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 /// Never return the raw configuration to callers that only need capabilities.
 Map<String, dynamic> cloudOptions(String json) => _decode(json)..remove('auth');

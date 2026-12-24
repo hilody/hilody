@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import '../../../storage/domain/cloud/scan_cursor.dart';
-import '../../../storage/domain/cloud/scan_scope.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 ScanCursor? readCursor(String? raw, LibraryFolders live) {
   if (raw == null) return null;

@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../database/tables.dart' show SourceKind;
-import '../../../../foundation/async/cancel_token.dart';
-import '../../../../foundation/result.dart';
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
@@ -16,11 +15,6 @@ import '../../../../playback/domain/remote_origin.dart';
 import '../../../../playback/domain/remote_playback.dart';
 import '../../../../storage/data/net/source_net_mapping.dart'
     show SourceRetryAfter;
-import '../../../../storage/domain/cloud/source_error.dart';
-import '../../../../storage/domain/cloud/storage_provider.dart';
-import '../../../../storage/domain/net/source_http_types.dart';
-import '../../../../storage/domain/net/source_net_error.dart';
-import '../../../../storage/domain/net/source_priority.dart';
 
 final _log = Logger('cloud.opener');
 final _contentRange = RegExp(r'^bytes\s+(\d{1,15})-(\d{1,15})/(\d{1,15}|\*)$');

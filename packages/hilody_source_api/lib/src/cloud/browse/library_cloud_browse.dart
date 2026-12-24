@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import '../../../../foundation/async/cancel_token.dart';
-import '../../../../foundation/result.dart';
+import '../../cancel_token.dart';
+import '../../result.dart';
 import '../source_error.dart';
 import 'browse_page.dart';
 import 'cloud_cards.dart';

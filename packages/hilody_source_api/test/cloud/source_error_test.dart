@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
-import 'package:hilody/src/storage/domain/net/source_net_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 void main() {
   test('network errors preserve retry metadata and fold refused redirects into protocol', () {

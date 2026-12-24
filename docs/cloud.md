@@ -31,7 +31,7 @@ full detail refresh even when the server fingerprint stays the same.
 User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
 `PluginHttpClient`).
 
-- **`SourceAddress.parse` (`lib/src/storage/domain/net/source_address.dart`):**
+- **`SourceAddress.parse` (`packages/hilody_source_api/lib/src/net/source_address.dart`):**
   `http`/`https`, any host (DNS, `.local`, LAN, CGNAT, loopback, IPv6), optional
   port/path; rejects credentials, query, fragment, other schemes; lowercases
   scheme/host, drops default ports and trailing `/` -> canonical text + `hostKey`
@@ -313,7 +313,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
 
 ## Cloud browse
 
-Code: `lib/src/storage/domain/cloud/browse/`,
+Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 `lib/src/library/{domain,data,state}/cloud/browse/`. Wired to Online tab via
 `CloudPage`.
 

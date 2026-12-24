@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/net/source_exchange.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
-import 'package:hilody/src/storage/domain/net/source_http_types.dart';
-import 'package:hilody/src/storage/domain/net/source_net_error.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'support/result_helpers.dart';
 import 'support/source_server.dart';

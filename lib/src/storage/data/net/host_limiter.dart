@@ -1,10 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import '../../../foundation/async/cancel_token.dart';
-import '../../../platform/domain/network_cost.dart';
-import '../../domain/net/source_net_error.dart';
-import '../../domain/net/source_priority.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 /// Starts a one-shot timer; tests replace it with a manual one.
 typedef LimiterTimer = Timer Function(Duration delay, void Function() run);

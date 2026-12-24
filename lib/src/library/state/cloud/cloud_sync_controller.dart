@@ -2,16 +2,12 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
-import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/async/serial_chain.dart';
-import '../../../storage/domain/cloud/remote_scan_provider.dart';
-import '../../../storage/domain/cloud/scan_scope.dart';
-import '../../../storage/domain/cloud/source_error.dart';
-import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
 import '../../data/cloud/cloud_address.dart';

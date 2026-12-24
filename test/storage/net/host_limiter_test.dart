@@ -1,11 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
-import 'package:hilody/src/storage/domain/net/source_net_error.dart';
-import 'package:hilody/src/storage/domain/net/source_priority.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'support/manual_clock.dart';
 

@@ -1,8 +1,9 @@
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../../storage/data/subsonic/browse/subsonic_library_browse.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
 import '../../../../storage/data/webdav/browse/webdav_folder_browse.dart';
 import '../../../../storage/data/webdav/webdav_provider.dart';
-import '../../../../storage/domain/cloud/storage_provider.dart';
 
 /// Returns the browse capability adapter for [provider] bound to [accountUid],
 /// or null if [provider] does not support cloud browsing.

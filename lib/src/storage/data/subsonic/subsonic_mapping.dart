@@ -1,5 +1,5 @@
-import '../../../media/domain/replay_gain.dart';
-import '../../domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import 'subsonic_fingerprint.dart';
 
 String? _text(Object? value) => switch (value) {

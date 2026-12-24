@@ -1,4 +1,4 @@
-import '../../../foundation/path/posix_path.dart';
+import '../posix_path.dart';
 import 'remote_entry.dart';
 
 /// Maximum size for a WebDAV sidecar cover image (32 MiB).

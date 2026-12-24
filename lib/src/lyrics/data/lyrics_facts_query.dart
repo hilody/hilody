@@ -1,9 +1,10 @@
 import 'package:drift/drift.dart';
 
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../database/app_database.dart';
 import '../../database/tables.dart' show SourceKind, TrackStatus;
 import '../../media/domain/track_id.dart';
-import '../../storage/domain/cloud/webdav_sidecar_match.dart';
 import '../domain/lyrics_facts.dart';
 import '../domain/online/source_item.dart';
 import 'lyrics_choice_store.dart';

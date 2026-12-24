@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import '../../../../foundation/async/cancel_token.dart';
-import '../../../../foundation/result.dart';
-import '../../../../platform/domain/network_cost.dart';
-import '../../../../storage/domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../domain/cloud/browse/browse_result.dart';
 
 /// Runs cloud browse calls against the single viewed account with a 10-second

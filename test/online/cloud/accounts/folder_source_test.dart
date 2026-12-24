@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/ui/cloud/folder_cloud_picker_source.dart';
-import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../library/cloud/fixture.dart';
 

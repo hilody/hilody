@@ -1,8 +1,8 @@
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../data/webdav/webdav_client.dart';
 import '../data/webdav/webdav_provider.dart';
 import '../data/net/source_http_client.dart';
-import '../domain/cloud/storage_provider.dart';
-import '../domain/net/source_address.dart';
 
 /// The caller owns the account's HTTP client. Pass exactly one of
 /// [password] for a new login or [storedAuth] for an existing account.

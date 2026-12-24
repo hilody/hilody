@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../../storage/domain/cloud/scan_capabilities.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 String? moveSignal(MoveKey key, String? revision, String locator) {
   if (revision == null) return null;

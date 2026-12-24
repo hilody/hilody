@@ -1,12 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
-import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
-import 'package:hilody/src/storage/domain/cloud/browse/folder_cloud_browse.dart';
-import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 /// Test double implementing both browse capabilities for capability checks.
 final class FakeCloudBrowse implements FolderCloudBrowse, LibraryCloudBrowse {

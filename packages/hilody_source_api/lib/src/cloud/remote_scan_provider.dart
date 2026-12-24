@@ -1,5 +1,5 @@
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
+import '../cancel_token.dart';
+import '../result.dart';
 import 'scan_batch.dart';
 import 'scan_cursor.dart';
 import 'scan_probe.dart';

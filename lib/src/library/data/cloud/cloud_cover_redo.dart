@@ -1,11 +1,9 @@
 import 'package:drift/drift.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
 import '../../../media/domain/cover_files.dart';
-import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../domain/cloud/cloud_versions.dart';
 
 final _log = Logger('library.cloud.cover_recovery');

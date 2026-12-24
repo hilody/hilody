@@ -1,11 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 import 'package:xml/xml_events.dart';
-
-import '../../domain/cloud/remote_entry.dart';
-import '../../domain/cloud/source_error.dart';
 
 final class DavLimit implements Exception {
   const DavLimit();

@@ -3,10 +3,9 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../../database/database.dart';
-import '../../../../foundation/path/posix_path.dart';
-import '../../../../storage/domain/cloud/remote_entry.dart';
-import '../../../../storage/domain/cloud/webdav_sidecar_match.dart';
 import '../../../domain/cloud/remote_revision.dart';
 
 /// Populate during listing. Resolve after the last batch so the XML order
