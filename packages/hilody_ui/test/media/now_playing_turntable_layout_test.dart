@@ -116,13 +116,14 @@ NowPlayingLayout _bleed(
   double inset, {
   bool bleed = true,
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.card,
+  double pixelRatio = 1,
 }) => nowPlayingTurntable(
   layoutFor: (at) => _bleed(size, text, inset, bleed: bleed, chosen: at),
   chosen: chosen,
   width: size.width,
   topInset: 24,
   seekBand: _seekBand,
-  pixelRatio: 1,
+  pixelRatio: pixelRatio,
 );
 
 void main() {
@@ -138,11 +139,19 @@ void main() {
         expect(got, isNotNull, reason: reason);
         expect(got!.stage, stage.floorToDouble(), reason: reason);
         expect(got.geometry.unit, closeTo(unit, 0.01), reason: reason);
-        // The stage is the full bleed's picture room and the seek band.
+        // The stage is the full bleed's picture room and the seek band, down
+        // to a whole pixel of the screen.
+        final room =
+            NowPlayingScrollPage.bleedHeight(layout, 24) - 8 + _seekBand;
+        expect(got.stage, room.floorToDouble());
         expect(
-          got.stage,
-          (NowPlayingScrollPage.bleedHeight(layout, 24) - 8 + _seekBand)
-              .floorToDouble(),
+          _page(
+            size,
+            text,
+            inset.toDouble(),
+            pixelRatio: 2.75,
+          ).turntable!.stage,
+          (room * 2.75).floorToDouble() / 2.75,
         );
         expect(got.geometry.lowest, lessThanOrEqualTo(got.stage - 64));
       }

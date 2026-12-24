@@ -346,7 +346,7 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
   /// there (across the line from the pivot to the finger), or sideways, which
   /// would else swipe the record.
   bool _runsAlong(Offset delta) {
-    // Half a pixel: a drag at 45° counts as sideways.
+    // Half a dp: a drag at 45° counts as sideways.
     if (delta.dy.abs() - delta.dx.abs() < 0.5) return true;
     final from = _down - widget.geometry.pivot;
     return (delta.dx * from.dy - delta.dy * from.dx).abs() >=
