@@ -94,17 +94,20 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
   ) => Stack(
     clipBehavior: Clip.none,
     children: [
-      KCover(
-        image: FileImage(File(path)),
-        size: _size,
-        placeholderSeed: widget.sourceId,
-        errorFallback: Builder(
-          builder: (context) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _broken.add(art));
-            });
-            return const SizedBox.square(dimension: _size);
-          },
+      // The row is a button, not an image, to a screen reader.
+      ExcludeSemantics(
+        child: KCover(
+          image: FileImage(File(path)),
+          size: _size,
+          placeholderSeed: widget.sourceId,
+          errorFallback: Builder(
+            builder: (context) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() => _broken.add(art));
+              });
+              return const SizedBox.square(dimension: _size);
+            },
+          ),
         ),
       ),
       PositionedDirectional(

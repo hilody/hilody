@@ -1120,6 +1120,30 @@ void main() {
     expect(_inRow(e, 'Has', KCover), findsOneWidget);
   });
 
+  testWidgets('a result with a picture is a button, not an image', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers(answer: _picture());
+    final e = await _env(tester, covers: covers, installed: ['itunes']);
+    await e.open();
+    await e.look();
+    await e.answer('itunes', _linked('a', ['Has']));
+    // The file is read and decoded outside the fake clock.
+    RawImage raw() => tester.widget(_inRow(e, 'Has', RawImage));
+    for (var i = 0; i < 50 && raw().image == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await e.io();
+    expect(raw().image, isNotNull);
+    expect(
+      tester.getSemantics(e.row('Has')),
+      isSemantics(isButton: true, isImage: false),
+    );
+  });
+
   testWidgets('mobile: on its side the header scrolls with the rows', (
     tester,
   ) async {
