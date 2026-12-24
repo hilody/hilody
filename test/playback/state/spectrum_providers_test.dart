@@ -69,6 +69,7 @@ void main() {
   /// File stats are real I/O, which `pumpEventQueue` alone does not wait for.
   Future<void> settle() async {
     for (var i = 0; i < 10; i++) {
+      // reuse-ok: test-real-sleep: setup: lets real file stats finish; half the tests expect that nothing starts, so there is no signal to wait on
       await Future<void>.delayed(const Duration(milliseconds: 2));
       await pumpEventQueue();
     }
@@ -224,6 +225,7 @@ void main() {
     await settle();
     expect(sub.read(), isNull);
     // Not retried on its own.
+    // reuse-ok: test-real-sleep: negative-past-interval: Riverpod's own retry of a failed provider comes after 200 ms
     await Future<void>.delayed(const Duration(milliseconds: 500));
     expect(jobs, hasLength(1));
   });
