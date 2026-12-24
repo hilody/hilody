@@ -487,7 +487,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
                 SongSourceCover(
                   sourceId: entry.sourceId,
                   sourceName: source,
-                  artwork: row.artwork,
+                  artworks: row.artworks,
                 ),
                 Expanded(
                   child: Column(

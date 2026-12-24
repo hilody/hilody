@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,38 @@ import '../../../support/async_settle.dart';
 import '../../../support/fake_remote_covers.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/library_harness.dart';
+
+/// A 1x1 picture that decodes.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+
+RemoteCoverFiles _picture() {
+  final dir = Directory.systemTemp.createTempSync('song_cover');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final path = (File('${dir.path}/c.png')..writeAsBytesSync(_png)).path;
+  return RemoteCoverFiles(thumbPath: path, fullPath: path);
+}
+
+Finder _inRow(_Env e, String album, Type type) => find.descendant(
+  of: find.ancestor(of: e.row(album), matching: find.byType(InkWell)),
+  matching: find.byType(type),
+);
+
+/// One release of each album, with a picture link naming [source].
+RunOutcome _linked(String source, List<String> albums) => _ok([
+  _candidate(
+    releases: [
+      for (final a in albums)
+        {..._release(a), 'artworkUrl': 'https://img.example/$source-$a.jpg'},
+    ],
+  ),
+]);
+
+List<String> _asked(FakeRemoteCovers covers) => [
+  for (final l in covers.loads)
+    l.ref.itemId.replaceAll(RegExp(r'^.*/|\.jpg$'), ''),
+];
 
 const _mobile = 412.0;
 const _desktop = 1440.0;
@@ -1011,6 +1044,81 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the next source of a row is asked only when the picture before '
+      'it cannot be had', (tester) async {
+    final covers = FakeRemoteCovers();
+    final e = await _env(tester, covers: covers);
+    const albums = ['Gone', 'Has', 'Bad', 'Neither', 'Later'];
+    await e.open();
+    await e.look();
+    await e.answer('itunes', _linked('a', albums));
+    await e.answer('mb', _linked('b', albums));
+    expect(_asked(covers), [for (final a in albums) 'a-$a']);
+
+    final picture = _picture();
+    const none = RemoteCoverNone();
+    covers.loads[0].complete(none);
+    covers.loads[1].complete(picture);
+    covers.loads[2].complete(
+      const RemoteCoverFiles(thumbPath: 'no/file', fullPath: 'no/file'),
+    );
+    covers.loads[3].complete(none);
+    // A miss that may pass keeps its link.
+    covers.loads[4].complete(
+      RemoteCoverNone(retryAt: DateTime.now().add(const Duration(hours: 1))),
+    );
+    await e.io();
+    await e.io();
+    expect(
+      _asked(covers).skip(5),
+      unorderedEquals(['b-Gone', 'b-Bad', 'b-Neither']),
+    );
+    for (final l in covers.loads.skip(5)) {
+      l.complete(l.ref.itemId.endsWith('Neither.jpg') ? none : picture);
+    }
+    await e.io();
+    for (final album in ['Gone', 'Has', 'Bad']) {
+      expect(_inRow(e, album, KCover), findsOneWidget, reason: album);
+    }
+    expect(_inRow(e, 'Neither', KCover), findsNothing);
+    expect(_inRow(e, 'Neither', KSourceAvatar), findsOneWidget);
+    expect(_inRow(e, 'Later', KCover), findsNothing);
+    // At its time the same link is asked again, not the next source's.
+    await tester.pump(const Duration(hours: 1, seconds: 1));
+    expect(_asked(covers).skip(8), ['a-Later']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a source that answers late does not change the picture shown', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers();
+    final e = await _env(
+      tester,
+      covers: covers,
+      installed: const ['itunes', 'mb', 'zz'],
+    );
+    await e.open();
+    await e.look();
+    await e.answer(
+      'itunes',
+      _ok([
+        _candidate(releases: [_release('Has')]),
+      ]),
+    );
+    await e.answer('zz', _linked('z', ['Has']));
+    await tester.pump(const Duration(seconds: 5));
+    await e.io();
+    covers.loads.single.complete(_picture());
+    await e.io();
+    expect(_inRow(e, 'Has', KCover), findsOneWidget);
+
+    // Before 'zz' in the user's order, so it goes before it in the row.
+    await e.answer('mb', _linked('m', ['Has']));
+    expect(_asked(covers), ['z-Has']);
+    expect(_inRow(e, 'Has', KCover), findsOneWidget);
+  });
 
   testWidgets('mobile: on its side the header scrolls with the rows', (
     tester,

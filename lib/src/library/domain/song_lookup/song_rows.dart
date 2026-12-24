@@ -57,16 +57,13 @@ class SongRow {
   /// never take its place.
   List<SongRowEntry> get entries => List.unmodifiable(_entries);
 
-  /// The first picture among [entries], with the source that gave it: only
-  /// that install may download it.
-  ({String sourceId, String url})? get artwork {
-    for (final e in _entries) {
-      if (songArtworkUrl(e.match.candidate, e.release) case final url?) {
-        return (sourceId: e.sourceId, url: url);
-      }
-    }
-    return null;
-  }
+  /// The pictures of [entries] in their order, each with the source that gave
+  /// it: only that install may download it.
+  List<({String sourceId, String url})> get artworks => [
+    for (final e in _entries)
+      if (songArtworkUrl(e.match.candidate, e.release) case final url?)
+        (sourceId: e.sourceId, url: url),
+  ];
 }
 
 /// Group, title, artists, album and version note.

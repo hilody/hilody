@@ -70,7 +70,7 @@ void main() {
             }))
             .rows
             .single;
-    expect(row.artwork, (sourceId: 'b', url: 'b.jpg'));
+    expect(row.artworks, [(sourceId: 'b', url: 'b.jpg')]);
     final two =
         (results()..add({
               'a': [at('a.jpg')],
@@ -78,7 +78,10 @@ void main() {
             }))
             .rows
             .single;
-    expect(two.artwork, (sourceId: 'a', url: 'a.jpg'));
+    expect(two.artworks, [
+      (sourceId: 'a', url: 'a.jpg'),
+      (sourceId: 'b', url: 'b.jpg'),
+    ]);
   });
 
   int merged(SongCandidate b, {SongCandidate? a}) =>

@@ -20,47 +20,58 @@ class SongSourceCover extends ConsumerStatefulWidget {
     super.key,
     required this.sourceId,
     required this.sourceName,
-    this.artwork,
+    this.artworks = const [],
   });
 
   final String sourceId;
   final String sourceName;
 
-  /// The link and the install that gave it.
-  final ({String sourceId, String url})? artwork;
+  /// Links with the install that gave each, the preferred one first. The next
+  /// is asked only once the ones before are known to have no picture.
+  final List<({String sourceId, String url})> artworks;
 
   @override
   ConsumerState<SongSourceCover> createState() => _SongSourceCoverState();
 }
 
 class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
-  /// The link whose file did not decode.
-  String? _broken;
+  /// The links whose files did not decode.
+  final _broken = <({String sourceId, String url})>{};
+
+  /// The link whose picture is shown. It stays first, so a source that answers
+  /// late does not take its place.
+  ({String sourceId, String url})? _shown;
 
   @override
   Widget build(BuildContext context) {
-    final art = widget.artwork;
     String? path;
-    if (art != null && art.url != _broken) {
+    ({String sourceId, String url})? art;
+    final kept = widget.artworks.contains(_shown) ? _shown : null;
+    for (final link in [?kept, ...widget.artworks.where((a) => a != kept)]) {
+      if (_broken.contains(link)) continue;
       // One recording has many pictures, so the link is the cache item.
       final cover = RemoteCoverRef(
-        installId: art.sourceId,
+        installId: link.sourceId,
         kind: RemoteCoverKind.album,
-        itemId: art.url,
-        url: art.url,
+        itemId: link.url,
+        url: link.url,
       );
-      final result = ref.watch(
-        remoteCoverProvider((ref: cover, urgent: false)),
-      );
-      if (result.value case RemoteCoverFiles(:final thumbPath)) {
+      final result = ref
+          .watch(remoteCoverProvider((ref: cover, urgent: false)))
+          .value;
+      // Only a miss for good moves on to the next link.
+      if (result case RemoteCoverNone(retryAt: null)) continue;
+      if (result case RemoteCoverFiles(:final thumbPath)) {
         path = thumbPath;
+        art = _shown = link;
       }
+      break;
     }
     return Semantics(
       label: widget.sourceName,
       child: SizedBox.square(
         dimension: _size,
-        child: path == null ? _alone(context) : _covered(context, path),
+        child: path == null ? _alone(context) : _covered(context, path, art!),
       ),
     );
   }
@@ -76,7 +87,11 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
     child: Center(child: _avatar(KIconSize.lg)),
   );
 
-  Widget _covered(BuildContext context, String path) => Stack(
+  Widget _covered(
+    BuildContext context,
+    String path,
+    ({String sourceId, String url}) art,
+  ) => Stack(
     clipBehavior: Clip.none,
     children: [
       KCover(
@@ -86,7 +101,7 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
         errorFallback: Builder(
           builder: (context) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _broken = widget.artwork?.url);
+              if (mounted) setState(() => _broken.add(art));
             });
             return const SizedBox.square(dimension: _size);
           },
