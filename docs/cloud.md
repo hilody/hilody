@@ -379,10 +379,14 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
   obsolete art on remote rows while preserving scanned `present` ownership;
-  Subsonic: `buildSubsonicTrackRow`, writing ReplayGain on insert and backfilling
-  missing ReplayGain only when the item revision matches the stored row revision
-  while preserving non-ReplayGain keys in `track_details.extra_tags`; WebDAV:
-  `present` in live folders else `remote`), caches known-absent WebDAV `.lrc`
+  the registered source's `CloudSourceTraits` pick the path, read when a song is
+  written: `scansIntoLibrary` -> `present` in live folders else `remote`;
+  `hasFileNames` -> a new row is named from the file name (`tagsVersion` 0), else
+  built from `serverTags` (`buildCloudItemRow`); `refreshesSongs` allows
+  relinking. Cover id, ReplayGain and sidecars follow what the item carries;
+  missing ReplayGain is backfilled only when the item revision matches the stored
+  row revision, preserving non-ReplayGain keys in `track_details.extra_tags`),
+  caches known-absent WebDAV `.lrc`
   sidecars in `CloudLyricsImpl` for the session, and imports up to
   `maxBrowseEnsureCoverImports` (16) missing Subsonic or WebDAV sidecar covers
   asynchronously off the playback path, prioritizing `priorityIndex` (the

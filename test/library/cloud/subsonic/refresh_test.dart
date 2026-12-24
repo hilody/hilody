@@ -22,6 +22,8 @@ import 'package:logging/logging.dart';
 import '../../../database/support/test_db.dart';
 import '../../../storage/subsonic/server.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 class _Importer implements CoverImporter {
   _Importer({this.colors, this.error});
   final media.CoverColors? colors;
@@ -741,7 +743,7 @@ void main() {
       final eventsBefore = detailEvents.length;
 
       // Stale browse cache item (oldRev + -7 dB) must not backfill RG.
-      final writer = BrowseTrackWriter(db);
+      final writer = BrowseTrackWriter(db, traitsOf: testTraitsOf);
       await writer.ensureTrack('account', [
         CloudSongItem(
           accountUid: 'account',

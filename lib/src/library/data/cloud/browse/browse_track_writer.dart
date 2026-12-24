@@ -89,7 +89,6 @@ typedef _EnsureOutcome = ({
   List<TrackId> ids,
   int sourceId,
   String sourceUid,
-  String sourceKind,
   bool wroteNames,
   Set<String> affectedAlbumBaseTitles,
   List<CloudSongItem> missingCoverItems,
@@ -117,6 +116,7 @@ class SavedBrowsePlaylist {
 class BrowseTrackWriter {
   BrowseTrackWriter(
     this._db, {
+    required this.traitsOf,
     this.covers,
     this.providerFor,
     this.webDavCovers,
@@ -128,6 +128,7 @@ class BrowseTrackWriter {
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final AppDatabase _db;
+  final CloudSourceTraits? Function(String kind) traitsOf;
   final SubsonicCoverImport? covers;
   final FutureOr<StorageProvider?> Function(String uid)? providerFor;
   final WebDavBrowseCoverImport? webDavCovers;
@@ -209,9 +210,7 @@ class BrowseTrackWriter {
     _notifyAfterCommit(outcome);
     _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
-    if (outcome.sourceKind == SourceKind.subsonic) {
-      _importCovers(outcome.sourceId, accountUid, snapshot);
-    }
+    _importCovers(outcome.sourceId, accountUid, snapshot);
     return added;
   }
 
@@ -255,9 +254,7 @@ class BrowseTrackWriter {
     _notifyAfterCommit(outcome);
     _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
-    if (outcome.sourceKind == SourceKind.subsonic) {
-      _importCovers(outcome.sourceId, accountUid, unique);
-    }
+    _importCovers(outcome.sourceId, accountUid, unique);
     return saved;
   }
 
@@ -314,9 +311,7 @@ class BrowseTrackWriter {
     _notifyAfterCommit(committed);
     _syncWebDavLyricsCache(committed, accountUid);
     await _resolveAlbums(committed.affectedAlbumBaseTitles);
-    if (committed.sourceKind == SourceKind.subsonic) {
-      _importCovers(committed.sourceId, accountUid, unique);
-    }
+    _importCovers(committed.sourceId, accountUid, unique);
     return saved;
   }
 
@@ -359,9 +354,7 @@ class BrowseTrackWriter {
     _notifyAfterCommit(outcome);
     _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
-    if (outcome.sourceKind == SourceKind.subsonic) {
-      _importCovers(outcome.sourceId, accountUid, unique);
-    }
+    _importCovers(outcome.sourceId, accountUid, unique);
     return saved;
   }
 
@@ -419,8 +412,8 @@ class BrowseTrackWriter {
   }) async {
     final account = await CloudAccountsQuery(_db).live(accountUid);
     final source = account.source;
-    final isWebDav = source.kind == SourceKind.webdav;
-    final ranges = isWebDav
+    final scansIntoLibrary = traitsOf(source.kind)?.scansIntoLibrary ?? false;
+    final ranges = scansIntoLibrary
         ? [
             for (final folder in await liveRemoteLibraryFolders(_db, source.id))
               folderLocatorRange(folder.folderKey),
@@ -479,7 +472,7 @@ class BrowseTrackWriter {
             row.status == TrackStatus.present ||
             ((row.status == TrackStatus.hidden ||
                     row.status == TrackStatus.missing) &&
-                isWebDav &&
+                scansIntoLibrary &&
                 _inLiveFolder(item.locator, ranges));
         if (row.status == TrackStatus.hidden ||
             row.status == TrackStatus.missing) {
@@ -493,18 +486,14 @@ class BrowseTrackWriter {
         }
         if (row.coverKey == null) {
           enqueueMissingCover(item);
-          if (!isWebDav) {
-            final coverRef = item.serverTags?.coverRef?.trim();
-            if (coverRef != null &&
-                coverRef.isNotEmpty &&
-                row.coverSrc != coverRef) {
-              existingCoverRefs.add((trackId: row.id, coverSrc: coverRef));
-            }
+          final coverRef = item.serverTags?.coverRef?.trim();
+          if (coverRef != null &&
+              coverRef.isNotEmpty &&
+              row.coverSrc != coverRef) {
+            existingCoverRefs.add((trackId: row.id, coverSrc: coverRef));
           }
         }
-        if (!isWebDav &&
-            row.revision == item.revision &&
-            replayGainEquals(row.extraTags)) {
+        if (row.revision == item.revision && replayGainEquals(row.extraTags)) {
           final tags = item.serverTags;
           if (tags != null &&
               !replayGainEquals(
@@ -526,68 +515,64 @@ class BrowseTrackWriter {
             }
           }
         }
-        if (isWebDav) {
-          if (willBePresent) {
-            // Preserve scanned Library ownership: only backfill null sidecars.
-            final lrc =
-                row.lrcLocator == null &&
-                    item.lrcLocator != null &&
-                    item.lrcLocator!.isNotEmpty
-                ? item.lrcLocator
-                : null;
-            final coverSrc = row.coverKey == null && row.coverSrc == null
-                ? _webDavCoverSrc(item)
-                : null;
-            if (lrc != null || coverSrc != null) {
-              backfillPresentWebDavDetails.add((
-                trackId: row.id,
-                lrcLocator: lrc,
-                lrcRevision: lrc == null ? null : item.lrcRevision,
-                coverSrc: coverSrc,
-              ));
-            }
-          } else {
-            // Browsed remote WebDAV row: refresh changed/removed sidecars.
-            final hasExplicitLrc =
-                item.lrcLocator != null && item.lrcLocator!.isNotEmpty;
-            final nextLrc = hasExplicitLrc
-                ? item.lrcLocator
-                : (item.sidecarsListed ? null : row.lrcLocator);
-            final nextLrcRev = hasExplicitLrc
-                ? item.lrcRevision
-                : (item.sidecarsListed ? null : row.lrcRevision);
-            final itemCoverSrc = _webDavCoverSrc(item);
-            final nextCoverSrc =
-                itemCoverSrc ?? (item.sidecarsListed ? null : row.coverSrc);
-            final lrcChanged =
-                nextLrc != row.lrcLocator || nextLrcRev != row.lrcRevision;
-            final coverChanged = nextCoverSrc != row.coverSrc;
-            if (lrcChanged || coverChanged) {
-              replaceRemoteWebDavDetails.add((
-                trackId: row.id,
-                lrcLocator: nextLrc,
-                lrcRevision: nextLrcRev,
-                coverSrc: nextCoverSrc,
-              ));
-            }
-            if (coverChanged) {
-              resetWebDavCoverIds.add(row.id);
-              if (nextCoverSrc != null) {
-                enqueueMissingCover(item);
-              }
-            }
-            recordWebDavLyricsHint(item, row.revision);
+        if (willBePresent) {
+          // Preserve scanned Library ownership: only backfill null sidecars.
+          final lrc =
+              row.lrcLocator == null &&
+                  item.lrcLocator != null &&
+                  item.lrcLocator!.isNotEmpty
+              ? item.lrcLocator
+              : null;
+          final coverSrc = row.coverKey == null && row.coverSrc == null
+              ? _webDavCoverSrc(item)
+              : null;
+          if (lrc != null || coverSrc != null) {
+            backfillPresentWebDavDetails.add((
+              trackId: row.id,
+              lrcLocator: lrc,
+              lrcRevision: lrc == null ? null : item.lrcRevision,
+              coverSrc: coverSrc,
+            ));
           }
+        } else {
+          // Browsed remote WebDAV row: refresh changed/removed sidecars.
+          final hasExplicitLrc =
+              item.lrcLocator != null && item.lrcLocator!.isNotEmpty;
+          final nextLrc = hasExplicitLrc
+              ? item.lrcLocator
+              : (item.sidecarsListed ? null : row.lrcLocator);
+          final nextLrcRev = hasExplicitLrc
+              ? item.lrcRevision
+              : (item.sidecarsListed ? null : row.lrcRevision);
+          final itemCoverSrc = _webDavCoverSrc(item);
+          final nextCoverSrc =
+              itemCoverSrc ?? (item.sidecarsListed ? null : row.coverSrc);
+          final lrcChanged =
+              nextLrc != row.lrcLocator || nextLrcRev != row.lrcRevision;
+          final coverChanged = nextCoverSrc != row.coverSrc;
+          if (lrcChanged || coverChanged) {
+            replaceRemoteWebDavDetails.add((
+              trackId: row.id,
+              lrcLocator: nextLrc,
+              lrcRevision: nextLrcRev,
+              coverSrc: nextCoverSrc,
+            ));
+          }
+          if (coverChanged) {
+            resetWebDavCoverIds.add(row.id);
+            if (nextCoverSrc != null) {
+              enqueueMissingCover(item);
+            }
+          }
+          recordWebDavLyricsHint(item, row.revision);
         }
       } else {
         enqueueMissingCover(item);
-        if (isWebDav && _inLiveFolder(item.locator, ranges)) {
+        if (scansIntoLibrary && _inLiveFolder(item.locator, ranges)) {
           newPresent.add(item);
         } else {
           newRemote.add(item);
-          if (isWebDav) {
-            recordWebDavLyricsHint(item, item.revision);
-          }
+          recordWebDavLyricsHint(item, item.revision);
         }
       }
     }
@@ -620,7 +605,9 @@ class BrowseTrackWriter {
 
     var remainingNewRemote = newRemote;
     final skipCoverLocators = <String>{};
-    if (relinkGone && !isWebDav && newRemote.isNotEmpty) {
+    if (relinkGone &&
+        (traitsOf(source.kind)?.refreshesSongs ?? false) &&
+        newRemote.isNotEmpty) {
       remainingNewRemote = await _relinkGoneSubsonic(
         source: source,
         items: newRemote,
@@ -635,7 +622,7 @@ class BrowseTrackWriter {
 
     await _insertNew(
       source: source,
-      isWebDav: isWebDav,
+      hasFileNames: traitsOf(source.kind)?.hasFileNames ?? false,
       items: newPresent,
       statusPolicy: SnapshotStatusPolicy.promoteHidden(TrackStatus.present),
       now: now,
@@ -646,7 +633,7 @@ class BrowseTrackWriter {
     );
     await _insertNew(
       source: source,
-      isWebDav: isWebDav,
+      hasFileNames: traitsOf(source.kind)?.hasFileNames ?? false,
       items: remainingNewRemote,
       statusPolicy: SnapshotStatusPolicy.remoteRef,
       now: now,
@@ -671,7 +658,6 @@ class BrowseTrackWriter {
       ids: [for (final item in items) TrackId(idByLocator[item.locator]!)],
       sourceId: source.id,
       sourceUid: source.uid,
-      sourceKind: source.kind,
       wroteNames: nameEntries.isNotEmpty,
       affectedAlbumBaseTitles: affectedAlbumBaseTitles,
       missingCoverItems: filteredMissingCovers,
@@ -1029,7 +1015,7 @@ class BrowseTrackWriter {
 
   Future<void> _insertNew({
     required Source source,
-    required bool isWebDav,
+    required bool hasFileNames,
     required List<CloudSongItem> items,
     required SnapshotStatusPolicy statusPolicy,
     required int now,
@@ -1058,7 +1044,7 @@ class BrowseTrackWriter {
           storedEdit: edit,
           read: TagRead(
             path: item.locator,
-            fields: isWebDav ? null : cloudItemTagFields(item),
+            fields: hasFileNames ? null : cloudItemTagFields(item),
           ),
           now: now,
         );
@@ -1066,7 +1052,7 @@ class BrowseTrackWriter {
         edited.add(item.locator);
       }
       builtTracks.add(
-        isWebDav
+        hasFileNames
             ? _buildWebDavRow(
                 item,
                 source,
@@ -1116,36 +1102,33 @@ class BrowseTrackWriter {
           ),
         );
       }
-      if (!isWebDav) {
-        final coverRef = item.serverTags?.coverRef?.trim();
-        if (coverRef != null && coverRef.isNotEmpty) {
-          coverRefs.add((trackId: id, coverSrc: coverRef));
-        }
-        final tags = item.serverTags;
-        final extra = hasEdit || tags == null
-            ? null
-            : updateExtraTagsReplayGain(
-                null,
-                rgTrackGain: tags.rgTrackGain,
-                rgTrackPeak: tags.rgTrackPeak,
-                rgAlbumGain: tags.rgAlbumGain,
-                rgAlbumPeak: tags.rgAlbumPeak,
-              );
-        if (extra != null) {
-          extraTagRows.add((trackId: id, extraTags: extra));
-        }
-      } else {
-        final lrc = item.lrcLocator;
-        final hasLrc = lrc != null && lrc.isNotEmpty;
-        final coverSrc = _webDavCoverSrc(item);
-        if (hasLrc || coverSrc != null) {
-          webDavSidecars.add((
-            trackId: id,
-            lrcLocator: hasLrc ? lrc : null,
-            lrcRevision: hasLrc ? item.lrcRevision : null,
-            coverSrc: coverSrc,
-          ));
-        }
+      final coverRef = item.serverTags?.coverRef?.trim();
+      if (coverRef != null && coverRef.isNotEmpty) {
+        coverRefs.add((trackId: id, coverSrc: coverRef));
+      }
+      final tags = item.serverTags;
+      final extra = hasEdit || tags == null
+          ? null
+          : updateExtraTagsReplayGain(
+              null,
+              rgTrackGain: tags.rgTrackGain,
+              rgTrackPeak: tags.rgTrackPeak,
+              rgAlbumGain: tags.rgAlbumGain,
+              rgAlbumPeak: tags.rgAlbumPeak,
+            );
+      if (extra != null) {
+        extraTagRows.add((trackId: id, extraTags: extra));
+      }
+      final lrc = item.lrcLocator;
+      final hasLrc = lrc != null && lrc.isNotEmpty;
+      final coverSrc = _webDavCoverSrc(item);
+      if (hasLrc || coverSrc != null) {
+        webDavSidecars.add((
+          trackId: id,
+          lrcLocator: hasLrc ? lrc : null,
+          lrcRevision: hasLrc ? item.lrcRevision : null,
+          coverSrc: coverSrc,
+        ));
       }
     }
     if (coverRefs.isNotEmpty) {
@@ -1332,7 +1315,6 @@ class BrowseTrackWriter {
   }
 
   void _syncWebDavLyricsCache(_EnsureOutcome outcome, String accountUid) {
-    if (outcome.sourceKind != SourceKind.webdav) return;
     final clear = onWebDavLrcUpdated;
     if (clear != null) {
       for (final locator in outcome.updatedWebDavLrc) {
@@ -1358,16 +1340,13 @@ class BrowseTrackWriter {
       outcome.missingCoverItems,
       priorityLocator,
     );
-    if (outcome.sourceKind == SourceKind.subsonic) {
-      _importCovers(outcome.sourceId, accountUid, ordered, maxRefs: maxRefs);
-    } else if (outcome.sourceKind == SourceKind.webdav) {
-      _importWebDavCovers(
-        outcome.sourceId,
-        accountUid,
-        ordered,
-        maxRefs: maxRefs,
-      );
-    }
+    _importCovers(outcome.sourceId, accountUid, ordered, maxRefs: maxRefs);
+    _importWebDavCovers(
+      outcome.sourceId,
+      accountUid,
+      ordered,
+      maxRefs: maxRefs,
+    );
   }
 
   List<CloudSongItem> _prioritizeCoverItems(

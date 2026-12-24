@@ -5,6 +5,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/network_cost_provider.dart';
@@ -400,6 +401,7 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
     covers: covers,
     webDavCovers: webDavCovers,
     providerFor: storageLookup.resolve,
+    traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
     onNoWebDavLrc: lyricsMisses.mark,
     onWebDavLrcUpdated: lyricsMisses.clearLocator,
     readRules: () => ref.read(currentReadRulesProvider),

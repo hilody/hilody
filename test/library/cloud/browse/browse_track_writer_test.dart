@@ -8,6 +8,11 @@ import 'package:drift/drift.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_row.dart';
+import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:hilody/src/online/online_extension.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -46,6 +51,8 @@ import '../../../support/test_app_paths.dart';
 import '../../../storage/subsonic/server.dart';
 import '../../../storage/webdav/server.dart' as dav_server;
 import '../fixture.dart';
+
+import '../../../support/test_cloud_connections.dart';
 
 final class _ManualZoneTimer implements Timer {
   _ManualZoneTimer(this.duration, this._callback);
@@ -306,7 +313,75 @@ void main() {
       name: 'WebDAV',
     );
     await addMount(db, webDavSourceId, root: 'https://dav.example/root');
-    writer = BrowseTrackWriter(db, now: () => clock);
+    writer = BrowseTrackWriter(db, traitsOf: testTraitsOf, now: () => clock);
+  });
+
+  group('traits decide the path', () {
+    CloudSongItem opened(String path) => cloudSongForBrowsedFile(
+      BrowsedFile(
+        item: CloudSongItem(
+          accountUid: webDavUid,
+          locator: path,
+          relPath: path,
+        ),
+        title: 'Shown title',
+      ),
+    );
+
+    test(
+      'a file opened from a folder page is named by its file name',
+      () async {
+        await writer.addToLibrary(webDavUid, [opened('Loose/Stem.mp3')]);
+        final row = (await allTracks()).single;
+        expect(row.tagsVersion, 0);
+        expect(row.title, 'Stem');
+      },
+    );
+
+    test('that file keeps the stored sidecars of its row', () async {
+      await writer.ensureTrack(webDavUid, [
+        const CloudSongItem(
+          accountUid: webDavUid,
+          locator: 'Loose/a.mp3',
+          relPath: 'Loose/a.mp3',
+          lrcLocator: 'Loose/a.lrc',
+          coverLocator: 'Loose/cover.jpg',
+          sidecarsListed: true,
+        ),
+      ]);
+      await writer.addToLibrary(webDavUid, [opened('Loose/a.mp3')]);
+      final details = await db.select(db.trackDetails).getSingle();
+      expect(details.lrcLocator, 'Loose/a.lrc');
+      expect(details.coverSrc, 'Loose/cover.jpg');
+    });
+
+    test(
+      'a source that cannot refresh songs never relinks a lost one',
+      () async {
+        final inert = BrowseTrackWriter(
+          db,
+          traitsOf: (_) => const CloudSourceTraits(
+            browseView: CloudBrowseView.library,
+            savesCollections: false,
+            scansIntoLibrary: false,
+            hasFileNames: false,
+            refreshesSongs: false,
+          ),
+          now: () => clock,
+        );
+        await inert.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'old'),
+        ]);
+        await db.customStatement("UPDATE tracks SET scan_error = 'cloud_gone'");
+        await inert.addToLibrary(subsonicUid, [
+          _subsonicItem(subsonicUid, 'new'),
+        ]);
+        expect(
+          {for (final t in await allTracks()) t.locator: t.scanError},
+          {'old': 'cloud_gone', 'new': null},
+        );
+      },
+    );
   });
 
   group('Subsonic ensureTrack and addToLibrary', () {
@@ -441,6 +516,7 @@ void main() {
       final covers = _CountingCoverImport(db, 'unused', importer: importer);
       final coverWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
@@ -682,6 +758,7 @@ void main() {
       );
       final guardedWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (_) {
           resolverCalls++;
@@ -747,6 +824,7 @@ void main() {
       );
       final guardedWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (_) {
           resolverCalls++;
@@ -873,6 +951,7 @@ void main() {
       var resolverCalls = 0;
       final coverWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (uid) {
           resolverCalls++;
@@ -926,6 +1005,7 @@ void main() {
         );
         final withCovers = BrowseTrackWriter(
           db,
+          traitsOf: testTraitsOf,
           covers: covers,
           providerFor: (_) {
             resolverCalls++;
@@ -943,6 +1023,7 @@ void main() {
 
         final withoutImporter = BrowseTrackWriter(
           db,
+          traitsOf: testTraitsOf,
           covers: null,
           providerFor: (_) {
             resolverCalls++;
@@ -972,6 +1053,7 @@ void main() {
       final syncAttempted = Completer<void>();
       final syncThrowWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (_) {
           if (!syncAttempted.isCompleted) syncAttempted.complete();
@@ -990,6 +1072,7 @@ void main() {
       final asyncAttempted = Completer<void>();
       final asyncThrowWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (_) async {
           if (!asyncAttempted.isCompleted) asyncAttempted.complete();
@@ -1033,6 +1116,7 @@ void main() {
         var resolverCalls = 0;
         final coverWriter = BrowseTrackWriter(
           db,
+          traitsOf: testTraitsOf,
           covers: covers,
           providerFor: (uid) {
             resolverCalls++;
@@ -1079,6 +1163,7 @@ void main() {
       );
       final coverWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: failingCovers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
@@ -1108,6 +1193,7 @@ void main() {
       );
       final isolatedWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: isolatedCovers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
@@ -1148,6 +1234,7 @@ void main() {
       );
       final coverWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
@@ -1201,6 +1288,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
           currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
           cloudStorageProvider.overrideWith((ref, uid) async {
@@ -1244,6 +1334,9 @@ void main() {
           final failingContainer = ProviderContainer(
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
+              extensionRegistryProvider.overrideWithValue(
+                ExtensionRegistry()..install(const [OnlineExtension()]),
+              ),
               appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
               currentReadRulesProvider.overrideWithValue(
                 LibraryReadRules.defaults,
@@ -1306,6 +1399,9 @@ void main() {
           final container = ProviderContainer(
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
+              extensionRegistryProvider.overrideWithValue(
+                ExtensionRegistry()..install(const [OnlineExtension()]),
+              ),
               appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
               currentReadRulesProvider.overrideWithValue(
                 LibraryReadRules.defaults,
@@ -1378,6 +1474,9 @@ void main() {
           final okContainer = ProviderContainer(
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
+              extensionRegistryProvider.overrideWithValue(
+                ExtensionRegistry()..install(const [OnlineExtension()]),
+              ),
               appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
               currentReadRulesProvider.overrideWithValue(
                 LibraryReadRules.defaults,
@@ -1425,6 +1524,7 @@ void main() {
         final covers = _CountingCoverImport(db, 'unused', gates: gates);
         final coverWriter = BrowseTrackWriter(
           db,
+          traitsOf: testTraitsOf,
           covers: covers,
           providerFor: (uid) => uid == subsonicUid ? server.provider : null,
           now: () => clock,
@@ -1699,6 +1799,7 @@ void main() {
       ) as Ok<CloudAlbumDetail, Object>).value;
       final customWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () => clock,
         readRules: () => customRules,
       );
@@ -1803,7 +1904,11 @@ void main() {
       await addMount(outsideDb, outSrcId, root: 'https://dav.example/root');
       await addRemoteLibraryFolder(outsideDb, outSrcId, 'Music', 'Music', 1000);
 
-      final outsideWriter = BrowseTrackWriter(outsideDb, now: () => 5000);
+      final outsideWriter = BrowseTrackWriter(
+        outsideDb,
+        traitsOf: testTraitsOf,
+        now: () => 5000,
+      );
       final outIds = await outsideWriter.ensureTrack('dav-policy-out', [
         _webDavItem('dav-policy-out', 'Loose/outside.mp3'),
       ]);
@@ -1835,7 +1940,11 @@ void main() {
       await addMount(insideDb, inSrcId, root: 'https://dav.example/root');
       await addRemoteLibraryFolder(insideDb, inSrcId, 'Music', 'Music', 1000);
 
-      final insideWriter = BrowseTrackWriter(insideDb, now: () => 5000);
+      final insideWriter = BrowseTrackWriter(
+        insideDb,
+        traitsOf: testTraitsOf,
+        now: () => 5000,
+      );
       final inIds = await insideWriter.ensureTrack('dav-policy-in', [
         _webDavItem('dav-policy-in', 'Music/inside.mp3'),
       ]);
@@ -2191,7 +2300,11 @@ void main() {
       ) as Ok<FolderBrowsePage, Object>).value;
       final browsedItem = page.files.single;
 
-      final davWriter = BrowseTrackWriter(fixture.db, now: () => 5000);
+      final davWriter = BrowseTrackWriter(
+        fixture.db,
+        traitsOf: testTraitsOf,
+        now: () => 5000,
+      );
       final ensured = await davWriter.ensureTrack(uid, [browsedItem]);
       final before = await (fixture.db.select(
         fixture.db.tracks,
@@ -2241,6 +2354,7 @@ void main() {
       () async {
         final groupedWriter = BrowseTrackWriter(
           db,
+          traitsOf: testTraitsOf,
           now: () => clock,
           runLibraryPasses: (keys) => library_passes.runLibraryPasses(
             db,
@@ -2293,7 +2407,11 @@ void main() {
             .insert(
               SourceMountsCompanion.insert(sourceId: Value(src), addedAt: 1000),
             );
-        final batchWriter = BrowseTrackWriter(countedDb, now: () => 5000);
+        final batchWriter = BrowseTrackWriter(
+          countedDb,
+          traitsOf: testTraitsOf,
+          now: () => 5000,
+        );
         final items = [
           for (var i = 0; i < 600; i++)
             _subsonicItem('sub-batch', 'song-$i', coverRef: 'art-${i % 20}'),
@@ -2314,6 +2432,7 @@ void main() {
       );
       final writerWithBug = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (_) => throw StateError('resolver-bug'),
         now: () => clock,
@@ -2348,6 +2467,7 @@ void main() {
       );
       final writerWithBug = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
@@ -2475,6 +2595,7 @@ void main() {
 
       final failingWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         covers: covers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
@@ -2530,6 +2651,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
           currentReadRulesProvider.overrideWithValue(
             LibraryReadRules(separators: const ['~']),
@@ -2616,6 +2740,7 @@ void main() {
       );
       final coverWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () => clock,
         covers: covers,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
@@ -2671,6 +2796,7 @@ void main() {
       );
       final davWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () => clock,
         webDavCovers: webDavCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
@@ -2721,6 +2847,7 @@ void main() {
       );
       final davWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () => clock,
         webDavCovers: webDavCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
@@ -2884,6 +3011,7 @@ void main() {
       );
       final davWriter = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         now: () => clock,
         webDavCovers: webDavCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,

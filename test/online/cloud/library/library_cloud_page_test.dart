@@ -48,6 +48,8 @@ import '../../../support/hilody_ui_finders.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 CloudAccountView _account(
   String uid,
   String name, {
@@ -305,7 +307,7 @@ class _Env {
 }
 
 class _GatedPlaylistWriter extends BrowseTrackWriter {
-  _GatedPlaylistWriter(super.db, this._gate);
+  _GatedPlaylistWriter(super.db, this._gate) : super(traitsOf: testTraitsOf);
 
   final Completer<void> _gate;
   int saveAsNewPlaylistCalls = 0;
@@ -396,7 +398,7 @@ Future<_Env> _pumpSubsonic(
         return null;
       }),
       browseTrackWriterProvider.overrideWithValue(
-        buildWriter?.call(db) ?? BrowseTrackWriter(db),
+        buildWriter?.call(db) ?? BrowseTrackWriter(db, traitsOf: testTraitsOf),
       ),
       playbackCommandsProvider.overrideWithValue(commands),
       isCurrentTrackProvider.overrideWith((ref, id) => false),

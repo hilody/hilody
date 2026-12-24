@@ -11,6 +11,8 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 void main() {
   test(
     'buildSubsonicTrackRow stores ReplayGain with rg kind and cloudTagsVersion',
@@ -73,7 +75,7 @@ void main() {
       name: 'Navidrome',
     );
     await addMount(db, sourceId, root: 'https://navidrome.example');
-    final writer = BrowseTrackWriter(db);
+    final writer = BrowseTrackWriter(db, traitsOf: testTraitsOf);
 
     Future<ExtraTags> readExtra(int trackId) async {
       final row = await db

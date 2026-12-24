@@ -617,15 +617,16 @@ void main() {
         db.sources,
       )..where((s) => s.id.equals(davId))).getSingle()).uid;
       await addMount(db, davId, root: 'https://dav.local');
-      final ensuredIds = await BrowseTrackWriter(db).ensureTrack(davUid, [
-        CloudSongItem(
-          accountUid: davUid,
-          locator: 'Music/Gapless/Thờ Ơ (part 1).flac',
-          relPath: 'Music/Gapless/Thờ Ơ (part 1).flac',
-          lrcLocator: 'Gapless/Thờ Ơ (part 1).lrc',
-          lrcRevision: 'rev-lrc',
-        ),
-      ]);
+      final ensuredIds = await BrowseTrackWriter(db, traitsOf: testTraitsOf)
+          .ensureTrack(davUid, [
+            CloudSongItem(
+              accountUid: davUid,
+              locator: 'Music/Gapless/Thờ Ơ (part 1).flac',
+              relPath: 'Music/Gapless/Thờ Ơ (part 1).flac',
+              lrcLocator: 'Gapless/Thờ Ơ (part 1).lrc',
+              lrcRevision: 'rev-lrc',
+            ),
+          ]);
       final browsedState = await settled(container, ensuredIds.single);
       expect(browsedState, isA<LyricsShown>());
       expect((browsedState as LyricsShown).lyrics.lines.last.text, 'test line');
@@ -1310,6 +1311,7 @@ void main() {
 
       final writer = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         onNoWebDavLrc: lyrics.markMissed,
         onWebDavLrcUpdated: lyrics.clearMissed,
       );
