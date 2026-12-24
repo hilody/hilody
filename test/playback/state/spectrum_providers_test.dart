@@ -37,18 +37,24 @@ class _Resolver implements PlayableResolver {
 
   int durationMs = 1000;
 
+  /// Holds back the answer about track 1.
+  Completer<void>? gate;
+
   @override
-  Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async => {
-    for (final id in ids)
-      id: remote.contains(id.value)
-          ? RemoteStream(
-              Uri.parse('http://127.0.0.1:1/t/x'),
-              null,
-              installId: 'i',
-              sourceName: 's',
-            )
-          : LocalFile('${dir.path}/${id.value}.flac', durationMs),
-  };
+  Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async {
+    if (ids.single.value == 1) await gate?.future;
+    return {
+      for (final id in ids)
+        id: remote.contains(id.value)
+            ? RemoteStream(
+                Uri.parse('http://127.0.0.1:1/t/x'),
+                null,
+                installId: 'i',
+                sourceName: 's',
+              )
+            : LocalFile('${dir.path}/${id.value}.flac', durationMs),
+    };
+  }
 }
 
 void main() {
@@ -197,6 +203,18 @@ void main() {
     jobs.last.result.complete(spectrum(88));
     await settle();
     expect(sub.read()!.durationMs, 88);
+  });
+
+  test('a track skipped while it is looked up starts no job', () async {
+    final gate = resolver.gate = Completer<void>();
+    watch();
+    await settle();
+    await play(1);
+    jobs.single.result.complete(spectrum(22));
+    await settle();
+    gate.complete();
+    await settle();
+    expect(jobs.single.path, '${dir.path}/2.flac');
   });
 
   test('a failed job gives no bars and no error', () async {
