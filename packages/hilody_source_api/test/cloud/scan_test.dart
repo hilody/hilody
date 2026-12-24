@@ -1,9 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:hilody_source_api/hilody_source_api.dart';
-
 import 'package:hilody_source_api/testing.dart';
 
 class _State implements ScanStateReader {

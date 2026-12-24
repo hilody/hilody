@@ -2,11 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/net/source_exchange.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
-
 import 'package:hilody_source_api/hilody_source_api.dart';
-
+import 'package:hilody_source_api/net.dart';
+import 'package:hilody_source_api/src/net/source_exchange.dart';
 import 'package:hilody_source_api/testing.dart';
 
 import 'support/result_helpers.dart';

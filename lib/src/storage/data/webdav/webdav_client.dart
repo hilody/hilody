@@ -3,7 +3,8 @@ import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
-import '../net/source_http_client.dart';
+import 'package:hilody_source_api/net.dart';
+
 import 'propfind_parser.dart';
 
 final class WebDavClient {

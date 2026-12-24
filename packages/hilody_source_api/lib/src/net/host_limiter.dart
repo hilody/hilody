@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:hilody_source_api/hilody_source_api.dart';
+import '../../hilody_source_api.dart';
 
 /// Starts a one-shot timer; tests replace it with a manual one.
 typedef LimiterTimer = Timer Function(Duration delay, void Function() run);

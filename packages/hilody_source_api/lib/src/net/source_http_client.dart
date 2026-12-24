@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
+import '../../hilody_source_api.dart';
 import 'host_limiter.dart';
 import 'source_call.dart';
 import 'source_exchange.dart';

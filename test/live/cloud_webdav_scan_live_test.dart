@@ -16,10 +16,10 @@ import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';

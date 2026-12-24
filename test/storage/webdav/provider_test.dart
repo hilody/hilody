@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_tree_listing.dart';
 import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
 
 import 'server.dart';

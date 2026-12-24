@@ -1,6 +1,6 @@
 # Cloud sources
 
-Read when changing user-source HTTP (`lib/src/storage/data/net/`), Subsonic/WebDAV
+Read when changing user-source HTTP (`packages/hilody_source_api/lib/src/net/`), Subsonic/WebDAV
 adapters (`lib/src/storage/data/{subsonic,webdav}/`), cloud accounts, sync, range
 tags, cloud playback/lyrics, cloud browse (`lib/src/library/{domain,data,state}/cloud/`),
 or cloud UI (`lib/src/online/ui/cloud/`, `Settings › Library › Cloud`, first run).
@@ -28,7 +28,7 @@ full detail refresh even when the server fingerprint stays the same.
 
 ## User-source network
 
-User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
+User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (plugins keep
 `PluginHttpClient`).
 
 - **`SourceAddress.parse` (`packages/hilody_source_api/lib/src/net/source_address.dart`):**
@@ -36,11 +36,11 @@ User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
   port/path; rejects credentials, query, fragment, other schemes; lowercases
   scheme/host, drops default ports and trailing `/` -> canonical text + `hostKey`
   (`host:port`).
-- **`SourceHttpClient` (`lib/src/storage/data/net/source_http_client.dart`):**
+- **`SourceHttpClient` (`packages/hilody_source_api/lib/src/net/source_http_client.dart`):**
   one `dart:io` `HttpClient` (`connectTimeout` 10 s, `idleTimeout` 30 s,
   `defaultDeadline` 30 s, `findProxy: DIRECT`), accepting any TLS cert on that
-  client only (test confines `badCertificateCallback` to `storage/data/net/` and
-  bans `HttpOverrides.global` in `lib/`).
+  client only (tests confine `badCertificateCallback` to the package's `src/net/`,
+  forbid it in the app's `lib/`, and ban `HttpOverrides.global` in both).
 - **Redirects, limits, retries:** manual redirects (<= 5) only to the same origin
   (scheme, host, effective port) or an `http`->`https` upgrade on the same host
   with the same port or 80->443; anything else is `redirectRefused` before
@@ -57,7 +57,7 @@ User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
   backoff, and releases permits granted during shutdown.
 - **`SourceNetError`:** `unreachable`, `timeout`, `offline`, `redirectRefused`,
   `rateLimited`, `protocol`, `cancelled`. Never logs URL/host/path/query/headers.
-- **`HostLimiter` (`lib/src/storage/data/net/host_limiter.dart`):** shared per
+- **`HostLimiter` (`packages/hilody_source_api/lib/src/net/host_limiter.dart`):** shared per
   `host:port` across sync, playback, lyrics, browse, refreshes. Pools: `scan` 4
   (2 `metered`/`unknown` `NetworkCost`), `playback` 2, `interactive` 2;
   playback/interactive never wait behind scans. 429/503 or 3 consecutive timeouts

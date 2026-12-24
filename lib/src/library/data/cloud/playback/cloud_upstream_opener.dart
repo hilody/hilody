@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart' show SourceRetryAfter;
 import 'package:logging/logging.dart';
 
 import '../../../../database/tables.dart' show SourceKind;
@@ -13,8 +14,6 @@ import '../../../../playback/data/stream_proxy/upstream_opener.dart';
 import '../../../../playback/domain/playback_notice.dart';
 import '../../../../playback/domain/remote_origin.dart';
 import '../../../../playback/domain/remote_playback.dart';
-import '../../../../storage/data/net/source_net_mapping.dart'
-    show SourceRetryAfter;
 
 final _log = Logger('cloud.opener');
 final _contentRange = RegExp(r'^bytes\s+(\d{1,15})-(\d{1,15})/(\d{1,15}|\*)$');

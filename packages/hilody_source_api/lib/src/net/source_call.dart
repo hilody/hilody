@@ -1,4 +1,4 @@
-import 'package:hilody_source_api/hilody_source_api.dart';
+import '../../hilody_source_api.dart';
 
 /// Thrown inside a request that was stopped from outside.
 class StoppedCall implements Exception {

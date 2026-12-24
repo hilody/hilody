@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
 import 'package:xml/xml.dart';
 
-import '../net/source_http_client.dart';
 import 'subsonic_auth.dart';
 
 typedef SubsonicJson = Map<String, dynamic>;

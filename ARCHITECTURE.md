@@ -42,9 +42,10 @@ their own standalone doc:
 - `lib/src/media/`: shared music value types (`TrackId`, `TrackInfo`,
   `PlayContext`, library keys, playability rules, `RemoteSources`, cover and
   color port providers).
-- `lib/src/storage/`: M3U parsing/formatting, local folder listing, user-source
-  HTTP networking (`storage/data/net/`), and Subsonic/WebDAV storage providers
-  (details in `docs/cloud.md` and `docs/playlists.md`).
+- `lib/src/storage/`: M3U parsing/formatting, local folder listing, and
+  Subsonic/WebDAV storage providers over the user-source HTTP client of
+  `packages/hilody_source_api` (details in `docs/cloud.md` and
+  `docs/playlists.md`).
 - Skins live under the `plugins/` module (`lib/src/plugins/{domain,data,state}/skins/`)
   and `lib/src/screens/skins/` (sharing `lib/src/screens/store_frame/` with
   `lib/src/screens/plugins/`). Playback never imports `plugins/data/` or

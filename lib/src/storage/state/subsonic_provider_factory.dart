@@ -1,8 +1,9 @@
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import 'package:hilody_source_api/net.dart';
+
 import '../data/subsonic/subsonic_client.dart';
 import '../data/subsonic/subsonic_provider.dart';
-import '../data/net/source_http_client.dart';
 
 /// The caller owns the account's HTTP client. Pass exactly one of
 /// [password] for a new login or [storedAuth] for an existing account.

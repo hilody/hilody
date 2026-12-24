@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:hilody_source_api/hilody_source_api.dart';
+import '../../hilody_source_api.dart';
 
 /// Namespace for [parse], so the name stays out of the top level.
 abstract final class SourceRetryAfter {
