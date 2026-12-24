@@ -153,6 +153,7 @@ void main() {
     band = await dragUp(tester, dotOf(tester, 5), 40);
     await tester.tap(find.text('Reset'));
     await settle(tester);
+    await band.moveBy(_up);
     await band.up();
     await settle(tester);
     expect(host.saved.gains, EqualizerPreset.flat.gains);
@@ -254,7 +255,7 @@ void main() {
     expect(host.saved.gains, _at(3, 8));
   });
 
-  testWidgets('a drag repaints no preset card, a scroll no graph', (
+  testWidgets('a drag repaints no preset card, the rest no graph', (
     tester,
   ) async {
     final host = await openEqualizer(tester, state: _on(_at(5, 2)));
@@ -281,6 +282,12 @@ void main() {
     painted.clear();
     final scroll = Scrollable.of(tester.element(find.byType(KSwitchRow)));
     scroll.position.jumpTo(120);
+    await tester.pump();
+    // Something else on the page changes: a knob lights up under the mouse.
+    final mouse = TestPointer(7, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      mouse.hover(tester.getCenter(find.byType(KKnob).first)),
+    );
     await tester.pump();
     debugOnProfilePaint = null;
 
