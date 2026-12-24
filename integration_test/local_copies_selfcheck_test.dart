@@ -55,6 +55,9 @@ Future<void> _run(WidgetTester tester) async {
 
   final flac = await fixture('IT Flac Lrc Tag');
   final mp3 = await fixture('IT Sylt Tag');
+  // The next of steps 3 and 4: the fixture mp3s carry two ID3v2 tags, which
+  // the resolver's sniff refuses.
+  final ogg = await fixture('IT Ogg Plain Tag');
 
   final paths = await createAppPaths();
   final data = Directory('${paths.dataDir.path}/thử bản chép');
@@ -209,7 +212,7 @@ Future<void> _run(WidgetTester tester) async {
 
   // ---- 3. gapless next ----
   final current = media(await copyOf(File(flac), 'flac'));
-  final next = media(await copyOf(File(mp3), 'mp3'));
+  final next = media(await copyOf(File(ogg), 'ogg'));
   await load(current, next: next);
   final currentLength = await opened(current);
   await within(
@@ -221,12 +224,12 @@ Future<void> _run(WidgetTester tester) async {
     'the gapless advance to the next copy',
   );
   await opened(next);
-  expect(await pinned(), 'mp3');
-  _note('3 ok: advanced to the next copy, pinned mp3');
+  expect(await pinned(), 'ogg');
+  _note('3 ok: advanced to the next copy, pinned ogg');
 
   // ---- 4. next deleted after the hand-over ----
   final held = media(await copyOf(File(flac), 'flac'));
-  final lost = media(await copyOf(File(mp3), 'mp3'));
+  final lost = media(await copyOf(File(ogg), 'ogg'));
   await load(held, next: lost);
   final heldLength = await opened(held);
   File(lost.path).deleteSync();
