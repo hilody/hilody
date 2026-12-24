@@ -38,6 +38,13 @@ class HeadphonePicker extends Notifier<HeadphonePick> {
   @override
   HeadphonePick build() => (loading: null, failed: null);
 
+  /// Drops the pick being fetched: it is neither applied nor closes the page.
+  void cancel() {
+    if (state.loading == null) return;
+    _latest++;
+    state = (loading: null, failed: null);
+  }
+
   /// True when [headphone] was applied: not when a later pick replaced this
   /// one, [stillOpen] says the page is gone, or the fetch failed.
   Future<bool> pick(

@@ -193,7 +193,11 @@ class _HeadphoneListState extends ConsumerState<HeadphoneList> {
                 // A phone keyboard would cover half the list on every visit.
                 autofocus: widget.desktop,
                 onClose: () {},
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  // Typing again means the list is still wanted.
+                  ref.read(headphonePickerProvider.notifier).cancel();
+                  setState(() {});
+                },
               ),
             ),
           ),

@@ -287,6 +287,22 @@ void main() {
     expect(host.saved.gains, hd600Levels);
   });
 
+  testWidgets('typing while the numbers load drops the pick', (tester) async {
+    final answer = Completer<String?>();
+    final fetcher = FakeAutoEqFetcher()..numbers[_hd600] = answer;
+    final host = await _open(tester, fetcher);
+    await _openList(tester);
+    await _pick(tester, _hd600);
+    await tester.enterText(find.byType(TextField), 'apple');
+    await tester.pump();
+    answer.complete(hd600Eq);
+    await settle(tester);
+    expect(find.byType(HeadphoneList), findsOneWidget);
+    expect(find.textContaining('Loading numbers'), findsNothing);
+    expect(host.presets, isEmpty);
+    expect(host.writes, 0);
+  });
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(
