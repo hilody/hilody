@@ -8,8 +8,10 @@ abstract interface class TrackBytes {
   /// again then.
   Future<Set<int>> supported(List<int> trackIds);
 
-  /// Opens the bytes of [trackId] from byte [start]. The body may stall
-  /// forever: the caller keeps its own timeout.
+  /// Opens the bytes of [trackId] from byte [start]. It may wait for a free
+  /// slot or for the host's backoff to end; [cancel] ends the wait. The body
+  /// may stall forever once returned, so the caller keeps its own timeout for
+  /// it; `open` itself does not hang on a silent server.
   Future<TrackBytesResult> open(
     int trackId, {
     required int start,
@@ -68,10 +70,10 @@ enum TrackBytesFailure {
   /// The device has no network.
   offline,
 
-  /// No connection or a timeout: temporary.
+  /// No connection, a timeout, or an answer that cannot be used: temporary.
   unreachable,
 
-  /// The server asked to wait (429, 503, a host in backoff).
+  /// The server answered 429 or 503.
   busy,
 
   /// The account must sign in again.

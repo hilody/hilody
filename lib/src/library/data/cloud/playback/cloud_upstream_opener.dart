@@ -334,7 +334,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     if (response.status == 416) {
       final size =
           _unsatisfiedTotal(rangeHeader) ??
-          _parseContentRange(rangeHeader)?.total;
+          parseContentRange(rangeHeader)?.total;
       return size == null || size > start
           ? Err(_refusal(ProxyRefusal.badAnswer))
           : Ok(ChunkPastEnd(size));
@@ -350,7 +350,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
   }
 }
 
-({int start, int end, int? total})? _parseContentRange(String? value) {
+({int start, int end, int? total})? parseContentRange(String? value) {
   if (value == null) return null;
   final match = _contentRange.firstMatch(value.trim());
   if (match == null) return null;
@@ -373,7 +373,7 @@ int? _unsatisfiedTotal(String? value) {
   int? to,
   ProxyLimits limits,
 ) {
-  final parsed = _parseContentRange(headers['content-range']);
+  final parsed = parseContentRange(headers['content-range']);
   final total = parsed?.total;
   if (parsed == null || total == null) return null;
   final length = int.tryParse(headers['content-length']?.trim() ?? '');
