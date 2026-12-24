@@ -1000,8 +1000,11 @@ void main() {
       }
 
       for (final byChip in [false, true]) {
-        testWidgets('$what: a refusal after a switch of the model leaves no '
-            'note${byChip ? ' (prompt chip)' : ''}', (t) async {
+        // A value too long is too long for the other model as well.
+        final leaves = result is SendOversize;
+        testWidgets('$what: a refusal after a switch of the model leaves '
+            '${leaves ? 'its' : 'no'} note'
+            '${byChip ? ' (prompt chip)' : ''}', (t) async {
           final s = await pumpComposer(t, promptChips: true);
           s.container.read(fakeSkillsProvider.notifier).set(_all);
           await _choose(s, _run);
@@ -1023,7 +1026,10 @@ void main() {
           gate.complete();
           await t.pump();
           await t.pump();
-          expect(s.container.read(composerSendNoticeProvider), isNull);
+          expect(
+            s.container.read(composerSendNoticeProvider),
+            leaves ? isNotNull : isNull,
+          );
         });
       }
     }

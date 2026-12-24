@@ -120,7 +120,7 @@ so swaps are seamless:
     carrying conversation and skill (`SkillOwner`), with [Bỏ skill] and no ×.
     It goes with that skill, the loaded song, a tool group switched on or an
     edit of the text; a late result for another skill or chat shows none, nor
-    does a size refusal of another model than the chosen one. The
+    does a skill too large for another model than the chosen one. The
     size notes (the field's too) also go with another model or plugin. The
     listeners write after the frame: a paused one fires while the returning
     chat builds. A skill's missing variable does not mark the field.

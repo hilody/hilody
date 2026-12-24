@@ -174,9 +174,12 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
   (String?, String?)? get target => ref.read(_chatTargetProvider);
 
   /// A result that comes back after the skill or the chat changed leaves no
-  /// note; nor does a size limit of another model than the one of [sentTo].
+  /// note; nor does a skill too large for another model than the one of
+  /// [sentTo] (a value too long is too long for every model).
   void set(ComposerNotice notice, {(String?, String?)? sentTo}) {
-    if (sentTo != null && sentTo != target && _isSizeNote(notice)) return;
+    if (sentTo != null && sentTo != target && notice is NoticeSkillTooLarge) {
+      return;
+    }
     if (notice.skill case final owner?) {
       final open = ref.read(chatSessionProvider).conversationId;
       if (open != owner.conversationId ||

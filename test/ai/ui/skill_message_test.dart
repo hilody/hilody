@@ -247,10 +247,13 @@ void main() {
     await mouse.addPointer(location: t.getCenter(find.text('a')));
     await t.pumpAndSettle();
     expect(t.getSize(time).width, width);
-    // Without a skill it opens as before.
+    // An answer without a skill opens as before.
+    await list.setMessages(t, [_user(3), _answer(4)]);
     await mouse.moveTo(t.getCenter(find.text('q')));
     await t.pumpAndSettle();
-    expect(t.getSize(find.byType(MessageTime).first).width, greaterThan(width));
+    await mouse.moveTo(t.getCenter(find.text('a')));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byType(MessageTime).last).width, greaterThan(width));
   });
 
   testWidgets('a big prompt chip sends with the chip kept', (t) async {
