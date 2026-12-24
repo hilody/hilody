@@ -380,6 +380,27 @@ void main() {
     }
   });
 
+  testWidgets('the focus ring is back when focus returns to the graph', (
+    tester,
+  ) async {
+    await openEqualizer(tester, size: desktopSize);
+    await tester.tapAt(dotOf(tester, 4));
+    await settle(tester);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await settle(tester);
+    // As Tab arriving from elsewhere: no key reaches the graph first.
+    tester
+        .widgetList<Focus>(find.byType(Focus))
+        .firstWhere((f) => f.focusNode?.debugLabel == 'Equalizer band 0')
+        .focusNode!
+        .requestFocus();
+    await settle(tester);
+    expect(
+      find.byWidgetPredicate((w) => w is KFocusRing && w.focused),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a screen reader hears where an off-step band will land', (
     tester,
   ) async {

@@ -209,39 +209,49 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
               container: true,
               explicitChildNodes: true,
               label: l10n.playbackEqBands,
-              child: SizedBox(
-                height: _height,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // The hover and focus marks lie under the picture.
-                    Positioned.fill(child: _marks(scheme)),
-                    Positioned.fill(
-                      child: ExcludeSemantics(
-                        child: CustomPaint(
-                          painter: EqualizerGraphPainter(
-                            gains: widget.gains,
-                            selected: widget.selected,
-                            zoom: _zoom,
-                            ghost: widget.ghost,
-                            off: widget.off,
-                            scheme: scheme,
-                            ground: scheme.surfaceContainerLow,
-                            scale: small.copyWith(
-                              color: scheme.onSurfaceVariant,
+              // Leaving the whole graph forgets the press, so the ring is
+              // back when the focus returns.
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                onFocusChange: (focused) {
+                  if (!focused) setState(() => _byPointer = false);
+                },
+                child: SizedBox(
+                  height: _height,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // The hover and focus marks lie under the picture.
+                      Positioned.fill(child: _marks(scheme)),
+                      Positioned.fill(
+                        child: ExcludeSemantics(
+                          child: CustomPaint(
+                            painter: EqualizerGraphPainter(
+                              gains: widget.gains,
+                              selected: widget.selected,
+                              zoom: _zoom,
+                              ghost: widget.ghost,
+                              off: widget.off,
+                              scheme: scheme,
+                              ground: scheme.surfaceContainerLow,
+                              scale: small.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              zoomLabel: _zoom == null
+                                  ? null
+                                  : '${equalizerShortNames[_zoom!]} · '
+                                        '${equalizerDbText(context, widget.gains[_zoom!])}',
+                              textScaler: MediaQuery.textScalerOf(context),
+                              direction: Directionality.of(context),
                             ),
-                            zoomLabel: _zoom == null
-                                ? null
-                                : '${equalizerShortNames[_zoom!]} · '
-                                      '${equalizerDbText(context, widget.gains[_zoom!])}',
-                            textScaler: MediaQuery.textScalerOf(context),
-                            direction: Directionality.of(context),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned.fill(child: _sliders(context)),
-                  ],
+                      Positioned.fill(child: _sliders(context)),
+                    ],
+                  ),
                 ),
               ),
             ),
