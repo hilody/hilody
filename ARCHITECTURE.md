@@ -297,7 +297,7 @@ threads (all use an 8 MiB stack `STACK_BYTES` to handle deep container parsing):
 | `hilody-waveform-N` | 1 (`WAVEFORM_THREADS`) | Normal | Whole-track waveform decoding |
 | `hilody-lyrics` | 1 thread per call (`rust/crates/hilody_bridge/src/api/lyrics.rs`) | Normal | Embedded lyrics read (10 s timeout; fails fast with transient `Timeout` while 2 threads are stuck on dead mounts) |
 
-Plugin runtime threads (`plugin-js-N` 4 workers / queue 16, `plugin-js-stream-N`
+Plugin runtime threads (`plugin-js-N` 12 workers / queue 16, `plugin-js-stream-N`
 1 worker, `plugin-late-answers` drain thread, `plugin-js-check` per-call
 compile-check thread) belong to the `PluginRuntime` instance; see
 `docs/plugin-runtime.md`.

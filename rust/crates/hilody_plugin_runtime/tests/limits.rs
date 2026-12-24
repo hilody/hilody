@@ -10,8 +10,8 @@
 //! | busy | `Pool::try_submit` (`pool.rs`) refuses under one lock | microseconds |
 //! | cancel of a running busy loop | the same handler reads the cancel flag | sub-ms |
 //! | cancel of queued jobs | `cancel_job` takes them out of the queue under the lock and completes them | no JS runs; the test's `block_on` polls every 5 ms |
-//! | busy, before its check | none: the 600 ms sleep stays, the runtime has no running-count API to wait on | the sleep only lets the 4 workers start |
-//! | parallelism | 4 worker threads | concurrency, checked by overlap, not by latency |
+//! | busy, before its check | none: the 600 ms sleep stays, the runtime has no running-count API to wait on | the sleep only lets the 12 workers start |
+//! | parallelism | 12 worker threads | concurrency, checked by overlap, not by latency |
 //!
 //! Host waits (`host/emit.rs`, `callback.rs`, `sleep.rs`) poll the cancel flag
 //! every `CANCEL_POLL` (50 ms); no test here cancels one, so none needs that term.
@@ -74,7 +74,7 @@ fn run_on_worker_thread(code: &str, timeout_ms: u64) -> (ScriptResult, Duration)
 #[test]
 fn constants_match_the_documented_limits() {
     let _t = common::test();
-    assert_eq!(limits::WORKER_THREADS, 4);
+    assert_eq!(limits::WORKER_THREADS, 12);
     assert_eq!(limits::QUEUE_CAPACITY, 16);
     assert_eq!(limits::MEMORY_LIMIT_BYTES, 32 * 1024 * 1024);
     assert_eq!(limits::SCRIPT_STACK_BYTES, 1024 * 1024);
@@ -272,7 +272,7 @@ fn unserializable_data_is_a_script_error() {
 }
 
 #[test]
-fn five_jobs_run_in_parallel_on_four_threads() {
+fn five_jobs_run_in_parallel() {
     let _t = common::test();
     let handles: Vec<_> = (0..5)
         .map(|n| {
@@ -294,8 +294,8 @@ fn five_jobs_run_in_parallel_on_four_threads() {
         assert_eq!(parts[0], n as u64, "{text}");
         spans.push((parts[1], parts[2]));
     }
-    // Four workers: at some instant (a start) at least four runs are inside
-    // their [start, end). Serial or two-at-a-time runs never reach four.
+    // At some instant (a start) at least four runs are inside their
+    // [start, end). Serial or two-at-a-time runs never reach four.
     let most_at_once = spans
         .iter()
         .map(|&(at, _)| spans.iter().filter(|&&(s, e)| s <= at && at < e).count())
@@ -323,7 +323,7 @@ fn seventeenth_queued_job_is_busy_and_cancelling_frees_the_workers() {
             })
         })
         .collect();
-    thread::sleep(Duration::from_millis(600)); // 4 running, 16 queued
+    thread::sleep(Duration::from_millis(600)); // 12 running, 16 queued
 
     let started = Instant::now();
     let busy = run_script(OK, 0);
@@ -394,7 +394,7 @@ fn cancel_of_a_running_job_is_seen_promptly() {
 #[test]
 fn dropping_the_call_stops_the_worker() {
     let _t = common::test();
-    // Fill all four workers with endless jobs whose callers go away; the
+    // Fill every worker with endless jobs whose callers go away; the
     // workers must come back without waiting for the 15 s deadline.
     for _ in 0..limits::WORKER_THREADS {
         let id = rt::begin_job();
@@ -426,7 +426,7 @@ fn cancelling_queued_jobs_ends_them_at_once_and_frees_their_slots() {
     let ids: Vec<u32> = (0..capacity).map(|_| rt::begin_job()).collect();
     let (tx, rx) = std::sync::mpsc::channel();
     let mut handles = Vec::new();
-    // The first four start running; the rest wait in the queue.
+    // The first twelve start running; the rest wait in the queue.
     for (n, &id) in ids.iter().enumerate() {
         let tx = tx.clone();
         handles.push(thread::spawn(move || {

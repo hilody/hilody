@@ -69,6 +69,16 @@ class SleepTimerTexts {
   String stopsAt(DateTime now, int minutes) =>
       l10n.sleepTimerStopsAt(clockAt(now.add(Duration(minutes: minutes))));
 
+  /// "Còn 35 phút" until [at], rounded up, 1 at least.
+  String timeLeftUntil(DateTime now, DateTime at) => l10n.sleepTimerPillLeft(
+    durationWords(math.max(1, _ceilMinutes(at.difference(now)))),
+  );
+
+  /// Why a clock time cannot be started, with the latest one that can.
+  String tooFar(DateTime now) => l10n.sleepTimerAtTooFar(
+    clockAt(now.add(const Duration(minutes: sleepTimerMaxMinutes))),
+  );
+
   String stopsAtTime(DateTime at) => l10n.sleepTimerStopsAt(clockAt(at));
 
   String stopsAfterTracks(int count) => l10n.sleepTimerStopsAfterTracks(count);

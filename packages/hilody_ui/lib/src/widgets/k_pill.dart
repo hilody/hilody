@@ -45,6 +45,7 @@ class KPill extends StatelessWidget {
     this.semanticLabel,
     this.reservedLabels = const [],
     this.held = false,
+    this.error = false,
     this.placement = KPillPlacement.standard,
   });
 
@@ -56,6 +57,10 @@ class KPill extends StatelessWidget {
   final String? semanticLabel;
   final List<String> reservedLabels;
   final bool held;
+
+  /// An info pill that says why something cannot be done: error container
+  /// colours, up to three lines, announced when it changes.
+  final bool error;
   final KPillPlacement placement;
 
   bool get _isButton => onPressed != null;
@@ -72,7 +77,7 @@ class KPill extends StatelessWidget {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final iconSize = _isButton ? KIconSize.md : KIconSize.sm;
     final style = theme.textTheme.labelMedium?.copyWith(
-      color: scheme.onSurfaceVariant,
+      color: error ? scheme.onErrorContainer : scheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final maxLabel = _isButton
@@ -86,7 +91,7 @@ class KPill extends StatelessWidget {
     final large = isLargeText(context);
     Widget text(String s) => Text(
       s,
-      maxLines: _isButton || !large ? 1 : 2,
+      maxLines: error ? 3 : (_isButton || !large ? 1 : 2),
       overflow: TextOverflow.ellipsis,
       style: style,
     );
@@ -102,7 +107,7 @@ class KPill extends StatelessWidget {
       decoration: ShapeDecoration(
         color: Color.alphaBlend(
           scheme.onSurface.withValues(alpha: overlay),
-          scheme.surfaceContainerHighest,
+          error ? scheme.errorContainer : scheme.surfaceContainerHighest,
         ),
         shape: KShape.of(KRadius.full),
       ),
@@ -112,7 +117,9 @@ class KPill extends StatelessWidget {
           Icon(
             icon,
             size: iconSize,
-            color: held ? scheme.onSurfaceVariant : scheme.primary,
+            color: error
+                ? scheme.onErrorContainer
+                : (held ? scheme.onSurfaceVariant : scheme.primary),
           ),
           const SizedBox(width: KSpace.x2),
           Flexible(
@@ -135,6 +142,7 @@ class KPill extends StatelessWidget {
     if (!_isButton) {
       return Semantics(
         container: true,
+        liveRegion: error,
         label: semanticLabel ?? label,
         child: ExcludeSemantics(child: face(0)),
       );

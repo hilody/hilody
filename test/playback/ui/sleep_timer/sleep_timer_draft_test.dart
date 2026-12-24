@@ -175,4 +175,82 @@ void main() {
       );
     });
   });
+
+  group('clock time', () {
+    DateTime at(int h, int m, [int sec = 0]) =>
+        DateTime(2026, 3, 10, h, m, sec);
+    SleepTimerDraft draft(int h, int m) =>
+        SleepTimerDraft(kind: SleepTimerKind.at, atMinute: h * 60 + m);
+
+    test('defaults to the next half hour at least 30 minutes away', () {
+      int def(DateTime now) =>
+          const SleepTimerDraft().withKind(SleepTimerKind.at, now).atMinute!;
+      expect(def(at(22, 0)), 22 * 60 + 30);
+      expect(def(at(22, 0, 1)), 23 * 60);
+      expect(def(at(22, 25)), 23 * 60);
+      expect(def(at(23, 40)), 30);
+    });
+
+    test('keeps the time of day as the clock moves and other kinds change', () {
+      final d = const SleepTimerDraft().withKind(SleepTimerKind.at, at(22, 0));
+      final back = d
+          .withKind(SleepTimerKind.minutes)
+          .withValue(20)
+          .withKind(SleepTimerKind.at, at(23, 0));
+      expect(back.atMinute, 22 * 60 + 30);
+      expect(d.moment(at(22, 0)), DateTime(2026, 3, 10, 22, 30));
+      expect(d.moment(at(22, 31)), DateTime(2026, 3, 11, 22, 30));
+    });
+
+    test('is too far only past 12 hours', () {
+      expect(draft(10, 0).tooFar(at(22, 0)), isFalse);
+      expect(draft(10, 1).tooFar(at(22, 0)), isTrue);
+      expect(draft(22, 0).tooFar(at(22, 0)), isTrue);
+    });
+
+    test('steps to the previous and next multiple of 5 minutes', () {
+      final now = at(22, 1);
+      expect(draft(23, 32).steppedClock(now, 1).atMinute, 23 * 60 + 35);
+      expect(draft(23, 32).steppedClock(now, -1).atMinute, 23 * 60 + 30);
+      expect(draft(23, 30).steppedClock(now, -1).atMinute, 23 * 60 + 25);
+      expect(draft(23, 55).steppedClock(now, 1).atMinute, 0);
+    });
+
+    test('stops stepping at the ends of the next 12 hours', () {
+      final now = at(22, 1);
+      expect(draft(22, 5).canStepClock(now, -1), isFalse);
+      expect(draft(22, 10).canStepClock(now, -1), isTrue);
+      expect(draft(10, 0).canStepClock(now, 1), isFalse);
+      expect(draft(21, 0).canStepClock(now, 1), isFalse);
+      expect(draft(21, 0).canStepClock(now, -1), isTrue);
+      // One − from too far ahead is the last time that can be set.
+      expect(draft(21, 0).steppedClock(now, -1).atMinute, 10 * 60);
+    });
+
+    test('two drafts with another clock time are not equal', () {
+      expect(draft(21, 0), draft(21, 0));
+      expect(draft(21, 0), isNot(draft(21, 5)));
+    });
+
+    test('chips are the half hours 15 minutes away or more', () {
+      expect(draft(0, 0).clockPresets(at(22, 15)), [
+        22 * 60 + 30,
+        23 * 60,
+        23 * 60 + 30,
+        0,
+        30,
+      ]);
+      expect(draft(0, 0).clockPresets(at(22, 16)).first, 23 * 60);
+    });
+
+    test('the ruler covers the next 12 hours, past midnight', () {
+      expect(draft(0, 15).clockRulerValue(at(23, 0)), 1440 + 15);
+      expect(draft(0, 15).clockRulerRange(at(23, 0)), (
+        min: 23 * 60 + 1,
+        max: 23 * 60 + 720,
+      ));
+      // The minute it is now is a day away.
+      expect(draft(23, 0).clockRulerValue(at(23, 0)), 1440 + 23 * 60);
+    });
+  });
 }

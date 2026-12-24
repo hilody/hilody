@@ -88,6 +88,7 @@ void main() {
       await client.stream(id, 'i');
       await client.stream(id, 'j', urgent: false);
       expect(runner.calls.map((c) => c.urgent), [true, false]);
+      expect(runner.calls.map((c) => c.forPlayback), [true, false]);
     });
 
     test('input shapes', () async {

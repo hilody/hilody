@@ -34,6 +34,7 @@ class PluginRunRequest {
     this.stream,
     this.persistStorage = true,
     this.urgent = false,
+    this.forPlayback = false,
     this.pausesOnRateLimit = true,
     this.stillWanted,
     this.expectedVersion,
@@ -85,6 +86,10 @@ class PluginRunRequest {
   /// The current track needs this run now: priority admission, bounded by
   /// `urgentAdmissionWait`, then `RunBusy`.
   final bool urgent;
+
+  /// The result starts or keeps playback now: may take the slot reserved for
+  /// it, ahead of every waiter, bounded by `urgentAdmissionWait` like [urgent].
+  final bool forPlayback;
 
   /// False: a rate-limited script error of this run leaves the plugin
   /// unpaused. For a run whose limit must not stop the plugin's other

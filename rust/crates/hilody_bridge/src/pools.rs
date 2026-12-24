@@ -18,7 +18,7 @@ pub mod config {
     pub const INTERACTIVE_THREADS: usize = 2;
     pub const WAVEFORM_THREADS: usize = 1;
     /// Plugin runtime: JS workers, jobs that may queue, streaming workers.
-    pub const PLUGIN_WORKERS: usize = 4;
+    pub const PLUGIN_WORKERS: usize = 12;
     pub const PLUGIN_QUEUE: usize = 16;
     pub const PLUGIN_STREAM_WORKERS: usize = 1;
     /// Phones keep the background pool between 1 and 4 threads.
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn plugin_runtime_has_its_sizes() {
-        assert_eq!(config::PLUGIN_WORKERS, 4);
+        assert_eq!(config::PLUGIN_WORKERS, 12);
         assert_eq!(config::PLUGIN_QUEUE, 16);
         assert_eq!(config::PLUGIN_STREAM_WORKERS, 1);
     }

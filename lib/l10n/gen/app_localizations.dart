@@ -6606,29 +6606,17 @@ abstract class AppLocalizations {
   /// **'Path copied'**
   String get tagEditCopied;
 
-  /// Song info lookup: tagLookupButton
+  /// Song lookup: tagEditLookupButton
   ///
   /// In en, this message translates to:
-  /// **'Find info online'**
+  /// **'Find info'**
   String get tagEditLookupButton;
 
-  /// Song info lookup: tagLookupTitle
+  /// Song lookup: tagEditLookupTitle
   ///
   /// In en, this message translates to:
   /// **'Find song info'**
   String get tagEditLookupTitle;
-
-  /// Song info lookup: tagLookupSearch
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get tagEditLookupSearch;
-
-  /// Song info lookup: tagLookupEnableSearch
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on and search'**
-  String get tagEditLookupEnableSearch;
 
   /// Song info lookup: tagLookupRetry
   ///
@@ -6642,59 +6630,11 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get tagEditLookupClose;
 
-  /// Song info lookup: tagLookupConsent
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody will send the title and artist in the two fields below to {source} ({hosts}) to find song info. Your music files, album and music list are not sent. You can turn this off in Settings › Library.'**
-  String tagEditLookupConsent(String source, String hosts);
-
-  /// Song info lookup: tagLookupReady
-  ///
-  /// In en, this message translates to:
-  /// **'Searches {source} ({hosts}). Only the two fields above are sent, when you press Search.'**
-  String tagEditLookupReady(String source, String hosts);
-
-  /// Song info lookup: tagLookupFromFileName
-  ///
-  /// In en, this message translates to:
-  /// **'The title comes from the file name. Correct it to get better results.'**
-  String get tagEditLookupFromFileName;
-
   /// Song info lookup: tagLookupNeedTitle
   ///
   /// In en, this message translates to:
   /// **'Enter a title to search.'**
   String get tagEditLookupNeedTitle;
-
-  /// Song info lookup: tagLookupRunning
-  ///
-  /// In en, this message translates to:
-  /// **'Searching {source}…'**
-  String tagEditLookupRunning(String source);
-
-  /// Song info lookup: tagLookupSlow
-  ///
-  /// In en, this message translates to:
-  /// **'The server may be busy. Hilody waits about 30 seconds.'**
-  String get tagEditLookupSlow;
-
-  /// Song info lookup: tagLookupCount
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 result} other{{count} results}} from {source}'**
-  String tagEditLookupCount(String source, int count);
-
-  /// Song info lookup: tagLookupMatch
-  ///
-  /// In en, this message translates to:
-  /// **'Match'**
-  String get tagEditLookupMatch;
-
-  /// Song info lookup: tagLookupMaybe
-  ///
-  /// In en, this message translates to:
-  /// **'Possible match'**
-  String get tagEditLookupMaybe;
 
   /// Song info lookup: tagLookupOther
   ///
@@ -6702,89 +6642,23 @@ abstract class AppLocalizations {
   /// **'Other results'**
   String get tagEditLookupOther;
 
-  /// Song info lookup: tagLookupExactDuration
-  ///
-  /// In en, this message translates to:
-  /// **'same length'**
-  String get tagEditLookupExactDuration;
-
   /// Song info lookup: tagLookupDurationOff
   ///
   /// In en, this message translates to:
   /// **'{seconds, plural, =1{1 second} other{{seconds} seconds}} off'**
   String tagEditLookupDurationOff(int seconds);
 
-  /// Song info lookup: tagLookupNoDuration
+  /// Song lookup: tagEditLookupNone
   ///
   /// In en, this message translates to:
-  /// **'length unknown'**
-  String get tagEditLookupNoDuration;
-
-  /// Song info lookup: tagLookupAndOthers
-  ///
-  /// In en, this message translates to:
-  /// **'{album} and {count, plural, =1{1 other album} other{{count} other albums}}'**
-  String tagEditLookupAndOthers(int count, String album);
-
-  /// Song info lookup: tagLookupNoAlbum
-  ///
-  /// In en, this message translates to:
-  /// **'no album'**
-  String get tagEditLookupNoAlbum;
-
-  /// Song info lookup: tagLookupWhyLive
-  ///
-  /// In en, this message translates to:
-  /// **'live version'**
-  String get tagEditLookupWhyLive;
-
-  /// Song info lookup: tagLookupWhyVersion
-  ///
-  /// In en, this message translates to:
-  /// **'other version: {version}'**
-  String tagEditLookupWhyVersion(String version);
-
-  /// Song info lookup: tagLookupWhyAlbum
-  ///
-  /// In en, this message translates to:
-  /// **'different album'**
-  String get tagEditLookupWhyAlbum;
-
-  /// Song info lookup: tagLookupWhyNoArtist
-  ///
-  /// In en, this message translates to:
-  /// **'no artist to compare'**
-  String get tagEditLookupWhyNoArtist;
-
-  /// Song info lookup: tagLookupNone
-  ///
-  /// In en, this message translates to:
-  /// **'This song was not found on {source}. Try editing the title or artist.'**
-  String tagEditLookupNone(String source);
-
-  /// Song info lookup: tagLookupOnlyArtist
-  ///
-  /// In en, this message translates to:
-  /// **'Use only \"{artist}\"'**
-  String tagEditLookupOnlyArtist(String artist);
+  /// **'This song was not found. Edit the title or artist and search again.'**
+  String get tagEditLookupNone;
 
   /// Song info lookup: tagLookupNetwork
   ///
   /// In en, this message translates to:
   /// **'Can\'t connect to {source}.'**
   String tagEditLookupNetwork(String source);
-
-  /// Song info lookup: tagLookupBusyCount
-  ///
-  /// In en, this message translates to:
-  /// **'{source} is busy. Try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.'**
-  String tagEditLookupBusyCount(String source, int seconds);
-
-  /// Song info lookup: tagLookupBusyDone
-  ///
-  /// In en, this message translates to:
-  /// **'{source} said it was busy. You can try again.'**
-  String tagEditLookupBusyDone(String source);
 
   /// Song info lookup: tagLookupAppBusy
   ///
@@ -6810,155 +6684,77 @@ abstract class AppLocalizations {
   /// **'The {source} plugin was just updated. You can search again.'**
   String tagEditLookupUpdated(String source);
 
-  /// Song info lookup: tagFillTitle
+  /// Song lookup: tagEditLookupSearching
   ///
   /// In en, this message translates to:
-  /// **'Choose what to fill in'**
-  String get tagEditFillTitle;
+  /// **'Searching…'**
+  String get tagEditLookupSearching;
 
-  /// Song info lookup: tagFillApplyNone
+  /// Song lookup: tagEditLookupOtherVersion
   ///
   /// In en, this message translates to:
-  /// **'Fill'**
-  String get tagEditFillApplyNone;
+  /// **'May be another version'**
+  String get tagEditLookupOtherVersion;
 
-  /// Song info lookup: tagFillApply
+  /// Song lookup: tagEditLookupMore
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Fill 1 field} other{Fill {count} fields}}'**
-  String tagEditFillApply(int count);
+  /// **'More results'**
+  String get tagEditLookupMore;
 
-  /// Song info lookup: tagFillCleared
-  ///
-  /// In en, this message translates to:
-  /// **'(cleared)'**
-  String get tagEditFillCleared;
-
-  /// Song info lookup: tagFillSame
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 field already matches} other{{count} fields already match}}'**
-  String tagEditFillSame(int count);
-
-  /// Song info lookup: tagFillMaybeNotice
-  ///
-  /// In en, this message translates to:
-  /// **'This result may be another version ({reason}). Hilody selects no field for you.'**
-  String tagEditFillMaybeNotice(String reason);
-
-  /// Song info lookup: tagFillArtistWarning
-  ///
-  /// In en, this message translates to:
-  /// **'This song has no album artist; changing Artist may change its album.'**
-  String get tagEditFillArtistWarning;
-
-  /// Song info lookup: tagFillGroup
-  ///
-  /// In en, this message translates to:
-  /// **'Album and related fields'**
-  String get tagEditFillGroup;
-
-  /// Song info lookup: tagFillAlbumChange
-  ///
-  /// In en, this message translates to:
-  /// **'Album: “{from}” → “{to}”'**
-  String tagEditFillAlbumChange(String from, String to);
-
-  /// Song info lookup: tagFillAlbumNew
-  ///
-  /// In en, this message translates to:
-  /// **'Album: (empty) → “{to}”'**
-  String tagEditFillAlbumNew(String to);
-
-  /// Song info lookup: tagFillChooseAlbum
-  ///
-  /// In en, this message translates to:
-  /// **'Choose album ({count})'**
-  String tagEditFillChooseAlbum(int count);
-
-  /// Song info lookup: tagFillChangeAlbum
-  ///
-  /// In en, this message translates to:
-  /// **'Change album'**
-  String get tagEditFillChangeAlbum;
-
-  /// Song info lookup: tagFillSameAlbum
-  ///
-  /// In en, this message translates to:
-  /// **'Same album \"{album}\"'**
-  String tagEditFillSameAlbum(String album);
-
-  /// Song info lookup: tagFillClearedNote
-  ///
-  /// In en, this message translates to:
-  /// **'Fields the source doesn\'t have are cleared because they belong to the old album.'**
-  String get tagEditFillClearedNote;
-
-  /// Song info lookup: tagFillNoRelease
-  ///
-  /// In en, this message translates to:
-  /// **'{source} has no album for this song.'**
-  String tagEditFillNoRelease(String source);
-
-  /// Song info lookup: tagFillNothing
-  ///
-  /// In en, this message translates to:
-  /// **'Everything already matches. Nothing to fill in.'**
-  String get tagEditFillNothing;
-
-  /// Song info lookup: tagFillPickTitle
-  ///
-  /// In en, this message translates to:
-  /// **'Choose album'**
-  String get tagEditFillPickTitle;
-
-  /// Song info lookup: tagFillTrack
+  /// Song lookup: tagEditLookupTrack
   ///
   /// In en, this message translates to:
   /// **'track {number}'**
-  String tagEditFillTrack(String number);
+  String tagEditLookupTrack(String number);
 
-  /// Song info lookup: tagFillDiscTrack
+  /// Song lookup: tagEditLookupOffline
   ///
   /// In en, this message translates to:
-  /// **'disc {disc}, track {number}'**
-  String tagEditFillDiscTrack(String number, int disc);
+  /// **'No network connection.'**
+  String get tagEditLookupOffline;
 
-  /// Song info lookup: tagFillCompilation
+  /// Song lookup: tagEditLookupAllOff
   ///
   /// In en, this message translates to:
-  /// **'Compilation'**
-  String get tagEditFillCompilation;
+  /// **'Every source is off. Open the source list to search one of them.'**
+  String get tagEditLookupAllOff;
 
-  /// Song info lookup: tagFillSayEmpty
+  /// Song lookup: tagEditLookupSourceBusy
   ///
   /// In en, this message translates to:
-  /// **'empty'**
-  String get tagEditFillSayEmpty;
+  /// **'{source} is busy'**
+  String tagEditLookupSourceBusy(String source);
 
-  /// Song info lookup: tagFillSayChange
+  /// Song lookup: tagEditLookupBusyShort
   ///
   /// In en, this message translates to:
-  /// **'{field}: {from}, changes to {to}'**
-  String tagEditFillSayChange(String from, String to, String field);
+  /// **'Busy'**
+  String get tagEditLookupBusyShort;
 
-  /// Song info lookup: tagFillSayClear
+  /// Song lookup: tagEditLookupFailedShort
   ///
   /// In en, this message translates to:
-  /// **'{field}: {from}, will be cleared'**
-  String tagEditFillSayClear(String from, String field);
+  /// **'Could not search'**
+  String get tagEditLookupFailedShort;
 
-  /// Song info lookup: tagFillSayPair
+  /// Song lookup: tagEditLookupFilled
   ///
   /// In en, this message translates to:
-  /// **'{number} of {total}'**
-  String tagEditFillSayPair(String number, String total);
+  /// **'Filled in from {source}, not saved yet'**
+  String tagEditLookupFilled(String source);
 
-  /// Song info lookup: tagFillSayGroup
+  /// Song lookup: tagEditLookupFilledCleared
   ///
   /// In en, this message translates to:
-  /// **'Album: {from}, changes to {to}, with {count, plural, =1{1 related field} other{{count} related fields}}'**
-  String tagEditFillSayGroup(int count, String from, String to);
+  /// **'Filled in from {source}, not saved yet, cleared {fields}'**
+  String tagEditLookupFilledCleared(String source, String fields);
+
+  /// Song lookup: tagEditLookupSame
+  ///
+  /// In en, this message translates to:
+  /// **'The info is already the same'**
+  String get tagEditLookupSame;
 
   /// No description provided for @settingsAbout.
   ///
@@ -9588,17 +9384,17 @@ abstract class AppLocalizations {
   /// **'Size unavailable'**
   String get settingsDataUnknown;
 
-  /// Settings, Library: settingsSongLookup
+  /// Settings, Library: section of the song info plugins
   ///
   /// In en, this message translates to:
-  /// **'Find song info online'**
-  String get settingsSongLookup;
+  /// **'Song info sources'**
+  String get settingsSongSources;
 
-  /// Settings, Library: settingsSongLookupHint
+  /// Spoken label of a song info source switch
   ///
   /// In en, this message translates to:
-  /// **'Sends only the title and artist, and only when you press Search in Edit song info.'**
-  String get settingsSongLookupHint;
+  /// **'{name}: use when finding song info'**
+  String settingsSongSourceSwitch(String name);
 
   /// No description provided for @sleepTimerHint.
   ///
@@ -10139,6 +9935,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sleep timer ended, playback paused'**
   String get sleepTimerAnnounceExpired;
+
+  /// No description provided for @sleepTimerKindAt.
+  ///
+  /// In en, this message translates to:
+  /// **'At time'**
+  String get sleepTimerKindAt;
+
+  /// No description provided for @sleepTimerAtTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'At a time…'**
+  String get sleepTimerAtTitle;
+
+  /// No description provided for @sleepTimerAtCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Set it like an alarm'**
+  String get sleepTimerAtCaption;
+
+  /// No description provided for @sleepTimerFieldAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop time'**
+  String get sleepTimerFieldAt;
+
+  /// No description provided for @sleepTimerToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get sleepTimerToday;
+
+  /// No description provided for @sleepTimerTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow'**
+  String get sleepTimerTomorrow;
+
+  /// No description provided for @sleepTimerPillLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} left'**
+  String sleepTimerPillLeft(String duration);
+
+  /// No description provided for @sleepTimerAtTooFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the next 12 hours, up to {time}'**
+  String sleepTimerAtTooFar(String time);
 
   /// No description provided for @historyTitle.
   ///

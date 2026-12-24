@@ -1,4 +1,5 @@
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/tags/track_edits.dart';
 import '../../domain/browse/language_names.dart';
 import '../../domain/tags/tag_editor.dart';
 import '../../domain/tags/track_edit_op.dart';
@@ -41,3 +42,16 @@ String? tagSkippedLine(AppLocalizations l10n, Iterable<TrackEditSkip> skipped) {
   ];
   return l10n.tagEditSkipped(skipped.length, reasons.join(', '));
 }
+
+/// The name of a field a lookup fills; a number and its total share one.
+String tagFillFieldName(AppLocalizations l10n, TrackEditField f) => switch (f) {
+  .title => l10n.tagEditFieldTitle,
+  .artist => l10n.tagEditFieldArtist,
+  .album => l10n.tagEditFieldAlbum,
+  .albumArtist => l10n.tagEditFieldAlbumArtist,
+  .releaseDate => l10n.tagEditFieldYear,
+  .trackNo || .trackTotal => l10n.tagEditFieldTrack,
+  .discNo || .discTotal => l10n.tagEditFieldDisc,
+  // A lookup never fills the others.
+  _ => f.name,
+};

@@ -31,19 +31,6 @@ SongMatch judge(
   durationMs: seconds == null ? null : seconds * 1000,
 ).single;
 
-bool tick(
-  String title,
-  String artist,
-  SongCandidate c, {
-  String? songTitle,
-  List<String>? songArtists,
-}) => mayPreTick(
-  judge(title, artist, c),
-  query: SongQuery(title: title, artist: artist),
-  songTitles: [songTitle ?? title],
-  songArtists: songArtists ?? [artist],
-);
-
 const match = SongMatchLevel.match;
 const possible = SongMatchLevel.possible;
 const other = SongMatchLevel.other;
@@ -88,13 +75,68 @@ void main() {
     expect(judge('POP/STARS', 'K/DA', kda).level, match);
   });
 
+  test('a title that differs only at its end is another version', () {
+    void isVersion(String mine, String theirs) {
+      final m = judge(mine, 'Taylor Swift', song(theirs, ['Taylor Swift']));
+      expect(m.level, possible, reason: '$mine / $theirs');
+      expect(m.reasons, [SongMatchReason.otherVersion]);
+    }
+
+    for (final tail in [
+      ' (Live)',
+      ' [Remix]',
+      " (Taylor's Version)",
+      '（Live）',
+      '【Live】',
+      ' {Demo}',
+      ' (Live (2014))',
+      ' - Live',
+      ' - Remastered 2014',
+      ' (Live - 2014)',
+      ' - Live (2014)',
+    ]) {
+      isVersion('Shake It Off', 'Shake It Off$tail');
+      isVersion('Shake It Off$tail', 'Shake It Off');
+    }
+    isVersion('Shake It Off (Live)', 'Shake It Off - Remix');
+  });
+
+  test('other titles stay other titles', () {
+    SongMatchLevel level(String mine, String theirs, {String artist = 'A'}) =>
+        judge(mine, artist, song(theirs, ['A'])).level;
+    expect(level('Shake It Off', 'Shake - It Again'), other);
+    expect(level('Shake It Off', 'Style - Live'), other);
+    expect(level('Shake It Off', '(Live) Shake It Off'), other);
+    expect(level('(Intro)', '(Outro)'), other);
+    expect(level('Song', 'Song (Live)', artist: 'B'), other);
+    expect(level('Song', 'Song (Live)', artist: ''), other);
+    expect(level('Song', 'Song (feat. B)'), match);
+  });
+
+  test('a long title of brackets is judged at once', () {
+    final clock = Stopwatch()..start();
+    for (final title in ['a${'()' * 100000}', 'a${')' * 200000}']) {
+      judge(title, 'A', song('b', ['A']));
+    }
+    expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('a row title says the version note once', () {
+    String shown(String title, String version) =>
+        songRowTitle(song(title, ['A'], version: version));
+    expect(shown('Song', 'live'), 'Song · live');
+    expect(shown('Song (Live)', 'live'), 'Song (Live)');
+    expect(shown('Alive', 'live'), 'Alive · live');
+    expect(shown('Song', ''), 'Song');
+  });
+
   test('up to 3 seconds apart', () {
     expect(
       judge('Yesterday', 'The Beatles', yesterday, seconds: 203).level,
       match,
     );
     final m = judge('Yesterday', 'The Beatles', yesterday, seconds: 204);
-    expect((m.level, m.offSeconds), (possible, 4));
+    expect(m.level, possible);
     expect(m.reasons, [SongMatchReason.durationOff]);
   });
 
@@ -197,68 +239,6 @@ void main() {
     expect(m.level, other);
   });
 
-  test('ticked in advance only for an exact match', () {
-    expect(tick('Yesterday', 'The Beatles', yesterday), isTrue);
-    // Not a match.
-    final live = song('Yesterday', ['The Beatles'], version: 'live');
-    expect(tick('Yesterday', 'The Beatles', live), isFalse);
-    // Accents differ.
-    final vi = song('Vị Anh', ['A']);
-    expect(judge('Vì Anh', 'A', vi).level, match);
-    expect(tick('Vì Anh', 'A', vi), isFalse);
-    expect(
-      tick('Yesterday', 'Beyonce', song('Yesterday', ['Beyoncé'])),
-      isFalse,
-    );
-  });
-
-  test('ticked in advance only with exactly the same artists', () {
-    final duet = song('Song', ['A', 'B']);
-    expect(tick('Song', 'A', duet), isFalse);
-    expect(tick('Song', 'A, B', duet), isTrue);
-    expect(tick('Song', 'B & A', duet), isTrue, reason: 'order does not count');
-    expect(tick('Song', 'A, B', song('Song', ['A'])), isFalse);
-    // The song's own artists decide, the searched one only without any.
-    expect(tick('Song', 'A', song('Song', ['A']), songArtists: ['C']), isFalse);
-    expect(tick('Song', 'A', song('Song', ['A']), songArtists: []), isTrue);
-    expect(
-      tick('Song', 'A', song('Song', ['A']), songArtists: ['Unknown Artist']),
-      isTrue,
-    );
-  });
-
-  test('a "feat." title is never ticked in advance', () {
-    final c = song('Bùa Yêu', ['Bích Phương']);
-    expect(tick('Bùa Yêu (feat. X)', 'Bích Phương', c), isFalse);
-    expect(
-      tick('Bùa Yêu', 'Bích Phương', c, songTitle: 'Bùa Yêu (feat. X)'),
-      isFalse,
-    );
-  });
-
-  test('"feat." written any way blocks the tick', () {
-    final c = song('Bùa Yêu', ['Bích Phương']);
-    for (final guest in [
-      'feat X',
-      'ft X',
-      'FT. X',
-      'featuring X',
-      '(feat X)',
-      '[ft X]',
-      '（feat. X）',
-      'ｆｅａｔ． X',
-    ]) {
-      expect(
-        tick('Bùa Yêu', 'Bích Phương', c, songTitle: 'Bùa Yêu $guest'),
-        isFalse,
-        reason: guest,
-      );
-    }
-    for (final word in ['Left', 'Feature', 'Defeat', 'Soft', 'Ft2']) {
-      expect(tick(word, 'A', song(word, ['A'])), isTrue, reason: word);
-    }
-  });
-
   test('wide brackets around a guest do not change the title', () {
     expect(judge('夜（feat. B）', 'A', song('夜', ['A'])).level, match);
     expect(judge('夜', 'A', song('夜　（ft　B）', ['A'])).level, match);
@@ -273,12 +253,6 @@ void main() {
       final c = song('Song', [theirs]);
       expect(judge('Song', mine, c).level, match, reason: mine);
     }
-  });
-
-  test('every artist the song holds has to fit', () {
-    final c = song('Song', ['A']);
-    expect(tick('Song', 'A', c, songArtists: ['A', 'C']), isFalse);
-    expect(tick('Song', 'A', c, songArtists: ['C', 'A']), isFalse);
   });
 
   test('a run of spaces does not stall the split', () {

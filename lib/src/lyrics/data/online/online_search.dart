@@ -15,8 +15,8 @@ SourceSearchFailure _failureOf(SourceFailKind kind) => switch (kind) {
 };
 
 /// The manual search: the free text goes to every given source at once, each
-/// through the runner (which admits four runs at a time and queues the rest,
-/// so waiting never counts against a run's time). Nothing here feeds the
+/// through the runner (which runs a limited number at a time and queues the
+/// rest, so waiting never counts against a run's time). Nothing here feeds the
 /// automatic backoff.
 class OnlineSearch {
   OnlineSearch(this._client);

@@ -162,6 +162,12 @@ class FieldOrigin {
   final String? value;
 }
 
+/// What a draft did to one field: the text typed and whether a ↶ is on it.
+typedef _FieldState = (String?, bool);
+
+/// Per field, its state and, when a lookup fill set it, the state before.
+typedef TagDraftSnapshot = Map<TrackEditField, (_FieldState, _FieldState?)>;
+
 /// The draft of the edit screen: nothing is written until [ops] is saved.
 class TagDraft {
   TagDraft(this.songs);
@@ -169,6 +175,13 @@ class TagDraft {
   final List<EditorSong> songs;
   final Map<TrackEditField, String> _typed = {};
   final Set<TrackEditField> _reverted = {};
+
+  /// Fields set by a lookup fill, with what they held before. Typing or ↶ on
+  /// a field makes it the user's again. Never saved.
+  final Map<TrackEditField, _FieldState> _filled = {};
+
+  /// The one-tap fills not taken back, newest last.
+  final List<Object> fills = [];
 
   /// Fields refused by the last save.
   final Set<TrackEditField> refused = {};
@@ -218,6 +231,7 @@ class TagDraft {
     final initial = _initial(f);
     _reverted.remove(f);
     refused.remove(f);
+    _filled.remove(f);
     if (initial != null && same(f, _clean(text), _clean(initial))) {
       _typed.remove(f);
     } else {
@@ -236,11 +250,66 @@ class TagDraft {
   /// this draft's change back.
   void undo(TrackEditField f) {
     refused.remove(f);
+    _filled.remove(f);
     if (locked(f)) {
       _reverted.add(f);
     } else {
       _reverted.remove(f);
       _typed.remove(f);
+    }
+  }
+
+  _FieldState _state(TrackEditField f) => (_typed[f], _reverted.contains(f));
+
+  void _put(TrackEditField f, _FieldState state) {
+    final (typed, reverted) = state;
+    refused.remove(f);
+    typed == null ? _typed.remove(f) : _typed[f] = typed;
+    reverted ? _reverted.add(f) : _reverted.remove(f);
+  }
+
+  bool isFilled(TrackEditField f) => _filled.containsKey(f);
+
+  /// This draft as it would be without the lookup fills.
+  TagDraft beforeFills() {
+    if (_filled.isEmpty) return this;
+    final draft = TagDraft(songs)
+      .._typed.addAll(_typed)
+      .._reverted.addAll(_reverted);
+    _filled.forEach(draft._put);
+    return draft;
+  }
+
+  /// [type] for a lookup fill: the field remembers what it held before the
+  /// first of them.
+  void fill(TrackEditField f, String text) {
+    final before = _filled[f] ?? _state(f);
+    type(f, text, picked: true);
+    _filled[f] = before;
+  }
+
+  /// Gives a filled field back what it held before.
+  void unfill(TrackEditField f) {
+    final before = _filled.remove(f);
+    if (before != null) _put(f, before);
+  }
+
+  /// What this draft did to each of [fields], for [restore].
+  TagDraftSnapshot snapshot(Iterable<TrackEditField> fields) => {
+    for (final f in fields) f: (_state(f), _filled[f]),
+  };
+
+  /// Puts the fields of [before] back, leaving those that no longer are as in
+  /// [unlessChangedSince].
+  void restore(
+    TagDraftSnapshot before, {
+    required TagDraftSnapshot unlessChangedSince,
+  }) {
+    final now = snapshot(before.keys);
+    for (final MapEntry(key: f, value: (state, filled)) in before.entries) {
+      if (now[f] != unlessChangedSince[f]) continue;
+      _put(f, state);
+      filled == null ? _filled.remove(f) : _filled[f] = filled;
     }
   }
 

@@ -157,6 +157,28 @@ void main() {
     expect(tester.getSize(find.byType(Text)).width, lessThanOrEqualTo(70));
   });
 
+  testWidgets('an error pill uses the error container and says so', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        const Center(
+          child: KPill(icon: KIcons.sleepAt, label: 'too far', error: true),
+        ),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.byType(KPill))).colorScheme;
+    expect(_bg(tester), scheme.errorContainer);
+    final label = tester.widget<Text>(find.text('too far'));
+    expect(label.style?.color, scheme.onErrorContainer);
+    expect(label.maxLines, 3);
+    expect(_iconColor(tester), scheme.onErrorContainer);
+    expect(
+      tester.getSemantics(find.byType(KPill)),
+      isSemantics(label: 'too far', isLiveRegion: true),
+    );
+  });
+
   testWidgets('held turns the icon to onSurfaceVariant', (tester) async {
     await tester.pumpWidget(host(_pill()));
     final scheme = Theme.of(tester.element(find.byType(KPill))).colorScheme;

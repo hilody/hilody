@@ -889,12 +889,17 @@
   "settingsDataCleared": "Cleared",
   "settingsDataError": "Could not clear data",
   "settingsDataUnknown": "Size unavailable",
-  "settingsSongLookup": "Find song info online",
-  "@settingsSongLookup": {
-    "description": "Settings, Library: settingsSongLookup"
+  "settingsSongSources": "Song info sources",
+  "@settingsSongSources": {
+    "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongLookupHint": "Sends only the title and artist, and only when you press Search in Edit song info.",
-  "@settingsSongLookupHint": {
-    "description": "Settings, Library: settingsSongLookupHint"
+  "settingsSongSourceSwitch": "{name}: use when finding song info",
+  "@settingsSongSourceSwitch": {
+    "description": "Spoken label of a song info source switch",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -889,12 +889,17 @@
   "settingsDataCleared": "Đã xoá",
   "settingsDataError": "Không xoá được dữ liệu",
   "settingsDataUnknown": "Không rõ dung lượng",
-  "settingsSongLookup": "Tìm thông tin bài trên mạng",
-  "@settingsSongLookup": {
-    "description": "Settings, Library: settingsSongLookup"
+  "settingsSongSources": "Nguồn thông tin bài",
+  "@settingsSongSources": {
+    "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongLookupHint": "Chỉ gửi tên bài và nghệ sĩ, và chỉ khi bạn bấm Tìm trong Sửa thông tin bài.",
-  "@settingsSongLookupHint": {
-    "description": "Settings, Library: settingsSongLookupHint"
+  "settingsSongSourceSwitch": "{name}: dùng khi tìm thông tin bài",
+  "@settingsSongSourceSwitch": {
+    "description": "Spoken label of a song info source switch",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

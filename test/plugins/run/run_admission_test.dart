@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/state/device_memory_provider.dart';
 import 'package:hilody/src/plugins/data/run/run_admission.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import '../data/install_test_support.dart' show turns;
@@ -226,6 +229,154 @@ void main() {
       expect(admission.waiting, 1);
       held.release();
       (await normal)!.release();
+      expect(admission.inUse, 0);
+    });
+  });
+
+  test('by default every runtime worker has a slot, none reserved', () {
+    expect(runtimeWorkerCount, 12);
+    expect(RunAdmission().slots, 12);
+    expect(RunAdmission().reserved, 0);
+  });
+
+  test('a device with little or unknown memory runs eight at once', () {
+    expect(runSlotsFor(null), 8);
+    expect(runSlotsFor(3708), 8); // sold as 4 GB
+    expect(runSlotsFor(5119), 8);
+    expect(runSlotsFor(5120), 12);
+    expect(runSlotsFor(5500), 12); // sold as 6 GB
+  });
+
+  test('the app sizes its slots by memory and keeps one for playback', () {
+    for (final (memoryMb, slots) in [(3708, 8), (null, 8), (6000, 12)]) {
+      final c = ProviderContainer.test(
+        overrides: [deviceMemoryMbProvider.overrideWithValue(memoryMb)],
+      );
+      final admission = c.read(runAdmissionProvider);
+      expect(admission.slots, slots, reason: '$memoryMb MiB');
+      expect(admission.reserved, 1);
+    }
+  });
+
+  test('without a reserve every slot goes to ordinary runs', () async {
+    for (final slots in [1, 3]) {
+      final admission = RunAdmission(slots: slots);
+      final held = [
+        for (var i = 0; i < slots; i++) (await admission.acquire())!,
+      ];
+      expect(admission.inUse, slots);
+      for (final slot in held) {
+        slot.release();
+      }
+    }
+  });
+
+  group('reserved slot', () {
+    late RunAdmission admission;
+    late RunSlot first;
+    late RunSlot second;
+
+    // Three slots, one reserved: two ordinary runs fill the open ones.
+    setUp(() async {
+      admission = RunAdmission(slots: 3, reserved: 1);
+      first = (await admission.acquire())!;
+      second = (await admission.acquire())!;
+    });
+
+    test('only a playback run takes it, past every waiter', () async {
+      final normal = admission.acquire();
+      final urgent = admission.acquire(priority: true);
+      await turns();
+      expect(admission.inUse, 2);
+      expect(admission.waiting, 2);
+
+      final play = (await admission.acquire(forPlayback: true))!;
+      expect(admission.inUse, 3);
+      expect(admission.waiting, 2);
+
+      // The reserved slot comes back: it stays free, nobody is woken.
+      play.release();
+      await turns();
+      expect(admission.inUse, 2);
+      expect(admission.waiting, 2);
+
+      first.release();
+      (await urgent)!.release();
+      (await normal)!.release();
+      second.release();
+      expect(admission.inUse, 0);
+    });
+
+    test('a waiter starts once the runs in the way are gone', () async {
+      final play = (await admission.acquire(forPlayback: true))!;
+      var started = false;
+      final normal = admission.acquire().then((s) {
+        started = true;
+        return s!;
+      });
+      // An ordinary slot comes back while the playback run holds one: still
+      // two in use, which is all an ordinary run may see.
+      first.release();
+      await turns();
+      expect(started, isFalse);
+      play.release();
+      (await normal).release();
+      second.release();
+      expect(admission.inUse, 0);
+    });
+
+    test('a freed slot goes to playback, then urgent, then normal', () async {
+      final play = (await admission.acquire(forPlayback: true))!;
+      final order = <String>[];
+      Future<RunSlot> wait(
+        String name, {
+        bool priority = false,
+        bool forPlayback = false,
+      }) => admission
+          .acquire(priority: priority, forPlayback: forPlayback)
+          .then((s) {
+            order.add(name);
+            return s!;
+          });
+      final normal = wait('normal');
+      final urgent = wait('urgent', priority: true);
+      final next = wait('play', priority: true, forPlayback: true);
+      await turns();
+      expect(admission.waiting, 3);
+
+      first.release();
+      final nextSlot = await next;
+      expect(order, ['play']);
+      second.release();
+      nextSlot.release();
+      (await urgent).release();
+      (await normal).release();
+      play.release();
+      expect(order, ['play', 'urgent', 'normal']);
+      expect(admission.inUse, 0);
+    });
+
+    test('a cancelled playback wait loses no slot', () async {
+      final play = (await admission.acquire(forPlayback: true))!;
+      final abort = RunCancel();
+      final waiting = admission.acquireWithin(
+        const Duration(seconds: 5),
+        abort: abort,
+        forPlayback: true,
+      );
+      await turns();
+      expect(admission.waiting, 1);
+      abort.cancel();
+      expect(await waiting, isA<AdmissionAborted>());
+      expect(admission.waiting, 0);
+      expect(admission.inUse, 3);
+
+      play.release();
+      final again = (await admission.acquire(forPlayback: true))!;
+      expect(admission.inUse, 3);
+      again.release();
+      first.release();
+      second.release();
       expect(admission.inUse, 0);
     });
   });
