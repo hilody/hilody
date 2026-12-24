@@ -21,7 +21,6 @@ import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
-import 'src/database/tables.dart' show SourceKind;
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
 import 'src/fonts/data/font_downloader.dart';
@@ -213,7 +212,7 @@ final cloudTrackBytesOverride = trackBytesProvider.overrideWith(
   (ref) => CloudTrackBytes(
     db: ref.watch(appDatabaseProvider),
     sessions: ref.watch(cloudAccountSessionsProvider),
-    usable: (kind) => kind != SourceKind.local && kind != SourceKind.plugin,
+    usable: (kind) => ref.read(cloudSourceBlockProvider(kind)) == null,
     isOffline: () =>
         ref.read(networkCostProvider).current == NetworkCostLevel.offline,
   ),
