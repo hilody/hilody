@@ -250,13 +250,13 @@ void main() {
     final top = tester.getCenter(bass);
     final scroll = tester.getTopLeft(bass).dy;
     // 6 dB up: the first band hits 12.
-    final gesture = await dragUp(tester, top, 6 * KKnob.pixelsPerUnit);
+    final gesture = await turnKnob(tester, top, 6 * KKnob.pixelsPerUnit);
     expect(host.heard.gains.sublist(0, 5), [12, 12, 8, 4, 1]);
     expect(host.writes, 0);
     // The page did not scroll under the finger.
     expect(tester.getTopLeft(bass).dy, scroll);
     // Back to 1 dB up: the shape is as before.
-    await gesture.moveBy(const Offset(0, 5 * KKnob.pixelsPerUnit));
+    await gesture.moveBy(const Offset(-5 * KKnob.pixelsPerUnit, 0));
     await tester.pump();
     await gesture.up();
     await settle(tester);
@@ -270,7 +270,7 @@ void main() {
     final knob = find.byType(KKnob).last;
     await tester.ensureVisible(knob);
     await tester.pump();
-    final gesture = await dragUp(tester, tester.getCenter(knob), 40);
+    final gesture = await turnKnob(tester, tester.getCenter(knob), 40);
     expect(host.heard.gains[9], 5);
     await gesture.cancel();
     await settle(tester);

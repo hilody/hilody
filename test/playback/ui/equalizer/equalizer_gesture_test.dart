@@ -53,12 +53,12 @@ void main() {
       size: _tall,
       state: _on(_at(9, 1)),
     );
-    final bass = await dragUp(
+    final bass = await turnKnob(
       tester,
       tester.getCenter(find.byType(KKnob).first),
       2 * KKnob.pixelsPerUnit,
     );
-    final treble = await dragUp(
+    final treble = await turnKnob(
       tester,
       tester.getCenter(find.byType(KKnob).last),
       2 * KKnob.pixelsPerUnit,
@@ -173,7 +173,7 @@ void main() {
     // The selected band is one of the zone under the knob.
     await tester.tapAt(dotOf(tester, 2));
     await settle(tester);
-    final bass = await dragUp(
+    final bass = await turnKnob(
       tester,
       tester.getCenter(find.byType(KKnob).first),
       4 * KKnob.pixelsPerUnit,
@@ -223,15 +223,15 @@ void main() {
     const start = <double>[10, 6, 2, -2, 0, 0, 0, 0, 0, 0];
     final host = await openEqualizer(tester, size: _tall, state: _on(start));
     final bass = tester.getCenter(find.byType(KKnob).first);
-    var drag = await dragUp(tester, bass, 30 * KKnob.pixelsPerUnit);
+    var drag = await turnKnob(tester, bass, 30 * KKnob.pixelsPerUnit);
     expect(host.heard.gains.sublist(0, 4), [12, 12, 12, 12]);
-    await drag.moveBy(const Offset(0, 29 * KKnob.pixelsPerUnit));
+    await drag.moveBy(const Offset(-29 * KKnob.pixelsPerUnit, 0));
     await tester.pump();
     await drag.up();
     await settle(tester);
     expect(host.saved.gains.sublist(0, 4), [11, 7, 3, -1]);
 
-    drag = await dragUp(tester, bass, -40 * KKnob.pixelsPerUnit);
+    drag = await turnKnob(tester, bass, -40 * KKnob.pixelsPerUnit);
     await drag.up();
     await settle(tester);
     expect(host.saved.gains.sublist(0, 4), [-12, -12, -12, -12]);
@@ -280,12 +280,13 @@ void main() {
       state: _on(const [5, 4, 2, 0, 0, 0, 0, 4, 0, 0]),
     );
     final knob = tester.getCenter(find.byType(KKnob).first);
-    for (final at in [() => dotOf(tester, 7), () => knob]) {
-      for (var i = 0; i < 2; i++) {
-        final swipe = await dragUp(tester, at(), KKnob.pixelsPerUnit);
-        await swipe.up();
-        await settle(tester);
-      }
+    for (var i = 0; i < 2; i++) {
+      final band = await dragUp(tester, dotOf(tester, 7), KKnob.pixelsPerUnit);
+      await band.up();
+      await settle(tester);
+      final zone = await turnKnob(tester, knob, KKnob.pixelsPerUnit);
+      await zone.up();
+      await settle(tester);
     }
     // Two times 8 px: +1 dB each, on the band and on the zone.
     expect(host.saved.gains, [7, 6, 4, 2, 0, 0, 0, 6, 0, 0]);
