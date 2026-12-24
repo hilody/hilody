@@ -4,7 +4,9 @@
 //! and gives [`FRAMES_PER_SECOND`] frames of [`BAND_COUNT`] bytes each. Band
 //! `i` is a third of an octave around `31.25 * 2^((i - 1) / 3)` Hz, so bands
 //! `3k`, `3k + 1`, `3k + 2` surround the k-th band of a 10-band equalizer.
-//! A byte maps [`FLOOR_DB`]..0 dBFS to 0..=255; a full-scale sine is 0 dBFS.
+//! A byte maps [`FLOOR_DB`]..0 dBFS to 0..=255. A full-scale sine is 0 dBFS
+//! from about 1 kHz up; lower, where a band is narrower than a bin, it reads a
+//! few dB less.
 
 mod bands;
 
