@@ -32,6 +32,14 @@ class SongRowEntry {
   final SongRelease? release;
 }
 
+/// The picture of one result, never filled into the song: a recording on one
+/// release at most shows its own, else the album's; on several, each row shows
+/// its album's, else the recording's.
+String? songArtworkUrl(SongCandidate c, SongRelease? release) =>
+    c.releases.length > 1
+    ? release?.artworkUrl ?? c.artworkUrl
+    : c.artworkUrl ?? release?.artworkUrl;
+
 class SongRow {
   SongRow._(this.group, SongRowEntry first, {this.more = false})
     : _entries = [first];
@@ -48,6 +56,17 @@ class SongRow {
   /// the user's order among those of the call that made the row. Later ones
   /// never take its place.
   List<SongRowEntry> get entries => List.unmodifiable(_entries);
+
+  /// The first picture among [entries], with the source that gave it: only
+  /// that install may download it.
+  ({String sourceId, String url})? get artwork {
+    for (final e in _entries) {
+      if (songArtworkUrl(e.match.candidate, e.release) case final url?) {
+        return (sourceId: e.sourceId, url: url);
+      }
+    }
+    return null;
+  }
 }
 
 /// Group, title, artists, album and version note.
