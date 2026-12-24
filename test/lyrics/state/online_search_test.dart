@@ -8,6 +8,7 @@ import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/online/online_search_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/sources/sources_at_once.dart';
 
 import '../support/fake_plugin_runner.dart';
 import '../support/lyrics_harness.dart';
@@ -30,7 +31,7 @@ void main() {
   OnlineSearchNotifier notifier() =>
       h.container.read(onlineSearchProvider(track).notifier);
 
-  test('12 sources, 4 admitted at a time: none fails for queue time', () async {
+  test('12 sources, asked 3 at a time: none fails for queue time', () async {
     await start(slots: 4);
     final ids = [for (var i = 0; i < 12; i++) await h.installLyrics('s$i')];
     for (final id in ids) {
@@ -47,12 +48,134 @@ void main() {
     expect(state.bySource.values.map((s) => s.phase).toSet(), {
       SourceSearchPhase.results,
     });
-    expect(h.runner.maxInFlight, 4);
+    expect(h.runner.maxInFlight, sourcesAtOnce);
     expect(h.runner.calls, hasLength(12));
     expect(
       h.runner.calls.every((c) => (c.input! as Map).keys.single == 'text'),
       isTrue,
     );
+  });
+
+  /// Installs [count] sources whose searches end only when the test says so,
+  /// whatever is cancelled.
+  Future<(List<String>, List<Completer<RunOutcome>>)> held(int count) async {
+    final ids = [for (var i = 0; i < count; i++) await h.installLyrics('s$i')];
+    final runs = [for (var i = 0; i < count; i++) Completer<RunOutcome>()];
+    for (var i = 0; i < count; i++) {
+      h.runner.on(ids[i], 'search', (_, _) => runs[i].future);
+    }
+    return (ids, runs);
+  }
+
+  List<String> asked() => [for (final c in h.runner.calls) c.installId];
+
+  Future<void> settle() async {
+    for (var i = 0; i < 5; i++) {
+      await pumpEventQueue();
+    }
+  }
+
+  test('three run in list order, the next one when one ends', () async {
+    await start();
+    final (ids, runs) = await held(5);
+    final sub = listen();
+    final done = notifier().search('x');
+    await h.until(() => h.runner.calls.length >= 3);
+    await settle();
+    expect(asked(), ids.sublist(0, 3));
+    runs[1].complete(searchAnswer([]));
+    await h.until(() => h.runner.calls.length >= 4);
+    await settle();
+    expect(asked(), ids.sublist(0, 4));
+    expect(sub.read().bySource[ids[1]]!.phase, SourceSearchPhase.empty);
+    for (final i in [0, 2, 3, 4]) {
+      runs[i].complete(searchAnswer([]));
+    }
+    await done;
+    expect(asked(), ids);
+  });
+
+  test('a failed or throwing source gives its slot on', () async {
+    await start();
+    final (ids, runs) = await held(5);
+    final sub = listen();
+    final done = expectLater(notifier().search('x'), throwsStateError);
+    await h.until(() => h.runner.calls.length == 3);
+    runs[0].complete(const RunFailed(RunFailReason.timeout));
+    await h.until(() => h.runner.calls.length == 4);
+    runs[1].completeError(StateError('boom'));
+    await h.until(() => h.runner.calls.length == 5);
+    for (final i in [2, 3, 4]) {
+      runs[i].complete(searchAnswer([]));
+    }
+    await done;
+    expect(sub.read().bySource[ids[0]]!.phase, SourceSearchPhase.failed);
+    expect(sub.read().bySource[ids[4]]!.phase, SourceSearchPhase.empty);
+  });
+
+  test('a retried source goes ahead of the queued ones', () async {
+    await start();
+    final (ids, runs) = await held(6);
+    final sub = listen();
+    final done = notifier().search('x');
+    await h.until(() => h.runner.calls.length == 3);
+    runs[0].complete(const RunFailed(RunFailReason.timeout));
+    await h.until(() => h.runner.calls.length == 4);
+    h.runner.answer(ids[0], 'search', searchAnswer([]));
+    final again = notifier().retrySource(ids[0]);
+    await settle();
+    expect(h.runner.calls, hasLength(4), reason: 'it takes a slot too');
+    runs[1].complete(searchAnswer([]));
+    await h.until(() => h.runner.calls.length >= 5);
+    expect(asked()[4], ids[0]);
+    for (final i in [2, 3, 4, 5]) {
+      runs[i].complete(searchAnswer([]));
+    }
+    await Future.wait([done, again]);
+    expect(sub.read().bySource[ids[0]]!.phase, SourceSearchPhase.empty);
+  });
+
+  test('switched-off sources wait in the same queue', () async {
+    await start();
+    final (ids, runs) = await held(3);
+    final off = await h.installLyrics('off', fromRepo: false);
+    h.runner.answer(off, 'search', searchAnswer([]));
+    listen();
+    final done = notifier().search('x');
+    await h.until(() => h.runner.calls.length == 3);
+    final more = notifier().searchDisabled();
+    await settle();
+    expect(asked(), ids);
+    for (final run in runs) {
+      run.complete(searchAnswer([]));
+    }
+    await Future.wait([done, more]);
+    expect(asked(), [...ids, off]);
+  });
+
+  test('a new search starts while the cancelled runs still hold on; the queued '
+      'ones never run', () async {
+    await start();
+    h.runner.ignoresCancel = true;
+    final (ids, runs) = await held(5);
+    final sub = listen();
+    final first = notifier().search('one');
+    await h.until(() => h.runner.calls.length == 3);
+    final second = notifier().search('two');
+    await h.until(() => h.runner.calls.length >= 6);
+    await settle();
+    expect(asked().sublist(3), ids.sublist(0, 3));
+    for (final run in runs) {
+      run.complete(searchAnswer([]));
+    }
+    await Future.wait([first, second]);
+    expect(
+      [for (final c in h.runner.calls) (c.input! as Map)['text']],
+      [...List.filled(3, 'one'), ...List.filled(5, 'two')],
+    );
+    expect(sub.read().bySource.values.map((s) => s.phase).toSet(), {
+      SourceSearchPhase.empty,
+    });
   });
 
   test(

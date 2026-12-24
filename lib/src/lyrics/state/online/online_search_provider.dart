@@ -5,7 +5,9 @@ import 'package:logging/logging.dart';
 
 import '../../../database/state/database_providers.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../plugins/data/run/run_admission.dart';
 import '../../../plugins/data/run/run_cancel.dart';
+import '../../../plugins/domain/sources/sources_at_once.dart';
 import '../../data/lyrics_facts_query.dart';
 import '../../data/online/online_search.dart';
 import '../../data/online/source_run.dart';
@@ -19,9 +21,9 @@ import 'online_lookup_providers.dart';
 
 final _log = Logger('online_search');
 
-/// The manual search of the picker for one track. Every enabled source runs
-/// at once; a newer search cancels the older one and its late answers are
-/// dropped. Disabled sources are asked only on request, and settings stay as
+/// The manual search of the picker for one track. Enabled sources are asked
+/// [sourcesAtOnce] at a time; a newer search cancels the older one and its late
+/// answers are dropped. Disabled sources are asked only on request, and settings stay as
 /// they are.
 class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
   OnlineSearchNotifier(this.trackId);
@@ -29,6 +31,9 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
   final TrackId trackId;
   int _generation = 0;
   RunCancel _cancel = RunCancel();
+
+  /// Renewed with [_cancel]: cancelled runs hold their slot until they return.
+  RunAdmission _slots = RunAdmission(slots: sourcesAtOnce);
   RejectedResults _rejected = const RejectedResults();
   Duration? _duration;
 
@@ -51,6 +56,7 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     _fetches.clear();
     _cancel.cancel();
     final cancel = _cancel = RunCancel();
+    _slots = RunAdmission(slots: sourcesAtOnce);
     // A search by the user lifts the failure pauses of the sources.
     ref.read(onlineBackoffProvider).clear();
     if (!await _sourcesLoaded(generation)) return;
@@ -114,20 +120,23 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     state = state.copyWith(
       bySource: {...state.bySource, id: SourceSearch.loading},
     );
-    await _run(state.text, [source], generation, _cancel);
+    await _run(state.text, [source], generation, _cancel, priority: true);
   }
 
   Future<void> _run(
     String text,
     List<LyricsSource> sources,
     int generation,
-    RunCancel cancel,
-  ) => _search.search(
+    RunCancel cancel, {
+    bool priority = false,
+  }) => _search.search(
     text: text,
     sources: sources,
     rejected: _rejected,
     trackDuration: _duration,
     cancel: cancel,
+    slots: _slots,
+    priority: priority,
     onSource: (id, part) {
       if (!_current(generation)) return;
       state = state.copyWith(bySource: {...state.bySource, id: part});

@@ -1,3 +1,4 @@
+import '../../../plugins/data/run/run_admission.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/lyrics_match.dart';
@@ -14,30 +15,45 @@ SourceSearchFailure _failureOf(SourceFailKind kind) => switch (kind) {
   SourceFailKind.invalid => SourceSearchFailure.invalid,
 };
 
-/// The manual search: the free text goes to every given source at once, each
-/// through the runner (which runs a limited number at a time and queues the
-/// rest, so waiting never counts against a run's time). Nothing here feeds the
-/// automatic backoff.
+/// The manual search: the free text goes to every given source, a limited
+/// number at a time in list order (a queued source has no run yet, so waiting
+/// never counts against its time). Nothing here feeds the automatic backoff.
 class OnlineSearch {
   OnlineSearch(this._client);
 
   final LyricsRunClient _client;
 
-  /// Asks every source of [sources] for [text]; [onSource] gets each source's
-  /// part as it finishes (not for a run [cancel]led by a newer search). The
-  /// future ends when every source has.
+  /// Asks every source of [sources] for [text], each holding one of [slots]
+  /// while it runs ([priority] goes ahead of the queued ones); [onSource] gets
+  /// each source's part as it finishes (not for a source [cancel]led by a newer
+  /// search). The future ends when every source has.
   Future<void> search({
     required String text,
     required List<LyricsSource> sources,
     required RejectedResults rejected,
     required Duration? trackDuration,
     required RunCancel cancel,
+    required RunAdmission slots,
     required void Function(String id, SourceSearch part) onSource,
+    bool priority = false,
   }) => Future.wait([
     for (final source in sources)
-      _searchOne(source.id, text, rejected, trackDuration, cancel).then((part) {
-        if (part != null) onSource(source.id, part);
-      }),
+      () async {
+        final slot = await slots.acquire(abort: cancel, priority: priority);
+        if (slot == null) return;
+        try {
+          final part = await _searchOne(
+            source.id,
+            text,
+            rejected,
+            trackDuration,
+            cancel,
+          );
+          if (part != null) onSource(source.id, part);
+        } finally {
+          slot.release();
+        }
+      }(),
   ]);
 
   Future<SourceSearch?> _searchOne(
