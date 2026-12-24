@@ -29,8 +29,10 @@ final class CloudConnections {
   final CloudSource? Function(String kind) sourceOf;
   final CloudSourceCheck blockOf;
 
-  final _open =
-      Map<StorageProvider, ({CloudSource source, String? uid})>.identity();
+  final _open = Set<StorageProvider>.identity();
+
+  /// Kept after the give back: the app may ask for the browse adapter then.
+  final _openedBy = Expando<({CloudSource source, String? uid})>();
 
   /// Throws [CloudSourceBlocked] (`notRegistered`).
   CloudSource source(String kind) =>
@@ -80,7 +82,8 @@ final class CloudConnections {
 
   StorageProvider _track(CloudSource source, CloudOpenRequest request) {
     final provider = source.open(request);
-    _open[provider] = (source: source, uid: request.accountUid);
+    _open.add(provider);
+    _openedBy[provider] = (source: source, uid: request.accountUid);
     if (source.traits.scansIntoLibrary != (provider is RemoteScanProvider)) {
       // Closing is best effort; the mistake is reported now.
       giveBack(provider).ignore();
@@ -91,7 +94,7 @@ final class CloudConnections {
 
   /// The browse adapter of a provider opened by [openAccount], else null.
   Object? browse(StorageProvider provider) {
-    final opened = _open[provider];
+    final opened = _openedBy[provider];
     final uid = opened?.uid;
     return uid == null ? null : opened!.source.browse(provider, uid);
   }
@@ -99,7 +102,7 @@ final class CloudConnections {
   /// Closes [provider] when it is a [ClosableProvider]. A second call does
   /// nothing. Never throws.
   Future<void> giveBack(StorageProvider provider) async {
-    if (_open.remove(provider) == null) return;
+    if (!_open.remove(provider)) return;
     if (provider case final ClosableProvider closable) {
       try {
         await closable.close();
@@ -109,6 +112,6 @@ final class CloudConnections {
     }
   }
 
-  /// Gives back everything that is still open.
-  Future<void> closeAll() => Future.wait(_open.keys.toList().map(giveBack));
+  /// Starts to give back everything that is still open.
+  Future<void> closeAll() => Future.wait(_open.toList().map(giveBack));
 }

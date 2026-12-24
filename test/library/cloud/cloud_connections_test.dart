@@ -144,7 +144,7 @@ void main() {
     await connections.giveBack(first);
     await connections.giveBack(first);
     expect(source.opened.first.closed, 1);
-    expect(connections.browse(first), isNull);
+    expect(connections.browse(first), 'uid', reason: 'asked for after it');
     await connections.closeAll();
     await connections.closeAll();
     expect([for (final p in source.opened) p.closed], [1, 1]);

@@ -5,9 +5,9 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
+import '../../../../extension/domain/cloud_source_block.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../../extension/domain/cloud_source_block.dart';
 import '../cloud_connections.dart';
 
 final _log = Logger('cloud.sessions');

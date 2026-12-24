@@ -212,6 +212,9 @@ final cloudBrowseLookupProvider = Provider<CloudBrowseLookup>((ref) {
   return (uid, cancel) async {
     try {
       final storage = await storageLookup.resolve(uid, cancel: cancel);
+      // shortcut: [storage] may be given back by now, which is fine while no
+      // source closes its provider. Keep the subscription until the browse
+      // ends before adding a source that does.
       return ref.read(cloudServicesProvider).connections.browse(storage);
     } catch (error) {
       final unwrapped = error is ProviderException ? error.exception : error;

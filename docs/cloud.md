@@ -92,7 +92,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   opens a stored account, `openCheck` only checks a login (no account uid),
   `usable` also refuses a locked kind. A provider whose `RemoteScanProvider`
   does not match `traits.scansIntoLibrary` throws `CloudSourceMisconfigured`.
-  What is still open is closed with the services and by a before-exit hook.
+  What is still open starts to close with the services, which does not wait for
+  it, and is closed by a before-exit hook, which does.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
   the address the source normalizes (`CloudSource.normalizeRoot`; a `root` or
   `account` the sign-in answers replaces the typed one), `sources`, and enabled
@@ -340,7 +341,9 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   adapters pass `cloudBrowseRequestDeadline` (9 s, under
   `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
   `rateLimited`. `CloudConnections.browse`
-  asks the source for the adapter; callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+  asks the source for the adapter, also after the provider was given back
+  (Riverpod disposes the one-shot storage in a microtask under a
+  `ProviderScope`); callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
   `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
