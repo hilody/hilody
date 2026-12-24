@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lyrics_candidate.dart';
-import 'picker_format.dart';
+import '../../../library/domain/duration_delta.dart';
+import '../../../library/ui/duration_delta_label.dart';
 import '../../../foundation/format/duration_clock.dart';
 
 /// "4:12 −2 s · artist · album"; the difference is always signed: "±0 s",
@@ -29,7 +29,7 @@ class PickerResultDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final length = candidate.duration;
-    final delta = resultDelta(length, songDuration);
+    final delta = durationDelta(length, songDuration);
     final segments = <InlineSpan>[
       for (final word in lead) TextSpan(text: word),
       if (length != null)
@@ -41,7 +41,7 @@ class PickerResultDetail extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
-                child: PickerDeltaLabel(delta: delta),
+                child: DurationDeltaLabel(delta: delta),
               ),
             ],
           ],
@@ -60,55 +60,6 @@ class PickerResultDetail extends StatelessWidget {
       ),
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
-    );
-  }
-}
-
-/// The difference of one result's length against the song's, with its
-/// tooltip. Tabular figures so the digits do not jump between rows.
-class PickerDeltaLabel extends StatelessWidget {
-  const PickerDeltaLabel({super.key, required this.delta});
-
-  final ResultDelta delta;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final (String text, String tip) = switch (delta.kind) {
-      ResultDeltaKind.equal => (
-        l10n.lyricsPickerDeltaEqual,
-        l10n.lyricsPickerDeltaEqualTip,
-      ),
-      ResultDeltaKind.longer => (
-        l10n.lyricsPickerDeltaLonger(delta.seconds),
-        delta.beyond
-            ? l10n.lyricsPickerDeltaLongerTip(delta.seconds)
-            : l10n.lyricsPickerDeltaLongerNearTip(delta.seconds),
-      ),
-      ResultDeltaKind.shorter => (
-        l10n.lyricsPickerDeltaShorter(delta.seconds),
-        delta.beyond
-            ? l10n.lyricsPickerDeltaShorterTip(delta.seconds)
-            : l10n.lyricsPickerDeltaShorterNearTip(delta.seconds),
-      ),
-    };
-    final color = delta.beyond ? scheme.error : scheme.onSurfaceVariant;
-    final weight = delta.beyond ? FontWeight.w700 : null;
-    return Tooltip(
-      message: tip,
-      // The label sits in a `WidgetSpan`, which the paragraph already scales
-      // with the text size: its own text must not scale again.
-      child: MediaQuery.withNoTextScaling(
-        child: Text(
-          text,
-          style: TextStyle(
-            color: color,
-            fontWeight: weight,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
     );
   }
 }

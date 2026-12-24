@@ -826,15 +826,6 @@
   "@tagEditLookupOther": {
     "description": "Song info lookup: tagLookupOther"
   },
-  "tagEditLookupDurationOff": "{seconds, plural, =1{1 second} other{{seconds} seconds}} off",
-  "@tagEditLookupDurationOff": {
-    "description": "Song info lookup: tagLookupDurationOff",
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "tagEditLookupNone": "This song was not found. Edit the title or artist and search again.",
   "@tagEditLookupNone": {
     "description": "Song lookup: tagEditLookupNone"

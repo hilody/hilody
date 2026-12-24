@@ -5461,17 +5461,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditLookupOther => 'Other results';
 
   @override
-  String tagEditLookupDurationOff(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds seconds',
-      one: '1 second',
-    );
-    return '$_temp0 off';
-  }
-
-  @override
   String get tagEditLookupNone =>
       'This song was not found. Edit the title or artist and search again.';
 

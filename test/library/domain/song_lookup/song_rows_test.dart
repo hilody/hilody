@@ -35,6 +35,55 @@ List<String> shown(List<SongRow> rows) => [
 ];
 
 void main() {
+  test('which picture a result shows', () {
+    const with_ = SongRelease(album: 'Home', artworkUrl: 'album');
+    const without = SongRelease(album: 'Home');
+    String? pick(String? own, List<SongRelease> releases) => songArtworkUrl(
+      SongCandidate(
+        id: '1',
+        title: 'Hello',
+        artists: const ['Band'],
+        artworkUrl: own,
+        releases: releases,
+      ),
+      releases.firstOrNull,
+    );
+    // One release or none: the recording's picture first.
+    expect(pick('song', const [with_]), 'song');
+    expect(pick(null, const [with_]), 'album');
+    expect(pick('song', const []), 'song');
+    expect(pick(null, const [without]), isNull);
+    // Several: the row's album first.
+    expect(pick('song', const [with_, without]), 'album');
+    expect(pick('song', const [without, with_]), 'song');
+    expect(pick(null, const [without, with_]), isNull);
+  });
+
+  test('a merged row borrows the picture, and links never split rows', () {
+    SongCandidate at(String? url) => song(
+      releases: [SongRelease(album: 'Home', artworkUrl: url)],
+    );
+    final row =
+        (results()..add({
+              'a': [at(null)],
+              'b': [at('b.jpg')],
+            }))
+            .rows
+            .single;
+    expect(row.artworks, [(sourceId: 'b', url: 'b.jpg')]);
+    final two =
+        (results()..add({
+              'a': [at('a.jpg')],
+              'b': [at('b.jpg')],
+            }))
+            .rows
+            .single;
+    expect(two.artworks, [
+      (sourceId: 'a', url: 'a.jpg'),
+      (sourceId: 'b', url: 'b.jpg'),
+    ]);
+  });
+
   int merged(SongCandidate b, {SongCandidate? a}) =>
       (results()..add({
             'a': [a ?? song()],

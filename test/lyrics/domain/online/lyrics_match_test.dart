@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/duration_delta.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_match.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_match_keys.dart';

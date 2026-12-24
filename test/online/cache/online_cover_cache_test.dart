@@ -581,6 +581,24 @@ void main() {
       expect(rig.importer.calls, 1);
     });
 
+    test('a released import keeps its slot until it ends', () async {
+      rig.up.put('/a.jpg', jpegBytes(600, 1));
+      rig.up.put('/b.jpg', jpegBytes(600, 2));
+      final cache = rig.start(maxRunning: 1);
+      final hold = rig.importer.hold = Completer<void>();
+      final first = cache.load(rig.ref('a', path: '/a.jpg'));
+      await until(() => rig.importer.calls == 1, what: 'the first import');
+      first.release();
+      final second = cache.load(rig.ref('b', path: '/b.jpg'));
+      // reuse-ok: test-real-sleep: negative-wait: the second fetch must not start while the first import runs
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(rig.up.hits('/b.jpg'), 0);
+      expect(rig.importer.calls, 1);
+      hold.complete();
+      expect(await second.result, isA<RemoteCoverFiles>());
+      second.release();
+    });
+
     test('an import that never ends is cut off and frees its slot', () async {
       rig.start(
         maxRunning: 1,

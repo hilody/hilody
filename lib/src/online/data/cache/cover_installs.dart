@@ -7,7 +7,6 @@ import '../../../database/tables.dart' show PluginRow;
 import '../../../media/domain/remote_covers.dart';
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
-import '../../../plugins/domain/package/plugin_kind.dart';
 import '../proxy/install_view.dart';
 import '../proxy/install_watcher.dart';
 import 'cover_failures.dart';
@@ -18,8 +17,8 @@ import 'library_cover_items.dart';
 
 final _log = Logger('online.cover');
 
-/// The folder of one live streaming row, from the raw row (a manifest that
-/// does not parse still has one).
+/// The folder of one live row of [coverPluginKinds], from the raw row (a
+/// manifest that does not parse still has one).
 typedef _Owner = ({String group, String? account, int installedAt});
 
 /// The installs the cover cache works for: the live views, the folder each
@@ -50,7 +49,7 @@ class CoverInstalls {
       emit: emit,
       isClosed: _isClosed,
     );
-    _watcher = InstallWatcher(rows, onDrop: _onDrop);
+    _watcher = InstallWatcher(rows, onDrop: _onDrop, kinds: coverPluginKinds);
     _noting = rows.watchLive().listen(
       _noteFolders,
       onError: (Object e) =>
@@ -144,7 +143,7 @@ class CoverInstalls {
 
   static Map<String, _Owner> _ownersOf(List<PluginRow> rows) => {
     for (final row in rows)
-      if (row.pluginKind == PluginKind.streaming)
+      if (coverPluginKinds.contains(row.pluginKind))
         row.installId: (
           group: coverGroupName(row.installId, pluginSourceAccount(row)),
           account: pluginSourceAccount(row),

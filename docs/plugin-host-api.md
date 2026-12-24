@@ -679,9 +679,11 @@ fields.
 ```json
 [{"id": "a09e947f", "title": "Shape of You", "artists": ["Ed Sheeran"],
   "durationMs": 233713, "version": "",
+  "artworkUrl": "https://img.example.com/song.jpg",
   "releases": [{"album": "÷", "albumArtists": ["Ed Sheeran"], "date": "2017-03-03",
                 "trackNo": 4, "trackTotal": 16, "discNo": 1, "discTotal": 1,
-                "compilation": false}]}]
+                "compilation": false,
+                "artworkUrl": "https://img.example.com/album.jpg"}]}]
 ```
 
 | Field | Reading rule |
@@ -693,6 +695,7 @@ fields.
 | `durationMs` | integer > 0 and < 24 h; anything else counts as absent |
 | `version` | optional, at most 200: the source's note such as "live" or "Korean version", always shown. A wrong or too long value drops the whole candidate |
 | `releases[]` | optional, at most 50, preferred first, the rest dropped; `album` required (1-300), the others optional, `albumArtists` like `artists`. A broken release is dropped alone. Merge two releases only when album, album artists, date, disc and track numbers all match |
+| `artworkUrl`, `releases[].artworkUrl` | optional: the recording's picture, the release's album picture. See Pictures below; when unsure which it is, send it as the album's |
 | `compilation` | optional, `true` for a compilation or various-artists release; any other value counts as absent |
 | `date` | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, a real calendar date, year 1000-2100. Release date only; leave it out when the source has only an upload date |
 | track and disc numbers | integers 1-999; a wrong half, a number above its total, or a total without a number drops the pair |
@@ -703,6 +706,16 @@ removed and white space collapsed before lengths are checked. Long strings are
 not cut. A broken candidate is dropped alone; a non-empty array with no valid
 candidate is a data error. Text is shown as plain text, and the source name on
 screen is the installed plugin's name, never taken from the answer.
+
+**Pictures:** a link is an absolute `https` URL with a host, no user info, at
+most 2048 characters; anything else drops only the picture, without a log line.
+The app downloads it from that server when the result's row is shown, under the
+rules of a card's `artworkUrl`: the host is declared in `metadata.hosts`, no
+written port, at most 2 MiB, PNG, JPEG or WebP. The server therefore sees the
+user's address. A recording with at most one release shows its own picture,
+else the album's; with several releases each row shows its album's, else the
+recording's. A picture is only shown, never filled into the song. Older apps
+ignore the fields.
 
 **Run:** an urgent run with a 30 s timeout that logs no input or script text and
 keeps no `localStorage` between calls; logs hold only the failure kind, status

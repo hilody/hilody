@@ -33,6 +33,39 @@ void dropped(Map<String, Object?> extra) => expect(
 );
 
 void main() {
+  test('a picture link is https with a host and no user, at most 2048', () {
+    const ok = 'https://img.example/a.jpg';
+    final longest = 'https://img.example/'.padRight(2048, 'a');
+    expect(one({'artworkUrl': ok}).artworkUrl, ok);
+    expect(one({'artworkUrl': longest}).artworkUrl, longest);
+    expect(release({'artworkUrl': ok}).artworkUrl, ok);
+    for (final bad in <Object>[
+      7,
+      'http://img.example/a.jpg',
+      'https:///a.jpg',
+      'img.example/a.jpg',
+      'https://me:pw@img.example/a.jpg',
+      'https://[',
+      '${longest}a',
+    ]) {
+      final answer = readSongCandidates(
+        jsonEncode([
+          song({
+            'artworkUrl': bad,
+            'releases': [
+              {'album': 'Help!', 'artworkUrl': bad},
+            ],
+          }),
+        ]),
+      );
+      final c = answer.candidates.single;
+      expect(c.artworkUrl, isNull, reason: '$bad');
+      expect(c.releases.single.artworkUrl, isNull, reason: '$bad');
+      expect(c.releases.single.wrong, isEmpty, reason: '$bad');
+      expect(answer.dropped, isEmpty, reason: '$bad');
+    }
+  });
+
   test('a whole candidate', () {
     final c = one({
       'durationMs': 125000,
