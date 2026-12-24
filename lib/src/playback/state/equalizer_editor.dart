@@ -80,12 +80,12 @@ class EqualizerEditor extends Notifier<EqualizerLive> {
   void commit() {
     final draft = state.draft;
     if (draft == null) return;
-    state = const EqualizerLive();
     write(equalizerWith(_saved, preset: null, gains: draft));
   }
 
-  /// Saves [next]; the engine follows the store.
+  /// Saves [next]; the engine follows the store. No draft survives it.
   void write(EqualizerState next) {
+    state = const EqualizerLive();
     if (next == _saved) {
       _sync.preview(null);
       return;

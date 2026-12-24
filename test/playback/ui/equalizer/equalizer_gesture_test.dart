@@ -1,0 +1,176 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/equalizer.dart';
+import 'package:hilody/src/playback/state/equalizer_editor.dart';
+import 'package:hilody/src/playback/ui/equalizer/equalizer_compare_button.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'equalizer_test_host.dart';
+
+EqualizerState _on(List<double> gains) =>
+    EqualizerState(enabled: true, gains: gains, preset: null);
+
+List<double> _at(int band, double db) => [
+  for (var i = 0; i < 10; i++) i == band ? db : 0,
+];
+
+Finder get _compare => find.byType(EqualizerCompareButton);
+
+Finder _card(String name) =>
+    find.byWidgetPredicate((w) => w is Semantics && w.properties.label == name);
+
+/// The whole page at once, so nothing has to scroll between two fingers.
+const _tall = Size(400, 1800);
+
+const _up = Offset(0, -6 * phonePixelsPerDb);
+
+void main() {
+  testWidgets('a second finger on the graph is ignored', (tester) async {
+    final host = await openEqualizer(tester, size: _tall);
+    final a = await dragUp(tester, dotOf(tester, 5), 6 * phonePixelsPerDb);
+    final b = await tester.startGesture(dotOf(tester, 8));
+    await b.moveBy(_up);
+    await a.moveBy(const Offset(0, -phonePixelsPerDb));
+    await tester.pump();
+    await b.up();
+    await a.up();
+    await settle(tester);
+    expect(host.saved.gains, _at(5, 7));
+    expect(host.writes, 1);
+    expect(host.heard.gains, _at(5, 7));
+  });
+
+  testWidgets('a knob held ignores another knob, a band and compare', (
+    tester,
+  ) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(9, 1)),
+    );
+    final bass = await dragUp(
+      tester,
+      tester.getCenter(find.byType(KKnob).first),
+      2 * KKnob.pixelsPerUnit,
+    );
+    final treble = await dragUp(
+      tester,
+      tester.getCenter(find.byType(KKnob).last),
+      2 * KKnob.pixelsPerUnit,
+    );
+    final band = await dragUp(tester, dotOf(tester, 5), 40);
+    final compare = await tester.startGesture(tester.getCenter(_compare));
+    await tester.pump();
+    expect(host.heard.enabled, isTrue);
+    await compare.up();
+    await band.up();
+    await treble.up();
+    await bass.up();
+    await settle(tester);
+    expect(host.saved.gains, [2, 2, 2, 2, 0, 0, 0, 0, 0, 1]);
+    expect(host.writes, 1);
+  });
+
+  testWidgets('compare held ignores a band; a band held ignores compare', (
+    tester,
+  ) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(9, 1)),
+    );
+    var compare = await tester.startGesture(tester.getCenter(_compare));
+    await tester.pump();
+    var band = await dragUp(tester, dotOf(tester, 5), 40);
+    expect(host.heard.enabled, isFalse);
+    await band.up();
+    await compare.up();
+    await settle(tester);
+    expect(host.writes, 0);
+
+    band = await dragUp(tester, dotOf(tester, 5), 6 * phonePixelsPerDb);
+    compare = await tester.startGesture(tester.getCenter(_compare));
+    await tester.pump();
+    expect(host.heard.gains[5], 6);
+    await compare.up();
+    await band.up();
+    await settle(tester);
+    expect(host.saved.gains[5], 6);
+  });
+
+  testWidgets('switching off mid drag drops it and keeps the page', (
+    tester,
+  ) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(5, 1)),
+    );
+    final band = await dragUp(tester, dotOf(tester, 5), 4 * phonePixelsPerDb);
+    await tester.tap(find.byType(KSwitch).first);
+    await settle(tester);
+    await band.moveBy(_up);
+    await band.up();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(host.saved.gains, _at(5, 1));
+    await tester.tap(find.byType(KSwitch).first);
+    await settle(tester);
+    expect(painterOf(tester).gains[5], 1);
+    expect(host.heard.gains[5], 1);
+  });
+
+  testWidgets('switching keeps the widgets under the header', (tester) async {
+    await openEqualizer(tester, size: _tall);
+    final before = tester.state(find.byType(KKnob).first);
+    await tester.tap(find.byType(KSwitch).first);
+    await settle(tester);
+    expect(tester.state(find.byType(KKnob).first), same(before));
+  });
+
+  testWidgets('a preset or reset mid drag drops the drag', (tester) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(9, 1)),
+    );
+    var band = await dragUp(tester, dotOf(tester, 5), 40);
+    await tester.tap(_card('Rock'));
+    await settle(tester);
+    await band.moveBy(_up);
+    await band.up();
+    await settle(tester);
+    expect(host.saved.preset, 'rock');
+    expect(host.saved.gains, EqualizerPreset.rock.gains);
+    expect(painterOf(tester).gains, EqualizerPreset.rock.gains);
+    expect(host.heard.gains, EqualizerPreset.rock.gains);
+
+    band = await dragUp(tester, dotOf(tester, 5), 40);
+    await tester.tap(find.text('Reset'));
+    await settle(tester);
+    await band.up();
+    await settle(tester);
+    expect(host.saved.gains, EqualizerPreset.flat.gains);
+
+    // Undo while a finger is down again.
+    band = await dragUp(tester, dotOf(tester, 5), 40);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    await band.up();
+    await settle(tester);
+    expect(host.saved.gains, EqualizerPreset.rock.gains);
+    expect(host.heard.gains, EqualizerPreset.rock.gains);
+  });
+
+  testWidgets('saving what is already stored still drops the draft', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester);
+    final editor = host.ui.container.read(equalizerEditorProvider.notifier);
+    editor.drag(_at(1, 3));
+    editor.write(host.saved);
+    await tester.pump();
+    expect(host.ui.container.read(equalizerEditorProvider).draft, isNull);
+    expect(host.heard.gains, host.saved.gains);
+  });
+}

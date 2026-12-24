@@ -8,6 +8,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/equalizer.dart';
 import '../../state/equalizer_editor.dart';
 import 'equalizer_compare_button.dart';
+import 'equalizer_drags.dart';
 import 'equalizer_graph.dart';
 import 'equalizer_labels.dart';
 import 'equalizer_now_row.dart';
@@ -34,11 +35,15 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
 
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onStateChange: (state) {
-      if (state != AppLifecycleState.resumed) _editor.cancel();
+      if (state == AppLifecycleState.resumed) return;
+      _cancelGesture();
+      _editor.cancel();
     },
   );
 
   EqualizerEditor get _editor => ref.read(equalizerEditorProvider.notifier);
+
+  void _cancelGesture() => ref.read(equalizerDragsProvider).cancel();
 
   @override
   void initState() {
@@ -70,6 +75,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
         equalizerStepDb;
     final next = roundEqualizerDb(db);
     if (next == _gains[_selected]) return;
+    _cancelGesture();
     _dragBand(_selected, next);
     _editor.commit();
   }
@@ -92,6 +98,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
   }
 
   void _reset() {
+    _cancelGesture();
     final l10n = AppLocalizations.of(context);
     final before = ref.read(equalizerProvider);
     final editor = _editor;
@@ -108,6 +115,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
       l10n.playbackEqResetDone,
       actionLabel: l10n.playbackEqUndo,
       onAction: () {
+        container.read(equalizerDragsProvider).cancel();
         final now = container.read(equalizerProvider);
         unawaited(
           container
@@ -122,6 +130,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
 
   @override
   Widget build(BuildContext context) {
+    final drags = ref.watch(equalizerDragsProvider);
     final state = ref.watch(equalizerProvider);
     final live = ref.watch(equalizerEditorProvider);
     final presets = ref.watch(equalizerPresetsProvider);
@@ -283,9 +292,12 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
                     : widget.desktop
                     ? 5
                     : 3,
-                onPick: (id, picked) => _editor.write(
-                  equalizerWith(state, preset: id, gains: picked),
-                ),
+                onPick: (id, picked) {
+                  _cancelGesture();
+                  _editor.write(
+                    equalizerWith(state, preset: id, gains: picked),
+                  );
+                },
                 onSave: () => unawaited(saveEqualizerPreset(context)),
               ),
             ],
@@ -300,10 +312,19 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
       ],
     );
 
-    if (state.enabled) return content;
-    return IgnorePointer(
-      child: ExcludeFocus(
-        child: ExcludeSemantics(child: Opacity(opacity: 0.38, child: content)),
+    // The same tree on and off, so switching rebuilds nothing below.
+    final off = !state.enabled;
+    return KDragGroupScope(
+      group: drags,
+      child: IgnorePointer(
+        ignoring: off,
+        child: ExcludeFocus(
+          excluding: off,
+          child: ExcludeSemantics(
+            excluding: off,
+            child: Opacity(opacity: off ? 0.38 : 1, child: content),
+          ),
+        ),
       ),
     );
   }
@@ -397,9 +418,12 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
       subtitle: Text(l10n.playbackEqAutoVolumeDesc(now)),
       switchLabel: l10n.playbackEqAutoVolume,
       value: state.autoVolume,
-      onChanged: (on) => _editor.write(
-        equalizerWith(state, preset: state.preset, autoVolume: on),
-      ),
+      onChanged: (on) {
+        _cancelGesture();
+        _editor.write(
+          equalizerWith(state, preset: state.preset, autoVolume: on),
+        );
+      },
     );
   }
 }

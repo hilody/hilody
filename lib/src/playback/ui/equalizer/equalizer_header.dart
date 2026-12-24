@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/equalizer.dart';
 import '../../state/equalizer_editor.dart';
+import 'equalizer_drags.dart';
 import 'equalizer_preset_actions.dart';
 
 /// ⋮: save, rename, delete. The last two are for the user's own presets.
@@ -73,9 +74,12 @@ class EqualizerSwitch extends ConsumerWidget {
     return KSwitch(
       value: state.enabled,
       semanticLabel: AppLocalizations.of(context).playbackEqTitle,
-      onChanged: (on) => ref
-          .read(equalizerEditorProvider.notifier)
-          .write(equalizerWith(state, preset: state.preset, enabled: on)),
+      onChanged: (on) {
+        ref.read(equalizerDragsProvider).cancel();
+        ref
+            .read(equalizerEditorProvider.notifier)
+            .write(equalizerWith(state, preset: state.preset, enabled: on));
+      },
     );
   }
 }

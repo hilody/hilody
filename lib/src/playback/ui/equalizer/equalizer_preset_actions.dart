@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/equalizer.dart';
 import '../../state/equalizer_editor.dart';
+import 'equalizer_drags.dart';
 import 'equalizer_name_dialog.dart';
 
 /// Saves the levels in use as a preset of the user and selects it.
@@ -89,6 +90,7 @@ void deleteEqualizerPreset(BuildContext context, EqualizerUserPreset preset) {
     l10n.playbackEqDeleted(preset.name),
     actionLabel: l10n.playbackEqUndo,
     onAction: () {
+      container.read(equalizerDragsProvider).cancel();
       final now = [...container.read(equalizerPresetsProvider)];
       if (now.any((p) => p.id == preset.id)) return;
       now.insert(at.clamp(0, now.length), preset);
