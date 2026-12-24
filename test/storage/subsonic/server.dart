@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 
@@ -11,6 +12,7 @@ class Server {
   final http = SourceHttpClient();
   late SourceAddress address;
   late SubsonicClient client;
+  late final provider = SubsonicProvider(client);
   final requests = <HttpRequest>[];
   final params = <Map<String, String>>[];
   Future<void> start(FutureOr<void> Function(HttpRequest request) reply) async {

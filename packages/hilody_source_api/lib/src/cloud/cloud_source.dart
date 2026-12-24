@@ -89,7 +89,8 @@ final class CloudSourceTraits {
   /// The last part of a locator is a file name.
   final bool hasFileNames;
 
-  /// One song can be asked again by its locator.
+  /// One song can be asked again by its locator: the provider is then a
+  /// `SongRefreshProvider`.
   final bool refreshesSongs;
 }
 

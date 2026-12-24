@@ -1,9 +1,21 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
+import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
+import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/cloud_source_block.dart';
@@ -16,12 +28,14 @@ import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/fake_cloud_source.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 
 class _License implements LicenseService {
   var status = LicenseStatus.granted;
@@ -48,6 +62,8 @@ class _App {
         ),
       );
     db = openTestDb();
+    final dir = Directory.systemTemp.createTempSync('fake-cloud-');
+    addTearDown(() => dir.deleteSync(recursive: true));
     container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
@@ -60,6 +76,14 @@ class _App {
           metered: () => false,
           decode: (path, _) async => TagRead(path: path),
           saveCover: (_) async => 'cover',
+        ),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
+        currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
+        albumGroupingRunnerProvider.overrideWithValue(
+          AlbumGroupingRunner(db: db, grouping: AlbumGrouping.new),
+        ),
+        subsonicCoverImportProvider.overrideWithValue(
+          SubsonicCoverImport(db, dir.path, importer: _Importer()),
         ),
       ],
     );
@@ -109,7 +133,54 @@ class _App {
 
   /// Opened and never given back.
   int get held => server.opened - server.closed;
+
+  Future<Track> track() => db.select(db.tracks).getSingle();
+
+  /// A library song of [uid] stored as `s1`.
+  Future<TrackId> song(String uid) async {
+    final id = await addTrack(
+      db,
+      (await row(uid)).id,
+      locator: 's1',
+      title: 'Old',
+      status: TrackStatus.remote,
+    );
+    await db.customStatement('UPDATE tracks SET in_library = 1');
+    return TrackId(id);
+  }
+
+  /// A new touch each time, so the refresh throttle does not hold it back.
+  void refresh(TrackId id) {
+    container.invalidate(cloudPlayTouchProvider);
+    container.read(cloudPlayTouchProvider).refreshSubsonicSong(id);
+  }
+
+  Future<void> reaches(bool Function(Track) test) =>
+      until(() async => test(await track()));
 }
+
+class _Importer implements CoverImporter {
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    Object? crop,
+  }) async => const CoverImportResult.done(key: 'new-cover');
+}
+
+CloudSongItem _item(String locator, {String title = 'New'}) => CloudSongItem(
+  accountUid: '',
+  locator: locator,
+  relPath: '',
+  revision: 'r2',
+  serverTags: CloudSongTags(
+    title: title,
+    coverRef: 'c1',
+    album: 'B',
+    artists: const ['A'],
+    durationMs: 1000,
+  ),
+);
 
 Object? _cause(Object error) =>
     error is ProviderException ? error.exception : error;
@@ -263,4 +334,43 @@ void main() {
       expect(app.server.requests.last.accountUid, uid);
     },
   );
+
+  test('a playing song takes what the server says now', () async {
+    final app = _App();
+    final uid = await app.create();
+    final id = await app.song(uid);
+    app.server.songs['s1'] = _item('s1');
+    app.server.covers['c1'] = Uint8List.fromList([137, 80, 78, 71]);
+    app.refresh(id);
+    await app.reaches((t) => t.coverKey == 'new-cover');
+    final track = await app.track();
+    expect((track.title, track.revision), ('New', 'r2'));
+  });
+
+  test('a song the server no longer has is lost until it is back', () async {
+    final app = _App();
+    final uid = await app.create();
+    final id = await app.song(uid);
+    app.refresh(id);
+    await app.reaches((t) => t.scanError == 'cloud_gone');
+    app.server.songs['s1'] = _item('s1');
+    app.refresh(id);
+    await app.reaches((t) => t.scanError == null);
+  });
+
+  test('saving keeps the server tags and finds a lost song again', () async {
+    final app = _App();
+    final uid = await app.create();
+    final writer = app.container.read(browseTrackWriterProvider);
+    await writer.addToLibrary(uid, [_item('old')]);
+    final before = await app.track();
+    expect((before.title, before.tagsVersion), ('New', cloudTagsVersion));
+    final details = await app.db.select(app.db.trackDetails).getSingle();
+    expect(details.coverSrc, 'c1');
+    await app.db.customStatement("UPDATE tracks SET scan_error = 'cloud_gone'");
+
+    await writer.addToLibrary(uid, [_item('new')]);
+    final after = await app.track();
+    expect((after.locator, after.uid), ('new', before.uid));
+  });
 }

@@ -210,6 +210,41 @@ void main() {
       ));
     });
   }
+  test('code 70 says the song is gone', () async {
+    await s.start((r) {
+      r.response.headers.set('content-type', 'application/json');
+      respond(r, code: 70);
+    });
+    final provider = SubsonicProvider(s.client);
+    for (final result in [
+      await provider.fetchSong('i', cancel: cancel),
+      await provider.openRange('i', start: 0, cancel: cancel),
+    ]) {
+      expect(result.fold((_) => null, (e) => e.trackGone), isTrue);
+    }
+  });
+  test('an HTTP 404 does not say the song is gone', () async {
+    await s.start((r) => r.response.statusCode = 404);
+    final result = await SubsonicProvider(s.client)
+        .openRange('i', start: 0, cancel: cancel);
+    expect(result.fold((_) => null, (e) => (e.kind, e.trackGone)), (
+      SourceErrorKind.notFound,
+      false,
+    ));
+  });
+  test(
+    'a server that answers 70 to the extensions call still signs in',
+    () async {
+      await s.start(
+        (r) => respond(
+          r,
+          code: r.uri.path.contains('getOpenSubsonicExtensions') ? 70 : null,
+        ),
+      );
+      final result = await SubsonicProvider(s.client).connect(cancel: cancel);
+      expect(result, isA<Ok<Object?, SourceError>>());
+    },
+  );
   test('stream maps XML errors at HTTP 200', () async {
     await s.start((r) {
       r.response.headers.set('content-type', 'text/xml');
@@ -233,6 +268,48 @@ void main() {
     final result = await SubsonicProvider(s.client)
         .openRange('i', start: 0, cancel: cancel);
     expect(result.fold((_) => null, (e) => e.kind), SourceErrorKind.protocol);
+  });
+  test('fetchSong follows a server that sends only id and title', () async {
+    var title = 'Old';
+    await s.start(
+      (r) => respond(
+        r,
+        data: {
+          'song': {'id': 'i', 'title': title},
+        },
+      ),
+    );
+    final provider = SubsonicProvider(s.client);
+    final old = value(await provider.fetchSong('i', cancel: cancel));
+    title = 'New';
+    final next = value(await provider.fetchSong('i', cancel: cancel));
+    expect(old.locator, 'i');
+    expect(old.revision, isNotNull);
+    expect(next.revision, isNot(old.revision));
+  });
+  test('fetchSong carries the server tags', () async {
+    await s.start(
+      (r) => respond(
+        r,
+        data: {
+          'song': {
+            'id': 'i',
+            'title': 'T',
+            'artist': 'A',
+            'album': 'B',
+            'coverArt': 'c',
+            'replayGain': {'trackGain': -3, 'trackPeak': 0.5},
+          },
+        },
+      ),
+    );
+    final tags = value(
+      await SubsonicProvider(s.client).fetchSong('i', cancel: cancel),
+    ).serverTags!;
+    expect(tags.artists, ['A']);
+    expect(tags.album, 'B');
+    expect(tags.coverRef, 'c');
+    expect((tags.rgTrackGain, tags.rgTrackPeak), (-3, 0.5));
   });
   test('getSong accepts a matching numeric id', () async {
     await s.start(

@@ -57,12 +57,20 @@ final class _TestSource implements CloudSource {
       throw ArgumentError(error.name);
     }
     final provider = build(kind, request);
-    if (traits.scansIntoLibrary == (provider is RemoteScanProvider)) {
+    if (traits.scansIntoLibrary == (provider is RemoteScanProvider) &&
+        traits.refreshesSongs == (provider is SongRefreshProvider)) {
       return provider;
     }
-    return traits.scansIntoLibrary ? _Scanning(provider) : _Plain(provider);
+    if (traits.scansIntoLibrary) return _Scanning(provider);
+    return traits.refreshesSongs ? _Refreshing(provider) : _Plain(provider);
   }
 }
+
+/// The traits of the real Subsonic and WebDAV sources; null for other kinds.
+CloudSourceTraits? testTraitsOf(String kind) => const <CloudSource>[
+  SubsonicSource(),
+  WebDavSource(),
+].where((s) => s.kind == kind).firstOrNull?.traits;
 
 class _Plain implements StorageProvider {
   _Plain(this.inner);
@@ -116,4 +124,13 @@ class _Scanning extends _Plain implements RemoteScanProvider {
   @override
   Never noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('This fake does not scan');
+}
+
+/// Declares the song refresh interface only, like [_Scanning].
+class _Refreshing extends _Plain implements SongRefreshProvider {
+  _Refreshing(super.inner);
+
+  @override
+  Never noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('This fake does not refresh songs');
 }

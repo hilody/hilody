@@ -6,7 +6,6 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart' show SourceRetryAfter;
 import 'package:logging/logging.dart';
 
-import '../../../../database/tables.dart' show SourceKind;
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
@@ -50,9 +49,7 @@ RemoteFailure? failureOfCloudError(
         code: error.statusCode == null ? null : codeHttp(error.statusCode!),
       );
     case SourceErrorKind.notFound:
-      if (origin.kind == SourceKind.subsonic && error.statusCode == 70) {
-        onTrackGone?.call();
-      }
+      if (error.trackGone) onTrackGone?.call();
       return RemoteFailure(
         RemoteFailureKind.track,
         origin: origin,

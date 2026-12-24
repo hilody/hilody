@@ -49,6 +49,8 @@ import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 CloudAccountView _account(String uid, String name) => (
   uid: uid,
   kind: 'subsonic',
@@ -377,7 +379,9 @@ Future<_DetailEnv> _pumpDetailRoute(
         coverRequests.add(request);
         return null;
       }),
-      browseTrackWriterProvider.overrideWithValue(BrowseTrackWriter(db)),
+      browseTrackWriterProvider.overrideWithValue(
+        BrowseTrackWriter(db, traitsOf: testTraitsOf),
+      ),
       playbackCommandsProvider.overrideWithValue(commands),
       isCurrentTrackProvider.overrideWith((ref, id) => false),
       isPlayingProvider.overrideWithValue(false),
@@ -2394,7 +2398,11 @@ void main() {
         initialLocation: path,
         browse: browse,
         seedDb: (db, _) async {
-          final writer = BrowseTrackWriter(db, now: () => 1000);
+          final writer = BrowseTrackWriter(
+            db,
+            traitsOf: testTraitsOf,
+            now: () => 1000,
+          );
           await writer.saveItem(
             'sub-1',
             kind: SavedItemKind.playlistRemote,

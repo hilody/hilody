@@ -60,7 +60,6 @@ class WebDavBrowseCoverImport {
         tempPrefix: 'webdav-cover-',
         bytes: bytes,
         sourceId: sourceId,
-        sourceKind: SourceKind.webdav,
         coverSrc: coverSrc,
         cancel: cancel,
         onlyWhenMissing: true,

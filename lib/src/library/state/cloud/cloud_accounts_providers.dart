@@ -139,12 +139,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
                 db,
                 ref.read(appPathsProvider).cacheDir.path,
               );
-              await subsonicImport!.load(
-                sourceId,
-                coverRef,
-                provider.client,
-                cancel,
-              );
+              await subsonicImport!.load(sourceId, coverRef, provider, cancel);
             } finally {
               unawaited(connections.giveBack(provider));
             }
