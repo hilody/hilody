@@ -57,8 +57,8 @@ raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?
 sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and dialogs use the root navigator; a stay-in-tab opener needs a marker with the reason @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
 kui-raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet in hilody_ui: only the modal surface owners call it @@ packages/hilody_ui/lib/
 kui-scrim-45 @@ Color\(0x73000000\) @@ scrim colour copy: use KModalScrim (hilody_ui tokens/k_modal.dart) @@ packages/hilody_ui/lib/
-test-fake @@ implements[^{]*\b(AppPaths|LibraryScanCommands|DocumentPicker|PlaybackCommands|FavoritesController)\b @@ test double of a cross-area interface: use the shared fake in test/support/ (TestAppPaths, FakeScanCommands, FakeDocumentPicker, FakePlaybackCommands, FakeFavorites), or mark a scenario double that does more @@ test/ packages/hilody_source_api/test/
-test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|untilAsync|flushIo|letStreamsArrive|eventually|waitUntil)\s*\( @@ async settle / until helper copy in a test: use settleIo / pumpUntil / until (test/support/async_settle.dart), or mark a helper that must wait differently with the reason @@ test/ packages/hilody_source_api/test/
+test-fake @@ implements[^{]*\b(AppPaths|LibraryScanCommands|DocumentPicker|PlaybackCommands|FavoritesController)\b @@ test double of a cross-area interface: use the shared fake in test/support/ (TestAppPaths, FakeScanCommands, FakeDocumentPicker, FakePlaybackCommands, FakeFavorites), or mark a scenario double that does more @@ test/ packages/hilody_source_api/test/ packages/hilody_source_api/lib/src/testing/
+test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|untilAsync|flushIo|letStreamsArrive|eventually|waitUntil)\s*\( @@ async settle / until helper copy in a test: use settleIo / pumpUntil / until (test/support/async_settle.dart), or mark a helper that must wait differently with the reason @@ test/ packages/hilody_source_api/test/ packages/hilody_source_api/lib/src/testing/
 # test-real-sleep: a real sleep is a Future.delayed( call (also Future<T>.delayed)
 # whose argument is Duration(...) (any unit) or starts with a lowercase letter or
 # underscore (a variable, a field, a member such as widget.delay, an expression
@@ -68,7 +68,7 @@ test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|unt
 # `.delayed(`) hits on that line, even for Duration.zero: write a Duration.zero
 # yield as a one-line call, or mark the split one.
 # Scope is all of `test/`: a sleep that must stay carries a marker.
-test-real-sleep @@ (^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\((const[[:space:]]+)?Duration\(|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\([a-z_]|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\($|^[[:space:]]*\.delayed\(|(^|[^.[:alnum:]_])sleep\( @@ real sleep in a test: wait on the result with until / pumpUntil / settleIo (test/support/async_settle.dart), a fake's Completer or pumpEventQueue; a sleep that must stay needs `// reuse-ok: test-real-sleep: <class>: <reason>` @@ test/ packages/hilody_source_api/test/
+test-real-sleep @@ (^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\((const[[:space:]]+)?Duration\(|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\([a-z_]|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\($|^[[:space:]]*\.delayed\(|(^|[^.[:alnum:]_])sleep\( @@ real sleep in a test: wait on the result with until / pumpUntil / settleIo (test/support/async_settle.dart), a fake's Completer or pumpEventQueue; a sleep that must stay needs `// reuse-ok: test-real-sleep: <class>: <reason>` @@ test/ packages/hilody_source_api/test/ packages/hilody_source_api/lib/src/testing/
 # rules end
 RULES
 )

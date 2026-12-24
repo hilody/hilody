@@ -16,6 +16,7 @@ import 'package:hilody/src/library/domain/cloud/browse/browse_search_filter.dart
 import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/domain/covers/cover_file_paths.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
@@ -27,7 +28,6 @@ import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 
 import '../../../database/support/test_db.dart';
-import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
 
 final class _CancellingOnCleanupTimer implements Timer {
   _CancellingOnCleanupTimer(this._onCancel);

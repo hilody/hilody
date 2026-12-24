@@ -15,8 +15,9 @@ import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import 'package:hilody_source_api/testing.dart';
+
 import '../../../database/support/test_db.dart';
-import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
 
 class _FakeTimer implements Timer {
   _FakeTimer(this.duration, this._callback);

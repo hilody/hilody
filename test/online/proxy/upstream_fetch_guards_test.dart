@@ -9,10 +9,11 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 
+import 'package:hilody_source_api/testing.dart' show proxyTrustContext;
+
 import '../../plugins/net/net_test_support.dart';
 import '../../support/async_settle.dart';
 import 'support/follow_rig.dart';
-import 'support/proxy_cert.dart';
 import 'support/proxy_harness.dart';
 import 'support/proxy_net.dart';
 

@@ -23,6 +23,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_source_api/testing.dart' as testing show until;
 
 /// Delivers in-memory work to a widget tree: [rounds] times, runs the real
 /// event loop once (`pumpEventQueue` inside `runAsync`, so drift streams
@@ -96,16 +97,8 @@ Future<void> until(
   Duration interval = const Duration(milliseconds: 5),
   String what = 'condition',
 }) async {
-  Future<void> poll() async {
-    final clock = Stopwatch()..start();
-    while (!await done()) {
-      if (clock.elapsed > timeout) {
-        throw StateError('$what not met within $timeout');
-      }
-      // reuse-ok: test-real-sleep: toolkit: the poll interval of until itself
-      await Future<void>.delayed(interval);
-    }
-  }
+  Future<void> poll() =>
+      testing.until(done, timeout: timeout, interval: interval, what: what);
 
   if (tester == null) return poll();
   // runAsync reports a thrown error to the binding instead of rethrowing it:

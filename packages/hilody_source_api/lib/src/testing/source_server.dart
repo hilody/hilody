@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import '../../../online/proxy/support/proxy_cert.dart';
+import 'proxy_cert.dart';
 
 /// What a test server saw of one request.
 class SeenRequest {

@@ -166,7 +166,7 @@ active rule ids.
 | Test double of `DocumentPicker` | `FakeDocumentPicker` (strict; fails on unexpected calls) | `test/support/fake_document_picker.dart` | `test-fake` |
 | Test double of `FavoritesController` | `FakeFavorites` (strict) | `test/support/fake_favorites.dart` | `test-fake` |
 | Test double of `PlaybackCommands` | `FakePlaybackCommands` | `test/support/fake_playback_commands.dart` | `test-fake` |
-| Async test settle / wait helpers | `settleIo` (in-memory only), `pumpUntil`, `until` | `test/support/async_settle.dart` | `test-settle-def` |
+| Async test settle / wait helpers | `settleIo` (in-memory only), `pumpUntil`, `until`; pure Dart `until` without `tester` | `test/support/async_settle.dart`; `packages/hilody_source_api/lib/testing.dart` | `test-settle-def` |
 | Microtask-only flush | `pumpEventQueue` | `flutter_test` | |
 | Test settings store and DB | `MemorySettingsStore`, `openTestDb` | `test/support/`, `test/database/support/test_db.dart` | |
 

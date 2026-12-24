@@ -1,4 +1,4 @@
-import 'package:hilody_source_api/hilody_source_api.dart';
+import '../../hilody_source_api.dart';
 
 /// Each fixture represents one library root, including its descendants.
 class FakeScanProvider implements StorageProvider, RemoteScanProvider {

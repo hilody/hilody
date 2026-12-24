@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:drift/drift.dart'
@@ -42,7 +43,6 @@ import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
-import '../../../storage/subsonic/browse/fake_cloud_browse.dart';
 
 final class _SelectCounter extends QueryInterceptor {
   int selects = 0;

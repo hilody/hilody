@@ -25,9 +25,9 @@ import 'package:hilody/src/library/domain/cloud/paged_listing.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
 
-import '../../support/fake_scan_provider.dart';
 import 'fixture.dart';
 
 class Pages extends FakeScanProvider {

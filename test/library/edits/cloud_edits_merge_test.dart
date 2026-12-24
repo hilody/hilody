@@ -24,9 +24,10 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import 'package:hilody_source_api/testing.dart';
+
 import '../../database/support/test_db.dart';
 import '../../storage/subsonic/server.dart';
-import '../../support/fake_scan_provider.dart';
 import '../cloud/fixture.dart';
 
 class _CandidateReads extends QueryInterceptor {

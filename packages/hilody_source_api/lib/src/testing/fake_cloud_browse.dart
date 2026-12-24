@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:hilody_source_api/hilody_source_api.dart';
+import '../../hilody_source_api.dart';
 
 /// Test double implementing both browse capabilities for capability checks.
 final class FakeCloudBrowse implements FolderCloudBrowse, LibraryCloudBrowse {

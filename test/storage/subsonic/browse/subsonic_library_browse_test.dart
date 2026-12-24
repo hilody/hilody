@@ -11,10 +11,10 @@ import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_fingerprint.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
 
 import '../server.dart';
-import 'fake_cloud_browse.dart';
 
 T _ok<T>(Result<T, SourceError> result) => result.fold(
   (v) => v,

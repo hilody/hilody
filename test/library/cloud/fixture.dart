@@ -4,8 +4,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
-
-import '../../support/fake_scan_provider.dart';
+import 'package:hilody_source_api/testing.dart';
 
 const caps = ScanCapabilities(
   listingMode: ListingMode.propfindDepth1,

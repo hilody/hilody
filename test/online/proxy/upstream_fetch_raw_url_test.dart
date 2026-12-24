@@ -8,7 +8,8 @@ import 'package:hilody/src/online/data/proxy/upstream_fetch.dart';
 import 'package:hilody/src/online/domain/hls/hls_values.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
-import 'support/proxy_cert.dart';
+import 'package:hilody_source_api/testing.dart';
+
 import 'support/proxy_harness.dart' show testSite;
 import 'support/proxy_net.dart';
 
