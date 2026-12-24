@@ -347,7 +347,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
           padding: EdgeInsets.only(top: KSpace.x5, bottom: KSpace.x1),
           child: Divider(height: 1),
         ),
-        _headphones(context, presets, preset),
+        _headphones(context, presets, preset, gutter),
         _autoVolume(context, state, gains, gutter),
         const KGap(KSpace.x5),
       ],
@@ -436,20 +436,30 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
     BuildContext context,
     List<EqualizerUserPreset> presets,
     String? selected,
+    double gutter,
   ) {
     final l10n = AppLocalizations.of(context);
     final inUse = isHeadphonePreset(selected)
         ? presets.where((p) => p.id == selected).firstOrNull
         : null;
-    return SelectionRow.action(
-      leading: const Icon(KIcons.outputDevice),
-      title: Text(l10n.playbackEqHeadphones),
-      subtitle: Text(inUse?.name ?? l10n.playbackEqHeadphonesDesc),
-      opensMore: true,
-      onTap: () {
-        _cancelGesture();
-        unawaited(showHeadphones(context));
-      },
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: SetupRowFrame(
+          horizontalPadding: gutter,
+          leading: const Icon(KIcons.outputDevice),
+          title: Text(l10n.playbackEqHeadphones),
+          subtitle: Text(inUse?.name ?? l10n.playbackEqHeadphonesDesc),
+          trailing: Icon(
+            KIcons.chevronRight,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          onTap: () {
+            _cancelGesture();
+            unawaited(showHeadphones(context));
+          },
+        ),
+      ),
     );
   }
 

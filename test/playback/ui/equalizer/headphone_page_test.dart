@@ -119,6 +119,25 @@ void main() {
     expect([for (final p in host.presets) p.name], [_earpods, 'Mine']);
   });
 
+  for (final (name, size) in [('phone', phone), ('desktop', desktopSize)]) {
+    testWidgets('$name: the entry row is in line with the row below it', (
+      tester,
+    ) async {
+      await _open(tester, FakeAutoEqFetcher(), size: size);
+      await tester.ensureVisible(find.text(_entry));
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.byIcon(KIcons.outputDevice)).dx,
+        tester.getTopLeft(find.byIcon(KIcons.headroom)).dx,
+      );
+      final title = tester.getRect(find.text(_entry));
+      final desc = tester.getRect(find.text(_desc));
+      expect(desc.left, title.left);
+      expect(desc.top, greaterThanOrEqualTo(title.bottom));
+      expect(find.byIcon(KIcons.chevronRight), findsOneWidget);
+    });
+  }
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(
