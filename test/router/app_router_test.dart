@@ -318,6 +318,7 @@ void main() {
 
     router.pop();
     await tester.pumpAndSettle();
+    expect(find.text('added page'), findsNothing);
     expect(_location(container), '/settings');
   });
 }

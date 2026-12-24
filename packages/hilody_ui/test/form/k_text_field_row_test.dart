@@ -42,7 +42,7 @@ void main() {
     textScale: scale,
   );
 
-  testWidgets('email field: autofill hints, email keyboard, no suggestions', (
+  testWidgets('email field: autofill hints, email keyboard, no autocorrect', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -59,7 +59,8 @@ void main() {
     expect(input.autofillHints, [AutofillHints.email]);
     expect(input.keyboardType, TextInputType.emailAddress);
     expect(input.autocorrect, isFalse);
-    expect(input.enableSuggestions, isFalse);
+    // False would send Android a field type that is no email address.
+    expect(input.enableSuggestions, isTrue);
     expect(input.enableIMEPersonalizedLearning, isFalse);
   });
 

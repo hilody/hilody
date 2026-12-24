@@ -150,6 +150,7 @@ void main() {
     expect(() => r.addChildRoute('/y', page('a')), throwsStateError);
     expect(() => r.addChildRoute('/x', page('own')), throwsStateError);
     expect(() => r.addChildRoute('/x', page('added')), throwsStateError);
+    expect(() => r.addChildRoute('/x', page('own/deep')), throwsStateError);
   });
 
   test(

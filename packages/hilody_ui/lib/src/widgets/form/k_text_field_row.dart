@@ -24,8 +24,8 @@ import 'k_text_field_footer.dart';
 ///   its text up to three times as many.
 /// - [number]: number / integer field with in-field − / + buttons, see
 ///   [KNumberSpec].
-/// - [latin]: Latin-only text (url, email, code): matching keyboard and no
-///   autocorrect, suggestions or personalised learning.
+/// - [latin]: Latin-only text (url, email, code): matching keyboard, no
+///   autocorrect or personalised learning, and no suggestions but for email.
 /// - [isRequired]: a `*` after the label.
 /// - [maxLength]: a limit with a counter, see there. [warning] is a soft note line.
 /// - [invalid]: the red outline without an error line (an item of a list
@@ -196,7 +196,9 @@ class KTextFieldRow extends StatelessWidget {
           ? TextInputType.multiline
           : spec?.keyboard ?? plain?.keyboard,
       autocorrect: plain == null,
-      enableSuggestions: plain == null,
+      // Off, Android gets another field type for an email address and its
+      // keyboard loses the @ key.
+      enableSuggestions: plain == null || plain == KLatinInput.email,
       enableIMEPersonalizedLearning: plain == null,
       inputFormatters: spec?.formatters,
       maxLength: maxLength,

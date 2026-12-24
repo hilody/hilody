@@ -112,11 +112,15 @@ class ExtensionRegistry {
   }
 
   /// Adds [route] below the registered top-level route at [parent], so it
-  /// opens inside the same tab. The path of [route] is relative to [parent].
+  /// opens inside the same tab. The path of [route] is one segment relative to
+  /// [parent]; deeper pages go into its own `routes`.
   /// Throws [StateError] when nothing is registered at [parent] (register it
   /// first) or it already has a child with this path. The parent must have
   /// been made with its own `routes` list.
   void addChildRoute(String parent, GoRoute route) {
+    if (route.path.contains('/')) {
+      throw StateError('Child route "${route.path}" must be one segment');
+    }
     final host = _routes
         .whereType<GoRoute>()
         .where((r) => r.path == parent)
