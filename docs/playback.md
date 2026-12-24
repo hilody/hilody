@@ -269,6 +269,19 @@ stale events and repeat-one loops.
     is lost each time). `af-command` cannot address one band on Android and is
     lost on seek and track change.
   - **Off or all levels 0 -> empty `af`**, a clean path.
+- **Headphone correction (`headphones.dart`, `autoeq_source.dart`,
+  `headphone_providers.dart`, `ui/equalizer/headphone_page.dart`):** AutoEq's
+  `results/INDEX.md` and `<name> FixedBandEQ.txt` from
+  `raw.githubusercontent.com` (the only host this calls), through
+  `HttpFetcher` (https, public addresses, generic User-Agent; 4 MB and 8 KB).
+  Both files are untrusted: paths that could leave `results/` are skipped, the
+  numbers must be exactly the ten filters. The list is kept in memory only. A
+  level is the response of the file's filter gains at the band centre (its
+  `Preamp` is ignored). The pick is the one preset whose id starts with
+  `headphone:`, first in the list; it takes the headphone's name, which the
+  40-character and no-repeat rules do not apply to. Only the latest pick is
+  applied, and none once the page is closed. The MIT license is registered at
+  startup (`registerAutoEqLicense`).
 - **Sleep timer (`sleep_timer_provider.dart`):** session-only, gated on
   `playerCreatedProvider`. Modes: `minutes` (1..720, wall clock + `onResume`,
   10 s `fadeOutForSleep`; `startAt` runs it to a clock time, up to 12 h ahead,
