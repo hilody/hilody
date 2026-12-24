@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Width of the equalizer's desktop dialogs.
+const double equalizerDialogWidth = 640;
+
 /// The top row of an equalizer page on the phone: ← title, then [actions].
 class EqualizerPhoneHeader extends StatelessWidget {
   const EqualizerPhoneHeader({

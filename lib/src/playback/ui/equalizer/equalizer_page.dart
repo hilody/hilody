@@ -8,9 +8,6 @@ import 'equalizer_body.dart';
 import 'equalizer_header.dart';
 import 'equalizer_phone_header.dart';
 
-/// Width of the desktop dialog.
-const double _dialogWidth = 640;
-
 /// Opens the equalizer over whatever asked for it: a full page on the phone
 /// shell, a dialog on desktop. Closing it goes back there.
 Future<void> showEqualizer(BuildContext context) {
@@ -18,7 +15,7 @@ Future<void> showEqualizer(BuildContext context) {
     return showKOverlayPage<void>(
       context,
       title: AppLocalizations.of(context).playbackEqTitle,
-      maxWidth: _dialogWidth,
+      maxWidth: equalizerDialogWidth,
       actions: const [
         EqualizerMenuButton(),
         KGap(KSpace.x2),

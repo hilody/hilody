@@ -11,8 +11,6 @@ import '../../state/equalizer_editor.dart';
 import '../../state/headphone_providers.dart';
 import 'equalizer_phone_header.dart';
 
-const double _dialogWidth = 640;
-
 /// Opens the headphone list over the equalizer, the way the equalizer opens: a
 /// full page on the phone shell, a dialog on desktop.
 Future<void> showHeadphones(BuildContext context) {
@@ -21,7 +19,7 @@ Future<void> showHeadphones(BuildContext context) {
     return showKOverlayPage<void>(
       context,
       title: title,
-      maxWidth: _dialogWidth,
+      maxWidth: equalizerDialogWidth,
       builder: (_) => const HeadphoneList(desktop: true),
     );
   }
