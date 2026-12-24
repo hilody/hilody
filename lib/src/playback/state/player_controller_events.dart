@@ -264,6 +264,12 @@ extension _Events on PlayerController {
     // Drops the rest of this load's events.
     _generation++;
     if (token == _handedNext) {
+      if (_loadedOk && !_forceReload) {
+        // The current one played to its end; only the hand-over failed.
+        _handedNext = null;
+        _handedSkip = null;
+        return _onEnded();
+      }
       _makeHandedNextCurrent(token);
     } else if (_loadedOk) {
       _startAt = _position;

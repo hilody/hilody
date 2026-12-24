@@ -10,6 +10,7 @@ import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/domain/sleep_policies.dart';
 import 'package:path/path.dart' as p;
 
 import '../support/controller_harness.dart';
@@ -17,10 +18,11 @@ import '../support/fake_local_copies.dart';
 import '../support/fake_remote_playback.dart';
 import 'player_controller_restore_test.dart' show saveSession;
 
-/// Three cloud tracks `[0, 1, 2]`; those in [kept] have a copy.
+/// [count] cloud tracks; those in [kept] have a copy.
 Future<({Harness h, FakeLocalCopies copies, List<TrackId> ids})> _make(
   Set<int> kept, {
   Future<void> Function(Harness h, List<TrackId> ids)? prepare,
+  int count = 3,
 }) async {
   final data = Directory.systemTemp.createTempSync('copies');
   addTearDown(() => data.deleteSync(recursive: true));
@@ -31,7 +33,7 @@ Future<({Harness h, FakeLocalCopies copies, List<TrackId> ids})> _make(
   late Harness h;
   h = await Harness.create(
     tracks: 0,
-    remoteTracks: 3,
+    remoteTracks: count,
     remote: _CloudPort(),
     wrapResolver: (real) =>
         LocalCopyResolver(real, h.db, copies: copies, dataDir: data.path),
@@ -125,6 +127,10 @@ void main() {
     await _settle(w.h);
     final next = w.h.engine.nexts.single!;
     expect(next.format, 'flac');
+    w.h.engine.emit(
+      EngineLoaded(w.h.loadedToken, const Duration(seconds: 200)),
+    );
+    await _settle(w.h);
 
     w.h.engine.emit(EngineFailed(next.token, 'gone'));
     await _settle(w.h);
@@ -134,6 +140,54 @@ void main() {
     expect(w.h.engine.loads.last.remote, isTrue);
     expect(w.h.engine.loads.last.token.entryId, next.token.entryId);
     expect(w.h.notices, isEmpty);
+  });
+
+  /// The current entry opens, then the handed-over copy does not: what mpv
+  /// reports after the current one played to its end.
+  Future<void> nextCopyFails(Harness h) async {
+    h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+    await _settle(h);
+    h.engine.emit(EngineFailed(h.engine.nexts.last!.token, 'gone'));
+    await _settle(h);
+  }
+
+  test('a next copy that does not open still counts the ended song for '
+      '"stop after 3 songs"', () async {
+    final w = await _make({1}, count: 4);
+    await w.h.c.setSleepStopPolicy(TracksPolicy(3));
+    await w.h.play();
+    await _settle(w.h);
+    await nextCopyFails(w.h);
+    expect(w.h.c.queueState.current, 1);
+    expect(w.h.c.intent, PlayIntent.playing);
+
+    // Song 2 ends: two of three are over, so nothing may follow song 3.
+    w.h.engine.emit(
+      EngineLoaded(w.h.loadedToken, const Duration(seconds: 200)),
+    );
+    await _settle(w.h);
+    final third = w.h.engine.nexts.last!.token;
+    w.h.engine.emit(EngineAdvanced(third));
+    w.h.engine.emit(EngineLoaded(third, const Duration(seconds: 200)));
+    await _settle(w.h);
+    expect(w.h.c.queueState.current, 2);
+    w.h.engine.emit(EngineEnded(third));
+    await _settle(w.h);
+    expect(w.h.c.intent, PlayIntent.paused);
+  });
+
+  test('a repeat copy that does not open uses up one play of the counted '
+      'repeat', () async {
+    final w = await _make({0});
+    await w.h.play();
+    await _settle(w.h);
+    await w.h.c.setRepeatTimes(2);
+    await _settle(w.h);
+    await nextCopyFails(w.h);
+
+    expect(w.h.c.queueState.current, 0);
+    expect((await w.h.c.queueView.first).repeatTimes, 1);
+    expect(w.h.engine.loads.last.remote, isTrue);
   });
 
   test('a stream that fails too is skipped as usual, without looping on the '
