@@ -1,12 +1,8 @@
-import 'dart:async';
-
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import '../domain/playback_views.dart';
 import '../domain/seek_bar_style.dart';
 import '../domain/seek_paint.dart';
 import '../domain/seek_style_draw.dart';
@@ -22,6 +18,7 @@ import '../state/seek_skin_random_provider.dart';
 import '../state/seek_style_draw_provider.dart';
 import '../state/waveform_providers.dart';
 import 'seek_bar_look.dart';
+import 'seek_settling.dart';
 import 'seek_style_render.dart';
 import '../../foundation/format/duration_clock.dart';
 
@@ -66,10 +63,6 @@ class PlaybackWaveformSeekBar extends ConsumerStatefulWidget {
   ConsumerState<PlaybackWaveformSeekBar> createState() =>
       _PlaybackWaveformSeekBarState();
 }
-
-/// A published position this close to the seek target means the seek
-/// landed (the controller's own landed window).
-const Duration seekLandedWindow = Duration(seconds: 1);
 
 typedef _RenderKey = (
   SeekStyleDraw,
@@ -117,84 +110,22 @@ class _RenderCache {
 }
 
 class _PlaybackWaveformSeekBarState
-    extends ConsumerState<PlaybackWaveformSeekBar> {
-  late final PlaybackScrubNotifier _scrub;
+    extends ConsumerState<PlaybackWaveformSeekBar>
+    with SeekSettling {
   final _mainRender = _RenderCache();
   final _fallbackRender = _RenderCache();
-
-  /// The target this bar wrote while its seek settles; null otherwise.
-  PlaybackScrub? _settling;
-  Timer? _settleTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrub = ref.read(playbackScrubProvider.notifier);
-  }
 
   @override
   void dispose() {
     _mainRender.clear();
     _fallbackRender.clear();
-    _settleTimer?.cancel();
-    final settling = _settling;
-    if (settling != null) {
-      // Not while the tree is being torn down: after the frame.
-      final scrub = _scrub;
-      SchedulerBinding.instance.addPostFrameCallback(
-        (_) => scrub.clear(settling),
-      );
-    }
     super.dispose();
-  }
-
-  void _onScrub(int? entryId, Duration? at) {
-    _endSettle(clear: false);
-    // A hold that ends because the bar is torn down (its gesture recognizer
-    // gives the pointer up while the tree unmounts) reports during the
-    // frame, when a provider must not change: say it after the frame.
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      final scrub = _scrub;
-      SchedulerBinding.instance.addPostFrameCallback(
-        (_) => scrub.report(entryId, at),
-      );
-      return;
-    }
-    _scrub.report(entryId, at);
-  }
-
-  void _onSeek(int? entryId, Duration to) {
-    ref.read(playerControllerProvider).seek(to);
-    _endSettle(clear: false);
-    _settling = _scrub.report(entryId, to);
-    if (_settling != null) {
-      _settleTimer = Timer(ref.read(seekSettleTimeoutProvider), _endSettle);
-    }
-  }
-
-  void _onPosition(PlaybackPosition? p) {
-    final settling = _settling;
-    if (settling == null) return;
-    if (p == null ||
-        p.entryId != settling.entryId ||
-        (p.position - settling.at).abs() <= seekLandedWindow) {
-      _endSettle();
-    }
-  }
-
-  void _endSettle({bool clear = true}) {
-    _settleTimer?.cancel();
-    _settleTimer = null;
-    final settling = _settling;
-    _settling = null;
-    if (clear && settling != null) _scrub.clear(settling);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(playbackPositionProvider, (_, next) => _onPosition(next.value));
+    ref.listen(playbackPositionProvider, (_, next) => landed(next.value));
     final pos = ref.watch(playbackPositionProvider).value;
     final position = pos?.position ?? Duration.zero;
     final duration = pos?.seekDuration;
@@ -280,8 +211,8 @@ class _PlaybackWaveformSeekBarState
         : l10n.playbackPositionValue(formatClock(shown), formatClock(duration));
     // Hold or drag shows the time under the finger; a drag up cancels.
     final cancel = l10n.playbackSeekCancel;
-    void onScrub(Duration? at) => _onScrub(positionEntry, at);
-    void onSeek(Duration to) => _onSeek(positionEntry, to);
+    void onScrub(Duration? at) => scrubbing(positionEntry, at);
+    void onSeek(Duration to) => seekTo(positionEntry, to);
 
     return switch (main.base) {
       SeekBarStyle.flat when arc != null => KArcSeekBar(

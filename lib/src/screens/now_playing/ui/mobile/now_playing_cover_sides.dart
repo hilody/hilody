@@ -40,7 +40,11 @@ class NowPlayingCoverSides extends ConsumerStatefulWidget {
     required this.trackArt,
     required this.side,
     required this.onOpenLyrics,
+    this.lyricsClip,
   });
+
+  /// Cuts the lyrics side where the box around it does not.
+  final BorderRadius? lyricsClip;
 
   final Widget art;
   final TrackArt trackArt;
@@ -113,6 +117,10 @@ class _NowPlayingCoverSidesState extends ConsumerState<NowPlayingCoverSides> {
     );
   }
 
+  Widget _clipped(Widget lyrics) => widget.lyricsClip == null
+      ? lyrics
+      : ClipRRect(borderRadius: widget.lyricsClip!, child: lyrics);
+
   @override
   Widget build(BuildContext context) {
     final lyricsSide = ref.watch(lyricsCoverSideProvider);
@@ -140,26 +148,28 @@ class _NowPlayingCoverSidesState extends ConsumerState<NowPlayingCoverSides> {
             child: lyricsSide
                 // Apart from the cover's button, which would read the lyrics
                 // as part of its name.
-                ? _overArc(
-                    context,
-                    Semantics(
-                      container: true,
-                      explicitChildNodes: true,
-                      child: Listener(
-                        onPointerDown: (_) => _downWhileMoving = _moving,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          excludeFromSemantics: true,
-                          onTap: () {
-                            if (!_downWhileMoving) _turn();
-                          },
-                          onLongPress: widget.onOpenLyrics,
-                          child: NotificationListener<ScrollNotification>(
-                            onNotification: _onScroll,
-                            child: _LyricsSide(
-                              trackArt: widget.trackArt,
-                              side: widget.side,
-                              onOpenLyrics: widget.onOpenLyrics,
+                ? _clipped(
+                    _overArc(
+                      context,
+                      Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        child: Listener(
+                          onPointerDown: (_) => _downWhileMoving = _moving,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            onTap: () {
+                              if (!_downWhileMoving) _turn();
+                            },
+                            onLongPress: widget.onOpenLyrics,
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _onScroll,
+                              child: _LyricsSide(
+                                trackArt: widget.trackArt,
+                                side: widget.side,
+                                onOpenLyrics: widget.onOpenLyrics,
+                              ),
                             ),
                           ),
                         ),

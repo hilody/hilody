@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 /// queue strip).
 enum FlightPiece { cover, text, play, next }
 
+/// The records and the stage of a record cover are gone over this share of the
+/// panel's way off the page.
+const double recordFadeShare = 0.3;
+
 /// How a surface draws its title, artist, cover corners and buttons, so a
 /// flight can move between any two looks. Styles are already resolved from the
 /// theme. A null style means "the Now Playing text".
@@ -17,6 +21,10 @@ class FlightLook {
     this.coverShade,
     this.coverShadeHeight = 0,
     this.coverArc,
+    this.coverDecodeSize,
+    this.coverTurn,
+    this.coverPaused,
+    this.coverOnRecord = false,
     this.prominentNext = true,
     this.playInset = 0,
     this.maxTextScale,
@@ -38,6 +46,21 @@ class FlightLook {
 
   /// The round lower edge the cover is cut to on this surface.
   final ArcGeometry? coverArc;
+
+  /// The size the surface's picture is decoded at, so that the flight does
+  /// not decode it again; null for the cover box's.
+  final double? coverDecodeSize;
+
+  /// How far the picture is turned on this surface now, in radians (the label
+  /// of the turntable); a flight turns it upright the short way.
+  final double Function()? coverTurn;
+
+  /// Whether that label is drawn paler now; set with [coverTurn].
+  final bool Function()? coverPaused;
+
+  /// The surface draws a record or a stage around the cover, going over
+  /// [recordFadeShare]: what would be drawn across it waits.
+  final bool coverOnRecord;
 
   /// Whether the surface draws its Next button in full strength (`onSurface`,
   /// Now Playing) rather than the quiet colour (mini player / strip).

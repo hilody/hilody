@@ -48,6 +48,10 @@ class CoverSwipe extends ChangeNotifier {
 
   bool _dragging = false;
 
+  /// Skips sent whose track change is not here yet: a slow one can land under
+  /// a later swipe.
+  int _owed = 0;
+
   /// The drag under the finger began while a skip was pending: the cover
   /// stands where the slide ends until the new track is here, and then
   /// follows the finger.
@@ -87,9 +91,14 @@ class CoverSwipe extends ChangeNotifier {
 
   /// No new track after a while (the change failed): come back.
   void _awaitTrack() {
+    _owed++;
     _giveUp?.cancel();
     _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
       if (_disposed) return;
+      _owed = 0;
+      // Two skips can come as one change, the other never does. A later slide
+      // still holds its own skip.
+      if (!_pending.value || _skip != null) return;
       if (_dragging) _ignored = true;
       _waiting = false;
       _pending.value = false;
@@ -189,10 +198,15 @@ class CoverSwipe extends ChangeNotifier {
   /// The current track changed: its cover stands at rest at once, where the
   /// neighbour that slid in was.
   void entryChanged() {
+    // The change of an earlier swipe leaves what the finger did since.
+    final earlier = _owed > 0;
+    if (earlier) _owed--;
+    if (_owed == 0) _giveUp?.cancel();
+    // Its slide runs on and then sends its own skip.
+    if (earlier && _skip != null) return;
     _skip = null;
     _sendTimer?.cancel();
-    _giveUp?.cancel();
-    if (_waiting) {
+    if (_waiting || (earlier && _dragging)) {
       // The drag that hurried the skip moves the new cover.
       _waiting = false;
       _resisted = false;

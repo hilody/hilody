@@ -551,6 +551,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       _queue = QueueStage(
         value: _animation,
         flight: flight,
+        pageLook: () => _pageFlight?.look,
         onStart: startDrag,
         onClose: _closeQueue,
       );
@@ -700,11 +701,13 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                       child: IgnorePointer(child: _movingFlight()),
                     ),
                   ),
-                // From half open on, and not under the queue.
+                // While the page's top is under the bar, and not under the
+                // queue.
                 if (isUp)
                   _StatusInk(
                     ink: _statusInk,
                     animation: _animation,
+                    geometry: _geometry,
                     height: _topInset,
                   ),
                 if (isUp && !isSettled)
@@ -723,16 +726,20 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
 }
 
 /// The status bar's icons as the Now Playing picture wants them, while the
-/// panel is at least half way to that page and short of half way to the queue.
+/// top edge of the page is under the upper half of the bar (the picture is what
+/// shows behind the icons) and short of half way to the queue, whose ground
+/// comes in behind them.
 class _StatusInk extends StatelessWidget {
   const _StatusInk({
     required this.ink,
     required this.animation,
+    required this.geometry,
     required this.height,
   });
 
   final ValueListenable<Brightness?> ink;
   final Animation<double> animation;
+  final KPanelGeometry Function() geometry;
   final double height;
 
   @override
@@ -741,7 +748,9 @@ class _StatusInk extends StatelessWidget {
     builder: (context, _) {
       final icons = ink.value;
       final at = animation.value;
-      if (icons == null || at < 0.5 || at >= 1.5) {
+      if (icons == null ||
+          at >= 1.5 ||
+          geometry().rectAt(at).top > height / 2) {
         return const SizedBox.shrink();
       }
       return Positioned(

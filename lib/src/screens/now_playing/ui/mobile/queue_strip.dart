@@ -25,12 +25,24 @@ FlightLook nowPlayingFlightLook(
   Color? shade,
   double shadeHeight = 0,
   ArcGeometry? arc,
+  double? album,
+  double? label,
+  double Function()? turn,
+  bool Function()? paused,
 }) => FlightLook(
   title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-  coverRadius: bleed || arc != null
+  coverRadius: label != null
+      ? BorderRadius.circular(label / 2)
+      : bleed || arc != null
       ? BorderRadius.zero
+      : album != null
+      ? KDiscCover.albumRadius
       : _nowPlayingCoverRadius,
+  coverDecodeSize: label ?? album,
+  coverTurn: turn,
+  coverPaused: paused,
+  coverOnRecord: label != null || album != null,
   coverArc: arc,
   coverFade: bleed ? NowPlayingBleed.fade : 0,
   coverShade: shade,
@@ -97,6 +109,8 @@ class StripCover extends ConsumerWidget {
         round != null || (from?.coverFade ?? 0) > 0 || (to?.coverFade ?? 0) > 0;
     final fullDecode =
         decodeSize ??
+        from?.coverDecodeSize ??
+        to?.coverDecodeSize ??
         NowPlayingCoverBox.fullDecodeSizeOf(context, bleed: bleed);
     final cover = Stack(
       fit: StackFit.passthrough,
@@ -119,6 +133,7 @@ class StripCover extends ConsumerWidget {
       ],
     );
     if (round != null) return _round(context, cover, round, radius);
+    if (_turnAt(t) case final turn?) return _label(cover, turn);
     if (fade.depth == 0 || fade.strength == 0) return cover;
     final stops = NowPlayingBleed.fadeStops(fade.depth);
     // Over what flies behind it: the ground is not at hand out here.
@@ -191,6 +206,32 @@ class StripCover extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// The turntable's label: it leaves its record over the first 30 % of the
+  /// way and is back on it over the last.
+  Widget _label(Widget cover, double turn) {
+    final leaving = from?.coverTurn != null;
+    final look = leaving ? from! : to!;
+    return KRecordLabel(
+      labelShare: turntableLabelShare,
+      holeShare: turntableHoleShare,
+      paused: look.coverPaused!(),
+      strength: (1 - (leaving ? t : 1 - t) / recordFadeShare).clamp(0.0, 1.0),
+      angle: turn,
+      child: cover,
+    );
+  }
+
+  /// How far the flying label is turned: all of its surface's angle there,
+  /// taken the short way, none at the other end.
+  double? _turnAt(double t) {
+    final leaving = from?.coverTurn != null;
+    final turn = leaving ? from!.coverTurn! : to?.coverTurn;
+    if (turn == null) return null;
+    var angle = turn() % (2 * math.pi);
+    if (angle > math.pi) angle -= 2 * math.pi;
+    return angle * (leaving ? 1 - t : t).clamp(0.0, 1.0);
   }
 
   /// The faded share of the cover and how far that fade has come in: it

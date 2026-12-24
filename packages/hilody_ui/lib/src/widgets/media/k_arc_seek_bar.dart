@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'arc_geometry.dart';
@@ -13,6 +12,7 @@ import 'k_seek_skin.dart';
 import 'k_seek_skin_layer.dart';
 import 'k_seek_state.dart';
 import 'k_seek_time_bubble.dart';
+import 'seek_band_hit.dart';
 import 'seek_colors.dart';
 import 'seek_drag_tracker.dart';
 import 'seek_focus_tracker.dart';
@@ -373,9 +373,9 @@ class _KArcSeekBarState extends State<KArcSeekBar>
               },
           ),
       if (_seekable || _drag.seeking)
-        _AlongDragRecognizer:
-            GestureRecognizerFactoryWithHandlers<_AlongDragRecognizer>(
-              _AlongDragRecognizer.new,
+        AlongDragRecognizer:
+            GestureRecognizerFactoryWithHandlers<AlongDragRecognizer>(
+              AlongDragRecognizer.new,
               (r) => r
                 ..gestureSettings = settings
                 ..isFree = (() => _fingers.isEmpty)
@@ -448,7 +448,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
               ),
             ),
             Positioned.fill(
-              child: _BandHit(
+              child: SeekBandHit(
                 onBand: (p) => _track.onBand(p),
                 onPointer: _pointer,
                 child: RawGestureDetector(
@@ -586,103 +586,6 @@ class _KArcSeekBarState extends State<KArcSeekBar>
         if (_keyboard) CustomPaint(painter: _RingPainter(out, scheme.primary)),
       ],
     );
-  }
-}
-
-/// Takes pointers on the band only, and lets them through to what lies under.
-class _BandHit extends SingleChildRenderObjectWidget {
-  const _BandHit({
-    required this.onBand,
-    required this.onPointer,
-    required Widget super.child,
-  });
-
-  final bool Function(Offset local) onBand;
-  final void Function(PointerEvent event) onPointer;
-
-  @override
-  _RenderBandHit createRenderObject(BuildContext context) =>
-      _RenderBandHit(onBand, onPointer);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderBandHit renderObject) {
-    renderObject
-      ..onBand = onBand
-      ..onPointer = onPointer;
-  }
-}
-
-class _RenderBandHit extends RenderProxyBox {
-  _RenderBandHit(this.onBand, this.onPointer);
-
-  bool Function(Offset local) onBand;
-  void Function(PointerEvent event) onPointer;
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (!size.contains(position) || !onBand(position)) return false;
-    hitTestChildren(result, position: position);
-    result.add(BoxHitTestEntry(this, position));
-    return false;
-  }
-
-  @override
-  void handleEvent(PointerEvent event, BoxHitTestEntry entry) =>
-      onPointer(event);
-}
-
-/// A drag that is taken only when it starts out along the track, decided
-/// before any other recognizer reaches its own slop.
-class _AlongDragRecognizer extends PanGestureRecognizer {
-  late bool Function(Offset delta) runsAlong;
-
-  /// Whether no finger is on the band yet.
-  late bool Function() isFree;
-
-  Offset _origin = Offset.zero;
-  bool _decided = false;
-
-  /// Only [handleEvent] accepts: the inherited pan adds up the whole way of the
-  /// finger, so one that trembles in place would get there.
-  @override
-  bool hasSufficientGlobalDistanceToAccept(
-    PointerDeviceKind pointerDeviceKind,
-    double? deviceTouchSlop,
-  ) => false;
-
-  @override
-  bool isPointerAllowed(PointerEvent event) =>
-      isFree() && event is PointerDownEvent && super.isPointerAllowed(event);
-
-  /// The inherited one rejects the finger already being followed.
-  @override
-  void handleNonAllowedPointer(PointerDownEvent event) {}
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    _origin = event.position;
-    _decided = false;
-    super.addAllowedPointer(event);
-  }
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (!_decided && event is PointerMoveEvent) {
-      final delta = event.position - _origin;
-      // The full slop, so a wobbling tap stays a tap. The band is first on the
-      // pointer's route, so this still decides ahead of the drags under it.
-      if (delta.distance > computeHitSlop(event.kind, gestureSettings)) {
-        _decided = true;
-        if (runsAlong(delta)) {
-          resolve(GestureDisposition.accepted);
-        } else {
-          resolve(GestureDisposition.rejected);
-          stopTrackingPointer(event.pointer);
-          return;
-        }
-      }
-    }
-    super.handleEvent(event);
   }
 }
 

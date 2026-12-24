@@ -128,7 +128,7 @@ double _contrast(Color a, Color b) {
 void main() {
   test('the cover is square by default and for a kind not known', () {
     expect(nowPlayingCoverSetting.defaultValue, NowPlayingCoverKind.square);
-    expect(() => nowPlayingCoverSetting.decode('disc'), throwsFormatException);
+    expect(() => nowPlayingCoverSetting.decode('vinyl'), throwsFormatException);
   });
 
   testWidgets('the picture runs from the top edge across the window', (
@@ -239,39 +239,43 @@ void main() {
     },
   );
 
-  testWidgets('the bar switches when the panel is half open', (tester) async {
+  testWidgets('the icons are the picture\'s only while it is under the bar', (
+    tester,
+  ) async {
     await _open(tester);
     final g = await tester.startGesture(const Offset(200, 120));
+    // Past the slop the page goes down with the finger.
     await g.moveBy(const Offset(0, 40));
-    await g.moveBy(const Offset(0, 200));
+    await g.moveBy(const Offset(0, -34));
+    await tester.pump();
+    expect(statusBarIcons(tester), Brightness.light);
+    // Pulled down a third of the way: the page behind is under the bar.
+    await g.moveBy(const Offset(0, 250));
     await tester.pump();
     final state = panelState(tester);
     expect(state.value, inExclusiveRange(0.5, 1));
-    expect(statusBarIcons(tester), Brightness.light);
-    await g.moveBy(const Offset(0, 420));
-    await tester.pump();
-    expect(state.value, lessThan(0.5));
     expect(statusBarIcons(tester), isNull);
-    await g.moveBy(const Offset(0, -640));
+    // And back.
+    await g.moveBy(const Offset(0, -256));
+    await tester.pump();
+    expect(statusBarIcons(tester), Brightness.light);
     await g.up();
     await settlePanel(tester);
   });
 
-  testWidgets('a song change with the panel half open keeps the bar right', (
+  testWidgets('a song change with the page barely pulled keeps the bar right', (
     tester,
   ) async {
     final host = await _open(tester);
     final g = await tester.startGesture(const Offset(200, 120));
     await g.moveBy(const Offset(0, 40));
-    await g.moveBy(const Offset(0, 200));
+    await g.moveBy(const Offset(0, -34));
     await tester.pump();
     host.container.read(_top.notifier).set(Colors.white);
     await host.run(tester, host.h.c.next);
     await settleIo(tester);
     await tester.pump();
-    expect(panelState(tester).value, inExclusiveRange(0.5, 1));
     expect(statusBarIcons(tester), Brightness.dark);
-    await g.moveBy(const Offset(0, -240));
     await g.up();
     await settlePanel(tester);
   });

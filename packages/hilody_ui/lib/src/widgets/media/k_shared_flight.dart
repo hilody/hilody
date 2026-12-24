@@ -11,8 +11,14 @@ class KFlightLayer {
     this.fromVisible,
     this.toVisible,
     this.horizontalCurve,
+    this.reaches,
     required this.builder,
   });
+
+  /// The piece draws past its box (it turns): it is clipped only where the
+  /// visible rect cuts its top or bottom, never at the sides. Read every
+  /// tick: the surface that says so may not be built when the flight is.
+  final bool Function()? reaches;
 
   /// Read every tick, in the flight's own coordinates. Null when the start
   /// surface is gone: the piece fades in at [to] instead of flying.
@@ -128,6 +134,7 @@ class KSharedFlight extends StatelessWidget {
         _positioned(
           rect: from,
           visible: fromVis ?? from,
+          reaches: layer.reaches?.call() ?? false,
           child: RepaintBoundary(child: layer.builder(context, from, 0)),
         ),
       ];
@@ -175,6 +182,7 @@ class KSharedFlight extends StatelessWidget {
       _positioned(
         rect: rect,
         visible: vis,
+        reaches: layer.reaches?.call() ?? false,
         child: RepaintBoundary(child: layer.builder(context, rect, t)),
       ),
     ];
@@ -183,19 +191,32 @@ class KSharedFlight extends StatelessWidget {
   Widget _positioned({
     required Rect rect,
     required Rect visible,
+    bool reaches = false,
     required Widget child,
   }) {
     final local = visible.shift(-rect.topLeft);
-    final needsClip =
-        local.left > 0.01 ||
-        local.top > 0.01 ||
-        local.right < rect.width - 0.01 ||
-        local.bottom < rect.height - 0.01;
+    final top = local.top > 0.01;
+    final bottom = local.bottom < rect.height - 0.01;
+    final Rect? clip;
+    if (reaches) {
+      // Only where the page scrolls: the screen itself cuts the sides. Always
+      // clipped, so that the piece keeps its state as a cut comes and goes.
+      final reach = rect.longestSide;
+      clip = Rect.fromLTRB(
+        -reach,
+        top ? local.top : -reach,
+        rect.width + reach,
+        bottom ? local.bottom : rect.height + reach,
+      );
+    } else {
+      final sides = local.left > 0.01 || local.right < rect.width - 0.01;
+      clip = sides || top || bottom ? local : null;
+    }
     return Positioned.fromRect(
       rect: rect,
-      child: needsClip
-          ? ClipRect(clipper: _RectClipper(local), child: child)
-          : child,
+      child: clip == null
+          ? child
+          : ClipRect(clipper: _RectClipper(clip), child: child),
     );
   }
 }

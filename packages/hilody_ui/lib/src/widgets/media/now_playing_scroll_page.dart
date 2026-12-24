@@ -14,6 +14,8 @@ import 'now_playing_arc_layout.dart';
 import 'now_playing_arc_stack.dart';
 import 'now_playing_bleed.dart';
 import 'now_playing_cover_box.dart';
+import 'now_playing_turntable_layout.dart';
+import 'turntable_geometry.dart';
 
 /// How much of the window's height a picture grown past the square cover's
 /// place takes at most.
@@ -33,6 +35,27 @@ enum NowPlayingLyricsKind {
 
   /// The lyrics between the title and the seek bar.
   title,
+}
+
+/// The pieces of the turntable; [NowPlayingScrollPage] places them. [below]
+/// is the page's block under the title without the seek band, [seekBand] what
+/// that band would have taken, and [stage] fills the stage, below a
+/// [NowPlayingBleed] as high as it.
+class NowPlayingTurntableParts {
+  const NowPlayingTurntableParts({
+    required this.below,
+    required this.seekBand,
+    required this.stage,
+  });
+
+  final Widget below;
+  final double seekBand;
+  final Widget Function(
+    BuildContext context,
+    TurntableGeometry geometry,
+    NowPlayingLyricsKind drawn,
+  )
+  stage;
 }
 
 /// How the phone Now Playing page is laid out: the gap over the cover, the
@@ -296,7 +319,12 @@ class NowPlayingScrollPage extends StatelessWidget {
     this.lyricsSideUp = false,
     this.topCovered,
     this.arc,
+    this.turntable,
   });
+
+  /// Given (with [bleed], an upright window), the turntable stands over the
+  /// full bleed where it fits (see [nowPlayingTurntable]).
+  final NowPlayingTurntableParts? turntable;
 
   /// Given, the round cover kind is tried first (with [bleed], an upright
   /// window); where it does not fit the page is the full bleed.
@@ -421,6 +449,26 @@ class NowPlayingScrollPage extends StatelessWidget {
   final TallRow? cardRow;
   final TallRow? blockRow;
 
+  /// The turntable's stage; it draws its own status bar shade, so that the
+  /// shade goes with it in a flight.
+  Widget _turntable(
+    BuildContext context,
+    NowPlayingLayout layout,
+    NowPlayingTurntable over,
+    double topInset,
+  ) => SizedBox(
+    height: over.stage,
+    width: double.infinity,
+    child: NowPlayingBleed(
+      height: over.stage,
+      topInset: topInset,
+      child: Builder(
+        builder: (context) =>
+            turntable!.stage(context, over.geometry, layout.lyrics),
+      ),
+    ),
+  );
+
   /// The picture with its fade and the status bar shade, in the room the
   /// square cover and the gaps around it take.
   Widget _bleed(
@@ -428,7 +476,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     NowPlayingLayout layout,
     double topInset,
   ) => SizedBox(
-    height: _bleedHeight(layout, topInset),
+    height: bleedHeight(layout, topInset),
     width: double.infinity,
     child: Align(
       alignment: Alignment.topCenter,
@@ -475,7 +523,7 @@ class NowPlayingScrollPage extends StatelessWidget {
 
   /// The room of the picture: the square cover's with its gaps, or what a
   /// grown picture takes.
-  static double _bleedHeight(NowPlayingLayout layout, double topInset) =>
+  static double bleedHeight(NowPlayingLayout layout, double topInset) =>
       math.max(
         topInset + layout.gap + layout.side + coverGap,
         layout.picture + lineGap,
@@ -494,23 +542,36 @@ class NowPlayingScrollPage extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final topInset = bleed ? MediaQuery.viewPaddingOf(context).top : 0.0;
-      final layout = nowPlayingLayout(
-        width: box.maxWidth,
-        height: box.maxHeight - topInset,
-        bleed: bleed,
-        topInset: topInset,
-        bottomInset: MediaQuery.viewPaddingOf(context).bottom,
-        screenHeight: MediaQuery.sizeOf(context).height,
-        below: reservedBelow,
-        line: lineHeight,
-        titleLine: titleLineHeight,
-        deck: deckHeight,
-        // Kept while the lyrics are hidden: the cover must not move.
-        cardRow: cardRow,
-        blockRow: blockRow,
-        chosen: lyrics,
-        arc: arc?.needs,
-      );
+      NowPlayingLayout layoutFor(NowPlayingLyricsKind chosen) =>
+          nowPlayingLayout(
+            width: box.maxWidth,
+            height: box.maxHeight - topInset,
+            bleed: bleed,
+            topInset: topInset,
+            bottomInset: MediaQuery.viewPaddingOf(context).bottom,
+            screenHeight: MediaQuery.sizeOf(context).height,
+            below: reservedBelow,
+            line: lineHeight,
+            titleLine: titleLineHeight,
+            deck: deckHeight,
+            // Kept while the lyrics are hidden: the cover must not move.
+            cardRow: cardRow,
+            blockRow: blockRow,
+            chosen: chosen,
+            arc: arc?.needs,
+          );
+      final over = turntable == null || !bleed
+          ? null
+          : nowPlayingTurntable(
+              layoutFor: layoutFor,
+              chosen: lyrics,
+              width: box.maxWidth,
+              topInset: topInset,
+              seekBand: turntable!.seekBand,
+              pixelRatio: MediaQuery.devicePixelRatioOf(context),
+            );
+      final layout = over?.layout ?? layoutFor(lyrics);
+      final deckStage = over?.turntable;
       final round = layout.arc;
       final blockInRound =
           layout.lyrics == NowPlayingLyricsKind.under ||
@@ -550,6 +611,9 @@ class NowPlayingScrollPage extends StatelessWidget {
                     key: const ValueKey('below'),
                     child: arc!.controls,
                   ),
+                ] else if (deckStage != null) ...[
+                  _turntable(context, layout, deckStage, topInset),
+                  const SizedBox(height: lineGap),
                 ] else if (bleed)
                   _bleed(context, layout, topInset)
                 else ...[
@@ -565,7 +629,10 @@ class NowPlayingScrollPage extends StatelessWidget {
                   KeyedSubtree(key: const ValueKey('title'), child: title),
                   if (layout.lyrics == NowPlayingLyricsKind.title)
                     _block(context, titleLine, titleLineHeight, gapAbove: true),
-                  KeyedSubtree(key: const ValueKey('below'), child: below),
+                  KeyedSubtree(
+                    key: const ValueKey('below'),
+                    child: deckStage == null ? below : turntable!.below,
+                  ),
                 ],
                 if (!layout.deckPinned) drawnDeck,
               ],
@@ -587,7 +654,10 @@ class NowPlayingScrollPage extends StatelessWidget {
           height: topInset,
           // Where the first text reaches the bar.
           from:
-              (round?.textTop ?? _bleedHeight(layout, topInset)) -
+              (round?.textTop ??
+                  (deckStage == null
+                      ? bleedHeight(layout, topInset)
+                      : deckStage.stage + lineGap)) -
               topInset -
               KSpace.x8,
           covered: topCovered,

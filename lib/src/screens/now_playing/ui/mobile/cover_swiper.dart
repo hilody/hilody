@@ -26,8 +26,19 @@ class CoverSwiper extends StatefulWidget {
     this.swipe,
     this.previousCover,
     this.nextCover,
+    this.step,
+    this.locked,
     required this.child,
   });
+
+  /// True while the finger belongs elsewhere (the tonearm is held): a swipe
+  /// then does nothing.
+  final bool Function()? locked;
+
+  /// How far apart the pages stand, as for the records: a neighbour is that
+  /// far off and a drag past 25 % of this widget's width changes track. Null: a
+  /// page is that width and 25 % of the cover does it.
+  final double? step;
 
   /// The motion, when others follow it too; its owner reports a track change
   /// to it. Null makes one, told by [entryId].
@@ -65,6 +76,11 @@ class _CoverSwiperState extends State<CoverSwiper>
   /// is not one.
   bool _taken = false;
 
+  /// The drag under the finger began while locked.
+  bool _lockedDrag = false;
+
+  bool get _isLocked => widget.locked?.call() ?? false;
+
   @override
   void dispose() {
     _own?.dispose();
@@ -78,7 +94,13 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _start(DragStartDetails _) {
+    _lockedDrag = _isLocked;
+    if (_lockedDrag) return;
     final width = context.size?.width ?? 1;
+    if (widget.step case final step?) {
+      _swipe.start(side: width, step: step);
+      return;
+    }
     final side =
         context.getInheritedWidgetOfExactType<NowPlayingBleed>() == null
         ? NowPlayingCoverBox.sideWithin(width, widget.heightBudget)
@@ -87,7 +109,8 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _end(DragEndDetails d) {
-    if (_taken) {
+    if (_lockedDrag) return;
+    if (_taken || _isLocked) {
       _swipe.cancel(context);
       return;
     }
@@ -118,9 +141,15 @@ class _CoverSwiperState extends State<CoverSwiper>
         return Offstage(
           offstage: place != 0 && (d == 0 || place != coming),
           child: Transform.translate(
-            offset: Offset(still ? 0 : _swipe.offset, 0),
+            offset: Offset(
+              still ? 0 : _swipe.offset + place * (widget.step ?? 0),
+              0,
+            ),
             child: FractionalTranslation(
-              translation: Offset(still ? 0 : place.toDouble(), 0),
+              translation: Offset(
+                still || widget.step != null ? 0 : place.toDouble(),
+                0,
+              ),
               child: Opacity(opacity: opacity, child: child),
             ),
           ),
@@ -148,11 +177,14 @@ class _CoverSwiperState extends State<CoverSwiper>
         behavior: HitTestBehavior.translucent,
         dragStartBehavior: DragStartBehavior.down,
         onHorizontalDragStart: _start,
-        onHorizontalDragUpdate: (d) => _swipe.update(
-          d.delta.dx,
-          hasPrevious: widget.hasPrevious,
-          hasNext: widget.hasNext,
-        ),
+        onHorizontalDragUpdate: (d) {
+          if (_lockedDrag || _isLocked) return;
+          _swipe.update(
+            d.delta.dx,
+            hasPrevious: widget.hasPrevious,
+            hasNext: widget.hasNext,
+          );
+        },
         onHorizontalDragEnd: _end,
         child: Stack(
           children: [

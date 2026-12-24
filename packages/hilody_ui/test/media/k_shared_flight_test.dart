@@ -185,6 +185,46 @@ void main() {
     },
   );
 
+  testWidgets('a piece that reaches past its box stays mounted as a cut '
+      'goes, and is never cut at the sides', (tester) async {
+    final progress = ValueNotifier<double>(0);
+    addTearDown(progress.dispose);
+    await tester.pumpWidget(
+      host(
+        SizedBox.expand(
+          child: KSharedFlight(
+            progress: progress,
+            layers: [
+              KFlightLayer(
+                from: () => _from,
+                to: () => _to,
+                fromVisible: () => const Rect.fromLTWH(60, 200, 100, 100),
+                reaches: () => true,
+                builder: (context, rect, t) =>
+                    const SizedBox(key: ValueKey('piece')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final piece = find.byKey(const ValueKey('piece'));
+    Rect clip() => tester
+        .widget<ClipRect>(
+          find.ancestor(of: piece, matching: find.byType(ClipRect)).first,
+        )
+        .clipper!
+        .getClip(tester.getSize(piece));
+    final element = tester.element(piece);
+    expect(clip().top, 100);
+    expect(clip().left, lessThan(0));
+    expect(clip().right, greaterThan(_from.width));
+    progress.value = 1;
+    await tester.pump();
+    expect(clip().top, lessThan(0));
+    expect(tester.element(piece), same(element));
+  });
+
   testWidgets('each layer repaints on its own', (tester) async {
     final progress = ValueNotifier<double>(0);
     addTearDown(progress.dispose);
