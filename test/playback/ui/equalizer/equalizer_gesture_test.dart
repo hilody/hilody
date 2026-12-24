@@ -64,6 +64,11 @@ void main() {
       2 * KKnob.pixelsPerUnit,
     );
     final band = await dragUp(tester, dotOf(tester, 5), 40);
+    // Away from the dot a finger would select its band.
+    final selected = painterOf(tester).selected;
+    await tester.tapAt(dotOf(tester, 7) + const Offset(0, 60));
+    await tester.pump();
+    expect(painterOf(tester).selected, selected);
     final compare = await tester.startGesture(tester.getCenter(_compare));
     await tester.pump();
     expect(host.heard.enabled, isTrue);
