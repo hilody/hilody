@@ -327,6 +327,17 @@ void main() {
     );
     expect(find.byType(KTonearm), findsOneWidget);
     expect(find.byType(KStatusScrim), findsOneWidget);
+    // It goes with the stage in a flight.
+    expect(
+      find.ancestor(
+        of: find.byType(KStatusScrim),
+        matching: find.descendant(
+          of: find.byType(NowPlayingTurntableStage),
+          matching: find.byType(KPanelFade),
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(statusBarIcons(tester), isNotNull);
   });
 
@@ -481,6 +492,23 @@ void main() {
               ? Matrix4.identity()
               : tester.widget<Transform>(turn.first).transform;
           final turned = math.atan2(matrix.entry(1, 0), matrix.entry(0, 0));
+          // Turned, it is not cut to the box it flies in.
+          final clip = find.ancestor(
+            of: flying,
+            matching: find.byType(ClipRect),
+          );
+          if (turned.abs() > 0.5 && clip.evaluate().isNotEmpty) {
+            final size = tester.getSize(clip.first);
+            final cut = tester
+                .widget<ClipRect>(clip.first)
+                .clipper
+                ?.getClip(size);
+            if (cut != null) {
+              // The left side is off the screen's edge at first; the right is
+              // not.
+              expect(cut.right, greaterThan(size.width));
+            }
+          }
           if (!sawStart) {
             sawStart = true;
             // It leaves from the label, at the label's angle.

@@ -11,8 +11,13 @@ class KFlightLayer {
     this.fromVisible,
     this.toVisible,
     this.horizontalCurve,
+    this.reaches = false,
     required this.builder,
   });
+
+  /// The piece draws past its box (it turns): only the sides of the box that
+  /// the visible rect cuts are clipped.
+  final bool reaches;
 
   /// Read every tick, in the flight's own coordinates. Null when the start
   /// surface is gone: the piece fades in at [to] instead of flying.
@@ -128,6 +133,7 @@ class KSharedFlight extends StatelessWidget {
         _positioned(
           rect: from,
           visible: fromVis ?? from,
+          reaches: layer.reaches,
           child: RepaintBoundary(child: layer.builder(context, from, 0)),
         ),
       ];
@@ -175,6 +181,7 @@ class KSharedFlight extends StatelessWidget {
       _positioned(
         rect: rect,
         visible: vis,
+        reaches: layer.reaches,
         child: RepaintBoundary(child: layer.builder(context, rect, t)),
       ),
     ];
@@ -183,6 +190,7 @@ class KSharedFlight extends StatelessWidget {
   Widget _positioned({
     required Rect rect,
     required Rect visible,
+    bool reaches = false,
     required Widget child,
   }) {
     final local = visible.shift(-rect.topLeft);
@@ -191,10 +199,21 @@ class KSharedFlight extends StatelessWidget {
         local.top > 0.01 ||
         local.right < rect.width - 0.01 ||
         local.bottom < rect.height - 0.01;
+    final reach = rect.longestSide;
+    final clip = !reaches
+        ? local
+        : Rect.fromLTRB(
+            local.left > 0.01 ? local.left : -reach,
+            local.top > 0.01 ? local.top : -reach,
+            local.right < rect.width - 0.01 ? local.right : rect.width + reach,
+            local.bottom < rect.height - 0.01
+                ? local.bottom
+                : rect.height + reach,
+          );
     return Positioned.fromRect(
       rect: rect,
       child: needsClip
-          ? ClipRect(clipper: _RectClipper(local), child: child)
+          ? ClipRect(clipper: _RectClipper(clip), child: child)
           : child,
     );
   }

@@ -449,7 +449,8 @@ class NowPlayingScrollPage extends StatelessWidget {
   final TallRow? cardRow;
   final TallRow? blockRow;
 
-  /// The turntable's stage with the status bar shade.
+  /// The turntable's stage; it draws its own status bar shade, so that the
+  /// shade goes with it in a flight.
   Widget _turntable(
     BuildContext context,
     NowPlayingLayout layout,
@@ -458,30 +459,13 @@ class NowPlayingScrollPage extends StatelessWidget {
   ) => SizedBox(
     height: over.stage,
     width: double.infinity,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        NowPlayingBleed(
-          height: over.stage,
-          topInset: topInset,
-          child: Builder(
-            builder: (context) =>
-                turntable!.stage(context, over.geometry, layout.lyrics),
-          ),
-        ),
-        if (scrim case final color? when topInset > 0)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topInset * 2,
-            child: KStatusScrim(
-              color: lyricsSideUp && layout.lyrics == NowPlayingLyricsKind.cover
-                  ? Colors.black
-                  : color,
-            ),
-          ),
-      ],
+    child: NowPlayingBleed(
+      height: over.stage,
+      topInset: topInset,
+      child: Builder(
+        builder: (context) =>
+            turntable!.stage(context, over.geometry, layout.lyrics),
+      ),
     ),
   );
 

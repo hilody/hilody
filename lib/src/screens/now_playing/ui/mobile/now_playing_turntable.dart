@@ -38,7 +38,11 @@ class NowPlayingTurntableStage extends ConsumerStatefulWidget {
     this.twoSided = false,
     this.onOpenLyrics,
     this.panelProgress,
+    this.scrim,
   });
+
+  /// The colour shading the status bar over the stage; null draws none.
+  final Color? scrim;
 
   final TurntableGeometry geometry;
   final FlightSource flight;
@@ -99,7 +103,8 @@ class _NowPlayingTurntableStageState
     final loaded = trackId == null
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
-    final stage = NowPlayingBleed.maybeOf(context)!.height;
+    final bleed = NowPlayingBleed.maybeOf(context)!;
+    final stage = bleed.height;
     final lyricsUp = widget.twoSided && ref.watch(lyricsCoverSideProvider);
     // Read now: a skip can be sent after this element is gone.
     final player = ref.read(playerControllerProvider);
@@ -264,6 +269,14 @@ class _NowPlayingTurntableStageState
                     ),
                   ),
                 ),
+                if (widget.scrim case final color? when bleed.topInset > 0)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: bleed.topInset * 2,
+                    child: KStatusScrim(color: color),
+                  ),
               ],
             ),
           ),

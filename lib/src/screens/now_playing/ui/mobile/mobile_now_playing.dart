@@ -438,6 +438,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   twoSided: twoSided,
                   onOpenLyrics: widget.onOpenLyrics,
                   panelProgress: widget.panelProgress,
+                  scrim: dark ? Colors.black : scrim,
                 ),
               );
             },
