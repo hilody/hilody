@@ -87,6 +87,62 @@ void main() {
       );
     });
 
+    group('a size stated too small', () {
+      // 128 kbps at 44.1 kHz: 417 bytes a frame. MPEG-2, 64 kbps at
+      // 22.05 kHz: 208.
+      const frame1 = (header: [0xFF, 0xFB, 0x90, 0x00], length: 417);
+      const frame2 = (header: [0xFF, 0xF3, 0x80, 0x00], length: 208);
+      Uint8List frames(({List<int> header, int length}) f, int count) =>
+          concat([
+            for (var i = 0; i < count; i++) ...[
+              f.header,
+              Uint8List(f.length - 4)..fillRange(0, f.length - 4, 0x55),
+            ],
+          ]);
+      Uint8List junk(int length) =>
+          Uint8List(length)..fillRange(0, length, 0x43);
+      final rest = junk(_window);
+
+      test('the frames after the rest of the tag are found', () {
+        for (final f in [frame1, frame2]) {
+          final head = concat([id3Tag(881), junk(575), frames(f, 3), rest]);
+          expect(_sniff(head), _format('mp3'));
+        }
+      });
+
+      test('at most 4 KiB on', () {
+        Uint8List after(int length) =>
+            concat([id3Tag(881), junk(length), frames(frame1, 3), rest]);
+        expect(_sniff(after(4095)), _format('mp3'));
+        expect(_sniff(after(4096)), isA<SniffRefused>());
+      });
+
+      test('two frames in a row are not enough', () {
+        final head = concat([id3Tag(881), junk(575), frames(frame1, 2), rest]);
+        expect(_sniff(head), isA<SniffRefused>());
+      });
+
+      test('a playlist marker before the frames is refused', () {
+        final head = concat([id3Tag(881), m3uText(), frames(frame1, 3), rest]);
+        expect(_sniff(head), isA<SniffRefused>());
+      });
+
+      test('a head that ends too early asks for more, a whole body not', () {
+        final head = concat([id3Tag(_window), junk(575)]);
+        expect(
+          _sniff(head),
+          isA<SniffNeedMore>().having(
+            (r) => r.atLeast,
+            'atLeast',
+            _window + 10 + 4096 + 3 * 1441,
+          ),
+        );
+        expect(_sniff(head, total: head.length), isA<SniffRefused>());
+        final song = concat([head, frames(frame1, 3)]);
+        expect(_sniff(song, total: song.length), _format('mp3'));
+      });
+    });
+
     test('non syncsafe size is refused', () {
       final tag = id3Tag(10)..[7] = 0x80;
       expect(_sniff(concat([tag, mp3Stream(_window)])), isA<SniffRefused>());
