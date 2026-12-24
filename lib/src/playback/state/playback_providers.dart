@@ -24,6 +24,7 @@ import '../domain/playback_loading.dart';
 import '../domain/playback_views.dart';
 import '../domain/silence_resume_limits.dart';
 import 'audio_engine_provider.dart';
+import 'equalizer_sync.dart';
 import 'listen_recorder_provider.dart';
 import 'playback_settings_providers.dart';
 import 'player_controller.dart';
@@ -34,6 +35,14 @@ import 'saved_queue_recorder_provider.dart';
 import 'silence_pause.dart';
 import 'sleep_ticker_provider.dart';
 import 'playback_data_providers.dart';
+
+/// Keeps the engine's equalizer on the setting; the equalizer page previews a
+/// drag through it.
+final equalizerSyncProvider = Provider<EqualizerSync>((ref) {
+  final sync = EqualizerSync(settings: ref.read(settingsStoreProvider));
+  ref.onDispose(sync.dispose);
+  return sync;
+});
 
 /// The player. Created by [nowPlayingProvider] and by commands, never while a
 /// widget builds. The engine inside is made on the first load.
@@ -53,6 +62,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
         ? ref.read(queueRowInfoLoaderProvider)(ids)
         : Future.value(const <TrackInfo>[]),
   );
+  final equalizer = ref.read(equalizerSyncProvider);
   final makeEngine = ref.read(audioEngineFactoryProvider);
   final controller = PlayerController(
     repo: ref.read(queueRepositoryProvider),
@@ -62,6 +72,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
     engineFactory: () {
       final engine = makeEngine();
       replayGain.attach(engine);
+      equalizer.attach(engine);
       return engine;
     },
     focus: LiveFocus(ref),
@@ -90,6 +101,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   ref.onDispose(controller.dispose);
   replayGain.watch(controller.queueView);
   ref.onDispose(replayGain.dispose);
+  ref.onDispose(equalizer.detach);
   ref.listen<AsyncValue<int>>(queueTracksChangedProvider, (_, next) {
     if (next is! AsyncData<int>) return;
     replayGain.tracksChanged();
