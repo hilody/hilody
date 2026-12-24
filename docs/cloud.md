@@ -470,7 +470,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   changed after server re-tagging keeps its songs in v1. Both `CloudFavoriteButton` and `openCloudSongMenu` route favorites
   through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
-  cancelled).
+  cancelled). While the favourite state cannot be read, the row heart and the
+  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/
