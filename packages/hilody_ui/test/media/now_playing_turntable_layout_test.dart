@@ -91,6 +91,7 @@ NowPlayingLayout _bleed(
   int text,
   double inset, {
   bool bleed = true,
+  NowPlayingLyricsKind chosen = NowPlayingLyricsKind.card,
 }) {
   final (below, card) = _blocks[text]!;
   return nowPlayingLayout(
@@ -103,26 +104,31 @@ NowPlayingLayout _bleed(
     titleLine: 56,
     deck: 73,
     cardRow: card,
-    chosen: NowPlayingLyricsKind.card,
+    chosen: chosen,
     bleed: bleed,
     topInset: bleed ? 24 : 0,
   );
 }
 
-NowPlayingTurntable? _turntable(Size size, NowPlayingLayout layout) =>
-    nowPlayingTurntable(
-      layout,
-      width: size.width,
-      topInset: 24,
-      seekBand: _seekBand,
-    );
+({NowPlayingLayout layout, NowPlayingTurntable? turntable}) _page(
+  Size size,
+  int text,
+  double inset, {
+  bool bleed = true,
+  NowPlayingLyricsKind chosen = NowPlayingLyricsKind.card,
+}) => nowPlayingTurntable(
+  layoutFor: (at) => _bleed(size, text, inset, bleed: bleed, chosen: at),
+  chosen: chosen,
+  width: size.width,
+  topInset: 24,
+  seekBand: _seekBand,
+);
 
 void main() {
   for (final (size, cells) in _table) {
     test('the turntable at ${size.width} x ${size.height}', () {
       for (final (text, inset, stage, unit) in cells) {
-        final layout = _bleed(size, text, inset.toDouble());
-        final got = _turntable(size, layout);
+        final (:layout, turntable: got) = _page(size, text, inset.toDouble());
         final reason = '$text % text, bottom bar $inset';
         if (unit == null) {
           expect(got, isNull, reason: reason);
@@ -141,9 +147,51 @@ void main() {
     });
   }
 
+  // Window, bottom bar, the chosen place, what is drawn: with the turntable
+  // or the full bleed, and where the lyrics are.
+  const under = NowPlayingLyricsKind.under;
+  const title = NowPlayingLyricsKind.title;
+  const card = NowPlayingLyricsKind.card;
+  for (final (size, inset, chosen, turns, drawn) in [
+    (const Size(360, 760), 24.0, under, true, card),
+    (const Size(360, 780), 48.0, under, true, card),
+    (const Size(393, 786), 24.0, under, true, card),
+    (const Size(412, 800), 24.0, under, true, card),
+    (const Size(360, 760), 24.0, title, true, title),
+    (const Size(360, 780), 48.0, title, true, title),
+    (const Size(393, 786), 24.0, title, true, title),
+    (const Size(412, 800), 24.0, title, true, title),
+    // Both sides of each limit of the range that takes the card.
+    (const Size(360, 728), 24.0, under, true, card),
+    (const Size(360, 729), 24.0, under, true, card),
+    (const Size(360, 766), 24.0, under, true, card),
+    (const Size(360, 767), 24.0, under, true, under),
+    (const Size(360, 704), 24.0, title, true, card),
+    (const Size(360, 705), 24.0, title, true, card),
+    (const Size(360, 734), 24.0, title, true, card),
+    (const Size(360, 735), 24.0, title, true, title),
+    (const Size(393, 759), 24.0, title, true, card),
+    (const Size(393, 760), 24.0, title, true, title),
+    (const Size(412, 805), 24.0, under, true, card),
+    (const Size(412, 806), 24.0, under, true, under),
+    // Not even with the card: the full bleed keeps the lyrics where chosen.
+    (const Size(412, 709), 24.0, title, false, title),
+    (const Size(412, 710), 24.0, title, true, card),
+  ]) {
+    test(
+      'lyrics ${chosen.name} at ${size.width} x ${size.height}, bar $inset',
+      () {
+        final page = _page(size, 100, inset, chosen: chosen);
+        expect(page.turntable != null, turns);
+        expect(page.layout.lyrics, drawn);
+        expect(page.layout, _bleed(size, 100, inset, chosen: drawn));
+      },
+    );
+  }
+
   test('a window that is not upright draws no turntable', () {
     // Room enough, but the page drew no full-bleed picture.
     const size = Size(393, 873);
-    expect(_turntable(size, _bleed(size, 100, 24, bleed: false)), isNull);
+    expect(_page(size, 100, 24, bleed: false).turntable, isNull);
   });
 }
