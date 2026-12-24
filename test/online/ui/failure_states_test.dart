@@ -84,6 +84,10 @@ void main() {
         failed(OnlineFailureKind.busy),
       );
       expect(find.textContaining('đang bận.'), findsOneWidget);
+      expect(
+        find.text('Nguồn đang làm việc khác, ví dụ mở bài hát. Thử lại.'),
+        findsOneWidget,
+      );
       expect(find.text(_serverDown), findsNothing);
       expect(find.text(resultsTitle), findsOneWidget);
       await tester.tap(find.text('Thử lại'));
@@ -259,6 +263,17 @@ void main() {
       expect(find.text(_more), findsNothing);
       await tester.tap(find.text('Thử lại'));
       expect(search.retries, 1);
+    });
+
+    testWidgets('busy: footer says so', (tester) async {
+      await openResults(
+        tester,
+        resultsWithFailedPage(pagingFailed(OnlineFailureKind.busy)),
+      );
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('đang bận.'), findsOneWidget);
+      expect(find.text(_serverDown), findsNothing);
     });
 
     testWidgets('offline: footer says Không có mạng.', (tester) async {
