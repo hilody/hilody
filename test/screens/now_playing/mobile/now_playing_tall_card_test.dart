@@ -34,6 +34,7 @@ import '../../../lyrics/ui/translation/translation_ui_host.dart';
 import '../../../playback/support/ui_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/test_cloud_connections.dart';
 
 const _lines = [
   'Ỗ ẵ Đường về nhà em xa lắm, đi qua những cánh đồng lúa chín vàng ươm',
@@ -458,7 +459,11 @@ void main() {
         songCardDetailsProvider.overrideWith((ref, id) {
           open++;
           ref.onDispose(() => open--);
-          return watchSongDetails(ref.watch(appDatabaseProvider), id);
+          return watchSongDetails(
+            ref.watch(appDatabaseProvider),
+            id,
+            traitsOf: testTraitsOf,
+          );
         }),
       ],
     );

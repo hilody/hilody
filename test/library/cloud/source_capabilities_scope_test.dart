@@ -246,6 +246,19 @@ void main() {
     },
   );
 
+  _scoped('song details of a WebDAV song', SourceKind.webdav, (app) async {
+    final id = await addTrack(app.db, app.sourceId, locator: 'a.mp3');
+    for (final provider in [
+      songDetailsProvider(TrackId(id)),
+      songCardDetailsProvider(TrackId(id)),
+    ]) {
+      final watch = app.container.listen(provider, (_, _) {});
+      final details = (await app.container.read(provider.future))!;
+      expect((details.path, details.cloudTagsPending), ('a.mp3', true));
+      watch.close();
+    }
+  });
+
   _scoped('lyrics of a Subsonic song are not a sidecar', SourceKind.subsonic, (
     app,
   ) async {

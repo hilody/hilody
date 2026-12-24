@@ -107,7 +107,11 @@ void main() {
     );
     expect((await trackLinks(db, TrackId(id)))!.folder!.folderKey, 'Rock/Live');
     expect(
-      (await watchSongDetails(db, TrackId(id)).first)!.folder!.folderKey,
+      (await watchSongDetails(
+        db,
+        TrackId(id),
+        traitsOf: testTraitsOf,
+      ).first)!.folder!.folderKey,
       'Rock/Live',
     );
     expect(
@@ -142,7 +146,14 @@ void main() {
         );
         await db.customStatement("UPDATE tracks SET rel_path='',in_library=1");
         expect((await trackLinks(db, TrackId(id)))!.folder, isNull);
-        expect((await watchSongDetails(db, TrackId(id)).first)!.folder, isNull);
+        expect(
+          (await watchSongDetails(
+            db,
+            TrackId(id),
+            traitsOf: testTraitsOf,
+          ).first)!.folder,
+          isNull,
+        );
       }
       expect(await cloudFolderRoots(db, traitsOf: testTraitsOf), isEmpty);
       expect(await folderRows(db, [dav, sub]), isEmpty);

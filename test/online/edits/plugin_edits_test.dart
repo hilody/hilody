@@ -175,6 +175,7 @@ void main() {
       final details = (await watchSongDetails(
         db,
         TrackId((await stored()).track.id),
+        traitsOf: testTraitsOf,
       ).first)!;
       final text = edited ? '$line feat. X' : line;
       expect(details.artistText, text);

@@ -445,6 +445,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudSubsonicSongRefreshProvider.overrideWithValue(
           touch.refreshSubsonicSong,
         ),
