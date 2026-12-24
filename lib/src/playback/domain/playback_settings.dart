@@ -310,7 +310,16 @@ final Setting<List<EqualizerUserPreset>> equalizerPresetsSetting =
           if (id is! String || id.isEmpty) continue;
           if (name is! String || gains is! List) continue;
           if (presets.any((p) => p.id == id)) continue;
-          if (equalizerNameProblem(name, presets) != null) continue;
+          // A headphone's name is not the user's: no length or repeat rule.
+          if (isHeadphonePreset(id)
+              ? name.trim().isEmpty
+              : equalizerNameProblem(
+                      name,
+                      presets.where((p) => !isHeadphonePreset(p.id)),
+                    ) !=
+                    null) {
+            continue;
+          }
           presets.add(
             EqualizerUserPreset(
               id: id,
