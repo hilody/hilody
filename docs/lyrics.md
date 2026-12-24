@@ -171,9 +171,12 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     truly unplayable tracks return `LocalLyricsRead.unavailable(reason)`.
   - `cloudLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is a separate
     network-backed file-tier reader for `facts.cloudItem != null` on a
-    `RemoteStream` with `CloudOrigin` or a `LocalCopy` (not asked while the
-    network is offline; lyrics embedded in the copy show without waiting for
-    it). It calls `cloudLyricsProvider.fetch`
+    `RemoteStream` with `CloudOrigin` or a `LocalCopy`. For a copy: lyrics
+    embedded in it show without waiting; offline, nothing is asked until the
+    network comes back; a server silent for 3 s
+    (`cloudLyricsCopyWaitProvider`) counts as failed. When the embedded and the
+    server tag both exist, the embedded one stays unless only the server's is
+    synced. It calls `cloudLyricsProvider.fetch`
     (`CloudLyricsImpl`: `StorageProvider.fetchLyrics`, 512-entry per-session
     LRU miss cache skipping transient errors and Subsonic `extensionsPending`,
     per-account drop cancellation, auth failure reporting), parses via

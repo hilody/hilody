@@ -47,6 +47,12 @@ Duration? _noRetry(int count, Object error) => null;
 /// Cloud lyrics port. Inert by default; overridden at the composition root.
 final cloudLyricsProvider = Provider<CloudLyrics>((_) => const NoCloudLyrics());
 
+/// How long a track playing from a local copy waits for server lyrics: its
+/// music is already running, unlike a stream over the same dead link.
+final cloudLyricsCopyWaitProvider = Provider<Duration>(
+  (_) => const Duration(seconds: 3),
+);
+
 const _maxPublishedCloudLyrics = 128;
 
 class _PublishedCloudLyrics
@@ -180,20 +186,35 @@ final cloudLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
     final playable = (await resolver.resolve([id]))[id];
     if (cloudCancel.isCancelled) return const LocalLyricsRead();
     // A cloud track keeps its server lyrics when it plays from a local copy.
-    // With no network there is nothing to wait for.
-    final ask = switch (playable) {
-      RemoteStream(:final origin) => origin is CloudOrigin,
-      LocalCopy() =>
-        ref.read(networkCostProvider).current != NetworkCostLevel.offline,
-      _ => false,
-    };
-    if (!ask) return const LocalLyricsRead();
-    final result = await _readCloudLyrics(
-      id,
-      cloudLyrics,
-      cloudItem,
-      cloudCancel,
-    );
+    // With no network there is nothing to wait for, until it comes back.
+    Duration? wait;
+    switch (playable) {
+      case RemoteStream(:final origin) when origin is CloudOrigin:
+        break;
+      case LocalCopy():
+        final cost = ref.read(networkCostProvider);
+        if (cost.current == NetworkCostLevel.offline) {
+          final back = cost.changes.listen((level) {
+            if (level != NetworkCostLevel.offline) ref.invalidateSelf();
+          });
+          ref.onDispose(back.cancel);
+          return const LocalLyricsRead();
+        }
+        wait = ref.read(cloudLyricsCopyWaitProvider);
+      default:
+        return const LocalLyricsRead();
+    }
+    var read = _readCloudLyrics(id, cloudLyrics, cloudItem, cloudCancel);
+    if (wait != null) {
+      read = read.timeout(
+        wait,
+        onTimeout: () {
+          cloudCancel.cancel();
+          return const LocalLyricsRead();
+        },
+      );
+    }
+    final result = await read;
     if (!cloudCancel.isCancelled &&
         ref.mounted &&
         (result.lrc != null || result.tag != null)) {
@@ -272,8 +293,15 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
       );
     }
   }
+  // A local copy can have both: the embedded tag stays unless only the
+  // server's is timed.
+  final embeddedTag = result.tag;
+  final serverTag = cloudResult?.tag;
+  final useServerTag =
+      embeddedTag == null ||
+      (!embeddedTag.synced && (serverTag?.synced ?? false));
   final pick = pickLocalLyrics(
-    tag: result.tag ?? cloudResult?.tag,
+    tag: useServerTag ? serverTag : embeddedTag,
     lrc: result.lrc ?? cloudResult?.lrc,
     first: first,
   );
