@@ -638,6 +638,36 @@ void main() {
       expect(roles(r), ['user', 'assistant', 'tool', 'user']);
       expect(messagesOf(r)[1]['provider'], {'sig': '1-1'});
     });
+
+    test('an earlier turn that called a tool not offered now is sent as '
+        'text', () {
+      for (final tools in const <List<AiTool>>[
+        [],
+        [FakeTool('get_queue')],
+      ]) {
+        final r = build(twoTurns(binding), tools: tools);
+        expect(hasBlobOrCalls(r), isFalse);
+        expect(roles(r), ['user', 'assistant', 'user']);
+      }
+    });
+
+    test('one call to a tool not offered is enough', () {
+      final history = [
+        user('first'),
+        ...round('1', 1, 'a', ['r']),
+        row(AiMessageRole.assistant, [callPart('x', name: 'gone')]),
+        user('second'),
+      ];
+      expect(hasBlobOrCalls(build(history)), isFalse);
+    });
+
+    test('the running turn keeps its calls, whatever is offered', () {
+      final r = build([
+        user('first'),
+        ...round('1', 1, 'a', ['r']),
+      ], tools: const []);
+      expect(roles(r), ['user', 'assistant', 'tool']);
+    });
   });
 
   group('trimming', () {

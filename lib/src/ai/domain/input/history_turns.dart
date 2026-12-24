@@ -63,6 +63,13 @@ class HistoryTurn {
     return true;
   }
 
+  /// Whether every call of the turn is to a tool in [names].
+  bool callsOnly(Set<String> names) => assistants.every(
+    (r) => r.message.parts.whereType<ToolCallPart>().every(
+      (c) => names.contains(c.name),
+    ),
+  );
+
   /// Whether flattening changes what is sent (it has calls, results or a
   /// blob). A turn that was flattened already keeps tool rows for display
   /// only: they carry neither, so they do not count.
