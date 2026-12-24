@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/library/domain/browse/folder_tree.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/ui/folders/cloud_root_status.dart';
@@ -36,6 +38,7 @@ Future<LibraryHarness> _pumpRoots(
     initial: '/library/folders',
     width: width,
     height: width > 1000 ? 800 : 844,
+    registry: ExtensionRegistry()..install(const [OnlineExtension()]),
     overrides: [
       statusOverride ??
           cloudStatusProvider.overrideWith((ref, uid) => Stream.value(status)),

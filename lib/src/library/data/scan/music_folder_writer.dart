@@ -46,6 +46,7 @@ Future<({SourceWrite write, int sourceId})> addLocalSource(
         account: null,
         configJson: '{}',
         credentialRef: null,
+        scansIntoLibrary: false,
       );
       return (write: SourceWrite.revived, sourceId: id);
     }

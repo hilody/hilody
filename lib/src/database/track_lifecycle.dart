@@ -106,7 +106,7 @@ Future<void> removeSource(DatabaseConnectionUser db, int sourceId, int now) =>
       );
       await _setMount(db, sourceId, false);
       final kind = await _kind(db, sourceId);
-      if (kind == SourceKind.webdav || kind == SourceKind.subsonic) {
+      if (kind != SourceKind.local && kind != SourceKind.plugin) {
         await retireCloudAccount(db, sourceId, now);
       } else {
         await _hideTracks(db, sourceId, now);
@@ -135,7 +135,9 @@ Future<void> setMountEnabled(
 /// Brings a tombstoned source back: rewrites its editable fields, enables
 /// the mount and unhides its tracks as `missing` (never `present`; only a
 /// full scan decides that). Rows covered by a live folder exclusion stay
-/// hidden.
+/// hidden. With [scansIntoLibrary] only songs inside a live library folder
+/// come back; with no folder left, none does. Pass what the source says, never
+/// whether it has folders.
 Future<void> reviveSource(
   DatabaseConnectionUser db,
   int sourceId,
@@ -144,6 +146,7 @@ Future<void> reviveSource(
   required String? account,
   required String configJson,
   required String? credentialRef,
+  required bool scansIntoLibrary,
 }) => _atomically(db, () async {
   await db.customStatement(
     'UPDATE sources SET deleted_at = NULL, name = ?, account = ?, '
@@ -152,7 +155,7 @@ Future<void> reviveSource(
   );
   await _setMount(db, sourceId, true);
   await _unhide(db, sourceId, now, null, null);
-  if (await _kind(db, sourceId) == SourceKind.webdav) {
+  if (scansIntoLibrary) {
     await rehideOutsideLibraryFolders(db, sourceId, now);
   }
 });

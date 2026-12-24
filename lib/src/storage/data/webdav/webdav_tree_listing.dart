@@ -7,20 +7,6 @@ import 'webdav_client.dart';
 import 'webdav_depth1.dart';
 import 'webdav_generic_listing.dart';
 
-/// The runner already checked all supplied roots before opening this stream.
-abstract interface class DavProbedState implements DavBranchState {
-  void recordSidecar(RemoteEntry entry);
-}
-
-/// Optional engine hooks. Returning true certifies that all existing tracks
-/// under this branch are present and have been marked seen for this generation.
-abstract interface class DavBranchState implements ScanStateReader {
-  Future<bool> retainPresentTree(String key, int gen);
-
-  /// Null if this directory's children cannot be reconstructed on resume.
-  Future<List<String>?> listedChildren(String key, int gen);
-}
-
 Stream<ScanBatch> davBreadthFirst(
   WebDavClient client,
   String root,
@@ -48,7 +34,7 @@ Stream<ScanBatch> davBreadthFirst(
         continue;
       }
       if (resume &&
-          state is DavBranchState &&
+          state is ScanBranchState &&
           (await state.readNode(key))?.gen == gen) {
         final children = await state.listedChildren(key, gen);
         if (children != null) {
@@ -82,7 +68,7 @@ Stream<ScanBatch> davBreadthFirst(
           continue;
         }
         if (changes &&
-            state is DavBranchState &&
+            state is ScanBranchState &&
             item.entry.etag != null &&
             (await state.readNode(item.key))?.etag == item.entry.etag &&
             await state.retainPresentTree(item.key, gen)) {
