@@ -489,6 +489,39 @@ void main() {
     await _settle(tester);
   });
 
+  for (final underSlide in [false, true]) {
+    testWidgets('a change that lands late, under '
+        '${underSlide ? 'the slide' : 'the drag'} of a third flick, loses '
+        'no skip', (tester) async {
+      final events = <String>[];
+      var entry = 1;
+      Future<void> land() =>
+          tester.pumpWidget(_swiper(entry: ++entry, events: events));
+      await _pumpApp(tester, _swiper(entry: entry, events: events));
+      Future<TestGesture> flick() async {
+        final g = await tester.startGesture(const Offset(350, 150));
+        await g.moveBy(const Offset(-200, 0));
+        return g;
+      }
+
+      await (await flick()).up();
+      await _finish(tester);
+      await (await flick()).up();
+      // The first change; the second skip is still on its way.
+      await land();
+      final third = await flick();
+      if (!underSlide) await land();
+      await third.up();
+      await tester.pump();
+      if (underSlide) await land();
+      await _finish(tester);
+      expect(events, ['next', 'next', 'next']);
+      await land();
+      await _settle(tester);
+      expect(_x(tester), closeTo(resting, 0.5));
+    });
+  }
+
   testWidgets('a fling against the side the cover is on changes nothing', (
     tester,
   ) async {
