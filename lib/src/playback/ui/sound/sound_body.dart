@@ -15,8 +15,8 @@ import 'sound_volume_section.dart';
 
 /// Content shared by the sound sheet and the sound panel: the title, then
 /// volume, speed, output (Android), the equalizer and the ReplayGain lines.
-/// The title stays put; the rest scrolls when the container is shorter than the content
-/// (large text, landscape, a short window).
+/// The title stays put; the rest scrolls when the container is shorter than the
+/// content (large text, landscape, a short window).
 ///
 /// [density] decides every size. [volumeAutofocus] puts keyboard focus on the
 /// volume slider, ring shown (a panel opened with the keyboard). [onLeave] runs
