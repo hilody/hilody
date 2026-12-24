@@ -21,6 +21,7 @@ import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
+import 'src/extension/domain/local_copies.dart' show localCopiesDirName;
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
 import 'src/fonts/data/font_downloader.dart';
@@ -414,6 +415,10 @@ Future<void> resetRefusedDatabaseData(AppPaths paths) async {
     PluginRunLog.forDataDir(paths.dataDir),
   );
   await SkinSweeper.sweepUnreferenced(SkinFiles(paths.dataDir));
+  // Local copies are named by track id: a new database would hand those ids to
+  // other tracks. A linked folder only loses the link.
+  final copies = Directory('${paths.dataDir.path}/$localCopiesDirName');
+  if (await copies.exists()) await copies.delete(recursive: true);
 }
 
 /// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
