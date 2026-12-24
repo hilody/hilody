@@ -316,4 +316,22 @@ void main() {
     );
     semantics.dispose();
   });
+
+  testWidgets('a preset card shows the keyboard focus ring', (tester) async {
+    await openEqualizer(tester, size: _tall, state: _on(_at(5, 2)));
+    Focus.of(
+      tester.element(
+        find.descendant(of: _card('Rock'), matching: find.text('Rock')),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: _card('Rock'),
+        matching: find.byWidgetPredicate((w) => w is KFocusRing && w.focused),
+      ),
+      findsOneWidget,
+    );
+  });
 }

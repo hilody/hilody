@@ -108,7 +108,8 @@ class _PresetCard extends StatelessWidget {
               : BorderSide(color: scheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: KFocusInkWell(
+          borderRadius: KRadius.md,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
