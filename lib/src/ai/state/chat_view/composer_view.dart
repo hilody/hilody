@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/conversation/ai_message.dart';
@@ -118,9 +120,8 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     // A skill note goes when its skill stops being the chosen one, the loaded
     // song changes or a tool group is switched on.
     ref.listen(composerSkillProvider, (_, next) {
-      if (next case AsyncData(:final value)
-          when state?.skill != null && value?.id != state?.skill?.skillId) {
-        state = null;
+      if (next case AsyncData(:final value)) {
+        _dropWhen((n) => n.skill != null && n.skill?.skillId != value?.id);
       }
     });
     ref.listen(chatLoadedSongProvider, (_, _) => _dropSkillNotice());
@@ -135,8 +136,17 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     return null;
   }
 
-  void _dropSkillNotice() {
-    if (state?.skill != null) state = null;
+  void _dropSkillNotice() => _dropWhen((n) => n.skill != null);
+
+  /// Takes the note off when it is [gone], after the current frame's build: a
+  /// listener that was paused fires while the returning chat builds, where no
+  /// provider may be written.
+  void _dropWhen(bool Function(ComposerNotice note) gone) {
+    final note = state;
+    if (note == null || !gone(note)) return;
+    scheduleMicrotask(() {
+      if (ref.mounted && identical(state, note)) state = null;
+    });
   }
 
   /// A result that comes back after the skill or the chat changed leaves no

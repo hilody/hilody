@@ -490,6 +490,7 @@ void main() {
       s.container.read(fakeSkillsProvider.notifier).set([_clean]);
       await t.pump();
       await t.pump();
+      await t.pump();
       expect(notice, findsNothing);
     });
 
@@ -577,8 +578,58 @@ void main() {
       expect(notice, findsOneWidget);
       s.container.read(song.notifier).next();
       await t.pump();
+      await t.pump();
       expect(notice, findsNothing);
     });
+
+    for (final (what, change) in [
+      ('the song changes', (ProviderContainer c) {}),
+      (
+        'a tool group is switched on',
+        (ProviderContainer c) => c
+            .read(fakeComposerSettingsProvider.notifier)
+            .set(ComposerSettings()),
+      ),
+    ]) {
+      testWidgets('goes quietly when $what behind another page', (t) async {
+        final song = NotifierProvider<_Song, int>(_Song.new);
+        final s = await pumpComposer(
+          t,
+          overrides: [
+            chatLoadedSongProvider.overrideWith((ref) => ref.watch(song)),
+          ],
+        );
+        s.container.read(fakeSkillsProvider.notifier).set(_all);
+        final settings = s.container.read(
+          fakeComposerSettingsProvider.notifier,
+        );
+        settings.set(ComposerSettings(enabledGroups: {}));
+        await _choose(s, _run);
+        s.session.sendResult = missingLyrics(_run);
+        await _type(t, 'hỏi');
+        await pressEnter(t);
+        await t.pump();
+        expect(notice, findsOneWidget);
+
+        unawaited(
+          Navigator.of(t.element(find.byType(TextField)))
+              .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+        );
+        await t.pumpAndSettle();
+        if (what == 'the song changes') {
+          s.container.read(song.notifier).next();
+        } else {
+          change(s.container);
+        }
+        await t.pump();
+        Navigator.of(t.element(find.byType(Scaffold).last)).pop();
+        await t.pumpAndSettle();
+
+        expect(t.takeException(), isNull);
+        expect(notice, findsNothing);
+        expect(s.container.read(composerSendNoticeProvider), isNull);
+      });
+    }
 
     testWidgets('a refused prompt chip leaves the same note', (t) async {
       final s = await pumpComposer(t, promptChips: true);
@@ -599,6 +650,7 @@ void main() {
       await t.pump();
       expect(notice, findsOneWidget);
       settings.set(ComposerSettings());
+      await t.pump();
       await t.pump();
       expect(notice, findsNothing);
     });
