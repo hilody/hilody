@@ -105,6 +105,26 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   or `enqueue`). `savedQueueRecorderProvider` skips identical user-order
   replaces and writes async via `SavedQueueWriter`.
 
+## Local copies of remote tracks
+
+`localCopiesProvider` is null unless an extension keeps copies; then
+`playableResolverProvider` wraps the database resolver in `LocalCopyResolver`
+(`data/local_copy_resolver.dart`), otherwise it is used as is.
+
+- The inner resolver answers first. Only a cloud `RemoteStream`,
+  `Unplayable(remote)`, or `Unplayable(missing)` with a cloud origin can become
+  a `LocalCopy` (a `LocalFile` with the format to pin). Plugin tracks never do.
+- The keeper is not trusted. One query per batch requires a live source that is
+  neither `local` nor `plugin` and a `present`/`remote` track. The file must be
+  `<trackId>.<extension>`, a plain file (not a link) directly in
+  `<dataDir>/offline` (the folder may be a link), with a format in
+  `cloudSniffFormats`. Any doubt keeps the inner answer.
+- A copy that fails to open is refused for the run (until the keeper offers a
+  new entry), reported through `reportBroken`, and its queue entry loads again
+  from the stream: no notice, no bad mark, no skip.
+- `LocalCopies.changes` does not touch the engine: the playing file and the
+  handed next stay.
+
 ## Audio engine (libmpv invariants)
 
 `AudioEngine` (`audio_engine.dart`) uses `MediaKitEngine` (`media_kit_engine.dart`)
@@ -126,6 +146,9 @@ via `audioEngineFactoryProvider`.
   properties:
   1. Positive local match (non-empty absolute path with empty scheme, or
      `file://`) -> `HookOutcome.local`; empty/unreadable path is never local.
+     A path that came with `EngineMedia.format` (a local copy; the engine keeps
+     the last few) first gets the format pin and
+     `protocol_whitelist=[none]`, read back, or is refused.
   2. Pops one per-load `LoadSlot` from `HandedOutSlots` (`handed_out_urls.dart`,
      keyed by load, not URL).
   3. Validates format in `remoteFormats(path)` — `pluginRemoteFormats`
