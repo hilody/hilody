@@ -124,6 +124,15 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   from the stream: no notice, no bad mark, no skip.
 - `LocalCopies.changes` does not touch the engine: the playing file and the
   handed next stay.
+- Rows and song menu heads: `shownWithCopy` (`ui/track_block.dart`) shows a
+  track with a copy as available when its account is `needsLogin`,
+  `unreachable`, `offline` or the song is `gone`. Any other state stays
+  blocked. Rows follow `changes` through `localCopiesReadyProvider`, each
+  selecting its own track.
+- `resetRefusedDatabaseData` deletes `<dataDir>/offline` with the database (a
+  linked folder loses only the link).
+- `integration_test/local_copies_selfcheck_test.dart` checks copies on the real
+  engine (pin, refusal, gapless, a deleted next).
 
 ## Audio engine (libmpv invariants)
 
