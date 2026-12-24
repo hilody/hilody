@@ -277,5 +277,6 @@ typedef StartupHook = Future<void> Function(StartupContext context);
 
 /// Runs after the first frame, exactly once for each ProviderScope, in
 /// registration order. A hook that throws is logged and does not stop the
-/// hooks after it.
+/// hooks after it. That covers its synchronous part only: a hook that starts
+/// async work handles the errors of that work itself.
 typedef AppStartHook = void Function(ProviderContainer container);

@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,9 +58,15 @@ void main() {
 
   test('a hook may change another provider right away', () {
     final counter = NotifierProvider<_Counter, int>(_Counter.new);
+    var finished = false;
     final registry = ExtensionRegistry()
       ..install([
-        _Ext([(c) => c.read(counter.notifier).bump()]),
+        _Ext([
+          (c) {
+            c.read(counter.notifier).bump();
+            finished = true;
+          },
+        ]),
       ]);
     final container = ProviderContainer(
       overrides: [extensionRegistryProvider.overrideWithValue(registry)],
@@ -69,21 +76,31 @@ void main() {
     container.read(appStartHooksProvider)();
 
     expect(container.read(counter), 1);
+    // Inside a provider build the change lands, then Riverpod throws.
+    expect(finished, isTrue);
   });
 
   testWidgets('the app runs the hooks once and survives a throwing one', (
     tester,
   ) async {
     var calls = 0;
+    SchedulerPhase? phase;
     final container = await pumpHilodyApp(
       tester,
       extensions: [
         ...builtInExtensions,
-        _Ext([(_) => throw StateError('boom'), (_) => calls++]),
+        _Ext([
+          (_) => throw StateError('boom'),
+          (_) {
+            calls++;
+            phase = SchedulerBinding.instance.schedulerPhase;
+          },
+        ]),
       ],
       settle: false,
     );
     expect(calls, 1);
+    expect(phase, SchedulerPhase.postFrameCallbacks);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     // A new root State calls the hooks again after its own first frame.
