@@ -150,6 +150,7 @@ Future<Map<TrackEditField, String?>?> _editsOf(
 TrackEditsService _realService(AppDatabase db) => TrackEditsService(
   db: db,
   rebuilderOf: (_) => TagTrackRebuilder(() => LibraryReadRules.defaults),
+  traitsOf: testTraitsOf,
   grouping: () => AlbumGrouping.defaults,
   runLibraryPasses: (titles) => runLibraryPasses(
     db,

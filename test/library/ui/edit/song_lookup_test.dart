@@ -45,6 +45,7 @@ import '../../../support/async_settle.dart';
 import '../../../support/fake_remote_covers.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/library_harness.dart';
+import '../../../support/test_cloud_connections.dart';
 
 /// A 1x1 picture that decodes.
 final _png = base64Decode(
@@ -321,6 +322,7 @@ Future<_Env> _env(
             db: h.db,
             rebuilderOf: (_) =>
                 TagTrackRebuilder(() => LibraryReadRules.defaults),
+            traitsOf: testTraitsOf,
             grouping: () => AlbumGrouping.defaults,
             runLibraryPasses: (titles) => runLibraryPasses(
               h.db,

@@ -31,6 +31,7 @@ final trackEditsServiceProvider = Provider<TrackEditsService>((ref) {
         : tags,
     grouping: () => ref.read(currentAlbumGroupingProvider),
     runLibraryPasses: (titles) => passes.run(baseTitleKeys: titles),
+    traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
   );
 });
 

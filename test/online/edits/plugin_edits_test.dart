@@ -35,6 +35,7 @@ import '../../database/support/test_db.dart';
 import '../../library/scan/support/scan_fixtures.dart';
 import '../../plugins/data/store_test_support.dart';
 import '../tracks/tracks_test_support.dart';
+import '../../support/test_cloud_connections.dart';
 
 typedef F = TrackEditField;
 
@@ -79,6 +80,7 @@ void main() {
     service = TrackEditsService(
       db: db,
       rebuilderOf: (_) => rebuilder,
+      traitsOf: testTraitsOf,
       grouping: () => grouping,
       runLibraryPasses: (titles) =>
           runLibraryPasses(db, grouping: grouping, baseTitleKeys: titles),

@@ -5,9 +5,6 @@ import '../../../media/domain/track_id.dart';
 import '../scan/tag_read.dart';
 import 'track_edits.dart';
 
-/// `sources.kind`s whose locator is a server or plugin id, never a file name.
-const noFileNameKinds = {'plugin', 'subsonic', 'jellyfin'};
-
 /// Whether the last part of a locator of [kind] is a file name. A server or
 /// plugin id is none, and neither is the locator of a source this build does
 /// not have.

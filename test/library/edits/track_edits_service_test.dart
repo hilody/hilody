@@ -35,6 +35,7 @@ import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/test_cloud_connections.dart';
@@ -92,13 +93,17 @@ void main() {
     await runLibraryPasses(db, grouping: grouping, baseTitleKeys: titles);
   }
 
-  TrackEditsService service({Future<void> Function(Set<String>)? run}) {
+  TrackEditsService service({
+    Future<void> Function(Set<String>)? run,
+    CloudSourceTraits? Function(String kind) traitsOf = testTraitsOf,
+  }) {
     const tags = TagTrackRebuilder(_rules);
     return TrackEditsService(
       db: db,
       rebuilderOf: (_) => tags,
       grouping: () => grouping,
       runLibraryPasses: run ?? passes,
+      traitsOf: traitsOf,
       now: () => 9000,
     );
   }
@@ -128,13 +133,13 @@ void main() {
     return out.snapshotIds.single;
   }
 
-  Future<int> addServer() async {
+  Future<int> addServer({String kind = SourceKind.subsonic}) async {
     final server = await db
         .into(db.sources)
         .insert(
           SourcesCompanion.insert(
             uid: 'src:sub/1',
-            kind: SourceKind.subsonic,
+            kind: kind,
             name: 'Server',
             addedAt: 1,
             updatedAt: 1,
@@ -540,6 +545,106 @@ void main() {
       expect((await row(id)).revision, isNull);
     },
   );
+
+  group('a source is asked by what it can do', () {
+    /// A source with no file names that refreshes its songs, one this build
+    /// does not have, and the real ones.
+    CloudSourceTraits? traitsOf(String kind) => kind == 'x-refresh'
+        ? CloudSourceTraits(
+            browseView: CloudBrowseView.values.first,
+            savesCollections: false,
+            scansIntoLibrary: false,
+            hasFileNames: false,
+            refreshesSongs: true,
+          )
+        : testTraitsOf(kind);
+
+    /// A read song with a saved edit whose original was too large to store.
+    Future<int> edited([String? kind]) async {
+      final id = await add(
+        'a.flac',
+        TagFields(title: 'T', comment: 'é' * 9000),
+        sourceId: kind == null ? null : await addServer(kind: kind),
+      );
+      await service(traitsOf: traitsOf).save([
+        op(id, {F.comment: 'short', F.title: 'Mine'}),
+      ]);
+      expect((await editOf(id))!.source, isNull);
+      return id;
+    }
+
+    Future<void> takeBack(int id, F field) => service(traitsOf: traitsOf).save([
+      op(id, const {}, {field}),
+    ]);
+
+    test('a local song shows its file name again', () async {
+      final id = await edited();
+      await takeBack(id, F.title);
+      final s = await tagsOf(id);
+      expect(
+        (s.track.title, s.details!.comment, s.track.tagsVersion),
+        ('a', 'short', 0),
+      );
+    });
+
+    for (final kind in [SourceKind.webdav, 'x-gone']) {
+      test('a $kind song is marked for a read', () async {
+        final id = await edited(kind);
+        await takeBack(id, F.comment);
+        final s = await tagsOf(id);
+        expect(
+          (
+            s.details!.comment,
+            s.track.title,
+            s.track.tagsVersion,
+            s.track.revision,
+          ),
+          (null, 'Mine', 0, '10:100'),
+        );
+      });
+    }
+
+    test('a source that refreshes its songs loses the revision', () async {
+      final id = await edited('x-refresh');
+      await takeBack(id, F.comment);
+      final t = await row(id);
+      expect((t.revision, t.tagsVersion), (null, tagsPassVersion));
+    });
+
+    for (final (kind, stored) in [
+      (SourceKind.webdav, 'file'),
+      ('x-refresh', 'subsonic'),
+      ('x-gone', 'file'),
+    ]) {
+      test('the edit of a $kind song is stored as $stored', () async {
+        await edited(kind);
+        final saved = await db.select(db.trackEdits).getSingle();
+        expect(saved.sourceKind, stored);
+      });
+    }
+
+    test(
+      'a song of a source this build does not have keeps its title',
+      () async {
+        final id = await add(
+          'a.flac',
+          full,
+          sourceId: await addServer(kind: 'x-gone'),
+        );
+        await passes();
+        final before = await image(id);
+        final cleared = await service().save([
+          op(id, {F.title: null}),
+        ]);
+        expect(cleared.saved, isEmpty);
+        await service().save([
+          op(id, {F.artist: 'Z'}),
+        ]);
+        await takeBack(id, F.artist);
+        expect(await image(id), before);
+      },
+    );
+  });
 
   test('a Subsonic song goes back to the server values', () async {
     final id = await add('so-1', full, sourceId: await addServer());

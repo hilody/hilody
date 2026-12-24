@@ -17,6 +17,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
 import '../scan/support/scan_fixtures.dart';
+import '../../support/test_cloud_connections.dart';
 
 typedef F = TrackEditField;
 
@@ -140,6 +141,7 @@ class _Library {
       db: db,
       rebuilderOf: (_) => const TagTrackRebuilder(_rules),
       grouping: () => grouping,
+      traitsOf: testTraitsOf,
       runLibraryPasses: (_) async {},
       now: () => 9000 + log.length,
     );

@@ -6,14 +6,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart' show cloudSubsonicRefreshOverride;
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
@@ -214,6 +217,34 @@ void main() {
     final song = data.songs.single;
     expect((song.hasFileName, song.unread), (true, true));
   });
+
+  _scoped(
+    'taking back a lost value asks a Subsonic song again',
+    SourceKind.subsonic,
+    (app) async {
+      final id = await addTrack(
+        app.db,
+        app.sourceId,
+        locator: 's1',
+        status: TrackStatus.remote,
+      );
+      await app.db.customStatement(
+        "UPDATE tracks SET in_library = 1, revision = 'r'",
+      );
+      final track = await app.db.select(app.db.tracks).getSingle();
+      await upsertTrackEdit(
+        app.db,
+        trackUid: track.uid,
+        edits: TrackEdits({TrackEditField.comment: 'Mine'}),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 1,
+      );
+      await app.container.read(trackEditsServiceProvider).save([
+        TrackEditOp(TrackId(id), unlock: {TrackEditField.comment}),
+      ]);
+      expect((await app.db.select(app.db.tracks).getSingle()).revision, isNull);
+    },
+  );
 
   _scoped('lyrics of a Subsonic song are not a sidecar', SourceKind.subsonic, (
     app,
