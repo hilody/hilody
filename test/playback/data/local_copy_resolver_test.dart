@@ -169,6 +169,20 @@ void main() {
     }
   });
 
+  test('a cloud track the server no longer has plays its copy', () async {
+    resolver = LocalCopyResolver(
+      LocalPlayableResolver(db),
+      db,
+      copies: copies,
+      dataDir: data.path,
+    );
+    await db.customStatement(
+      "UPDATE tracks SET scan_error = 'cloud_gone' WHERE id = $id",
+    );
+    keep(id);
+    expect(await one(), isA<LocalCopy>());
+  });
+
   test('a keeper offering a removed account, a hidden or lost track, or a '
       'plugin track is not believed', () async {
     final gone = await addSource(db, kind: SourceKind.webdav, name: 'old');
