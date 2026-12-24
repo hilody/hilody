@@ -277,6 +277,12 @@ void main() {
           limits: const ProxyLimits(openDeadline: Duration(milliseconds: 200)),
         );
         expect((await refused(track)).kind, TrackBytesFailure.unreachable);
+        // Only the silent open runs on the short deadline.
+        bytes = CloudTrackBytes(
+          db: db,
+          sessions: sessions,
+          usable: (_) => true,
+        );
         answer(200, body: _audio);
         (await open(other) as TrackBody).close();
       });
