@@ -420,16 +420,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   }
 
   /// The format of what mpv calls [path]: the path itself or its file URI.
-  String? _formatOf(String path) {
-    if (_formats.isEmpty) return null;
-    final exact = _formats[path];
-    if (exact != null) return exact;
-    final plain = _plainPath(path);
-    for (final MapEntry(key: file, value: format) in _formats.entries) {
-      if (plain == _plainPath(file)) return format;
-    }
-    return null;
-  }
+  /// The paths handed out are never decoded: "%20" in one of them is literal.
+  String? _formatOf(String path) =>
+      _formats[path] ?? _formats[_plainPath(path)];
 
   Future<void> _setNext(EngineMedia? next) async {
     // mpv may already have moved to the old next: promote first.

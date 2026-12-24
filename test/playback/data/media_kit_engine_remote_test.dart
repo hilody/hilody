@@ -246,6 +246,27 @@ void main() {
     expect(await pinnedFor('/data/offline/3.wav'), 'wav');
   });
 
+  test('a copy under a folder named with "%20" is still pinned', () async {
+    const pin = 'file-local-options/demuxer-lavf-format';
+    var id = 0;
+    for (final path in [
+      '/home/a%20b/my music/offline/1.flac',
+      '/home/a%20b/nhạc của tôi/offline/2.flac',
+    ]) {
+      id++;
+      await engine.load(
+        EngineMedia(_tok(id, id), path, format: 'flac'),
+        play: false,
+      );
+      for (final said in [path, Uri.file(path).toString()]) {
+        mpv.props.remove(pin);
+        mpv.props['path'] = said;
+        await engine.runLoadHookForTest();
+        expect(mpv.props[pin], 'flac', reason: said);
+      }
+    }
+  });
+
   test(
     'H1: a speed change while the remote current waits survives its hook',
     () async {
