@@ -15,8 +15,9 @@ const spectrumFloorDb = -96.0;
 double spectrumBandHz(int band) =>
     31.25 * math.pow(2, (band - 1) / 3).toDouble();
 
-/// What the bars behind the equalizer curve span, dB. Measured on broadband
-/// material at -18..-11 LUFS, this fills about half of the graph.
+/// What the bars behind the equalizer curve span, dB. Over eleven songs the
+/// bars fill 0.42 of the graph on average (0.27 to 0.54) and hardly ever reach
+/// the top.
 const _barFloorDb = -42.0;
 const _barCeilDb = 6.0;
 
@@ -29,9 +30,6 @@ double spectrumBarHeight(double levelDb, double eqDb, int band) =>
     ((levelDb + eqDb + band * _barTiltDbPerBand - _barFloorDb) /
             (_barCeilDb - _barFloorDb))
         .clamp(0.0, 1.0);
-
-/// How many dB one unit of [spectrumBarHeight] stands for.
-const spectrumBarRangeDb = _barCeilDb - _barFloorDb;
 
 /// The next height of a bar at [shown] heading for [target] after [seconds]:
 /// up at once, down by 18 % of the way per 1/60 s, at any frame rate.

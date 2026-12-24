@@ -117,6 +117,9 @@ void main() {
     expect(_heights(tester)[0], greaterThan(0.3));
 
     // A seek back is followed at once (the bars then fall to it).
+    host.ui.h.engine.tickPosition(const Duration(milliseconds: 1500));
+    await host.ui.run(tester, () async {});
+    await _frames(tester, 2);
     await host.ui.run(
       tester,
       () => host.ui.h.c.seek(const Duration(milliseconds: 100)),
@@ -210,6 +213,42 @@ void main() {
     expect(_heights(tester)[28], closeTo(far, 0.01));
     await gesture.cancel();
     await _frames(tester, 1);
+  });
+
+  testWidgets('a silent band stays flat when it is raised', (tester) async {
+    await openEqualizer(tester, spectrum: _spectrum((_) => 0));
+    await _frames(tester, 3);
+    final flat = _heights(tester)[13];
+    final gesture = await dragUp(
+      tester,
+      dotOf(tester, 4),
+      12 * phonePixelsPerDb,
+    );
+    expect(_heights(tester)[13], flat);
+    await gesture.cancel();
+    await _frames(tester, 1);
+  });
+
+  testWidgets('off: the bars have no colour', (tester) async {
+    List<Color> colors() =>
+        (tester.widget<CustomPaint>(_bars).painter! as EqualizerSpectrumPainter)
+            .colors;
+    final host = await openEqualizer(
+      tester,
+      state: EqualizerState(),
+      spectrum: _steady,
+    );
+    expect(colors().toSet(), hasLength(1));
+    await host.ui.run(
+      tester,
+      () => writeSetting(
+        host.ui.h.settings,
+        equalizerSetting,
+        EqualizerState(enabled: true),
+      ),
+    );
+    await _frames(tester, 1);
+    expect(colors().toSet(), hasLength(3));
   });
 
   testWidgets('the curve adds nothing while off or hearing the original', (

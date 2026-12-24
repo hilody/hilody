@@ -89,34 +89,27 @@ class _MovingBarsState extends ConsumerState<_MovingBars>
   /// Seconds of the track passed since [_reported].
   double _ahead = 0;
   double _speed = 1;
-  bool _intent = false;
-  bool _open = false;
-
-  bool get _playing => _intent && _open;
+  bool _playing = false;
 
   @override
   void initState() {
     super.initState();
     _solve();
     ref.listenManual(isPlayingProvider, (_, playing) {
-      _intent = playing;
+      _playing = playing;
       _run();
     }, fireImmediately: true);
     ref.listenManual(
-      transportViewProvider.select((t) => t.value?.speed ?? 1),
+      activeSpeedProvider,
       (_, speed) => _speed = speed,
       fireImmediately: true,
     );
     ref.listenManual(playbackPositionProvider, (_, next) {
-      final at = next.value;
-      if (at == null) return;
+      final at = next.value?.position;
       // The same position published again keeps the clock running on.
-      if (at.position != _reported) {
-        _reported = at.position;
-        _ahead = 0;
-      }
-      _open = at.seekable;
-      _run();
+      if (at == null || at == _reported) return;
+      _reported = at;
+      _ahead = 0;
     }, fireImmediately: true);
   }
 
@@ -126,14 +119,14 @@ class _MovingBarsState extends ConsumerState<_MovingBars>
     if (old.raw == widget.raw && listEquals(old.gains, widget.gains)) return;
     final before = Float32List.fromList(_response);
     _solve();
-    // A bar that shows moves with the curve at once, down as well as up.
+    // A bar that shows moves with the curve at once, down as well as up; by as
+    // much as its own height changes, so a silent band stays flat.
     for (var i = 0; i < spectrumBandCount; i++) {
       if (_heights[i] == 0) continue;
-      _heights[i] =
-          (_heights[i] + (_response[i] - before[i]) / spectrumBarRangeDb).clamp(
-            0.0,
-            1.0,
-          );
+      final moved =
+          spectrumBarHeight(_levels[i], _response[i], i) -
+          spectrumBarHeight(_levels[i], before[i], i);
+      _heights[i] = (_heights[i] + moved).clamp(0.0, 1.0);
     }
     _frame.value++;
   }
