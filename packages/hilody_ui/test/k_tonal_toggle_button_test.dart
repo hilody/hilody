@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -45,7 +47,7 @@ void main() {
     final data = tester
         .getSemantics(find.byType(IconButton))
         .getSemanticsData();
-    expect(data.flagsCollection.isSelected, isNot(0));
+    expect(data.flagsCollection.isSelected, Tristate.isTrue);
     expect(data.flagsCollection.isButton, isTrue);
     handle.dispose();
   });

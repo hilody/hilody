@@ -35,8 +35,7 @@ class KTonalToggleButton extends StatefulWidget {
   final double size;
 
   /// Side in dp of the tonal square, and of the light button's box (the glyph
-  /// is centred in it), like the shell's panel toggle. Null: [size] plus
-  /// [KSpace.x2] on every side.
+  /// is centred in it). Null: [size] plus [KSpace.x2] on every side.
   final double? disc;
 
   @override

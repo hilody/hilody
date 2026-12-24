@@ -10,7 +10,6 @@ import '../../library/domain/scan_status.dart';
 import '../../library/state/scan_providers.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
-import 'panel_toggle_button.dart';
 
 /// Height of the bar; what lies under it has the window's height less this.
 const double desktopTopBarHeight = KLayout.minTargetDesktop;
@@ -125,22 +124,31 @@ class _BarButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.selected = false,
+    this.selected,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
-  /// The panel this button toggles is open: tonal background.
-  final bool selected;
+  /// Whether the panel this button toggles is open (tonal background); null
+  /// for a button that toggles nothing.
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
-    return PanelToggleButton(
+    final selected = this.selected;
+    if (selected == null) {
+      return KIconButton(
+        icon: icon,
+        tooltip: tooltip,
+        size: KIconSize.sm,
+        onPressed: onPressed,
+      );
+    }
+    return KTonalToggleButton(
       icon: icon,
       tooltip: tooltip,
-      size: KIconSize.sm,
       selected: selected,
       onPressed: onPressed,
     );
