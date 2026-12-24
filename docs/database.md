@@ -392,8 +392,8 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   - `tracks`: `id`, `uid`, `source_id`, `locator`, `status`, `size_bytes`,
     `scan_error` (including the value `'cloud_gone'`)
   - `sources`: `id`, `uid`, `kind`, `name`, `deleted_at`
-  - `playlists`: `id`, `uid`, `name`
-  - `playlist_entries`: `playlist_id`, `track_id`
+  - `playlists`: `id`, `uid`, `name`, `deleted_at`
+  - `playlist_entries`: `playlist_id`, `track_id`, `deleted_at`
 - `hilody-pro` tables share `hilody.db` via `AppDatabase.openedConnection()`,
   track their own schema version in `extension_schema`, never add indexes or
   triggers to public tables, use `ON DELETE RESTRICT` into `tracks`, and run the
