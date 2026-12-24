@@ -71,15 +71,20 @@ class EqualizerSwitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(equalizerProvider);
-    return KSwitch(
-      value: state.enabled,
-      semanticLabel: AppLocalizations.of(context).playbackEqTitle,
-      onChanged: (on) {
-        ref.read(equalizerDragsProvider).cancel();
-        ref
-            .read(equalizerEditorProvider.notifier)
-            .write(equalizerWith(state, preset: state.preset, enabled: on));
-      },
+    // Its own node: without it a screen reader takes the whole page for the
+    // switch.
+    return Semantics(
+      container: true,
+      child: KSwitch(
+        value: state.enabled,
+        semanticLabel: AppLocalizations.of(context).playbackEqTitle,
+        onChanged: (on) {
+          ref.read(equalizerDragsProvider).cancel();
+          ref
+              .read(equalizerEditorProvider.notifier)
+              .write(equalizerWith(state, preset: state.preset, enabled: on));
+        },
+      ),
     );
   }
 }
