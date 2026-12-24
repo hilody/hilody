@@ -14,6 +14,12 @@ class FakeCloudServer {
 
   /// Locator → bytes.
   final files = <String, List<int>>{};
+
+  /// Locator → what a refresh answers.
+  final songs = <String, CloudSongItem>{};
+
+  /// Cover ref → image bytes.
+  final covers = <String, Uint8List>{};
   int opened = 0, closed = 0;
   final requests = <CloudOpenRequest>[];
 }
@@ -32,7 +38,7 @@ class FakeCloudSource implements CloudSource {
     savesCollections: false,
     scansIntoLibrary: false,
     hasFileNames: false,
-    refreshesSongs: false,
+    refreshesSongs: true,
   );
 
   @override
@@ -55,7 +61,8 @@ class FakeCloudSource implements CloudSource {
 
 const _codes = ['code-1', 'code-2'];
 
-class _FakeProvider implements StorageProvider, ClosableProvider {
+class _FakeProvider
+    implements StorageProvider, SongRefreshProvider, ClosableProvider {
   _FakeProvider(this.server, this.request);
   final FakeCloudServer server;
   final CloudOpenRequest request;
@@ -121,7 +128,20 @@ class _FakeProvider implements StorageProvider, ClosableProvider {
   Future<Result<Uint8List?, SourceError>> fetchCover(
     String locator, {
     required CancelToken cancel,
-  }) async => _answer(null);
+  }) async => _answer(server.covers[locator]);
+
+  @override
+  Future<Result<CloudSongItem, SourceError>> fetchSong(
+    String locator, {
+    required CancelToken cancel,
+  }) async {
+    if (_refused case final error?) return Err(error);
+    final song = server.songs[locator];
+    if (song == null) {
+      return const Err(SourceError(SourceErrorKind.notFound, trackGone: true));
+    }
+    return Ok(song);
+  }
 
   @override
   Future<Result<String?, SourceError>> fetchLyrics(

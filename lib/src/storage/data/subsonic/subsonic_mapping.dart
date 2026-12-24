@@ -154,3 +154,53 @@ final class SubsonicSong {
   final int? trackNo, discNo, year, durationMs, size, bitrate;
   final double? rgTrackGain, rgTrackPeak, rgAlbumGain, rgAlbumPeak;
 }
+
+/// The id of the song's or album's artist, for links.
+String? subsonicArtistId(Map<String, dynamic> raw) {
+  final direct = _text(raw['artistId']);
+  if (direct != null) return direct;
+  if (raw['artists'] case List entries) {
+    for (final entry in entries.whereType<Map<String, dynamic>>()) {
+      final id = _text(entry['id']);
+      if (id != null) return id;
+    }
+  }
+  return null;
+}
+
+/// [detail] is for a full getSong answer: its revision is never null.
+CloudSongItem subsonicSongItem(
+  Map<String, dynamic> raw, {
+  String accountUid = '',
+  bool detail = false,
+}) {
+  final song = SubsonicSong.fromJson(raw, detail: detail);
+  return CloudSongItem(
+    accountUid: accountUid,
+    locator: song.locator,
+    relPath: '',
+    revision: song.revision,
+    sizeBytes: song.size,
+    serverTags: CloudSongTags(
+      title: song.title,
+      coverRef: song.coverRef,
+      album: song.album,
+      albumId: _text(raw['albumId']),
+      artistId: subsonicArtistId(raw),
+      artists: song.artists,
+      albumArtists: song.albumArtists,
+      genres: song.genres,
+      composers: song.composers,
+      trackNo: song.trackNo,
+      discNo: song.discNo,
+      year: song.year,
+      durationMs: song.durationMs,
+      bitrate: song.bitrate,
+      codec: song.codec,
+      rgTrackGain: song.rgTrackGain,
+      rgTrackPeak: song.rgTrackPeak,
+      rgAlbumGain: song.rgAlbumGain,
+      rgAlbumPeak: song.rgAlbumPeak,
+    ),
+  );
+}

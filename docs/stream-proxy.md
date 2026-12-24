@@ -269,7 +269,8 @@ appear on the loopback wire).
   (`Content-Range` + `minChunkProgress`) or `200` (`rangeHonoured = false`,
   `Content-Length`/`knownSize`), and maps `SourceError` via
   `failureOfCloudError`: 401/403 (`authFailed`/`authUnsupported`) ->
-  `authRequired` + `reportAuthFailed`, 404 (`notFound`) -> `track`/`gone`,
+  `authRequired` + `reportAuthFailed`, 404 (`notFound`) -> `track`/`gone` (only
+  `SourceError.trackGone`, Subsonic code 70, also marks the song lost),
   429/503 (`rateLimited`) -> `rateLimited` (`Retry-After` or 1 min), offline ->
   `offline`/`unreachable`, online `unreachable`/`timeout`/5xx -> `busy`/`timeout`,
   other protocol -> `badAnswer`.

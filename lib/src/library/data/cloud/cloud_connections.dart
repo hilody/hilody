@@ -84,7 +84,8 @@ final class CloudConnections {
     final provider = source.open(request);
     _open.add(provider);
     _openedBy[provider] = (source: source, uid: request.accountUid);
-    if (source.traits.scansIntoLibrary != (provider is RemoteScanProvider)) {
+    if (source.traits.scansIntoLibrary != (provider is RemoteScanProvider) ||
+        source.traits.refreshesSongs != (provider is SongRefreshProvider)) {
       // Closing is best effort; the mistake is reported now.
       giveBack(provider).ignore();
       throw CloudSourceMisconfigured(source.kind);
