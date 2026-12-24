@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -22,22 +23,66 @@ class LocalCopyResolver implements PlayableResolver {
     this._db, {
     required this._copies,
     required this._dataDir,
+    this._typeOf = _fileType,
   });
+
+  static Future<FileSystemEntityType> _fileType(String path) =>
+      FileSystemEntity.type(path, followLinks: false);
 
   final PlayableResolver _inner;
   final DatabaseConnectionUser _db;
   final LocalCopies _copies;
   final String _dataDir;
+  final Future<FileSystemEntityType> Function(String path) _typeOf;
 
   /// Track id -> the copy that did not open in this run. A new entry from the
-  /// keeper is tried again.
+  /// keeper is tried again, once: after two refusals the track streams until
+  /// the app restarts.
   final _refused = <int, LocalCopyFile>{};
+  final _refusals = <int, int>{};
 
-  /// [copy] did not open: its stream answers from now on.
-  void refuse(LocalCopy copy) {
-    _refused[copy.trackId] = copy.file;
+  /// Queue entry -> its refused copy, until something shows whether the file
+  /// or the engine was at fault.
+  final _suspects = <int, LocalCopy>{};
+
+  /// [copy] of the queue entry [entryId] did not open: its stream answers from
+  /// this call on. The keeper hears of it only if the file is gone, or once
+  /// [streamOpened] shows the engine can play the entry.
+  Future<void> refuse(LocalCopy copy, int entryId) async {
+    _refuse(copy.trackId, copy.file);
+    _suspects[entryId] = copy;
     try {
-      _copies.reportBroken(copy.trackId);
+      if (await _typeOf(copy.path) == FileSystemEntityType.notFound) {
+        _report(copy);
+      }
+    } on FileSystemException catch (e) {
+      _log.fine('refused copy not checked: ${e.runtimeType}');
+    }
+  }
+
+  void _refuse(int trackId, LocalCopyFile file) {
+    _refused[trackId] = file;
+    _refusals[trackId] = (_refusals[trackId] ?? 0) + 1;
+  }
+
+  /// The stream of the queue entry [entryId] opened.
+  void streamOpened(int entryId) {
+    final copy = _suspects[entryId];
+    if (copy != null) _report(copy);
+  }
+
+  /// Tells the keeper once, and only while it still offers the same file.
+  void _report(LocalCopy copy) {
+    if (!_suspects.containsValue(copy)) return;
+    _suspects.removeWhere((_, c) => c.trackId == copy.trackId);
+    _tellBroken(copy.trackId, copy.file);
+  }
+
+  void _tellBroken(int trackId, LocalCopyFile file) {
+    final now = _copies.ready[trackId];
+    if (now?.fileName != file.fileName || now?.format != file.format) return;
+    try {
+      _copies.reportBroken(trackId);
     } on Object catch (e) {
       _log.warning('reportBroken failed: ${e.runtimeType}');
     }
@@ -62,6 +107,7 @@ class LocalCopyResolver implements PlayableResolver {
       final file = ready[id.value];
       if (file != null &&
           !identical(_refused[id.value], file) &&
+          (_refusals[id.value] ?? 0) < 2 &&
           _replaceable(got)) {
         wanted[id.value] = file;
       }

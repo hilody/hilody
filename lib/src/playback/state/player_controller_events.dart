@@ -11,6 +11,10 @@ extension _Events on PlayerController {
         if (token != _loaded) return;
         _duration = duration;
         _storeRemoteDuration(token, duration);
+        if (_resolver case final LocalCopyResolver resolver
+            when _remoteUri.containsKey(token)) {
+          resolver.streamOpened(token.entryId);
+        }
         _loadedOk = true;
         _failuresInRow = 0;
         _firstGone = null;
@@ -252,7 +256,9 @@ extension _Events on PlayerController {
   /// notice, no bad mark; a stream that fails too takes the usual path.
   Future<void> _onCopyFailed(EngineToken token, LocalCopy copy) async {
     // First: every resolve from here on answers with the stream.
-    if (_resolver case final LocalCopyResolver resolver) resolver.refuse(copy);
+    if (_resolver case final LocalCopyResolver resolver) {
+      unawaited(resolver.refuse(copy, token.entryId));
+    }
     final current = _loaded;
     if (current != null && token == _handedNext) {
       // mpv went idle: the opened current may have been cut short.

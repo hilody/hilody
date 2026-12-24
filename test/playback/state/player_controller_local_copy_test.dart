@@ -9,6 +9,7 @@ import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/sleep_policies.dart';
 import 'package:path/path.dart' as p;
@@ -23,6 +24,7 @@ Future<({Harness h, FakeLocalCopies copies, List<TrackId> ids})> _make(
   Set<int> kept, {
   Future<void> Function(Harness h, List<TrackId> ids)? prepare,
   int count = 3,
+  FakeRemotePlayback? port,
 }) async {
   final data = Directory.systemTemp.createTempSync('copies');
   addTearDown(() => data.deleteSync(recursive: true));
@@ -34,9 +36,16 @@ Future<({Harness h, FakeLocalCopies copies, List<TrackId> ids})> _make(
   h = await Harness.create(
     tracks: 0,
     remoteTracks: count,
-    remote: _CloudPort(),
-    wrapResolver: (real) =>
-        LocalCopyResolver(real, h.db, copies: copies, dataDir: data.path),
+    remote: port ?? _CloudPort(),
+    wrapResolver: (real) => LocalCopyResolver(
+      real,
+      h.db,
+      copies: copies,
+      dataDir: data.path,
+      // Answered without real disk waits, so settling covers it.
+      typeOf: (path) async =>
+          FileSystemEntity.typeSync(path, followLinks: false),
+    ),
     prepare: (created) async {
       h = created;
       ids.addAll(created.tracks);
@@ -59,13 +68,25 @@ Future<({Harness h, FakeLocalCopies copies, List<TrackId> ids})> _make(
 
 /// The fake port, answering with cloud streams.
 class _CloudPort extends FakeRemotePlayback {
+  /// The account cannot stream at all (signed out).
+  bool cannotStream = false;
+
   @override
-  Future<Playable> urlFor(RemoteTrackRef ref) async => RemoteStream(
-    fakeRemoteUri('cloud', ref.locator),
-    ref.durationMs,
-    origin: ref.origin,
-    sourceName: 'Cloud',
-  );
+  Future<Playable> urlFor(RemoteTrackRef ref) async => cannotStream
+      ? const Unplayable(UnplayableReason.remote)
+      : RemoteStream(
+          fakeRemoteUri('cloud', ref.locator),
+          ref.durationMs,
+          origin: ref.origin,
+          sourceName: 'Cloud',
+        );
+}
+
+File _fileOf(Harness h) => File(h.engine.loads.last.path);
+
+Future<void> _opens(Harness h) async {
+  h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+  await _settle(h);
 }
 
 Future<void> _settle(Harness h) async {
@@ -94,15 +115,18 @@ void main() {
     w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
     await _settle(w.h);
 
-    expect(w.copies.broken, [w.ids[0].value]);
     expect(w.h.engine.loads, hasLength(2));
     expect(w.h.engine.loads.last.remote, isTrue);
+    expect(w.copies.broken, isEmpty, reason: 'nothing blames the file yet');
+    await _opens(w.h);
+    expect(w.copies.broken, [w.ids[0].value]);
     expect(w.h.c.queueState.current, 0);
     expect(w.h.c.intent, PlayIntent.playing);
     expect(w.h.notices, isEmpty);
   });
 
-  test('a copy that fails while playing goes on at the same place', () async {
+  test('a failure reported for an opened copy goes on at the same place (the '
+      'mpv tracker reports a file that dies later as ended)', () async {
     final w = await _make({0});
     await w.h.play();
     await _settle(w.h);
@@ -135,10 +159,11 @@ void main() {
     w.h.engine.emit(EngineFailed(next.token, 'gone'));
     await _settle(w.h);
 
-    expect(w.copies.broken, [w.ids[1].value]);
     expect(w.h.c.queueState.current, 1);
     expect(w.h.engine.loads.last.remote, isTrue);
     expect(w.h.engine.loads.last.token.entryId, next.token.entryId);
+    await _opens(w.h);
+    expect(w.copies.broken, [w.ids[1].value]);
     expect(w.h.notices, isEmpty);
   });
 
@@ -200,7 +225,7 @@ void main() {
     w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
     await _settle(w.h);
 
-    expect(w.copies.broken, hasLength(1));
+    expect(w.copies.broken, isEmpty);
     expect(w.h.notices.whereType<TrackFailed>(), hasLength(1));
     expect(w.h.c.queueState.current, 1);
   });
@@ -220,6 +245,96 @@ void main() {
     expect(w.h.engine.loads.last.remote, isTrue);
     expect(w.h.engine.lastStart, const Duration(seconds: 30));
     expect(w.h.c.queueState.current, 0);
+  });
+
+  test('a copy that is gone from the disk is reported without waiting for the '
+      'stream', () async {
+    final w = await _make({0});
+    await w.h.play();
+    await _settle(w.h);
+    _fileOf(w.h).deleteSync();
+    w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+    await _settle(w.h);
+
+    expect(w.copies.broken, [w.ids[0].value]);
+  });
+
+  test('a copy that fails with the network down pauses in place and reports '
+      'nothing', () async {
+    final port = _CloudPort()
+      ..fallback = const RemoteFailure(
+        RemoteFailureKind.offline,
+        origin: CloudOrigin('u1', kind: SourceKind.subsonic),
+        sourceName: 'Cloud',
+      );
+    final w = await _make({0}, port: port);
+    await w.h.play();
+    await _settle(w.h);
+    w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+    await _settle(w.h);
+    w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+    await _settle(w.h);
+
+    expect(w.h.notices.whereType<PausedOffline>(), hasLength(1));
+    expect(w.h.c.queueState.current, 0);
+    expect(w.h.c.intent, PlayIntent.paused);
+    expect(w.copies.broken, isEmpty);
+  });
+
+  test(
+    'current and next copies both lost in one snapshot both stream',
+    () async {
+      final w = await _make({0, 1});
+      await w.h.play();
+      await _settle(w.h);
+      final current = w.h.loadedToken;
+      final next = w.h.engine.nexts.last!.token;
+      w.h.engine.emitFailedThenAdvanced(current, next, nextFails: true);
+      await _settle(w.h);
+
+      expect(w.h.c.queueState.current, 0);
+      expect(w.h.engine.loads.last.remote, isTrue);
+      expect(w.h.notices, isEmpty);
+      w.h.engine.emit(EngineFailed(w.h.engine.nexts.last!.token, 'gone'));
+      await _settle(w.h);
+    },
+  );
+
+  test('a restored copy that does not open with no stream to fall back on '
+      'stays, and nothing is written', () async {
+    final port = _CloudPort()..cannotStream = true;
+    final w = await _make(
+      {0},
+      port: port,
+      prepare: (h, ids) => saveSession(h, current: 0),
+    );
+    await _settle(w.h);
+    final entry = w.h.settings.read('playback.queue.current_entry');
+    w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+    await _settle(w.h);
+
+    expect(w.h.c.queueState.current, 0);
+    expect(w.h.engine.loads, hasLength(1));
+    expect(w.h.notices, isEmpty);
+    expect(w.h.settings.read('playback.queue.current_entry'), entry);
+    expect(w.h.settings.read('playback.position_ms'), 30000);
+    expect(w.copies.broken, isEmpty);
+  });
+
+  test('a new map with new objects for every copy reloads nothing', () async {
+    final w = await _make({0, 1});
+    await w.h.play();
+    await _settle(w.h);
+    final calls = w.h.engine.commands.length;
+
+    w.copies.ready = {
+      for (final MapEntry(:key, :value) in w.copies.ready.entries)
+        key: LocalCopyFile(fileName: value.fileName, format: value.format),
+    };
+    w.copies.changed();
+    await w.h.c.setRepeat(w.h.c.queueState.repeat);
+    await _settle(w.h);
+    expect(w.h.engine.commands, hasLength(calls));
   });
 
   test('a copy that appears leaves the handed next alone', () async {

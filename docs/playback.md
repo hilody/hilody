@@ -119,9 +119,14 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   `<trackId>.<extension>`, a plain file (not a link) directly in
   `<dataDir>/offline` (the folder may be a link), with a format in
   `cloudSniffFormats`. Any doubt keeps the inner answer.
-- A copy that fails to open is refused for the run (until the keeper offers a
-  new entry), reported through `reportBroken`, and its queue entry loads again
-  from the stream: no notice, no bad mark, no skip.
+- A copy that fails to open is refused at once (until the keeper offers a new
+  entry; after two refusals of one track, until the app restarts) and its queue
+  entry loads again from the stream: no notice, no bad mark, no skip. When the
+  copy was the handed next, the song that just ended still counts.
+- `reportBroken` needs proof that the file is at fault: it is gone from disk,
+  or the stream of that same queue entry then opens. It is skipped when
+  `ready` no longer offers the same file name and format. A lost network or a
+  broken engine reports nothing; the next run tries the copy again.
 - `LocalCopies.changes` does not touch the engine: the playing file and the
   handed next stay.
 - Rows and song menu heads: `shownWithCopy` (`ui/track_block.dart`) shows a

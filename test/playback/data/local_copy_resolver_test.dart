@@ -246,14 +246,69 @@ void main() {
     expect(await one(), isA<LocalCopy>());
   });
 
-  test('a refused copy is reported and not offered again until the keeper '
-      'has a new one', () async {
+  test('a refused copy is not offered again until the keeper has a new one, '
+      'and one still on disk is not reported', () async {
     keep(id);
-    resolver.refuse(await one() as LocalCopy);
-    expect(copies.broken, [id]);
-    expect(await one(), same(inner.answer));
+    final refused = resolver.refuse(await one() as LocalCopy, 7);
+    expect(await one(), same(inner.answer), reason: 'refused at the call');
+    await refused;
+    expect(copies.broken, isEmpty);
     keep(id);
     expect(await one(), isA<LocalCopy>());
+  });
+
+  test(
+    'a refused copy whose file is gone is reported at once, and once',
+    () async {
+      keep(id);
+      final copy = await one() as LocalCopy;
+      File(copy.path).deleteSync();
+      await resolver.refuse(copy, 7);
+      expect(copies.broken, [id]);
+      resolver.streamOpened(7);
+      expect(copies.broken, [id]);
+    },
+  );
+
+  test('a refused copy is reported when the stream of its own entry opens, '
+      'also after the keeper made a new object for it', () async {
+    keep(id);
+    await resolver.refuse(await one() as LocalCopy, 7);
+    resolver.streamOpened(8);
+    expect(copies.broken, isEmpty);
+    keep(id);
+    resolver.streamOpened(7);
+    resolver.streamOpened(7);
+    expect(copies.broken, [id]);
+  });
+
+  test(
+    'a new file or format of the keeper is not reported for the old one',
+    () async {
+      for (final (name, format) in [('$id.mp3', 'mp3'), ('$id.flac', 'ogg')]) {
+        resolver = LocalCopyResolver(
+          inner,
+          db,
+          copies: copies,
+          dataDir: data.path,
+        );
+        keep(id);
+        final copy = await one() as LocalCopy;
+        keep(id, name, format);
+        await resolver.refuse(copy, 7);
+        resolver.streamOpened(7);
+        expect(copies.broken, isEmpty, reason: '$name $format');
+      }
+    },
+  );
+
+  test('a track refused twice streams until the app restarts', () async {
+    for (var i = 0; i < 2; i++) {
+      keep(id);
+      await resolver.refuse(await one() as LocalCopy, 7);
+    }
+    keep(id);
+    expect(await one(), same(inner.answer));
   });
 
   test('the app wraps its resolver only when a keeper exists', () {
