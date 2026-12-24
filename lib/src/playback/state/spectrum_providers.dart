@@ -21,6 +21,14 @@ final spectrumStarterProvider = Provider<SpectrumStarter>(
 /// The most recently used spectra, by file version (path, size, mtime).
 final _memoryProvider = Provider<Map<String, Spectrum>>((ref) => {});
 
+/// The native job that has not ended yet. A new one starts only after it: a job
+/// stuck on a slow file holds one native thread, never more.
+class _Slot {
+  Future<void>? busy;
+}
+
+final _slotProvider = Provider<_Slot>((ref) => _Slot());
+
 final _trackSpectrumProvider = FutureProvider.autoDispose
     .family<Spectrum?, TrackId>((ref, id) async {
       var disposed = false;
@@ -32,6 +40,7 @@ final _trackSpectrumProvider = FutureProvider.autoDispose
       final resolver = ref.watch(playableResolverProvider);
       final memory = ref.watch(_memoryProvider);
       final start = ref.watch(spectrumStarterProvider);
+      final slot = ref.watch(_slotProvider);
       // The bars are decoration: any failure means none, and nothing is told.
       try {
         final playable = (await resolver.resolve([id]))[id];
@@ -39,10 +48,18 @@ final _trackSpectrumProvider = FutureProvider.autoDispose
         final stat = await statForKey(playable.path);
         if (disposed || stat == null) return null;
         final key = waveformCacheKey(playable.path, stat.$1, stat.$2);
+        // Cancelling only asks: wait until the job before has really ended.
+        while (!memory.containsKey(key) && slot.busy != null) {
+          await slot.busy;
+          if (disposed) return null;
+        }
         var spectrum = memory.remove(key);
         if (spectrum == null) {
           final run = start(playable.path);
           cancel = run.cancel;
+          slot.busy = run.result
+              .then<void>((_) {}, onError: (_) {})
+              .whenComplete(() => slot.busy = null);
           spectrum = await run.result;
         }
         memory[key] = spectrum;

@@ -15,7 +15,7 @@ import 'package:hilody/src/playback/state/spectrum_providers.dart';
 
 QueueView _view(int current) => QueueView(
   items: [
-    for (var i = 1; i <= 3; i++)
+    for (var i = 1; i <= 8; i++)
       QueueItem(entryId: i, trackId: TrackId(i), sortKey: 'k$i'),
   ],
   current: current,
@@ -68,7 +68,7 @@ void main() {
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('spectrum');
-    for (var i = 1; i <= 3; i++) {
+    for (var i = 1; i <= 8; i++) {
       File('${dir.path}/$i.flac').writeAsStringSync('audio $i');
     }
     resolver = _Resolver(dir);
@@ -177,6 +177,24 @@ void main() {
     watch();
     await settle();
     expect(jobs, hasLength(2));
+  });
+
+  test('a stuck job holds back every later one', () async {
+    final sub = watch();
+    await settle();
+    for (var i = 1; i < 8; i++) {
+      await play(i);
+    }
+    expect(jobs, hasLength(1));
+    expect(jobs.single.cancelled, isTrue);
+    // It ends at last: only the track playing now is computed.
+    jobs.single.result.completeError(Exception('cancelled'));
+    await settle();
+    expect(jobs, hasLength(2));
+    expect(jobs.last.path, '${dir.path}/8.flac');
+    jobs.last.result.complete(spectrum(88));
+    await settle();
+    expect(sub.read()!.durationMs, 88);
   });
 
   test('a failed job gives no bars and no error', () async {
