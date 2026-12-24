@@ -110,6 +110,21 @@ void main() {
     expect(of(' AUDIO/MPEG '), StreamContainer.mp3);
   });
 
+  test('FLAC and Ogg types are playable', () {
+    for (final (mime, container) in [
+      ('audio/flac', StreamContainer.flac),
+      ('audio/x-flac', StreamContainer.flac),
+      ('audio/ogg', StreamContainer.ogg),
+      ('application/ogg', StreamContainer.ogg),
+      ('audio/opus', StreamContainer.ogg),
+      ('audio/vorbis', StreamContainer.ogg),
+    ]) {
+      final r = read(body({'mimeType': mime}));
+      expect(r, isA<StreamPlayable>(), reason: mime);
+      expect((r as StreamPlayable).answer.container, container, reason: mime);
+    }
+  });
+
   test('the four HLS playlist types are playable as hls', () {
     for (final mime in [
       'application/vnd.apple.mpegurl',
@@ -126,8 +141,7 @@ void main() {
   test('transport streams and other known families are unsupported', () {
     for (final (mime, type) in [
       ('video/mp2t', 'video/mp2t'),
-      ('audio/ogg', 'audio/ogg'),
-      ('audio/flac', 'audio/flac'),
+      ('audio/wav', 'audio/wav'),
       ('audio/aac', 'audio/aac'),
     ]) {
       final r = read(body({'mimeType': mime}));
