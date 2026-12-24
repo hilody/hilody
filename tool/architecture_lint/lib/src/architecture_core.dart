@@ -40,6 +40,13 @@ bool _sourceApiDoorOpen(String uri, String fileRel, Set<String>? shown) {
       shown.every(const {'limitedHttpBody', 'discardBody'}.contains);
 }
 
+/// Violation when a file of lib/ outside lib/src/ (the composition root) uses a
+/// door of `hilody_source_api` that is open to no app file.
+Violation? closedDoorFromRoot(String uri) =>
+    uri == '${_sourceApi}testing.dart' || uri.startsWith('${_sourceApi}src/')
+        ? Violation('source_api_door', "'$uri' is never open to the app.")
+        : null;
+
 /// All violations for one directive. [fileRel] is the importing file relative
 /// to lib/src (null when the file is outside lib/src). [targetRel] comes from
 /// `resolveToLibSrc`, [targetRootFile] from `resolveToCompositionRoot`.

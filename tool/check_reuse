@@ -67,7 +67,7 @@ test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|unt
 # (`Future<void>.delayed(` ending the line, or a line that starts with
 # `.delayed(`) hits on that line, even for Duration.zero: write a Duration.zero
 # yield as a one-line call, or mark the split one.
-# Scope is all of `test/`: a sleep that must stay carries a marker.
+# Scope is all of `test/`, the tests and the test doubles of hilody_source_api: a sleep that must stay carries a marker.
 test-real-sleep @@ (^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\((const[[:space:]]+)?Duration\(|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\([a-z_]|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\($|^[[:space:]]*\.delayed\(|(^|[^.[:alnum:]_])sleep\( @@ real sleep in a test: wait on the result with until / pumpUntil / settleIo (test/support/async_settle.dart), a fake's Completer or pumpEventQueue; a sleep that must stay needs `// reuse-ok: test-real-sleep: <class>: <reason>` @@ test/ packages/hilody_source_api/test/ packages/hilody_source_api/lib/src/testing/
 # rules end
 RULES

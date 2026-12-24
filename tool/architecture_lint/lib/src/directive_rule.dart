@@ -70,6 +70,7 @@ class _DirectiveVisitor extends SimpleAstVisitor<void> {
     final package = workspacePackages
         .where((n) => p.isWithin(p.join(root, 'packages', n), unit.file.path))
         .firstOrNull;
+    final inRoot = fileRel == null && p.isWithin(p.join(root, 'lib'), unit.file.path);
     for (final lit in [main, ...alternatives]) {
       final uri = lit.stringValue;
       if (uri == null) continue;
@@ -95,6 +96,7 @@ class _DirectiveVisitor extends SimpleAstVisitor<void> {
           shown: shown,
         ),
         if (package != null) ...[packageImportsApp(cfg, uri, package)].nonNulls,
+        if (inRoot) ...[closedDoorFromRoot(uri)].nonNulls,
       ];
       for (final v in violations) {
         if (v.code == rule.name) rule.reportAtNode(lit, arguments: [v.message]);

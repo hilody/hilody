@@ -32,8 +32,8 @@ Add the `repeat-tests` label to a PR to trigger
 - Repeats every added, modified, or renamed `test/**/*_test.dart` and
   `packages/hilody_source_api/test/**/*_test.dart` file in the PR
   (`packages/hilody_ui` tests are excluded).
-- If the PR modifies `.github/repeat-tests.txt`, listed `test/**/*_test.dart`
-  paths are added and an optional `runs: <1..50>` overrides the 20-run default.
+- If the PR modifies `.github/repeat-tests.txt`, the test files listed there
+  (same two folders) are added and an optional `runs: <1..50>` overrides the 20-run default.
 - Splits runs across 4-10 runners (at most 5 runs per runner, 10 min per-run
   timeout) and merges results into a summary.
 

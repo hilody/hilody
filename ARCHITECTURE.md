@@ -60,8 +60,9 @@ Outside the DAG:
   directory may import it.
 - `packages/hilody_ui`: design system ([docs/design-system.md](docs/design-system.md));
   never imports `package:hilody/`.
-- `packages/hilody_source_api`: source contracts and the helpers they share
-  (`Result`, `CancelToken`, POSIX paths); never imports `package:hilody/`.
+- `packages/hilody_source_api`: source contracts, the helpers they share
+  (`Result`, `CancelToken`, POSIX paths) and, behind `net.dart`, the HTTP client
+  of the sources; never imports `package:hilody/`.
 - `packages/hilody_extensions`: build-specific extension list (`bundledExtensions`);
   empty in the public repository.
 

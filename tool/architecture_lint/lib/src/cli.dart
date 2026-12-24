@@ -95,8 +95,9 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
     offset += line.length + 1;
   }
 
-  // Import / export / part rules apply to files inside the app's lib/src; a
-  // workspace package may not import the app.
+  // Import / export / part rules apply to files inside the app's lib/src; the
+  // composition root has only its closed doors; a workspace package may not
+  // import the app.
   final src = p.join(root, 'lib', 'src');
   final fileRel = p.isWithin(src, file.path)
       ? p.posix.joinAll(p.split(p.relative(file.path, from: src)))
@@ -104,13 +105,14 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
   final package = workspacePackages
       .where((n) => p.isWithin(p.join(root, 'packages', n), file.path))
       .firstOrNull;
+  final inRoot = fileRel == null && p.isWithin(p.join(root, 'lib'), file.path);
   if (fileRel != null) {
     final loose = fileOutsideModule(fileRel);
     if (loose != null) {
       report(0, loose.message, loose.code);
     }
   }
-  if (fileRel != null || package != null) {
+  if (fileRel != null || package != null || inRoot) {
     for (final d in unit.directives.whereType<UriBasedDirective>()) {
       final lits = [d.uri, if (d is NamespaceDirective) ...d.configurations.map((c) => c.uri)];
       final shown = d is NamespaceDirective ? shownNames(d) : null;
@@ -137,6 +139,7 @@ List<String> _checkFile(File file, String root, ArchitectureConfig cfg) {
             ),
           ),
           if (package != null) ...[packageImportsApp(cfg, uri, package)].nonNulls,
+          if (inRoot) ...[closedDoorFromRoot(uri)].nonNulls,
         ];
         for (final v in violations) {
           // Reported once per file above.

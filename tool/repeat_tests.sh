@@ -24,10 +24,10 @@
 #       $REPEAT_OUT (default repeat-results) with runs.tsv (run, exit) and
 #       failures.tsv (run, file, test) and a summary.md; exit 1 if any run was red.
 #       Each run is limited to $REPEAT_TIMEOUT (default 10m); a timeout is a red run.
+#       Needs `flutter gen-l10n` done and jq.
 #   tool/repeat_tests.sh once <json-prefix> <files...>
 #       One run (used by `run`): writes <json-prefix>-app.json / -package.json,
 #       exit 1 if either half was red.
-#       Needs `flutter gen-l10n` done and jq.
 #   tool/repeat_tests.sh summary <dir> <expected-total> <files...>
 #       Merges the runs.tsv / failures.tsv found under <dir> into markdown on
 #       stdout (green / red runs per file); exit 1 if any run was red or fewer
@@ -212,5 +212,5 @@ case ${1:-} in
   run) shift; cmd_run "$@" ;;
   once) shift; cmd_once "$@" ;;
   summary) shift; cmd_summary "$@" ;;
-  *) echo "usage: tool/repeat_tests.sh select <base> <head> | plan <runs> [runners] | run <runs> <files...> | summary <dir> <expected-total> <files...>" >&2; exit 2 ;;
+  *) echo "usage: tool/repeat_tests.sh select <base> <head> | plan <runs> [runners] | run <runs> <files...> | once <json-prefix> <files...> | summary <dir> <expected-total> <files...>" >&2; exit 2 ;;
 esac

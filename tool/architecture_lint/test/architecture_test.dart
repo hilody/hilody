@@ -198,6 +198,16 @@ void main() {
         expect(reported(files), files.keys.toList());
       });
 
+      test('testing.dart and src/ are closed to the composition root', () {
+        write('lib/a.dart', "import '$api/testing.dart';\n");
+        write('lib/b.dart', "export '$api/src/result.dart';\n");
+        write('lib/c.dart', "import '$api/net.dart';\n");
+        final out = check().$2;
+        expect(out, contains(RegExp(r'lib/a\.dart:.*source_api_door')));
+        expect(out, contains(RegExp(r'lib/b\.dart:.*source_api_door')));
+        expect(out, isNot(contains('lib/c.dart')));
+      });
+
       test('the pure door is open to domain files', () {
         expect(
           reported({'library/domain/a.dart': "import '$api/hilody_source_api.dart'"}),
