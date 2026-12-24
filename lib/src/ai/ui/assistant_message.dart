@@ -101,9 +101,6 @@ class _Stopped extends StatelessWidget {
   }
 }
 
-/// Widest a model name gets next to a skill name in the footer.
-const double _modelMaxWidth = 160;
-
 class _Footer extends ConsumerWidget {
   const _Footer({required this.message, required this.text, this.skillName});
 
@@ -128,53 +125,40 @@ class _Footer extends ConsumerWidget {
       textBuilder: () => _plainText(loader, known),
     );
     final hasModel = model != null && model.isNotEmpty;
-    Widget skillPart(String name) => Tooltip(
-      message: AppLocalizations.of(context).aiChatSkillUsed(name),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          dot(),
-          Icon(KIcons.skillSlash, size: KIconSize.xs, color: style?.color),
-          const SizedBox(width: KSpace.x1),
-          Flexible(child: line(name)),
-        ],
-      ),
-    );
-    // Large text: the parts go on to a second line instead of being cut.
-    if (skill != null && MediaQuery.textScalerOf(context).scale(10) >= 15) {
-      return Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
+    if (skill == null) {
+      return Row(
         children: [
           time,
-          if (hasModel)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                dot(),
-                Flexible(child: line(model)),
-              ],
-            ),
-          skillPart(skill),
+          if (hasModel) ...[dot(), Flexible(child: line(model))],
           copy,
         ],
       );
     }
-    return Row(
+    // With a skill the parts go on to further lines instead of being cut. The
+    // dot goes with the part before it, so that no line starts with one.
+    Widget dotted(Widget part) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        time,
-        if (hasModel) ...[
-          dot(),
-          // With a skill the model keeps its width, so the skill's name is
-          // the one cut first.
-          if (skill == null)
-            Flexible(child: line(model))
-          else
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _modelMaxWidth),
-              child: line(model),
-            ),
-        ],
-        if (skill != null) Flexible(child: skillPart(skill)),
+        Flexible(child: part),
+        dot(),
+      ],
+    );
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        dotted(time),
+        if (hasModel) dotted(line(model)),
+        Tooltip(
+          message: AppLocalizations.of(context).aiChatSkillUsed(skill),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(KIcons.skillSlash, size: KIconSize.xs, color: style?.color),
+              const SizedBox(width: KSpace.x1),
+              Flexible(child: line(skill)),
+            ],
+          ),
+        ),
         copy,
       ],
     );

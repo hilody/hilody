@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -5,6 +8,7 @@ import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/composer/chip_labels.dart';
+import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,7 +37,20 @@ Finder _used(String name) => find.byWidgetPredicate(
   (w) => w is Tooltip && w.message == 'Skill used: $name',
 );
 
+Future<void> _loadNunito() async {
+  final loader = FontLoader('Nunito');
+  for (final face in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    final file = File('assets/fonts/Nunito-$face.ttf');
+    if (!file.existsSync()) continue;
+    loader.addFont(
+      Future.value(ByteData.sublistView(file.readAsBytesSync())),
+    );
+  }
+  await loader.load();
+}
+
 void main() {
+  setUpAll(_loadNunito);
   test('an answer takes the skill of the message of its turn', () {
     final items = chatItemsOf([
       _answer(1),
@@ -100,6 +117,43 @@ void main() {
       expect(find.text(long), findsNWidgets(2));
       expect(t.takeException(), isNull);
     });
+  }
+
+  for (final width in [320.0, 360.0, 400.0]) {
+    for (final scale in [1.0, 1.3, 1.45, 2.0]) {
+      testWidgets('the footer fits ${width.toInt()} at ${scale}x', (t) async {
+        const model = 'claude-sonnet-4-5-20250929';
+        const long = 'Giải nghĩa lời bài hát thật là chi tiết.';
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final list = await pumpChatList(t, size: Size(width, 800));
+        await list.setMessages(t, [
+          _user(1, skill: long),
+          chatMessage(2, parts: const [TextPart('a')], model: model),
+        ]);
+        void fits() {
+          expect(t.takeException(), isNull);
+          final footer = find.ancestor(
+            of: _used(long),
+            matching: find.byType(Wrap),
+          );
+          final left = t.getTopLeft(footer.first).dx;
+          for (final dot in find.text(' · ').evaluate()) {
+            final box = dot.renderObject! as RenderBox;
+            expect(box.localToGlobal(Offset.zero).dx, greaterThan(left));
+          }
+          final name = t.widget<Text>(
+            find.descendant(of: _used(long), matching: find.text(long)),
+          );
+          expect((name.maxLines, name.overflow), (1, TextOverflow.ellipsis));
+        }
+
+        fits();
+        await t.tap(find.byType(MessageTime).last);
+        await t.pump();
+        fits();
+      });
+    }
   }
 
   testWidgets('a big prompt chip sends with the chip kept', (t) async {
