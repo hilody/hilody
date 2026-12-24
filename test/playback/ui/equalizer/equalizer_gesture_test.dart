@@ -559,7 +559,7 @@ void main() {
     await openEqualizer(tester, size: desktopSize);
     final card = find.ancestor(
       of: find.byType(EqualizerGraph),
-      matching: find.byType(RepaintBoundary),
+      matching: find.byType(Container),
     );
     final body = find.byType(EqualizerBody);
     expect(
