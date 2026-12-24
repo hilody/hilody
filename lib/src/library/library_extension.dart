@@ -1,5 +1,6 @@
 import '../extension/hilody_extension.dart';
 import '../extension/state/extension_registry.dart';
+import 'state/cloud/cloud_accounts_providers.dart';
 import 'ui/history/history_registration.dart';
 import 'ui/library_browse_registration.dart';
 import 'ui/playlist_common/playlist_registration.dart';
@@ -19,5 +20,6 @@ class LibraryExtension implements HilodyExtension {
     registerPlaylists(registry);
     registerHistory(registry);
     registerLibraryScan(registry);
+    registry.addBeforeExitHook(closeCloudConnectionsOnExit);
   }
 }

@@ -42,6 +42,8 @@ import '../../../support/test_app_paths.dart';
 
 import 'package:hilody/src/platform/state/settings_providers.dart';
 
+import '../../../support/test_cloud_connections.dart';
+
 Future<int> _insertSource(
   AppDatabase db, {
   required String uid,
@@ -725,8 +727,17 @@ void main() {
         );
         sessions = CloudAccountSessions(
           h.db,
-          (kind, address, user, {password, storedAuth}) => SubsonicProvider(
-            SubsonicClient.restore(http, address, user, {'auth': storedAuth}),
+          testCloudConnections(
+            (kind, request) => SubsonicProvider(
+              SubsonicClient.restore(
+                http,
+                (SourceAddress.parse(request.root!) as Ok).value
+                    as SourceAddress,
+                request.user!,
+                {'auth': request.storedAuth},
+              ),
+            ),
+            http: http,
           ),
           isNeedsLogin: (_) => false,
           onAuthFailed: (_) {},
@@ -1172,7 +1183,10 @@ void main() {
 
     // Active playback URL must keep serving 200 and session must stay live.
     expect(sync.status('src:sub-meta-401').phase, isNot(SyncPhase.needsLogin));
-    expect(sessions.providerFor('src:sub-meta-401'), isNotNull);
+    expect(
+      sessions.providerFor('src:sub-meta-401'),
+      isA<Ok<StorageProvider, CloudProviderFailure>>(),
+    );
 
     final client = HttpClient();
     addTearDown(() => client.close(force: true));
