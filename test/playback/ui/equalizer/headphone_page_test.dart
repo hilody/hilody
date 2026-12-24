@@ -160,6 +160,22 @@ void main() {
     });
   }
 
+  testWidgets('two entries that look alike say what measured them', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      FakeAutoEqFetcher(
+        index:
+            '- [Zero](./c/711%20in-ear/Zero) by c on 711\n'
+            '- [Zero](./c/4620%20in-ear/Zero) by c on 4620\n',
+      ),
+    );
+    await _openList(tester);
+    expect(find.text('In-ear · c · 711'), findsOneWidget);
+    expect(find.text('In-ear · c · 4620'), findsOneWidget);
+  });
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(

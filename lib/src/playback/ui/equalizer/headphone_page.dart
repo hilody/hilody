@@ -125,7 +125,11 @@ class _HeadphoneListState extends ConsumerState<HeadphoneList> {
     final l10n = AppLocalizations.of(context);
     final id = headphonePresetId(headphone);
     final failed = pick.failed == id;
-    final about = '${_kindName(l10n, headphone.kind)} · ${headphone.source}';
+    final about = [
+      _kindName(l10n, headphone.kind),
+      headphone.source,
+      ?headphone.rig,
+    ].join(' · ');
     void choose() => unawaited(_pick(headphone));
     return SelectionRow(
       key: ValueKey(id),

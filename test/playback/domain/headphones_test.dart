@@ -47,6 +47,20 @@ void main() {
       );
     });
 
+    test('the rig is kept only where name, kind and source repeat', () {
+      final list = parseHeadphoneIndex('''
+- [Zero](./crinacle/711%20in-ear/Zero) by crinacle on 711
+- [Zero](./crinacle/4620%20in-ear/Zero) by crinacle on Bruel & Kjaer 4620
+- [Zero](./crinacle/over-ear/Zero) by crinacle on GRAS
+- [Zero](./other/in-ear/Zero) by other on 711
+- [One](./crinacle/711%20in-ear/One) by crinacle on 711
+''');
+      expect(
+        [for (final h in list) h.rig],
+        ['711', 'Bruel & Kjaer 4620', null, null, null],
+      );
+    });
+
     test('a strange line is skipped, the others stay', () {
       final list = parseHeadphoneIndex('''
 - [No link] by x

@@ -22,6 +22,7 @@ class Headphone {
     required this.path,
     required this.kind,
     required this.source,
+    this.rig,
   }) : folded = foldDiacritics(name);
 
   final String name;
@@ -33,6 +34,10 @@ class Headphone {
   /// Who measured it.
   final String source;
 
+  /// What it was measured on, only when another entry has the same name, kind
+  /// and source; else null.
+  final String? rig;
+
   /// [name] as search compares it.
   final String folded;
 }
@@ -41,13 +46,14 @@ class Headphone {
 const int _nameMax = 200;
 
 final RegExp _indexLine = RegExp(
-  r'^- \[(.+)\]\(\./(.+)\) by (.+?)(?: on .+)?$',
+  r'^- \[(.+)\]\(\./(.+)\) by (.+?)(?: on (.+))?$',
 );
 
 /// The entries of `INDEX.md`, in its order (AutoEq's preference). A line that
 /// is not an entry, or whose path could leave `results/`, is skipped.
 List<Headphone> parseHeadphoneIndex(String index) {
-  final entries = <Headphone>[];
+  final entries = <(String, List<String>, HeadphoneKind, String, String?)>[];
+  final alike = <(String, HeadphoneKind, String), int>{};
   for (final line in index.split('\n')) {
     final match = _indexLine.firstMatch(line.trimRight());
     if (match == null) continue;
@@ -58,12 +64,21 @@ List<Headphone> parseHeadphoneIndex(String index) {
     final folder = path[path.length - 2].split(' ').last;
     for (final kind in HeadphoneKind.values) {
       if (kind.folderWord != folder) continue;
-      entries.add(
-        Headphone(name: name, path: path, kind: kind, source: match[3]!),
-      );
+      final source = match[3]!;
+      entries.add((name, path, kind, source, match[4]));
+      alike.update((name, kind, source), (n) => n + 1, ifAbsent: () => 1);
     }
   }
-  return entries;
+  return [
+    for (final (name, path, kind, source, rig) in entries)
+      Headphone(
+        name: name,
+        path: path,
+        kind: kind,
+        source: source,
+        rig: alike[(name, kind, source)]! > 1 ? rig : null,
+      ),
+  ];
 }
 
 /// The decoded segments of [encoded]; null when there are fewer than two or
