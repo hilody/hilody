@@ -631,6 +631,35 @@ void main() {
       });
     }
 
+    for (final (what, result) in [
+      ('a skill too large', SendSkillTooLarge(owner(_run))),
+      (
+        'a long value of the skill',
+        SendOversize(
+          const [AiVariable.queue],
+          skillName: _run.name,
+          skill: owner(_run),
+        ),
+      ),
+      ('a long value of the field', const SendOversize([AiVariable.queue])),
+    ]) {
+      for (final (other, install, model) in [
+        ('model', 'p1', 'm2'),
+        ('plugin', 'p2', 'm1'),
+      ]) {
+        testWidgets('$what: the note goes with another $other', (t) async {
+          final s = await refused(t, result: result);
+          expect(s.container.read(composerSendNoticeProvider), isNotNull);
+          s.container
+              .read(fakeChatBindingProvider.notifier)
+              .set(installId: install, model: model);
+          await t.pump();
+          await t.pump();
+          expect(s.container.read(composerSendNoticeProvider), isNull);
+        });
+      }
+    }
+
     testWidgets('a refused prompt chip leaves the same note', (t) async {
       final s = await pumpComposer(t, promptChips: true);
       s.container.read(fakeSkillsProvider.notifier).set(_all);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/conversation/ai_message.dart';
@@ -112,6 +113,17 @@ final class NoticeNoTools extends ComposerNotice {
   final String model;
 }
 
+/// The plugin and model the open chat sends to; null while it is read.
+final _chatTargetProvider = Provider.autoDispose<(String?, String?)?>((ref) {
+  final id = ref.watch(chatSessionProvider.select((s) => s.conversationId));
+  if (id == null) return null;
+  final chat = ref.watch(chatConversationProvider(id)).value;
+  if (chat == null) return null;
+  final plugins = ref.watch(chatPluginsProvider).value ?? const [];
+  final plugin = plugins.firstWhereOrNull((p) => p.installId == chat.installId);
+  return (chat.installId, chat.model ?? plugin?.defaultModel);
+});
+
 /// The notice a refused send leaves (missing data, oversize, failure); null
 /// while there is none. Lives outside the widget so a panel swap keeps it.
 class ComposerSendNotice extends Notifier<ComposerNotice?> {
@@ -125,6 +137,12 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
       }
     });
     ref.listen(chatLoadedSongProvider, (_, _) => _dropSkillNotice());
+    // A size limit is that of one model: another one has not refused anything.
+    ref.listen(_chatTargetProvider, (previous, next) {
+      if (previous != null && next != null && previous != next) {
+        _dropWhen((n) => n is NoticeSkillTooLarge || n is NoticeOversize);
+      }
+    });
     ref.listen(composerSettingsProvider.select((s) => s.enabledGroups), (
       previous,
       next,
