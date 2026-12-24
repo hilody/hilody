@@ -296,6 +296,8 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Clear of the rule under the dialog's header.
+              if (widget.desktop) const KGap(KSpace.x4),
               card,
               heading(l10n.playbackEqQuick),
               Container(

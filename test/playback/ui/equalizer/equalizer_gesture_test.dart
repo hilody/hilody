@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/state/equalizer_editor.dart';
+import 'package:hilody/src/playback/ui/equalizer/equalizer_body.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_compare_button.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_graph.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -433,5 +434,20 @@ void main() {
     await wheel(dotOf(tester, 7), 50);
     expect(host.saved.gains[7], 0);
     expect(page.position.pixels, 100);
+  });
+
+  testWidgets('desktop: the graph card stands clear of the header', (
+    tester,
+  ) async {
+    await openEqualizer(tester, size: desktopSize);
+    final card = find.ancestor(
+      of: find.byType(EqualizerGraph),
+      matching: find.byType(RepaintBoundary),
+    );
+    final body = find.byType(EqualizerBody);
+    expect(
+      tester.getTopLeft(card.first).dy - tester.getTopLeft(body).dy,
+      KSpace.x4,
+    );
   });
 }
