@@ -15,4 +15,7 @@ class FakeLocalCopies implements LocalCopies {
 
   @override
   void reportBroken(int trackId) => broken.add(trackId);
+
+  /// Says [ready] changed.
+  void changed() => _changes.add(null);
 }

@@ -56,6 +56,18 @@ final trackBytesProvider = Provider<TrackBytes>((ref) => const NoTrackBytes());
 /// The app root overrides it from the extension registry.
 final localCopiesProvider = Provider<LocalCopies?>((ref) => null);
 
+/// [LocalCopies.ready], read again after each change. Rows select their own
+/// track from it, so a change rebuilds only the rows it is about.
+final localCopiesReadyProvider = Provider.autoDispose<Map<int, LocalCopyFile>>((
+  ref,
+) {
+  final copies = ref.watch(localCopiesProvider);
+  if (copies == null) return const {};
+  final sub = copies.changes.listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return copies.ready;
+});
+
 final playableResolverProvider = Provider<PlayableResolver>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final inner = LocalPlayableResolver(
