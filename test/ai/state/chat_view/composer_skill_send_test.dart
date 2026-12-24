@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
+import 'package:hilody/src/ai/state/ai_settings_providers.dart';
+import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
@@ -94,6 +99,41 @@ void main() {
         .choose(id(), SkillChoice.skill((written as SkillWritten).id));
     await t.sendAndWait('hi');
     expect(skillOf((await stored()).first.parts)!.tools, isEmpty);
+  });
+
+  test('the size check builds the request the round sends', () async {
+    await open(100000);
+    await t.container.read(aiInstructionsProvider.notifier).set('Be brief.');
+    t.engine.rounds
+      ..add(
+        ScriptedRound.calls([
+          {'id': 'c1', 'name': 'get_queue', 'args': <String, Object?>{}},
+        ]),
+      )
+      ..add(ScriptedRound.reply('done'));
+    await t.sendAndWait('what is queued');
+    final written = await t.container.read(skillOpsProvider).create((
+      name: 'DJ',
+      description: 'd',
+      instructions: 'Be a DJ.',
+      tools: const ['get_queue'],
+    ));
+    t.container
+        .read(composerSkillOverridesProvider.notifier)
+        .choose(id(), SkillChoice.skill((written as SkillWritten).id));
+    final checked = <ChatInputResult>[];
+    debugOnSkillSizeCheck = checked.add;
+    addTearDown(() => debugOnSkillSizeCheck = null);
+
+    await t.sendAndWait('again');
+
+    // Each request draws its own boundary.
+    String fixed(Object input) =>
+        jsonEncode(input).replaceAll(RegExp(r'k[0-9a-f]{10}'), 'k');
+    final input = (checked.single as ChatInputBuilt).input;
+    expect(fixed(input), fixed(t.engine.inputs.last));
+    expect(fixed(input), allOf(contains('Be brief.'), contains('get_queue')));
+    expect(fixed(input), contains('what is queued'));
   });
 
   test('a variable of the skill refused names its owner', () async {

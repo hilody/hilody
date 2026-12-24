@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../data/conversation_store.dart';
 import '../data/loop_store_adapter.dart';
 import '../domain/conversation/ai_conversation.dart';
@@ -157,6 +159,11 @@ SendResult withSkillOwner(SendResult failure, SkillOwner? owner) {
   }
 }
 
+/// Sees the request [skillTooLarge] builds, so that a test can hold it to the
+/// one the round sends.
+@visibleForTesting
+void Function(ChatInputResult built)? debugOnSkillSizeCheck;
+
 /// Whether the skill block of [parts] is what keeps them from being sent: the
 /// round's own [buildChatInput] refuses the request with it and takes it
 /// without, or the parts are over what the store keeps.
@@ -204,7 +211,9 @@ Future<bool> skillTooLarge({
     boundary: boundary,
     maxOutputTokens: plugin.maxOutputTokens,
   );
-  return build(parts) is ChatInputTooLarge &&
+  final full = build(parts);
+  debugOnSkillSizeCheck?.call(full);
+  return full is ChatInputTooLarge &&
       build([...parts.where((p) => p is! SkillPart)]) is ChatInputBuilt;
 }
 
