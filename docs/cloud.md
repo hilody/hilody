@@ -84,6 +84,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
+  Every kind but `local` and `plugin` is an account: one of a source this build
+  does not have is kept, can be removed, and shows on no screen (`cloudKindOf`).
 - **Connections (`CloudConnections`, `data/cloud/cloud_connections.dart`):**
   the only place that opens a provider of a registered `CloudSource`; whoever
   opens one gives it back, which closes a `ClosableProvider`. `openAccount`

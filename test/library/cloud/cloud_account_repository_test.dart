@@ -1,13 +1,15 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
-import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import '../../database/support/test_db.dart' show addTrack;
 import 'fixture.dart';
 
 void main() {
@@ -333,6 +335,41 @@ void main() {
       isA<NeedsPassword>(),
     );
     expect(f.opens, opens);
+  });
+  test('an account of an unknown source is kept and can be removed', () async {
+    for (final (index, root) in ['', 'chat-7', null].indexed) {
+      final uid = 'other-$index';
+      final id = await f.db
+          .into(f.db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: uid,
+              kind: 'other',
+              name: uid,
+              root: Value(root),
+              configJson: const Value('{"auth":{"token":"t"}}'),
+              addedAt: 0,
+              updatedAt: 0,
+            ),
+          );
+      await f.db
+          .into(f.db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0),
+          );
+      await addTrack(f.db, id, locator: 'a');
+      await addTrack(f.db, id, locator: 'b');
+      expect(
+        (await f.repo.accounts.watch().first).map((a) => a.uid),
+        contains(uid),
+      );
+      final songs = (await f.db.select(f.db.tracks).get()).length;
+      await f.repo.remove(uid);
+      final row = await f.repo.accounts.find(uid);
+      expect(row!.source.configJson, isNot(contains('auth')));
+      expect((await f.db.select(f.db.tracks).get()).length, songs);
+      expect(await f.repo.reAddPrefill(uid), isNull);
+    }
   });
   test('credential decoding fails closed and options omit credentials', () {
     expect(

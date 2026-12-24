@@ -74,7 +74,7 @@ class CloudAccountSessions {
             _db.sourceMounts.sourceId.equalsExp(_db.sources.id),
           ),
         ])..where(
-          _db.sources.kind.isIn([SourceKind.subsonic, SourceKind.webdav]) &
+          _db.sources.kind.isNotIn([SourceKind.local, SourceKind.plugin]) &
               _db.sources.deletedAt.isNull(),
         );
     _sub = query.watch().listen(_onRows, onError: _onError);

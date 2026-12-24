@@ -136,6 +136,18 @@ void main() {
     );
   });
 
+  test('an account of an unknown source stays live', () async {
+    await _account(db, 'a', kind: 'other');
+    final sessions = open(sourceOf: (_) => null);
+    await sessions.ready;
+    expect(sessions.live('a'), isNotNull);
+    expect(
+      sessions.providerFor('a'),
+      fails(CloudProviderFailure.notRegistered),
+    );
+    expect(refused, isEmpty);
+  });
+
   test('a source that breaks its own contract', () async {
     await _account(db, 'a');
     final sessions = open(sourceOf: (_) => _Broken());

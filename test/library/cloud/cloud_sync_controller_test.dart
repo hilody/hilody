@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
@@ -331,6 +333,27 @@ void main() {
       expect(sync.status(uid).pending, 0);
     },
   );
+  test('the schedule starts nothing for an unknown source', () async {
+    await setup(Fixture());
+    final id = await f.db
+        .into(f.db.sources)
+        .insert(
+          SourcesCompanion.insert(
+            uid: 'other',
+            kind: 'other',
+            name: 'other',
+            root: const Value(''),
+            addedAt: 0,
+            updatedAt: 0,
+          ),
+        );
+    await f.db
+        .into(f.db.sourceMounts)
+        .insert(SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0));
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(sync.status('other').phase, SyncPhase.idle);
+  });
   test('scheduled errors leave other accounts running', () async {
     await setup(Fixture());
     await f.repo.addLibraryFolder(uid, '');
