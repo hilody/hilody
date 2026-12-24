@@ -178,6 +178,45 @@ void main() {
     expect(find.byType(KCoverNumberBadge), findsNWidgets(4));
   });
 
+  testWidgets('the playing mark stays after every song row scrolled away', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      rows: 2,
+      overrides: [
+        isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
+      ],
+      sections: [
+        PageSection(
+          title: 'More',
+          layout: SectionLayout.list,
+          cards: [
+            for (var i = 0; i < 40; i++)
+              OnlineCard(
+                kind: OnlineCardKind.album,
+                id: 'more$i',
+                title: 'Album $i',
+              ),
+          ],
+        ),
+      ],
+    );
+    final row = tester.widget<OnlineCardRow>(find.byType(OnlineCardRow).first);
+    h.container.read(playedIdsProvider(row.listKey).notifier).record({
+      't1': const TrackId(7),
+    });
+    await tester.pump();
+    expect(find.byType(KEqualizerIcon), findsOneWidget);
+    final list = find.byType(CustomScrollView);
+    await tester.drag(list, const Offset(0, -20000));
+    await tester.pumpAndSettle();
+    expect(find.text('Alone Again'), findsNothing);
+    await tester.drag(list, const Offset(0, 20000));
+    await tester.pumpAndSettle();
+    expect(find.byType(KEqualizerIcon), findsOneWidget);
+  });
+
   testWidgets('a row takes one number only', (tester) async {
     expect(
       () => OnlineCardRow(

@@ -45,6 +45,27 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the focused field draws no ring inside the composer', (
+      tester,
+    ) async {
+      await pumpComposer(tester);
+      await typeInComposer(tester, 'hello');
+      await tester.pumpAndSettle();
+      final primary = Theme.of(tester.element(find.byType(TextField)))
+          .colorScheme
+          .primary;
+      expect(
+        find.byType(InputDecorator),
+        isNot(
+          paints..rrect(
+            color: primary,
+            strokeWidth: 2,
+            style: PaintingStyle.stroke,
+          ),
+        ),
+      );
+    });
+
     testWidgets('a sent message empties the field', (tester) async {
       final setup = await pumpComposer(tester);
       await typeInComposer(tester, 'hello');

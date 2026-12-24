@@ -7,6 +7,7 @@ import '../../../library/ui/menus/web_link_rows.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
+import '../rows/online_card_lines.dart' show onlineCardArtist;
 
 /// What the rows of an album, playlist or artist card menu do once chosen.
 /// The menu has closed by then.
@@ -58,7 +59,7 @@ MenuSpec buildOnlineCardMenu({
         _ => MenuImage.album,
       },
       title: card.title,
-      subtitle: card.artist,
+      subtitle: onlineCardArtist(card),
       note: sourceName,
       art: TrackArt.remote(onlineCardCoverRef(installId, card), seed: card.id),
     ),

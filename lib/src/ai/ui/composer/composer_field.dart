@@ -341,7 +341,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
             hintText: widget.editable
                 ? l10n.aiChatComposerHint
                 : l10n.aiChatComposerHintLocked,
-          ).copyWith(hintMaxLines: 1),
+          ).copyWith(hintMaxLines: 1, focusedBorder: InputBorder.none),
         ),
       ),
     );

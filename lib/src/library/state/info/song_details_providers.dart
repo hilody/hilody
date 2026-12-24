@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
-import '../../../database/tables.dart' show SourceKind;
 import '../../../media/domain/track_id.dart';
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
@@ -24,7 +23,7 @@ final songDetailsProvider = StreamProvider.autoDispose
       return watchSongDetails(ref.watch(appDatabaseProvider), id).map((
         details,
       ) {
-        if (refresh != null && details?.cloudKind == SourceKind.subsonic) {
+        if (refresh != null && details?.cloudKind != null) {
           refresh(id);
         }
         return details;

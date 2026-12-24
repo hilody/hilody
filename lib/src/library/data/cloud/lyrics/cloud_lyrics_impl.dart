@@ -1,8 +1,6 @@
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
-import '../../../../database/tables.dart' show SourceKind;
-import '../../../../storage/data/subsonic/subsonic_provider.dart';
 import '../../../domain/cloud/cloud_lyrics.dart';
 import '../playback/cloud_account_sessions.dart';
 
@@ -54,7 +52,7 @@ class CloudLyricsMissCache {
 class CloudLyricsImpl implements CloudLyrics {
   CloudLyricsImpl({
     required this.providerFor,
-    required this.kindOf,
+    required this.hasFileNames,
     required this.reportAuthFailed,
     this.maxMissed = 512,
     CloudLyricsMissCache? misses,
@@ -66,8 +64,10 @@ class CloudLyricsImpl implements CloudLyrics {
     CloudLyricsMissCache? misses,
   }) {
     final impl = CloudLyricsImpl(
-      providerFor: sessions.providerFor,
-      kindOf: (uid) => sessions.live(uid)?.kind,
+      providerFor: (uid) => sessions
+          .providerFor(uid)
+          .fold<StorageProvider?>((p) => p, (_) => null),
+      hasFileNames: (uid) => sessions.traitsOf(uid)?.hasFileNames ?? false,
       reportAuthFailed: sessions.reportAuthFailed,
       maxMissed: maxMissed,
       misses: misses,
@@ -77,7 +77,7 @@ class CloudLyricsImpl implements CloudLyrics {
   }
 
   final StorageProvider? Function(String uid) providerFor;
-  final String? Function(String uid) kindOf;
+  final bool Function(String uid) hasFileNames;
   final void Function(String uid) reportAuthFailed;
   final int maxMissed;
 
@@ -144,9 +144,11 @@ class CloudLyricsImpl implements CloudLyrics {
     // Capture negotiation state at lookup entry: if cooldown expires during a
     // legacy fallback, this lookup still skipped structured lyrics and must
     // not cache an empty answer for the session.
-    final canRememberMiss =
-        provider is! SubsonicProvider || !provider.client.extensionsPending;
-    final kind = kindOf(sourceUid);
+    final canRememberMiss = switch (provider) {
+      final LyricsCertainty p => !p.lyricsUncertain,
+      _ => true,
+    };
+    final fromSidecar = hasFileNames(sourceUid);
     final reqCancel = CancelToken();
     final unlink = cancel.listen(reqCancel.cancel);
     _inFlight.putIfAbsent(sourceUid, () => <CancelToken>{}).add(reqCancel);
@@ -172,7 +174,7 @@ class CloudLyricsImpl implements CloudLyrics {
           }
           return null;
         }
-        return LyricsText(value, fromSidecar: kind == SourceKind.webdav);
+        return LyricsText(value, fromSidecar: fromSidecar);
       case Err(:final error):
         if (error.kind == SourceErrorKind.notFound) {
           if (canRememberMiss) {

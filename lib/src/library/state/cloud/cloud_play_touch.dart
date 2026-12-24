@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
@@ -36,7 +37,7 @@ final cloudAccountSessionsProvider = Provider<CloudAccountSessions>((ref) {
   final sync = ref.watch(cloudSyncProvider);
   final sessions = CloudAccountSessions(
     db,
-    services.factory,
+    services.connections,
     isNeedsLogin: (uid) => sync.status(uid).phase == SyncPhase.needsLogin,
     onAuthFailed: sync.reportAuthFailed,
   );
@@ -110,6 +111,7 @@ class CloudPlayTouch {
     required this.touchAccount,
     required this.refreshSubsonic,
     required this.isAccountReady,
+    required this.traitsOf,
     this.importWebDavCover,
     this.onError,
     DateTime Function()? now,
@@ -122,6 +124,7 @@ class CloudPlayTouch {
   final Future<void> Function(String uid) touchAccount;
   final Future<void> Function(int trackId) refreshSubsonic;
   final bool Function(String uid) isAccountReady;
+  final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<void> Function(
     int sourceId,
     String uid,
@@ -167,15 +170,15 @@ class CloudPlayTouch {
       return;
     }
     if (_disposed || source == null) return;
-    if (source.kind != SourceKind.subsonic &&
-        source.kind != SourceKind.webdav) {
+    if (source.kind == SourceKind.local || source.kind == SourceKind.plugin) {
       return;
     }
     await _maybeTouch(source.uid);
     if (_disposed) return;
-    if (source.kind == SourceKind.subsonic) {
+    if (traitsOf(source.kind)?.refreshesSongs ?? false) {
       refreshSubsonicSong(id, uid: source.uid);
-    } else if (source.kind == SourceKind.webdav) {
+    }
+    if (traitsOf(source.kind)?.hasFileNames ?? false) {
       _maybeImportWebDavCover(id.value, source.uid);
     }
   }
@@ -205,7 +208,7 @@ class CloudPlayTouch {
             'FROM tracks t '
             'JOIN sources s ON s.id = t.source_id '
             'LEFT JOIN track_details td ON td.track_id = t.id '
-            "WHERE t.id = ? AND s.uid = ? AND s.kind = '${SourceKind.webdav}' "
+            'WHERE t.id = ? AND s.uid = ? '
             'AND s.deleted_at IS NULL',
             variables: [Variable.withInt(trackId), Variable.withString(uid)],
           )
@@ -265,7 +268,7 @@ class CloudPlayTouch {
       final current = _now();
       if (_disposed ||
           source == null ||
-          source.kind != SourceKind.subsonic ||
+          traitsOf(source.kind)?.refreshesSongs != true ||
           !isAccountReady(source.uid) ||
           _isRefreshThrottled(trackId, current) ||
           !_inFlightTracks.add(trackId)) {
@@ -338,9 +341,14 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
   final covers = ref.watch(subsonicCoverImportProvider);
   final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
+  StorageProvider? providerFor(String uid) =>
+      sessions.providerFor(uid).fold<StorageProvider?>((p) => p, (_) => null);
+  CloudSourceTraits? traitsOf(String kind) =>
+      ref.mounted ? cloudSourceTraitsOf(ref, kind) : null;
   final refresher = SubsonicSongRefresh(
     db,
-    clientFor: sessions.subsonicClientFor,
+    providerFor: providerFor,
+    traitsOf: traitsOf,
     // Metadata 401 stays on the metadata path so active playback sessions are
     // never invalidated by a background getSong failure.
     reportAuthFailed: (_) async =>
@@ -352,6 +360,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   );
   final touch = CloudPlayTouch(
     db: db,
+    traitsOf: traitsOf,
     touchAccount: (uid) async {
       if (!ref.mounted) return;
       await ref.read(cloudAccountPrefsProvider.notifier).touch(uid);
@@ -364,7 +373,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
     importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
       await sessions.ready;
       if (!ref.mounted) return;
-      final provider = sessions.providerFor(uid);
+      final provider = providerFor(uid);
       if (provider == null) return;
       await webDavCovers.load(
         sourceId,

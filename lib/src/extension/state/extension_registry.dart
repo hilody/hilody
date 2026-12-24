@@ -18,6 +18,7 @@ class ExtensionRegistry {
   final _topBarActions = <TopBarAction>[];
   final _panelSurfaces = <PanelSurface>[];
   final _songDetailSections = <SongDetailSection>[];
+  final _cloudSources = <CloudSourceEntry>[];
   final _startupHooks = <StartupHook>[];
   final _appStartHooks = <AppStartHook>[];
   final _flushHooks = <FlushHook>[];
@@ -54,6 +55,16 @@ class ExtensionRegistry {
   /// registration order.
   List<SongDetailSection> get songDetailSections =>
       _byOrder(_songDetailSections, (s) => s.order);
+
+  /// Cloud sources in registration order.
+  List<CloudSourceEntry> get cloudSources => List.unmodifiable(_cloudSources);
+
+  CloudSourceEntry? cloudSource(String kind) {
+    for (final entry in _cloudSources) {
+      if (entry.source.kind == kind) return entry;
+    }
+    return null;
+  }
 
   /// The surface registered under [id], or null.
   PanelSurface? panelSurface(String id) {
@@ -166,6 +177,19 @@ class ExtensionRegistry {
       throw StateError('Duplicate song detail section id "${section.id}"');
     }
     _songDetailSections.add(section);
+  }
+
+  /// Throws [StateError] for a repeated kind, and for `local` and `plugin`:
+  /// `sources.kind` uses those two for sources that are not in the cloud.
+  void addCloudSource(CloudSourceEntry entry) {
+    final kind = entry.source.kind;
+    if (kind == 'local' || kind == 'plugin') {
+      throw StateError('Cloud source kind "$kind" is reserved');
+    }
+    if (cloudSource(kind) != null) {
+      throw StateError('Duplicate cloud source kind "$kind"');
+    }
+    _cloudSources.add(entry);
   }
 
   void addStartupHook(StartupHook hook) => _startupHooks.add(hook);

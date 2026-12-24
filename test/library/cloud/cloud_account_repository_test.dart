@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
+    show checkingRepository;
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import '../../database/support/test_db.dart' show addTrack;
 import 'fixture.dart';
 
 void main() {
@@ -142,6 +147,41 @@ void main() {
     expect(f.scans, 0);
     expect(f.checks, 0);
   });
+  test(
+    'an account added again with no library folder brings no song back',
+    () async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, '');
+      final id = (await f.repo.accounts.live(uid)).source.id;
+      await addTrack(f.db, id, locator: 'a.mp3');
+      await f.repo.removeLibraryFolder(uid, '');
+      await f.repo.remove(uid);
+      expect(await f.add(), uid);
+      expect((await f.db.select(f.db.tracks).get()).map((t) => t.status), [
+        TrackStatus.hidden,
+      ]);
+    },
+  );
+  test(
+    'a source that does not scan moves without a look at its songs',
+    () async {
+      final uid = await f.add('subsonic');
+      final id = (await f.repo.accounts.live(uid)).source.id;
+      await addTrack(f.db, id, locator: 's1', status: TrackStatus.remote);
+      final songs = await f.db.select(f.db.tracks).get();
+      final result = await checkingRepository(
+        f.repo,
+        CancelToken(),
+      ).edit(uid, address: 'https://other/dav', password: 'changed');
+      expect(result, isA<Edited>());
+      expect(
+        (await f.repo.accounts.live(uid)).source.root,
+        'https://other/dav',
+      );
+      expect((f.checks, f.scans), (0, 0));
+      expect(await f.db.select(f.db.tracks).get(), songs);
+    },
+  );
   test('empty account can move but cannot overwrite another account', () async {
     final uid = await f.add();
     final other = await f.add('webdav', 'https://other/dav');
@@ -275,7 +315,7 @@ void main() {
       final entered = Completer<void>();
       final queuedRepo = CloudAccountRepository(
         f.db,
-        f.repo.factory,
+        f.repo.connections,
         _GatedSync(f, gate.future, entered),
         f,
       );
@@ -314,6 +354,60 @@ void main() {
       );
     },
   );
+  test('the same server typed another way is the same account', () async {
+    for (final kind in ['webdav', 'subsonic']) {
+      final uid = await f.add(kind, 'http://nas.local');
+      expect(uid, sourceUidForRemote(kind, 'u', 'http://nas.local'));
+      await f.repo.remove(uid);
+      expect(await f.add(kind, 'HTTP://Nas.local:80/'), uid, reason: kind);
+      final row = await f.repo.accounts.live(uid);
+      expect(row.source.root, 'http://nas.local', reason: kind);
+    }
+  });
+  test('another server without a password opens nothing', () async {
+    final uid = await f.add();
+    final opens = f.opens;
+    expect(
+      await f.repo.edit(uid, address: 'https://other/dav', password: ''),
+      isA<NeedsPassword>(),
+    );
+    expect(f.opens, opens);
+  });
+  test('an account of an unknown source is kept and can be removed', () async {
+    for (final (index, root) in ['', 'chat-7', null].indexed) {
+      final uid = 'other-$index';
+      final id = await f.db
+          .into(f.db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: uid,
+              kind: 'other',
+              name: uid,
+              root: Value(root),
+              configJson: const Value('{"auth":{"token":"t"}}'),
+              addedAt: 0,
+              updatedAt: 0,
+            ),
+          );
+      await f.db
+          .into(f.db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0),
+          );
+      await addTrack(f.db, id, locator: 'a');
+      await addTrack(f.db, id, locator: 'b');
+      expect(
+        (await f.repo.accounts.watch().first).map((a) => a.uid),
+        contains(uid),
+      );
+      final songs = (await f.db.select(f.db.tracks).get()).length;
+      await f.repo.remove(uid);
+      final row = await f.repo.accounts.find(uid);
+      expect(row!.source.configJson, isNot(contains('auth')));
+      expect((await f.db.select(f.db.tracks).get()).length, songs);
+      expect(await f.repo.reAddPrefill(uid), isNull);
+    }
+  });
   test('credential decoding fails closed and options omit credentials', () {
     expect(
       cloudOptions(cloudConfig('{"path_style":"a"}', {'password': 'secret'})),

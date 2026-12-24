@@ -1,6 +1,8 @@
 import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show RangeReadProvider;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -11,13 +13,10 @@ import '../../../platform/domain/network_cost.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/cover_providers.dart';
-import '../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
-import '../../data/cloud/cloud_address.dart';
+import '../../data/cloud/cloud_connections.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
-import '../../data/cloud/cloud_credentials.dart';
 import '../../data/cloud/enrich_runner.dart';
 import '../../data/cloud/listing_runner.dart';
 import '../../data/cloud/subsonic/subsonic_cover_import.dart';
@@ -41,7 +40,7 @@ final cloudCoverMissDebounceProvider = Provider<Duration>(
 
 /// Application-owned dependencies. Share the host limiter with playback.
 typedef CloudServices = ({
-  CloudFactory factory,
+  CloudConnections connections,
   CloudTagDecoder decode,
   SaveCloudCover saveCover,
   bool Function() metered,
@@ -50,6 +49,12 @@ typedef CloudServices = ({
 final cloudServicesProvider = Provider<CloudServices>(
   (_) => throw UnimplementedError('Override at the app root'),
 );
+
+/// App exit does not dispose the providers, so open connections are closed here.
+Future<void> closeCloudConnectionsOnExit(ProviderContainer container) async {
+  if (!container.read(cloudServicesProvider.exists)) return;
+  await container.read(cloudServicesProvider).connections.closeAll();
+}
 
 final cloudAccountsProvider = StreamProvider<List<CloudAccountView>>(
   (ref) => CloudAccountsQuery(ref.watch(appDatabaseProvider)).watch(),
@@ -67,14 +72,8 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   );
   final controller = CloudSyncController(
     db,
-    (kind, address, user, {password, storedAuth}) => services().factory(
-      kind,
-      address,
-      user,
-      password: password,
-      storedAuth: storedAuth,
-    ),
-    (provider) => provider is WebDavProvider
+    () => services().connections,
+    (provider) => provider is RangeReadProvider
         ? EnrichRunner.webDav(
             db,
             provider,
@@ -109,6 +108,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
     while (!disposed && coverMisses.ready) {
       final keys = coverMisses.take();
       if (keys.isEmpty) continue;
+      final connections = services().connections;
       final accounts = CloudAccountsQuery(db);
       SubsonicCoverImport? subsonicImport;
       final batchCancel = CancelToken();
@@ -118,6 +118,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
           db,
           keys,
           cancel: batchCancel,
+          traitsOf: (kind) => connections.sourceOf(kind)?.traits,
           scheduleWebDav: controller.requestEnrich,
           recoverSubsonicRemote: (sourceId, uid, coverRef, cancel) async {
             if (disposed ||
@@ -129,27 +130,19 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
             if (disposed ||
                 account == null ||
                 account.source.deletedAt != null ||
-                account.source.kind != SourceKind.subsonic) {
+                connections.blockOf(account.source.kind) != null) {
               return;
             }
-            final src = account.source;
-            final provider = services().factory(
-              src.kind,
-              cloudAddressOf(src, account.mount),
-              src.account!,
-              storedAuth: cloudAuth(src.configJson),
-            );
-            if (provider is! SubsonicProvider) return;
-            subsonicImport ??= SubsonicCoverImport(
-              db,
-              ref.read(appPathsProvider).cacheDir.path,
-            );
-            await subsonicImport!.load(
-              sourceId,
-              coverRef,
-              provider.client,
-              cancel,
-            );
+            final provider = connections.openAccount(account.source);
+            try {
+              subsonicImport ??= SubsonicCoverImport(
+                db,
+                ref.read(appPathsProvider).cacheDir.path,
+              );
+              await subsonicImport!.load(sourceId, coverRef, provider, cancel);
+            } finally {
+              unawaited(connections.giveBack(provider));
+            }
           },
         );
       } finally {
@@ -195,7 +188,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
 final cloudAccountRepositoryProvider = Provider<CloudAccountRepository>(
   (ref) => CloudAccountRepository(
     ref.watch(appDatabaseProvider),
-    ref.watch(cloudServicesProvider).factory,
+    ref.watch(cloudServicesProvider).connections,
     ref.watch(cloudSyncProvider),
     ref.watch(cloudAccountPrefsProvider.notifier),
   ),

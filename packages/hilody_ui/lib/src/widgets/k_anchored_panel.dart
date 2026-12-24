@@ -48,7 +48,7 @@ Future<T?> showKAnchoredPanel<T>(
         delegate: AnchoredPanelLayout(
           anchor,
           align: align,
-          bottomInset: MediaQuery.paddingOf(context).bottom,
+          system: MediaQuery.paddingOf(context),
           stayBelow: stayBelow,
           side: side,
         ),

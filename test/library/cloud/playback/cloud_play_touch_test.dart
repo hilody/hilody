@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
@@ -38,6 +41,8 @@ import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 
 import 'package:hilody/src/platform/state/settings_providers.dart';
+
+import '../../../support/test_cloud_connections.dart';
 
 Future<int> _insertSource(
   AppDatabase db, {
@@ -167,6 +172,7 @@ void main() {
     final touched = <String>[];
     final refreshed = <int>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (uid) async => touched.add(uid),
       refreshSubsonic: (id) async => refreshed.add(id),
@@ -263,6 +269,7 @@ void main() {
     final touched = <String>[];
     final refreshed = <int>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: h.db,
       touchAccount: (uid) async => touched.add(uid),
       refreshSubsonic: (id) async => refreshed.add(id),
@@ -367,6 +374,7 @@ void main() {
     var ready = false;
     final refreshed = <int>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
       refreshSubsonic: (id) async => refreshed.add(id),
@@ -428,6 +436,7 @@ void main() {
 
     final refreshed = <int>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
       refreshSubsonic: (id) async => refreshed.add(id),
@@ -490,6 +499,7 @@ void main() {
 
     final errors = <Object>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async => fail('must not touch after failed lookup'),
       refreshSubsonic: (_) async =>
@@ -550,6 +560,7 @@ void main() {
     final genericErrGate = Completer<void>();
     final errors = <Object>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) => touchGate.future,
       refreshSubsonic: (id) {
@@ -580,6 +591,7 @@ void main() {
     await closedDb.close();
     final lookupErrors = <Object>[];
     final lookupTouch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: closedDb,
       touchAccount: (_) async {},
       refreshSubsonic: (_) async {},
@@ -722,8 +734,17 @@ void main() {
         );
         sessions = CloudAccountSessions(
           h.db,
-          (kind, address, user, {password, storedAuth}) => SubsonicProvider(
-            SubsonicClient.restore(http, address, user, {'auth': storedAuth}),
+          testCloudConnections(
+            (kind, request) => SubsonicProvider(
+              SubsonicClient.restore(
+                http,
+                (SourceAddress.parse(request.root!) as Ok).value
+                    as SourceAddress,
+                request.user!,
+                {'auth': request.storedAuth},
+              ),
+            ),
+            http: http,
           ),
           isNeedsLogin: (_) => false,
           onAuthFailed: (_) {},
@@ -746,7 +767,10 @@ void main() {
 
     final refresher = SubsonicSongRefresh(
       h.db,
-      clientFor: sessions.subsonicClientFor,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) => sessions
+          .providerFor(uid)
+          .fold<StorageProvider?>((p) => p, (_) => null),
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(h.db, tempDir.path),
     );
@@ -760,6 +784,7 @@ void main() {
     });
 
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: h.db,
       touchAccount: (_) async {},
       refreshSubsonic: (id) => refresher.refresh(id),
@@ -918,15 +943,18 @@ void main() {
     final address =
         (SourceAddress.parse(hostUrl) as Ok<SourceAddress, Object>).value;
     final subClient = SubsonicClient.login(http, address, 'alice', 'pass');
+    final subProvider = SubsonicProvider(subClient);
     final refresher = SubsonicSongRefresh(
       db,
-      clientFor: (uid) => uid == 'src:sub-replay' ? subClient : null,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) => uid == 'src:sub-replay' ? subProvider : null,
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(db, Directory.systemTemp.path),
     );
 
     var clock = DateTime.utc(2026, 12, 19, 20, 0, 0);
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
       refreshSubsonic: (id) => refresher.refresh(id),
@@ -990,6 +1018,7 @@ void main() {
 
     final refreshed = <int>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: h.db,
       touchAccount: (_) async {},
       refreshSubsonic: (id) async => refreshed.add(id),
@@ -1121,6 +1150,9 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestAppPaths.single(tempDir)),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudServicesOverride(
           decode: (_, _) => throw UnsupportedError('unused'),
           saveCover: (_) async => '',
@@ -1166,7 +1198,10 @@ void main() {
 
     // Active playback URL must keep serving 200 and session must stay live.
     expect(sync.status('src:sub-meta-401').phase, isNot(SyncPhase.needsLogin));
-    expect(sessions.providerFor('src:sub-meta-401'), isNotNull);
+    expect(
+      sessions.providerFor('src:sub-meta-401'),
+      isA<Ok<StorageProvider, CloudProviderFailure>>(),
+    );
 
     final client = HttpClient();
     addTearDown(() => client.close(force: true));
@@ -1202,6 +1237,48 @@ void main() {
     );
     expect(sync.status('src:sub-meta-401').phase, SyncPhase.needsLogin);
     abandon2.complete();
+  });
+
+  test('a song of a kind without a source is only touched', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final sourceId = await _insertSource(
+      db,
+      uid: 'src:gone',
+      kind: 'gone-cloud',
+      name: 'Gone',
+      root: '',
+    );
+    final trackId = await _insertTrack(
+      db,
+      sourceId: sourceId,
+      uid: 'trk:gone',
+      locator: 'a.mp3',
+      title: 'A',
+    );
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(
+        trackId: Value(trackId),
+        coverSrc: Value(jsonEncode(['cover.jpg', 'r'])),
+      ),
+    );
+
+    final calls = <String>[];
+    final touch = CloudPlayTouch(
+      db: db,
+      traitsOf: testTraitsOf,
+      touchAccount: (_) async => calls.add('touch'),
+      refreshSubsonic: (_) async => calls.add('refresh'),
+      importWebDavCover: (_, _, _, _) async => calls.add('cover'),
+      isAccountReady: (_) => true,
+    );
+    addTearDown(touch.dispose);
+
+    touch.onOpenedPlaying((entryId: 1, trackId: TrackId(trackId), loadId: 1));
+    await until(() => calls.isNotEmpty, what: 'touch');
+    await pumpEventQueue(times: 100);
+    expect(calls, ['touch']);
   });
 
   test('WebDAV playback open imports missing cover on demand using stored cover_src', () async {
@@ -1248,6 +1325,7 @@ void main() {
 
     final imported = <(int, String, String, String)>[];
     final touch = CloudPlayTouch(
+      traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
       refreshSubsonic: (_) async {},

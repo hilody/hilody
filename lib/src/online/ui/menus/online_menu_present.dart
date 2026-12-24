@@ -21,23 +21,20 @@ import 'online_song_menu.dart';
 
 final _log = Logger('online.menu');
 
-Future<bool?> _readFavorite(
+/// Whether [id] is in the favourites of [provider], null when that cannot be
+/// read within [menuLoadLimit].
+Future<bool?> readMenuFavorite(
   ProviderContainer container,
-  String installId,
-  String cardId,
+  StreamProvider<Set<String>> provider,
+  String id,
 ) async {
-  final sub = container.listen(
-    onlineFavoriteLocatorsProvider(installId),
-    (_, _) {},
-  );
+  final sub = container.listen(provider, (_, _) {});
   try {
     final current = sub.read();
     if (current.hasError) return null;
-    if (current.hasValue) return current.requireValue.contains(cardId);
-    final ids = await container
-        .read(onlineFavoriteLocatorsProvider(installId).future)
-        .timeout(menuLoadLimit);
-    return ids.contains(cardId);
+    if (current.hasValue) return current.requireValue.contains(id);
+    final ids = await container.read(provider.future).timeout(menuLoadLimit);
+    return ids.contains(id);
   } on Object catch (e) {
     _log.warning('favourite state read failed: ${e.runtimeType}');
     return null;
@@ -89,7 +86,11 @@ Future<void> openOnlineSongMenu(
           container.read(onlineCapabilitiesProvider(installId)) ??
           const OnlineCapabilities();
       final (favorite, inLibrary) = await (
-        _readFavorite(container, installId, card.id),
+        readMenuFavorite(
+          container,
+          onlineFavoriteLocatorsProvider(installId),
+          card.id,
+        ),
         _readInLibrary(container, installId, card),
       ).wait;
       final source = onlineSourceName(container, installId);
@@ -111,6 +112,7 @@ Future<void> openOnlineSongMenu(
             final ids = next.value;
             if (ids != null) liveFav!.value = ids.contains(card.id);
           },
+          fireImmediately: true,
         );
       }
       final acts = OnlineMenuActions(container, installId);

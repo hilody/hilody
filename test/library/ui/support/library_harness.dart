@@ -130,6 +130,7 @@ Future<LibraryHarness> pumpLibrary(
   MemorySettingsStore? settings,
   List<RouteBase> extraRoutes = const [],
   bool rootScaffold = true,
+  ExtensionRegistry? registry,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -179,7 +180,9 @@ Future<LibraryHarness> pumpLibrary(
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+      extensionRegistryProvider.overrideWithValue(
+        registry ?? ExtensionRegistry(),
+      ),
       settingsStoreProvider.overrideWithValue(
         settings ?? MemorySettingsStore(),
       ),

@@ -407,12 +407,16 @@ final class SubsonicClient {
   }
 }
 
-SourceError _apiError(int code) => SourceError(switch (code) {
-  40 || 50 => SourceErrorKind.authFailed,
-  41 => SourceErrorKind.authUnsupported,
-  70 => SourceErrorKind.notFound,
-  _ => SourceErrorKind.protocol,
-}, statusCode: code);
+SourceError _apiError(int code) => SourceError(
+  switch (code) {
+    40 || 50 => SourceErrorKind.authFailed,
+    41 => SourceErrorKind.authUnsupported,
+    70 => SourceErrorKind.notFound,
+    _ => SourceErrorKind.protocol,
+  },
+  statusCode: code,
+  trackGone: code == 70,
+);
 
 SubsonicJson decodeResponse(Uint8List bytes) {
   try {

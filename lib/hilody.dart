@@ -30,6 +30,7 @@ import 'src/fonts/data/startup_font.dart';
 import 'src/fonts/state/font_providers.dart';
 import 'src/foundation/app_logger.dart';
 import 'src/library/data/cloud/native_cloud_media.dart';
+import 'src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
@@ -60,6 +61,8 @@ import 'src/platform/data/ios_documents.dart';
 import 'src/platform/data/ios_storage_volumes.dart';
 import 'src/platform/data/json_settings_store.dart';
 import 'src/platform/data/local_files/documents_audio_catalog.dart';
+import 'src/platform/domain/network_cost.dart';
+import 'src/platform/state/network_cost_provider.dart';
 import 'src/platform/state/storage_volumes_provider.dart';
 import 'src/platform/data/media_store/media_store_channel_client.dart';
 import 'src/platform/data/native_library.dart';
@@ -114,6 +117,27 @@ export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;
 export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
     show trackBytesProvider;
+
+// What the account page of an extension's cloud source needs.
+export 'src/library/data/cloud/cloud_account_repository.dart'
+    show
+        AccountPrefill,
+        AccountResult,
+        Added,
+        AlreadyAdded,
+        CloudAccountRepository,
+        DifferentRoot,
+        DuplicateOf,
+        Edited,
+        NeedsFolderDecision,
+        NeedsPassword;
+export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
+export 'src/library/state/cloud/cloud_account_states_impl.dart'
+    show checkingRepository;
+export 'src/library/state/cloud/cloud_accounts_providers.dart'
+    show cloudAccountRepositoryProvider, cloudAccountsProvider;
+export 'src/online/ui/cloud/accounts/account_list_page.dart'
+    show CloudAccountPage;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [
@@ -204,8 +228,19 @@ final openCloudAccountReAddOverride = openCloudAccountReAddProvider
       (context, uid) => unawaited(openCloudAccountReAdd(context, uid)),
     );
 
+/// Opens the bytes of cloud songs for work that is not playback.
+final cloudTrackBytesOverride = trackBytesProvider.overrideWith(
+  (ref) => CloudTrackBytes(
+    db: ref.watch(appDatabaseProvider),
+    sessions: ref.watch(cloudAccountSessionsProvider),
+    usable: (kind) => ref.read(cloudSourceBlockProvider(kind)) == null,
+    isOffline: () =>
+        ref.read(networkCostProvider).current == NetworkCostLevel.offline,
+  ),
+);
+
 /// Composition-root overrides wiring cloud playback, lyrics, account states,
-/// account navigation and Subsonic Song Info refresh.
+/// account navigation, Subsonic Song Info refresh and track bytes.
 final List<Override> cloudAppOverrides = [
   cloudRemotePlaybackOverride,
   cloudLyricsOverride,
@@ -215,6 +250,7 @@ final List<Override> cloudAppOverrides = [
   openCloudAccountOverride,
   openCloudAccountNoticeOverride,
   openCloudAccountReAddOverride,
+  cloudTrackBytesOverride,
 ];
 
 /// The `lyrics` script of streaming plugins runs in the online module's
