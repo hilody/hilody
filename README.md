@@ -29,7 +29,7 @@ targets, GTK 3, and libmpv for Linux) comes from `flake.nix`:
 
 ```bash
 nix develop            # or: direnv allow
-flutter pub get        # resolves app, packages/hilody_ui, rust_builder
+flutter pub get        # resolves app, packages/hilody_ui, packages/hilody_source_api, rust_builder
 ```
 
 Run commands inside that shell (or prefix with `nix develop -c`). Android
@@ -39,10 +39,11 @@ builds require `ANDROID_HOME` (the flake defaults it to `~/Android/Sdk`).
 
 ```bash
 flutter run -d linux                           # or: -d <adb serial>
-tool/check                                     # static checks + app tests + hilody_ui tests
+tool/check                                     # static checks + app tests + package tests
 tool/check --rust                              # adds Rust fmt, unsafe grep, audit, deny, test, clippy
 flutter test test/path/to/file_test.dart       # targeted unit/widget tests
 (cd packages/hilody_ui && flutter test)        # design system tests
+(cd packages/hilody_source_api && flutter test) # source contracts and network tests
 (cd tool/architecture_lint && dart test)       # architecture gate tests
 dart run tool/merge_arb.dart && flutter gen-l10n
 flutter pub run build_runner build --delete-conflicting-outputs
@@ -97,6 +98,7 @@ Built on CI only as an unsigned IPA for sideloading
 | `lib/*.dart` | Entry point, bootstrap, iOS recovery, error app, public extension API |
 | `lib/l10n/` | Localization parts (`lib/l10n/parts/`), merged ARB files, generated `AppLocalizations` |
 | `packages/hilody_ui/` | Design system (tokens, theme, widgets); imports nothing from the app |
+| `packages/hilody_source_api/` | Source contracts and shared helpers; imports nothing from the app |
 | `packages/hilody_extensions/` | Bundled extension list (empty in the public repository) |
 | `rust/` | Cargo workspace: `hilody_media`, `hilody_plugin_runtime`, `hilody_text`, `hilody_bridge` |
 | `rust_builder/` | Vendored cargokit glue building `hilody_bridge` ([rust_builder/README.md](rust_builder/README.md)) |

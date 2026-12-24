@@ -6,11 +6,11 @@ import 'dart:typed_data';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/stream_proxy/range_request.dart';
 import 'package:hilody/src/plugins/data/net/plugin_http.dart';
+import 'package:hilody_source_api/testing.dart' show proxyServerContext;
 import 'package:pointycastle/export.dart';
 
 import '../../../../support/async_settle.dart';
 import '../../support/fixture_upstream.dart' show FixtureRequest;
-import '../../support/proxy_cert.dart';
 import '../../support/proxy_net.dart';
 
 /// An https fake of an HLS origin on loopback: `/master.m3u8`,

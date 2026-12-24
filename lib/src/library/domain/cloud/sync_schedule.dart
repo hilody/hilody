@@ -1,4 +1,4 @@
-import '../../../storage/domain/cloud/scan_cursor.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 bool needsFullScan(
   ScanCursor? cursor,

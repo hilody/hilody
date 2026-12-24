@@ -2,14 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/net/plugin_http.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
-import 'package:hilody/src/storage/domain/net/source_http_types.dart';
-
-import '../../online/proxy/support/proxy_cert.dart';
-import 'support/result_helpers.dart';
-import 'support/source_server.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 
 /// A public-looking address for a name that really lives on loopback: the
 /// plugin client refuses private addresses, so the test points its resolver
@@ -43,38 +38,6 @@ void main() {
     body: Uint8List(0),
   );
 
-  test('the source client accepts a self-signed certificate', () async {
-    final client = SourceHttpClient();
-    addTearDown(client.close);
-    final response = okOf(
-      await client.send(SourceRequest(url: server.url('/'))),
-    );
-    expect(response.status, 200);
-    expect(String.fromCharCodes(response.body), 'hello');
-  });
-
-  test('it accepts a certificate made for another name', () async {
-    // The certificate names stream.example.test, localhost and 127.0.0.1;
-    // the IPv6 loopback address is none of them.
-    final SourceServer v6;
-    try {
-      v6 = await SourceServer.start(
-        secure: true,
-        address: InternetAddress.loopbackIPv6,
-      );
-    } on SocketException {
-      markTestSkipped('no IPv6 loopback on this machine');
-      return;
-    }
-    addTearDown(v6.close);
-    final client = SourceHttpClient();
-    addTearDown(client.close);
-    final response = okOf(
-      await client.send(SourceRequest(url: v6.url('/', '[::1]'))),
-    );
-    expect(response.status, 200);
-  });
-
   test('the same server through the plugin client is refused', () async {
     final strict = await pluginClient().send(
       pluginRequest(),
@@ -98,35 +61,18 @@ void main() {
     },
   );
 
-  test(
-    'accepting every certificate does not leak to a later plain client',
-    () async {
-      final client = SourceHttpClient();
-      addTearDown(client.close);
-      okOf(await client.send(SourceRequest(url: server.url('/'))));
-
-      // A default dart:io client created afterwards still checks certificates.
-      final plain = HttpClient();
-      addTearDown(() => plain.close(force: true));
-      await expectLater(
-        plain.getUrl(server.url('/')),
-        throwsA(isA<HandshakeException>()),
-      );
-    },
-  );
-
-  group('where the trust lives', () {
+  group('where the trust lives in the app', () {
     final libFiles = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))
         .toList();
 
-    test('lib has files to look at', () {
+    test('the app lib has files to look at', () {
       expect(libFiles.length, greaterThan(100));
     });
 
-    test('nothing installs a global HttpOverrides', () {
+    test('nothing in the app installs a global HttpOverrides', () {
       final offenders = [
         for (final f in libFiles)
           if (f.readAsStringSync().contains('HttpOverrides.global')) f.path,
@@ -134,43 +80,22 @@ void main() {
       expect(offenders, isEmpty);
     });
 
-    test('the socket factory hook is set only by the source client', () {
+    test('the app has no bad-certificate callback', () {
+      final offenders = [
+        for (final f in libFiles)
+          if (f.readAsStringSync().contains('badCertificateCallback')) f.path,
+      ];
+      expect(offenders, isEmpty);
+    });
+
+    test('app storage code sets no socket factory hook', () {
       final offenders = [
         for (final f in libFiles)
           if (f.path.startsWith('lib/src/storage/') &&
-              f.path != 'lib/src/storage/data/net/source_http_client.dart' &&
               f.readAsStringSync().contains('onnectionFactory'))
             f.path,
       ];
       expect(offenders, isEmpty);
-      final source = File('lib/src/storage/data/net/source_http_client.dart')
-          .readAsStringSync();
-      expect(
-        RegExp(r'@visibleForTesting\s+set connectionFactory').hasMatch(source),
-        isTrue,
-      );
-      expect(RegExp(r'connectionFactory\s*[,:]').hasMatch(source), isFalse);
     });
-
-    test(
-      'a bad-certificate callback exists only in the source network folder',
-      () {
-        final offenders = [
-          for (final f in libFiles)
-            if (f.readAsStringSync().contains('badCertificateCallback') &&
-                !f.path.startsWith('lib/src/storage/data/net/'))
-              f.path,
-        ];
-        expect(offenders, isEmpty);
-        final inside = libFiles.where(
-          (f) =>
-              f.path.startsWith('lib/src/storage/data/net/') &&
-              f.readAsStringSync().contains('badCertificateCallback'),
-        );
-        expect(inside.map((f) => f.path), [
-          'lib/src/storage/data/net/source_http_client.dart',
-        ]);
-      },
-    );
   });
 }

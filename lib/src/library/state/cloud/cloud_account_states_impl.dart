@@ -4,30 +4,23 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'package:hilody_source_api/hilody_source_api.dart';
+
+import 'package:hilody_source_api/net.dart';
+
 import '../../../database/database.dart' show RemoteLibraryFolder;
 import '../../../database/remote_library_folders.dart'
     show CloudAccountDeleteCounts, cloudAccountDeleteCounts;
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_visibility.dart';
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
-import '../../../platform/domain/network_cost.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/cloud_account_resolver.dart';
-import '../../../storage/data/net/host_limiter.dart';
-import '../../../storage/data/net/source_http_client.dart';
 import '../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../storage/data/subsonic/subsonic_provider.dart';
 import '../../../storage/data/webdav/webdav_client.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
-import '../../../storage/domain/cloud/connection_result.dart';
-import '../../../storage/domain/cloud/remote_scan_provider.dart';
-import '../../../storage/domain/cloud/scan_probe.dart';
-import '../../../storage/domain/cloud/source_error.dart';
-import '../../../storage/domain/cloud/storage_provider.dart';
-import '../../../storage/domain/net/source_address.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart' show CloudAccount;
 import '../../data/cloud/cloud_address.dart';
@@ -37,14 +30,22 @@ import '../../data/cloud/enrich_runner.dart';
 import 'cloud_accounts_providers.dart';
 import 'cloud_sync_controller.dart';
 
+export 'package:hilody_source_api/hilody_source_api.dart'
+    show
+        CancelToken,
+        Err,
+        Ok,
+        Result,
+        SourceAddress,
+        SourceAddressError,
+        SourceError,
+        SourceErrorKind,
+        StorageProvider,
+        sourceHostKey;
+
 export '../../../database/database.dart' show RemoteLibraryFolder;
 export '../../../database/remote_library_folders.dart'
     show CloudAccountDeleteCounts;
-export '../../../foundation/async/cancel_token.dart';
-export '../../../foundation/result.dart';
-export '../../../storage/domain/cloud/source_error.dart';
-export '../../../storage/domain/cloud/storage_provider.dart';
-export '../../../storage/domain/net/source_address.dart';
 export '../../data/cloud/cloud_account_repository.dart'
     show
         AccountPrefill,

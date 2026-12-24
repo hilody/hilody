@@ -3,17 +3,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
-import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';

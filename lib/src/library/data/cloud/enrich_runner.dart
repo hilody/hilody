@@ -3,19 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
 import '../../../media/domain/cover_colors.dart' as media;
 import '../../../storage/data/webdav/webdav_provider.dart';
-import '../../../storage/domain/cloud/remote_entry.dart';
-import '../../../storage/domain/cloud/scan_scope.dart';
-import '../../../storage/domain/cloud/source_error.dart';
-import '../../../storage/domain/cloud/storage_provider.dart';
-import '../../../storage/domain/net/source_priority.dart';
 import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/cloud/paged_listing.dart';
 import '../../domain/scan/lrc_match.dart';

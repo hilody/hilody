@@ -12,12 +12,39 @@ const outsideModuleMessage =
 Violation? fileOutsideModule(String fileRel) =>
     Place.of(fileRel) == null ? Violation('module_dependency', outsideModuleMessage) : null;
 
-/// Violation when a file of `packages/hilody_ui/lib` imports the app package.
-/// The design system stays unaware of the app (Pro packages may import it).
-Violation? packageImportsApp(ArchitectureConfig config, String uri) =>
+/// Packages under `packages/` that must not know the app. `hilody_extensions`
+/// is not one: it registers Pro features and may import the app.
+const workspacePackages = ['hilody_ui', 'hilody_source_api'];
+
+/// Violation when a file of [package] (one of [workspacePackages]) imports the
+/// app package.
+Violation? packageImportsApp(ArchitectureConfig config, String uri, String package) =>
     uri.startsWith('package:${config.package}/')
         ? Violation('package_imports_app',
-            "hilody_ui may not import the app ('$uri').")
+            "$package may not import the app ('$uri').")
+        : null;
+
+const _sourceApi = 'package:hilody_source_api/';
+
+/// The door rule of `hilody_source_api` for one directive of the file [fileRel]
+/// (relative to lib/src); [shown] holds the `show` names, null without `show`.
+bool _sourceApiDoorOpen(String uri, String fileRel, Set<String>? shown) {
+  final door = uri.substring(_sourceApi.length);
+  if (door == 'hilody_source_api.dart') return true;
+  if (door != 'net.dart') return false;
+  if (const ['storage/', 'library/data/', 'library/state/'].any(fileRel.startsWith)) {
+    return true;
+  }
+  return fileRel == 'platform/data/limited_http_body.dart' &&
+      shown != null &&
+      shown.every(const {'limitedHttpBody', 'discardBody'}.contains);
+}
+
+/// Violation when a file of lib/ outside lib/src/ (the composition root) uses a
+/// door of `hilody_source_api` that is open to no app file.
+Violation? closedDoorFromRoot(String uri) =>
+    uri == '${_sourceApi}testing.dart' || uri.startsWith('${_sourceApi}src/')
+        ? Violation('source_api_door', "'$uri' is never open to the app.")
         : null;
 
 /// All violations for one directive. [fileRel] is the importing file relative
@@ -29,6 +56,7 @@ List<Violation> checkDirective({
   required String uri,
   required String? targetRel,
   String? targetRootFile,
+  Set<String>? shown,
 }) {
   final out = <Violation>[];
   if (fileRel == null) return out;
@@ -46,6 +74,11 @@ List<Violation> checkDirective({
   if (from.layer == 'domain' && config.isForbiddenInDomain(uri)) {
     out.add(Violation('domain_no_flutter',
         "'domain/' must stay pure Dart; '$uri' depends on Flutter."));
+  }
+  if (uri.startsWith(_sourceApi) && !_sourceApiDoorOpen(uri, fileRel, shown)) {
+    out.add(Violation('source_api_door',
+        "'$uri' is closed here: only 'hilody_source_api.dart' is open everywhere, "
+        "and 'net.dart' only to storage/, library/data/ and library/state/."));
   }
   final to = targetRel == null ? null : Place.of(targetRel);
   if (targetRel != null && to == null) {

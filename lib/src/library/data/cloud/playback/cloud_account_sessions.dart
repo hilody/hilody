@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../../storage/domain/cloud/storage_provider.dart';
 import '../cloud_account_repository.dart' show CloudFactory;
 import '../cloud_address.dart';
 import '../cloud_credentials.dart';

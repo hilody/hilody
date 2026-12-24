@@ -6,7 +6,7 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_folder_picker_page.dart';
-import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';

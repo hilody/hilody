@@ -3,8 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:hilody/src/playback/data/stream_proxy/range_request.dart';
-
-import 'proxy_cert.dart';
+import 'package:hilody_source_api/testing.dart';
 
 /// One request the fixture saw.
 class FixtureRequest {

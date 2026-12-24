@@ -2,8 +2,9 @@ import 'dart:io';
 
 import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 
+import 'package:hilody_source_api/testing.dart';
+
 import '../../../plugins/net/net_test_support.dart';
-import 'proxy_cert.dart';
 
 /// The names the proxy fixtures answer for. `lan.example.test` resolves to a
 /// private address.

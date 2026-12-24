@@ -1,6 +1,6 @@
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../database/database.dart';
-import '../../../foundation/result.dart';
-import '../../../storage/domain/net/source_address.dart';
 
 SourceAddress normalizeCloudAddress(String input) =>
     switch (SourceAddress.parse(input.trim())) {

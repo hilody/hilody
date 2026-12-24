@@ -1,15 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/result.dart';
-import '../../domain/cloud/scan_capabilities.dart';
-import '../../domain/cloud/source_error.dart';
-import '../../domain/net/source_address.dart';
-import '../../domain/net/source_http_types.dart';
-import '../../domain/net/source_net_error.dart';
-import '../../domain/net/source_priority.dart';
-import '../net/source_http_client.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
+import 'package:hilody_source_api/net.dart';
+
 import 'propfind_parser.dart';
 
 final class WebDavClient {

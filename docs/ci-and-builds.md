@@ -15,8 +15,9 @@ live in [docs/integration-tests.md](integration-tests.md).
 | `Static checks` | `tool/check static` | `merge_arb --check`, `check_reuse`, `check_names`, `flutter gen-l10n`, `flutter analyze`, `dart analyze` (architecture plugin), `check_architecture.dart`, `tool/architecture_lint` tests |
 | `App tests (I/6)` | `tool/check app-tests I/6` | Deterministic round-robin sharding (`find test -name '*_test.dart' \| LC_ALL=C sort`); shard 1 saves the `sqlite3` hook cache |
 | `hilody_ui tests` | `tool/check ui-tests` | `(cd packages/hilody_ui && flutter test)` |
+| `hilody_source_api tests` | `tool/check source-api-tests` | `(cd packages/hilody_source_api && flutter test)` |
 | `Rust` | `tool/check_rust` | Cargokit patch check, `unsafe` grep, `cargo fmt`, `audit`, `deny`, `test`, `clippy -D warnings` (`HILODY_PLUGIN_REPO` unset so compat test skips) |
-| `Gate` | Checks all four jobs | Required check; uses `if: always()` (never `!cancelled()`) so cancelled or skipped upstream jobs turn Gate red |
+| `Gate` | Checks all five jobs | Required check; uses `if: always()` (never `!cancelled()`) so cancelled or skipped upstream jobs turn Gate red |
 
 `.github/workflows/warm-cache.yml` runs on pushes to `dev` (and
 `workflow_dispatch`) to populate `sqlite3` and Rust caches for PRs. Keep the
@@ -28,10 +29,11 @@ pinned Rust toolchain version identical across `flake.nix`, `ci.yml`,
 Add the `repeat-tests` label to a PR to trigger
 `.github/workflows/repeat-tests.yml` (`tool/repeat_tests.sh`):
 
-- Repeats every added, modified, or renamed `test/**/*_test.dart` file in the
-  PR (`packages/hilody_ui` tests are excluded).
-- If the PR modifies `.github/repeat-tests.txt`, listed `test/**/*_test.dart`
-  paths are added and an optional `runs: <1..50>` overrides the 20-run default.
+- Repeats every added, modified, or renamed `test/**/*_test.dart` and
+  `packages/hilody_source_api/test/**/*_test.dart` file in the PR
+  (`packages/hilody_ui` tests are excluded).
+- If the PR modifies `.github/repeat-tests.txt`, the test files listed there
+  (same two folders) are added and an optional `runs: <1..50>` overrides the 20-run default.
 - Splits runs across 4-10 runners (at most 5 runs per runner, 10 min per-run
   timeout) and merges results into a summary.
 

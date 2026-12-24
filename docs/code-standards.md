@@ -67,7 +67,7 @@ CI jobs and release builds live in [docs/ci-and-builds.md](ci-and-builds.md).
   ```
 
 - **Errors and logging:** model expected failures as values (`Result` / `Ok` /
-  `Err` in `lib/src/foundation/result.dart`). Let unexpected errors propagate
+  `Err` in `packages/hilody_source_api/lib/src/result.dart`). Let unexpected errors propagate
   and log failures through `package:logging` (`Logger`), not `dart:developer`.
   Never write silent catch blocks; never log user URLs, credentials, or
   Bluetooth/output device names.
@@ -138,7 +138,7 @@ active rule ids.
 | Duration text | `formatClock` | `lib/src/foundation/format/duration_clock.dart` | `clock-text` |
 | Time of day (24 h) | `timeOfDayText` | `lib/src/foundation/format/time_of_day_text.dart` | `time-of-day` |
 | Text folding | `foldDiacritics`, `asciiLower`; picker filtering via `MultiSelectionFilter` | `lib/src/foundation/text/text_fold.dart`, `packages/hilody_ui/lib/src/widgets/multi_selection_model.dart` | `text-fold` |
-| Path text (no I/O) | `normalizeRootPath`, `isPathInside`, `folderKeyOf`, `fileExtensionOf`, `fileStemOf` | `lib/src/foundation/path/posix_path.dart` | `path-helper` |
+| Path text (no I/O) | `normalizeRootPath`, `isPathInside`, `folderKeyOf`, `fileExtensionOf`, `fileStemOf` | `packages/hilody_source_api/lib/src/posix_path.dart` | `path-helper` |
 | Lyrics content hash | `lyricsContentHash` | `lib/src/lyrics/domain/lyrics_content_hash.dart` | |
 | AI built-in texts | `ai_builtin_texts.dart` | `lib/src/ai/ui/ai_builtin_texts.dart` | |
 | Library tab label | `libraryTabLabel` | `lib/src/library/ui/browse/library_labels.dart` | |
@@ -166,7 +166,7 @@ active rule ids.
 | Test double of `DocumentPicker` | `FakeDocumentPicker` (strict; fails on unexpected calls) | `test/support/fake_document_picker.dart` | `test-fake` |
 | Test double of `FavoritesController` | `FakeFavorites` (strict) | `test/support/fake_favorites.dart` | `test-fake` |
 | Test double of `PlaybackCommands` | `FakePlaybackCommands` | `test/support/fake_playback_commands.dart` | `test-fake` |
-| Async test settle / wait helpers | `settleIo` (in-memory only), `pumpUntil`, `until` | `test/support/async_settle.dart` | `test-settle-def` |
+| Async test settle / wait helpers | `settleIo` (in-memory only), `pumpUntil`, `until`; pure Dart `until` without `tester` | `test/support/async_settle.dart`; `packages/hilody_source_api/lib/testing.dart` | `test-settle-def` |
 | Microtask-only flush | `pumpEventQueue` | `flutter_test` | |
 | Test settings store and DB | `MemorySettingsStore`, `openTestDb` | `test/support/`, `test/database/support/test_db.dart` | |
 

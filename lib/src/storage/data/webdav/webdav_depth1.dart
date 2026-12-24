@@ -1,8 +1,6 @@
-import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/path/posix_path.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../platform/domain/local_audio_catalog.dart';
-import '../../domain/cloud/scan_capabilities.dart';
-import '../../domain/net/source_priority.dart';
 import 'propfind_parser.dart';
 import 'webdav_client.dart';
 

@@ -7,7 +7,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/remote_library_folders.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
@@ -22,17 +21,13 @@ import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
-import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
-import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_batch.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_cursor.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
+
+import 'package:hilody_source_api/testing.dart';
 
 import '../../database/support/test_db.dart';
 import '../../storage/subsonic/server.dart';
-import '../../support/fake_scan_provider.dart';
 import '../cloud/fixture.dart';
 
 class _CandidateReads extends QueryInterceptor {

@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:hilody_source_api/testing.dart';
+
 import '../../test/online/proxy/hls/support/fmp4_builder.dart';
 import '../../test/online/proxy/hls/support/hls_fixtures.dart' show mediaText;
 import '../../test/online/proxy/hls/support/hls_upstream.dart'
     show encryptAes128Cbc;
-import '../../test/online/proxy/support/proxy_cert.dart';
 
 /// One clock for the origin's request log and the proxy's log lines, so a
 /// test can order "the proxy GET" and "the upstream fetch" it caused.

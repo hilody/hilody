@@ -1,8 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
-import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 
 /// An address on the local network, given at build time:
 /// `--dart-define=LAN_URL=http://192.168.1.20:4533/ping`. Plain http to a

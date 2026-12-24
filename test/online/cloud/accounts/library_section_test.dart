@@ -13,7 +13,7 @@ import 'package:hilody/src/online/ui/cloud/accounts/library_section.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_folder_picker_page.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';

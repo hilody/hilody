@@ -1,8 +1,7 @@
 import 'dart:collection';
 
-import '../../../foundation/async/cancel_token.dart';
-import '../../domain/cloud/scan_capabilities.dart';
-import '../../domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import 'propfind_parser.dart';
 import 'webdav_client.dart';
 import 'webdav_depth1.dart';

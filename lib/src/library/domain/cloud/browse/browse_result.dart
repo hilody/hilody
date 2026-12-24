@@ -1,6 +1,5 @@
-import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
-import '../../../../storage/domain/cloud/cloud_folder.dart';
-import '../../../../storage/domain/cloud/source_error.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../library_folder_cover.dart';
 
 /// Outcome of a cloud browse call against the viewed account.

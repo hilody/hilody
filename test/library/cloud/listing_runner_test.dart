@@ -12,8 +12,6 @@ import 'package:drift/drift.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/scan_state_reader_impl.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
@@ -26,17 +24,10 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/domain/cloud/paged_listing.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
-import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_batch.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_capabilities.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_cursor.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
-import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
-import '../../support/fake_scan_provider.dart';
 import 'fixture.dart';
 
 class Pages extends FakeScanProvider {

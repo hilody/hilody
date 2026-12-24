@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_address.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
@@ -16,14 +14,14 @@ import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
-import 'package:hilody/src/storage/domain/net/source_http_types.dart';
-import 'package:hilody/src/storage/domain/net/source_net_error.dart';
 import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
+
+import 'package:hilody_source_api/net.dart';
 
 import '../database/support/test_db.dart';
 import '../support/memory_settings_store.dart';

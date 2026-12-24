@@ -23,9 +23,10 @@ import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
+import 'package:hilody_source_api/testing.dart';
+
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/proxy/support/fixture_upstream.dart';
-import '../../test/online/proxy/support/proxy_cert.dart';
 import '../../test/online/proxy/support/sniff_bytes.dart';
 import '../../test/online/proxy/support/world_rows.dart';
 import '../../test/online/tracks/tracks_test_support.dart';

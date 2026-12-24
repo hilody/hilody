@@ -20,15 +20,14 @@ import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
-import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart'
     as notice_listener;
-import 'package:hilody/src/storage/domain/net/source_http_types.dart';
-import 'package:hilody/src/storage/domain/net/source_priority.dart';
+
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
