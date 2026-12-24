@@ -9,7 +9,6 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../media/domain/cover_colors.dart' as media;
-import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/cloud/paged_listing.dart';
 import '../../domain/scan/lrc_match.dart';
@@ -132,7 +131,7 @@ class EnrichRunner {
 
   EnrichRunner.webDav(
     this.db,
-    WebDavProvider provider,
+    RangeReadProvider provider,
     Directory cache, {
     DecodeTags<TagRead>? decode,
     ExtractFolderCover? extract,
@@ -150,7 +149,7 @@ class EnrichRunner {
        );
 
   final ({
-    WebDavProvider provider,
+    RangeReadProvider provider,
     Directory cache,
     DecodeTags<TagRead>? decode,
     ExtractFolderCover? extract,
@@ -173,9 +172,6 @@ class EnrichRunner {
   }) async {
     final account = await CloudAccountsQuery(db).live(uid);
     final source = account.source;
-    if (source.kind != SourceKind.webdav) {
-      throw StateError('Cannot enrich this source');
-    }
     final folders = await liveRemoteLibraryFolders(db, source.id);
     final includePresent = folders.isNotEmpty;
     RangeTagReader<TagRead>? ranges;

@@ -1,6 +1,8 @@
 import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show RangeReadProvider;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -11,8 +13,6 @@ import '../../../platform/domain/network_cost.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/cover_providers.dart';
-import '../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
 import '../../data/cloud/cloud_connections.dart';
@@ -73,7 +73,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   final controller = CloudSyncController(
     db,
     () => services().connections,
-    (provider) => provider is WebDavProvider
+    (provider) => provider is RangeReadProvider
         ? EnrichRunner.webDav(
             db,
             provider,
@@ -108,6 +108,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
     while (!disposed && coverMisses.ready) {
       final keys = coverMisses.take();
       if (keys.isEmpty) continue;
+      final connections = services().connections;
       final accounts = CloudAccountsQuery(db);
       SubsonicCoverImport? subsonicImport;
       final batchCancel = CancelToken();
@@ -117,6 +118,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
           db,
           keys,
           cancel: batchCancel,
+          traitsOf: (kind) => connections.sourceOf(kind)?.traits,
           scheduleWebDav: controller.requestEnrich,
           recoverSubsonicRemote: (sourceId, uid, coverRef, cancel) async {
             if (disposed ||
@@ -128,13 +130,11 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
             if (disposed ||
                 account == null ||
                 account.source.deletedAt != null ||
-                account.source.kind != SourceKind.subsonic) {
+                connections.blockOf(account.source.kind) != null) {
               return;
             }
-            final connections = services().connections;
             final provider = connections.openAccount(account.source);
             try {
-              if (provider is! SubsonicProvider) return;
               subsonicImport ??= SubsonicCoverImport(
                 db,
                 ref.read(appPathsProvider).cacheDir.path,

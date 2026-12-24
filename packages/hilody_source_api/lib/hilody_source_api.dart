@@ -12,6 +12,7 @@ export 'src/cloud/cloud_folder.dart';
 export 'src/cloud/cloud_source.dart';
 export 'src/cloud/connection_result.dart';
 export 'src/cloud/lyrics_certainty.dart';
+export 'src/cloud/range_read_provider.dart';
 export 'src/cloud/remote_entry.dart';
 export 'src/cloud/remote_revision.dart';
 export 'src/cloud/remote_scan_provider.dart';

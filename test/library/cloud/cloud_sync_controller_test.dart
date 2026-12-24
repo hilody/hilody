@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
+import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
@@ -132,6 +135,64 @@ class _CancellingSync implements AccountSync {
       inner.requestFull(uid, keys: keys);
 }
 
+/// A source that scans, of a kind the app knows nothing about.
+class _ScanOnly implements CloudSource {
+  _ScanOnly(this.provider);
+  final Fixture provider;
+  int opens = 0;
+  CloudSourceBlock? block;
+
+  late final connections = CloudConnections(
+    http: SourceHttpClient(),
+    sourceOf: (kind) => kind == this.kind ? this : null,
+    blockOf: (_) => block,
+  );
+
+  @override
+  String get kind => 'scan-only';
+  @override
+  CloudSourceTraits get traits => const CloudSourceTraits(
+    browseView: CloudBrowseView.folder,
+    savesCollections: false,
+    scansIntoLibrary: true,
+    hasFileNames: true,
+    refreshesSongs: false,
+  );
+  @override
+  Result<String, SourceAddressError> normalizeRoot(String input) => Ok(input);
+  @override
+  bool sameServer(String rootA, String rootB) => rootA == rootB;
+  @override
+  Object? browse(StorageProvider provider, String accountUid) => null;
+  @override
+  StorageProvider open(CloudOpenRequest request) {
+    opens++;
+    return provider;
+  }
+}
+
+/// An account of [kind] with a mount and one library folder, the whole account.
+Future<int> _account(AppDatabase db, String kind) async {
+  final id = await db
+      .into(db.sources)
+      .insert(
+        SourcesCompanion.insert(
+          uid: kind,
+          kind: kind,
+          name: kind,
+          root: const Value('root'),
+          configJson: const Value('{"auth":{"token":"t"}}'),
+          addedAt: 0,
+          updatedAt: 0,
+        ),
+      );
+  await db
+      .into(db.sourceMounts)
+      .insert(SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0));
+  await addRemoteLibraryFolder(db, id, '', '', 0);
+  return id;
+}
+
 void main() {
   late Fixture f;
   late String uid;
@@ -140,10 +201,14 @@ void main() {
   var created = 0, read = 0, maintenance = 0, made = 0;
   var metered = false;
   late ReadCloudTags reader;
-  Future<void> setup(Fixture fixture, {String kind = 'webdav'}) async {
+  Future<void> setup(
+    Fixture fixture, {
+    String kind = 'webdav',
+    CloudConnections? opener,
+  }) async {
     f = fixture;
     addTearDown(f.db.close);
-    uid = await f.add(kind);
+    if (opener == null) uid = await f.add(kind);
     f.probes[''] = const ScanProbe(caps: caps);
     f.files[''] = [
       for (var i = 0; i < 8; i++)
@@ -152,12 +217,14 @@ void main() {
     created = read = maintenance = made = 0;
     metered = false;
     reader = (t, _) async => TagRead(path: t.locator);
-    final connections = testCloudConnections((kind, request) {
-      created++;
-      expect(request.password, isNull);
-      expect(request.storedAuth, {'password': 'secret'});
-      return f;
-    });
+    final connections =
+        opener ??
+        testCloudConnections((kind, request) {
+          created++;
+          expect(request.password, isNull);
+          expect(request.storedAuth, {'password': 'secret'});
+          return f;
+        });
     sync = CloudSyncController(
       f.db,
       () => connections,
@@ -353,6 +420,68 @@ void main() {
     await sync.scheduled();
     await sync.whenIdle();
     expect(sync.status('other').phase, SyncPhase.idle);
+  });
+  Future<_ScanOnly> scanOnly() async {
+    final fixture = Fixture();
+    final source = _ScanOnly(fixture);
+    await setup(fixture, opener: source.connections);
+    await _account(f.db, source.kind);
+    return source;
+  }
+
+  Future<List<Track>> songs() => f.db.select(f.db.tracks).get();
+
+  test('the schedule scans any source that scans', () async {
+    await scanOnly();
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(await songs(), hasLength(8));
+    expect(sync.status('scan-only').count, 8);
+  });
+  test('a locked source is left alone in the background', () async {
+    final source = await scanOnly();
+    await sync.scheduled();
+    await sync.whenIdle();
+    source.block = CloudSourceBlock.locked;
+    f.files['']!.add(const RemoteEntry(locator: 'new', name: 'new'));
+    final before = sync.status('scan-only');
+    final opens = source.opens;
+    await sync.scheduled();
+    sync.requestFull('scan-only');
+    await sync.whenIdle();
+    await sync.whenIdle('scan-only');
+    expect(source.opens, opens);
+    expect(sync.status('scan-only'), same(before));
+    expect(await songs(), hasLength(8));
+    source.block = null;
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(await songs(), hasLength(9));
+  });
+  test('a manual scan of a locked source says why', () async {
+    final source = await scanOnly();
+    await sync.scheduled();
+    await sync.whenIdle();
+    source.block = CloudSourceBlock.locked;
+    final before = sync.status('scan-only');
+    await expectLater(
+      sync.fullRescan('scan-only'),
+      throwsA(isA<CloudSourceBlocked>()),
+    );
+    expect(sync.status('scan-only'), same(before));
+  });
+  test('a kind without a source keeps its songs', () async {
+    await setup(Fixture());
+    final id = await _account(f.db, 'gone');
+    await addTrack(f.db, id, locator: 'here.mp3');
+    await addTrack(f.db, id, locator: 'saved.mp3', status: TrackStatus.remote);
+    await f.db.customStatement('UPDATE tracks SET in_library=1');
+    final before = await songs();
+    await sync.scheduled();
+    await sync.whenIdle();
+    await runTrackGc(f.db, now: DateTime.utc(2100).millisecondsSinceEpoch);
+    expect(await songs(), before);
+    expect(created, 0);
   });
   test('scheduled errors leave other accounts running', () async {
     await setup(Fixture());
