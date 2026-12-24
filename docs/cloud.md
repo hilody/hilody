@@ -388,7 +388,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `filterListedFolderEntries` when `!supportsServerSearch`; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
   `autoDispose` and cancel `CancelToken` on dispose. Core families in
-  `cloud_browse_lookup.dart` remain plain keep-alive `Provider.family`.
+  `cloud_browse_services.dart` and `viewed_cloud_account.dart` remain plain
+  keep-alive `Provider.family`.
   `LibraryBrowseService`/`FolderBrowseService` guard per-`(uid, target)` page
   generations (`BrowseSessionCache`: 64/kind LRU). `FolderBrowseController` tracks
   `FolderTrailEntry` (`open`/`openFromSearch`/`back`/`jumpTo`/`loadMore`/`refresh`),
