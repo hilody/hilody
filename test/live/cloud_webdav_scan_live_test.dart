@@ -17,7 +17,7 @@ import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
@@ -243,12 +243,14 @@ class _Fixture {
     String user, {
     String? password,
     Map<String, Object?>? storedAuth,
-  }) => createWebDavProvider(
-    client: http,
-    address: address,
-    username: user,
-    password: password,
-    storedAuth: storedAuth,
+  }) => const WebDavSource().open(
+    CloudOpenRequest(
+      http: http,
+      root: address.toString(),
+      user: user,
+      password: password,
+      storedAuth: storedAuth,
+    ),
   );
   late final sync = CloudSyncController(
     db,

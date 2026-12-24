@@ -1,4 +1,6 @@
-/// The pure door of the package: no `dart:io`, so `domain/` may import it.
+/// The pure door of the package: it exports no `dart:io` type, so `domain/` may
+/// import it. It does load `dart:io`, through `cloud_source.dart`; `net.dart`
+/// is the door of the HTTP client.
 library;
 
 export 'src/cancel_token.dart';
@@ -7,6 +9,7 @@ export 'src/cloud/browse/cloud_cards.dart';
 export 'src/cloud/browse/folder_cloud_browse.dart';
 export 'src/cloud/browse/library_cloud_browse.dart';
 export 'src/cloud/cloud_folder.dart';
+export 'src/cloud/cloud_source.dart';
 export 'src/cloud/connection_result.dart';
 export 'src/cloud/remote_entry.dart';
 export 'src/cloud/remote_revision.dart';

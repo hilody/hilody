@@ -6,6 +6,10 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show cloudServicesOverride, retryCloudAccount;
@@ -222,12 +226,45 @@ void main() {
     });
   }
 
+  test('the factory refuses a kind no source registered', () {
+    final container = ProviderContainer(
+      overrides: [
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
+        networkCostProvider.overrideWithValue(_Cost()),
+        cloudServicesOverride(
+          limiter: HostLimiter(),
+          decode: (_, _) => throw UnimplementedError(),
+          saveCover: (_) => throw UnimplementedError(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final factory = container.read(cloudServicesProvider).factory;
+    final address = SourceAddress.parse('http://a.example')
+        .fold((v) => v, (e) => throw StateError(e.name));
+    expect(
+      () => factory('other', address, 'u'),
+      throwsA(
+        isA<CloudSourceBlocked>().having(
+          (e) => e.reason,
+          'reason',
+          CloudSourceBlock.notRegistered,
+        ),
+      ),
+    );
+  });
+
   test('cloud services follow platform network cost without a UI override', () {
     final cost = _Cost();
     addTearDown(cost.dispose);
     final container = ProviderContainer(
       overrides: [
         networkCostProvider.overrideWithValue(cost),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudServicesOverride(
           limiter: HostLimiter(),
           decode: (_, _) => throw UnimplementedError(),
