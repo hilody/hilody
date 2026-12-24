@@ -15,8 +15,8 @@ class KFlightLayer {
     required this.builder,
   });
 
-  /// The piece draws past its box (it turns): only the sides of the box that
-  /// the visible rect cuts are clipped.
+  /// The piece draws past its box (it turns): it is clipped only where the
+  /// visible rect cuts its top or bottom, never at the sides.
   final bool reaches;
 
   /// Read every tick, in the flight's own coordinates. Null when the start
@@ -194,27 +194,28 @@ class KSharedFlight extends StatelessWidget {
     required Widget child,
   }) {
     final local = visible.shift(-rect.topLeft);
-    final needsClip =
-        local.left > 0.01 ||
-        local.top > 0.01 ||
-        local.right < rect.width - 0.01 ||
-        local.bottom < rect.height - 0.01;
-    final reach = rect.longestSide;
-    final clip = !reaches
-        ? local
-        : Rect.fromLTRB(
-            local.left > 0.01 ? local.left : -reach,
-            local.top > 0.01 ? local.top : -reach,
-            local.right < rect.width - 0.01 ? local.right : rect.width + reach,
-            local.bottom < rect.height - 0.01
-                ? local.bottom
-                : rect.height + reach,
-          );
+    final top = local.top > 0.01;
+    final bottom = local.bottom < rect.height - 0.01;
+    final Rect? clip;
+    if (reaches) {
+      // Only where the page scrolls: the screen itself cuts the sides. Always
+      // clipped, so that the piece keeps its state as a cut comes and goes.
+      final reach = rect.longestSide;
+      clip = Rect.fromLTRB(
+        -reach,
+        top ? local.top : -reach,
+        rect.width + reach,
+        bottom ? local.bottom : rect.height + reach,
+      );
+    } else {
+      final sides = local.left > 0.01 || local.right < rect.width - 0.01;
+      clip = sides || top || bottom ? local : null;
+    }
     return Positioned.fromRect(
       rect: rect,
-      child: needsClip
-          ? ClipRect(clipper: _RectClipper(clip), child: child)
-          : child,
+      child: clip == null
+          ? child
+          : ClipRect(clipper: _RectClipper(clip), child: child),
     );
   }
 }

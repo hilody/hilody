@@ -580,20 +580,19 @@ void main() {
               ? Matrix4.identity()
               : tester.widget<Transform>(turn.first).transform;
           final turned = math.atan2(matrix.entry(1, 0), matrix.entry(0, 0));
-          // Turned, it is not cut to the box it flies in.
+          // It has no straight side: the screen itself cuts what is past it.
           final clip = find.ancestor(
             of: flying,
             matching: find.byType(ClipRect),
           );
-          if (turned.abs() > 0.5 && clip.evaluate().isNotEmpty) {
+          if (clip.evaluate().isNotEmpty) {
             final size = tester.getSize(clip.first);
             final cut = tester
                 .widget<ClipRect>(clip.first)
                 .clipper
                 ?.getClip(size);
             if (cut != null) {
-              // The left side is off the screen's edge at first; the right is
-              // not.
+              expect(cut.left, lessThan(0));
               expect(cut.right, greaterThan(size.width));
             }
           }
