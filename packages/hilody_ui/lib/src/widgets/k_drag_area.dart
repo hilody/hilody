@@ -11,6 +11,9 @@ class KDragGroup {
   Object? _owner;
   VoidCallback? _cancel;
 
+  /// A press runs on one of the surfaces.
+  bool get busy => _owner != null;
+
   bool _claim(Object owner, VoidCallback cancel) {
     if (_owner != null) return false;
     _owner = owner;
@@ -38,6 +41,10 @@ class KDragGroupScope extends InheritedWidget {
   const KDragGroupScope({super.key, required this.group, required super.child});
 
   final KDragGroup group;
+
+  /// The group around [context], read without listening to it.
+  static KDragGroup? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<KDragGroupScope>()?.group;
 
   @override
   bool updateShouldNotify(KDragGroupScope old) => old.group != group;
@@ -141,9 +148,7 @@ class _KDragAreaState extends State<KDragArea> {
 
   void _onDown(PointerDownEvent e) {
     if (_pointer != null || e.buttons != kPrimaryButton || !_allowed(e)) return;
-    final group = context
-        .getInheritedWidgetOfExactType<KDragGroupScope>()
-        ?.group;
+    final group = KDragGroupScope.maybeOf(context);
     if (group != null && !group._claim(this, _taken)) return;
     _group = group;
     _second =

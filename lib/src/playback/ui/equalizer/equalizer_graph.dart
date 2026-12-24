@@ -132,7 +132,7 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
 
   /// A finger tapped the column of [band] away from its dot.
   void _select(int band) {
-    if (_band != null) return;
+    if (KDragGroupScope.maybeOf(context)?.busy ?? false) return;
     _nodes[band].requestFocus();
     widget.onSelected(band);
     setState(() => _byPointer = true);
