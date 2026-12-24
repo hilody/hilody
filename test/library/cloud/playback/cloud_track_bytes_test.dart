@@ -19,6 +19,35 @@ import 'package:hilody_source_api/testing.dart';
 
 import '../../../database/support/test_db.dart';
 
+/// A provider that answers [result] without a server.
+class _Provider extends Fake implements StorageProvider {
+  _Provider(this.result);
+
+  final Result<SourceStreamResponse, SourceError> result;
+  SourcePriority? asked;
+
+  @override
+  Future<Result<SourceStreamResponse, SourceError>> openRange(
+    String locator, {
+    required int start,
+    int? endInclusive,
+    SourcePriority priority = SourcePriority.playback,
+    required CancelToken cancel,
+  }) async {
+    asked = priority;
+    return result;
+  }
+}
+
+/// Sessions whose account list is never read.
+class _NeverReady extends Fake implements CloudAccountSessions {
+  @override
+  bool get isReady => false;
+
+  @override
+  Future<void> get ready => Completer<void>().future;
+}
+
 /// An accepted audio file: the FLAC magic and padding past the sniff window.
 final _audio = <int>[...'fLaC'.codeUnits, ...List.filled(100000, 7)];
 
@@ -340,20 +369,126 @@ void main() {
         (await open(other) as TrackBody).close();
       });
 
-      test('cancel during the head read frees the host slot', () async {
-        stall(100);
+      /// [bytes] on sessions that hand out [provider].
+      void use(StorageProvider provider, {bool Function()? isOffline}) {
+        final fake = CloudAccountSessions(
+          db,
+          (of, address, user, {password, storedAuth}) => provider,
+          isNeedsLogin: needsLogin.contains,
+          onAuthFailed: authFailed.add,
+        );
+        addTearDown(fake.close);
+        bytes = CloudTrackBytes(
+          db: db,
+          sessions: fake,
+          usable: (_) => true,
+          isOffline: isOffline,
+        );
+      }
+
+      _Provider streaming(StreamController<List<int>> source, int from) =>
+          _Provider(
+            Ok(
+              SourceStreamResponse(
+                status: 206,
+                headers: {'content-range': 'bytes $from-99999/100000'},
+                body: source.stream,
+                close: () {},
+              ),
+            ),
+          );
+
+      test('cancel during the head read gives the connection up', () async {
         final cancel = CancelToken();
-        final pending = open(track, cancel: cancel);
-        await until(() => server.requests.isNotEmpty);
-        // Wait for the head to arrive, so the cancel lands inside the sniff.
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        cancel.cancel();
+        var dropped = false;
+        late final StreamController<List<int>> source;
+        source = StreamController(
+          // Listened to means the sniff is running.
+          onListen: () => scheduleMicrotask(() {
+            source.add(_audio.sublist(0, 2));
+            scheduleMicrotask(cancel.cancel);
+          }),
+          onCancel: () => dropped = true,
+        );
+        use(streaming(source, 0));
+        final result = await open(track, cancel: cancel) as TrackBytesRefused;
+        expect(result.kind, TrackBytesFailure.unreachable);
+        expect(dropped, isTrue);
+      });
+
+      test('a paused listener pauses the source', () async {
+        final source = StreamController<List<int>>();
+        use(streaming(source, 10));
+        final body = await open(track, start: 10) as TrackBody;
+        final sub = body.bytes.listen((_) {});
+        addTearDown(sub.cancel);
+        await until(() => source.hasListener);
+        sub.pause();
+        expect(source.isPaused, isTrue);
+        sub.resume();
+        await until(() => !source.isPaused, what: 'the source resumed');
+      });
+
+      test('asks for the lowest priority', () async {
+        final provider = _Provider(
+          const Err(SourceError(SourceErrorKind.notFound)),
+        );
+        use(provider);
+        await refused(track);
+        expect(provider.asked, SourcePriority.scan);
+      });
+
+      test('a failure without a network is offline', () async {
+        use(
+          _Provider(const Err(SourceError(SourceErrorKind.unreachable))),
+          isOffline: () => true,
+        );
+        expect((await refused(track)).kind, TrackBytesFailure.offline);
+      });
+
+      test('an account list that is never read is unreachable', () async {
+        bytes = CloudTrackBytes(
+          db: db,
+          sessions: _NeverReady(),
+          usable: (_) => true,
+          limits: const ProxyLimits(readyWait: Duration.zero),
+        );
+        expect((await refused(track)).kind, TrackBytesFailure.unreachable);
+      });
+
+      test('an account waiting for a login is not asked', () async {
+        final uid = (await db.select(db.sources).getSingle()).uid;
+        needsLogin.add(uid);
+        expect((await refused(track)).kind, TrackBytesFailure.needsLogin);
+        expect(server.requests, isEmpty);
+      });
+
+      test('a removed or missing song is gone', () async {
+        await (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
+          const TracksCompanion(scanError: Value('cloud_gone')),
+        );
+        await (db.update(db.tracks)..where((t) => t.id.equals(other))).write(
+          const TracksCompanion(
+            status: Value(TrackStatus.missing),
+            missingSince: Value(1),
+          ),
+        );
+        for (final id in [track, other]) {
+          expect((await refused(id)).kind, TrackBytesFailure.gone);
+        }
+        expect(server.requests, isEmpty);
+      });
+
+      test('a range that starts elsewhere is refused', () async {
+        answer(
+          206,
+          headers: {'content-range': 'bytes 0-9/100'},
+          body: List.filled(10, 1),
+        );
         expect(
-          (await pending as TrackBytesRefused).kind,
+          (await refused(track, start: 10)).kind,
           TrackBytesFailure.unreachable,
         );
-        answer(200, body: _audio);
-        (await open(other) as TrackBody).close();
       });
 
       test('a plugin song, a removed source and an unusable kind', () async {
