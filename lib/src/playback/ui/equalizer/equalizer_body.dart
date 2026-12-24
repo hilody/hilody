@@ -193,16 +193,28 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
     final large = isLargeText(context);
     final gutter = widget.desktop ? KSpace.x6 : KSpace.x4;
 
-    Widget heading(String text) => Padding(
+    Widget heading(String text, {String? hint}) => Padding(
       padding: const EdgeInsets.only(top: KSpace.x5, bottom: KSpace.x2),
-      child: Semantics(
-        header: true,
-        child: Text(
-          text,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+      child: Row(
+        children: [
+          Flexible(
+            child: Semantics(
+              header: true,
+              hint: hint,
+              child: Text(
+                text,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
-        ),
+          if (hint != null)
+            KHelpIcon(
+              message: hint,
+              tooltip: l10n.settingsSectionHintTooltip(text),
+            ),
+        ],
       ),
     );
 
@@ -300,7 +312,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
               // Clear of the rule under the dialog's header.
               if (widget.desktop) const KGap(KSpace.x4),
               card,
-              heading(l10n.playbackEqQuick),
+              heading(l10n.playbackEqQuick, hint: l10n.playbackEqQuickHint),
               Container(
                 padding: const EdgeInsets.fromLTRB(
                   KSpace.x1,

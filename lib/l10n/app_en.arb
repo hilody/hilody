@@ -956,6 +956,7 @@
   "playbackEqStepDown": "Lower by 0.5 dB",
   "playbackEqStepUp": "Raise by 0.5 dB",
   "playbackEqQuick": "Quick adjust",
+  "playbackEqQuickHint": "Drag a knob right to raise it, left to lower it. Double-tap to set it back to 0.",
   "playbackEqPresets": "Presets",
   "playbackEqSaveShort": "Save…",
   "playbackEqMore": "More",

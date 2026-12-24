@@ -2068,6 +2068,12 @@ abstract class AppLocalizations {
   /// **'Quick adjust'**
   String get playbackEqQuick;
 
+  /// No description provided for @playbackEqQuickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a knob right to raise it, left to lower it. Double-tap to set it back to 0.'**
+  String get playbackEqQuickHint;
+
   /// No description provided for @playbackEqPresets.
   ///
   /// In en, this message translates to:

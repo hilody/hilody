@@ -62,7 +62,14 @@ class KClaimingPointerRecognizer extends OneSequenceGestureRecognizer {
   /// The reported pointer lifted or was cancelled.
   final VoidCallback onEnd;
 
+  /// Leaves the pointers it refuses to the others; null claims every one.
+  bool Function(PointerDownEvent event)? allow;
+
   int? _primary;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      (allow?.call(event) ?? true) && super.isPointerAllowed(event);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {

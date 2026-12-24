@@ -53,6 +53,8 @@ class KDragGroupScope extends InheritedWidget {
 /// With [sidewaysTouch] a finger only takes a sideways drag: an up or down
 /// swipe ends the press with [onCancel] and scrolls the page.
 ///
+/// With [touchFrom] a finger that lands where it says no is not taken at all.
+///
 /// Every press ends with exactly one of [onEnd] or [onCancel] (the system took
 /// the pointer), except when the widget leaves the tree first.
 class KDragArea extends StatefulWidget {
@@ -66,6 +68,7 @@ class KDragArea extends StatefulWidget {
     this.onCancel,
     this.onDoubleTap,
     this.sidewaysTouch = false,
+    this.touchFrom,
   });
 
   final Widget child;
@@ -86,6 +89,10 @@ class KDragArea extends StatefulWidget {
 
   /// For a surface inside a scrolling page. Mouse and pen are not affected.
   final bool sidewaysTouch;
+
+  /// Whether a finger may take the surface from this point; null is anywhere.
+  /// Mouse and pen are not affected.
+  final bool Function(Offset position)? touchFrom;
 
   @override
   State<KDragArea> createState() => _KDragAreaState();
@@ -128,8 +135,12 @@ class _KDragAreaState extends State<KDragArea> {
     super.dispose();
   }
 
+  bool _allowed(PointerDownEvent e) =>
+      e.kind != PointerDeviceKind.touch ||
+      (widget.touchFrom?.call(e.localPosition) ?? true);
+
   void _onDown(PointerDownEvent e) {
-    if (_pointer != null || e.buttons != kPrimaryButton) return;
+    if (_pointer != null || e.buttons != kPrimaryButton || !_allowed(e)) return;
     final group = context
         .getInheritedWidgetOfExactType<KDragGroupScope>()
         ?.group;
@@ -229,10 +240,12 @@ class _KDragAreaState extends State<KDragArea> {
               onMove: (_) {},
               onEnd: () {},
             ),
-            (recognizer) => recognizer.supportedDevices = widget.sidewaysTouch
-                ? (PointerDeviceKind.values.toSet()
-                    ..remove(PointerDeviceKind.touch))
-                : null,
+            (recognizer) => recognizer
+              ..allow = _allowed
+              ..supportedDevices = widget.sidewaysTouch
+                  ? (PointerDeviceKind.values.toSet()
+                      ..remove(PointerDeviceKind.touch))
+                  : null,
           ),
       if (widget.sidewaysTouch)
         KSidewaysDragRecognizer:

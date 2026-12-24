@@ -51,6 +51,10 @@ class EqualizerGraph extends StatefulWidget {
 class _EqualizerGraphState extends State<EqualizerGraph> {
   static const double _wheelScroll = 40;
 
+  /// A finger drags a band from this far above or below its dot; elsewhere on
+  /// the graph a swipe scrolls the page.
+  static const double _dotReach = 28;
+
   final List<FocusNode> _nodes = [
     for (var i = 0; i < equalizerFrequencies.length; i++)
       FocusNode(debugLabel: 'Equalizer band $i'),
@@ -125,6 +129,14 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
           ? null
           : band;
     });
+  }
+
+  /// A finger tapped the column of [band] away from its dot.
+  void _select(int band) {
+    if (_band != null) return;
+    _nodes[band].requestFocus();
+    widget.onSelected(band);
+    setState(() => _byPointer = true);
   }
 
   void _move(Offset at) {
@@ -397,14 +409,21 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
           onExit: (_) => setState(() => _hover = null),
           child: Listener(
             onPointerSignal: (e) => _onSignal(i, e),
-            child: KDragArea(
-              onStart: (_, kind) => _start(i, kind),
-              onDragStart: (at) => _fromY = at.dy,
-              onUpdate: _move,
-              onEnd: () => _end(canceled: false),
-              onCancel: () => _end(canceled: true),
-              onDoubleTap: () => _stepTo(i, 0),
-              child: const SizedBox.expand(),
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              onTap: () => _select(i),
+              child: KDragArea(
+                touchFrom: (at) =>
+                    (at.dy - equalizerDbToY(widget.gains[i], _height)).abs() <=
+                    _dotReach,
+                onStart: (_, kind) => _start(i, kind),
+                onDragStart: (at) => _fromY = at.dy,
+                onUpdate: _move,
+                onEnd: () => _end(canceled: false),
+                onCancel: () => _end(canceled: true),
+                onDoubleTap: () => _stepTo(i, 0),
+                child: const SizedBox.expand(),
+              ),
             ),
           ),
         ),
