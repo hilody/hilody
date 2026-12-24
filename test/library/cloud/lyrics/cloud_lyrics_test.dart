@@ -120,8 +120,7 @@ void main() {
         );
         final impl = CloudLyricsImpl(
           providerFor: (uid) => uid == 'src:sub' ? sub : dav,
-          kindOf: (uid) =>
-              uid == 'src:sub' ? SourceKind.subsonic : SourceKind.webdav,
+          hasFileNames: (uid) => uid != 'src:sub',
           reportAuthFailed: (_) {},
         );
 
@@ -146,6 +145,40 @@ void main() {
       },
     );
 
+    test('the source of a live account decides the sidecar flag', () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      for (final kind in [SourceKind.webdav, SourceKind.subsonic]) {
+        final id = await addSource(
+          db,
+          kind: kind,
+          uid: kind,
+          root: 'https://$kind.example/',
+        );
+        await addMount(db, id, root: 'https://$kind.example/');
+      }
+      await db.customStatement(
+        "UPDATE sources SET config_json = '{\"auth\":{\"token\":\"t\"}}'",
+      );
+      final sessions = CloudAccountSessions(
+        db,
+        testCloudConnections(
+          (_, _) => _FakeLyricsProvider((_, _) async => const Ok('line')),
+        ),
+        isNeedsLogin: (_) => false,
+        onAuthFailed: (_) {},
+      );
+      addTearDown(sessions.close);
+      await sessions.ready;
+      final impl = CloudLyricsImpl.fromSessions(sessions);
+      addTearDown(impl.dispose);
+
+      for (final kind in [SourceKind.webdav, SourceKind.subsonic]) {
+        final text = await impl.fetch(kind, 'a', cancel: CancelToken());
+        expect(text!.fromSidecar, kind == SourceKind.webdav, reason: kind);
+      }
+    });
+
     test(
       'remembers misses in session LRU and evicts oldest past limit',
       () async {
@@ -156,7 +189,7 @@ void main() {
         });
         final impl = CloudLyricsImpl(
           providerFor: (_) => provider,
-          kindOf: (_) => SourceKind.subsonic,
+          hasFileNames: (_) => false,
           reportAuthFailed: (_) {},
           maxMissed: 3,
         );
@@ -198,7 +231,7 @@ void main() {
         });
         final impl = CloudLyricsImpl(
           providerFor: (_) => provider,
-          kindOf: (_) => SourceKind.webdav,
+          hasFileNames: (_) => true,
           reportAuthFailed: authFailed.add,
         );
 
@@ -554,8 +587,7 @@ void main() {
           }
           return const Ok(null);
         }),
-        kindOf: (uid) =>
-            uid.contains('Nav') ? SourceKind.subsonic : SourceKind.webdav,
+        hasFileNames: (uid) => !uid.contains('Nav'),
         reportAuthFailed: (_) {},
       );
 
@@ -617,15 +649,16 @@ void main() {
         db.sources,
       )..where((s) => s.id.equals(davId))).getSingle()).uid;
       await addMount(db, davId, root: 'https://dav.local');
-      final ensuredIds = await BrowseTrackWriter(db).ensureTrack(davUid, [
-        CloudSongItem(
-          accountUid: davUid,
-          locator: 'Music/Gapless/Thờ Ơ (part 1).flac',
-          relPath: 'Music/Gapless/Thờ Ơ (part 1).flac',
-          lrcLocator: 'Gapless/Thờ Ơ (part 1).lrc',
-          lrcRevision: 'rev-lrc',
-        ),
-      ]);
+      final ensuredIds = await BrowseTrackWriter(db, traitsOf: testTraitsOf)
+          .ensureTrack(davUid, [
+            CloudSongItem(
+              accountUid: davUid,
+              locator: 'Music/Gapless/Thờ Ơ (part 1).flac',
+              relPath: 'Music/Gapless/Thờ Ơ (part 1).flac',
+              lrcLocator: 'Gapless/Thờ Ơ (part 1).lrc',
+              lrcRevision: 'rev-lrc',
+            ),
+          ]);
       final browsedState = await settled(container, ensuredIds.single);
       expect(browsedState, isA<LyricsShown>());
       expect((browsedState as LyricsShown).lyrics.lines.last.text, 'test line');
@@ -700,7 +733,7 @@ void main() {
           if (locator == 'hang-song') return hangGate.future;
           return Future.value(const Ok('Sidecar text'));
         }),
-        kindOf: (_) => SourceKind.webdav,
+        hasFileNames: (_) => true,
         reportAuthFailed: (_) {},
       );
 
@@ -788,7 +821,7 @@ void main() {
           fetchedLocators.add(locator);
           return Ok('Text for $locator');
         }),
-        kindOf: (_) => SourceKind.webdav,
+        hasFileNames: (_) => true,
         reportAuthFailed: (_) {},
       );
 
@@ -887,7 +920,7 @@ void main() {
           fetchedLocators.add(locator);
           return Ok('Version $version text');
         }),
-        kindOf: (_) => SourceKind.webdav,
+        hasFileNames: (_) => true,
         reportAuthFailed: (_) {},
       );
       final settings = _MemSettings();
@@ -973,7 +1006,7 @@ void main() {
           emptyFetched.add(locator);
           return Ok(missReturnsText ? 'Filled at rev 4' : null);
         }),
-        kindOf: (_) => SourceKind.webdav,
+        hasFileNames: (_) => true,
         reportAuthFailed: (_) {},
       );
       final c2 = ProviderContainer(
@@ -1101,7 +1134,7 @@ void main() {
       final provider = SubsonicProvider(client);
       final lyrics = CloudLyricsImpl(
         providerFor: (_) => provider,
-        kindOf: (_) => SourceKind.subsonic,
+        hasFileNames: (_) => false,
         reportAuthFailed: (_) {},
       );
       addTearDown(lyrics.dispose);
@@ -1234,7 +1267,7 @@ void main() {
       final provider = SubsonicProvider(client);
       final lyrics = CloudLyricsImpl(
         providerFor: (_) => provider,
-        kindOf: (_) => SourceKind.subsonic,
+        hasFileNames: (_) => false,
         reportAuthFailed: (_) {},
       );
       addTearDown(lyrics.dispose);
@@ -1303,13 +1336,14 @@ void main() {
       });
       final lyrics = CloudLyricsImpl(
         providerFor: (uid) => uid == 'src:dav-lrc-cache' ? provider : null,
-        kindOf: (_) => SourceKind.webdav,
+        hasFileNames: (_) => true,
         reportAuthFailed: (_) {},
       );
       addTearDown(lyrics.dispose);
 
       final writer = BrowseTrackWriter(
         db,
+        traitsOf: testTraitsOf,
         onNoWebDavLrc: lyrics.markMissed,
         onWebDavLrcUpdated: lyrics.clearMissed,
       );

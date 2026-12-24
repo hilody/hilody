@@ -321,20 +321,9 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
 
   List<CloudSongItem> _songs(Object? raw) => [
     if (raw is List)
-      for (final entry in raw.whereType<SubsonicJson>()) _songItem(entry),
+      for (final entry in raw.whereType<SubsonicJson>())
+        subsonicSongItem(entry, accountUid: accountUid),
   ];
-
-  String? _firstArtistId(SubsonicJson raw) {
-    final direct = _id(raw['artistId']);
-    if (direct != null) return direct;
-    if (raw['artists'] case List entries) {
-      for (final entry in entries.whereType<SubsonicJson>()) {
-        final id = _id(entry['id']);
-        if (id != null) return id;
-      }
-    }
-    return null;
-  }
 
   CloudAlbumCard _albumCard(SubsonicJson raw) {
     final id = _id(raw['id']);
@@ -348,7 +337,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       id: id,
       title: title,
       artist: _text(raw['displayArtist']) ?? _text(raw['artist']),
-      artistId: _firstArtistId(raw),
+      artistId: subsonicArtistId(raw),
       year: _number(raw['year']),
       coverRef: _text(raw['coverArt']),
       songCount: _number(raw['songCount']),
@@ -382,38 +371,6 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       name: name,
       coverRef: _text(raw['coverArt']),
       songCount: _number(raw['songCount']),
-    );
-  }
-
-  CloudSongItem _songItem(SubsonicJson raw) {
-    final song = SubsonicSong.fromJson(raw);
-    return CloudSongItem(
-      accountUid: accountUid,
-      locator: song.locator,
-      relPath: '',
-      revision: song.revision,
-      sizeBytes: song.size,
-      serverTags: CloudSongTags(
-        title: song.title,
-        coverRef: song.coverRef,
-        album: song.album,
-        albumId: _id(raw['albumId']),
-        artistId: _firstArtistId(raw),
-        artists: song.artists,
-        albumArtists: song.albumArtists,
-        genres: song.genres,
-        composers: song.composers,
-        trackNo: song.trackNo,
-        discNo: song.discNo,
-        year: song.year,
-        durationMs: song.durationMs,
-        bitrate: song.bitrate,
-        codec: song.codec,
-        rgTrackGain: song.rgTrackGain,
-        rgTrackPeak: song.rgTrackPeak,
-        rgAlbumGain: song.rgAlbumGain,
-        rgAlbumPeak: song.rgAlbumPeak,
-      ),
     );
   }
 }

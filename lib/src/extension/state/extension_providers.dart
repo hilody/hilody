@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../domain/cloud_source_block.dart';
@@ -10,6 +11,10 @@ final extensionRegistryProvider = Provider<ExtensionRegistry>(
   (ref) =>
       throw UnimplementedError('extensionRegistryProvider must be overridden'),
 );
+
+/// What the registered source of [kind] can do; null when there is none.
+CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>
+    ref.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;
 
 final licenseServiceProvider = Provider<LicenseService>(
   (ref) => ref.watch(extensionRegistryProvider).licenseService,

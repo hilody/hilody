@@ -1,8 +1,8 @@
+import 'package:hilody_source_api/hilody_source_api.dart' show StorageProvider;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
 import '../../../../foundation/async/cancel_token.dart';
-import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../scan/native_cover_import.dart';
 import '../cloud_cover_import.dart';
 
@@ -23,13 +23,13 @@ class SubsonicCoverImport {
   Future<void> load(
     int sourceId,
     String ref,
-    SubsonicClient client,
+    StorageProvider provider,
     CancelToken cancel,
   ) {
     final key = (sourceId, ref);
     return _pending.putIfAbsent(
       key,
-      () => _load(sourceId, ref, client, cancel).whenComplete(() {
+      () => _load(sourceId, ref, provider, cancel).whenComplete(() {
         _pending.remove(key);
       }),
     );
@@ -38,11 +38,14 @@ class SubsonicCoverImport {
   Future<void> _load(
     int sourceId,
     String ref,
-    SubsonicClient client,
+    StorageProvider provider,
     CancelToken cancel,
   ) async {
     try {
-      final bytes = await client.cover(ref, cancel);
+      final bytes = (await provider.fetchCover(
+        ref,
+        cancel: cancel,
+      )).fold((v) => v, (e) => throw e);
       if (bytes == null || cancel.isCancelled) return;
       // Match current references at completion, even if the album changed
       // while the image was downloading.
@@ -53,7 +56,6 @@ class SubsonicCoverImport {
         tempPrefix: 'subsonic-',
         bytes: bytes,
         sourceId: sourceId,
-        sourceKind: SourceKind.subsonic,
         coverSrc: ref,
         cancel: cancel,
       );

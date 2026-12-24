@@ -14,12 +14,15 @@ import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../storage/subsonic/server.dart';
+
+import '../../../support/test_cloud_connections.dart';
 
 class _Importer implements CoverImporter {
   _Importer({this.colors, this.error});
@@ -66,7 +69,7 @@ void main() {
   late Map<String, Object> song;
   late _Importer importer;
   late SubsonicSongRefresh refresh;
-  late SubsonicClient? client;
+  late SubsonicProvider? provider;
   late List<String> failures;
   int? code;
   Future<Track> track(int trackId) =>
@@ -124,10 +127,11 @@ void main() {
       }
     });
     importer = _Importer();
-    client = server.client;
+    provider = server.provider;
     refresh = SubsonicSongRefresh(
       db,
-      clientFor: (uid) => uid == 'account' ? client : null,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (uid) async {
         failures.add(uid);
       },
@@ -227,7 +231,9 @@ void main() {
     test('$kind leaves track unchanged', () async {
       final http = _Offline(kind);
       addTearDown(http.close);
-      client = SubsonicClient.login(http, server.address, 'u', 'p');
+      provider = SubsonicProvider(
+        SubsonicClient.login(http, server.address, 'u', 'p'),
+      );
       await refresh.refresh(id);
       expect(http.sent?.priority, SourcePriority.scan);
       expect(http.timeout, const Duration(seconds: 10));
@@ -236,9 +242,9 @@ void main() {
     });
   }
   test('skip signed out, cancelled, deleted, and unrelated sources', () async {
-    client = null;
+    provider = null;
     await refresh.refresh(id);
-    client = server.client;
+    provider = server.provider;
     await refresh.refresh(id, cancel: CancelToken()..cancel());
     await db.customStatement('UPDATE sources SET deleted_at=123');
     await refresh.refresh(id);
@@ -254,7 +260,7 @@ void main() {
     );
     await Future.wait([
       for (var i = 0; i < 2; i++)
-        refresh.covers.load(source, "album", client!, CancelToken()),
+        refresh.covers.load(source, "album", provider!, CancelToken()),
     ]);
     expect(server.requests, hasLength(1));
     expect((await track(id)).coverKey, "new-key");
@@ -270,7 +276,8 @@ void main() {
     ];
     final customRefresh = SubsonicSongRefresh(
       db,
-      clientFor: (uid) => uid == 'account' ? client : null,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(db, 'unused', importer: importer),
       readRules: () => LibraryReadRules(
@@ -324,6 +331,53 @@ void main() {
     },
   );
 
+  test('a server that sends only id and title still writes changes', () async {
+    song = {'id': 'abc', 'title': 'Fresh'};
+    await refresh.refresh(id);
+    expect((await track(id)).revision, isNotNull);
+    song['title'] = 'New';
+    await refresh.refresh(id);
+    expect((await track(id)).title, 'New');
+  });
+
+  test('a song of a source that cannot refresh is never asked', () async {
+    final dav = await addTrack(
+      db,
+      await addSource(db, kind: SourceKind.webdav),
+      locator: 'a.mp3',
+    );
+    final asked = <String>[];
+    await SubsonicSongRefresh(
+      db,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) {
+        asked.add(uid);
+        return null;
+      },
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+    ).refresh(dav);
+    expect(asked, isEmpty);
+  });
+
+  test('a cover the server refuses stays inside the importer', () async {
+    final logs = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
+    final http = _Offline(SourceNetErrorKind.timeout);
+    addTearDown(http.close);
+    await SubsonicCoverImport(db, 'unused', importer: importer).load(
+      source,
+      'art-1',
+      SubsonicProvider(SubsonicClient.login(http, server.address, 'u', 'p')),
+      CancelToken(),
+    );
+    expect((await track(id)).coverKey, isNull);
+    expect(logs.where((r) => r.level == Level.WARNING).map((r) => r.message), [
+      'subsonic cover import failed (SourceError)',
+    ]);
+  });
+
   test('SubsonicCoverImport persists extracted cover colors', () async {
     await upsertTrackDetails(
       db,
@@ -339,7 +393,7 @@ void main() {
       db,
       'unused',
       importer: colored,
-    ).load(source, 'art-1', server.client, CancelToken());
+    ).load(source, 'art-1', server.provider, CancelToken());
     expect((await track(id)).coverKey, 'new-key');
     final stored = await coverColorsFor(db, 'new-key');
     expect(stored, isNotNull);
@@ -357,7 +411,7 @@ void main() {
       db,
       'unused',
       importer: _Importer(error: const FileSystemException('secret-path')),
-    ).load(source, 'art-1', server.client, CancelToken());
+    ).load(source, 'art-1', server.provider, CancelToken());
     expect(
       logs.any(
         (r) =>
@@ -372,7 +426,7 @@ void main() {
         db,
         'unused',
         importer: _Importer(error: StateError('bug')),
-      ).load(source, 'art-1', server.client, CancelToken()),
+      ).load(source, 'art-1', server.provider, CancelToken()),
       throwsStateError,
     );
   });
@@ -383,7 +437,8 @@ void main() {
       song['coverArt'] = 'art-same';
       final failingRefresh = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == 'account' ? client : null,
+        traitsOf: testTraitsOf,
+        providerFor: (uid) => uid == 'account' ? provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           db,
@@ -404,7 +459,8 @@ void main() {
     final passedKeys = <Set<String>>[];
     final groupingRefresh = SubsonicSongRefresh(
       db,
-      clientFor: (uid) => uid == 'account' ? client : null,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(db, 'unused', importer: importer),
       runLibraryPasses: (keys) async => passedKeys.add(keys),
@@ -428,7 +484,7 @@ void main() {
         SubsonicSongRefresh refresher,
         Completer<void> started,
         Completer<void> release,
-        SubsonicClient heldClient,
+        SubsonicProvider heldProvider,
       })
     >
     makeHeld({int? errorCode, required String title, String? coverArt}) async {
@@ -471,10 +527,13 @@ void main() {
                 'http://127.0.0.1:${httpServer.port}/music',
               ) as Ok).value
               as SourceAddress;
-      final heldClient = SubsonicClient.login(http, addr, 'u', 'p');
+      final heldProvider = SubsonicProvider(
+        SubsonicClient.login(http, addr, 'u', 'p'),
+      );
       final refresher = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == 'account' ? heldClient : null,
+        traitsOf: testTraitsOf,
+        providerFor: (uid) => uid == 'account' ? heldProvider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(db, 'unused', importer: importer),
       );
@@ -482,7 +541,7 @@ void main() {
         refresher: refresher,
         started: started,
         release: release,
-        heldClient: heldClient,
+        heldProvider: heldProvider,
       );
     }
 
@@ -499,7 +558,7 @@ void main() {
     await editRun.refresher.covers.load(
       source,
       'art-1',
-      editRun.heldClient,
+      editRun.heldProvider,
       CancelToken(),
     );
     expect((await track(id)).coverKey, 'new-key');
@@ -522,7 +581,7 @@ void main() {
     await goneRun.refresher.covers.load(
       source,
       'art-1',
-      goneRun.heldClient,
+      goneRun.heldProvider,
       CancelToken(),
     );
     expect((await track(id)).coverKey, 'new-key');
@@ -709,7 +768,7 @@ void main() {
       final eventsBefore = detailEvents.length;
 
       // Stale browse cache item (oldRev + -7 dB) must not backfill RG.
-      final writer = BrowseTrackWriter(db);
+      final writer = BrowseTrackWriter(db, traitsOf: testTraitsOf);
       await writer.ensureTrack('account', [
         CloudSongItem(
           accountUid: 'account',

@@ -3498,7 +3498,7 @@ void main() {
         var writerSettled = false;
         unawaited(
           Future<void>.sync(
-            () => writerContainer.read(browseTrackWriterProvider).clientFor!(
+            () => writerContainer.read(browseTrackWriterProvider).providerFor!(
               'sub-hung',
             ),
           ).then(
