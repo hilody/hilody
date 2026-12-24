@@ -472,7 +472,11 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
-                child: DurationDeltaLabel(delta: delta, spoken: true),
+                // A WidgetSpan does not take the style of its text.
+                child: DefaultTextStyle.merge(
+                  style: theme.textTheme.bodySmall,
+                  child: DurationDeltaLabel(delta: delta, spoken: true),
+                ),
               ),
             ],
           ],
@@ -487,8 +491,9 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
         ),
       if (artists.isNotEmpty) TextSpan(text: artists),
     ];
-    // With large text the details wrap instead of being cut.
-    final wrap = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    // With large text the details wrap instead of being cut. Android 14 gives
+    // slightly less than 1.3 for its 130 % step.
+    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1.29;
     final edges = KRowEdgesScope.maybeOf(context);
     return Semantics(
       button: true,

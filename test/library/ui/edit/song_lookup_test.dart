@@ -1089,6 +1089,20 @@ void main() {
     expect(inRow('Same', find.text('±0 s')), findsOneWidget);
     expect(inRow('Near', _line('3:36 \uFFFC$tail')), findsOneWidget);
     expect(inRow('Near', find.text('−3 s')), findsOneWidget);
+    // The size of the text around it.
+    expect(
+      tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text('−3 s'),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .style!
+          .fontSize,
+      Theme.of(tester.element(find.text('−3 s'))).textTheme.bodySmall!.fontSize,
+    );
     expect(inRow('Far', find.text('+16 s')), findsOneWidget);
     final far = find.text('+16 s');
     final scheme = Theme.of(tester.element(far)).colorScheme;
@@ -1126,6 +1140,7 @@ void main() {
     await e.open();
     await e.look();
     await e.answer('itunes', _ok([_candidate(durationMs: 216000)]));
+    expect(tester.getSemantics(e.row('1989')).tooltip, isEmpty);
     final spoken = tester.getSemantics(e.row('1989')).label;
     for (final part in [
       'iTunes',
@@ -1143,7 +1158,8 @@ void main() {
     expect(e.field(.album), '1989');
   });
 
-  for (final scale in [1.0, 1.3, 2.0]) {
+  // 1.2999999: what Android 14 gives for its 130 % step.
+  for (final scale in [1.0, 1.2999999, 1.3, 2.0]) {
     testWidgets('a long album takes two lines; the details are cut only below '
         '130 % ($scale)', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -1173,8 +1189,8 @@ void main() {
               w is RichText && w.text.toPlainText().startsWith('3:39 \uFFFC'),
         ),
       );
-      expect(details.maxLines, scale < 1.3 ? 1 : null);
-      expect(details.didExceedMaxLines, scale < 1.3);
+      expect(details.maxLines, scale < 1.2 ? 1 : null);
+      expect(details.didExceedMaxLines, scale < 1.2);
       expect(tester.takeException(), isNull);
     });
   }

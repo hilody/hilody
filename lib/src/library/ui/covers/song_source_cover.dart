@@ -97,6 +97,8 @@ class _SongSourceCoverState extends ConsumerState<SongSourceCover> {
       // The row is a button, not an image, to a screen reader.
       ExcludeSemantics(
         child: KCover(
+          // A new link must not start with the error of the one before.
+          key: ValueKey(path),
           image: FileImage(File(path)),
           size: _size,
           placeholderSeed: widget.sourceId,

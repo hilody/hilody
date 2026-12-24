@@ -1,7 +1,8 @@
 /// How far the length of a found result (lyrics, song info) is from the song's.
 library;
 
-/// Beyond this gap a result is possibly another version.
+/// Largest gap, inclusive, of a result that fits the song; beyond it the result
+/// is possibly another version. The automatic lyrics match uses it too.
 const maxDurationDelta = Duration(seconds: 3);
 
 /// Which way a result's length differs from the song's.
