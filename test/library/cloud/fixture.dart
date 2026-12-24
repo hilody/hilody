@@ -31,6 +31,7 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
   late final repo = CloudAccountRepository(
     db,
     testCloudConnections((kind, request) {
+      opens++;
       final CloudOpenRequest(:password, :storedAuth) = request;
       if ((password == null) == (storedAuth == null)) throw ArgumentError();
       restored = storedAuth;
@@ -51,7 +52,7 @@ class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
   late Map<String, Object?> auth;
   Map<String, Object?>? restored;
   SourceError? probeError;
-  int connects = 0, stops = 0, scans = 0, checks = 0;
+  int opens = 0, connects = 0, stops = 0, scans = 0, checks = 0;
   String? selected, touched;
   Set<String>? remaining;
   @override

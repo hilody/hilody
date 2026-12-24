@@ -92,7 +92,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   does not match `traits.scansIntoLibrary` throws `CloudSourceMisconfigured`.
   What is still open is closed with the services and by a before-exit hook.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
-  normalized address/username, `sources`, and enabled `source_mounts` in one
+  the address the source normalizes (`CloudSource.normalizeRoot`; a `root` or
+  `account` the sign-in answers replaces the typed one), `sources`, and enabled
+  `source_mounts` in one
   transaction. Live duplicate -> `AlreadyAdded`; matching tombstone revives
   identity and library folders. Removal (`retireCloudAccount`) drops all
   `saved_items` of the account, retires every track from the Library (both
@@ -103,12 +105,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   prefs (`reAddPrefill` omits passwords). The delete dialog reads visible and
   leaving counts in one snapshot (`cloudAccountDeleteCounts`) sharing the same
   retention predicate.
-- **Credentials:** connect via `cloudAddressOf`; persist `ConnectionResult.auth`
+- **Credentials:** persist `ConnectionResult.auth`
   unchanged (`storedAuth` on restore, `password` on login). Only
   `lib/src/library/data/cloud/cloud_credentials.dart` touches top-level `auth`
   (`cloudOptions` for non-secrets). Empty password on edit keeps the saved secret
-  only for the same origin (scheme, host, effective port; path may change); an
-  origin change returns `NeedsPassword` before connecting. The "add as new
+  only for the same server (`CloudSource.sameServer`; for HTTP sources scheme,
+  host, effective port, path may change); a
+  server change returns `NeedsPassword` before connecting. The "add as new
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `SubsonicSource` and `WebDavSource`

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/database/row_uids.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 
@@ -314,6 +315,25 @@ void main() {
       );
     },
   );
+  test('the same server typed another way is the same account', () async {
+    for (final kind in ['webdav', 'subsonic']) {
+      final uid = await f.add(kind, 'http://nas.local');
+      expect(uid, sourceUidForRemote(kind, 'u', 'http://nas.local'));
+      await f.repo.remove(uid);
+      expect(await f.add(kind, 'HTTP://Nas.local:80/'), uid, reason: kind);
+      final row = await f.repo.accounts.live(uid);
+      expect(row.source.root, 'http://nas.local', reason: kind);
+    }
+  });
+  test('another server without a password opens nothing', () async {
+    final uid = await f.add();
+    final opens = f.opens;
+    expect(
+      await f.repo.edit(uid, address: 'https://other/dav', password: ''),
+      isA<NeedsPassword>(),
+    );
+    expect(f.opens, opens);
+  });
   test('credential decoding fails closed and options omit credentials', () {
     expect(
       cloudOptions(cloudConfig('{"path_style":"a"}', {'password': 'secret'})),
