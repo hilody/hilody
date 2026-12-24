@@ -586,6 +586,27 @@ void main() {
     expect(_arm, isNot(_arcShown));
   });
 
+  testWidgets('the shadow is drawn once, then moved, turned and faded', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final log = _Log();
+    await tester.pumpWidget(_page(log));
+    final drawn = debugTonearmShadows;
+    final finger = await _turn(tester, _onArm(0.5), 0.1);
+    await tester.pumpAndSettle();
+    await finger.cancel();
+    await tester.pumpWidget(_page(log, track: 'b', position: Duration.zero));
+    await tester.pumpAndSettle();
+    expect(debugTonearmShadows, drawn);
+    expect(_arm, paints..everything((name, _) => name != #saveLayer));
+    // Another pixel ratio: drawn again.
+    tester.view.devicePixelRatio = 2.75;
+    await tester.pumpWidget(_page(log, track: 'b', position: Duration.zero));
+    expect(debugTonearmShadows, drawn + 1);
+  });
+
   testWidgets('a position tick paints the arm alone', (tester) async {
     final log = _Log();
     await tester.pumpWidget(_page(log));

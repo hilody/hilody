@@ -23,6 +23,42 @@ const Duration _newSongTime = KMotion.slow;
 /// A finger this near to where its drag began has not moved the arm.
 const double _homeReach = 2;
 
+/// How many times the arm's shadow was drawn.
+@visibleForTesting
+int debugTonearmShadows = 0;
+
+/// The arm's blurred shadow as a picture of [box], in the arm's own
+/// coordinates: the pivot at the origin, the tube to the right. A live blur
+/// would run again each frame.
+typedef _Shadow = ({ui.Image image, Rect box});
+
+_Shadow _drawShadow(TurntableGeometry g, double ratio) {
+  debugTonearmShadows++;
+  final u = g.unit / 100;
+  // The arm and three sigmas of its blur.
+  final left = -17 * u, top = -12 * u;
+  final width = ((g.tube + g.head + 8 * u - left) * ratio).ceil();
+  final height = ((16 * u - top) * ratio).ceil();
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..scale(ratio)
+    ..translate(-left, -top)
+    ..saveLayer(
+      null,
+      Paint()
+        ..imageFilter = ui.ImageFilter.blur(sigmaX: 1.2 * u, sigmaY: 1.2 * u),
+    );
+  _drawArm(canvas, g, shadow: true);
+  canvas.restore();
+  final picture = recorder.endRecording();
+  final image = picture.toImageSync(width, height);
+  picture.dispose();
+  return (
+    image: image,
+    box: Rect.fromLTWH(left, top, width / ratio, height / ratio),
+  );
+}
+
 /// The tonearm, over the stage of the turntable ([geometry]): it shows the
 /// position in the song and is the seek bar.
 ///
@@ -116,6 +152,20 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
   });
   Duration? _scrubbed;
 
+  /// For one arm length and pixel ratio.
+  _Shadow? _shadow;
+  (double, double)? _shadowFor;
+
+  _Shadow _shadowAt(double ratio) {
+    final key = (widget.geometry.unit, ratio);
+    if (key != _shadowFor) {
+      _shadow?.image.dispose();
+      _shadow = _drawShadow(widget.geometry, ratio);
+      _shadowFor = key;
+    }
+    return _shadow!;
+  }
+
   bool get _seekable =>
       widget.enabled && (widget.duration?.inMilliseconds ?? 0) > 0;
 
@@ -171,6 +221,7 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
     _node.dispose();
     _move.dispose();
     _held.dispose();
+    _shadow?.image.dispose();
     super.dispose();
   }
 
@@ -379,6 +430,7 @@ class _KTonearmState extends State<KTonearm> with TickerProviderStateMixin {
               child: CustomPaint(
                 painter: _ArmPainter(
                   geometry: g,
+                  shadow: _shadowAt(MediaQuery.devicePixelRatioOf(context)),
                   resting: () => _shown,
                   move: _move,
                   held: _held,
@@ -453,11 +505,119 @@ const List<Color> _metal = [
 ];
 const List<double> _metalStops = [0.35, 0.45, 0.5, 0.53, 0.56, 0.65];
 
+/// The arm with its pivot at the origin, the tube to the right; [shadow] is its
+/// silhouette.
+void _drawArm(
+  Canvas canvas,
+  TurntableGeometry geometry, {
+  required bool shadow,
+}) {
+  final u = geometry.unit / 100;
+  final tube = geometry.tube;
+  Paint fill(Color color) => Paint()..color = shadow ? Colors.black : color;
+  Paint shaded(List<Color> colors, [List<double>? stops]) {
+    final paint = fill(Colors.black);
+    if (!shadow) {
+      paint.shader = ui.Gradient.linear(
+        Offset(0, -3.6 * u),
+        Offset(0, 3.6 * u),
+        colors,
+        stops,
+      );
+    }
+    return paint;
+  }
+
+  RRect box(double x, double y, double w, double h, double r) =>
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(x * u, y * u, w * u, h * u),
+        Radius.circular(r * u),
+      );
+
+  // The counterweight and the mount.
+  final cap = Offset(-7.5 * u, 0);
+  final capPaint = fill(Colors.black);
+  if (!shadow) {
+    capPaint.shader = ui.Gradient.radial(
+      cap.translate(-1.4 * u, -1.4 * u),
+      6 * u,
+      [_capLight, _capDark],
+    );
+  }
+  canvas.drawCircle(cap, 4.6 * u, capPaint);
+  if (!shadow) {
+    for (final (r, alpha) in const [(3.4, 0.08), (2.2, 0.06)]) {
+      canvas.drawCircle(
+        cap,
+        r * u,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Color.fromRGBO(255, 255, 255, alpha),
+      );
+    }
+  }
+  canvas
+    ..drawRRect(
+      box(-4.5, -3.6, 9, 7.2, 1.2),
+      shaded(const [_mountTop, _mountFoot]),
+    )
+    ..drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(4 * u, -1.1 * u, tube - 6 * u, 2.2 * u),
+        Radius.circular(1.1 * u),
+      ),
+      shaded(_metal, _metalStops),
+    )
+    ..drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(tube - 3.2 * u, -1.5 * u, 3.6 * u, 3 * u),
+        Radius.circular(0.6 * u),
+      ),
+      shaded(_metal, _metalStops),
+    )
+    // The head, bent from the tube's end.
+    ..save()
+    ..translate(tube, 0)
+    ..rotate(tonearmHeadBend);
+  final head = geometry.head;
+  canvas
+    ..drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, -2.9 * u, head, 5.8 * u),
+        Radius.circular(u),
+      ),
+      shaded(const [_headTop, _headFoot], const [0.1, 0.9]),
+    )
+    // The finger lift.
+    ..save()
+    ..translate(head * 0.7, -2.9 * u)
+    ..rotate(-24 * math.pi / 180)
+    ..drawRRect(box(0, -3.5, 0.9, 3.8, 0.45), shaded(_metal, _metalStops))
+    ..restore();
+  if (!shadow) {
+    canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(head - 1.6 * u, -2.9 * u, 1.6 * u, 5.8 * u),
+          Radius.circular(0.6 * u),
+        ),
+        fill(_cartridge),
+      )
+      ..drawCircle(
+        Offset(geometry.stylusAlongHead, 0),
+        0.55 * u,
+        fill(_stylusColour),
+      );
+  }
+  canvas.restore();
+}
+
 /// The arm with its shadow and, while held, the arc of the song outside the
 /// stylus's way with the time and the length.
 class _ArmPainter extends CustomPainter {
   _ArmPainter({
     required this.geometry,
+    required this.shadow,
     required this.resting,
     required this.fraction,
     required this.move,
@@ -474,6 +634,7 @@ class _ArmPainter extends CustomPainter {
   }) : super(repaint: Listenable.merge([move, held, ?outside]));
 
   final TurntableGeometry geometry;
+  final _Shadow shadow;
 
   /// The place shown now, read at paint time: it moves with [move].
   final double Function() resting;
@@ -506,121 +667,20 @@ class _ArmPainter extends CustomPainter {
       // Further away and paler the higher the arm is.
       ..save()
       ..translate(4 + lift * 10, 8 + lift * 18);
-    final u = geometry.unit / 100;
-    canvas.saveLayer(
-      null,
-      Paint()
-        ..color = Color.fromRGBO(0, 0, 0, 0.45 - lift * 0.3)
-        ..imageFilter = ui.ImageFilter.blur(sigmaX: 1.2 * u, sigmaY: 1.2 * u),
-    );
-    _body(canvas, shadow: true);
+    final image = shadow.image;
     canvas
-      ..restore()
+      ..drawImageRect(
+        image,
+        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+        shadow.box,
+        Paint()
+          ..color = Color.fromRGBO(0, 0, 0, 0.45 - lift * 0.3)
+          ..filterQuality = FilterQuality.low,
+      )
       ..restore();
-    _body(canvas, shadow: false);
+    _drawArm(canvas, geometry, shadow: false);
     canvas.restore();
     if (keyboard case final color?) _ring(canvas, angle, color);
-  }
-
-  void _body(Canvas canvas, {required bool shadow}) {
-    final u = geometry.unit / 100;
-    final tube = geometry.tube;
-    Paint fill(Color color) => Paint()..color = shadow ? Colors.black : color;
-    Paint shaded(List<Color> colors, [List<double>? stops]) {
-      final paint = fill(Colors.black);
-      if (!shadow) {
-        paint.shader = ui.Gradient.linear(
-          Offset(0, -3.6 * u),
-          Offset(0, 3.6 * u),
-          colors,
-          stops,
-        );
-      }
-      return paint;
-    }
-
-    RRect box(double x, double y, double w, double h, double r) =>
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x * u, y * u, w * u, h * u),
-          Radius.circular(r * u),
-        );
-
-    // The counterweight and the mount.
-    final cap = Offset(-7.5 * u, 0);
-    final capPaint = fill(Colors.black);
-    if (!shadow) {
-      capPaint.shader = ui.Gradient.radial(
-        cap.translate(-1.4 * u, -1.4 * u),
-        6 * u,
-        [_capLight, _capDark],
-      );
-    }
-    canvas.drawCircle(cap, 4.6 * u, capPaint);
-    if (!shadow) {
-      for (final (r, alpha) in const [(3.4, 0.08), (2.2, 0.06)]) {
-        canvas.drawCircle(
-          cap,
-          r * u,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..color = Color.fromRGBO(255, 255, 255, alpha),
-        );
-      }
-    }
-    canvas
-      ..drawRRect(
-        box(-4.5, -3.6, 9, 7.2, 1.2),
-        shaded(const [_mountTop, _mountFoot]),
-      )
-      ..drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(4 * u, -1.1 * u, tube - 6 * u, 2.2 * u),
-          Radius.circular(1.1 * u),
-        ),
-        shaded(_metal, _metalStops),
-      )
-      ..drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(tube - 3.2 * u, -1.5 * u, 3.6 * u, 3 * u),
-          Radius.circular(0.6 * u),
-        ),
-        shaded(_metal, _metalStops),
-      )
-      // The head, bent from the tube's end.
-      ..save()
-      ..translate(tube, 0)
-      ..rotate(tonearmHeadBend);
-    final head = geometry.head;
-    canvas
-      ..drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, -2.9 * u, head, 5.8 * u),
-          Radius.circular(u),
-        ),
-        shaded(const [_headTop, _headFoot], const [0.1, 0.9]),
-      )
-      // The finger lift.
-      ..save()
-      ..translate(head * 0.7, -2.9 * u)
-      ..rotate(-24 * math.pi / 180)
-      ..drawRRect(box(0, -3.5, 0.9, 3.8, 0.45), shaded(_metal, _metalStops))
-      ..restore();
-    if (!shadow) {
-      canvas
-        ..drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(head - 1.6 * u, -2.9 * u, 1.6 * u, 5.8 * u),
-            Radius.circular(0.6 * u),
-          ),
-          fill(_cartridge),
-        )
-        ..drawCircle(
-          Offset(geometry.stylusAlongHead, 0),
-          0.55 * u,
-          fill(_stylusColour),
-        );
-    }
-    canvas.restore();
   }
 
   void _arc(Canvas canvas, Size size, double place, double shown) {
@@ -733,6 +793,7 @@ class _ArmPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ArmPainter old) =>
       old.geometry != geometry ||
+      old.shadow != shadow ||
       old.fraction != fraction ||
       old.keyboard != keyboard ||
       old.duration != duration ||
