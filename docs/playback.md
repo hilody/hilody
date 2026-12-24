@@ -286,6 +286,20 @@ stale events and repeat-one loops.
   [ARCHITECTURE.md#flush-and-exit](../ARCHITECTURE.md#flush-and-exit);
   `addStartupHook` runs `initAndroidMediaSession()` (3 s timeout, Android/iOS).
 
+## Spectrum (bars that move with the music)
+
+`spectrumProvider` gives the playing track's `Spectrum`: 30 third-octave bands
+(three around each band of a 10-band equalizer), 30 frames per second, one byte
+per value (-96..0 dBFS). `Spectrum.levelsAt(position)` interpolates between
+frames. It is the file as recorded: a drawer adds the equalizer response
+itself. It comes from a decode of its own (`hilody_media::spectrum`, sharing
+the waveform's packet loop) on its own pool, so it never makes a waveform wait,
+and it runs only while something watches. A track change or the last watcher
+going away cancels the job. The last two tracks stay in memory, keyed by path,
+size and mtime; nothing is written to disk. Remote streams, files over 60
+minutes, formats that are not decoded and any failure give no spectrum and no
+message.
+
 ## Media controls and audio session
 
 `mediaControlsProvider` selects `MprisMediaControls` (Linux),
