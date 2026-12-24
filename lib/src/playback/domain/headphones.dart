@@ -1,4 +1,5 @@
 import '../../foundation/text/text_fold.dart';
+import '../../foundation/text/unsafe_text.dart';
 import 'equalizer.dart';
 
 /// Headphones and their corrections, read from AutoEq's `results` folder. All
@@ -45,6 +46,12 @@ class Headphone {
 /// Longest name taken from the list, in characters.
 const int _nameMax = 200;
 
+/// Longest line read as an entry; [_indexLine] is quadratic on a hostile one.
+const int _lineMax = 1000;
+
+/// [shown] as the screen may draw it. Paths are not cleaned: they make URLs.
+String _clean(String shown) => shown.replaceAll(unsafeFormatChars, '').trim();
+
 final RegExp _indexLine = RegExp(
   r'^- \[(.+)\]\(\./(.+)\) by (.+?)(?: on (.+))?$',
 );
@@ -55,17 +62,20 @@ List<Headphone> parseHeadphoneIndex(String index) {
   final entries = <(String, List<String>, HeadphoneKind, String, String?)>[];
   final alike = <(String, HeadphoneKind, String), int>{};
   for (final line in index.split('\n')) {
+    if (line.length > _lineMax) continue;
     final match = _indexLine.firstMatch(line.trimRight());
     if (match == null) continue;
-    final name = match[1]!.trim();
+    final name = _clean(match[1]!);
     if (name.isEmpty || name.length > _nameMax) continue;
     final path = _safeSegments(match[2]!);
     if (path == null) continue;
     final folder = path[path.length - 2].split(' ').last;
     for (final kind in HeadphoneKind.values) {
       if (kind.folderWord != folder) continue;
-      final source = match[3]!;
-      entries.add((name, path, kind, source, match[4]));
+      final source = _clean(match[3]!);
+      if (source.isEmpty) continue;
+      final rig = _clean(match[4] ?? '');
+      entries.add((name, path, kind, source, rig.isEmpty ? null : rig));
       alike.update((name, kind, source), (n) => n + 1, ifAbsent: () => 1);
     }
   }

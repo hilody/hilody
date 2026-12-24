@@ -61,6 +61,24 @@ void main() {
       );
     });
 
+    test('invisible and control characters are not shown; the path stays', () {
+      final h = parseHeadphoneIndex(
+        '- [A\u202eB\u0007\u200b](./s/over-ear/A%E2%80%8B) '
+        'by s\u202e on r\u0007\n'
+        '- [AB](./t/over-ear/AB) by s on r2\n',
+      ).first;
+      expect((h.name, h.source, h.rig), ('AB', 's', 'r'));
+      expect(h.path.last, 'A\u200b');
+    });
+
+    test('an overlong line is skipped', () {
+      final list = parseHeadphoneIndex(
+        '- [Long](./a/over-ear/Long) by ${'s' * 1000}\n'
+        '- [Fine](./a/over-ear/Fine) by x\n',
+      );
+      expect(_names(list), ['Fine']);
+    });
+
     test('a strange line is skipped, the others stay', () {
       final list = parseHeadphoneIndex('''
 - [No link] by x
