@@ -45,6 +45,45 @@ ScanCursor cursor({bool tree = true, String key = '', String etag = 'old'}) =>
 void main() {
   final cancel = CancelToken();
   final scope = LibraryFolders(['']);
+  test('a cancelled listing never certifies its folder', () async {
+    final token = CancelToken();
+    final provider = WebDavProvider(
+      await serve((req) async {
+        final res = req.response..statusCode = 207;
+        res.write('<multistatus>${item("")}');
+        for (var i = 0; i < 600; i++) {
+          res.write(item('$i.mp3'));
+        }
+        // Left open: the listing can only end by the cancel.
+        await res.flush();
+      }, idle: const Duration(seconds: 30)),
+    );
+    final batches = <ScanBatch>[];
+    Future<void> list() async {
+      await for (final batch in provider.listAll(
+        scope,
+        resume: cursor(tree: false),
+        state: State(),
+        cancel: token,
+      )) {
+        batches.add(batch);
+        token.cancel();
+      }
+    }
+
+    await expectLater(
+      list(),
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    expect(batches, isNotEmpty);
+    expect(batches.map((b) => b.completeScope), everyElement(isNull));
+  });
   test('rclone infinity streams 55k allprop files across albums', () async {
     final provider = WebDavProvider(
       await serve((req) async {
