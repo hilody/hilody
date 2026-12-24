@@ -169,12 +169,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   affected albums via `runLibraryPasses` (`albumResolvePass`); writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
-  `recoverEvictedCloudCovers` (resets `cover_scan_version = 0` for evicted
-  cloud rows, queues background WebDAV enrichment via
-  `CloudSyncController.requestEnrich` respecting user pause, per-account queue,
-  backoff, login, and Wi-Fi wait — regular syncs also count and recover both
-  `present` and saved `remote` WebDAV covers — and re-imports Subsonic covers
-  with a fresh child cancel token per job); post-pass runs
+  `recoverEvictedCloudCovers` (asks the traits of each account's source: resets
+  `cover_scan_version = 0` for evicted cloud rows; a source that scans gets
+  background enrichment via `CloudSyncController.requestEnrich` respecting user
+  pause, per-account queue, backoff, login, and Wi-Fi wait — regular syncs also
+  count and recover both `present` and saved `remote` covers; one that does not
+  has its stored `cover_src` imported again, with a fresh child cancel token per
+  job, unless it is locked; a kind without a source is untouched); post-pass runs
   `duplicateHidingProvider.apply()`, `repairLegacyMissingPolicyExcluded`, and
   `collectOrphanTracks`.
   `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until

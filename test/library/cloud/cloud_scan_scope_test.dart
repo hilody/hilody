@@ -20,10 +20,12 @@ import 'package:hilody/src/platform/data/network_cost/network_cost_holder.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/state/cover_providers.dart';
 import 'package:hilody_source_api/net.dart';
 
 import '../../database/support/test_db.dart';
 import '../../storage/webdav/server.dart' show item, multi;
+import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 
@@ -70,6 +72,7 @@ void _scoped(
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
           currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
           networkCostProvider.overrideWithValue(_Cost()),
+          cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
           extensionRegistryProvider.overrideWithValue(
             ExtensionRegistry()..install(const [OnlineExtension()]),
           ),
@@ -145,6 +148,26 @@ Future<void> _wholeAccount(AppDatabase db, int id) async {
   await addRemoteLibraryFolder(db, id, '', '', 0);
 }
 
+const _lost = 'aa/0123456789abcdef0123456789abcdef';
+
+/// A saved song whose cover file is gone.
+Future<void> _savedSong(AppDatabase db, int sourceId) async {
+  final id = await addTrack(
+    db,
+    sourceId,
+    locator: 's1',
+    status: TrackStatus.remote,
+  );
+  await db.customStatement(
+    'UPDATE tracks SET in_library=1, cover_key=? WHERE id=?',
+    [_lost, id],
+  );
+  await upsertTrackDetails(
+    db,
+    TrackDetailsCompanion(trackId: Value(id), coverSrc: const Value('al-1')),
+  );
+}
+
 void main() {
   _Files files = {};
   setUp(() => files = {'a.mp3': ('a1', 11), 'b.mp3': ('b1', 22)});
@@ -175,6 +198,28 @@ void main() {
       expect(second['b.mp3']?.id, first['b.mp3']!.id);
       expect(second['b.mp3']?.revision, isNot(first['b.mp3']!.revision));
       expect(second['a.mp3']?.status, TrackStatus.missing);
+    },
+  );
+
+  final asked = <String>[];
+  _scoped(
+    'a lost cover of a Subsonic song is asked for again',
+    SourceKind.subsonic,
+    auth: '{"mode":"password","p":"enc:70"}',
+    handle: (r) async {
+      asked.add('${r.uri.pathSegments.last} ${r.uri.queryParameters['id']}');
+      r.response.headers.set('content-type', 'text/plain');
+      r.response.write('not-an-image');
+      await r.response.close();
+    },
+    seed: _savedSong,
+    body: (app) async {
+      final sync = app.container.read(cloudSyncProvider);
+      await sync.whenIdle();
+      app.container.read(coverMissesProvider).report(_lost);
+      await until(() async => asked.isNotEmpty);
+      await pumpEventQueue();
+      expect(asked, ['getCoverArt.view al-1']);
     },
   );
 }
