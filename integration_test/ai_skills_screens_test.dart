@@ -9,6 +9,7 @@ import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/ui/composer/skill_slash.dart';
+import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,7 +70,11 @@ List<AiMessage> _history() => [
       const ChipPart(kind: ChipKind.nowPlaying, label: '', ref: null),
     ],
   ),
-  chatMessage(4, parts: const [TextPart('Bài hát kể về…')], model: 'm1'),
+  chatMessage(
+    4,
+    parts: const [TextPart('Bài hát kể về…')],
+    model: 'claude-sonnet-4-5-20250929',
+  ),
 ];
 
 Future<void> _type(ChatUnderTest chat, String text) async {
@@ -212,6 +217,10 @@ void main() {
         expect(find.text('Skill đã xoá'), findsWidgets);
         expect(tester.takeException(), isNull);
         await shot('15-sent-and-footer');
+        await tester.tap(find.byType(MessageTime).last);
+        await chat.pump();
+        expect(tester.takeException(), isNull);
+        await shot('17-footer-time-open');
       });
     }
   }

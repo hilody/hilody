@@ -291,6 +291,10 @@ the error and stack trace while storing `'tool failed'`.
   request with `buildChatInput` before storing. Too large with the skill and
   fine without it, or parts over `partsJsonBytes`, gives `SendSkillTooLarge`
   and stores nothing.
+- **What shows is what is sent (`composer_skill.dart`):** `activeSkill` is the
+  one rule for the chip and the send. After a failed read the chip is empty, so
+  the next send only reads again, shows the skill and fails ("could not send");
+  the one after it goes.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist
   names, and filled variables always travel as `DataPart` (never `TextPart`).
   `fenceText` strips C0/C1 control, bidi, and zero-width characters and breaks

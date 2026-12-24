@@ -107,17 +107,27 @@ so swaps are seamless:
     opens the "/" list; unlike `{{` the composing text counts, and a field
     that starts with `/` never opens `{{`. It lists skills with `showInSlash`
     by name or name slug, then description; a skill with a bad variable is
-    dimmed. Desktop chooses with Enter / Tab, the phone by tap. The skill
-    button opens a picker of every skill. Both are locked while a turn runs;
-    the chip's × is not. Chip, button and notes read `composerSkillProvider`,
-    which never holds another chat's skill while it loads.
+    dimmed (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
+    Enter / Tab, the phone by tap; while the list has rows Enter never sends,
+    nor does a held Enter. The marked row is kept by skill id. The skill button
+    opens a picker of every skill. Both are locked while a turn runs; the
+    chip's × is not; a chat whose plugin is gone draws no button. Chip, button
+    and notes read `composerSkillProvider` (an `AsyncValue`: loading and error
+    are not "no skill"), which never holds another chat's skill. While it
+    loads, Send, Enter and the prompt chips do nothing.
   - **Skill notes:** a refused send that the skill caused (missing variable,
     too long a value, the whole block over the model's window) leaves a note
     carrying conversation and skill (`SkillOwner`), with [Bỏ skill] and no ×.
     It goes with that skill, the loaded song, a tool group switched on or an
-    edit of the text; a late result for another skill or chat shows none.
+    edit of the text; a late result for another skill or chat shows none. The
+    size notes (the field's too) also go with another model or plugin. The
+    listeners write after the frame: a paused one fires while the returning
+    chat builds. A skill's missing variable does not mark the field.
+  - **Short windows:** `ChatSurface` bounds the composer by the chat's height
+    and what is above the field scrolls; field and buttons stay.
   - **On messages:** the bubble shows "/ name" before the context chips, the
-    answer's footer "time · model · / name". A turn that starts above the
+    answer's footer "time · model · / name", wrapping onto more lines, the dot
+    after a part. A turn that starts above the
     loaded window takes its name from `latestUserSkillProvider`.
 - **Cards (`lib/src/ai/ui/cards/`):**
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
