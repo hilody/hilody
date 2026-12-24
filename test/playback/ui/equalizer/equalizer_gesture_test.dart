@@ -364,6 +364,15 @@ void main() {
     await activate(on);
     expect(host.heard.enabled, isTrue);
 
+    // The screen reader moving away gives it back too.
+    await activate(off);
+    tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+      tester.getSemantics(node(on)).id,
+      SemanticsAction.didLoseAccessibilityFocus,
+    );
+    await settle(tester);
+    expect(host.heard.enabled, isTrue);
+
     // Leaving the foreground gives it back.
     await activate(off);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
