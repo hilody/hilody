@@ -407,6 +407,15 @@ void main() {
           FileSystemEntityType.notFound,
         );
         expect(kept.existsSync(), isTrue);
+
+        // An unplugged drive: the link's target is not there.
+        Link(offline.path).createSync('${moved.path}/gone');
+        seedDbAndNeighbors();
+        await resetRefusedDatabaseData(paths);
+        expect(
+          FileSystemEntity.typeSync(offline.path, followLinks: false),
+          FileSystemEntityType.notFound,
+        );
       },
     );
 

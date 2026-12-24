@@ -398,15 +398,16 @@ Widget buildHilodyRoot({
   );
 }
 
-/// Resets a refused database and cleans installed plugin/skin package folders
-/// and plugin run logs under [paths.dataDir] using the existing storage roots
-/// and sweeper helpers.
+/// Resets a refused database and cleans installed plugin/skin package folders,
+/// plugin run logs and local copies of remote tracks under [paths.dataDir]
+/// using the existing storage roots and sweeper helpers.
 ///
 /// The refused database files are preflighted and deleted first so a preflight
 /// or permission failure leaves installed packages untouched. If the process is
 /// interrupted between database deletion and package cleanup, the next start
 /// either sees the still-refused DB or opens a fresh DB whose startup sweepers
-/// remove any remaining unreferenced package directories and logs.
+/// remove any remaining unreferenced package directories and logs. Copies left
+/// behind are for whatever keeps them to remove.
 Future<void> resetRefusedDatabaseData(AppPaths paths) async {
   final dbFile = File('${paths.dataDir.path}/$databaseFileName');
   await deleteRefusedDatabaseFiles(dbFile);
@@ -417,8 +418,14 @@ Future<void> resetRefusedDatabaseData(AppPaths paths) async {
   await SkinSweeper.sweepUnreferenced(SkinFiles(paths.dataDir));
   // Local copies are named by track id: a new database would hand those ids to
   // other tracks. A linked folder only loses the link.
-  final copies = Directory('${paths.dataDir.path}/$localCopiesDirName');
-  if (await copies.exists()) await copies.delete(recursive: true);
+  final copies = '${paths.dataDir.path}/$localCopiesDirName';
+  switch (await FileSystemEntity.type(copies, followLinks: false)) {
+    case FileSystemEntityType.link:
+      await Link(copies).delete();
+    case FileSystemEntityType.directory:
+      await Directory(copies).delete(recursive: true);
+    default:
+  }
 }
 
 /// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
