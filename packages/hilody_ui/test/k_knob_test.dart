@@ -97,6 +97,66 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('two short slanted swipes are not a double tap', (tester) async {
+    final log = await _pump(tester, value: 4);
+    for (var i = 0; i < 2; i++) {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(KKnob)),
+      );
+      // Past the slop, but not yet by its sideways part alone.
+      await gesture.moveBy(const Offset(17, 10));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(log.value, 4);
+    expect(log.commits, 0);
+  });
+
+  testWidgets('a slanted swipe that begins sideways turns it', (tester) async {
+    final log = await _pump(tester);
+    final at = tester.getCenter(find.byType(KKnob));
+    final gesture = await tester.startGesture(at);
+    for (final to in const [
+      Offset(13.5, 12.6),
+      Offset(15, 16),
+      Offset(19, 17),
+      Offset(80, 17),
+    ]) {
+      await gesture.moveTo(at + to);
+    }
+    await gesture.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(log.value, greaterThan(6));
+    expect(log.commits, 1);
+  });
+
+  testWidgets('a new finger turns it while an idle one still rests on it', (
+    tester,
+  ) async {
+    final log = await _pump(tester);
+    final at = tester.getCenter(find.byType(KKnob));
+    final first = await tester.startGesture(at, pointer: 21);
+    await first.moveBy(const Offset(kTouchSlop, 0));
+    await first.moveBy(const Offset(16, 0));
+    final idle = await tester.startGesture(at, pointer: 22);
+    await first.up();
+    await tester.pump();
+    expect(log.value, 2);
+    final next = await tester.startGesture(at, pointer: 23);
+    await next.moveBy(const Offset(kTouchSlop, 0));
+    await next.moveBy(const Offset(16, 0));
+    await tester.pump();
+    expect(log.value, 4);
+    await next.up();
+    await idle.up();
+    // All lifted: an up swipe is the page's again.
+    await tester.drag(find.byType(KKnob), const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(log.value, 4);
+    expect(tester.getCenter(find.byType(KKnob)).dy, lessThan(at.dy));
+  });
+
   testWidgets('a mouse drags it up or right and does not scroll', (
     tester,
   ) async {

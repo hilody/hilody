@@ -101,6 +101,14 @@ class _KDragAreaState extends State<KDragArea> {
   /// win against the page first.
   bool _won = false;
 
+  /// The running press left the slop: no tap any more, also when it does not
+  /// become a drag.
+  bool _strayed = false;
+
+  /// A sideways drag runs; it lasts until every finger has lifted, so a new
+  /// finger wins at once.
+  bool _sideways = false;
+
   /// How far this pointer may wander and still tap.
   double _slop = 0;
 
@@ -139,7 +147,10 @@ class _KDragAreaState extends State<KDragArea> {
     _pointer = e.pointer;
     _down = _at = e.localPosition;
     _moved = false;
-    _won = !(widget.sidewaysTouch && e.kind == PointerDeviceKind.touch);
+    _strayed = false;
+    _won =
+        _sideways ||
+        !(widget.sidewaysTouch && e.kind == PointerDeviceKind.touch);
     widget.onStart(e.localPosition, e.kind);
   }
 
@@ -152,11 +163,14 @@ class _KDragAreaState extends State<KDragArea> {
   void _track() {
     if (!_moved) {
       final travel = _at - _down;
-      if (travel.distance <= _slop) return;
+      if (!_strayed && travel.distance <= _slop) return;
       if (!_won) {
-        if (travel.dy.abs() > travel.dx.abs()) _taken();
+        // Judged once, like the recognizer does.
+        if (!_strayed && travel.dy.abs() > travel.dx.abs()) _taken();
+        _strayed = true;
         return;
       }
+      _strayed = true;
       _moved = true;
       widget.onDragStart?.call(
         _down + Offset.fromDirection(travel.direction, _slop),
@@ -166,6 +180,7 @@ class _KDragAreaState extends State<KDragArea> {
   }
 
   void _onSidewaysWon(DragStartDetails _) {
+    _sideways = true;
     if (_pointer == null) return;
     _won = true;
     _track();
@@ -179,8 +194,8 @@ class _KDragAreaState extends State<KDragArea> {
   void _onUp(PointerUpEvent e) {
     if (e.pointer != _pointer) return;
     _release();
-    final doubleTap = _second && !_moved;
-    if (!_moved && !doubleTap) _tap = Timer(kDoubleTapTimeout, () {});
+    final doubleTap = _second && !_strayed;
+    if (!_strayed && !doubleTap) _tap = Timer(kDoubleTapTimeout, () {});
     widget.onEnd();
     if (doubleTap) widget.onDoubleTap!();
   }
@@ -228,6 +243,7 @@ class _KDragAreaState extends State<KDragArea> {
                 ..onlyAcceptDragOnThreshold = true
                 ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
                 ..onStart = _onSidewaysWon
+                ..onEnd = ((_) => _sideways = false)
                 ..onCancel = _onSidewaysLost,
             ),
     },
