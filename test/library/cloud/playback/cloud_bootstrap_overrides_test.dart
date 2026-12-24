@@ -11,6 +11,7 @@ import 'package:hilody/hilody_bootstrap.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
@@ -119,6 +120,7 @@ void main() {
           capturedRef.read(pluginTrackRebuilderProvider),
           isA<PluginTrackRebuilder>(),
         );
+        expect(capturedRef.read(trackBytesProvider), isA<CloudTrackBytes>());
         expect(
           capturedRef.read(cloudRemotePlaybackProvider),
           isA<CloudRemotePlayback>(),

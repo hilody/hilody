@@ -209,6 +209,17 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   no transient caching), cancels in-flight + clears misses on drop
   (`clearAccount`), and reports auth errors via `reportAuthFailed` ([lyrics.md](lyrics.md)).
 
+- **Track bytes (`CloudTrackBytes`, `playback/cloud_track_bytes.dart`):** the
+  `TrackBytes` of cloud accounts, for work that is not playback. Which source
+  kinds it serves is given by `cloudAppOverrides`; removed sources are left out.
+  It waits for the account list, then calls `openRange` at
+  `SourcePriority.scan`, so it never takes a playback slot and it waits out a
+  host's backoff (the caller's cancel token ends the wait). 401 answers
+  `needsLogin` and 403 answers `denied` without changing the account. A 200 to
+  a request from the middle restarts at offset 0; a compressed body, or a body
+  from offset 0 that `sniffMedia` with `cloudSniffFormats` refuses, is
+  `notAudio`. `validator` is the ETag only (Navidrome 0.65 sends none).
+
 ## Subsonic adapter
 
 Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.

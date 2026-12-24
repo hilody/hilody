@@ -1,0 +1,328 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_track_bytes.dart';
+import 'package:hilody/src/playback/domain/track_bytes.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
+import 'package:hilody_source_api/testing.dart';
+
+import '../../../database/support/test_db.dart';
+
+/// An accepted audio file: the FLAC magic and padding past the sniff window.
+final _audio = <int>[...'fLaC'.codeUnits, ...List.filled(100000, 7)];
+
+void main() {
+  for (final kind in [SourceKind.subsonic, SourceKind.webdav]) {
+    group(kind, () {
+      late AppDatabase db;
+      late SourceServer server;
+      late SourceHttpClient http;
+      late CloudAccountSessions sessions;
+      late CloudTrackBytes bytes;
+      late Set<String> needsLogin;
+      late List<String> authFailed;
+      late int track;
+      late int other;
+
+      Future<int> addAccount(String user, {String sourceKind = ''}) async {
+        final of = sourceKind.isEmpty ? kind : sourceKind;
+        final id = await addSource(
+          db,
+          kind: of,
+          name: user,
+          root: 'http://127.0.0.1:${server.port}/music',
+        );
+        await (db.update(db.sources)..where((s) => s.id.equals(id))).write(
+          SourcesCompanion(
+            account: Value(user),
+            configJson: Value(cloudConfig('{}', {'password': 'pw'})),
+          ),
+        );
+        await db
+            .into(db.sourceMounts)
+            .insert(
+              SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 1),
+            );
+        return id;
+      }
+
+      /// Answers each request with [status], [headers] and [body].
+      void answer(
+        int status, {
+        Map<String, String> headers = const {},
+        List<int> body = const [],
+      }) {
+        server.handler = (request, _) async {
+          final response = request.response..statusCode = status;
+          response.headers.set('content-type', 'audio/flac');
+          headers.forEach(response.headers.set);
+          response.contentLength = body.length;
+          response.add(body);
+          await response.close();
+        };
+      }
+
+      /// Sends the first [sent] bytes of the file and then nothing.
+      void stall(int sent) {
+        server.handler = (request, _) async {
+          final response = request.response
+            ..statusCode = 206
+            ..bufferOutput = false;
+          response.headers
+            ..set('content-type', 'audio/flac')
+            ..set(
+              'content-range',
+              'bytes 0-${_audio.length - 1}/${_audio.length}',
+            );
+          response.contentLength = _audio.length;
+          response.add(_audio.sublist(0, sent));
+          await response.flush();
+        };
+      }
+
+      Future<TrackBytesResult> open(
+        int trackId, {
+        int start = 0,
+        CancelToken? cancel,
+      }) => bytes
+          .open(trackId, start: start, cancel: cancel ?? CancelToken())
+          .timeout(const Duration(seconds: 5));
+
+      Future<TrackBytesRefused> refused(int trackId, {int start = 0}) async =>
+          await open(trackId, start: start) as TrackBytesRefused;
+
+      Future<List<int>> read(TrackBody body) async => [
+        for (final chunk in await body.bytes.toList()) ...chunk,
+      ];
+
+      setUp(() async {
+        db = openTestDb();
+        server = await SourceServer.start();
+        // One scan slot: a connection that is not given back blocks the next.
+        http = SourceHttpClient(limiter: HostLimiter(scanSlots: 1));
+        needsLogin = {};
+        authFailed = [];
+        final account = await addAccount('alice');
+        track = await addTrack(db, account, locator: 'a.flac');
+        other = await addTrack(
+          db,
+          account,
+          locator: 'b.flac',
+          status: TrackStatus.remote,
+        );
+        sessions = CloudAccountSessions(
+          db,
+          (of, address, user, {password, storedAuth}) =>
+              of == SourceKind.subsonic
+              ? SubsonicProvider(
+                  SubsonicClient.login(http, address, user, 'pw'),
+                )
+              : WebDavProvider(WebDavClient(http, address, user, 'pw')),
+          isNeedsLogin: needsLogin.contains,
+          onAuthFailed: authFailed.add,
+        );
+        bytes = CloudTrackBytes(
+          db: db,
+          sessions: sessions,
+          usable: (of) =>
+              of != SourceKind.local &&
+              of != SourceKind.plugin &&
+              of != 'fake-cloud',
+        );
+      });
+
+      tearDown(() async {
+        await sessions.close();
+        http.close();
+        await server.close();
+        await db.close();
+      });
+
+      test('opens from the start with the size, validator and format', () async {
+        answer(
+          206,
+          headers: {
+            'content-range': 'bytes 0-${_audio.length - 1}/${_audio.length}',
+            'etag': 'W/"v1"',
+            'last-modified': 'Thu, 25 Dec 2025 00:00:00 GMT',
+          },
+          body: _audio,
+        );
+        // Asked right after the sessions are built, before any account is read.
+        final body = await open(track) as TrackBody;
+        expect(body.offset, 0);
+        expect(body.totalBytes, _audio.length);
+        expect(body.validator, 'W/"v1"');
+        expect(body.format, 'flac');
+        expect(await read(body), _audio);
+        expect(server.requests.single.headers['range'], 'bytes=0-');
+      });
+
+      test('opens from the middle without sniffing', () async {
+        final rest = _audio.sublist(10);
+        answer(
+          206,
+          headers: {
+            'content-range': 'bytes 10-${_audio.length - 1}/${_audio.length}',
+          },
+          body: rest,
+        );
+        final body = await open(track, start: 10) as TrackBody;
+        expect(body.offset, 10);
+        expect(body.totalBytes, _audio.length);
+        expect(body.format, isNull);
+        expect(body.validator, isNull);
+        expect(await read(body), rest);
+      });
+
+      test('a 200 to a request from the middle starts at 0', () async {
+        answer(200, body: _audio);
+        final body = await open(track, start: 10) as TrackBody;
+        expect(body.offset, 0);
+        expect(body.format, 'flac');
+        expect(body.totalBytes, _audio.length);
+        expect(await read(body), _audio);
+      });
+
+      test('falls back to the library size', () async {
+        await (db.update(db.tracks)..where((t) => t.id.equals(track))).write(
+          const TracksCompanion(sizeBytes: Value(4321)),
+        );
+        answer(
+          206,
+          headers: {'content-range': 'bytes 10-19/*'},
+          body: List.filled(10, 1),
+        );
+        final body = await open(track, start: 10) as TrackBody;
+        expect(body.totalBytes, 4321);
+        body.close();
+      });
+
+      test('past the end', () async {
+        answer(416, headers: {'content-range': 'bytes */10'});
+        expect(
+          (await refused(track, start: 10)).kind,
+          TrackBytesFailure.pastEnd,
+        );
+      });
+
+      test('401 asks for a login without changing the account', () async {
+        answer(401);
+        expect((await refused(track)).kind, TrackBytesFailure.needsLogin);
+        expect(authFailed, isEmpty);
+        // The next open still reaches the server.
+        expect((await refused(other)).kind, TrackBytesFailure.needsLogin);
+        expect(server.requests, hasLength(2));
+      });
+
+      test('403 is about this file only', () async {
+        answer(403);
+        expect((await refused(track)).kind, TrackBytesFailure.denied);
+        expect(authFailed, isEmpty);
+        answer(200, body: _audio);
+        (await open(other) as TrackBody).close();
+      });
+
+      test('404 is gone', () async {
+        answer(404);
+        expect((await refused(track)).kind, TrackBytesFailure.gone);
+      });
+
+      test('429 is busy with the wait the server asked for', () async {
+        answer(429, headers: {'retry-after': '7'});
+        final result = await refused(track);
+        expect(result.kind, TrackBytesFailure.busy);
+        expect(result.retryAfter, const Duration(seconds: 7));
+      });
+
+      test('a compressed body is not audio', () async {
+        answer(200, headers: {'content-encoding': 'br'}, body: _audio);
+        expect((await refused(track)).kind, TrackBytesFailure.notAudio);
+      });
+
+      test('a login page or a playlist is not audio', () async {
+        for (final text in [
+          '<!DOCTYPE html><html>Sign in to the Wi-Fi</html>',
+          '#EXTM3U\n#EXT-X-VERSION:3\n',
+          'ffconcat version 1.0\n',
+        ]) {
+          answer(200, body: text.codeUnits);
+          expect(
+            (await refused(track)).kind,
+            TrackBytesFailure.notAudio,
+            reason: text,
+          );
+        }
+      });
+
+      test('cancelling the body frees the host slot', () async {
+        stall(80000);
+        final first = await open(track) as TrackBody;
+        final got = Completer<void>();
+        final sub = first.bytes.listen((_) {
+          if (!got.isCompleted) got.complete();
+        });
+        await got.future;
+        unawaited(sub.cancel());
+        answer(200, body: _audio);
+        (await open(other) as TrackBody).close();
+      });
+
+      test('close frees the host slot without reading', () async {
+        stall(80000);
+        (await open(track) as TrackBody).close();
+        answer(200, body: _audio);
+        (await open(other) as TrackBody).close();
+      });
+
+      test('cancel during the head read frees the host slot', () async {
+        stall(100);
+        final cancel = CancelToken();
+        final pending = open(track, cancel: cancel);
+        await until(() => server.requests.isNotEmpty);
+        // Wait for the head to arrive, so the cancel lands inside the sniff.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        cancel.cancel();
+        expect(
+          (await pending as TrackBytesRefused).kind,
+          TrackBytesFailure.unreachable,
+        );
+        answer(200, body: _audio);
+        (await open(other) as TrackBody).close();
+      });
+
+      test('a plugin song, a removed source and an unusable kind', () async {
+        final plugin = await addTrack(
+          db,
+          await addSource(db, kind: SourceKind.plugin, name: 'plugin'),
+          locator: 'p',
+        );
+        final fake = await addTrack(
+          db,
+          await addAccount('fake', sourceKind: 'fake-cloud'),
+          locator: 'f',
+        );
+        final goneSource = await addAccount('removed');
+        final removed = await addTrack(db, goneSource, locator: 'r');
+        await (db.update(db.sources)..where((s) => s.id.equals(goneSource)))
+            .write(const SourcesCompanion(deletedAt: Value(1)));
+
+        expect(await bytes.supported([track, plugin, fake, removed]), {track});
+        for (final id in [plugin, fake, removed]) {
+          expect((await refused(id)).kind, TrackBytesFailure.unsupported);
+        }
+        expect(server.requests, isEmpty);
+      });
+    });
+  }
+}
