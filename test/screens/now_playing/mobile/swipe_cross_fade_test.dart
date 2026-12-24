@@ -21,6 +21,10 @@ void main() {
       ),
     );
     expect(find.byType(Opacity), findsNothing);
+    // Both neighbours are built before any swipe.
+    Element ground(String key) =>
+        tester.element(find.byKey(ValueKey(key), skipOffstage: false));
+    final built = [ground('previous'), ground('next')];
     final at = tester.getRect(find.byKey(const ValueKey('current')));
 
     swipe
@@ -36,5 +40,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('previous')), findsOneWidget);
     expect(find.byKey(const ValueKey('next')), findsNothing);
+    // And they are the same ones all along.
+    expect([ground('previous'), ground('next')], built);
   });
 }

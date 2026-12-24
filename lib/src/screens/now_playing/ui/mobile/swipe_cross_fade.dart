@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'cover_swipe.dart';
 
 /// The ground behind the records: it does not slide, it cross fades to the
-/// neighbour's by how far the row has gone ([CoverSwipe.distance]).
+/// neighbour's by how far the row has gone ([CoverSwipe.distance]). The
+/// neighbours' grounds are kept built off stage, so their pictures are ready.
 class SwipeCrossFade extends StatelessWidget {
   const SwipeCrossFade({
     super.key,
@@ -23,13 +24,20 @@ class SwipeCrossFade extends StatelessWidget {
     listenable: swipe,
     builder: (context, _) {
       final d = swipe.distance;
-      final coming = d < 0 ? next : previous;
+      Widget neighbour(Key key, Widget ground, {required bool coming}) =>
+          Offstage(
+            key: key,
+            offstage: !coming,
+            child: Opacity(opacity: coming ? d.abs() : 1, child: ground),
+          );
       return Stack(
         fit: StackFit.expand,
         children: [
           current,
-          if (coming != null && d != 0)
-            Opacity(opacity: d.abs(), child: coming),
+          if (previous case final ground?)
+            neighbour(const ValueKey(-1), ground, coming: d > 0),
+          if (next case final ground?)
+            neighbour(const ValueKey(1), ground, coming: d < 0),
         ],
       );
     },
