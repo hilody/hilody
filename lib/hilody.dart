@@ -30,6 +30,7 @@ import 'src/fonts/data/startup_font.dart';
 import 'src/fonts/state/font_providers.dart';
 import 'src/foundation/app_logger.dart';
 import 'src/library/data/cloud/native_cloud_media.dart';
+import 'src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
@@ -60,6 +61,8 @@ import 'src/platform/data/ios_documents.dart';
 import 'src/platform/data/ios_storage_volumes.dart';
 import 'src/platform/data/json_settings_store.dart';
 import 'src/platform/data/local_files/documents_audio_catalog.dart';
+import 'src/platform/domain/network_cost.dart';
+import 'src/platform/state/network_cost_provider.dart';
 import 'src/platform/state/storage_volumes_provider.dart';
 import 'src/platform/data/media_store/media_store_channel_client.dart';
 import 'src/platform/data/native_library.dart';
@@ -227,8 +230,19 @@ final openCloudAccountReAddOverride = openCloudAccountReAddProvider
       (context, uid) => unawaited(openCloudAccountReAdd(context, uid)),
     );
 
+/// Opens the bytes of cloud songs for work that is not playback.
+final cloudTrackBytesOverride = trackBytesProvider.overrideWith(
+  (ref) => CloudTrackBytes(
+    db: ref.watch(appDatabaseProvider),
+    sessions: ref.watch(cloudAccountSessionsProvider),
+    usable: (kind) => ref.read(cloudSourceBlockProvider(kind)) == null,
+    isOffline: () =>
+        ref.read(networkCostProvider).current == NetworkCostLevel.offline,
+  ),
+);
+
 /// Composition-root overrides wiring cloud playback, lyrics, account states,
-/// account navigation and Subsonic Song Info refresh.
+/// account navigation, Subsonic Song Info refresh and track bytes.
 final List<Override> cloudAppOverrides = [
   cloudRemotePlaybackOverride,
   cloudLyricsOverride,
@@ -238,6 +252,7 @@ final List<Override> cloudAppOverrides = [
   openCloudAccountOverride,
   openCloudAccountNoticeOverride,
   openCloudAccountReAddOverride,
+  cloudTrackBytesOverride,
 ];
 
 /// The `lyrics` script of streaming plugins runs in the online module's
