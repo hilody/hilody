@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
@@ -11,6 +12,7 @@ import '../../media/domain/track_id.dart';
 import '../domain/playable.dart';
 import '../domain/remote_origin.dart';
 import 'stream_proxy/media_sniff.dart';
+import 'stream_proxy/proxy_limits.dart';
 
 final _log = Logger('LocalCopyResolver');
 
@@ -46,6 +48,9 @@ class LocalCopyResolver implements PlayableResolver {
   /// the app restarts.
   final _refused = <int, LocalCopyFile>{};
   final _refusals = <int, int>{};
+
+  /// Path -> what passed the format check, so each file is read once a run.
+  final _passed = <String, (int, DateTime, String)>{};
 
   /// Queue entry -> its refused copy, until something shows whether the file
   /// or the engine was at fault.
@@ -137,8 +142,8 @@ class LocalCopyResolver implements PlayableResolver {
         )
         .get();
     final out = {...answers};
-    final late = Completer<bool>();
-    final timer = _timer(_fileTimeout, () => late.complete(false));
+    final late = Completer<bool?>();
+    final timer = _timer(_fileTimeout, () => late.complete(null));
     try {
       await Future.wait([
         for (final row in rows)
@@ -147,7 +152,18 @@ class LocalCopyResolver implements PlayableResolver {
             final file = wanted[id]!;
             final path = _pathOf(id, file);
             if (path == null) return;
-            if (!await Future.any([_isFile(path), late.future])) return;
+            final good = await Future.any([
+              _check(path, file.format),
+              late.future,
+            ]);
+            if (good == null) return;
+            if (!good) {
+              // The bytes themselves are wrong, and mpv may neither open nor
+              // fail such a file.
+              _refuse(id, file);
+              _tellBroken(id, file);
+              return;
+            }
             out[TrackId(id)] = LocalCopy(
               path,
               row.readNullable<int>('duration_ms'),
@@ -162,17 +178,53 @@ class LocalCopyResolver implements PlayableResolver {
     return out;
   }
 
-  Future<bool> _isFile(String path) async {
+  /// Whether the file at [path] is a plain file holding [format]; null when
+  /// that cannot be told.
+  Future<bool?> _check(String path, String format) async {
     try {
-      return await _typeOf(path) == FileSystemEntityType.file;
+      if (await _typeOf(path) != FileSystemEntityType.file) return null;
+      final stat = await File(path).stat();
+      final seen = (stat.size, stat.modified, format);
+      if (_passed[path] == seen) return true;
+      if (await _sniff(path, stat.size) != format) return false;
+      _passed[path] = seen;
+      return true;
     } on FileSystemException {
-      return false;
+      return null;
+    }
+  }
+
+  /// The format of the file's first bytes, read as far as the sniff asks.
+  static Future<String?> _sniff(String path, int size) async {
+    const limits = ProxyLimits();
+    final file = await File(path).open();
+    try {
+      final head = BytesBuilder();
+      var wanted = limits.markerScan;
+      while (true) {
+        final chunk = await file.read(wanted - head.length);
+        head.add(chunk);
+        final result = sniffMedia(
+          head.toBytes(),
+          total: size,
+          allowed: cloudSniffFormats,
+        );
+        if (result is SniffFormat) return result.format;
+        if (result is! SniffNeedMore ||
+            chunk.isEmpty ||
+            result.atLeast > limits.maxTagBytes + 2 * limits.markerScan) {
+          return null;
+        }
+        wanted = result.atLeast;
+      }
+    } finally {
+      await file.close();
     }
   }
 
   /// The path of [file], or null unless it is `<trackId>.<extension>` directly
   /// in the copies folder, with a format the engine can be pinned to. The
-  /// folder itself may be a link (another disk); [_isFile] rejects a file that
+  /// folder itself may be a link (another disk); [_check] rejects a file that
   /// is one.
   String? _pathOf(int trackId, LocalCopyFile file) {
     final name = file.fileName;

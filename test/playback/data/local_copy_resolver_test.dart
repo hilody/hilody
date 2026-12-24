@@ -24,6 +24,9 @@ import '../support/controller_harness.dart' show ManualTicker;
 import '../support/fake_local_copies.dart';
 
 /// Answers what a test scripts, so every inner answer can be tried.
+/// The head of a FLAC file.
+final _flac = [...'fLaC'.codeUnits, 0, 0, 0, 34];
+
 class _Inner implements PlayableResolver {
   Playable answer = const Unplayable(UnplayableReason.remote);
 
@@ -68,7 +71,7 @@ void main() {
 
   File put(String name) => File(p.join(offline.path, name))
     ..createSync(recursive: true)
-    ..writeAsBytesSync([1]);
+    ..writeAsBytesSync(_flac);
 
   LocalCopyFile keep(int track, [String? name, String format = 'flac']) {
     final file = LocalCopyFile(fileName: name ?? '$track.flac', format: format);
@@ -282,11 +285,62 @@ void main() {
     expect(limit.active, 0);
   });
 
+  test('a file that does not hold its recorded format is refused and '
+      'reported', () async {
+    final wrong = {
+      'HTML': '<html>Sign in</html>'.codeUnits,
+      'mp3': [0xFF, 0xFB, 0x90, 0x00, 0, 0, 0, 0],
+      'empty': <int>[],
+    };
+    for (final MapEntry(key: what, value: bytes) in wrong.entries) {
+      resolver = LocalCopyResolver(
+        inner,
+        db,
+        copies: copies,
+        dataDir: data.path,
+      );
+      copies.broken.clear();
+      put('$id.flac').writeAsBytesSync(bytes);
+      keep(id);
+      expect(await one(), same(inner.answer), reason: what);
+      expect(copies.broken, [id], reason: what);
+      expect(await one(), same(inner.answer), reason: what);
+      expect(copies.broken, [id], reason: '$what: told once');
+    }
+  });
+
+  test('an ID3 tag longer than the first read is read through', () async {
+    // 100 kB of tag, then the frame.
+    put('$id.mp3').writeAsBytesSync([
+      ...'ID3'.codeUnits, 4, 0, 0, 0, 6, 13, 32, //
+      ...List.filled(100000, 0),
+      0xFF, 0xFB, 0x90, 0x00,
+    ]);
+    keep(id, '$id.mp3', 'mp3');
+    expect(await one(), isA<LocalCopy>());
+  });
+
+  test('a file that passed is not read again until its size or time '
+      'changes', () async {
+    final file = put('$id.flac');
+    final time = DateTime(2026);
+    file.setLastModifiedSync(time);
+    keep(id);
+    expect(await one(), isA<LocalCopy>());
+
+    file.writeAsBytesSync(List.filled(_flac.length, 0x41));
+    file.setLastModifiedSync(time);
+    expect(await one(), isA<LocalCopy>());
+
+    file.setLastModifiedSync(DateTime(2027));
+    expect(await one(), same(inner.answer));
+  });
+
   test('the copies folder itself may be a link', () async {
     final disk = Directory(p.join(data.path, 'disk'))..createSync();
     offline.deleteSync(recursive: true);
     Link(offline.path).createSync(disk.path);
-    File(p.join(disk.path, '$id.flac')).writeAsBytesSync([1]);
+    File(p.join(disk.path, '$id.flac')).writeAsBytesSync(_flac);
     keep(id);
     expect(await one(), isA<LocalCopy>());
   });

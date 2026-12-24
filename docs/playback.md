@@ -121,6 +121,9 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   `cloudSniffFormats`. Any doubt keeps the inner answer.
 - Files are asked about off the UI thread, all of a batch at once, with one
   2-second limit: a disk that does not answer keeps the inner answer.
+- The first bytes of a copy are sniffed (`sniffMedia`, once per path, size and
+  time) and must be the recorded format, because mpv may neither open nor fail
+  a wrong file pinned to a format. A mismatch is refused and reported.
 - A copy that fails to open is refused at once (until the keeper offers a new
   entry; after two refusals of one track, until the app restarts) and its queue
   entry loads again from the stream: no notice, no bad mark, no skip. When the

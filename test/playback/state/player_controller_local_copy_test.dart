@@ -56,7 +56,8 @@ Future<({Harness h, FakeLocalCopies copies, List<TrackId> ids})> _make(
       );
       for (final i in kept) {
         final id = ids[i].value;
-        File(p.join(offline.path, '$id.flac')).writeAsBytesSync([1]);
+        File(p.join(offline.path, '$id.flac'))
+            .writeAsBytesSync('fLaC'.codeUnits);
         copies.ready[id] = LocalCopyFile(fileName: '$id.flac', format: 'flac');
       }
       await prepare?.call(created, ids);
