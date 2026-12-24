@@ -423,6 +423,37 @@ void main() {
       );
     });
 
+    testWidgets('Esc in the filter clears it, then closes the picker', (
+      tester,
+    ) async {
+      final run = await _show(tester, filter: _filter(), size: _desktop);
+      await tester.enterText(find.byType(TextField), 'jazz');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(find.byType(SelectionRow), findsNWidgets(3));
+      expect(find.text('Add to playlist'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      // Checked before the await: a picker left open would hang the test.
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(await run.result, isNull);
+    });
+
+    testWidgets('the cross shows only while the filter has text', (
+      tester,
+    ) async {
+      await _show(tester, filter: _filter());
+      expect(byIconButton('Close'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'jazz');
+      await tester.pumpAndSettle();
+      expect(byIconButton('Close'), findsOneWidget);
+    });
+
     testWidgets('matches filterText with the given matcher, never the title '
         'widget', (tester) async {
       final queries = <String>[];

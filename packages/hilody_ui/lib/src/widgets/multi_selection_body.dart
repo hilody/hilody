@@ -308,6 +308,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
               controller: _filter,
               hint: widget.filter!.hint,
               autofocus: false,
+              persistent: true,
               onChanged: (text) => setState(() => _query = text),
               onClose: () {},
             ),
