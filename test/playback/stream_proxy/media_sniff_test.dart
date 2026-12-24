@@ -112,12 +112,33 @@ void main() {
     test('matroska', () {
       expect(_sniff(concat([ebml(), zeros(_window)])), _format('matroska'));
     });
+
+    test('flac, bare and after an ID3 tag', () {
+      expect(_sniff(concat([text('fLaC'), zeros(_window)])), _format('flac'));
+      expect(
+        _sniff(concat([id3Tag(64), text('fLaC'), zeros(_window)])),
+        _format('flac'),
+      );
+    });
+
+    test('ogg', () {
+      expect(_sniff(concat([text('OggS'), zeros(_window)])), _format('ogg'));
+    });
+
+    test('a playlist behind a flac or ogg magic is refused', () {
+      for (final magic in ['fLaC', 'OggS']) {
+        expect(
+          _sniff(concat([text(magic), m3uText(), zeros(_window)])),
+          isA<SniffRefused>(),
+          reason: magic,
+        );
+      }
+    });
   });
 
   group('refused', () {
     final cases = <String, List<int>>{
-      'OggS': text('OggS'),
-      'fLaC': text('fLaC'),
+      'RIFF WAVE': [...text('RIFF'), 0, 0, 0, 0, ...text('WAVE')],
       'html': text('<html><body>'),
       'json': text('{"a":1}'),
       'plain text': text('just some words here'),
