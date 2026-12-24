@@ -87,6 +87,18 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
     );
   }
 
+  /// A double tap on a knob: every band of its zone back to 0.
+  void _zeroZone(int zone) {
+    final (from, to) = equalizerZones[zone];
+    final gains = _gains;
+    if (gains.sublist(from, to + 1).every((g) => g == 0)) return;
+    _editor.drag([
+      for (var i = 0; i < gains.length; i++)
+        i >= from && i <= to ? 0 : gains[i],
+    ]);
+    _editor.commit();
+  }
+
   void _knobDone() {
     _knobFrom = null;
     _editor.commit();
@@ -249,6 +261,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
           onChanged: (v) => _knob(zone, v),
           onCommitted: _knobDone,
           onCanceled: _knobCanceled,
+          onDoubleTap: () => _zeroZone(zone),
         ),
     ];
 

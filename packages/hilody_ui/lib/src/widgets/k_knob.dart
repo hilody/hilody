@@ -13,7 +13,7 @@ import 'k_focus_ring.dart';
 /// middle, the number inside, [label] and [caption] under it.
 ///
 /// Dragging up or to the right raises the value (no turning needed), a double
-/// tap goes to 0, the wheel and the arrow keys step by [step], Page Up / Page
+/// tap goes to 0 (or runs [onDoubleTap]), the wheel and the arrow keys step by [step], Page Up / Page
 /// Down by [pageStep].
 ///
 /// [onChanged] runs for every new value, [onCommitted] once when the finger
@@ -35,6 +35,7 @@ class KKnob extends StatefulWidget {
     this.step = 0.1,
     this.pageStep,
     this.semanticText,
+    this.onDoubleTap,
   });
 
   /// How far the pointer travels for one unit of value.
@@ -53,6 +54,9 @@ class KKnob extends StatefulWidget {
   final String label;
   final String? caption;
   final Color? color;
+
+  /// Replaces the step to 0 of a double tap.
+  final VoidCallback? onDoubleTap;
 
   /// The number shown inside the ring.
   final String Function(double value) valueText;
@@ -203,7 +207,7 @@ class _KKnobState extends State<KKnob> {
                 onUpdate: _drag,
                 onEnd: () => _end(canceled: false),
                 onCancel: () => _end(canceled: true),
-                onDoubleTap: () => _stepTo(0),
+                onDoubleTap: widget.onDoubleTap ?? () => _stepTo(0),
                 child: KFocusRing(
                   focused: _focused && !_byPointer,
                   radius: KRadius.md,

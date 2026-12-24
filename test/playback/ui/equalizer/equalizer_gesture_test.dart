@@ -173,4 +173,23 @@ void main() {
     expect(host.ui.container.read(equalizerEditorProvider).draft, isNull);
     expect(host.heard.gains, host.saved.gains);
   });
+
+  testWidgets('a double tap on a knob returns its whole zone to 0', (
+    tester,
+  ) async {
+    // The average of the mid zone is already 0, its bands are not.
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(const [5, 4, 2, 0, -3, 0, 3, 1, 1, 1]),
+    );
+    for (final knob in [0, 1]) {
+      final at = tester.getCenter(find.byType(KKnob).at(knob));
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(at);
+      await settle(tester);
+    }
+    expect(host.saved.gains, [0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+  });
 }
