@@ -255,13 +255,14 @@ void main() {
       WidgetTester tester, {
       required bool playing,
       bool ranked = false,
+      OnlineCard? card,
     }) async {
       await MenuRig().pump(
         tester,
         KRowNumberStyleScope(
           style: KRowNumberStyle.column,
           child: OnlineCardRow(
-            card: _song('a', 'Perfect'),
+            card: card ?? _song('a', 'Perfect'),
             listKey: _list,
             rank: ranked ? 1 : null,
             positionMax: 1,
@@ -277,6 +278,17 @@ void main() {
           .record({'a': const TrackId(7)});
       await tester.pump();
     }
+
+    testWidgets('an album sharing the id of the playing song does not', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        playing: true,
+        card: _other(OnlineCardKind.album, 'a', 'After Hours'),
+      );
+      expect(_cards(tester).single.current, isFalse);
+    });
 
     testWidgets('the current row plays', (tester) async {
       await pump(tester, playing: true, ranked: true);

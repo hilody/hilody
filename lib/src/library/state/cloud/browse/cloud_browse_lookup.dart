@@ -11,7 +11,6 @@ import '../../../../platform/state/network_cost_provider.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
 import '../../../../storage/data/webdav/webdav_provider.dart';
 import '../../../data/cloud/browse/account_browse_runner.dart';
-import '../../../data/cloud/browse/browse_for.dart';
 import '../../../data/cloud/browse/browse_session_cache.dart';
 import '../../../data/cloud/browse/browse_track_writer.dart';
 import '../../../data/cloud/browse/folder_browse_service.dart';
@@ -206,14 +205,17 @@ final viewedCloudAccountProvider = Provider.family<CloudAccountView?, String>((
 });
 
 /// Resolves the browse capability adapter for an account via
-/// `cloudStorageProvider(uid)` and [browseFor], mapping missing/removed
+/// `cloudStorageProvider(uid)` and the connections, mapping missing/removed
 /// accounts at the lookup boundary to [SourceErrorKind.notFound].
 final cloudBrowseLookupProvider = Provider<CloudBrowseLookup>((ref) {
   final storageLookup = OneShotStorageLookup(ref);
   return (uid, cancel) async {
     try {
       final storage = await storageLookup.resolve(uid, cancel: cancel);
-      return browseFor(storage, uid);
+      // shortcut: [storage] may be given back by now, which is fine while no
+      // source closes its provider. Keep the subscription until the browse
+      // ends before adding a source that does.
+      return ref.read(cloudServicesProvider).connections.browse(storage);
     } catch (error) {
       final unwrapped = error is ProviderException ? error.exception : error;
       if (unwrapped is SourceError) throw unwrapped;

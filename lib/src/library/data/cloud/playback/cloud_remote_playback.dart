@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:hilody_source_api/hilody_source_api.dart' show StorageProvider;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
@@ -558,7 +559,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     }
     p.locator = record.locator;
     p.knownSize = record.sizeBytes;
-    final provider = sessions.providerFor(account.uid);
+    final provider = sessions
+        .providerFor(account.uid)
+        .fold<StorageProvider?>((p) => p, (_) => null);
     if (provider == null) {
       final current = sessions.live(account.uid);
       if (current == null) return refused(ProxyRefusal.sourceRemoved);
@@ -813,7 +816,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     if (locator == null) return null;
     final uid = playthrough.cloudOrigin.sourceUid;
     final account = sessions.live(uid);
-    final provider = sessions.providerFor(uid);
+    final provider = sessions
+        .providerFor(uid)
+        .fold<StorageProvider?>((p) => p, (_) => null);
     if (account == null || account.needsLogin || provider == null) return null;
     return (
       target: UpstreamTarget(Uri(), const {}),

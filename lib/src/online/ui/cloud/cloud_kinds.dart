@@ -24,3 +24,6 @@ enum CloudKind {
   final CloudBrowseView primaryBrowseView;
   String get accountsPath => '/online/cloud/$name/accounts';
 }
+
+/// Null for an account of a source this build does not have.
+CloudKind? cloudKindOf(String kind) => CloudKind.values.asNameMap()[kind];

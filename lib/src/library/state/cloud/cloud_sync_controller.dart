@@ -9,9 +9,8 @@ import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../foundation/async/serial_chain.dart';
 import '../../data/cloud/cloud_account_repository.dart';
+import '../../data/cloud/cloud_connections.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
-import '../../data/cloud/cloud_address.dart';
-import '../../data/cloud/cloud_credentials.dart';
 import '../../data/cloud/enrich_runner.dart';
 import '../../data/cloud/listing_runner.dart';
 import '../../domain/cloud/cloud_versions.dart';
@@ -69,7 +68,7 @@ class _Session {
 class CloudSyncController implements AccountSync {
   CloudSyncController(
     this.db,
-    this.factory,
+    this.connections,
     this.enrich, {
     required this.network,
     required this.interval,
@@ -79,7 +78,9 @@ class CloudSyncController implements AccountSync {
        _now = now ?? DateTime.now;
   final AppDatabase db;
   final CloudAccountsQuery accounts;
-  final CloudFactory factory;
+
+  /// Read on every start: rebuilding the services keeps this controller.
+  final CloudConnections Function() connections;
   final EnrichRunner Function(StorageProvider provider) enrich;
   final CloudNetwork Function() network;
   final Duration Function() interval;
@@ -322,6 +323,7 @@ class CloudSyncController implements AccountSync {
     s.queuedStarts++;
     return s.queue.run(() async {
       final cancel = CancelToken();
+      Future<void> Function()? giveBack;
       try {
         if (stopped()) return;
         final CloudAccount account;
@@ -366,12 +368,9 @@ class CloudSyncController implements AccountSync {
             return;
           }
         }
-        final provider = factory(
-          src.kind,
-          cloudAddressOf(src, account.mount),
-          src.account!,
-          storedAuth: cloudAuth(src.configJson),
-        );
+        final opener = connections();
+        final provider = opener.openAccount(src);
+        giveBack = () => opener.giveBack(provider);
         final runner = enrich(provider);
         if (!enrichOnly && roots.keys.isNotEmpty) {
           _set(uid, const CloudSyncStatus(SyncPhase.checking));
@@ -469,6 +468,7 @@ class CloudSyncController implements AccountSync {
         }
         if (!background) rethrow;
       } finally {
+        unawaited(giveBack?.call());
         if (identical(s.running, cancel)) s.running = null;
         s.queuedStarts--;
       }

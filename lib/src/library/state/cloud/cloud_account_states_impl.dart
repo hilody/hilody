@@ -13,19 +13,17 @@ import '../../../database/remote_library_folders.dart'
     show CloudAccountDeleteCounts, cloudAccountDeleteCounts;
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_visibility.dart';
-import '../../../extension/domain/cloud_source_block.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/cloud_account_resolver.dart';
 import '../../data/cloud/cloud_account_repository.dart';
-import '../../data/cloud/cloud_accounts_query.dart' show CloudAccount;
-import '../../data/cloud/cloud_address.dart';
+import '../../data/cloud/cloud_connections.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
-import '../../data/cloud/cloud_credentials.dart';
 import '../../data/cloud/enrich_runner.dart';
 import 'cloud_accounts_providers.dart';
+import 'cloud_play_touch.dart';
 import 'cloud_sync_controller.dart';
 
 export 'package:hilody_source_api/hilody_source_api.dart'
@@ -82,31 +80,18 @@ Override cloudServicesOverride({
         ? null
         : () => cost.current == NetworkCostLevel.offline,
   );
+  final connections = CloudConnections(
+    http: http,
+    sourceOf: (kind) =>
+        ref.read(extensionRegistryProvider).cloudSource(kind)?.source,
+    blockOf: (kind) => ref.read(cloudSourceBlockProvider(kind)),
+  );
+  // Providers close before their client.
+  ref.onDispose(() => unawaited(connections.closeAll()));
   ref.onDispose(http.close);
-  StorageProvider factory(
-    String kind,
-    SourceAddress address,
-    String user, {
-    String? password,
-    Map<String, Object?>? storedAuth,
-  }) {
-    final entry = ref.read(extensionRegistryProvider).cloudSource(kind);
-    if (entry == null) {
-      throw CloudSourceBlocked(kind, CloudSourceBlock.notRegistered);
-    }
-    return entry.source.open(
-      CloudOpenRequest(
-        http: http,
-        root: address.toString(),
-        user: user,
-        password: password,
-        storedAuth: storedAuth,
-      ),
-    );
-  }
 
   return (
-    factory: factory,
+    connections: connections,
     metered:
         metered ??
         () =>
@@ -160,26 +145,25 @@ final cloudFoldersProvider = StreamProvider.autoDispose
     );
 
 final cloudStorageProvider = FutureProvider.autoDispose
-    .family<StorageProvider, String>(
-      (ref, uid) => _restore(ref.watch(cloudAccountRepositoryProvider), uid),
-    );
-
-Future<StorageProvider> _restore(
-  CloudAccountRepository repo,
-  String uid,
-) async {
-  final row = await repo.accounts.live(uid);
-  return _providerFor(repo, row);
-}
-
-StorageProvider _providerFor(CloudAccountRepository repo, CloudAccount row) {
-  return repo.factory(
-    row.source.kind,
-    cloudAddressOf(row.source, row.mount),
-    row.source.account!,
-    storedAuth: cloudAuth(row.source.configJson),
-  );
-}
+    .family<StorageProvider, String>((ref, uid) async {
+      final repo = ref.watch(cloudAccountRepositoryProvider);
+      final row = await repo.accounts.live(uid);
+      if (!ref.mounted) throw StateError('Unknown cloud account');
+      final connections = repo.connections;
+      connections.usable(row.source.kind);
+      final provider = connections.openAccount(row.source);
+      ref.onDispose(() => unawaited(connections.giveBack(provider)));
+      // Only a held connection must be let go while the page still listens.
+      if (provider is ClosableProvider) {
+        final remove = ref.read(cloudAccountSessionsProvider).addDropListener((
+          dropped,
+        ) {
+          if (dropped == uid) ref.invalidateSelf();
+        });
+        ref.onDispose(remove);
+      }
+      return provider;
+    });
 
 Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   final sync = ref.read(cloudSyncProvider);
@@ -188,11 +172,16 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   final row = await repo.accounts.find(uid);
   if (!current() || row == null || row.source.deletedAt != null) return;
   SourceError? failure;
+  final connections = repo.connections;
+  StorageProvider? provider;
   try {
-    final result = await _providerFor(repo, row).connect(cancel: CancelToken());
+    provider = connections.openAccount(row.source);
+    final result = await provider.connect(cancel: CancelToken());
     if (result case Err(:final error)) failure = error;
   } on SourceError catch (error) {
     failure = error;
+  } finally {
+    if (provider != null) unawaited(connections.giveBack(provider));
   }
   if (!current()) return;
   final latest = await repo.accounts.find(uid);
@@ -211,19 +200,11 @@ CloudAccountRepository checkingRepository(
   CancelToken token,
 ) => CloudAccountRepository(
   repo.db,
-  (kind, address, user, {password, storedAuth}) => _AccountCheck(
-    repo.factory(
-      kind,
-      address,
-      user,
-      password: password,
-      storedAuth: storedAuth,
-    ),
-    token,
-  ),
+  repo.connections,
   repo.sync,
   repo.events,
   defaultCancel: token,
+  wrapCheck: (provider) => _AccountCheck(provider, token),
 );
 
 class _AccountCheck implements StorageProvider, RemoteScanProvider {

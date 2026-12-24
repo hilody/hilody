@@ -244,7 +244,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
         CustomSingleChildLayout(
           delegate: AnchoredPanelLayout(
             anchor,
-            bottomInset: MediaQuery.paddingOf(overlayContext).bottom,
+            system: MediaQuery.paddingOf(overlayContext),
           ),
           child: _closeOnBack(
             MouseRegion(

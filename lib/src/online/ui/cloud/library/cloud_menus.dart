@@ -40,6 +40,7 @@ import '../../menus/online_add_to_menu.dart'
     show OnlineAddToActions, buildOnlineAddToMenu;
 import '../../menus/online_menu_footer.dart'
     show menuPageWithFooter, onlineQueueButton;
+import '../../menus/online_menu_present.dart' show readMenuFavorite;
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../../menus/online_save_flow.dart'
     show guardOnlineLibrarySave, guardOnlinePlaylistSave;
@@ -97,7 +98,7 @@ MenuSpec buildCloudSongMenu({
   required String accountUid,
   required String accountName,
   required CloudSongItem song,
-  required bool favorite,
+  required bool? favorite,
   ValueListenable<bool>? favoriteLive,
   required bool? inLibrary,
   required String? localCoverKey,
@@ -216,10 +217,15 @@ MenuSpec buildCloudSongMenu({
     kind: MenuBarKind.song,
     playNext: onPlayNext,
     enqueue: onEnqueue,
-    favoriteOn: favorite,
+    favoriteOn: favorite == true,
     favoriteLive: favoriteLive,
-    favoriteToggle: (currentOn) =>
-        MenuAction.run((ctx) => onSetFavorite(ctx, on: !currentOn)),
+    favoriteDisabledReason: favorite == null
+        ? l10n.libraryMenuBarStatusUnknown
+        : null,
+    favoriteToggle: favorite == null
+        ? null
+        : (currentOn) =>
+              MenuAction.run((ctx) => onSetFavorite(ctx, on: !currentOn)),
     playlistAction: MenuAction.runOver(onAddToPlaylist),
     selectDisabledReason: l10n.libraryMenuBarNoSelect,
   );
@@ -279,25 +285,29 @@ Future<void> openCloudSongMenu(
     (container, root) async {
       final runner = MenuActionRunner(container, root);
       final l10n = AppLocalizations.of(root);
-      final favorite =
-          container
-              .read(cloudFavoriteLocatorsProvider(accountUid))
-              .value
-              ?.contains(song.locator) ??
-          false;
-      liveFav = ValueNotifier(favorite);
-      watchingFav = container.listen<AsyncValue<Set<String>>>(
-        cloudFavoriteLocatorsProvider(accountUid),
-        (_, next) {
-          final locators = next.value;
-          if (locators != null) {
-            liveFav!.value = locators.contains(song.locator);
-          }
-        },
-      );
-      final bool? inLibrary = kind == CloudKind.subsonic
-          ? await _tryReadInLibrary(container, accountUid, song.locator)
-          : null;
+      final (favorite, inLibrary) = await (
+        readMenuFavorite(
+          container,
+          cloudFavoriteLocatorsProvider(accountUid),
+          song.locator,
+        ),
+        kind == CloudKind.subsonic
+            ? _tryReadInLibrary(container, accountUid, song.locator)
+            : Future<bool?>.value(),
+      ).wait;
+      if (favorite != null) {
+        liveFav = ValueNotifier(favorite);
+        watchingFav = container.listen<AsyncValue<Set<String>>>(
+          cloudFavoriteLocatorsProvider(accountUid),
+          (_, next) {
+            final locators = next.value;
+            if (locators != null) {
+              liveFav!.value = locators.contains(song.locator);
+            }
+          },
+          fireImmediately: true,
+        );
+      }
       final title = cloudSongTitle(song);
       final tags = song.serverTags;
       final albumName = tags?.album?.trim();

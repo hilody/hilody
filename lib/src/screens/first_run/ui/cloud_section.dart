@@ -8,6 +8,7 @@ import '../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../online/ui/cloud/accounts/account_form_page.dart';
 import '../../../online/ui/cloud/accounts/account_row.dart';
 import '../../../online/ui/cloud/cloud_kind_sheet.dart';
+import '../../../online/ui/cloud/cloud_kinds.dart';
 import '../state/first_run_gate.dart';
 
 class CloudSection extends ConsumerStatefulWidget {
@@ -27,7 +28,9 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
       subtitle: Text(l.cloudSetupHint),
       children: [
         if (rows != null)
-          for (final a in rows) CloudAccountRow(account: a),
+          // An empty row would still take the rounded corners of the card.
+          for (final a in rows)
+            if (cloudKindOf(a.kind) != null) CloudAccountRow(account: a),
         SetupRowFrame(
           key: anchor,
           leading: const Icon(KIcons.cloudAdd),

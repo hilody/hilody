@@ -213,9 +213,10 @@ class _KHexColorFieldState extends State<KHexColorField> {
                             onChanged: _onText,
                             onSubmitted: (_) => _submit(),
                             style: mono,
+                            // The outer box already draws the border.
                             decoration: const InputDecoration.collapsed(
                               hintText: null,
-                            ),
+                            ).copyWith(focusedBorder: InputBorder.none),
                           ),
                         ),
                       ),

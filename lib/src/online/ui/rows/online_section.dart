@@ -6,7 +6,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
 import '../../state/search/online_play.dart' show OnlineListKey, OnlinePlayPage;
-import 'online_card_open.dart' show PlayCard;
+import 'online_card_open.dart' show PlayCard, onlineCardKey;
 import 'online_card_row.dart';
 import 'online_top_result_card.dart';
 import 'section_see_all_title.dart';
@@ -86,7 +86,7 @@ List<Widget> onlineSectionSlivers(
             itemExtent: KMediaCard.extentOf(MediaQuery.textScalerOf(context)),
             delegate: SliverChildBuilderDelegate(
               (_, i) => OnlineCardRow(
-                key: ValueKey(cards[i].id),
+                key: onlineCardKey(cards[i]),
                 card: cards[i],
                 listKey: listKey,
                 rank: section.ranked ? i + 1 : null,

@@ -43,7 +43,7 @@ class _PickerServer extends Fixture {
 }
 
 class _FailingRemoveRepo extends CloudAccountRepository {
-  _FailingRemoveRepo(Fixture f) : super(f.db, f.repo.factory, f, f);
+  _FailingRemoveRepo(Fixture f) : super(f.db, f.repo.connections, f, f);
 
   @override
   Future<void> removeLibraryFolder(String uid, String key) async {
@@ -52,7 +52,7 @@ class _FailingRemoveRepo extends CloudAccountRepository {
 }
 
 class _SpyRemoveRepo extends CloudAccountRepository {
-  _SpyRemoveRepo(Fixture f) : super(f.db, f.repo.factory, f, f);
+  _SpyRemoveRepo(Fixture f) : super(f.db, f.repo.connections, f, f);
   int removeCalls = 0;
 
   @override
