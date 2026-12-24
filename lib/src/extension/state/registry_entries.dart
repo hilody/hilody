@@ -113,13 +113,27 @@ class NavItem {
           (location == childPrefix || location.startsWith('$childPrefix/')));
 }
 
-/// Block on the Settings page.
+/// Where the root page of Settings draws a [SettingsSection].
+enum SettingsSlot {
+  /// A block of its own, after the blocks of the app.
+  end,
+
+  /// A row of the last block, above About. When any section uses this slot,
+  /// the app leaves out its own Hilody Pro row.
+  edition,
+}
+
+/// Block or row on the Settings page. An [SettingsSlot.edition] section builds
+/// exactly one row.
 class SettingsSection {
   const SettingsSection({
     required this.id,
     required this.order,
     required this.builder,
+    this.slot = SettingsSlot.end,
   });
+
+  final SettingsSlot slot;
 
   final String id;
   final int order;

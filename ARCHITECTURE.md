@@ -157,10 +157,14 @@ and register into `ExtensionRegistry`
 (`lib/src/extension/state/extension_registry.dart`). The registry holds only
 list-like extension points (sorted stably by ascending `order` where ordered):
 
-- `routes` (duplicate `GoRoute.path` throws `StateError`)
+- `routes` (duplicate `GoRoute.path` throws `StateError`); `addChildRoute` adds
+  a page below a registered top-level route, so it opens in the same tab
+  (unknown parent or duplicate child path throws `StateError`)
 - `navItems` (duplicate `id`/`path` or invalid parent/child flags throw `StateError`)
 - `settingsSections`, `topBarActions`, `panelSurfaces`, `songDetailSections`
-  (duplicate `id` throws `StateError`)
+  (duplicate `id` throws `StateError`; a `SettingsSection` has a `slot`: `end`
+  is a block after the app's blocks, `edition` is one row above About and
+  replaces the app's Hilody Pro row)
 - `cloudSources` (a repeated kind, `local` or `plugin` throws `StateError`;
   `cloudSourceBlockProvider` says whether a kind is usable now)
 - `startupHooks`, `flushHooks`, `liveFlushHooks`, `beforeExitHooks`
@@ -257,12 +261,13 @@ Android backup rules exclude files that must stay device-local or exceed cloud
 quotas:
 
 - `android/app/src/main/res/xml/backup_rules.xml` (Android 11 and older):
-  excludes `data/device_id`, `data/custom_covers`, `data/plugins`,
-  `data/plugin-logs`, `data/skins`, and `data/dicts`.
+  excludes `data/device_id`, `data/account`, `data/custom_covers`,
+  `data/plugins`, `data/plugin-logs`, `data/skins`, `data/dicts`, and
+  `data/offline`.
 - `android/app/src/main/res/xml/data_extraction_rules.xml` (Android 12+):
-  excludes all six from `<cloud-backup>`; `<device-transfer>` excludes only
-  `data/device_id` so covers, plugins, skins, and dictionaries transfer between
-  devices.
+  excludes all eight from `<cloud-backup>`; `<device-transfer>` excludes only
+  `data/device_id` and `data/account` (both belong to one install) so covers,
+  plugins, skins, dictionaries, and offline songs transfer between devices.
 
 ## Localisation
 
