@@ -3,72 +3,14 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart' hide TrackEdits;
-import '../../../../storage/data/subsonic/subsonic_client.dart';
-import '../../../../storage/data/subsonic/subsonic_mapping.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
 import '../../../domain/tags/extra_tags.dart'
     show mergeExtraTags, replayGainEquals, updateExtraTagsReplayGain;
 import '../../../domain/tags/track_edits.dart' show TrackSource;
 import '../../edits/track_edits_store.dart';
-import '../../scan/track_row_builder.dart';
 import 'subsonic_cover_import.dart';
 import 'subsonic_row_builder.dart';
-
-TagFields _songTagFields(SubsonicSong song) => subsonicTagFields(
-  title: song.title,
-  artists: song.artists,
-  album: song.album,
-  albumArtists: song.albumArtists,
-  genres: song.genres,
-  composers: song.composers,
-  year: song.year,
-  trackNo: song.trackNo,
-  discNo: song.discNo,
-  durationMs: song.durationMs,
-  bitrate: song.bitrate,
-  codec: song.codec,
-  rgTrackGain: song.rgTrackGain,
-  rgTrackPeak: song.rgTrackPeak,
-  rgAlbumGain: song.rgAlbumGain,
-  rgAlbumPeak: song.rgAlbumPeak,
-);
-
-/// Builds a `tracks` snapshot row from a [SubsonicSong] via
-/// [buildSubsonicTrackRow], keeping server paths out of `rel_path`.
-BuiltTrack buildSubsonicRow(
-  SubsonicSong song, {
-  required int sourceId,
-  required String sourceUid,
-  required int now,
-  LibraryReadRules? readRules,
-  TagFields? overrideFields,
-}) => buildSubsonicTrackRow(
-  sourceId: sourceId,
-  sourceUid: sourceUid,
-  locator: song.locator,
-  sizeBytes: song.size,
-  revision: song.revision,
-  now: now,
-  readRules: readRules,
-  overrideFields: overrideFields,
-  title: song.title,
-  artists: song.artists,
-  album: song.album,
-  albumArtists: song.albumArtists,
-  genres: song.genres,
-  composers: song.composers,
-  year: song.year,
-  trackNo: song.trackNo,
-  discNo: song.discNo,
-  durationMs: song.durationMs,
-  bitrate: song.bitrate,
-  codec: song.codec,
-  rgTrackGain: song.rgTrackGain,
-  rgTrackPeak: song.rgTrackPeak,
-  rgAlbumGain: song.rgAlbumGain,
-  rgAlbumPeak: song.rgAlbumPeak,
-);
 
 typedef _Target = ({
   int sourceId,
@@ -88,7 +30,7 @@ typedef _Target = ({
 final class SubsonicSongRefresh {
   SubsonicSongRefresh(
     this.db, {
-    required this.clientFor,
+    required this.providerFor,
     required this.reportAuthFailed,
     required this.covers,
     this.readRules,
@@ -96,8 +38,8 @@ final class SubsonicSongRefresh {
   });
   final AppDatabase db;
 
-  /// Return the current account client, or null for a disabled or signed-out source.
-  final SubsonicClient? Function(String uid) clientFor;
+  /// Return the current account provider, or null for a disabled or signed-out source.
+  final StorageProvider? Function(String uid) providerFor;
   final Future<void> Function(String uid) reportAuthFailed;
   final SubsonicCoverImport covers;
   final LibraryReadRules Function()? readRules;
@@ -152,16 +94,23 @@ final class SubsonicSongRefresh {
   Future<void> _refresh(int id, CancelToken cancel) async {
     final old = await _target(id);
     if (old == null || cancel.isCancelled) return;
-    final client = clientFor(old.sourceUid);
-    if (client == null) return;
+    final provider = providerFor(old.sourceUid);
+    if (provider == null) return;
+    final SongRefreshProvider songs;
+    switch (provider) {
+      case final SongRefreshProvider refreshable:
+        songs = refreshable;
+      case _:
+        return;
+    }
     bool current() =>
-        !cancel.isCancelled && identical(clientFor(old.sourceUid), client);
-    late SubsonicSong song;
+        !cancel.isCancelled && identical(providerFor(old.sourceUid), provider);
+    late CloudSongItem song;
     try {
-      song = SubsonicSong.fromJson(
-        await client.getSong(old.locator, cancel),
-        detail: true,
-      );
+      song = (await songs.fetchSong(
+        old.locator,
+        cancel: cancel,
+      )).fold((v) => v, (e) => throw e);
     } on SourceError catch (e) {
       if (!current()) return;
       if (e.kind == SourceErrorKind.authFailed) {
@@ -181,8 +130,10 @@ final class SubsonicSongRefresh {
       Logger('Subsonic').fine('getSong failed');
       return;
     }
-    if (!current()) return;
-    final ref = song.coverRef?.trim();
+    final tags = song.serverTags;
+    if (!current() || tags == null) return;
+    final fields = cloudItemTagFields(song)!;
+    final ref = tags.coverRef?.trim();
     final hasCoverRef = ref != null && ref.isNotEmpty;
     final nextCoverRef = hasCoverRef ? ref : null;
     final affectedAlbums = <String>{?old.albumBaseTitleKey};
@@ -197,27 +148,27 @@ final class SubsonicSongRefresh {
       ]))[latest.trackUid];
       // The server's fallback composer is absent from the fingerprint.
       final unchanged = storedEdit is UsableTrackEdit
-          ? storedEdit.source == TrackSource.fromTagFields(_songTagFields(song))
+          ? storedEdit.source == TrackSource.fromTagFields(fields)
           : latest.composer ==
-                (song.composers.isEmpty ? null : song.composers.join('; '));
+                (tags.composers.isEmpty ? null : tags.composers.join('; '));
       if (song.revision == latest.revision &&
           latest.error == null &&
           unchanged) {
         final coverChanged = hasCoverRef && latest.coverRef != nextCoverRef;
         final rgChanged = !replayGainEquals(
           latest.extraTags,
-          rgTrackGain: song.rgTrackGain,
-          rgTrackPeak: song.rgTrackPeak,
-          rgAlbumGain: song.rgAlbumGain,
-          rgAlbumPeak: song.rgAlbumPeak,
+          rgTrackGain: tags.rgTrackGain,
+          rgTrackPeak: tags.rgTrackPeak,
+          rgAlbumGain: tags.rgAlbumGain,
+          rgAlbumPeak: tags.rgAlbumPeak,
         );
         final nextExtraTags = rgChanged
             ? updateExtraTagsReplayGain(
                 latest.extraTags,
-                rgTrackGain: song.rgTrackGain,
-                rgTrackPeak: song.rgTrackPeak,
-                rgAlbumGain: song.rgAlbumGain,
-                rgAlbumPeak: song.rgAlbumPeak,
+                rgTrackGain: tags.rgTrackGain,
+                rgTrackPeak: tags.rgTrackPeak,
+                rgAlbumGain: tags.rgAlbumGain,
+                rgAlbumPeak: tags.rgAlbumPeak,
               )
             : latest.extraTags;
         final writeExtra = rgChanged && nextExtraTags != latest.extraTags;
@@ -253,10 +204,10 @@ final class SubsonicSongRefresh {
       final merged = await mergeTrackEditInTx(
         db,
         storedEdit: storedEdit,
-        read: TagRead(path: '', fields: _songTagFields(song)),
+        read: TagRead(path: '', fields: fields),
         now: now,
       );
-      final built = buildSubsonicRow(
+      final built = buildCloudItemRow(
         song,
         sourceId: latest.sourceId,
         sourceUid: latest.sourceUid,
@@ -304,18 +255,18 @@ final class SubsonicSongRefresh {
       } else {
         final rgChanged = !replayGainEquals(
           latest.extraTags,
-          rgTrackGain: song.rgTrackGain,
-          rgTrackPeak: song.rgTrackPeak,
-          rgAlbumGain: song.rgAlbumGain,
-          rgAlbumPeak: song.rgAlbumPeak,
+          rgTrackGain: tags.rgTrackGain,
+          rgTrackPeak: tags.rgTrackPeak,
+          rgAlbumGain: tags.rgAlbumGain,
+          rgAlbumPeak: tags.rgAlbumPeak,
         );
         final nextExtraTags = rgChanged
             ? updateExtraTagsReplayGain(
                 latest.extraTags,
-                rgTrackGain: song.rgTrackGain,
-                rgTrackPeak: song.rgTrackPeak,
-                rgAlbumGain: song.rgAlbumGain,
-                rgAlbumPeak: song.rgAlbumPeak,
+                rgTrackGain: tags.rgTrackGain,
+                rgTrackPeak: tags.rgTrackPeak,
+                rgAlbumGain: tags.rgAlbumGain,
+                rgAlbumPeak: tags.rgAlbumPeak,
               )
             : latest.extraTags;
         final extraTagsChanged = rgChanged && latest.extraTags != nextExtraTags;
@@ -352,7 +303,7 @@ final class SubsonicSongRefresh {
       }
     }
     if (needsCoverLoad && current()) {
-      await covers.load(old.sourceId, ref!, client, cancel);
+      await covers.load(old.sourceId, ref!, provider, cancel);
     }
   }
 }

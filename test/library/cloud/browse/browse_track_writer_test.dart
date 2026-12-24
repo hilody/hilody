@@ -34,7 +34,6 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
@@ -140,7 +139,7 @@ class _CountingCoverImport extends SubsonicCoverImport {
   Future<void> load(
     int sourceId,
     String ref,
-    SubsonicClient client,
+    StorageProvider provider,
     CancelToken cancel,
   ) {
     dispatchedRefs.add(ref);
@@ -164,7 +163,7 @@ class _CountingCoverImport extends SubsonicCoverImport {
               inFlight--;
             }
           }()
-        : super.load(sourceId, ref, client, cancel);
+        : super.load(sourceId, ref, provider, cancel);
     loads.add(f);
     return f;
   }
@@ -443,7 +442,7 @@ void main() {
       final coverWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
       );
 
@@ -557,7 +556,7 @@ void main() {
       await installUpdateCounter();
       final refresh = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           db,
@@ -684,7 +683,7 @@ void main() {
       final guardedWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (_) {
+        providerFor: (_) {
           resolverCalls++;
           return null;
         },
@@ -749,7 +748,7 @@ void main() {
       final guardedWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (_) {
+        providerFor: (_) {
           resolverCalls++;
           return null;
         },
@@ -875,9 +874,9 @@ void main() {
       final coverWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (uid) {
+        providerFor: (uid) {
           resolverCalls++;
-          return uid == subsonicUid ? server.client : null;
+          return uid == subsonicUid ? server.provider : null;
         },
         now: () => clock,
       );
@@ -928,7 +927,7 @@ void main() {
         final withCovers = BrowseTrackWriter(
           db,
           covers: covers,
-          clientFor: (_) {
+          providerFor: (_) {
             resolverCalls++;
             return null;
           },
@@ -945,7 +944,7 @@ void main() {
         final withoutImporter = BrowseTrackWriter(
           db,
           covers: null,
-          clientFor: (_) {
+          providerFor: (_) {
             resolverCalls++;
             return null;
           },
@@ -974,7 +973,7 @@ void main() {
       final syncThrowWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (_) {
+        providerFor: (_) {
           if (!syncAttempted.isCompleted) syncAttempted.complete();
           throw const SourceError(SourceErrorKind.unreachable);
         },
@@ -992,7 +991,7 @@ void main() {
       final asyncThrowWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (_) async {
+        providerFor: (_) async {
           if (!asyncAttempted.isCompleted) asyncAttempted.complete();
           throw const SourceError(SourceErrorKind.unreachable);
         },
@@ -1030,12 +1029,12 @@ void main() {
         });
         final importer = _FakeCoverImporter();
         final covers = _CountingCoverImport(db, 'unused', importer: importer);
-        final clientReady = Completer<SubsonicClient?>();
+        final clientReady = Completer<StorageProvider?>();
         var resolverCalls = 0;
         final coverWriter = BrowseTrackWriter(
           db,
           covers: covers,
-          clientFor: (uid) {
+          providerFor: (uid) {
             resolverCalls++;
             return clientReady.future;
           },
@@ -1049,7 +1048,7 @@ void main() {
         expect(result, (added: 2, already: 0, notRemote: 0));
         expect(covers.dispatchedRefs, isEmpty);
 
-        clientReady.complete(server.client);
+        clientReady.complete(server.provider);
         await covers.waitForDispatches(2);
         await Future.wait(covers.loads);
 
@@ -1081,7 +1080,7 @@ void main() {
       final coverWriter = BrowseTrackWriter(
         db,
         covers: failingCovers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
       );
 
@@ -1110,7 +1109,7 @@ void main() {
       final isolatedWriter = BrowseTrackWriter(
         db,
         covers: isolatedCovers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
       );
       expect(
@@ -1150,7 +1149,7 @@ void main() {
       final coverWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
       );
 
@@ -1393,9 +1392,9 @@ void main() {
 
           final resolved = await okContainer
               .read(browseTrackWriterProvider)
-              .clientFor!(subsonicUid);
+              .providerFor!(subsonicUid);
           await pumpEventQueue();
-          expect(resolved, same(server.client));
+          expect((resolved! as SubsonicProvider).client, same(server.client));
           expect(okDisposes, 1);
           expect(
             successTimers.where(
@@ -1427,7 +1426,7 @@ void main() {
         final coverWriter = BrowseTrackWriter(
           db,
           covers: covers,
-          clientFor: (uid) => uid == subsonicUid ? server.client : null,
+          providerFor: (uid) => uid == subsonicUid ? server.provider : null,
           now: () => clock,
         );
 
@@ -1580,7 +1579,7 @@ void main() {
           await installUpdateCounter();
           final refresh = SubsonicSongRefresh(
             db,
-            clientFor: (uid) => uid == subsonicUid ? server.client : null,
+            providerFor: (uid) => uid == subsonicUid ? server.provider : null,
             reportAuthFailed: (_) async {},
             covers: SubsonicCoverImport(
               db,
@@ -1724,7 +1723,7 @@ void main() {
       rawSong['musicBrainzId'] = 'mb-changed';
       final refresh = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           db,
@@ -2316,7 +2315,7 @@ void main() {
       final writerWithBug = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (_) => throw StateError('resolver-bug'),
+        providerFor: (_) => throw StateError('resolver-bug'),
         now: () => clock,
       );
       final uncaught = Completer<Object>();
@@ -2350,7 +2349,7 @@ void main() {
       final writerWithBug = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
       );
       final uncaught = Completer<Object>();
@@ -2477,7 +2476,7 @@ void main() {
       final failingWriter = BrowseTrackWriter(
         db,
         covers: covers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         now: () => clock,
         runLibraryPasses: (_) async {
           throw const FileSystemException('transient grouping failure');
@@ -2619,7 +2618,7 @@ void main() {
         db,
         now: () => clock,
         covers: covers,
-        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        providerFor: (uid) => uid == subsonicUid ? server.provider : null,
       );
 
       // 1. New browsed track played via ensureTrack imports its cover.
@@ -2674,7 +2673,7 @@ void main() {
         db,
         now: () => clock,
         webDavCovers: webDavCovers,
-        webDavProviderFor: (uid) => uid == webDavUid ? provider : null,
+        providerFor: (uid) => uid == webDavUid ? provider : null,
       );
 
       final item = CloudSongItem(
@@ -2724,7 +2723,7 @@ void main() {
         db,
         now: () => clock,
         webDavCovers: webDavCovers,
-        webDavProviderFor: (uid) => uid == webDavUid ? provider : null,
+        providerFor: (uid) => uid == webDavUid ? provider : null,
         onWebDavLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
       );
 
@@ -2887,7 +2886,7 @@ void main() {
         db,
         now: () => clock,
         webDavCovers: webDavCovers,
-        webDavProviderFor: (uid) => uid == webDavUid ? provider : null,
+        providerFor: (uid) => uid == webDavUid ? provider : null,
       );
 
       final items = [

@@ -6,8 +6,6 @@ import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
 import '../../../../extension/domain/cloud_source_block.dart';
-import '../../../../storage/data/subsonic/subsonic_client.dart';
-import '../../../../storage/data/subsonic/subsonic_provider.dart';
 import '../cloud_connections.dart';
 
 final _log = Logger('cloud.sessions');
@@ -141,13 +139,6 @@ class CloudAccountSessions {
 
   void _giveBack(StorageProvider? provider) {
     if (provider != null) unawaited(_connections.giveBack(provider));
-  }
-
-  /// Returns the cached [SubsonicClient] for [uid], or null when unavailable.
-  SubsonicClient? subsonicClientFor(String uid) {
-    final provider = providerFor(uid)
-        .fold<StorageProvider?>((p) => p, (_) => null);
-    return provider is SubsonicProvider ? provider.client : null;
   }
 
   void reportAuthFailed(String uid) {

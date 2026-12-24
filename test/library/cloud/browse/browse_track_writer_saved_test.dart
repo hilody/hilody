@@ -1035,7 +1035,7 @@ void main() {
       final relinkWriter = BrowseTrackWriter(
         db,
         covers: subCovers,
-        clientFor: (uid) => uid == accountUid ? server.client : null,
+        providerFor: (uid) => uid == accountUid ? server.provider : null,
         now: () => clock,
       );
 
@@ -1118,7 +1118,7 @@ void main() {
       // Next SubsonicSongRefresh does NOT skip writing detail-only tags.
       final refresher = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == accountUid ? server.client : null,
+        providerFor: (uid) => uid == accountUid ? server.provider : null,
         reportAuthFailed: (_) async {},
         covers: subCovers,
       );

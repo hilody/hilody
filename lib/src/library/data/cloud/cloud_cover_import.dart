@@ -19,7 +19,6 @@ Future<void> importCloudCoverBytes({
   required String tempPrefix,
   required Uint8List bytes,
   required int sourceId,
-  required String sourceKind,
   required String coverSrc,
   required CancelToken cancel,
   bool onlyWhenMissing = false,
@@ -50,14 +49,13 @@ Future<void> importCloudCoverBytes({
  WHERE source_id = ? ${missingFilter}AND id IN
  (SELECT track_id FROM track_details WHERE cover_src = ?)
  AND EXISTS (SELECT 1 FROM sources WHERE id = tracks.source_id
- AND deleted_at IS NULL AND kind = ?)
+ AND deleted_at IS NULL)
  ''',
         variables: [
           Variable(key),
           Variable(coverPassVersion),
           Variable(sourceId),
           Variable(coverSrc),
-          Variable(sourceKind),
         ],
         updates: {db.tracks},
       );

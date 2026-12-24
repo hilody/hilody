@@ -338,9 +338,11 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
   final covers = ref.watch(subsonicCoverImportProvider);
   final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
+  StorageProvider? providerFor(String uid) =>
+      sessions.providerFor(uid).fold<StorageProvider?>((p) => p, (_) => null);
   final refresher = SubsonicSongRefresh(
     db,
-    clientFor: sessions.subsonicClientFor,
+    providerFor: providerFor,
     // Metadata 401 stays on the metadata path so active playback sessions are
     // never invalidated by a background getSong failure.
     reportAuthFailed: (_) async =>
@@ -364,9 +366,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
     importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
       await sessions.ready;
       if (!ref.mounted) return;
-      final provider = sessions
-          .providerFor(uid)
-          .fold<StorageProvider?>((p) => p, (_) => null);
+      final provider = providerFor(uid);
       if (provider == null) return;
       await webDavCovers.load(
         sourceId,

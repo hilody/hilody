@@ -1321,7 +1321,7 @@ void main() {
           addTearDown(() => dir.deleteSync(recursive: true));
           final refresh = SubsonicSongRefresh(
             db,
-            clientFor: (_) => server.client,
+            providerFor: (_) => server.provider,
             reportAuthFailed: (_) async {},
             covers: SubsonicCoverImport(
               db,
@@ -1388,7 +1388,7 @@ void main() {
       });
       final refresh = SubsonicSongRefresh(
         store,
-        clientFor: (_) => server.client,
+        providerFor: (_) => server.provider,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           store,
@@ -1465,13 +1465,13 @@ void main() {
         now: 1000,
       );
 
-      final client = server.client;
+      final provider = server.provider;
       final cacheDir = Directory.systemTemp.createTempSync('hilody_sub_cov_');
       addTearDown(() => cacheDir.deleteSync(recursive: true));
 
       final refresher = SubsonicSongRefresh(
         db,
-        clientFor: (uid) => uid == accountUid ? client : null,
+        providerFor: (uid) => uid == accountUid ? provider : null,
         reportAuthFailed: (_) async {},
         covers: SubsonicCoverImport(
           db,

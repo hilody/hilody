@@ -254,9 +254,10 @@ void main() {
         );
         final temp = await Directory.systemTemp.createTemp('subsonic-');
         addTearDown(() => temp.delete(recursive: true));
+        final provider = SubsonicProvider(client);
         final refresh = SubsonicSongRefresh(
           db,
-          clientFor: (_) => client,
+          providerFor: (_) => provider,
           reportAuthFailed: (_) async => fail('Unexpected auth failure'),
           covers: SubsonicCoverImport(db, temp.path),
         );

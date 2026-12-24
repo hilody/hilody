@@ -8,8 +8,6 @@ import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/network_cost_provider.dart';
-import '../../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../../storage/data/webdav/webdav_provider.dart';
 import '../../../data/cloud/browse/account_browse_runner.dart';
 import '../../../data/cloud/browse/browse_session_cache.dart';
 import '../../../data/cloud/browse/browse_track_writer.dart';
@@ -400,15 +398,8 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   return BrowseTrackWriter(
     db,
     covers: covers,
-    clientFor: (uid) async {
-      final storage = await storageLookup.resolve(uid);
-      return storage is SubsonicProvider ? storage.client : null;
-    },
     webDavCovers: webDavCovers,
-    webDavProviderFor: (uid) async {
-      final storage = await storageLookup.resolve(uid);
-      return storage is WebDavProvider ? storage : null;
-    },
+    providerFor: storageLookup.resolve,
     onNoWebDavLrc: lyricsMisses.mark,
     onWebDavLrcUpdated: lyricsMisses.clearLocator,
     readRules: () => ref.read(currentReadRulesProvider),

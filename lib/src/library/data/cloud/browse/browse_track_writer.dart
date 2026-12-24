@@ -11,7 +11,6 @@ import '../../../../database/remote_library_folders.dart';
 import '../../../../database/track_relocate.dart';
 import '../../../../database/track_snapshot_batch.dart';
 import '../../../../media/domain/track_id.dart';
-import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../domain/membership/library_membership.dart';
 import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
@@ -119,9 +118,8 @@ class BrowseTrackWriter {
   BrowseTrackWriter(
     this._db, {
     this.covers,
-    this.clientFor,
+    this.providerFor,
     this.webDavCovers,
-    this.webDavProviderFor,
     this.onNoWebDavLrc,
     this.onWebDavLrcUpdated,
     int Function()? now,
@@ -131,9 +129,8 @@ class BrowseTrackWriter {
 
   final AppDatabase _db;
   final SubsonicCoverImport? covers;
-  final FutureOr<SubsonicClient?> Function(String uid)? clientFor;
+  final FutureOr<StorageProvider?> Function(String uid)? providerFor;
   final WebDavBrowseCoverImport? webDavCovers;
-  final FutureOr<StorageProvider?> Function(String uid)? webDavProviderFor;
   final void Function(String uid, String lrcLocator, {String? revision})?
   onNoWebDavLrc;
   final void Function(String uid, String lrcLocator)? onWebDavLrcUpdated;
@@ -187,8 +184,8 @@ class BrowseTrackWriter {
   /// Ensures rows for [items] (1 to [maxBrowseLibraryAdd]) and marks the
   /// distinct `remote` rows as in-library in one transaction.
   ///
-  /// After the transaction completes, asynchronously resolves the Subsonic
-  /// client once and imports distinct cover references in the background with
+  /// After the transaction completes, asynchronously resolves the account
+  /// provider once and imports distinct cover references in the background with
   /// resolver and per-cover errors isolated and ignored. Call outside an outer
   /// transaction so background import starts only after a durable commit.
   Future<RemoteAdd> addToLibrary(
@@ -743,7 +740,13 @@ class BrowseTrackWriter {
     final incomingCounts = <_RelinkKey, int>{};
     final candidateTitles = <String>{};
     for (final item in items) {
-      final built = _buildSubsonicBrowseRow(item, source, now, rules);
+      final built = buildCloudItemRow(
+        item,
+        sourceId: source.id,
+        sourceUid: source.uid,
+        now: now,
+        readRules: rules,
+      );
       builtByItem[item] = built;
       final key = _relinkKey(
         title: built.row.title.value,
@@ -873,7 +876,7 @@ class BrowseTrackWriter {
       }
       final storedEdit = editsByUid[candidate.uid];
       final tags = item.serverTags;
-      final rawFields = _browseFields(item);
+      final rawFields = cloudItemTagFields(item);
       final merged = await mergeTrackEditInTx(
         _db,
         storedEdit: storedEdit,
@@ -881,11 +884,12 @@ class BrowseTrackWriter {
         now: now,
       );
       final built = merged.applied
-          ? _buildSubsonicBrowseRow(
+          ? buildCloudItemRow(
               item,
-              source,
-              now,
-              rules,
+              sourceId: source.id,
+              sourceUid: source.uid,
+              now: now,
+              readRules: rules,
               overrideFields: merged.overrideFields,
             )
           : builtByItem[item]!;
@@ -1023,30 +1027,6 @@ class BrowseTrackWriter {
     }
   }
 
-  TagFields? _browseFields(CloudSongItem item) {
-    final tags = item.serverTags;
-    return tags == null
-        ? null
-        : subsonicTagFields(
-            title: tags.title,
-            artists: tags.artists,
-            album: tags.album,
-            albumArtists: tags.albumArtists,
-            genres: tags.genres,
-            composers: tags.composers,
-            year: tags.year,
-            trackNo: tags.trackNo,
-            discNo: tags.discNo,
-            durationMs: tags.durationMs,
-            bitrate: tags.bitrate,
-            codec: tags.codec,
-            rgTrackGain: tags.rgTrackGain,
-            rgTrackPeak: tags.rgTrackPeak,
-            rgAlbumGain: tags.rgAlbumGain,
-            rgAlbumPeak: tags.rgAlbumPeak,
-          );
-  }
-
   Future<void> _insertNew({
     required Source source,
     required bool isWebDav,
@@ -1078,7 +1058,7 @@ class BrowseTrackWriter {
           storedEdit: edit,
           read: TagRead(
             path: item.locator,
-            fields: isWebDav ? null : _browseFields(item),
+            fields: isWebDav ? null : cloudItemTagFields(item),
           ),
           now: now,
         );
@@ -1096,11 +1076,12 @@ class BrowseTrackWriter {
                 editedDescription:
                     edit is UsableTrackEdit && edit.editsDescription,
               )
-            : _buildSubsonicBrowseRow(
+            : buildCloudItemRow(
                 item,
-                source,
-                now,
-                rules,
+                sourceId: source.id,
+                sourceUid: source.uid,
+                now: now,
+                readRules: rules,
                 overrideFields: fields,
               ),
       );
@@ -1319,42 +1300,6 @@ class BrowseTrackWriter {
     );
   }
 
-  BuiltTrack _buildSubsonicBrowseRow(
-    CloudSongItem item,
-    Source source,
-    int now,
-    LibraryReadRules? rules, {
-    TagFields? overrideFields,
-  }) {
-    final tags = item.serverTags;
-    return buildSubsonicTrackRow(
-      sourceId: source.id,
-      sourceUid: source.uid,
-      locator: item.locator,
-      sizeBytes: item.sizeBytes,
-      revision: item.revision,
-      now: now,
-      readRules: rules,
-      overrideFields: overrideFields,
-      title: tags?.title,
-      artists: tags?.artists ?? const [],
-      album: tags?.album,
-      albumArtists: tags?.albumArtists ?? const [],
-      genres: tags?.genres ?? const [],
-      composers: tags?.composers ?? const [],
-      year: tags?.year,
-      trackNo: tags?.trackNo,
-      discNo: tags?.discNo,
-      durationMs: tags?.durationMs,
-      bitrate: tags?.bitrate,
-      codec: tags?.codec,
-      rgTrackGain: tags?.rgTrackGain,
-      rgTrackPeak: tags?.rgTrackPeak,
-      rgAlbumGain: tags?.rgAlbumGain,
-      rgAlbumPeak: tags?.rgAlbumPeak,
-    );
-  }
-
   Future<void> _writeNames(List<TrackNamesEntry> entries) async {
     const limit = snapshotBatchMaxVariables ~/ 4;
     var count = 0;
@@ -1442,8 +1387,8 @@ class BrowseTrackWriter {
     int? maxRefs,
   }) {
     final coverImport = covers;
-    final resolveClient = clientFor;
-    if (coverImport == null || resolveClient == null) return;
+    final resolveProvider = providerFor;
+    if (coverImport == null || resolveProvider == null) return;
     final refs = <String>[];
     final seen = <String>{};
     for (final item in items) {
@@ -1455,7 +1400,7 @@ class BrowseTrackWriter {
     }
     if (refs.isEmpty) return;
     unawaited(
-      _runCoverImport(coverImport, resolveClient, sourceId, accountUid, refs),
+      _runCoverImport(coverImport, resolveProvider, sourceId, accountUid, refs),
     );
   }
 
@@ -1466,7 +1411,7 @@ class BrowseTrackWriter {
     int? maxRefs,
   }) {
     final coverImport = webDavCovers;
-    final resolveProvider = webDavProviderFor;
+    final resolveProvider = providerFor;
     if (coverImport == null || resolveProvider == null) return;
     final refs = <({String coverLocator, String coverSrc})>[];
     final seen = <String>{};
@@ -1538,21 +1483,21 @@ class BrowseTrackWriter {
 
   Future<void> _runCoverImport(
     SubsonicCoverImport coverImport,
-    FutureOr<SubsonicClient?> Function(String uid) resolveClient,
+    FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,
     List<String> refs,
   ) async {
-    final SubsonicClient? client;
+    final StorageProvider? provider;
     try {
       await Future<void>.value();
-      client = await resolveClient(accountUid);
+      provider = await resolveProvider(accountUid);
     } on Exception catch (e) {
-      _log.warning('cover import client lookup failed (${e.runtimeType})');
+      _log.warning('cover import provider lookup failed (${e.runtimeType})');
       return;
     }
-    if (client == null) return;
-    final resolved = client;
+    if (provider == null) return;
+    final resolved = provider;
     var next = 0;
     final workerCount = refs.length < _maxConcurrentCoverImports
         ? refs.length

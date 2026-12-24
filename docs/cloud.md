@@ -246,7 +246,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
 - **Song identity, covers, refresh:** `buildSubsonicTrackRow`
-  (`subsonic_row_builder.dart`, wrapped by `buildSubsonicRow`) sets opaque song ID
+  (`subsonic_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
+  item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
@@ -256,7 +257,9 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
   `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
-  `songDetailsProvider`, and `cloudGoneRetryProvider`) runs coalesced refresh
+  `songDetailsProvider`, and `cloudGoneRetryProvider`) asks the account's
+  `SongRefreshProvider.fetchSong`, fetches covers with `fetchCover`, and runs
+  coalesced refresh
   (10 s scan deadline with `deadlineIncludesQueue`, unchanged-revision skip
   while still importing a missing cover and reconciling the six ReplayGain keys
   in `track_details.extra_tags` in place via `updateExtraTagsReplayGain`,

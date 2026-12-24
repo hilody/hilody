@@ -760,7 +760,9 @@ void main() {
 
     final refresher = SubsonicSongRefresh(
       h.db,
-      clientFor: sessions.subsonicClientFor,
+      providerFor: (uid) => sessions
+          .providerFor(uid)
+          .fold<StorageProvider?>((p) => p, (_) => null),
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(h.db, tempDir.path),
     );
@@ -932,9 +934,10 @@ void main() {
     final address =
         (SourceAddress.parse(hostUrl) as Ok<SourceAddress, Object>).value;
     final subClient = SubsonicClient.login(http, address, 'alice', 'pass');
+    final subProvider = SubsonicProvider(subClient);
     final refresher = SubsonicSongRefresh(
       db,
-      clientFor: (uid) => uid == 'src:sub-replay' ? subClient : null,
+      providerFor: (uid) => uid == 'src:sub-replay' ? subProvider : null,
       reportAuthFailed: (_) async {},
       covers: SubsonicCoverImport(db, Directory.systemTemp.path),
     );
