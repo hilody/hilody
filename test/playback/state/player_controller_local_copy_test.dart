@@ -290,14 +290,16 @@ void main() {
       await _settle(w.h);
       final current = w.h.loadedToken;
       final next = w.h.engine.nexts.last!.token;
+      final lost = File(w.h.engine.nexts.last!.path);
+      _fileOf(w.h).deleteSync();
+      lost.deleteSync();
       w.h.engine.emitFailedThenAdvanced(current, next, nextFails: true);
       await _settle(w.h);
 
       expect(w.h.c.queueState.current, 0);
       expect(w.h.engine.loads.last.remote, isTrue);
+      expect(w.h.engine.nexts.last!.remote, isTrue);
       expect(w.h.notices, isEmpty);
-      w.h.engine.emit(EngineFailed(w.h.engine.nexts.last!.token, 'gone'));
-      await _settle(w.h);
     },
   );
 
