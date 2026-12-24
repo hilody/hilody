@@ -287,7 +287,11 @@ void main() {
     await _type(t, '/nhac');
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await t.pump();
-    s.container.read(fakeSkillsProvider.notifier).set([_run, _broken]);
+    s.container.read(fakeSkillsProvider.notifier).set([
+      _run,
+      _skill('5', 'Nhạc năm'),
+      _broken,
+    ]);
     await t.pump();
     await t.pump();
     await pressEnter(t);
