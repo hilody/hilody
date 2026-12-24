@@ -108,6 +108,8 @@ export 'src/extension/state/extension_providers.dart'
 export 'src/extension/state/extension_registry.dart';
 export 'src/extension/state/registry_entries.dart';
 export 'src/platform/domain/app_paths.dart' show AppPaths;
+// The frame of a page that an extension adds to Settings.
+export 'src/screens/settings/ui/settings_scaffold.dart' show SettingsScaffold;
 // Local copies of remote tracks: what an extension gives the app and what the
 // app gives it. test/extension/local_copies_exports_test.dart pins this group.
 export 'src/extension/domain/local_copies.dart';

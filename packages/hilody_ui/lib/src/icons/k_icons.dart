@@ -325,4 +325,10 @@ abstract final class KIcons {
 
   /// Cloud account switcher (person + gear).
   static const IconData personSettings = FluentIcons.person_settings_20_regular;
+
+  // Accounts.
+  static const IconData account = FluentIcons.person_circle_24_regular;
+  static const IconData computer = FluentIcons.laptop_24_regular;
+  static const IconData signOut = FluentIcons.sign_out_24_regular;
+  static const IconData deleteAccount = FluentIcons.person_delete_24_regular;
 }
