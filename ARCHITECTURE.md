@@ -161,6 +161,8 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `navItems` (duplicate `id`/`path` or invalid parent/child flags throw `StateError`)
 - `settingsSections`, `topBarActions`, `panelSurfaces`, `songDetailSections`
   (duplicate `id` throws `StateError`)
+- `cloudSources` (a repeated kind, `local` or `plugin` throws `StateError`;
+  `cloudSourceBlockProvider` says whether a kind is usable now)
 - `startupHooks`, `flushHooks`, `liveFlushHooks`, `beforeExitHooks`
 - `l10nDelegates`
 - `appStartHooks`: run after the first frame, once per `ProviderScope`

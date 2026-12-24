@@ -75,7 +75,8 @@ User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (pl
 Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 - **Root wiring (`lib/hilody.dart`):** `buildHilodyRoot` installs
-  `cloudServicesOverride` (factory, `CloudTagDecoder`, `SaveCloudCover`, metering;
+  `cloudServicesOverride` (factory, which opens the registered cloud source of
+  the kind, `CloudTagDecoder`, `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
   `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
@@ -103,9 +104,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   origin change returns `NeedsPassword` before connecting. The "add as new
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
-  prefills. `cloud_account_states_impl.dart` constructs
-  `SubsonicProvider`/`WebDavProvider` directly (`createSubsonicProvider`/
-  `createWebDavProvider` in `lib/src/storage/state/` have 0 production callers).
+  prefills. `SubsonicSource` and `WebDavSource`
+  (`lib/src/storage/data/`) build the providers.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
   >= 1 hit or no samples -> address-only change; all not-found -> atomic rebase

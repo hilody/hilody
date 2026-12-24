@@ -149,4 +149,32 @@ void main() {
       }
     });
   });
+
+  group('http roots', () {
+    test('the same server gives the same stored text', () {
+      String? root(String input) =>
+          normalizeHttpRoot(input).fold((v) => v, (_) => null);
+      expect(root('HTTP://Nas.local:80/'), 'http://nas.local');
+      expect(root('http://nas.local'), 'http://nas.local');
+      expect(root('http://nas.local/Music'), 'http://nas.local/Music');
+      expect(root('http://nas.local?a=1'), isNull);
+      expect(root('http://u:p@nas.local'), isNull);
+    });
+
+    test('same server means scheme, host and port', () {
+      expect(
+        sameHttpServer('http://a.example/x', 'http://A.example/y'),
+        isTrue,
+      );
+      expect(
+        sameHttpServer('http://a.example', 'http://a.example:81'),
+        isFalse,
+      );
+      expect(
+        sameHttpServer('http://a.example:443', 'https://a.example'),
+        isFalse,
+      );
+      expect(sameHttpServer('', ''), isFalse);
+    });
+  });
 }

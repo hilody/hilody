@@ -1,7 +1,8 @@
+import 'package:hilody_source_api/hilody_source_api.dart' show CloudBrowseView;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter/widgets.dart';
 
-enum CloudBrowseView { library, folder }
+export 'package:hilody_source_api/hilody_source_api.dart' show CloudBrowseView;
 
 enum CloudKind {
   subsonic(

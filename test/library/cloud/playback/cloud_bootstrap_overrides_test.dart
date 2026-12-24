@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/hilody_bootstrap.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
@@ -399,6 +401,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         networkCostProvider.overrideWithValue(cost),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudServicesOverride(
           decode: (p, _) async => TagRead(path: p),
           saveCover: (_) async => 'cover-key',

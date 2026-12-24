@@ -13,14 +13,12 @@ import '../../../database/remote_library_folders.dart'
     show CloudAccountDeleteCounts, cloudAccountDeleteCounts;
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_visibility.dart';
+import '../../../extension/domain/cloud_source_block.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../playback/state/cloud_account_resolver.dart';
-import '../../../storage/data/subsonic/subsonic_client.dart';
-import '../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../storage/data/webdav/webdav_client.dart';
-import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart' show CloudAccount;
 import '../../data/cloud/cloud_address.dart';
@@ -92,20 +90,19 @@ Override cloudServicesOverride({
     String? password,
     Map<String, Object?>? storedAuth,
   }) {
-    if (kind == 'subsonic') {
-      return SubsonicProvider(
-        password == null
-            ? SubsonicClient.restore(http, address, user, {'auth': storedAuth})
-            : SubsonicClient.login(http, address, user, password),
-      );
+    final entry = ref.read(extensionRegistryProvider).cloudSource(kind);
+    if (entry == null) {
+      throw CloudSourceBlocked(kind, CloudSourceBlock.notRegistered);
     }
-    final pass =
-        password ??
-        (storedAuth == null ? null : webDavPrefillPassword(storedAuth));
-    if (kind != 'webdav' || pass == null) {
-      throw const SourceError(SourceErrorKind.authFailed);
-    }
-    return WebDavProvider(WebDavClient(http, address, user, pass));
+    return entry.source.open(
+      CloudOpenRequest(
+        http: http,
+        root: address.toString(),
+        user: user,
+        password: password,
+        storedAuth: storedAuth,
+      ),
+    );
   }
 
   return (

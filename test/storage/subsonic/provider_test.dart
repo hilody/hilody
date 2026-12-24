@@ -6,8 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
-import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
@@ -96,22 +95,14 @@ void main() {
     s = Server();
     cancel = CancelToken();
   });
-  test('factories reject missing or conflicting credentials', () async {
+  test('without credentials connect fails and sends no request', () async {
     await s.start((r) => fail('Unexpected network request'));
-    for (final create in [createSubsonicProvider, createWebDavProvider]) {
-      for (final both in [false, true]) {
-        expect(
-          () => create(
-            client: s.http,
-            address: s.address,
-            username: 'u',
-            password: both ? 'password' : null,
-            storedAuth: both ? {} : null,
-          ),
-          throwsArgumentError,
-        );
-      }
-    }
+    final provider = const SubsonicSource().open(
+      CloudOpenRequest(http: s.http, root: s.address.toString(), user: 'u'),
+    );
+    final result = await provider.connect(cancel: cancel);
+    expect(result.fold((_) => null, (e) => e.kind), SourceErrorKind.authFailed);
+    expect(s.requests, isEmpty);
   });
   for (final params in [
     {
@@ -124,11 +115,13 @@ void main() {
     test('stored $mode credentials survive connect unchanged', () async {
       await s.start((r) => respond(r));
       final auth = {'mode': mode, ...params};
-      final provider = createSubsonicProvider(
-        client: s.http,
-        address: s.address,
-        username: 'u',
-        storedAuth: auth,
+      final provider = const SubsonicSource().open(
+        CloudOpenRequest(
+          http: s.http,
+          root: s.address.toString(),
+          user: 'u',
+          storedAuth: auth,
+        ),
       );
       final result = value(await provider.connect(cancel: cancel));
       expect(result.auth, auth);
@@ -152,11 +145,13 @@ void main() {
       {'mode': 'password', 'p': 'enc:xyz'},
       {'mode': 'password', 'p': 'plaintext'},
     ]) {
-      final provider = createSubsonicProvider(
-        client: s.http,
-        address: s.address,
-        username: 'u',
-        storedAuth: auth,
+      final provider = const SubsonicSource().open(
+        CloudOpenRequest(
+          http: s.http,
+          root: s.address.toString(),
+          user: 'u',
+          storedAuth: auth,
+        ),
       );
       final result = await provider.connect(cancel: cancel);
       expect(
@@ -168,11 +163,13 @@ void main() {
   });
   test('factory is passive, rejects folders and exposes no scanner', () async {
     await s.start((r) => respond(r, code: 40));
-    final p = createSubsonicProvider(
-      client: s.http,
-      address: s.address,
-      username: 'u',
-      password: 'password',
+    final p = const SubsonicSource().open(
+      CloudOpenRequest(
+        http: s.http,
+        root: s.address.toString(),
+        user: 'u',
+        password: 'password',
+      ),
     );
     expect(p, isNot(isA<RemoteScanProvider>()));
     expect(await p.browseFolders(null, cancel: cancel), isA<Err>());
@@ -455,15 +452,17 @@ void main() {
       fail('Unexpected endpoint ${r.uri.path}');
     });
 
-    final restored = createSubsonicProvider(
-      client: s.http,
-      address: s.address,
-      username: 'u',
-      storedAuth: {
-        'mode': 'token',
-        's': '0123456789abcdef0123456789abcdef',
-        't': 'abcdef0123456789abcdef0123456789',
-      },
+    final restored = const SubsonicSource().open(
+      CloudOpenRequest(
+        http: s.http,
+        root: s.address.toString(),
+        user: 'u',
+        storedAuth: {
+          'mode': 'token',
+          's': '0123456789abcdef0123456789abcdef',
+          't': 'abcdef0123456789abcdef0123456789',
+        },
+      ),
     );
     final first = value(await restored.fetchLyrics('song-1', cancel: cancel));
     expect(first, '[00:01.000]Restored line');
@@ -514,16 +513,18 @@ void main() {
       fail('Unexpected endpoint ${r.uri.path}');
     });
 
-    final restored = createSubsonicProvider(
-      client: s.http,
-      address: s.address,
-      username: 'u',
-      storedAuth: {
-        'mode': 'token',
-        's': '0123456789abcdef0123456789abcdef',
-        't': 'abcdef0123456789abcdef0123456789',
-      },
-    );
+    final restored = const SubsonicSource().open(
+      CloudOpenRequest(
+        http: s.http,
+        root: s.address.toString(),
+        user: 'u',
+        storedAuth: {
+          'mode': 'token',
+          's': '0123456789abcdef0123456789abcdef',
+          't': 'abcdef0123456789abcdef0123456789',
+        },
+      ),
+    ) as SubsonicProvider;
 
     final song = await restored.client.getSong('s-42', cancel);
     expect(song['title'], 'POST Song');
@@ -603,15 +604,17 @@ void main() {
       final address = (SourceAddress.parse(
         'http://127.0.0.1:${server.port}/music',
       ) as Ok<SourceAddress, Object>).value;
-      final restored = createSubsonicProvider(
-        client: http,
-        address: address,
-        username: 'u',
-        storedAuth: {
-          'mode': 'token',
-          's': '0123456789abcdef0123456789abcdef',
-          't': 'abcdef0123456789abcdef0123456789',
-        },
+      final restored = const SubsonicSource().open(
+        CloudOpenRequest(
+          http: http,
+          root: address.toString(),
+          user: 'u',
+          storedAuth: {
+            'mode': 'token',
+            's': '0123456789abcdef0123456789abcdef',
+            't': 'abcdef0123456789abcdef0123456789',
+          },
+        ),
       );
       final cancel1 = CancelToken();
       final cancel2 = CancelToken();

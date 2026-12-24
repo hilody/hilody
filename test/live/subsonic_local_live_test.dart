@@ -8,7 +8,7 @@ import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dar
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
@@ -47,14 +47,17 @@ void main() {
         String? pass,
         String? base,
         Map<String, Object?>? auth,
-      }) => createSubsonicProvider(
-        client: http,
-        address: SourceAddress.parse(base ?? url)
-            .fold((v) => v, (e) => throw e),
-        username: name ?? user,
-        password: auth == null ? pass ?? password : null,
-        storedAuth: auth,
-      );
+      }) => const SubsonicSource().open(
+        CloudOpenRequest(
+          http: http,
+          root: SourceAddress.parse(base ?? url)
+              .fold((v) => v, (e) => throw e)
+              .toString(),
+          user: name ?? user,
+          password: auth == null ? pass ?? password : null,
+          storedAuth: auth,
+        ),
+      ) as SubsonicProvider;
       final live = provider();
       final client = live.client;
       late Map<String, Object?> auth;
