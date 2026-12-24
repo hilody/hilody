@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/state/equalizer_editor.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_compare_button.dart';
+import 'package:hilody/src/playback/ui/equalizer/equalizer_header.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_now_row.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -69,6 +70,18 @@ void main() {
     expect(find.byType(EqualizerPage), findsNothing);
     expect(find.text('open'), findsOneWidget);
   });
+
+  for (final (name, size) in [('phone', phone), ('desktop', desktopSize)]) {
+    testWidgets('$name: a screen reader finds the switch by itself, not the '
+        'whole page as one switch', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openEqualizer(tester, size: size);
+      final toggle = tester.getSemantics(find.byType(EqualizerSwitch));
+      expect(toggle.label, 'Equalizer');
+      expect(toggle.rect.width, lessThan(100));
+      semantics.dispose();
+    });
+  }
 
   testWidgets('desktop: a 640 dialog closed by ✕ or Esc', (tester) async {
     await openEqualizer(tester, size: desktopSize);

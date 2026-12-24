@@ -72,6 +72,7 @@ class EqualizerPage extends StatelessWidget {
                       ),
                       Expanded(
                         child: Semantics(
+                          container: true,
                           header: true,
                           child: Text(
                             AppLocalizations.of(context).playbackEqTitle,
