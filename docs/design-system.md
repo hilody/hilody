@@ -255,7 +255,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
 | Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |
 | Round control for one value (ring from min to max; drag up / right, with a finger only sideways so an up or down swipe scrolls the page, double tap to 0 or `onDoubleTap`, arrows, Page Up / Down, the wheel only while focused; `reachMin` / `reachMax` let the value go past the ring) | `KKnob` (`onChanged`, `onCommitted`, `onCanceled`) |
-| A surface whose press must not scroll the page or move the sheet (press and hold, drag in any direction; within the touch slop it is a tap and reports no update, past it a drag counted from `onDragStart`; a double tap is two taps and counts on the second release; `sidewaysTouch` leaves a finger's up or down swipe to the page) | `KDragArea` |
+| A surface whose press must not scroll the page or move the sheet (press and hold, drag in any direction; within the touch slop it is a tap and reports no update, past it a drag counted from `onDragStart`; a double tap is two taps and counts on the second release; `sidewaysTouch` leaves a finger's up or down swipe to the page, `touchFrom` limits where a finger may start) | `KDragArea` |
 | One press at a time across several drag surfaces, cancellable from outside | `KDragGroup` + `KDragGroupScope` |
 | Ink target with the keyboard focus ring | `KFocusInkWell` |
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
@@ -350,13 +350,12 @@ readers expose the hint as the section's accessible description.
 
 ### User rules for hints (word for word from the workspace rules; pointers to workspace files kept as written)
 
-> ## Rule (user 2026-11-18, replaces 2026-11-14)
+> ## Rule (user 2026-11-18, changed 2026-12-25)
 >
-> - **Exception (user 2026-11-24):** the *Dịch vụ dịch* page of the Dịch lời modal (07) has an ⓘ after its title holding "Lời, tên bài và nghệ sĩ được gửi tới plugin khi dịch.". No other ⓘ outside Cài đặt.
-> - **ⓘ only inside Cài đặt**: every page under `/settings` (06; Plugin 09 incl. Kho plugin and the install / update / detail screens opened from it; Trò chuyện AI, Skill, Tích hợp of 08) and the pickers and dialogs opened from those pages. **Outside Cài đặt there is no ⓘ at all.**
+> - **ⓘ may also be used outside Cài đặt, but the user is told each time (user 2026-12-25, replaces "ⓘ only inside Cài đặt"):** whoever adds an ⓘ outside `/settings` names the place and its text to the user. In use there: the *Dịch vụ dịch* page of the Dịch lời modal (07), and "Chỉnh nhanh" on the Bộ cân bằng page.
 > - **Only after a section title** (h2 / h3 level, `SetupSection` title). **Pickers and sheets have no ⓘ** (user 2026-11-18): their explanation is a visible caption under the picker title, and the row that opens the picker does not repeat it as a desc. Dialogs: a needed sentence is the dialog body. Never on a row, a menu item, a field label, next to a lone button, on the page title (`PageHeader`) or on a section without a title.
 > - **ⓘ holds only a note about the whole section** (it applies to every item under it, e.g. Thư mục nhạc "Hilody scans these folders and every subfolder", Loại trừ, Tab trong Thư viện). **A sentence about one row is that row's visible desc line** (`bodySmall` `onSurfaceVariant` under the row title, before its state line), never merged into the section ⓘ and never an ⓘ of its own. A section whose only explanations are per-row sentences has no ⓘ. A self-explanatory row has no sentence.
-> - **Outside Cài đặt**: a sentence the user really needs to use the thing right (unexpected behaviour, data sent somewhere, syntax they must know) is **one line of visible text**: dialog body, a line under a group title, M3 supporting text. Everything else is left out of the app; long how-tos belong on the future help website (todo `DOC-01`; no links in the app until it exists). Never go back to one explanation line under every row.
+> - **Outside Cài đặt**: a sentence the user really needs to use the thing right (unexpected behaviour, data sent somewhere, syntax they must know) is **one line of visible text** (dialog body, a line under a group title, M3 supporting text) or an ⓘ after the section title. Everything else is left out of the app; long how-tos belong on the future help website (todo `DOC-01`; no links in the app until it exists). Never go back to one explanation line under every row.
 > - **Help icon:** Fluent `question_circle`, `KIconSize.xs`/`sm`, `onSurfaceVariant`, at the end of the heading; a `KIconButton` (tap area = icon + padding).
 > - **Opening:** desktop on hover, click or keyboard focus (Tab + Enter); mobile on tap. Short text opens a small popover anchored to the icon; long text opens a bottom sheet (mobile) / anchored panel (desktop). Esc, Back or a tap outside closes it.
 > - **No setting hides the icons** (the "Hiện biểu tượng chú thích" switch was removed 2026-11-18).

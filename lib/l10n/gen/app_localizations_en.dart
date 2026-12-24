@@ -1370,6 +1370,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackEqQuick => 'Quick adjust';
 
   @override
+  String get playbackEqQuickHint =>
+      'Drag a knob right to raise it, left to lower it. Double-tap to set it back to 0.';
+
+  @override
   String get playbackEqPresets => 'Presets';
 
   @override

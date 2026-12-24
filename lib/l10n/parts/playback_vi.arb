@@ -589,6 +589,7 @@
   "playbackEqStepDown": "Giảm 0,5 dB",
   "playbackEqStepUp": "Tăng 0,5 dB",
   "playbackEqQuick": "Chỉnh nhanh",
+  "playbackEqQuickHint": "Kéo núm sang phải để tăng, sang trái để giảm. Nhấn đúp để về 0.",
   "playbackEqPresets": "Preset",
   "playbackEqSaveShort": "Lưu…",
   "playbackEqMore": "Thêm",

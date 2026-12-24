@@ -273,6 +273,47 @@ void main() {
     expect(host.saved.gains, _at(3, 8));
   });
 
+  testWidgets('away from the dot a swipe scrolls and a tap selects', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester, state: _on(_at(3, 6)));
+    final scroll = Scrollable.of(tester.element(find.byType(KSwitchRow)));
+    final away = dotOf(tester, 3) + const Offset(0, 60);
+    // The move that wins the arena scrolls nothing itself.
+    final swipe = await dragUp(tester, away, 10);
+    await swipe.moveBy(const Offset(0, -50));
+    await swipe.up();
+    await settle(tester);
+    expect(scroll.position.pixels, greaterThan(20));
+    expect(host.writes, 0);
+    expect(host.heard.gains, _at(3, 6));
+
+    scroll.position.jumpTo(0);
+    await tester.pump();
+    await tester.tapAt(away);
+    await settle(tester);
+    expect(painterOf(tester).selected, 3);
+    expect(host.writes, 0);
+
+    // A mouse still drags the whole column.
+    final mouse = await dragUp(
+      tester,
+      away,
+      2 * phonePixelsPerDb,
+      kind: PointerDeviceKind.mouse,
+    );
+    await mouse.up();
+    await settle(tester);
+    expect(host.saved.gains, _at(3, 8));
+  });
+
+  testWidgets('the knobs explain themselves', (tester) async {
+    await openEqualizer(tester, size: _tall);
+    await tester.tap(find.byType(KHelpIcon));
+    await settle(tester);
+    expect(find.textContaining('Drag a knob right'), findsOneWidget);
+  });
+
   testWidgets('two short swipes keep both changes', (tester) async {
     final host = await openEqualizer(
       tester,
