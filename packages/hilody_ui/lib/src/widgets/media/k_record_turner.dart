@@ -43,14 +43,17 @@ class KRecordTurn extends InheritedWidget {
     super.key,
     required this.angle,
     required this.turning,
+    required this.seen,
     required super.child,
   });
 
   final ValueListenable<double> angle;
   final bool turning;
+  final bool seen;
 
   @override
-  bool updateShouldNotify(KRecordTurn old) => old.turning != turning;
+  bool updateShouldNotify(KRecordTurn old) =>
+      old.turning != turning || old.seen != seen;
 }
 
 class _KRecordTurnerState extends State<KRecordTurner>
@@ -108,6 +111,10 @@ class _KRecordTurnerState extends State<KRecordTurner>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      KRecordTurn(angle: _angle, turning: widget.turning, child: widget.child);
+  Widget build(BuildContext context) => KRecordTurn(
+    angle: _angle,
+    turning: widget.turning,
+    seen: widget.seen,
+    child: widget.child,
+  );
 }

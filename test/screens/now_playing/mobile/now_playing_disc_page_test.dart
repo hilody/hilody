@@ -630,6 +630,57 @@ void main() {
     });
   }
 
+  for (final resume in [false, true]) {
+    testWidgets('${resume ? 'resumed' : 'paused'} in the queue, the label '
+        'lands in the colour it flew in', (tester) async {
+      final host = await _open(
+        tester,
+        kind: NowPlayingCoverKind.turntable,
+        cover: true,
+      );
+      await waitForPlainCover(tester);
+      if (resume) await host.run(tester, host.h.c.playPause);
+      await tester.pump(const Duration(seconds: 1));
+      final beside = Offset(
+        tester.widget<KTonearm>(find.byType(KTonearm)).geometry.record.width *
+            0.15,
+        0,
+      );
+      final label = _labelBox(tester) + beside;
+      final panel = host.container.read(nowPlayingPanelProvider.notifier);
+      panel.openQueue();
+      await tester.pump();
+      await settlePanel(tester, maxFrames: 120);
+      await settleIo(tester);
+      await host.run(tester, host.h.c.playPause);
+      await tester.pump(const Duration(seconds: 1));
+      panel.open();
+      Color? flew;
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final flying = find.byType(StripCover);
+        if (flying.evaluate().isEmpty) {
+          if (flew != null) break;
+          continue;
+        }
+        flew = (await windowPixels(tester, [
+          tester.getRect(flying).center + beside,
+        ])).single;
+      }
+      final rest = (await windowPixels(tester, [label])).single;
+      expect(
+        math.max(
+          (flew!.r - rest.r).abs(),
+          math.max((flew.g - rest.g).abs(), (flew.b - rest.b).abs()),
+        ),
+        lessThan(12 / 255),
+        reason: '$flew against $rest',
+      );
+      await settlePanel(tester, maxFrames: 120);
+      await settleIo(tester);
+    });
+  }
+
   for (final toQueue in [false, true]) {
     testWidgets(
       'the label flies ${toQueue ? 'to the queue' : 'to the mini '

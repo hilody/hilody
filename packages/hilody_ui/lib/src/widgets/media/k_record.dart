@@ -181,7 +181,9 @@ class _RecordState extends State<_Record> {
                     Transform.rotate(angle: angle, child: child),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(end: turn.turning ? 1 : _pausedSaturation),
-                  duration: MediaQuery.disableAnimationsOf(context)
+                  // Unseen, it takes the colour the flying label has.
+                  duration:
+                      !turn.seen || MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : KMotion.slow,
                   builder: (context, saturation, child) =>
