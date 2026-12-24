@@ -1275,6 +1275,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackEqQuick => 'Chỉnh nhanh';
 
   @override
+  String get playbackEqQuickHint =>
+      'Kéo núm sang phải để tăng, sang trái để giảm. Nhấn đúp để về 0.';
+
+  @override
   String get playbackEqPresets => 'Preset';
 
   @override
