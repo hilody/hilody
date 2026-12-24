@@ -1,0 +1,281 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/playback/data/local_copy_resolver.dart';
+import 'package:hilody/src/playback/data/playable_resolver.dart';
+import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:path/path.dart' as p;
+
+import '../../database/support/test_db.dart';
+import '../../support/test_app_paths.dart';
+import '../support/fake_local_copies.dart';
+
+/// Answers what a test scripts, so every inner answer can be tried.
+class _Inner implements PlayableResolver {
+  Playable answer = const Unplayable(UnplayableReason.remote);
+
+  @override
+  Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async => {
+    for (final id in ids) id: answer,
+  };
+}
+
+class _Selects extends QueryInterceptor {
+  int count = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return super.runSelect(executor, statement, args);
+  }
+}
+
+RemoteStream _stream(RemoteOrigin origin) => RemoteStream(
+  Uri.parse('http://127.0.0.1:1/a'),
+  1000,
+  origin: origin,
+  sourceName: 'Cloud',
+);
+
+const _cloud = CloudOrigin('u1', kind: SourceKind.subsonic);
+
+void main() {
+  late AppDatabase db;
+  late Directory data;
+  late Directory offline;
+  late FakeLocalCopies copies;
+  late _Inner inner;
+  late LocalCopyResolver resolver;
+  late int cloud;
+  late int id;
+
+  File put(String name) => File(p.join(offline.path, name))
+    ..createSync(recursive: true)
+    ..writeAsBytesSync([1]);
+
+  LocalCopyFile keep(int track, [String? name, String format = 'flac']) {
+    final file = LocalCopyFile(fileName: name ?? '$track.flac', format: format);
+    copies.ready = {...copies.ready, track: file};
+    return file;
+  }
+
+  Future<Playable> one([int? track]) async =>
+      (await resolver.resolve([TrackId(track ?? id)]))[TrackId(track ?? id)]!;
+
+  setUp(() async {
+    db = openTestDb();
+    data = Directory.systemTemp.createTempSync('copies');
+    offline = Directory(p.join(data.path, localCopiesDirName))..createSync();
+    copies = FakeLocalCopies();
+    inner = _Inner();
+    resolver = LocalCopyResolver(inner, db, copies: copies, dataDir: data.path);
+    cloud = await addSource(db, kind: SourceKind.subsonic, name: 'sub');
+    id = await addTrack(db, cloud, locator: 'x', status: TrackStatus.remote);
+    await db.customStatement(
+      'UPDATE tracks SET duration_ms = 4321 WHERE id = $id',
+    );
+    put('$id.flac');
+  });
+
+  tearDown(() async {
+    await db.close();
+    data.deleteSync(recursive: true);
+  });
+
+  test('a valid copy answers for a cloud track', () async {
+    final file = keep(id);
+    final got = await one() as LocalCopy;
+    expect(got.path, p.join(offline.path, '$id.flac'));
+    expect(got.durationMs, 4321);
+    expect(got.format, 'flac');
+    expect(got.trackId, id);
+    expect(got.file, same(file));
+  });
+
+  test('without a copy the inner answer stays', () async {
+    expect(await one(), same(inner.answer));
+  });
+
+  test('a batch costs one query, and none without a copy in it', () async {
+    final ids = [TrackId(id)];
+    for (var i = 0; i < 3; i++) {
+      final track = await addTrack(
+        db,
+        cloud,
+        locator: 'b$i',
+        status: TrackStatus.remote,
+      );
+      put('$track.flac');
+      ids.add(TrackId(track));
+    }
+    final counter = _Selects();
+    Future<Map<TrackId, Playable>> counted() => db.runWithInterceptor(
+      () => resolver.resolve(ids),
+      interceptor: counter,
+    );
+    await counted();
+    expect(counter.count, 0);
+    for (final track in ids) {
+      keep(track.value);
+    }
+    expect((await counted()).values, everyElement(isA<LocalCopy>()));
+    expect(counter.count, 1);
+  });
+
+  test('only three kinds of inner answer are replaced', () async {
+    keep(id);
+    final replaced = <Playable>[
+      _stream(_cloud),
+      const Unplayable(UnplayableReason.remote),
+      const Unplayable(UnplayableReason.missing, origin: _cloud),
+    ];
+    for (final answer in replaced) {
+      inner.answer = answer;
+      expect(await one(), isA<LocalCopy>(), reason: '$answer');
+    }
+    final kept = <Playable>[
+      const LocalFile('/music/a.flac', 1),
+      _stream(const PluginOrigin('inst')),
+      const Unplayable(UnplayableReason.missing),
+      const Unplayable(UnplayableReason.missing, origin: PluginOrigin('inst')),
+      for (final reason in UnplayableReason.values)
+        if (reason != UnplayableReason.remote &&
+            reason != UnplayableReason.missing)
+          Unplayable(reason, origin: _cloud),
+    ];
+    for (final answer in kept) {
+      inner.answer = answer;
+      expect(await one(), same(answer), reason: '$answer');
+    }
+  });
+
+  test('a keeper offering a removed account, a hidden or lost track, or a '
+      'plugin track is not believed', () async {
+    final gone = await addSource(db, kind: SourceKind.webdav, name: 'old');
+    final removed = await addTrack(db, gone, locator: 'r');
+    await db.customStatement(
+      'UPDATE sources SET deleted_at = 5 WHERE id = $gone',
+    );
+    final hidden = await addTrack(
+      db,
+      cloud,
+      locator: 'h',
+      status: TrackStatus.hidden,
+    );
+    final lost = await addTrack(
+      db,
+      cloud,
+      locator: 'm',
+      status: TrackStatus.missing,
+    );
+    final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
+    final plugged = await addTrack(
+      db,
+      plugin,
+      locator: 'p',
+      status: TrackStatus.remote,
+    );
+    final local = await addSource(db, root: '/music', name: 'local');
+    final own = await addTrack(db, local, locator: 'o.mp3');
+    for (final track in [removed, hidden, lost, plugged, own]) {
+      put('$track.flac');
+      keep(track);
+      expect(await one(track), same(inner.answer), reason: 'track $track');
+    }
+  });
+
+  test('a file name that is not exactly the track id and one extension is '
+      'refused', () async {
+    put('${id + 1}.flac');
+    put('$id.partial');
+    put('$id.flac.partial');
+    put('sub/$id.flac');
+    File(p.join(data.path, '$id.flac')).writeAsBytesSync([1]);
+    for (final name in [
+      'sub/$id.flac',
+      '../$id.flac',
+      '$id..flac',
+      p.join(offline.path, '$id.flac'),
+      '${id + 1}.flac',
+      '$id.partial',
+      '$id.flac.partial',
+      '$id',
+      '$id.',
+      '$id.gone',
+    ]) {
+      keep(id, name);
+      expect(await one(), same(inner.answer), reason: name);
+    }
+  });
+
+  test('a folder or a link is refused', () async {
+    final outside = File(p.join(data.path, 'outside'))..writeAsBytesSync([1]);
+    Link(p.join(offline.path, '$id.ogg')).createSync(outside.path);
+    Directory(p.join(offline.path, '$id.wav')).createSync();
+    for (final ext in ['ogg', 'wav']) {
+      keep(id, '$id.$ext', ext);
+      expect(await one(), same(inner.answer), reason: ext);
+    }
+  });
+
+  test('a format outside the cloud list is refused', () async {
+    keep(id, null, 'matroska');
+    expect(await one(), same(inner.answer));
+  });
+
+  test('the copies folder itself may be a link', () async {
+    final disk = Directory(p.join(data.path, 'disk'))..createSync();
+    offline.deleteSync(recursive: true);
+    Link(offline.path).createSync(disk.path);
+    File(p.join(disk.path, '$id.flac')).writeAsBytesSync([1]);
+    keep(id);
+    expect(await one(), isA<LocalCopy>());
+  });
+
+  test('a refused copy is reported and not offered again until the keeper '
+      'has a new one', () async {
+    keep(id);
+    resolver.refuse(await one() as LocalCopy);
+    expect(copies.broken, [id]);
+    expect(await one(), same(inner.answer));
+    keep(id);
+    expect(await one(), isA<LocalCopy>());
+  });
+
+  test('the app wraps its resolver only when a keeper exists', () {
+    ProviderContainer make(LocalCopies? keeper) {
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          appPathsProvider.overrideWithValue(TestAppPaths.single(data)),
+          localCopiesProvider.overrideWithValue(keeper),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    expect(
+      make(null).read(playableResolverProvider),
+      isA<LocalPlayableResolver>(),
+    );
+    expect(
+      make(copies).read(playableResolverProvider),
+      isA<LocalCopyResolver>(),
+    );
+  });
+}
