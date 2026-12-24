@@ -344,6 +344,14 @@ void main() {
       ],
     );
     expect(tester.takeException(), isNull);
+    // The knobs stand one under the other.
+    final knobs = find.byType(KKnob);
+    for (var i = 1; i < 3; i++) {
+      expect(
+        tester.getTopLeft(knobs.at(i)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(knobs.at(i - 1)).dy),
+      );
+    }
     // Scrolled to the end as well.
     await tester.ensureVisible(find.text('Lower the volume automatically'));
     await settle(tester);
