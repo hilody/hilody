@@ -17,7 +17,7 @@ import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -143,12 +143,14 @@ class _Fixture {
   late final CloudServices services = (
     factory: (kind, address, user, {password, storedAuth}) {
       expect(kind, SourceKind.subsonic);
-      return createSubsonicProvider(
-        client: http,
-        address: address,
-        username: user,
-        password: password,
-        storedAuth: storedAuth,
+      return const SubsonicSource().open(
+        CloudOpenRequest(
+          http: http,
+          root: address.toString(),
+          user: user,
+          password: password,
+          storedAuth: storedAuth,
+        ),
       );
     },
     decode: (_, _) => fail('Unexpected enrichment'),

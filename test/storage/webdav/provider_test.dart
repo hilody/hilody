@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_tree_listing.dart';
-import 'package:hilody/src/storage/state/webdav_provider_factory.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
@@ -186,23 +186,28 @@ void main() {
       ),
     );
   });
-  test('factory accepts exactly one valid credential source', () {
+  test('opens with a password or stored auth, refuses neither', () {
     final http = SourceHttpClient();
     addTearDown(http.close);
-    final address =
-        (SourceAddress.parse('https://example.test') as Ok).value
-            as SourceAddress;
     Object make(String? password, Map<String, Object?>? auth) =>
-        createWebDavProvider(
-          client: http,
-          address: address,
-          username: 'u',
-          password: password,
-          storedAuth: auth,
+        const WebDavSource().open(
+          CloudOpenRequest(
+            http: http,
+            root: 'https://example.test',
+            user: 'u',
+            password: password,
+            storedAuth: auth,
+          ),
         );
-    expect(() => make(null, null), throwsArgumentError);
-    expect(() => make('x', {}), throwsArgumentError);
-    expect(() => make(null, {}), throwsArgumentError);
+    final refused = throwsA(
+      isA<SourceError>().having(
+        (e) => e.kind,
+        'kind',
+        SourceErrorKind.authFailed,
+      ),
+    );
+    expect(() => make(null, null), refused);
+    expect(() => make(null, {}), refused);
     expect(make(null, {'password': 'x'}), isA<WebDavProvider>());
     expect(make('x', null), isA<WebDavProvider>());
   });
