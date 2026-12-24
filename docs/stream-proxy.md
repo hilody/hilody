@@ -144,8 +144,7 @@ Test seams: `onlineStreamingLocksProvider` and `onlineProxyLimitsProvider`.
      `stream.js` once with `fresh: true` inside the same deadline (`open_retry.dart`).
   3. **Sniff or HLS open:** progressive streams fetch the first chunk and run
      full-window sniff (`media_sniff.dart`: >= `markerScan` 64 KiB or EOF, ID3
-     skip up to `maxTagBytes` 1 MiB; when the tag states too small a size, three
-     chained layer III frames within 4 KiB after it count as `mp3`) deciding `mp3`, `mov`, or `matroska`.
+     skip up to `maxTagBytes` 1 MiB) deciding `mp3`, `mov`, or `matroska`.
      `StreamContainer.hls` branches to `openHls` (below).
   4. **Check B:** re-check `LockGate`, install, `gen`, and not-ended
      synchronously before incrementing `refs`. Any failure is recorded in
@@ -258,7 +257,9 @@ appear on the loopback wire).
   `(locator, size_bytes, status, scan_error)` once (missing/`cloud_gone`/other
   status -> `track`/`gone`); sniffs first chunk with `sniffMedia` +
   `cloudSniffFormats` (`mp3`/`mov`/`flac`/`ogg`/`wav`/`aiff`/`ape`/`wv`/`dsf`/`aac`;
-  ID3 skip also checks `flac`/`aac`); sets `Playthrough.sequential = !rangeHonoured`;
+  ID3 skip also checks `flac`/`aac`; when the tag states too small a size, three
+  chained layer III frames within 4 KiB after it count as `mp3`, for plugin
+  streams too); sets `Playthrough.sequential = !rangeHonoured`;
   serves `GET`/`HEAD` via `CloudRouteHandler` + `BodyPump`
   (`maxBodiesPerUrl`/`maxBodies`). Rejects dead/uncounted streams without
   overwriting failures; account drops record `sourceRemoved` and listener death
