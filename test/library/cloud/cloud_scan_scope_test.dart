@@ -9,8 +9,10 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/library/domain/browse/folder_tree.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/state/browse/folder_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show cloudServicesOverride;
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
@@ -189,6 +191,12 @@ void main() {
       expect(first.values.map((t) => t.status), everyElement('present'));
       final mount = await app.db.select(app.db.sourceMounts).getSingle();
       expect(mount.lastScanAt, isNotNull);
+      final trees = app.container.listen(folderTreesProvider, (_, _) {});
+      await until(
+        () async => trees.read().value?.singleOrNull?.node.deepSongs == 2,
+      );
+      expect(trees.read().value!.single.source, isA<CloudFolderRoot>());
+      trees.close();
 
       files = {'b.mp3': ('b2', 23), 'c.mp3': ('c1', 33)};
       await sync.scheduled();

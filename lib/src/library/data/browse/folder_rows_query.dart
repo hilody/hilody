@@ -1,17 +1,22 @@
 import 'package:drift/drift.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/database.dart';
 import '../../domain/browse/folder_tree.dart';
 
 const _chunk = 500;
 
-Future<List<CloudFolderRoot>> cloudFolderRoots(AppDatabase db) async {
-  final roots = await db
+/// The live library folders of the accounts whose source scans.
+Future<List<CloudFolderRoot>> cloudFolderRoots(
+  AppDatabase db, {
+  required CloudSourceTraits? Function(String kind) traitsOf,
+}) async {
+  final rows = await db
       .customSelect(
         """
  SELECT s.id,s.uid,s.kind,s.name,s.root,f.folder_key,f.display_path
  FROM remote_library_folders f JOIN sources s ON s.id=f.source_id
- WHERE s.kind='webdav' AND s.deleted_at IS NULL AND f.deleted_at IS NULL
+ WHERE s.deleted_at IS NULL AND f.deleted_at IS NULL
  """,
         readsFrom: {db.sources, db.remoteLibraryFolders},
       )
@@ -27,6 +32,10 @@ Future<List<CloudFolderRoot>> cloudFolderRoots(AppDatabase db) async {
         ),
       )
       .get();
+  final roots = [
+    for (final root in rows)
+      if (traitsOf(root.kind)?.scansIntoLibrary ?? false) root,
+  ];
   roots.sort((a, b) {
     final account = a.accountName.compareTo(b.accountName);
     if (account != 0) {

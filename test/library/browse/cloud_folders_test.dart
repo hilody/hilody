@@ -13,6 +13,7 @@ import 'package:hilody/src/library/ui/folders/folder_reveal.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/test_cloud_connections.dart';
 import 'support/library_fixture.dart';
 
 void main() {
@@ -37,7 +38,7 @@ void main() {
         locator: 'Music/B/Live/b.mp3',
       );
       final roots = buildSourceTrees(
-        await cloudFolderRoots(db),
+        await cloudFolderRoots(db, traitsOf: testTraitsOf),
         await folderRows(db, [dav]),
       );
       expect(roots.map((r) => (r.node.name, r.node.deepSongs)), [
@@ -61,7 +62,7 @@ void main() {
         FolderLocation.top,
       );
       await addRemoteLibraryFolder(db, dav, '', '', 2);
-      final whole = (await cloudFolderRoots(db)).single;
+      final whole = (await cloudFolderRoots(db, traitsOf: testTraitsOf)).single;
       expect(whole.folderName, 'Home');
       expect(
         rootForKey([
@@ -71,14 +72,14 @@ void main() {
         roots.last,
       );
       await removeSource(db, dav, 4);
-      expect(await cloudFolderRoots(db), isEmpty);
+      expect(await cloudFolderRoots(db, traitsOf: testTraitsOf), isEmpty);
     },
   );
   test('each file belongs only to its longest matching root', () async {
     await addRemoteLibraryFolder(db, dav, 'Rock', 'Rock', 1);
-    final child = (await cloudFolderRoots(db)).single;
+    final child = (await cloudFolderRoots(db, traitsOf: testTraitsOf)).single;
     await addRemoteLibraryFolder(db, dav, '', '', 2);
-    final whole = (await cloudFolderRoots(db)).single;
+    final whole = (await cloudFolderRoots(db, traitsOf: testTraitsOf)).single;
     final trees = buildSourceTrees(
       [whole, child],
       [
@@ -97,7 +98,7 @@ void main() {
       "UPDATE tracks SET rel_path='Rock/Live/song.flac'",
     );
     final roots = buildSourceTrees(
-      await cloudFolderRoots(db),
+      await cloudFolderRoots(db, traitsOf: testTraitsOf),
       await folderRows(db, [dav]),
     );
     expect(
@@ -114,6 +115,19 @@ void main() {
       'Rock/Live',
     );
   });
+  test('a third kind that scans has its root, an unknown one none', () async {
+    for (final kind in ['third', 'gone']) {
+      final id = await addSource(db, kind: kind, uid: kind);
+      await addRemoteLibraryFolder(db, id, '', '', 1);
+    }
+    final roots = await cloudFolderRoots(
+      db,
+      traitsOf: (kind) =>
+          kind == 'third' ? testTraitsOf('webdav') : testTraitsOf(kind),
+    );
+    expect(roots.map((r) => r.sourceUid), ['third']);
+  });
+
   test(
     'pathless songs retain non-folder links and never populate folders',
     () async {
@@ -130,7 +144,7 @@ void main() {
         expect((await trackLinks(db, TrackId(id)))!.folder, isNull);
         expect((await watchSongDetails(db, TrackId(id)).first)!.folder, isNull);
       }
-      expect(await cloudFolderRoots(db), isEmpty);
+      expect(await cloudFolderRoots(db, traitsOf: testTraitsOf), isEmpty);
       expect(await folderRows(db, [dav, sub]), isEmpty);
       expect(await foldersOf(db, const SongScope.all()), isEmpty);
     },
@@ -245,7 +259,8 @@ void main() {
       await addRemoteLibraryFolder(db, id, 'Music', 'Music', 1);
     }
     final byUid = {
-      for (final r in await cloudFolderRoots(db)) r.sourceUid: r.host,
+      for (final r in await cloudFolderRoots(db, traitsOf: testTraitsOf))
+        r.sourceUid: r.host,
     };
     expect(byUid['dav-plain'], '192.168.1.20');
     expect(byUid['dav-https443'], '192.168.1.20');
