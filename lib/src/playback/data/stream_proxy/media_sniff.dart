@@ -16,7 +16,7 @@ final class SniffNeedMore extends SniffResult {
 }
 
 /// Formats allowed on the plugin stream route.
-const pluginSniffFormats = {'mp3', 'mov', 'matroska'};
+const pluginSniffFormats = {'mp3', 'mov', 'matroska', 'flac', 'ogg'};
 
 /// Extended formats allowed on the cloud stream route.
 const cloudSniffFormats = {
