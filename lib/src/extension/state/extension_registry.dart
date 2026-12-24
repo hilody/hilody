@@ -19,6 +19,7 @@ class ExtensionRegistry {
   final _panelSurfaces = <PanelSurface>[];
   final _songDetailSections = <SongDetailSection>[];
   final _startupHooks = <StartupHook>[];
+  final _appStartHooks = <AppStartHook>[];
   final _flushHooks = <FlushHook>[];
   final _liveFlushHooks = <FlushHook>[];
   final _beforeExitHooks = <FlushHook>[];
@@ -63,6 +64,7 @@ class ExtensionRegistry {
   }
 
   List<StartupHook> get startupHooks => List.unmodifiable(_startupHooks);
+  List<AppStartHook> get appStartHooks => List.unmodifiable(_appStartHooks);
   List<FlushHook> get flushHooks => List.unmodifiable(_flushHooks);
   List<FlushHook> get liveFlushHooks => List.unmodifiable(_liveFlushHooks);
   List<FlushHook> get beforeExitHooks => List.unmodifiable(_beforeExitHooks);
@@ -167,6 +169,7 @@ class ExtensionRegistry {
   }
 
   void addStartupHook(StartupHook hook) => _startupHooks.add(hook);
+  void addAppStartHook(AppStartHook hook) => _appStartHooks.add(hook);
 
   /// Adds work to run when the app goes to the background or exits (after the
   /// settings store is flushed). Hooks run in registration order; one that

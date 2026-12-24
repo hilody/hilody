@@ -14,6 +14,20 @@ final licenseServiceProvider = Provider<LicenseService>(
   (ref) => ref.watch(extensionRegistryProvider).licenseService,
 );
 
+final _startLog = Logger('extension.start');
+
+/// Runs the app start hooks. A container computes it once, so reading it
+/// again does not run them again.
+final appStartHooksProvider = Provider<void>((ref) {
+  for (final hook in ref.watch(extensionRegistryProvider).appStartHooks) {
+    try {
+      hook(ref.container);
+    } on Object catch (error, stack) {
+      _startLog.warning('app start hook failed', error, stack);
+    }
+  }
+});
+
 final _log = Logger('license');
 
 /// Services whose closed `changes` stream was already logged, so a closed

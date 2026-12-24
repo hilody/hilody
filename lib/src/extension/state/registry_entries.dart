@@ -274,3 +274,8 @@ class StartupContext {
 typedef FlushHook = Future<void> Function(ProviderContainer container);
 
 typedef StartupHook = Future<void> Function(StartupContext context);
+
+/// Runs after the first frame, exactly once for each ProviderScope, in
+/// registration order. A hook that throws is logged and does not stop the
+/// hooks after it.
+typedef AppStartHook = void Function(ProviderContainer container);
