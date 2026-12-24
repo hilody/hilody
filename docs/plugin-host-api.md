@@ -252,7 +252,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
 | `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
 | `metadata.name` | Required cleaned string 1-80 code points |
-| `metadata.version` | Required int `1..2147483647` |
+| `metadata.version` | Required int `1..1000000` |
 | `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
 | `metadata.author` | Optional cleaned string `<= 80` in app |
 | `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
