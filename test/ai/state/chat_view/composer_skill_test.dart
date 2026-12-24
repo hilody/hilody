@@ -358,6 +358,15 @@ void main() {
     expect(view.read().promptChipsEnabled, isTrue);
   });
 
+  test('a skill list still being read is not "no skill"', () async {
+    choices().choose(openId(), SkillChoice.skill(await makeSkill('DJ')));
+    // Nothing read the list before: its first read is still on its way.
+    final shown = t.container.listen(composerSkillProvider, (_, _) {});
+    addTearDown(shown.close);
+    expect(shown.read(), isA<AsyncLoading<AiSkill?>>());
+    await until(() => shown.read().value?.name == 'DJ');
+  });
+
   test('a failed skill list sends nothing and is read again', () async {
     final db = t.h.db;
     final id = await makeSkill('DJ');

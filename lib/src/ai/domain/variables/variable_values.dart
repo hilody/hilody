@@ -41,6 +41,10 @@ class VariableFound extends VariableRead {
 /// The [VariableMissing] reason when the player holds no song.
 const nothingPlaying = 'nothing is playing';
 
+/// The [VariableMissing] reason when the assistant cannot read the song the
+/// player holds: hidden, removed, or online where only the library is read.
+const playingSongUnavailable = 'the playing song is not available';
+
 /// Nothing to fill with; [reason] is a short English phrase.
 class VariableMissing extends VariableRead {
   const VariableMissing(this.reason);
@@ -85,7 +89,7 @@ _currentTrack(ToolEnv env, {required bool playable}) async {
       ? await env.library.playableOf([id])
       : await env.library.visibleOf([id]);
   if (found.visible.isEmpty) {
-    return (row: null, missing: 'the playing song is not available', now: now);
+    return (row: null, missing: playingSongUnavailable, now: now);
   }
   return (row: found.visible.first, missing: null, now: now);
 }

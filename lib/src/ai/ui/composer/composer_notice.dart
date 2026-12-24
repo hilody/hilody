@@ -9,7 +9,7 @@ import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/settings/tool_groups.dart';
 import '../../domain/variables/variable_catalog.dart';
 import '../../domain/variables/variable_values.dart'
-    show nothingPlaying, queueShortEntries;
+    show nothingPlaying, playingSongUnavailable, queueShortEntries;
 import '../../domain/variables/variable_filler.dart';
 import '../../state/chat_attachments.dart';
 import '../../state/chat_send.dart';
@@ -30,12 +30,14 @@ final chatFindLyricsProvider = Provider<void Function(BuildContext context)>(
 );
 
 /// What a variable that could not be filled lacks.
-enum _Lack { queue, nothingPlaying, lyrics, value }
+enum _Lack { queue, nothingPlaying, unavailable, lyrics, value }
 
 _Lack _lack(AiVariable variable, String reason) => variable == AiVariable.queue
     ? _Lack.queue
     : reason == nothingPlaying
     ? _Lack.nothingPlaying
+    : reason == playingSongUnavailable
+    ? _Lack.unavailable
     : variable == AiVariable.lyrics
     ? _Lack.lyrics
     : _Lack.value;
@@ -212,6 +214,11 @@ class ComposerNoticeView extends ConsumerWidget {
           null,
           null,
         ),
+        _Lack.unavailable => (
+          l10n.aiChatSkillNoticeUnavailable(skill.name, tag(variable)),
+          null,
+          null,
+        ),
         _Lack.value => (
           l10n.aiChatSkillNoticeValue(skill.name, tag(variable)),
           null,
@@ -332,6 +339,9 @@ class ComposerNoticeView extends ConsumerWidget {
             _Lack.lyrics => l10n.aiChatNoticeMissingLyrics(tag(variable)),
             _Lack.queue => l10n.aiChatNoticeMissingQueue(tag(variable)),
             _Lack.nothingPlaying => l10n.aiChatNoticeMissingPlaying(
+              tag(variable),
+            ),
+            _Lack.unavailable => l10n.aiChatNoticeMissingUnavailable(
               tag(variable),
             ),
             _Lack.value => l10n.aiChatNoticeMissingValue(tag(variable)),

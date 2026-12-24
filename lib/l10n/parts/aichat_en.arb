@@ -1852,6 +1852,10 @@
   "@aiChatNoticeMissingValue": {"placeholders": {"variable": {"type": "String"}}},
   "aiChatSkillNoticeValue": "Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.",
   "@aiChatSkillNoticeValue": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
+  "aiChatNoticeMissingUnavailable": "The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "@aiChatNoticeMissingUnavailable": {"placeholders": {"variable": {"type": "String"}}},
+  "aiChatSkillNoticeUnavailable": "Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.",
+  "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
   "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
   "@aiChatSkillButtonTooltip": {}
 }

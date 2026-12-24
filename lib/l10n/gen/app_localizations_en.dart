@@ -14062,6 +14062,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiChatNoticeMissingUnavailable(String variable) {
+    return 'The assistant cannot read the playing song, so $variable cannot be filled. Nothing was sent; your text is still here.';
+  }
+
+  @override
+  String aiChatSkillNoticeUnavailable(String skill, String variable) {
+    return 'Skill $skill needs $variable but the assistant cannot read the playing song. Nothing was sent; your text is still here.';
+  }
+
+  @override
   String get aiChatSkillButtonTooltip =>
       'Choose a skill (or type / in the message box)';
 

@@ -140,7 +140,7 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     // A size limit is that of one model: another one has not refused anything.
     ref.listen(_chatTargetProvider, (previous, next) {
       if (previous != null && next != null && previous != next) {
-        _dropWhen((n) => n is NoticeSkillTooLarge || n is NoticeOversize);
+        _dropWhen(_isSizeNote);
       }
     });
     ref.listen(composerSettingsProvider.select((s) => s.enabledGroups), (
@@ -153,6 +153,9 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     });
     return null;
   }
+
+  static bool _isSizeNote(ComposerNotice note) =>
+      note is NoticeSkillTooLarge || note is NoticeOversize;
 
   void _dropSkillNotice() => _dropWhen((n) => n.skill != null);
 
@@ -167,9 +170,13 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     });
   }
 
+  /// The plugin and model a send starts with, for [set].
+  (String?, String?)? get target => ref.read(_chatTargetProvider);
+
   /// A result that comes back after the skill or the chat changed leaves no
-  /// note.
-  void set(ComposerNotice notice) {
+  /// note; nor does a size limit of another model than the one of [sentTo].
+  void set(ComposerNotice notice, {(String?, String?)? sentTo}) {
+    if (sentTo != null && sentTo != target && _isSizeNote(notice)) return;
     if (notice.skill case final owner?) {
       final open = ref.read(chatSessionProvider).conversationId;
       if (open != owner.conversationId ||

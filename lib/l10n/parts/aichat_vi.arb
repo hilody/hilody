@@ -1840,6 +1840,10 @@
   "@aiChatNoticeMissingValue": {"placeholders": {"variable": {"type": "String"}}},
   "aiChatSkillNoticeValue": "Skill {skill} cần {variable} nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.",
   "@aiChatSkillNoticeValue": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
+  "aiChatNoticeMissingUnavailable": "AI không đọc được bài đang phát nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "@aiChatNoticeMissingUnavailable": {"placeholders": {"variable": {"type": "String"}}},
+  "aiChatSkillNoticeUnavailable": "Skill {skill} cần {variable} nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.",
+  "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
   "aiChatSkillButtonTooltip": "Chọn skill (hoặc gõ / trong ô nhập)",
   "@aiChatSkillButtonTooltip": {}
 }

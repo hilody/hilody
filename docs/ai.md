@@ -281,7 +281,7 @@ the error and stack trace while storing `'tool failed'`.
 - **The chosen skill (`state/chat_view/composer_skill.dart`):** `send` takes it
   itself, so every caller carries it; a failed read is `SendFailed`, never a
   send without it. The choice per conversation (`composerSkillOverridesProvider`,
-  a skill or none) is in memory; without one `activeSkillProvider` follows the
+  a skill or none) is in memory; without one `composerSkillProvider` follows the
   latest user message, so after a restart a removed skill is back. A deleted
   skill reads as none. An accepted send stores what it sent as the choice
   unless the user chose meanwhile; `newConversation` and deleting clear it.

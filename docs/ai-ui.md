@@ -119,15 +119,18 @@ so swaps are seamless:
     too long a value, the whole block over the model's window) leaves a note
     carrying conversation and skill (`SkillOwner`), with [Bỏ skill] and no ×.
     It goes with that skill, the loaded song, a tool group switched on or an
-    edit of the text; a late result for another skill or chat shows none. The
+    edit of the text; a late result for another skill or chat shows none, nor
+    does a size refusal of another model than the chosen one. The
     size notes (the field's too) also go with another model or plugin. The
     listeners write after the frame: a paused one fires while the returning
     chat builds. A skill's missing variable does not mark the field.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height
-    and what is above the field scrolls; field and buttons stay.
+    and what is above the field scrolls. The field itself does not shrink:
+    six lines at 200 % in a chat under about 370 high still push the buttons
+    out.
   - **On messages:** the bubble shows "/ name" before the context chips, the
     answer's footer "time · model · / name", wrapping onto more lines, the dot
-    after a part. A turn that starts above the
+    after a part; its time opens by tap or focus, not by hover. A turn that starts above the
     loaded window takes its name from `latestUserSkillProvider`.
 - **Cards (`lib/src/ai/ui/cards/`):**
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,

@@ -12877,6 +12877,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String aiChatNoticeMissingUnavailable(String variable) {
+    return 'AI không đọc được bài đang phát nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
+  String aiChatSkillNoticeUnavailable(String skill, String variable) {
+    return 'Skill $skill cần $variable nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
+  }
+
+  @override
   String get aiChatSkillButtonTooltip => 'Chọn skill (hoặc gõ / trong ô nhập)';
 
   @override

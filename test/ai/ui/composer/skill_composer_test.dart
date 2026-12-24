@@ -365,6 +365,13 @@ void main() {
     expect(s.sends, isEmpty);
   });
 
+  testWidgets('phone: Enter stays a new line with no usable row', (t) async {
+    await _pump(t, size: _phone, skills: [_broken]);
+    await _type(t, '/');
+    // Not taken by the list, so the field gets it.
+    expect(await t.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+  });
+
   testWidgets('the list button opens the Skill page', (t) async {
     final s = await _pump(t);
     await _type(t, '/');
@@ -608,6 +615,7 @@ void main() {
     for (final (variable, reason, words) in [
       (AiVariable.lyrics, nothingPlaying, 'but nothing is playing'),
       (AiVariable.album, 'the song has no album', 'has no such value'),
+      (AiVariable.artist, playingSongUnavailable, 'cannot read the playing'),
     ]) {
       testWidgets('says why {{${variable.name}}} is missing', (t) async {
         await refused(
@@ -628,11 +636,13 @@ void main() {
           ]),
         );
         expect(
-          find.text(
-            reason == nothingPlaying
-                ? l10n.aiChatNoticeMissingPlaying('{{lyrics}}')
-                : l10n.aiChatNoticeMissingValue('{{album}}'),
-          ),
+          find.text(switch (reason) {
+            nothingPlaying => l10n.aiChatNoticeMissingPlaying('{{lyrics}}'),
+            playingSongUnavailable => l10n.aiChatNoticeMissingUnavailable(
+              '{{artist}}',
+            ),
+            _ => l10n.aiChatNoticeMissingValue('{{album}}'),
+          }),
           findsOneWidget,
         );
         expect(find.text('Find lyrics for this song'), findsNothing);
@@ -983,6 +993,34 @@ void main() {
           s.container
               .read(fakeChatBindingProvider.notifier)
               .set(installId: install, model: model);
+          await t.pump();
+          await t.pump();
+          expect(s.container.read(composerSendNoticeProvider), isNull);
+        });
+      }
+
+      for (final byChip in [false, true]) {
+        testWidgets('$what: a refusal after a switch of the model leaves no '
+            'note${byChip ? ' (prompt chip)' : ''}', (t) async {
+          final s = await pumpComposer(t, promptChips: true);
+          s.container.read(fakeSkillsProvider.notifier).set(_all);
+          await _choose(s, _run);
+          final gate = s.session.sendGate = Completer<void>();
+          s.session.sendResult = result;
+          if (byChip) {
+            await t.tap(find.byType(KChip).first);
+          } else {
+            await _type(t, 'hỏi');
+            await pressEnter(t);
+          }
+          await t.pump();
+          expect(s.sends, hasLength(1));
+          s.container
+              .read(fakeChatBindingProvider.notifier)
+              .set(installId: 'p1', model: 'm2');
+          await t.pump();
+          await t.pump();
+          gate.complete();
           await t.pump();
           await t.pump();
           expect(s.container.read(composerSendNoticeProvider), isNull);

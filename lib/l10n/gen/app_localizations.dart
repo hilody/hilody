@@ -19069,6 +19069,18 @@ abstract class AppLocalizations {
   /// **'Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.'**
   String aiChatSkillNoticeValue(String skill, String variable);
 
+  /// No description provided for @aiChatNoticeMissingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
+  String aiChatNoticeMissingUnavailable(String variable);
+
+  /// No description provided for @aiChatSkillNoticeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.'**
+  String aiChatSkillNoticeUnavailable(String skill, String variable);
+
   /// No description provided for @aiChatSkillButtonTooltip.
   ///
   /// In en, this message translates to:
