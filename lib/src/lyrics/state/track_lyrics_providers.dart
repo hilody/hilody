@@ -6,6 +6,8 @@ import 'package:logging/logging.dart';
 import '../../foundation/async/cancel_token.dart';
 import '../../library/domain/cloud/cloud_lyrics.dart';
 import '../../media/domain/track_id.dart';
+import '../../platform/domain/network_cost.dart';
+import '../../platform/state/network_cost_provider.dart';
 import '../../playback/domain/playable.dart';
 import '../../playback/domain/remote_origin.dart';
 import '../../playback/state/playback_data_providers.dart';
@@ -177,9 +179,15 @@ final cloudLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
     }
     final playable = (await resolver.resolve([id]))[id];
     if (cloudCancel.isCancelled) return const LocalLyricsRead();
-    if (playable is! RemoteStream || playable.origin is! CloudOrigin) {
-      return const LocalLyricsRead();
-    }
+    // A cloud track keeps its server lyrics when it plays from a local copy.
+    // With no network there is nothing to wait for.
+    final ask = switch (playable) {
+      RemoteStream(:final origin) => origin is CloudOrigin,
+      LocalCopy() =>
+        ref.read(networkCostProvider).current != NetworkCostLevel.offline,
+      _ => false,
+    };
+    if (!ask) return const LocalLyricsRead();
     final result = await _readCloudLyrics(
       id,
       cloudLyrics,
@@ -252,7 +260,9 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     final wantsCloudFetch = lookup && !f.off && (pin.value == null || f.file);
     if (wantsCloudFetch) {
       final cloudRead = ref.watch(cloudLyricsReadProvider(id));
-      if (cloudRead.isLoading && !cloudRead.hasValue) {
+      // Lyrics embedded in a local copy show without waiting for the server.
+      final embedded = result.tag != null || result.lrc != null;
+      if (cloudRead.isLoading && !cloudRead.hasValue && !embedded) {
         return const LyricsLoading();
       }
       cloudResult = cloudRead.value;
