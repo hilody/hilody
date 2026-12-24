@@ -16,6 +16,7 @@ import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/ui/composer/composer_notice.dart';
 import 'package:hilody/src/ai/ui/composer/skill_slash.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -649,6 +650,22 @@ void main() {
         );
       });
     }
+
+    testWidgets('does not paint the same variable in the field', (t) async {
+      await _pump(t);
+      expect(
+        missingVariableNames(
+          NoticeMissingData([
+            const VariableIssue(
+              FillMissing(AiVariable.lyrics, 'none'),
+              skillName: 'DJ',
+            ),
+            const VariableIssue(FillMissing(AiVariable.queue, 'empty')),
+          ]),
+        ),
+        {'queue'},
+      );
+    });
 
     testWidgets('goes with another pick', (t) async {
       final s = await refused(t);

@@ -44,8 +44,9 @@ _Lack _lack(AiVariable variable, String reason) => variable == AiVariable.queue
 /// paint them as warnings.
 Set<String> missingVariableNames(ComposerNotice? notice) => {
   if (notice is NoticeMissingData)
+    // The skill's own are not in the field, even when the names match.
     for (final i in notice.issues)
-      if (i is VariableIssue)
+      if (i is VariableIssue && i.skillName == null)
         switch (i.issue) {
           FillMissing(:final variable) => variable.name,
           FillGroupOff(:final variable) => variable.name,
