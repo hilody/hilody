@@ -15,6 +15,7 @@ import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../detail/detail_hint.dart';
 import '../menus/online_card_menu_present.dart';
 import '../search/online_locations.dart';
+import 'online_card_lines.dart' show onlineCardArtist;
 import 'online_row_actions.dart';
 
 /// Plays [card] (a track) with the queue the caller's list gave it.
@@ -116,7 +117,10 @@ class OnlineCardActions extends ConsumerWidget {
           ? null
           : () => context.push<void>(
               page,
-              extra: DetailHint(title: card.title, owner: card.artist),
+              extra: DetailHint(
+                title: card.title,
+                owner: onlineCardArtist(card),
+              ),
             );
       open = page == null
           ? null

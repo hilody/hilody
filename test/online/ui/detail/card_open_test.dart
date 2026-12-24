@@ -175,6 +175,33 @@ void main() {
     expect(hint.owner, isNull);
   });
 
+  testWidgets('a playlist listing several artists keeps them as its owner', (
+    tester,
+  ) async {
+    final extras = <Object?>[];
+    await _pump(
+      tester,
+      (_) => const _Cell(
+        OnlineCardTile(
+          card: OnlineCard(
+            kind: OnlineCardKind.playlist,
+            id: 'pl',
+            title: 'Duets',
+            artists: [
+              CardRef(name: 'Dua Lipa'),
+              CardRef(name: 'Elton John'),
+            ],
+          ),
+          listKey: _listKey,
+        ),
+      ),
+      extras: extras,
+    );
+    await tester.tap(find.text('Duets'));
+    await tester.pumpAndSettle();
+    expect((extras.single! as DetailHint).owner, 'Dua Lipa, Elton John');
+  });
+
   testWidgets('a tile of a plugin without the script does nothing', (
     tester,
   ) async {
