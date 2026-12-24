@@ -11,13 +11,14 @@ class KFlightLayer {
     this.fromVisible,
     this.toVisible,
     this.horizontalCurve,
-    this.reaches = false,
+    this.reaches,
     required this.builder,
   });
 
   /// The piece draws past its box (it turns): it is clipped only where the
-  /// visible rect cuts its top or bottom, never at the sides.
-  final bool reaches;
+  /// visible rect cuts its top or bottom, never at the sides. Read every
+  /// tick: the surface that says so may not be built when the flight is.
+  final bool Function()? reaches;
 
   /// Read every tick, in the flight's own coordinates. Null when the start
   /// surface is gone: the piece fades in at [to] instead of flying.
@@ -133,7 +134,7 @@ class KSharedFlight extends StatelessWidget {
         _positioned(
           rect: from,
           visible: fromVis ?? from,
-          reaches: layer.reaches,
+          reaches: layer.reaches?.call() ?? false,
           child: RepaintBoundary(child: layer.builder(context, from, 0)),
         ),
       ];
@@ -181,7 +182,7 @@ class KSharedFlight extends StatelessWidget {
       _positioned(
         rect: rect,
         visible: vis,
-        reaches: layer.reaches,
+        reaches: layer.reaches?.call() ?? false,
         child: RepaintBoundary(child: layer.builder(context, rect, t)),
       ),
     ];

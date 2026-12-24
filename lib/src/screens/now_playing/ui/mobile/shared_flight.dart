@@ -25,7 +25,7 @@ List<KFlightLayer> flightLayers(
     KFlightLayer(
       from: () => from.rectOf(FlightPiece.cover, ancestor: ancestor()),
       to: () => to.rectOf(FlightPiece.cover, ancestor: destAncestor()),
-      reaches: from.look?.coverTurn != null || to.look?.coverTurn != null,
+      reaches: () => from.look?.coverTurn != null || to.look?.coverTurn != null,
       fromVisible: () =>
           from.visibleRectOf(FlightPiece.cover, ancestor: ancestor()),
       toVisible: () =>
@@ -84,7 +84,7 @@ List<KFlightLayer> queueFlightLayers(
   KFlightLayer(
     from: () => source.rectOf(FlightPiece.cover),
     to: () => strip.cover,
-    reaches: source.look?.coverTurn != null,
+    reaches: () => source.look?.coverTurn != null,
     fromVisible: () => source.visibleRectOf(FlightPiece.cover),
     builder: (context, rect, t) => GestureDetector(
       onTap: onTapPiece,

@@ -11,6 +11,7 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/playback/domain/now_playing_cover.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/play_mark_for.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
@@ -123,6 +124,21 @@ Offset _onArm(WidgetTester tester) {
   final (end, _) = g.armAt(g.angleOf(fraction));
   return tester.getTopLeft(find.byType(KTonearm)) +
       Offset.lerp(g.pivot, end, 0.6)!;
+}
+
+/// The flying label has no straight side: the screen itself cuts what is past
+/// it.
+void _expectNoStraightSide(WidgetTester tester) {
+  final clip = find.ancestor(
+    of: find.byType(StripCover),
+    matching: find.byType(ClipRect),
+  );
+  if (clip.evaluate().isEmpty) return;
+  final size = tester.getSize(clip.first);
+  final cut = tester.widget<ClipRect>(clip.first).clipper?.getClip(size);
+  if (cut == null) return;
+  expect(cut.left, lessThan(0));
+  expect(cut.right, greaterThan(size.width));
 }
 
 void main() {
@@ -650,22 +666,7 @@ void main() {
               ? Matrix4.identity()
               : tester.widget<Transform>(turn.first).transform;
           final turned = math.atan2(matrix.entry(1, 0), matrix.entry(0, 0));
-          // It has no straight side: the screen itself cuts what is past it.
-          final clip = find.ancestor(
-            of: flying,
-            matching: find.byType(ClipRect),
-          );
-          if (clip.evaluate().isNotEmpty) {
-            final size = tester.getSize(clip.first);
-            final cut = tester
-                .widget<ClipRect>(clip.first)
-                .clipper
-                ?.getClip(size);
-            if (cut != null) {
-              expect(cut.left, lessThan(0));
-              expect(cut.right, greaterThan(size.width));
-            }
-          }
+          _expectNoStraightSide(tester);
           if (!sawStart) {
             sawStart = true;
             // It leaves from the label, at the label's angle.
@@ -684,5 +685,43 @@ void main() {
         await settleIo(tester);
       },
     );
+  }
+
+  for (final drag in [false, true]) {
+    testWidgets('the label has no straight side on the way up from the mini '
+        'player, by ${drag ? 'drag' : 'tap'}', (tester) async {
+      await _open(tester, kind: NowPlayingCoverKind.turntable, cover: true);
+      collapsePlayer(tester);
+      await tester.pump();
+      await settlePanel(tester);
+      await settleIo(tester);
+      var seen = 0;
+      Future<void> frame() async {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(StripCover).evaluate().isEmpty) return;
+        _expectNoStraightSide(tester);
+        seen++;
+      }
+
+      if (drag) {
+        final g = await tester.startGesture(
+          tester.getCenter(find.byType(MiniPlayer)),
+        );
+        for (var i = 0; i < 20; i++) {
+          await g.moveBy(const Offset(0, -30));
+          await frame();
+        }
+        await g.up();
+      } else {
+        await tester.tap(find.byType(MiniPlayer));
+        await tester.pump();
+      }
+      for (var i = 0; i < 80 && !panelState(tester).settled.value; i++) {
+        await frame();
+      }
+      expect(seen, greaterThan(5));
+      await settlePanel(tester, maxFrames: 120);
+      await settleIo(tester);
+    });
   }
 }
