@@ -254,6 +254,8 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Card peeking over a player page's bottom edge (swipeable pages) | `KBottomDeck`, `KDeckPage`, `KDeckRow` (height: `KBottomDeck.heightOf`; a taller `row` from `tallRowHeights` draws a page's `tall` content, given the page's size, whose lower edge fades unless `fade` is off; `KBottomDeck.pageShownOf` says whether that page is on screen); at most `KLayout.sheet` wide, the page gives it its side margins. A page's `action` word is always whole: its `text` is cut instead |
 | Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
 | Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |
+| Round control for one value (ring from min to max; drag up / right, double tap to 0, wheel, arrows, Page Up / Down) | `KKnob` (`onChanged`, `onCommitted`, `onCanceled`) |
+| A surface whose press must not scroll the page or move the sheet (press and hold, drag in any direction) | `KDragArea` |
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
