@@ -694,9 +694,9 @@ Future<int> _retireSavedPolicyExcluded(
   return changed;
 }
 
-/// Repairs legacy `missing` saved policy-excluded WebDAV rows under live,
-/// non-absent library roots so unchanged roots or offline startup GC cannot
-/// delete them before a full listing visits their folder.
+/// Repairs legacy `missing` saved policy-excluded rows of accounts with library
+/// folders, under live, non-absent roots, so unchanged roots or offline startup
+/// GC cannot delete them before a full listing visits their folder.
 Future<int> repairLegacyMissingPolicyExcluded(
   AppDatabase db, {
   required int now,
@@ -708,12 +708,20 @@ Future<int> repairLegacyMissingPolicyExcluded(
         'SELECT 1 FROM tracks t '
         'JOIN sources s ON s.id = t.source_id '
         "WHERE t.status = '${TrackStatus.missing}' "
-        "AND s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}'"
+        'AND s.deleted_at IS NULL AND EXISTS '
+        '(SELECT 1 FROM remote_library_folders f '
+        'WHERE f.source_id = s.id AND f.deleted_at IS NULL)'
         '${sourceId == null ? '' : ' AND t.source_id = ?'} '
         'AND ${_savedTrackClause('t')} '
         'LIMIT 1',
         variables: [if (sourceId != null) Variable.withInt(sourceId)],
-        readsFrom: {db.tracks, db.sources, db.playlistEntries, db.playlists},
+        readsFrom: {
+          db.tracks,
+          db.sources,
+          db.remoteLibraryFolders,
+          db.playlistEntries,
+          db.playlists,
+        },
       )
       .getSingleOrNull();
   if (hasMissing == null) return 0;
@@ -725,7 +733,9 @@ Future<int> repairLegacyMissingPolicyExcluded(
           'FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
           'JOIN source_mounts sm ON sm.source_id = s.id '
-          "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
+          'WHERE s.deleted_at IS NULL AND EXISTS '
+          '(SELECT 1 FROM remote_library_folders f '
+          'WHERE f.source_id = s.id AND f.deleted_at IS NULL) '
           "AND t.status = '${TrackStatus.missing}'"
           '${sourceId == null ? '' : ' AND t.source_id = ?'} '
           'AND ${_savedTrackClause('t')}',
@@ -734,6 +744,7 @@ Future<int> repairLegacyMissingPolicyExcluded(
             db.tracks,
             db.sources,
             db.sourceMounts,
+            db.remoteLibraryFolders,
             db.playlistEntries,
             db.playlists,
           },

@@ -7,11 +7,13 @@ import 'package:drift/drift.dart'
         QueryExecutor,
         QueryInterceptor,
         TransactionExecutor,
+        Value,
         Variable,
         driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/scan_state_reader_impl.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
@@ -947,6 +949,36 @@ void main() {
     expect(remaining.containsKey(savedAbsent), isFalse);
     expect(remaining.containsKey(savedMp3), isFalse);
   });
+  test(
+    'runTrackGc repairs a source of any kind that has a library folder',
+    () async {
+      final source = await f.db
+          .into(f.db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: 'third',
+              kind: 'third',
+              name: 'third',
+              addedAt: 0,
+              updatedAt: 0,
+            ),
+          );
+      await f.db
+          .into(f.db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(source), addedAt: 0),
+          );
+      await addRemoteLibraryFolder(f.db, source, 'a', 'a', 0);
+      await f.db.customStatement(
+        "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+        "VALUES('third/a/v.mp4',?,'a/v.mp4','a/v.mp4','Song','missing',1,0,5,1,1)",
+        [source],
+      );
+
+      await runTrackGc(f.db, now: 5 + missingGraceMs + 1000);
+      expect((await tracks()).single.status, TrackStatus.remote);
+    },
+  );
   test('complete listing retires already-missing saved policy-excluded rows while keeping unsaved and non-excluded rows missing', () async {
     await f.repo.addLibraryFolder(uid, 'a');
     final source = await (f.db.select(
@@ -1103,8 +1135,12 @@ void main() {
       spy.selects.where((s) => s.sql.contains('source_mounts')),
       everyElement(predicate<({String sql, bool inTx})>((s) => s.inTx)),
     );
+    final folderReads = spy.selects.where(
+      (s) => s.sql.startsWith('SELECT * FROM remote_library_folders'),
+    );
+    expect(folderReads, isNotEmpty);
     expect(
-      spy.selects.where((s) => s.sql.contains('remote_library_folders')),
+      folderReads,
       everyElement(predicate<({String sql, bool inTx})>((s) => s.inTx)),
     );
     expect(spy.updates, isNotEmpty);
