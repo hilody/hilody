@@ -165,6 +165,65 @@ class SongDetailSection {
   final Widget Function(BuildContext context, int trackId) build;
 }
 
+/// The UI of the local copies. A null function draws nothing at its place.
+class LocalCopiesUi {
+  const LocalCopiesUi({
+    this.menuRows,
+    this.rowMark,
+    this.headerLine,
+    this.removalNote,
+  });
+
+  /// Menu rows for [target], worded in [locale]; empty = no row.
+  final Future<List<KeepRow>> Function(KeepTarget target, Locale locale)?
+  menuRows;
+
+  /// The state mark on the row of track [trackId]. Always returns a widget:
+  /// it listens to the extension's own state and draws at zero size when it
+  /// has nothing to show.
+  final Widget Function(BuildContext context, int trackId)? rowMark;
+
+  /// The line under the title of a playlist or an album. Same rule as [rowMark].
+  final Widget Function(BuildContext context, KeepTarget target)? headerLine;
+
+  /// The line in the dialog that removes the account [sourceUid]. Same rule
+  /// as [rowMark].
+  final Widget Function(BuildContext context, String sourceUid)? removalNote;
+}
+
+/// What the user points at. The app builds it; the extension only reads it.
+class KeepTarget {
+  const KeepTarget({required this.trackIds, this.kind, this.key, this.title});
+
+  final List<int> trackIds;
+
+  /// `'playlist'` or `'album'`; null = one or several loose tracks.
+  final String? kind;
+
+  /// `playlists.uid` is stable. An album key changes when tags are edited or
+  /// the album grouping changes: it is only a hint, an album is recognised by
+  /// [trackIds].
+  final String? key;
+  final String? title;
+}
+
+/// One menu row an extension adds for a [KeepTarget].
+class KeepRow {
+  const KeepRow({
+    required this.icon,
+    required this.title,
+    this.locked = false,
+    required this.run,
+  });
+
+  final IconData icon;
+  final String title;
+
+  /// Drawn dimmed with the Pro mark and not tappable.
+  final bool locked;
+  final Future<void> Function(BuildContext context) run;
+}
+
 /// Widget in the right side of the desktop top bar.
 class TopBarAction {
   const TopBarAction({
