@@ -368,6 +368,30 @@ void main() {
     expect(_chip(_run.name), findsNothing);
   });
 
+  testWidgets('nothing is sent while the skill is read', (t) async {
+    final held = Completer<SkillPart?>();
+    final s = await pumpComposer(
+      t,
+      promptChips: true,
+      overrides: [
+        fakeLatestSkillProvider.overrideWithValue((_, _) => held.future),
+      ],
+    );
+    await _type(t, 'hỏi');
+    await pressEnter(t);
+    await t.tap(byAnyIconButton('Send'), warnIfMissed: false);
+    await t.tap(find.byType(KChip).first, warnIfMissed: false);
+    await t.pump();
+    expect(s.sends, isEmpty);
+    expect(s.controller.text, 'hỏi');
+
+    held.complete(null);
+    await t.pump();
+    await t.pump();
+    await pressEnter(t);
+    expect(s.sends, ['send hỏi']);
+  });
+
   group('a note about the skill', () {
     SkillOwner owner(AiSkill s, {int chat = 1}) =>
         SkillOwner(conversationId: chat, skillId: s.id, name: s.name);

@@ -41,7 +41,7 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
   /// The skill button: a light icon, the tonal disc of the same box while a
   /// skill is chosen.
   Widget _skillButton(AppLocalizations l10n, ColorScheme scheme) {
-    final skill = ref.watch(composerSkillProvider);
+    final skill = ref.watch(composerSkillProvider).value;
     final open = widget.view.skillPickerEnabled
         ? () => showSkillPicker(context, ref, anchor: _skillKey)
         : null;

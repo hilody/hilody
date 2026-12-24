@@ -155,7 +155,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
     final scheme = Theme.of(context).colorScheme;
     final view = ref.watch(composerViewProvider);
     final notice = view.notice;
-    final skill = ref.watch(composerSkillProvider);
+    final skill = ref.watch(composerSkillProvider).value;
     return ComposerField(
       controller: widget.controller,
       focusNode: widget.focusNode,

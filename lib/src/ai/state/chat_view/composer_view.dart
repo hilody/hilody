@@ -118,7 +118,8 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     // A skill note goes when its skill stops being the chosen one, the loaded
     // song changes or a tool group is switched on.
     ref.listen(composerSkillProvider, (_, next) {
-      if (state?.skill case final owner? when next?.id != owner.skillId) {
+      if (next case AsyncData(:final value)
+          when state?.skill != null && value?.id != state?.skill?.skillId) {
         state = null;
       }
     });
@@ -144,7 +145,7 @@ class ComposerSendNotice extends Notifier<ComposerNotice?> {
     if (notice.skill case final owner?) {
       final open = ref.read(chatSessionProvider).conversationId;
       if (open != owner.conversationId ||
-          ref.read(composerSkillProvider)?.id != owner.skillId) {
+          ref.read(composerSkillProvider).value?.id != owner.skillId) {
         return;
       }
     }
@@ -167,7 +168,8 @@ final composerSendNoticeProvider =
 /// Lock table: while the model streams or a tool runs, the button is Stop and
 /// the pickers and prompt chips are locked; the field stays editable. While a
 /// card waits for the user, everything stays on (a new message denies the
-/// card). Sending needs a ready plugin and no struck chip.
+/// card). Sending needs a ready plugin and no struck chip, and waits (the
+/// prompt chips too) while the skill of the next message is read.
 class ComposerView {
   const ComposerView({
     required this.action,
@@ -224,11 +226,13 @@ ComposerView deriveComposerView({
   List<ChipPart> struckChips = const [],
   ComposerNotice? sendNotice,
   String? removedPluginName,
+  bool skillLoading = false,
 }) {
   final locked = turn == TurnState.streaming || turn == TurnState.runningTools;
   final gone =
       readiness is ChatPluginRemoved || readiness is ChatPluginReinstalled;
-  final canSend = !locked && readiness is ChatReady && struckChips.isEmpty;
+  final canSend =
+      !locked && !skillLoading && readiness is ChatReady && struckChips.isEmpty;
   final tools = plugin != null && model != null
       ? plugin.spec.capabilitiesOf(model).tools
       : true;
@@ -245,7 +249,7 @@ ComposerView deriveComposerView({
     pluginPickerEnabled: !locked,
     modelPickerEnabled: !locked && !gone,
     permissionPickerEnabled: !locked,
-    promptChipsEnabled: !locked,
+    promptChipsEnabled: !locked && !skillLoading,
     skillPickerEnabled: !locked,
     modelNeeded: readiness is ChatNeedsModel,
     permission: permission,
@@ -317,6 +321,9 @@ final composerViewProvider = Provider<ComposerView>((ref) {
     ],
     sendNotice: ref.watch(composerSendNoticeProvider),
     removedPluginName: removedName,
+    skillLoading: ref.watch(
+      composerSkillProvider.select((s) => s is AsyncLoading),
+    ),
   );
 });
 

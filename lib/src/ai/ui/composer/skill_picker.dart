@@ -32,7 +32,7 @@ Future<void> showSkillPicker(
   final chosen = await showSelectionPicker<String>(
     context,
     anchor: anchor,
-    selected: ref.read(composerSkillProvider)?.id ?? _none,
+    selected: ref.read(composerSkillProvider).value?.id ?? _none,
     title: Text(l10n.aiChatSkillButton),
     header: Text(l10n.aiChatSkillPickerCaption),
     footerAction: SelectionPickerAction(

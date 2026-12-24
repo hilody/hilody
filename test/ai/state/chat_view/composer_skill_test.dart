@@ -11,6 +11,7 @@ import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
 
 import '../../../support/async_settle.dart';
@@ -89,14 +90,18 @@ void main() {
       if (m.message.role == AiMessageRole.user) skillOf(m.message.parts),
   ];
 
-  /// Keeps the active skill alive like a composer does.
+  /// Keeps the shown skill alive like a composer does.
   void watchActive() {
-    final sub = t.container.listen(activeSkillProvider, (_, _) {});
+    final sub = t.container.listen(composerSkillProvider, (_, _) {});
     addTearDown(sub.close);
   }
 
-  Future<String?> activeName() async =>
-      (await t.container.read(activeSkillProvider.future))?.name;
+  AsyncValue<AiSkill?> shown() => t.container.read(composerSkillProvider);
+
+  Future<String?> activeName() async {
+    await until(() => shown() is! AsyncLoading);
+    return shown().value?.name;
+  }
 
   /// A send held after its message was prepared, [meanwhile] run, released.
   Future<void> sendDuring(void Function() meanwhile) async {
@@ -125,8 +130,8 @@ void main() {
     choices().remove(openId());
     final id = await makeSkill('DJ');
     final seen = <String?>[];
-    final sub = t.container.listen(activeSkillProvider, (_, next) {
-      if (next.hasValue) seen.add(next.value?.name);
+    final sub = t.container.listen(composerSkillProvider, (_, next) {
+      seen.add(next.value?.name);
     });
     addTearDown(sub.close);
     choices().choose(openId(), SkillChoice.skill(id));
@@ -303,7 +308,7 @@ void main() {
     final gate = store.holdSkill = Completer<void>();
     watchActive();
     await pumpEventQueue();
-    expect(t.container.read(activeSkillProvider).hasValue, isFalse);
+    expect(shown(), isA<AsyncLoading<AiSkill?>>());
 
     var done = false;
     final sending = t.sendAndWait('again').then((_) => done = true);
@@ -314,20 +319,43 @@ void main() {
     expect((await sentSkills()).last!.name, 'DJ');
   });
 
-  test('a failed read sends nothing and is read again next time', () async {
+  test(
+    'after a failed read a send shows the skill, the next takes it',
+    () async {
+      await pick('DJ');
+      await t.sendAndWait('hi');
+      choices().remove(openId());
+      watchActive();
+      store.failSkill = true;
+
+      expect(await t.session.send('again'), isA<SendFailed>());
+      expect(await sentSkills(), hasLength(1));
+      await until(() => shown().hasError);
+
+      store.failSkill = false;
+      expect(await t.session.send('again'), isA<SendFailed>());
+      expect(await sentSkills(), hasLength(1));
+      expect(await activeName(), 'DJ');
+
+      await t.sendAndWait('again');
+      expect((await sentSkills()).last!.name, 'DJ');
+    },
+  );
+
+  test('nothing can be sent while the skill is read', () async {
     await pick('DJ');
     await t.sendAndWait('hi');
     choices().remove(openId());
-    watchActive();
-    store.failSkill = true;
+    final gate = store.holdSkill = Completer<void>();
+    final view = t.container.listen(composerViewProvider, (_, _) {});
+    addTearDown(view.close);
+    await pumpEventQueue();
+    expect(view.read().canSend, isFalse);
+    expect(view.read().promptChipsEnabled, isFalse);
 
-    expect(await t.session.send('again'), isA<SendFailed>());
-    expect(await sentSkills(), hasLength(1));
-    await until(() => t.container.read(activeSkillProvider).hasError);
-
-    store.failSkill = false;
-    await t.sendAndWait('again');
-    expect((await sentSkills()).last!.name, 'DJ');
+    gate.complete();
+    await until(() => view.read().canSend);
+    expect(view.read().promptChipsEnabled, isTrue);
   });
 
   test('a failed skill list sends nothing and is read again', () async {
@@ -340,6 +368,8 @@ void main() {
     expect(await sentSkills(), isEmpty);
 
     await db.customStatement('ALTER TABLE gone RENAME TO ai_skills');
+    expect(await t.session.send('hi'), isA<SendFailed>());
+    expect(await sentSkills(), isEmpty);
     await t.sendAndWait('hi');
     expect((await sentSkills()).single!.name, 'DJ');
   });
