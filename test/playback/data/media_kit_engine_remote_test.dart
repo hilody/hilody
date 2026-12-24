@@ -218,6 +218,34 @@ void main() {
 
   const fileSpeed = 'file-local-options/speed';
 
+  test('the hook pins the file that came with a format, and only it', () async {
+    const pin = 'file-local-options/demuxer-lavf-format';
+    Future<String?> pinnedFor(String path) async {
+      mpv.props.remove(pin);
+      mpv.props['path'] = path;
+      await engine.runLoadHookForTest();
+      return mpv.props[pin];
+    }
+
+    EngineMedia copy(int id, String name, String format, {int handoff = 1}) =>
+        EngineMedia(_tok(id, handoff), '/data/offline/$name', format: format);
+
+    await engine.load(
+      copy(1, '1 a.flac', 'flac'),
+      next: copy(2, '2.ogg', 'ogg', handoff: 2),
+      play: false,
+    );
+    expect(await pinnedFor('/data/offline/1 a.flac'), 'flac');
+    expect(await pinnedFor('file:///data/offline/1%20a.flac'), 'flac');
+    expect(await pinnedFor('/data/offline/2.ogg'), 'ogg');
+    expect(await pinnedFor('/music/own.flac'), isNull);
+
+    // mpv may still be opening the replaced next.
+    await engine.setNext(copy(3, '3.wav', 'wav', handoff: 3));
+    expect(await pinnedFor('/data/offline/2.ogg'), 'ogg');
+    expect(await pinnedFor('/data/offline/3.wav'), 'wav');
+  });
+
   test(
     'H1: a speed change while the remote current waits survives its hook',
     () async {

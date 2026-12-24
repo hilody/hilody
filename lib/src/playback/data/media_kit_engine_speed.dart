@@ -1,5 +1,18 @@
 part of 'media_kit_engine.dart';
 
+/// [path] without a `file://` prefix or percent escapes, to compare what mpv
+/// reports with what it was given.
+String _plainPath(String path) {
+  final raw = path.startsWith('file://') ? path.substring(7) : path;
+  try {
+    return Uri.decodeComponent(raw);
+  } on ArgumentError {
+    return raw;
+  } on FormatException {
+    return raw;
+  }
+}
+
 /// The command chain can be busy opening the file when its hook runs. Keep
 /// these two entries up to date at the call, before queuing any mpv work.
 class _FileSpeeds {
@@ -58,22 +71,11 @@ class _FileSpeeds {
     for (final file in files) {
       if (path == file.path || path == file.uri) return file.token;
     }
-    final plain = _plain(path);
+    final plain = _plainPath(path);
     for (final file in files) {
-      if (plain == _plain(file.path)) return file.token;
+      if (plain == _plainPath(file.path)) return file.token;
     }
     return null;
-  }
-
-  String _plain(String path) {
-    final raw = path.startsWith('file://') ? path.substring(7) : path;
-    try {
-      return Uri.decodeComponent(raw);
-    } on ArgumentError {
-      return raw;
-    } on FormatException {
-      return raw;
-    }
   }
 
   /// Speed is best effort, independent of the remote pins. No commands or

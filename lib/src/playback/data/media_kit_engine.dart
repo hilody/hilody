@@ -100,6 +100,11 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final _slots = HandedOutSlots();
   final _speeds = _FileSpeeds();
 
+  /// Local paths whose demuxer is pinned, oldest first. A replaced next keeps
+  /// its entry: mpv may still be opening it.
+  final _formats = <String, String>{};
+  static const _formatsKept = 8;
+
   /// Longest wait for each part of the teardown.
   final Duration disposeBound;
 
@@ -344,6 +349,8 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // so the first value after it must not be filtered as a repeat.
     _lastSounding = null;
     _speeds.load(current, next, _open.next);
+    _noteFormat(current);
+    _noteFormat(next);
     if (current.remote) {
       return _loadRemote(current, next: next, play: play, start: start);
     }
@@ -394,12 +401,34 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   @override
   Future<void> setNext(EngineMedia? next) {
     _speeds.replaceNext(next, _open.next);
+    _noteFormat(next);
     // A replaced or cleared next is given up at the call, not when the chain
     // gets to it (the same URL keeps its resolve). This also covers a next
     // kept by a waiting current open, which would otherwise be appended later.
     _open.abandonNextExcept(next != null && next.remote ? _urlOf(next) : null);
     if (_open.onSetNext(next)) return Future.value(); // handed after the open
     return _run(() => _setNext(next));
+  }
+
+  void _noteFormat(EngineMedia? media) {
+    if (media == null || media.remote) return;
+    _formats.remove(media.path);
+    final format = media.format;
+    if (format == null) return;
+    _formats[media.path] = format;
+    if (_formats.length > _formatsKept) _formats.remove(_formats.keys.first);
+  }
+
+  /// The format of what mpv calls [path]: the path itself or its file URI.
+  String? _formatOf(String path) {
+    if (_formats.isEmpty) return null;
+    final exact = _formats[path];
+    if (exact != null) return exact;
+    final plain = _plainPath(path);
+    for (final MapEntry(key: file, value: format) in _formats.entries) {
+      if (plain == _plainPath(file)) return format;
+    }
+    return null;
   }
 
   Future<void> _setNext(EngineMedia? next) async {
