@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/state/equalizer_editor.dart';
@@ -191,5 +193,61 @@ void main() {
       await settle(tester);
     }
     expect(host.saved.gains, [0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+  });
+
+  testWidgets('one knob drag takes the whole zone to the end and back', (
+    tester,
+  ) async {
+    const start = <double>[10, 6, 2, -2, 0, 0, 0, 0, 0, 0];
+    final host = await openEqualizer(tester, size: _tall, state: _on(start));
+    final bass = tester.getCenter(find.byType(KKnob).first);
+    var drag = await dragUp(tester, bass, 30 * KKnob.pixelsPerUnit);
+    expect(host.heard.gains.sublist(0, 4), [12, 12, 12, 12]);
+    await drag.moveBy(const Offset(0, 29 * KKnob.pixelsPerUnit));
+    await tester.pump();
+    await drag.up();
+    await settle(tester);
+    expect(host.saved.gains.sublist(0, 4), [11, 7, 3, -1]);
+
+    drag = await dragUp(tester, bass, -40 * KKnob.pixelsPerUnit);
+    await drag.up();
+    await settle(tester);
+    expect(host.saved.gains.sublist(0, 4), [-12, -12, -12, -12]);
+  });
+
+  testWidgets('keys and the wheel reach the end of a zone too', (tester) async {
+    // The average already rounds to 12, one band has room left.
+    final host = await openEqualizer(
+      tester,
+      size: desktopSize,
+      state: _on(const [0, 0, 0, 0, 0, 0, 0, 12, 12, 11]),
+    );
+    final knob = find.byType(KKnob).last;
+    await tester.ensureVisible(knob);
+    await tester.pump();
+    await tester.tap(knob);
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await settle(tester);
+    expect(host.saved.gains[9], 11.5);
+    final mouse = TestPointer(9, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(tester.getCenter(knob)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, -50)));
+    await settle(tester);
+    expect(host.saved.gains.sublist(7), [12, 12, 12]);
+  });
+
+  testWidgets('tap then drag moves the band instead of zeroing it', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester, state: _on(_at(3, 4)));
+    final at = dotOf(tester, 3);
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 150));
+    // Past the touch slop: a drag, not the second tap.
+    final drag = await dragUp(tester, at, 4 * phonePixelsPerDb);
+    await drag.up();
+    await settle(tester);
+    expect(host.saved.gains, _at(3, 8));
   });
 }

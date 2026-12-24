@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -107,6 +108,42 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
   void _knobCanceled() {
     _knobFrom = null;
     _editor.cancel();
+  }
+
+  /// The knob shows the average of its zone and moves every band by as much,
+  /// until the last band reaches the end of the range.
+  Widget _zoneKnob(
+    BuildContext context,
+    int zone,
+    List<double> gains,
+    bool enabled,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final (first, last) = equalizerZones[zone];
+    final from = _knobFrom ?? gains;
+    final bands = from.sublist(first, last + 1);
+    final level = equalizerZoneLevel(from, zone);
+    return KKnob(
+      value: equalizerZoneLevel(gains, zone),
+      min: -equalizerMaxDb,
+      max: equalizerMaxDb,
+      reachMin: level - equalizerMaxDb - bands.reduce(math.max),
+      reachMax: level + equalizerMaxDb - bands.reduce(math.min),
+      step: equalizerStepDb,
+      pageStep: 3,
+      label: equalizerZoneName(l10n, zone),
+      caption: equalizerZoneRanges[zone],
+      color: enabled
+          ? equalizerZoneColor(scheme, zone)
+          : scheme.onSurfaceVariant,
+      valueText: (v) => formatEqualizerDb(context, v),
+      semanticText: (v) => equalizerDbText(context, v),
+      onChanged: (v) => _knob(zone, v),
+      onCommitted: _knobDone,
+      onCanceled: _knobCanceled,
+      onDoubleTap: () => _zeroZone(zone),
+    );
   }
 
   void _reset() {
@@ -245,24 +282,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
 
     final knobs = [
       for (var zone = 0; zone < equalizerZones.length; zone++)
-        KKnob(
-          value: equalizerZoneLevel(gains, zone),
-          min: -equalizerMaxDb,
-          max: equalizerMaxDb,
-          step: equalizerStepDb,
-          pageStep: 3,
-          label: equalizerZoneName(l10n, zone),
-          caption: equalizerZoneRanges[zone],
-          color: state.enabled
-              ? equalizerZoneColor(theme.colorScheme, zone)
-              : theme.colorScheme.onSurfaceVariant,
-          valueText: (v) => formatEqualizerDb(context, v),
-          semanticText: (v) => equalizerDbText(context, v),
-          onChanged: (v) => _knob(zone, v),
-          onCommitted: _knobDone,
-          onCanceled: _knobCanceled,
-          onDoubleTap: () => _zeroZone(zone),
-        ),
+        _zoneKnob(context, zone, gains, state.enabled),
     ];
 
     final content = Column(

@@ -36,6 +36,8 @@ class KKnob extends StatefulWidget {
     this.pageStep,
     this.semanticText,
     this.onDoubleTap,
+    this.reachMin,
+    this.reachMax,
   });
 
   /// How far the pointer travels for one unit of value.
@@ -44,6 +46,11 @@ class KKnob extends StatefulWidget {
   final double value;
   final double min;
   final double max;
+
+  /// How far [onChanged] may go when the owner can take more than the ring
+  /// shows; default [min] and [max].
+  final double? reachMin;
+  final double? reachMax;
   final double step;
 
   /// Default: ten steps.
@@ -106,8 +113,12 @@ class _KKnobState extends State<KKnob> {
 
   double _clamp(double v) => v.clamp(widget.min, widget.max).toDouble();
 
+  double _reach(double v) => v
+      .clamp(widget.reachMin ?? widget.min, widget.reachMax ?? widget.max)
+      .toDouble();
+
   bool _send(double value) {
-    final v = _clamp(value);
+    final v = _reach(value);
     if (v == _origin) return false;
     _sent = v;
     widget.onChanged(v);

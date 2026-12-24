@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,8 +68,8 @@ class KDragArea extends StatefulWidget {
   /// Null treats a cancelled press like a release.
   final VoidCallback? onCancel;
 
-  /// A second press shortly after a tap. It replaces [onStart] and [onEnd]
-  /// for that press.
+  /// A second tap shortly after and close to the first. It runs on release,
+  /// after [onEnd]; a second press that moves is a drag like any other.
   final VoidCallback? onDoubleTap;
 
   @override
@@ -79,6 +80,12 @@ class _KDragAreaState extends State<KDragArea> {
   int? _pointer;
   Offset _down = Offset.zero;
   bool _moved = false;
+
+  /// How far this pointer may wander and still tap.
+  double _slop = 0;
+
+  /// The running press may be the second tap of a double tap.
+  bool _second = false;
 
   /// Runs while a tap can still become a double tap.
   Timer? _tap;
@@ -100,12 +107,15 @@ class _KDragAreaState extends State<KDragArea> {
         ?.group;
     if (group != null && !group._claim(this, _taken)) return;
     _group = group;
-    if (widget.onDoubleTap != null && (_tap?.isActive ?? false)) {
-      _tap!.cancel();
-      _release();
-      widget.onDoubleTap!();
-      return;
-    }
+    _second =
+        widget.onDoubleTap != null &&
+        (_tap?.isActive ?? false) &&
+        (e.localPosition - _down).distance <= 2 * kTouchSlop;
+    _tap?.cancel();
+    _slop = math.max(
+      computeHitSlop(e.kind, MediaQuery.maybeGestureSettingsOf(context)),
+      kPrecisePointerPanSlop,
+    );
     _pointer = e.pointer;
     _down = e.localPosition;
     _moved = false;
@@ -114,18 +124,19 @@ class _KDragAreaState extends State<KDragArea> {
 
   void _onMove(PointerMoveEvent e) {
     if (e.pointer != _pointer) return;
-    if ((e.localPosition - _down).distance > kPrecisePointerPanSlop) {
-      _moved = true;
-    }
+    if ((e.localPosition - _down).distance > _slop) _moved = true;
+    // A second tap stays a tap until it really moves.
+    if (_second && !_moved) return;
     widget.onUpdate?.call(e.localPosition);
   }
 
   void _onUp(PointerUpEvent e) {
     if (e.pointer != _pointer) return;
     _release();
-    _tap?.cancel();
-    if (!_moved) _tap = Timer(kDoubleTapTimeout, () {});
+    final doubleTap = _second && !_moved;
+    if (!_moved && !doubleTap) _tap = Timer(kDoubleTapTimeout, () {});
     widget.onEnd();
+    if (doubleTap) widget.onDoubleTap!();
   }
 
   void _onCancel(PointerCancelEvent e) {
