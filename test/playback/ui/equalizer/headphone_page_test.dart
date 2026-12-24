@@ -218,6 +218,75 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('an older pick that fails leaves the newer one loading', (
+    tester,
+  ) async {
+    final first = Completer<String?>(), second = Completer<String?>();
+    final fetcher = FakeAutoEqFetcher()
+      ..numbers[_earpods] = first
+      ..numbers[_hd600] = second;
+    await _open(tester, fetcher);
+    await _openList(tester);
+    await _pick(tester, _earpods);
+    await _pick(tester, _hd600);
+    first.complete(null);
+    await settle(tester);
+    expect(find.textContaining('Loading numbers'), findsOneWidget);
+    expect(find.textContaining('Could not load'), findsNothing);
+  });
+
+  testWidgets('picking another headphone clears the failure', (tester) async {
+    final fetcher = FakeAutoEqFetcher()
+      ..numbers[_earpods] = 'nonsense'
+      ..numbers[_hd600] = Completer<String?>();
+    await _open(tester, fetcher);
+    await _openList(tester);
+    await _pick(tester, _earpods);
+    expect(find.textContaining('Could not load'), findsOneWidget);
+    await _pick(tester, _hd600);
+    expect(find.textContaining('Could not load'), findsNothing);
+  });
+
+  testWidgets('numbers that arrive under another route close nothing', (
+    tester,
+  ) async {
+    final answer = Completer<String?>();
+    final fetcher = FakeAutoEqFetcher()..numbers[_hd600] = answer;
+    final host = await _open(tester, fetcher);
+    await _openList(tester);
+    await _pick(tester, _hd600);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(HeadphoneList)),
+        builder: (_) => const Text('on top'),
+      ),
+    );
+    await settle(tester);
+    answer.complete(hd600Eq);
+    await settle(tester);
+    expect(find.text('on top'), findsOneWidget);
+    expect(host.saved.gains, hd600Levels);
+  });
+
+  testWidgets('opening the page drops a band that is still held', (
+    tester,
+  ) async {
+    final host = await _open(
+      tester,
+      FakeAutoEqFetcher(),
+      size: const Size(400, 1800),
+    );
+    final band = await dragUp(tester, dotOf(tester, 5), 40);
+    await tester.tap(find.text(_entry));
+    await settle(tester);
+    await _listed(tester);
+    expect(host.heard.gains, EqualizerState().gains);
+    await _pick(tester, _hd600);
+    await band.up();
+    await settle(tester);
+    expect(host.saved.gains, hd600Levels);
+  });
+
   testWidgets('a long name that another preset has is kept', (tester) async {
     const long = 'Sennheiser HD 600 with the worn velour pads of the year 2003';
     final fetcher = FakeAutoEqFetcher(
