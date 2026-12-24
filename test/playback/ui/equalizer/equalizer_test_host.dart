@@ -113,7 +113,8 @@ Offset dotOf(WidgetTester tester, int band) {
 /// Pixels of a phone graph per dB.
 const phonePixelsPerDb = 88 / 12;
 
-/// Puts a finger on [at] and moves it up by [up] pixels, without lifting.
+/// Puts a finger on [at] and drags it up by [up] pixels past the touch slop,
+/// without lifting.
 Future<TestGesture> dragUp(
   WidgetTester tester,
   Offset at,
@@ -122,6 +123,10 @@ Future<TestGesture> dragUp(
 }) async {
   final gesture = await tester.startGesture(at, kind: kind);
   await tester.pump();
+  final slop = kind == PointerDeviceKind.mouse
+      ? kPrecisePointerPanSlop
+      : kTouchSlop;
+  await gesture.moveBy(Offset(0, -up.sign * slop));
   await gesture.moveBy(Offset(0, -up));
   await tester.pump();
   return gesture;

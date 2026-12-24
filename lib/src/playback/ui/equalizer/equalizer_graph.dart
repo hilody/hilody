@@ -48,8 +48,6 @@ class EqualizerGraph extends StatefulWidget {
 }
 
 class _EqualizerGraphState extends State<EqualizerGraph> {
-  /// Travel before a press becomes a drag, so a tap never moves a level.
-  static const double _slop = 4;
   static const double _wheelScroll = 40;
 
   final List<FocusNode> _nodes = [
@@ -57,7 +55,7 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
       FocusNode(debugLabel: 'Equalizer band $i'),
   ];
 
-  /// The drag under way: its band, and where it started.
+  /// The drag under way: its band, where it counts from and the level then.
   int? _band;
   double _fromY = 0;
   double _fromDb = 0;
@@ -113,12 +111,11 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
     if (_send(band, _snap(db))) widget.onCommitted();
   }
 
-  void _start(int band, Offset at, PointerDeviceKind kind) {
+  void _start(int band, PointerDeviceKind kind) {
     _nodes[band].requestFocus();
     widget.onSelected(band);
     setState(() {
       _band = band;
-      _fromY = at.dy;
       _fromDb = widget.gains[band];
       _dragged = false;
       _byPointer = true;
@@ -133,7 +130,6 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
     final band = _band;
     if (band == null) return;
     final travel = _fromY - at.dy;
-    if (!_dragged && travel.abs() < _slop) return;
     final perPixel = equalizerMaxDb / (_height / 2 - equalizerPlotInset);
     final delta = travel * perPixel;
     // Within half a step nothing moves, so an off-step level stays as it is.
@@ -380,7 +376,8 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
           child: Listener(
             onPointerSignal: (e) => _onSignal(i, e),
             child: KDragArea(
-              onStart: (at, kind) => _start(i, at, kind),
+              onStart: (_, kind) => _start(i, kind),
+              onDragStart: (at) => _fromY = at.dy,
               onUpdate: _move,
               onEnd: () => _end(canceled: false),
               onCancel: () => _end(canceled: true),

@@ -255,6 +255,55 @@ void main() {
     expect(host.saved.gains, _at(3, 8));
   });
 
+  testWidgets('two short swipes keep both changes', (tester) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(const [5, 4, 2, 0, 0, 0, 0, 4, 0, 0]),
+    );
+    final knob = tester.getCenter(find.byType(KKnob).first);
+    for (final at in [() => dotOf(tester, 7), () => knob]) {
+      for (var i = 0; i < 2; i++) {
+        final swipe = await dragUp(tester, at(), KKnob.pixelsPerUnit);
+        await swipe.up();
+        await settle(tester);
+      }
+    }
+    // Two times 8 px: +1 dB each, on the band and on the zone.
+    expect(host.saved.gains, [7, 6, 4, 2, 0, 0, 0, 6, 0, 0]);
+  });
+
+  testWidgets('a trembling tap saves nothing, two are a double tap', (
+    tester,
+  ) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(const [5, 4, 2, 0, 0, 0, 0, 4, 0, 0]),
+    );
+    final knob = tester.getCenter(find.byType(KKnob).first);
+    var writes = 0;
+    for (final (at, after) in [
+      (() => dotOf(tester, 7), const <double>[5, 4, 2, 0, 0, 0, 0, 0, 0, 0]),
+      (() => knob, const <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    ]) {
+      Future<void> tremble() async {
+        final tap = await tester.startGesture(at());
+        await tap.moveBy(const Offset(0, -10));
+        await tap.up();
+      }
+
+      await tremble();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(host.writes, writes);
+      await tremble();
+      await settle(tester);
+      expect(host.writes, ++writes);
+      expect(host.saved.gains, after);
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
   testWidgets('a drag repaints no preset card, the rest no graph', (
     tester,
   ) async {

@@ -47,6 +47,9 @@ class KDragGroupScope extends InheritedWidget {
 /// at once, so no scroll view or sheet moves with it. One pointer at a time,
 /// primary button only. Positions are local to [child].
 ///
+/// A press that stays within the touch slop of its pointer is a tap and reports
+/// no update. Past it the press is a drag, to be counted from [onDragStart].
+///
 /// Every press ends with exactly one of [onEnd] or [onCancel] (the system took
 /// the pointer), except when the widget leaves the tree first.
 class KDragArea extends StatefulWidget {
@@ -55,6 +58,7 @@ class KDragArea extends StatefulWidget {
     required this.child,
     required this.onStart,
     required this.onEnd,
+    this.onDragStart,
     this.onUpdate,
     this.onCancel,
     this.onDoubleTap,
@@ -62,6 +66,10 @@ class KDragArea extends StatefulWidget {
 
   final Widget child;
   final void Function(Offset position, PointerDeviceKind kind) onStart;
+
+  /// Runs once, before the first [onUpdate], with the point where the pointer
+  /// left the slop: travel counted from it does not jump.
+  final ValueChanged<Offset>? onDragStart;
   final ValueChanged<Offset>? onUpdate;
   final VoidCallback onEnd;
 
@@ -69,7 +77,7 @@ class KDragArea extends StatefulWidget {
   final VoidCallback? onCancel;
 
   /// A second tap shortly after and close to the first. It runs on release,
-  /// after [onEnd]; a second press that moves is a drag like any other.
+  /// after [onEnd]. Neither press of the two may have become a drag.
   final VoidCallback? onDoubleTap;
 
   @override
@@ -124,9 +132,14 @@ class _KDragAreaState extends State<KDragArea> {
 
   void _onMove(PointerMoveEvent e) {
     if (e.pointer != _pointer) return;
-    if ((e.localPosition - _down).distance > _slop) _moved = true;
-    // A second tap stays a tap until it really moves.
-    if (_second && !_moved) return;
+    if (!_moved) {
+      final travel = e.localPosition - _down;
+      if (travel.distance <= _slop) return;
+      _moved = true;
+      widget.onDragStart?.call(
+        _down + Offset.fromDirection(travel.direction, _slop),
+      );
+    }
     widget.onUpdate?.call(e.localPosition);
   }
 

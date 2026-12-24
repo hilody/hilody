@@ -90,7 +90,7 @@ class _KKnobState extends State<KKnob> {
   bool _hover = false;
   double _scroll = 0;
 
-  /// Position and value the running drag started from.
+  /// Where the running drag is counted from, and the value it started at.
   Offset _from = Offset.zero;
   double? _start;
 
@@ -211,13 +211,13 @@ class _KKnobState extends State<KKnob> {
             child: Listener(
               onPointerSignal: _onSignal,
               child: KDragArea(
-                onStart: (at, _) {
+                onStart: (_, _) {
                   _node.requestFocus();
-                  _from = at;
                   _start = _origin;
                   _sent = null;
                   setState(() => _byPointer = true);
                 },
+                onDragStart: (at) => _from = at,
                 onUpdate: _drag,
                 onEnd: () => _end(canceled: false),
                 onCancel: () => _end(canceled: true),

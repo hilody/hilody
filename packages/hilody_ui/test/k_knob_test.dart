@@ -57,6 +57,7 @@ void main() {
     final log = await _pump(tester);
     final at = tester.getCenter(find.byType(KKnob));
     final gesture = await tester.startGesture(at);
+    await gesture.moveBy(const Offset(0, -kTouchSlop));
     await gesture.moveBy(const Offset(0, -16));
     await gesture.moveBy(const Offset(8, 0));
     await tester.pump();
@@ -88,6 +89,7 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(KKnob)),
     );
+    await gesture.moveBy(const Offset(0, -kTouchSlop));
     await gesture.moveBy(const Offset(0, -16));
     await gesture.cancel();
     expect(log.cancels, 1);

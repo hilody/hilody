@@ -81,7 +81,9 @@ void main() {
     expect(host.writes, 0);
     expect(find.text('+2.3 dB'), findsOneWidget);
     // A tremble of a couple of pixels is no drag either.
-    final gesture = await dragUp(tester, dotOf(tester, 2), 3);
+    final gesture = await tester.startGesture(dotOf(tester, 2));
+    await gesture.moveBy(const Offset(0, -15));
+    await tester.pump();
     expect(painterOf(tester).gains[2], 2.3);
     await gesture.up();
     await settle(tester);
