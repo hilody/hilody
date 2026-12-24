@@ -55,9 +55,11 @@ class Composer extends StatelessWidget {
             const PromptChips(large: false),
             const SizedBox(height: KSpace.x2),
           ],
-          ComposerDraftBinding(
-            builder: (context, controller, focus) =>
-                _ComposerBox(controller: controller, focusNode: focus),
+          Flexible(
+            child: ComposerDraftBinding(
+              builder: (context, controller, focus) =>
+                  _ComposerBox(controller: controller, focusNode: focus),
+            ),
           ),
         ],
       ),
@@ -179,30 +181,42 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (notice != null) ...[
-                ComposerNoticeView(
-                  notice: notice,
-                  model: view.model,
-                  onPickPlugin: () => showPluginPicker(context, ref),
-                  // The button row opens it, anchored to the model button.
-                  onPickModel: () =>
-                      ref.read(modelPickerRequestProvider.notifier).request(),
-                  onSendShort: () => _send(shortVersion: true),
-                ),
-                const SizedBox(height: KSpace.x2),
-              ],
-              if (view.fieldEditable) ...[
-                ContextChips(
-                  struck: view.struckChips,
-                  leading: skill == null
-                      ? null
-                      : SkillChip(
-                          skill: skill,
-                          struck: notice?.skill?.skillId == skill.id,
+              // In a short window what is above the field scrolls; the field
+              // and the buttons stay.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (notice != null) ...[
+                        ComposerNoticeView(
+                          notice: notice,
+                          model: view.model,
+                          onPickPlugin: () => showPluginPicker(context, ref),
+                          // The button row opens it, anchored to the model button.
+                          onPickModel: () => ref
+                              .read(modelPickerRequestProvider.notifier)
+                              .request(),
+                          onSendShort: () => _send(shortVersion: true),
                         ),
+                        const SizedBox(height: KSpace.x2),
+                      ],
+                      if (view.fieldEditable) ...[
+                        ContextChips(
+                          struck: view.struckChips,
+                          leading: skill == null
+                              ? null
+                              : SkillChip(
+                                  skill: skill,
+                                  struck: notice?.skill?.skillId == skill.id,
+                                ),
+                        ),
+                        const SizedBox(height: KSpace.x2),
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: KSpace.x2),
-              ],
+              ),
               field,
               const SizedBox(height: KSpace.x1),
               ComposerButtons(view: view, onSend: _send, onStop: _stop),

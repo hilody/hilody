@@ -5,13 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
+import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
+import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/composer/chip_labels.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/icon_button_finders.dart';
 import 'support/chat_list_harness.dart';
 import 'support/chat_ui_support.dart';
 
@@ -42,12 +48,12 @@ Future<void> _loadNunito() async {
   for (final face in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
     final file = File('assets/fonts/Nunito-$face.ttf');
     if (!file.existsSync()) continue;
-    loader.addFont(
-      Future.value(ByteData.sublistView(file.readAsBytesSync())),
-    );
+    loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
   }
   await loader.load();
 }
+
+final l10n = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   setUpAll(_loadNunito);
@@ -152,6 +158,52 @@ void main() {
         await t.tap(find.byType(MessageTime).last);
         await t.pump();
         fits();
+      });
+    }
+  }
+
+  // 640 and, with the keyboard open, 380 high, under a 56 app bar.
+  for (final (height, scale) in [(640.0, 2.0), (380.0, 1.0)]) {
+    for (final messages in [false, true]) {
+      testWidgets('a skill note fits 320x${height.toInt()} at ${scale}x'
+          '${messages ? ' under messages' : ''}', (t) async {
+        const long = 'Giải nghĩa lời bài hát thật là chi tiết.';
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final list = await pumpChatList(t, size: Size(320, height - 56));
+        if (messages) await list.setMessages(t, [_user(1), _answer(2)]);
+        list.container.read(fakeSkillsProvider.notifier).set(const [
+          AiSkill(id: '1', name: long, instructions: 'x'),
+        ]);
+        list.container
+            .read(composerSkillOverridesProvider.notifier)
+            .choose(1, const SkillChoice.skill('1'));
+        await t.pump();
+        await t.pump();
+        list.container
+            .read(composerSendNoticeProvider.notifier)
+            .set(
+              const NoticeMissingData(
+                [
+                  VariableIssue(
+                    FillMissing(AiVariable.lyrics, 'none'),
+                    skillName: long,
+                  ),
+                ],
+                skill: SkillOwner(conversationId: 1, skillId: '1', name: long),
+              ),
+            );
+        await t.pumpAndSettle();
+
+        expect(find.byType(KInlineNotice), findsOneWidget);
+        expect(t.takeException(), isNull);
+        final window = Offset.zero & Size(320, height - 56);
+        for (final kept in [
+          find.byType(TextField),
+          byAnyIconButton(l10n.aiChatSend),
+        ]) {
+          expect(window.contains(t.getCenter(kept)), isTrue);
+        }
       });
     }
   }
