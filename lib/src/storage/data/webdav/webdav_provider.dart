@@ -20,7 +20,7 @@ Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   }
 }
 
-final class WebDavProvider implements StorageProvider, RemoteScanProvider {
+final class WebDavProvider implements RemoteScanProvider, RangeReadProvider {
   WebDavProvider(this.client, {this.sidecar});
   final WebDavClient client;
   SidecarSink? sidecar;
@@ -28,12 +28,19 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
 
   ScanCapabilities? _fallback;
 
+  @override
   void beginScan(ScanCapabilities? stored, {required bool full}) {
     _fallback = stored;
     _caps = full ? null : stored;
   }
 
+  @override
   Future<ScanCapabilities> capabilities(
+    CancelToken cancel, {
+    ScanCapabilities? stored,
+  }) => _capabilities(cancel, stored: stored);
+
+  Future<ScanCapabilities> _capabilities(
     CancelToken cancel, {
     ScanCapabilities? stored,
     DavItem? knownRoot,
@@ -77,7 +84,7 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
     if (items.length != 1 || items.first.key != folderKey) throw invalidDav;
     final item = items.single;
     return ScanProbe(
-      caps: await capabilities(
+      caps: await _capabilities(
         cancel,
         knownRoot: folderKey.isEmpty ? item : null,
       ),
@@ -188,7 +195,7 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
     _caps = caps;
     final tree = caps.changeSignal == ChangeSignal.treeEtag;
     void collect(RemoteEntry entry) {
-      if (state is DavProbedState) state.recordSidecar(entry);
+      if (state is ProbedScanState) state.recordSidecar(entry);
       sidecar?.call(entry);
     }
 
@@ -198,7 +205,7 @@ final class WebDavProvider implements StorageProvider, RemoteScanProvider {
     for (final root in scope.keys) {
       final old = folders[root];
       final changes = tree && !full && old != null;
-      if (changes && state is! DavProbedState) {
+      if (changes && state is! ProbedScanState) {
         final check = await probe(root, cancel: cancel);
         if (check case Err(:final error)) {
           if (error.kind != SourceErrorKind.notFound) throw error;

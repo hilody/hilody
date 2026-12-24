@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../data/browse/folder_rows_query.dart';
 import '../../data/browse/throttled_query.dart';
 import '../../domain/browse/folder_tree.dart';
@@ -76,6 +77,7 @@ class _Roots {
 /// watches (the provider is released with its last listener).
 final folderTreesProvider = StreamProvider.autoDispose<List<FolderRoot>>((ref) {
   final db = ref.watch(appDatabaseProvider);
+  final registry = ref.watch(extensionRegistryProvider);
   final threshold = ref.watch(folderIsolateThresholdProvider);
   final run = ref.watch(folderIsolateRunnerProvider);
   final interval = ref.watch(folderRefreshIntervalProvider);
@@ -87,7 +89,10 @@ final folderTreesProvider = StreamProvider.autoDispose<List<FolderRoot>>((ref) {
           db,
           {db.tracks, db.remoteLibraryFolders, db.sources},
           () async {
-            final cloud = await cloudFolderRoots(db);
+            final cloud = await cloudFolderRoots(
+              db,
+              traitsOf: (kind) => registry.cloudSource(kind)?.source.traits,
+            );
             final rows = await folderRows(
               db,
               {

@@ -7,11 +7,13 @@ import 'package:drift/drift.dart'
         QueryExecutor,
         QueryInterceptor,
         TransactionExecutor,
+        Value,
         Variable,
         driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/scan_state_reader_impl.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
@@ -94,6 +96,22 @@ class EtagListing extends FakeScanProvider {
   }
 }
 
+class Calls extends FakeScanProvider {
+  Calls(Fixture f) : super(files: f.files, probes: f.probes);
+  final calls = <Object>[];
+  @override
+  void beginScan(ScanCapabilities? stored, {required bool full}) =>
+      calls.addAll([?stored?.toJson(), full]);
+  @override
+  Future<Result<ScanProbe, SourceError>> probe(
+    String folderKey, {
+    required CancelToken cancel,
+  }) {
+    calls.add('probe');
+    return super.probe(folderKey, cancel: cancel);
+  }
+}
+
 void main() {
   late Fixture f;
   late String uid;
@@ -114,6 +132,17 @@ void main() {
       'a': [song],
       'b': [b],
     });
+  });
+  test('a run starts the scan once, with the stored caps', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    await runner.run(uid, CancelToken());
+    for (final full in [false, true]) {
+      final provider = Calls(f);
+      await ListingRunner(f.db, provider).run(uid, CancelToken(), full: full);
+      expect(provider.calls.take(2), [caps.toJson(), full]);
+      expect(provider.calls.skip(2), isNotEmpty);
+      expect(provider.calls.skip(2), everyElement('probe'));
+    }
   });
   group('without a move key', () {
     const noKey = ScanCapabilities(
@@ -920,6 +949,36 @@ void main() {
     expect(remaining.containsKey(savedAbsent), isFalse);
     expect(remaining.containsKey(savedMp3), isFalse);
   });
+  test(
+    'runTrackGc repairs a source of any kind that has a library folder',
+    () async {
+      final source = await f.db
+          .into(f.db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: 'third',
+              kind: 'third',
+              name: 'third',
+              addedAt: 0,
+              updatedAt: 0,
+            ),
+          );
+      await f.db
+          .into(f.db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(source), addedAt: 0),
+          );
+      await addRemoteLibraryFolder(f.db, source, 'a', 'a', 0);
+      await f.db.customStatement(
+        "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+        "VALUES('third/a/v.mp4',?,'a/v.mp4','a/v.mp4','Song','missing',1,0,5,1,1)",
+        [source],
+      );
+
+      await runTrackGc(f.db, now: 5 + missingGraceMs + 1000);
+      expect((await tracks()).single.status, TrackStatus.remote);
+    },
+  );
   test('complete listing retires already-missing saved policy-excluded rows while keeping unsaved and non-excluded rows missing', () async {
     await f.repo.addLibraryFolder(uid, 'a');
     final source = await (f.db.select(
@@ -1076,8 +1135,12 @@ void main() {
       spy.selects.where((s) => s.sql.contains('source_mounts')),
       everyElement(predicate<({String sql, bool inTx})>((s) => s.inTx)),
     );
+    final folderReads = spy.selects.where(
+      (s) => s.sql.startsWith('SELECT * FROM remote_library_folders'),
+    );
+    expect(folderReads, isNotEmpty);
     expect(
-      spy.selects.where((s) => s.sql.contains('remote_library_folders')),
+      folderReads,
       everyElement(predicate<({String sql, bool inTx})>((s) => s.inTx)),
     );
     expect(spy.updates, isNotEmpty);

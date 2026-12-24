@@ -223,6 +223,7 @@ void main() {
       account: null,
       configJson: '{}',
       credentialRef: null,
+      scansIntoLibrary: false,
     );
     expect(await status(inA), TrackStatus.hidden);
     expect(await status(other), TrackStatus.missing);

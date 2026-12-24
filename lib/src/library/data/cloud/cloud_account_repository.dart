@@ -172,6 +172,7 @@ class CloudAccountRepository {
           account: account,
           configJson: cloudConfig(old.configJson, auth),
           credentialRef: null,
+          scansIntoLibrary: source.traits.scansIntoLibrary,
         );
       } else {
         _checkCancel(token);

@@ -33,22 +33,49 @@ Future<T> _withChildCancel<T>(
 }
 
 /// Resets evicted cloud cover rows and schedules recovery for affected live
-/// accounts. WebDAV accounts are queued via [scheduleWebDav] on the sync
-/// controller; each Subsonic cover import receives a fresh child [CancelToken]
+/// accounts. Accounts whose source scans are queued via [scheduleWebDav] on the
+/// sync controller; for a source that does not, the stored cover is asked for
+/// again, and each such import receives a fresh child [CancelToken]
 /// linked one-way to [cancel] so one failure never cancels other jobs or later
-/// recovery batches.
+/// recovery batches. A kind [traitsOf] does not know is left untouched.
 Future<void> recoverEvictedCloudCovers(
   AppDatabase db,
   Iterable<String> keys, {
   ScheduleWebDavCoverRecovery? scheduleWebDav,
   RecoverSubsonicCoverRef? recoverSubsonicRemote,
   required CancelToken cancel,
+  required CloudSourceTraits? Function(String kind) traitsOf,
 }) async {
   final valid = {
     for (final k in keys)
       if (isCoverKey(k)) k,
   };
   if (valid.isEmpty || cancel.isCancelled) return;
+
+  final kinds = await db
+      .customSelect(
+        'SELECT DISTINCT kind FROM sources '
+        'WHERE deleted_at IS NULL AND kind NOT IN (?, ?)',
+        variables: [
+          Variable.withString(SourceKind.local),
+          Variable.withString(SourceKind.plugin),
+        ],
+        readsFrom: {db.sources},
+      )
+      .map((r) => r.read<String>('kind'))
+      .get();
+  if (cancel.isCancelled) return;
+  final scanning = <Variable<String>>[];
+  final asked = <Variable<String>>[];
+  for (final kind in kinds) {
+    if (traitsOf(kind) case final traits?) {
+      (traits.scansIntoLibrary ? scanning : asked).add(
+        Variable.withString(kind),
+      );
+    }
+  }
+  final scanningMarks = List.filled(scanning.length, '?').join(',');
+  final askedMarks = List.filled(asked.length, '?').join(',');
 
   final webDavUids = <String>{};
   final subsonicRefs = <(int, String, String)>{};
@@ -67,11 +94,11 @@ Future<void> recoverEvictedCloudCovers(
         .customSelect(
           'SELECT DISTINCT s.uid FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
-          "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.webdav}' "
+          "WHERE s.deleted_at IS NULL AND s.kind IN ($scanningMarks) "
           "AND (t.status = '${TrackStatus.present}' "
           "OR (t.status = '${TrackStatus.remote}' AND t.in_library = 1)) "
           'AND t.cover_key IN ($marks)',
-          variables: vars,
+          variables: [...scanning, ...vars],
           readsFrom: {db.tracks, db.sources},
         )
         .get();
@@ -84,10 +111,10 @@ Future<void> recoverEvictedCloudCovers(
           'SELECT DISTINCT s.id, s.uid, td.cover_src FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
           'JOIN track_details td ON td.track_id = t.id '
-          "WHERE s.deleted_at IS NULL AND s.kind = '${SourceKind.subsonic}' "
+          "WHERE s.deleted_at IS NULL AND s.kind IN ($askedMarks) "
           "AND t.status = '${TrackStatus.remote}' AND t.cover_key IN ($marks) "
           "AND td.cover_src IS NOT NULL AND td.cover_src <> ''",
-          variables: vars,
+          variables: [...asked, ...vars],
           readsFrom: {db.tracks, db.sources, db.trackDetails},
         )
         .get();
@@ -104,13 +131,13 @@ Future<void> recoverEvictedCloudCovers(
         'UPDATE tracks SET cover_scan_version = 0 '
         'WHERE cover_key IN ($marks) AND ('
         "(status = '${TrackStatus.present}' AND source_id IN "
-        "(SELECT id FROM sources WHERE deleted_at IS NULL AND kind = '${SourceKind.webdav}')) "
+        "(SELECT id FROM sources WHERE deleted_at IS NULL AND kind IN ($scanningMarks))) "
         "OR (status = '${TrackStatus.remote}' AND in_library = 1 AND source_id IN "
-        "(SELECT id FROM sources WHERE deleted_at IS NULL AND kind = '${SourceKind.webdav}')) "
+        "(SELECT id FROM sources WHERE deleted_at IS NULL AND kind IN ($scanningMarks))) "
         "OR (status = '${TrackStatus.remote}' AND source_id IN "
-        "(SELECT id FROM sources WHERE deleted_at IS NULL AND kind = '${SourceKind.subsonic}'))"
+        "(SELECT id FROM sources WHERE deleted_at IS NULL AND kind IN ($askedMarks)))"
         ')',
-        variables: vars,
+        variables: [...vars, ...scanning, ...scanning, ...asked],
         updates: {db.tracks},
       );
     }
@@ -148,15 +175,6 @@ class CloudCoverRedo {
   final AppDatabase db;
   final StorageProvider provider;
   final SaveCloudCover save;
-
-  /// Cache eviction invalidates only the affected cover pass.
-  Future<void> evicted(String key) async {
-    await db.customUpdate(
-      "UPDATE tracks SET cover_scan_version=0 WHERE cover_key=? AND source_id IN (SELECT id FROM sources WHERE kind='webdav')",
-      variables: [Variable(key)],
-      updates: {db.tracks},
-    );
-  }
 
   Future<void> run(Track track, CancelToken cancel) async {
     final result = await provider.fetchCover(track.locator, cancel: cancel);

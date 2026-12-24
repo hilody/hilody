@@ -293,8 +293,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
 - **Albums & folders:** `albumSummaries` (`album_artist_queries.dart`) supports
   `ownedBy` (`track_album_artists`), `notOwnedBy`, `featuring`; VA albums have
   no owner rows. Folder trees (`folder_tree.dart`, `folder_rows_query.dart`)
-  combine `LocalFolderRoot` and live WebDAV `cloudFolderRoots`
-  (`remote_library_folders`; `docs/cloud.md`). Each WebDAV root shows only its
+  combine `LocalFolderRoot` and live `cloudFolderRoots` of every source that
+  scans (`remote_library_folders`; `docs/cloud.md`). Each cloud root shows only its
   display-path subtree; folder identity is `(sourceId, folderKey)`. In
   `RootsPlace`, each cloud root uses `RootIcon.cloud()`, shows the account on
   mobile or `host › displayPath` on desktop (host only for a whole-account

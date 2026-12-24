@@ -6,6 +6,8 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
+    show checkingRepository;
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -145,6 +147,41 @@ void main() {
     expect(f.scans, 0);
     expect(f.checks, 0);
   });
+  test(
+    'an account added again with no library folder brings no song back',
+    () async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, '');
+      final id = (await f.repo.accounts.live(uid)).source.id;
+      await addTrack(f.db, id, locator: 'a.mp3');
+      await f.repo.removeLibraryFolder(uid, '');
+      await f.repo.remove(uid);
+      expect(await f.add(), uid);
+      expect((await f.db.select(f.db.tracks).get()).map((t) => t.status), [
+        TrackStatus.hidden,
+      ]);
+    },
+  );
+  test(
+    'a source that does not scan moves without a look at its songs',
+    () async {
+      final uid = await f.add('subsonic');
+      final id = (await f.repo.accounts.live(uid)).source.id;
+      await addTrack(f.db, id, locator: 's1', status: TrackStatus.remote);
+      final songs = await f.db.select(f.db.tracks).get();
+      final result = await checkingRepository(
+        f.repo,
+        CancelToken(),
+      ).edit(uid, address: 'https://other/dav', password: 'changed');
+      expect(result, isA<Edited>());
+      expect(
+        (await f.repo.accounts.live(uid)).source.root,
+        'https://other/dav',
+      );
+      expect((f.checks, f.scans), (0, 0));
+      expect(await f.db.select(f.db.tracks).get(), songs);
+    },
+  );
   test('empty account can move but cannot overwrite another account', () async {
     final uid = await f.add();
     final other = await f.add('webdav', 'https://other/dav');

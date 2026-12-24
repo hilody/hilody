@@ -129,8 +129,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account. Changing server or username cancels active browse requests,
   invalidates cached pages, details, covers and local search entries for that
   UID, and reissues an active search query once on the rebuilt runner.
-- **Subsonic scope:** connection + saved refs only; sync skips Subsonic and
-  folder/scan reject it (errors publish via `CloudSyncController`).
+- **Subsonic scope:** connection + saved refs only; its source does not scan
+  (`scansIntoLibrary` false), so sync skips it and folder/scan reject it (errors
+  publish via `CloudSyncController`).
 - **Selection prefs (`cloud.accounts`):** selected uid/kind + last-use
   (`cloudAccountPrefsProvider`). `select` on choice, `touch` on content/playback
   open; pass newest-first live uids to `viewing`/`sorted` (ties keep creation).
@@ -146,7 +147,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   tracks (saved songs stay `remote`); add/undo triggers full scan for affected
   keys keeping unrelated checkpoints.
 - **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
-  `startSchedule` checks WebDAV at startup and every 5 min (`every`) while
+  the traits of the registered source decide who is scanned. A kind without a
+  source, or one that does not scan, is left alone. A locked source is skipped in
+  the background and a manual scan throws `CloudSourceBlocked`; neither changes
+  the status, and a pass that already runs is not stopped.
+  `startSchedule` checks accounts that scan at startup and every 5 min (`every`) while
   `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
   checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
   reliable unchanged tree etag skips between full scans. Metered sync defaults off
@@ -164,12 +169,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   affected albums via `runLibraryPasses` (`albumResolvePass`); writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
-  `recoverEvictedCloudCovers` (resets `cover_scan_version = 0` for evicted
-  cloud rows, queues background WebDAV enrichment via
-  `CloudSyncController.requestEnrich` respecting user pause, per-account queue,
-  backoff, login, and Wi-Fi wait — regular syncs also count and recover both
-  `present` and saved `remote` WebDAV covers — and re-imports Subsonic covers
-  with a fresh child cancel token per job); post-pass runs
+  `recoverEvictedCloudCovers` (asks the traits of each account's source: resets
+  `cover_scan_version = 0` for evicted cloud rows; a source that scans gets
+  background enrichment via `CloudSyncController.requestEnrich` respecting user
+  pause, per-account queue, backoff, login, and Wi-Fi wait — regular syncs also
+  count and recover both `present` and saved `remote` covers; one that does not
+  has its stored `cover_src` imported again, with a fresh child cancel token per
+  job, unless it is locked; a kind without a source is untouched); post-pass runs
   `duplicateHidingProvider.apply()`, `repairLegacyMissingPolicyExcluded`, and
   `collectOrphanTracks`.
   `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until
@@ -179,7 +185,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and folder-removal reconciliation leave Resume available while paused pending
   work remains (with Wi-Fi waiting and login precedence). A full request during
   backoff runs on the next permitted listing. Edits retain a pending Wi-Fi wait.
-  Scheduler passes run serially, launching each idle WebDAV account without
+  Scheduler passes run serially, launching each idle scanning account without
   awaiting it (a per-account busy check stops duplicate queueing), and skip
   missing accounts. Unexpected scheduler, background scan, reconcile, paged list
   and search errors log operation and type only.
@@ -313,7 +319,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   truncated XML, depth >= 64, values > 65 536 chars, and > 32 MiB decompressed
   when `!infinity` (infinity yields 256-entry partial upserts). Guards repeats,
   depth > 32, `maxDavChildren` (20 000). Walks run <= 4 concurrent (`HostLimiter`,
-  30 s body-idle cancel). `DavBranchState` (`retainPresentTree`) skips equal-etag
+  30 s body-idle cancel). `ScanBranchState` (`retainPresentTree`) skips equal-etag
   branches; `listedChildren` returns saved subdirs for resumed generations.
 - **Range tags, sidecars, folder covers:** enrichment skips servers without range
   support; requires HTTP 206 with exact `Content-Range`/length (identity), closing

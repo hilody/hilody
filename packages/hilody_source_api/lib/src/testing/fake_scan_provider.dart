@@ -15,6 +15,9 @@ class FakeScanProvider implements StorageProvider, RemoteScanProvider {
   final Map<String, ScanProbe> probes;
 
   @override
+  void beginScan(ScanCapabilities? stored, {required bool full}) {}
+
+  @override
   Future<Result<ScanProbe, SourceError>> probe(
     String folderKey, {
     required CancelToken cancel,
