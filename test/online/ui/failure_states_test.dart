@@ -59,7 +59,6 @@ void main() {
     for (final kind in [
       OnlineFailureKind.server,
       OnlineFailureKind.timeout,
-      OnlineFailureKind.busy,
       OnlineFailureKind.gone,
       OnlineFailureKind.unsupported,
       OnlineFailureKind.pluginChanged,
@@ -78,6 +77,18 @@ void main() {
         expect(search.retries, 1);
       });
     }
+
+    testWidgets('busy: says so, does not blame the server', (tester) async {
+      final (_, search) = await openResults(
+        tester,
+        failed(OnlineFailureKind.busy),
+      );
+      expect(find.textContaining('đang bận.'), findsOneWidget);
+      expect(find.text(_serverDown), findsNothing);
+      expect(find.text(resultsTitle), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      expect(search.retries, 1);
+    });
 
     semanticsTest('429 with an end: countdown, then Thử lại', (tester) async {
       final clock = TestClock();

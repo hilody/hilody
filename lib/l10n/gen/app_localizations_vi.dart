@@ -13842,6 +13842,15 @@ class AppLocalizationsVi extends AppLocalizations {
       'Máy chủ của nguồn không trả lời. Thử lại sau ít phút.';
 
   @override
+  String onlineBusyTitle(String source) {
+    return '$source đang bận.';
+  }
+
+  @override
+  String get onlineBusyMessage =>
+      'Nguồn đang làm việc khác, ví dụ mở bài hát. Thử lại.';
+
+  @override
   String onlineNeedsConfigTitle(String field) {
     return 'Cần cấu hình: $field';
   }

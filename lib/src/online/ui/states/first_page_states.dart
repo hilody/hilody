@@ -90,7 +90,7 @@ List<Widget> firstPageSlivers(
 }
 
 /// The view of a failed first page, shared by search and the link page:
-/// offline and server down fill the body, a plugin that is gone draws
+/// offline, server down and busy fill the body, a plugin that is gone draws
 /// nothing (the page leaves), anything else is the band under the heading.
 List<Widget> failureSlivers(
   BuildContext context,
@@ -109,6 +109,12 @@ List<Widget> failureSlivers(
       fillSliver(
         context,
         OnlineFailureView.serverDown(sourceName: sourceName, onRetry: onRetry),
+      ),
+    ],
+    OnlineFailureStyle.busy => [
+      fillSliver(
+        context,
+        OnlineFailureView.busy(sourceName: sourceName, onRetry: onRetry),
       ),
     ],
     // The page leaves (the body does that); nothing to draw meanwhile.

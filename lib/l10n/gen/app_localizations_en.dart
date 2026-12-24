@@ -15036,6 +15036,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'The source\'s server is not answering. Try again in a few minutes.';
 
   @override
+  String onlineBusyTitle(String source) {
+    return '$source is busy.';
+  }
+
+  @override
+  String get onlineBusyMessage =>
+      'The source is doing something else, such as opening a song. Try again.';
+
+  @override
   String onlineNeedsConfigTitle(String field) {
     return 'Needs setting up: $field';
   }
