@@ -217,7 +217,7 @@ class StripCover extends ConsumerWidget {
       labelShare: turntableLabelShare,
       holeShare: turntableHoleShare,
       paused: look.coverPaused!(),
-      strength: (1 - (leaving ? t : 1 - t) / 0.3).clamp(0.0, 1.0),
+      strength: (1 - (leaving ? t : 1 - t) / recordFadeShare).clamp(0.0, 1.0),
       angle: turn,
       child: cover,
     );
