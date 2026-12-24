@@ -50,7 +50,15 @@ Future<void> _run(WidgetTester tester) async {
   final library = LocalPlayableResolver(db);
   Future<String> fixture(String title) async {
     final id = TrackId(ids[title]!);
-    return ((await library.resolve([id]))[id]! as LocalFile).path;
+    Playable? got;
+    // A device that ran this before still lists the removed file until the
+    // scan has seen it again.
+    await app.pumpUntil(
+      () async => (got = (await library.resolve([id]))[id]) is LocalFile,
+      what: '"$title" to be playable (now $got)',
+      timeout: const Duration(seconds: 120),
+    );
+    return (got! as LocalFile).path;
   }
 
   final flac = await fixture('IT Flac Lrc Tag');
