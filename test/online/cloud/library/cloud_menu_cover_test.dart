@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
+import 'package:hilody/src/online/state/actions/online_library_state.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_cover.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
@@ -13,7 +18,137 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 
+class _GatedLocators implements OnlineLibraryLocators {
+  _GatedLocators(this.gate);
+
+  final Future<void> gate;
+
+  @override
+  Future<Set<String>> read(String sourceUid, Iterable<String> locators) async {
+    await gate;
+    return const {};
+  }
+}
+
+const _moon = CloudSongItem(
+  accountUid: 'sub-1',
+  locator: 's-1',
+  relPath: '',
+  serverTags: CloudSongTags(title: 'Moon', artists: ['Fixture']),
+);
+
+final _en = lookupAppLocalizations(const Locale('en'));
+
+/// Opens the menu of [_moon] over [favorites]; the library check waits for
+/// [library].
+Future<void> _openMoonMenu(
+  WidgetTester tester,
+  Stream<Set<String>> favorites, {
+  Future<void>? library,
+}) async {
+  final db = openTestDb();
+  addTearDown(db.close);
+  late BuildContext hostContext;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        localLibraryCoverKeyLookupProvider.overrideWithValue(
+          (_, {cancel}) async => null,
+        ),
+        cloudBrowseCoverProvider.overrideWith((ref, request) async => null),
+        cloudFavoriteLocatorsProvider('sub-1').overrideWith((_) => favorites),
+        onlineLibraryLocatorsProvider.overrideWithValue(
+          _GatedLocators(library ?? Future.value()),
+        ),
+      ],
+      child: MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) {
+              // Keeps the provider alive, as the row's heart does.
+              ref.watch(cloudFavoriteLocatorsProvider('sub-1'));
+              hostContext = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+  unawaited(
+    openCloudSongMenu(
+      hostContext,
+      kind: CloudKind.subsonic,
+      accountUid: 'sub-1',
+      accountName: 'Navidrome',
+      song: _moon,
+    ),
+  );
+  await tester.pump();
+}
+
 void main() {
+  testWidgets('an unreadable favourite state dims the heart of the menu', (
+    tester,
+  ) async {
+    final favorites = StreamController<Set<String>>();
+    addTearDown(favorites.close);
+    await _openMoonMenu(tester, favorites.stream);
+    await tester.pump(menuLoadLimit);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<KMenuActionBar>(find.byType(KMenuActionBar))
+          .actions
+          .firstWhere((a) => a.label == _en.libraryMenuBarFavorite)
+          .disabledReason,
+      _en.libraryMenuBarStatusUnknown,
+    );
+    await tester.tap(find.text(_en.libraryMenuBarFavorite));
+    await tester.pumpAndSettle();
+    expect(find.byType(KMenuActionBar), findsOneWidget);
+  });
+
+  testWidgets('the cloud song menu waits for the favourite state', (
+    tester,
+  ) async {
+    final favorites = StreamController<Set<String>>();
+    addTearDown(favorites.close);
+    await _openMoonMenu(tester, favorites.stream);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(KMenuActionBar), findsNothing);
+
+    favorites.add({'s-1'});
+    await tester.pumpAndSettle();
+    expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+  });
+
+  testWidgets('a change while the cloud menu is still loading shows', (
+    tester,
+  ) async {
+    final favorites = StreamController<Set<String>>();
+    addTearDown(favorites.close);
+    final library = Completer<void>();
+    await _openMoonMenu(tester, favorites.stream, library: library.future);
+    favorites.add(const {});
+    await tester.pump();
+    await tester.pump();
+    favorites.add({'s-1'});
+    await tester.pump();
+    expect(find.byType(KMenuActionBar), findsNothing);
+
+    library.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+  });
+
   testWidgets(
     'openCloudSongMenu and openCloudCardMenu render CloudCover when local coverKey is absent',
     (tester) async {

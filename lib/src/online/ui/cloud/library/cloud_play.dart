@@ -17,6 +17,8 @@ import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../data/lookup/online_favorite_locators.dart';
+import '../../../state/actions/online_favorite_locators_provider.dart'
+    show favoriteMemberOf;
 import '../../../state/actions/online_library_state.dart'
     show onlineLibraryLocatorsProvider;
 
@@ -156,12 +158,10 @@ class _CloudFavoriteButtonState extends ConsumerState<CloudFavoriteButton> {
   int _writeNo = 0;
   Timer? _agree;
 
-  bool get _member =>
-      ref
-          .read(cloudFavoriteLocatorsProvider(widget.accountUid))
-          .value
-          ?.contains(widget.song.locator) ??
-      false;
+  bool? get _member => favoriteMemberOf(
+    ref.read(cloudFavoriteLocatorsProvider(widget.accountUid)),
+    widget.song.locator,
+  );
 
   @override
   void didUpdateWidget(CloudFavoriteButton old) {
@@ -190,26 +190,29 @@ class _CloudFavoriteButtonState extends ConsumerState<CloudFavoriteButton> {
   Widget build(BuildContext context) {
     final member = ref.watch(
       cloudFavoriteLocatorsProvider(widget.accountUid)
-          .select((s) => s.value?.contains(widget.song.locator) ?? false),
+          .select((s) => favoriteMemberOf(s, widget.song.locator)),
     );
     ref.listen(
       cloudFavoriteLocatorsProvider(widget.accountUid)
-          .select((s) => s.value?.contains(widget.song.locator) ?? false),
+          .select((s) => favoriteMemberOf(s, widget.song.locator)),
       (_, now) {
         final intended = _intended;
         if (intended == null) return;
-        if (now == intended || _written) setState(_clear);
+        // Unknown again, agreed, or the write is done and the database moved on.
+        if (now == null || now == intended || _written) setState(_clear);
       },
     );
     return FavoriteHeartButton(
-      favorite: _intended ?? member,
-      onPressed: _press,
+      favorite: member == null ? false : (_intended ?? member),
+      onPressed: member == null ? null : _press,
     );
   }
 
   Future<void> _press() async {
     if (_intended != null) return;
-    final intended = !_member;
+    final current = _member;
+    if (current == null) return;
+    final intended = !current;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final failed = AppLocalizations.of(context).libraryFavoriteFailed;
     final writer = ref.read(browseTrackWriterProvider);
