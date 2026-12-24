@@ -14,7 +14,8 @@ final _log = Logger('MpvEqualizer');
 /// newest value is sent, two sends are at least [minGap] apart, and the last
 /// value always goes out. A value equal to the one in mpv is not sent. A set
 /// that throws is logged and leaves [_sent] as it was, so the next call sends
-/// again.
+/// again. A value mpv itself refuses is not seen here (media_kit ignores its
+/// error codes); the smoke test reads `af` back from real libmpv.
 class MpvEqualizer {
   MpvEqualizer({
     required this.console,
@@ -32,7 +33,10 @@ class MpvEqualizer {
 
   /// A fresh mpv has no filter.
   String _sent = '';
-  String _wanted = '';
+
+  /// The newest state not looked at yet. Its filter is worked out only when it
+  /// is sent: a drag brings many more states than sends.
+  EqualizerState? _next;
   Future<void>? _sending;
   Timer? _gapTimer;
   Completer<void>? _gap;
@@ -43,26 +47,24 @@ class MpvEqualizer {
   /// Completes when [state], or a newer one, is set (or skipped, or failed).
   Future<void> apply(EqualizerState state) {
     if (_gone) return Future.value();
-    _wanted = state.mpvFilter;
+    _next = state;
     return _sending ??= _send();
   }
 
   Future<void> _send() async {
-    // Lets `_sending` be assigned before anything can clear it.
-    await null;
     try {
-      while (!_gone && _wanted != _sent) {
+      while (!_gone && _next != null) {
         await _gap?.future;
         await ready();
-        if (_gone || _wanted == _sent) return;
-        final af = _wanted;
+        if (_gone) return;
+        final af = _next!.mpvFilter;
+        _next = null;
+        if (af == _sent) continue;
         try {
           await console.set('af', af);
           _sent = af;
         } on Object catch (e, st) {
           _log.warning('equalizer not applied: $e', e, st);
-          // Nothing newer to try: give up until the next call.
-          if (_wanted == af) return;
         } finally {
           _startGap();
         }

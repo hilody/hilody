@@ -165,6 +165,9 @@ EqualizerNameProblem? equalizerNameProblem(
 }
 
 /// Sample rate the response is computed at.
+/// shortcut: the 8 and 16 kHz filters are a little wider at 96 kHz and up, so
+/// the peak there can be 0.5 dB higher for a preset (1.6 at most seen); pass
+/// the file's rate if hi-res files are heard to clip.
 const double _responseRate = 48000;
 
 /// Level of the ten filters together at [hz], dB (RBJ peaking biquads).

@@ -267,8 +267,8 @@ List<double> _equalizerGains(Object? json) => json is List
     : const [];
 
 /// Settings key `playback.equalizer`: `{enabled, gains, preset, auto_volume}`.
-/// `gains` are the band levels. A bad field reads as its default, a bad band
-/// as 0, a level is rounded to 0.1 dB and clamped.
+/// `gains` are the band levels. A bad field reads as its default (a bad
+/// `preset` as null, edited by hand), a bad band as 0, a level is rounded to 0.1 dB and clamped.
 final Setting<EqualizerState> equalizerSetting = Setting<EqualizerState>(
   'playback.equalizer',
   EqualizerState(),

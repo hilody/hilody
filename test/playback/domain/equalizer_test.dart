@@ -78,8 +78,18 @@ void main() {
       'flat', 'bass', 'treble', 'vocal', 'pop', //
       'rock', 'edm', 'jazz', 'classic', 'night',
     ]);
-    expect(EqualizerPreset.rock.gains, [5, 4, 2, 0, -1.5, -1, 1, 3, 4, 4.5]);
-    expect(EqualizerPreset.night.gains, [-6, -5, -3, 0, 1, 2, 2, 1, -2, -4]);
+    expect([for (final p in EqualizerPreset.values) p.gains], const [
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 1, 2, 4, 5, 6],
+      [-3, -2, -1, 1, 3, 4, 3, 2, 0, -1],
+      [-1, 1, 3, 4, 2, 0, -1, -1, 1, 2],
+      [5, 4, 2, 0, -1.5, -1, 1, 3, 4, 4.5],
+      [5, 4.5, 2, 0, -2, 1, 0, 2, 4, 5],
+      [3, 2, 1, 2, -1.5, -1.5, 0, 1, 2.5, 3],
+      [3, 2.5, 2, 1, 0, 0, 0, 1.5, 2.5, 3],
+      [-6, -5, -3, 0, 1, 2, 2, 1, -2, -4],
+    ]);
   });
 
   group('mpv filter', () {

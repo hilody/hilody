@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/data/mpv_equalizer.dart';
 import 'package:hilody/src/playback/data/silent_audio_engine.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 
@@ -121,6 +122,50 @@ void main() {
       unawaited(engine.setEqualizer(_eq(3)));
       await tester.pump(const Duration(seconds: 1));
       expect(mpv.props['af'], _eq(3).mpvFilter);
+    });
+  });
+
+  testWidgets('nothing is sent before mpv is ready, then only the newest', (
+    tester,
+  ) async {
+    final mpv = _Mpv();
+    final ready = Completer<void>();
+    final equalizer = MpvEqualizer(
+      console: mpv,
+      ready: () => ready.future,
+      isDisposed: () => false,
+    );
+    unawaited(equalizer.apply(_eq(1)));
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(equalizer.apply(_eq(2)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(mpv.tries, 0);
+    ready.complete();
+    await tester.pump(_step);
+    expect(mpv.afs, [_eq(2).mpvFilter]);
+    equalizer.dispose();
+  });
+
+  testWidgets('a value that came during a failing set is sent, 150 ms later', (
+    tester,
+  ) async {
+    await run(tester, () async {
+      final gate = Completer<void>();
+      mpv
+        ..gate = gate.future
+        ..failing = true;
+      unawaited(engine.setEqualizer(_eq(1)));
+      await tester.pump(_step);
+      unawaited(engine.setEqualizer(_eq(2)));
+      gate.complete();
+      await tester.pump(_step);
+      mpv
+        ..gate = null
+        ..failing = false;
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(mpv.tries, 1);
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(mpv.afs, [_eq(2).mpvFilter]);
     });
   });
 
