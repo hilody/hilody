@@ -11,9 +11,12 @@ extension _Events on PlayerController {
         if (token != _loaded) return;
         _duration = duration;
         _storeRemoteDuration(token, duration);
-        if (_resolver case final LocalCopyResolver resolver
-            when _remoteUri.containsKey(token)) {
-          resolver.streamOpened(token.entryId);
+        if (_resolver case final LocalCopyResolver resolver) {
+          if (_copyOf[token] case final copy?) {
+            resolver.copyOpened(copy);
+          } else if (_remoteUri.containsKey(token)) {
+            resolver.streamOpened(token.entryId);
+          }
         }
         _loadedOk = true;
         _failuresInRow = 0;

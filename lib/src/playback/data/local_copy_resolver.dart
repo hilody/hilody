@@ -26,6 +26,7 @@ class LocalCopyResolver implements PlayableResolver {
     required this._copies,
     required this._dataDir,
     this._typeOf = _fileType,
+    this._sniff = _fileFormat,
     this._timer = Timer.new,
   });
 
@@ -41,6 +42,7 @@ class LocalCopyResolver implements PlayableResolver {
   final LocalCopies _copies;
   final String _dataDir;
   final Future<FileSystemEntityType> Function(String path) _typeOf;
+  final Future<String?> Function(String path, int size) _sniff;
   final Timer Function(Duration, void Function()) _timer;
 
   /// Track id -> the copy that did not open in this run. A new entry from the
@@ -72,9 +74,15 @@ class LocalCopyResolver implements PlayableResolver {
   }
 
   void _refuse(int trackId, LocalCopyFile file) {
+    // Player, waveform and lyrics may all ask about it at once: one refusal.
+    if (identical(_refused[trackId], file)) return;
     _refused[trackId] = file;
     _refusals[trackId] = (_refusals[trackId] ?? 0) + 1;
   }
+
+  /// [copy] opened: an older refusal says nothing about this file.
+  void copyOpened(LocalCopy copy) =>
+      _suspects.removeWhere((_, c) => c.trackId == copy.trackId);
 
   /// The stream of the queue entry [entryId] opened.
   void streamOpened(int entryId) {
@@ -195,7 +203,7 @@ class LocalCopyResolver implements PlayableResolver {
   }
 
   /// The format of the file's first bytes, read as far as the sniff asks.
-  static Future<String?> _sniff(String path, int size) async {
+  static Future<String?> _fileFormat(String path, int size) async {
     const limits = ProxyLimits();
     final file = await File(path).open();
     try {
@@ -208,6 +216,9 @@ class LocalCopyResolver implements PlayableResolver {
           head.toBytes(),
           total: size,
           allowed: cloudSniffFormats,
+          // Scanned when the copy was made; here it would hold the UI thread
+          // for every file of a batch.
+          scanPlaylists: false,
         );
         if (result is SniffFormat) return result.format;
         if (result is! SniffNeedMore ||

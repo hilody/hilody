@@ -270,7 +270,7 @@ void main() {
     keep(other);
     final stuck = Completer<FileSystemEntityType>();
     addTearDown(() => stuck.complete(FileSystemEntityType.notFound));
-    final asked = Completer<void>();
+    final checked = Completer<void>();
     final limit = ManualTicker();
     resolver = LocalCopyResolver(
       inner,
@@ -281,13 +281,17 @@ void main() {
         if (!path.endsWith('/$id.flac')) {
           return SynchronousFuture(FileSystemEntityType.file);
         }
-        asked.complete();
         return stuck.future;
+      },
+      sniff: (_, _) {
+        checked.complete();
+        return SynchronousFuture('flac');
       },
       timer: limit.call,
     );
     final got = resolver.resolve([TrackId(id), TrackId(other)]);
-    await asked.future;
+    // No disk work is left for the other file, only microtasks.
+    await checked.future;
     await pumpEventQueue();
     expect(limit.made.single.length, const Duration(seconds: 2));
     limit.fire();
@@ -297,6 +301,41 @@ void main() {
     expect(answers[TrackId(other)], isA<LocalCopy>());
     expect(copies.broken, isEmpty);
     expect(limit.active, 0);
+  });
+
+  test(
+    'two askers at once count one refusal, and the new copy is used',
+    () async {
+      put('$id.flac').writeAsStringSync('<html>Sign in</html>');
+      keep(id);
+      await Future.wait([one(), one()]);
+      expect(await one(), same(inner.answer));
+
+      put('$id.flac');
+      keep(id);
+      expect(await one(), isA<LocalCopy>());
+    },
+  );
+
+  test('a copy that opens clears the older suspicion', () async {
+    put('$id.flac');
+    keep(id);
+    final old = await one() as LocalCopy;
+    await resolver.refuse(old, 7);
+    keep(id);
+    resolver.copyOpened(await one() as LocalCopy);
+    resolver.streamOpened(7);
+    expect(copies.broken, isEmpty);
+  });
+
+  test('a long tag is not scanned for playlist markers', () async {
+    final tag = '#EXTM3U'.codeUnits;
+    put('$id.mp3').writeAsBytesSync([
+      ...'ID3'.codeUnits, 4, 0, 0, 0, 0, 0, tag.length, //
+      ...tag, 0xFF, 0xFB, 0x90, 0,
+    ]);
+    keep(id, '$id.mp3', 'mp3');
+    expect(await one(), isA<LocalCopy>());
   });
 
   test('a file that does not hold its recorded format is refused and '
