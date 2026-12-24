@@ -32,7 +32,8 @@ class _EqualizerCompareButtonState extends State<EqualizerCompareButton> {
   };
 
   void _hold(bool on) {
-    if (on != widget.holding && (widget.enabled || !on)) widget.onHold(on);
+    // Not compared with [holding]: a press and release can share a frame.
+    if (widget.enabled || !on) widget.onHold(on);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {

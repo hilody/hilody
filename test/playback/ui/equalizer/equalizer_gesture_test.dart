@@ -446,6 +446,19 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a tap of compare within one frame gives the sound back', (
+    tester,
+  ) async {
+    final host = await openEqualizer(
+      tester,
+      size: _tall,
+      state: _on(_at(5, 2)),
+    );
+    await tester.tap(_compare);
+    await settle(tester);
+    expect(host.heard.enabled, isTrue);
+  });
+
   testWidgets('a toggled compare is given back when focus leaves', (
     tester,
   ) async {
