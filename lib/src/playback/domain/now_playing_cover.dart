@@ -12,4 +12,7 @@ enum NowPlayingCoverKind {
 
   /// A record behind the album cover, in the square's place.
   disc,
+
+  /// A large record from the top edge of the screen whose tonearm seeks.
+  turntable,
 }

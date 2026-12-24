@@ -33,7 +33,12 @@ class NowPlayingSeekControls extends ConsumerWidget {
     this.onFormat,
     this.panelProgress,
     this.skinBleed = 0,
-  }) : assert(skinBleed >= 0);
+    this.seekSlot = true,
+  }) : assert(skinBleed >= 0),
+       assert(seekSlot || onFormat != null, 'the strip stands under the band');
+
+  /// False: no seek band, the time row first (the turntable, whose arm seeks).
+  final bool seekSlot;
 
   /// Key of the strip, for tests.
   @visibleForTesting
@@ -74,18 +79,22 @@ class NowPlayingSeekControls extends ConsumerWidget {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: double.infinity,
-              height: nowPlayingSeekSlotHeight,
-              child: KSeekBleedFrame(
-                bleed: skinBleed,
-                child: KPanelFade(
-                  progress: panelProgress,
-                  fadeInStart: KPanelFeel.seekFadeInStart,
-                  child: NowPlayingSeekSlot(skinBleed: skinBleed, widen: false),
+            if (seekSlot)
+              SizedBox(
+                width: double.infinity,
+                height: nowPlayingSeekSlotHeight,
+                child: KSeekBleedFrame(
+                  bleed: skinBleed,
+                  child: KPanelFade(
+                    progress: panelProgress,
+                    fadeInStart: KPanelFeel.seekFadeInStart,
+                    child: NowPlayingSeekSlot(
+                      skinBleed: skinBleed,
+                      widen: false,
+                    ),
+                  ),
                 ),
               ),
-            ),
             KPanelFade(
               progress: panelProgress,
               fadeInStart: KPanelFeel.detailFadeInStart,

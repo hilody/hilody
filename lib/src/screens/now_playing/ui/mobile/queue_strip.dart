@@ -26,15 +26,18 @@ FlightLook nowPlayingFlightLook(
   double shadeHeight = 0,
   ArcGeometry? arc,
   double? album,
+  double? label,
 }) => FlightLook(
   title: coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
   artist: coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-  coverRadius: bleed || arc != null
+  coverRadius: label != null
+      ? BorderRadius.circular(label / 2)
+      : bleed || arc != null
       ? BorderRadius.zero
       : album != null
       ? KDiscCover.albumRadius
       : _nowPlayingCoverRadius,
-  coverDecodeSize: album,
+  coverDecodeSize: label ?? album,
   coverArc: arc,
   coverFade: bleed ? NowPlayingBleed.fade : 0,
   coverShade: shade,

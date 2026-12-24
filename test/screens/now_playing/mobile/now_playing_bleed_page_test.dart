@@ -128,7 +128,7 @@ double _contrast(Color a, Color b) {
 void main() {
   test('the cover is square by default and for a kind not known', () {
     expect(nowPlayingCoverSetting.defaultValue, NowPlayingCoverKind.square);
-    expect(() => nowPlayingCoverSetting.decode('disc'), throwsFormatException);
+    expect(() => nowPlayingCoverSetting.decode('vinyl'), throwsFormatException);
   });
 
   testWidgets('the picture runs from the top edge across the window', (

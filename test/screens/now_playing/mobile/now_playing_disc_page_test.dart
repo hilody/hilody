@@ -15,6 +15,15 @@ import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/settings/state/display_settings.dart';
+import 'package:hilody/src/foundation/format/duration_clock.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_scrub_provider.dart';
+import 'package:hilody/src/playback/ui/playback_time_row.dart';
+import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover_sides.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_turntable.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +45,8 @@ Future<UiHost> _open(
   tester.view.padding = const FakeViewPadding(top: 24);
   tester.view.viewPadding = const FakeViewPadding(top: 24);
   addTearDown(tester.view.reset);
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
   final host = await pumpPlayerPanel(
     tester,
     size: size,
@@ -62,6 +73,17 @@ Future<UiHost> _open(
   return host;
 }
 
+/// The engine fake reports no length; the arm needs one to seek.
+final _fourMinutes = playbackPositionProvider.overrideWith(
+  (ref) => Stream.value(
+    const PlaybackPosition(
+      entryId: 1,
+      position: Duration(seconds: 100),
+      duration: Duration(minutes: 4),
+    ),
+  ),
+);
+
 /// How far the labels have turned.
 double _angle(WidgetTester tester) => KRecordTurner.of(
   tester.element(find.byType(KRecord, skipOffstage: false).first),
@@ -82,6 +104,18 @@ Future<void> _expectStill(WidgetTester tester) async {
 }
 
 Rect _box(WidgetTester tester) => tester.getRect(find.byType(KDiscCover).first);
+
+/// A point on the arm's tube and the place the arm shows.
+Offset _onArm(WidgetTester tester) {
+  final g = tester.widget<KTonearm>(find.byType(KTonearm)).geometry;
+  final at = tester.widget<KTonearm>(find.byType(KTonearm));
+  final fraction = at.duration == null
+      ? 0.0
+      : at.position.inMilliseconds / at.duration!.inMilliseconds;
+  final (end, _) = g.armAt(g.angleOf(fraction));
+  return tester.getTopLeft(find.byType(KTonearm)) +
+      Offset.lerp(g.pivot, end, 0.6)!;
+}
 
 void main() {
   testWidgets('the record stands behind the album cover in the square\'s '
@@ -271,4 +305,136 @@ void main() {
     expect(find.byType(CoverSwiper), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the turntable runs from the top edge, without a seek band', (
+    tester,
+  ) async {
+    await _open(tester, kind: NowPlayingCoverKind.turntable);
+    final stage = tester.getRect(find.byType(NowPlayingTurntableStage));
+    expect((stage.left, stage.top, stage.width), (0, 0, 393));
+    expect(find.byType(PlaybackWaveformSeekBar), findsNothing);
+    expect(find.byType(PlaybackTimeRow), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(NowPlayingTitleRow)).top,
+      greaterThanOrEqualTo(stage.bottom + 8),
+    );
+    expect(find.byType(KTonearm), findsOneWidget);
+    expect(find.byType(KStatusScrim), findsOneWidget);
+    expect(statusBarIcons(tester), isNotNull);
+  });
+
+  testWidgets('a window that is wide draws the square, one too low the full '
+      'bleed', (tester) async {
+    await _open(
+      tester,
+      kind: NowPlayingCoverKind.turntable,
+      size: const Size(360, 640),
+    );
+    expect(find.byType(NowPlayingTurntableStage), findsNothing);
+    expect(find.byType(PlaybackWaveformSeekBar), findsOneWidget);
+    expect(find.byType(KGroundFade), findsOneWidget);
+    expect(find.byType(KRecord), findsNothing);
+    tester.view.physicalSize = const Size(800, 800);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(KGroundFade), findsNothing);
+    expect(find.byType(NowPlayingTurntableStage), findsNothing);
+  });
+
+  testWidgets('a drag of the arm seeks, the time row follows and the records '
+      'take no swipe', (tester) async {
+    final host = await _open(
+      tester,
+      kind: NowPlayingCoverKind.turntable,
+      overrides: [_fourMinutes],
+    );
+    final entry = host.container.read(nowPlayingProvider).value?.entryId;
+    final at = _onArm(tester);
+    final arm = await tester.startGesture(at);
+    await arm.moveBy(const Offset(-40, -20));
+    await arm.moveBy(const Offset(-20, -10));
+    await tester.pump();
+    final scrub = host.container.read(playbackScrubProvider);
+    expect(scrub, isNotNull);
+    expect(
+      find.descendant(
+        of: find.byType(PlaybackTimeRow),
+        matching: find.text(
+          formatClock(Duration(seconds: scrub!.at.inSeconds)),
+        ),
+      ),
+      findsOneWidget,
+    );
+    // A second finger flings the record.
+    await tester.runAsync(() async {
+      await tester.flingFrom(const Offset(60, 180), const Offset(-200, 0), 900);
+    });
+    await tester.pump(const Duration(seconds: 1));
+    await host.run(tester, () async {});
+    expect(host.container.read(nowPlayingProvider).value?.entryId, entry);
+    await host.run(tester, arm.up);
+    expect(
+      host.h.engine.commands.where((c) => c.startsWith('seek:')),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('a swipe lifts the arm, moves the records a step apart and '
+      'changes the song past half of it', (tester) async {
+    final host = await _open(tester, kind: NowPlayingCoverKind.turntable);
+    final g = tester.widget<KTonearm>(find.byType(KTonearm)).geometry;
+    final slab = tester.getRect(find.byType(KTurntableSlab));
+    final entry = host.container.read(nowPlayingProvider).value?.entryId;
+    final swipe = await tester.startGesture(const Offset(200, 180));
+    await swipe.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    expect(
+      tester.widget<KTonearm>(find.byType(KTonearm)).lift!.value,
+      greaterThan(0),
+    );
+    final records = tester.widgetList(find.byType(KRecord)).length;
+    expect(records, greaterThan(1));
+    expect(
+      tester.getRect(find.byType(KRecord).last).left -
+          tester.getRect(find.byType(KRecord).first).left,
+      closeTo(turntableStep(g), 0.5),
+    );
+    expect(tester.getRect(find.byType(KTurntableSlab)), slab);
+    await swipe.moveBy(const Offset(-340, 0));
+    await host.run(tester, swipe.up);
+    await tester.pump(const Duration(seconds: 1));
+    await host.run(tester, () async {});
+    expect(
+      host.container.read(nowPlayingProvider).value?.entryId,
+      isNot(entry),
+    );
+  });
+
+  testWidgets(
+    'Mâm đĩa\'s lyrics side covers the stage, without record and arm',
+    (tester) async {
+      final host = await _open(
+        tester,
+        kind: NowPlayingCoverKind.turntable,
+        place: LyricsNowPlayingPlace.cover,
+        overrides: [_fourMinutes],
+      );
+      await _expectTurning(tester);
+      host.container.read(lyricsCoverSideProvider.notifier).turn();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        tester.getRect(find.byType(NowPlayingCoverSides)),
+        tester.getRect(find.byType(NowPlayingTurntableStage)),
+      );
+      final arm = await tester.startGesture(_onArm(tester));
+      await arm.moveBy(const Offset(-40, -20));
+      await arm.moveBy(const Offset(-20, -10));
+      await tester.pump();
+      expect(host.container.read(playbackScrubProvider), isNull);
+      await arm.cancel();
+      final at = _angle(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_angle(tester), at);
+    },
+  );
 }

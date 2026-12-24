@@ -46,6 +46,7 @@ class NowPlayingCoverPage extends ConsumerWidget {
                           kind == NowPlayingCoverKind.bleed ||
                           kind == NowPlayingCoverKind.arc,
                       disc: kind == NowPlayingCoverKind.disc,
+                      turntable: kind == NowPlayingCoverKind.turntable,
                       arc: kind == NowPlayingCoverKind.arc,
                     ),
                     title: nowPlayingCoverName(l10n, kind),
@@ -55,6 +56,8 @@ class NowPlayingCoverPage extends ConsumerWidget {
                       NowPlayingCoverKind.bleed => l10n.settingsCoverBleedDesc,
                       NowPlayingCoverKind.arc => l10n.settingsCoverArcDesc,
                       NowPlayingCoverKind.disc => l10n.settingsCoverDiscDesc,
+                      NowPlayingCoverKind.turntable =>
+                        l10n.settingsCoverTurntableDesc,
                     },
                     fullPicture: true,
                   ),

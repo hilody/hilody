@@ -5273,6 +5273,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsCoverDiscDesc => 'Bìa album, đĩa than quay ở sau';
 
   @override
+  String get settingsCoverTurntable => 'Mâm đĩa';
+
+  @override
+  String get settingsCoverTurntableDesc => 'Đĩa lớn phía trên, cần đĩa để tua';
+
+  @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
 
   @override

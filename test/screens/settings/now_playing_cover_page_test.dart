@@ -25,7 +25,7 @@ void main() {
     await tester.tap(find.text('Now Playing cover'));
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingCoverPage), findsOneWidget);
-    expect(find.byType(KSeekStyleCard), findsNWidgets(4));
+    expect(find.byType(KSeekStyleCard), findsNWidgets(5));
     expect(tester.widget<KSeekStyleCard>(_card('Square')).selected, isTrue);
     await tester.tap(_card('Full bleed'));
     await tester.pumpAndSettle();
@@ -50,6 +50,13 @@ void main() {
     await tester.tap(_card('Record'));
     await tester.pumpAndSettle();
     expect(h.container.read(nowPlayingCoverProvider), NowPlayingCoverKind.disc);
+    await tester.ensureVisible(_card('Turntable'));
+    await tester.tap(_card('Turntable'));
+    await tester.pumpAndSettle();
+    expect(
+      h.container.read(nowPlayingCoverProvider),
+      NowPlayingCoverKind.turntable,
+    );
   });
 
   testWidgets('a desktop window has no row', (tester) async {

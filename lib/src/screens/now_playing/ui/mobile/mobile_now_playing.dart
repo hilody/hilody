@@ -43,6 +43,7 @@ import 'now_playing_controls.dart';
 import 'now_playing_cover.dart';
 import 'now_playing_deck.dart';
 import 'now_playing_title_row.dart';
+import 'now_playing_turntable.dart';
 import 'queue_strip.dart' show nowPlayingFlightLook;
 import 'swipe_neighbours.dart';
 
@@ -239,7 +240,8 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     final kind = ref.watch(nowPlayingCoverProvider);
     final bleed =
         (kind == NowPlayingCoverKind.bleed ||
-            kind == NowPlayingCoverKind.arc) &&
+            kind == NowPlayingCoverKind.arc ||
+            kind == NowPlayingCoverKind.turntable) &&
         NowPlayingBleed.drawnOn(context);
     final disc = kind == NowPlayingCoverKind.disc;
     final trackId = ref.watch(
@@ -375,6 +377,66 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
             coverFlying: widget.flight.hidden,
             panelProgress: widget.panelProgress,
           );
+    // What a page with a picture to the top does about the bar.
+    void reportTop(bool dark) => _report(
+      overPicture && !_topCovered.value
+          ? (dark ? Brightness.light : ink)
+          : null,
+    );
+    final turntable = !bleed || kind != NowPlayingCoverKind.turntable
+        ? null
+        : NowPlayingTurntableParts(
+            seekBand: nowPlayingSeekSlotHeight + _titleSeekGap,
+            below: Column(
+              children: [
+                _Padded(
+                  child: SizedBox(
+                    width: double.infinity,
+                    height:
+                        nowPlayingTimeBlockHeight(context) +
+                        nowPlayingControlsHeight,
+                    child: NowPlayingSeekControls(
+                      seekSlot: false,
+                      discSize: nowPlayingControlsHeight,
+                      panelProgress: widget.panelProgress,
+                      onFormat: openFormat,
+                      controls: NowPlayingControls(
+                        onSkip: holdForSkip,
+                        flight: widget.flight,
+                      ),
+                    ),
+                  ),
+                ),
+                ...soundBar,
+              ],
+            ),
+            stage: (context, geometry, drawn) {
+              _drawn = drawn;
+              final twoSided = drawn == NowPlayingLyricsKind.cover;
+              final dark = twoSided && lyricsSideUp;
+              widget.flight.look = nowPlayingFlightLook(
+                Theme.of(context).textTheme,
+                label: geometry.record.width * turntableLabelShare,
+              );
+              // The lyrics side covers the record.
+              _showRecords(!dark);
+              reportTop(dark);
+              return _CoverHandle(
+                onClose: widget.onClose,
+                twoSided: twoSided,
+                onOpenLyrics: widget.onOpenLyrics,
+                child: NowPlayingTurntableStage(
+                  geometry: geometry,
+                  flight: widget.flight,
+                  swipe: _swipe,
+                  onSkip: holdForSkip,
+                  twoSided: twoSided,
+                  onOpenLyrics: widget.onOpenLyrics,
+                  panelProgress: widget.panelProgress,
+                ),
+              );
+            },
+          );
     return CoverTintBackground(
       palette: tint.palette,
       loading: tint.loading,
@@ -397,6 +459,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 lyrics: place,
                 bleed: bleed,
                 arc: round,
+                turntable: turntable,
                 scrim: scrim,
                 lyricsSideUp: lyricsSideUp,
                 topCovered: _topCovered,
@@ -421,11 +484,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   );
                   // The lyrics side covers the record.
                   _showRecords(disc && !dark);
-                  _report(
-                    overPicture && !_topCovered.value
-                        ? (dark ? Brightness.light : ink)
-                        : null,
-                  );
+                  reportTop(dark);
                   return _CoverHandle(
                     onClose: widget.onClose,
                     twoSided: twoSided,

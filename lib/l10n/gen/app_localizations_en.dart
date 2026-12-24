@@ -5951,6 +5951,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Album cover with a turning record behind it';
 
   @override
+  String get settingsCoverTurntable => 'Turntable';
+
+  @override
+  String get settingsCoverTurntableDesc =>
+      'Large record on top, the tonearm seeks';
+
+  @override
   String get settingsAppearanceSeekBar => 'Seek bar';
 
   @override

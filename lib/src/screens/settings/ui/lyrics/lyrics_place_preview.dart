@@ -12,7 +12,11 @@ class LyricsPlacePreview extends StatelessWidget {
     this.bleed = false,
     this.arc = false,
     this.disc = false,
+    this.turntable = false,
   });
+
+  /// The large record from the top with its arm.
+  final bool turntable;
 
   /// The record behind the album cover in the square's place.
   final bool disc;
@@ -58,6 +62,31 @@ class LyricsPlacePreview extends StatelessWidget {
     ),
   );
 
+  /// The record running off the left edge, the arm from the top right.
+  Widget _turntable(ColorScheme scheme) {
+    const height = _cover + KSpace.x2;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: ClipRect(
+        child: ColoredBox(
+          color: scheme.primary.withValues(alpha: 0.25),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: -height * 0.45,
+                top: 0,
+                child: _record(scheme, height * 1.4),
+              ),
+              const Positioned.fill(child: CustomPaint(painter: _Arm())),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -86,7 +115,9 @@ class LyricsPlacePreview extends StatelessWidget {
       child: ClipRect(
         child: Column(
           children: [
-            if (disc)
+            if (turntable)
+              _turntable(scheme)
+            else if (disc)
               _disc(scheme)
             else
               _roundEdge(
@@ -241,4 +272,29 @@ class _ArcEdge extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_ArcEdge old) => false;
+}
+
+/// The arm of the small turntable: a line from the top right to the record.
+class _Arm extends CustomPainter {
+  const _Arm();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pivot = Offset(size.width - 14, 10);
+    final head = Offset(size.width * 0.62, size.height * 0.72);
+    canvas
+      ..drawCircle(pivot, 6, Paint()..color = const Color(0xFF303135))
+      ..drawLine(
+        pivot,
+        head,
+        Paint()
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFBDC0C3),
+      )
+      ..drawCircle(head, 4, Paint()..color = const Color(0xFF1F2023));
+  }
+
+  @override
+  bool shouldRepaint(_Arm old) => false;
 }

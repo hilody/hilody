@@ -27,8 +27,13 @@ class CoverSwiper extends StatefulWidget {
     this.previousCover,
     this.nextCover,
     this.step,
+    this.locked,
     required this.child,
   });
+
+  /// True while the finger belongs elsewhere (the tonearm is held): a swipe
+  /// then does nothing.
+  final bool Function()? locked;
 
   /// How far apart the pages stand, as for the records: a neighbour is that
   /// far off and a drag past half of it changes track. Null: a page is the
@@ -71,6 +76,11 @@ class _CoverSwiperState extends State<CoverSwiper>
   /// is not one.
   bool _taken = false;
 
+  /// The drag under the finger began while locked.
+  bool _lockedDrag = false;
+
+  bool get _isLocked => widget.locked?.call() ?? false;
+
   @override
   void dispose() {
     _own?.dispose();
@@ -84,6 +94,8 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _start(DragStartDetails _) {
+    _lockedDrag = _isLocked;
+    if (_lockedDrag) return;
     if (widget.step case final step?) {
       // [coverSwipeThreshold] of this is half a step.
       _swipe.start(side: step * 0.5 / coverSwipeThreshold, step: step);
@@ -98,7 +110,8 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _end(DragEndDetails d) {
-    if (_taken) {
+    if (_lockedDrag) return;
+    if (_taken || _isLocked) {
       _swipe.cancel(context);
       return;
     }
@@ -165,11 +178,14 @@ class _CoverSwiperState extends State<CoverSwiper>
         behavior: HitTestBehavior.translucent,
         dragStartBehavior: DragStartBehavior.down,
         onHorizontalDragStart: _start,
-        onHorizontalDragUpdate: (d) => _swipe.update(
-          d.delta.dx,
-          hasPrevious: widget.hasPrevious,
-          hasNext: widget.hasNext,
-        ),
+        onHorizontalDragUpdate: (d) {
+          if (_lockedDrag || _isLocked) return;
+          _swipe.update(
+            d.delta.dx,
+            hasPrevious: widget.hasPrevious,
+            hasNext: widget.hasNext,
+          );
+        },
         onHorizontalDragEnd: _end,
         child: Stack(
           children: [
