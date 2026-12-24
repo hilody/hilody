@@ -164,8 +164,7 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `startupHooks`, `flushHooks`, `liveFlushHooks`, `beforeExitHooks`
 - `l10nDelegates`
 - `appStartHooks`: run after the first frame, once per `ProviderScope`
-  (`appStartHooksProvider`, read by `HilodyApp`); a hook must not change a
-  provider synchronously, because it runs while that provider builds
+  (`appStartHooksProvider`, called by `HilodyApp`)
 - `licenseService` (at most one extension may set it; defaults to `FreeLicenseService`)
 - `localCopies`, `localCopiesUi` (each set once; null by default)
 

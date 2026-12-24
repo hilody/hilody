@@ -72,7 +72,7 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final container = ProviderScope.containerOf(context, listen: false);
-      container.read(appStartHooksProvider);
+      container.read(appStartHooksProvider)();
       unawaited(
         ref
             .read(windowCloseGuardProvider)

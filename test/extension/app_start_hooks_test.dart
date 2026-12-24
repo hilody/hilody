@@ -17,6 +17,12 @@ class _Ext implements HilodyExtension {
       hooks.forEach(registry.addAppStartHook);
 }
 
+class _Counter extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
 void main() {
   test('hooks run once, in order, and a throwing one stops nothing', () {
     final calls = <int>[];
@@ -42,12 +48,27 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    container
-      ..read(appStartHooksProvider)
-      ..read(appStartHooksProvider);
+    container.read(appStartHooksProvider)();
+    container.read(appStartHooksProvider)();
 
     expect(calls, [1, 2, 3]);
     expect(containers, everyElement(same(container)));
+  });
+
+  test('a hook may change another provider right away', () {
+    final counter = NotifierProvider<_Counter, int>(_Counter.new);
+    final registry = ExtensionRegistry()
+      ..install([
+        _Ext([(c) => c.read(counter.notifier).bump()]),
+      ]);
+    final container = ProviderContainer(
+      overrides: [extensionRegistryProvider.overrideWithValue(registry)],
+    );
+    addTearDown(container.dispose);
+
+    container.read(appStartHooksProvider)();
+
+    expect(container.read(counter), 1);
   });
 
   testWidgets('the app runs the hooks once and survives a throwing one', (
@@ -65,7 +86,7 @@ void main() {
     expect(calls, 1);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    // A new root State reads the provider again after its own first frame.
+    // A new root State calls the hooks again after its own first frame.
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
