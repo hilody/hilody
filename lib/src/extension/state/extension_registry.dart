@@ -111,6 +111,25 @@ class ExtensionRegistry {
     _routes.add(route);
   }
 
+  /// Adds [route] below the registered top-level route at [parent], so it
+  /// opens inside the same tab. The path of [route] is relative to [parent].
+  /// Throws [StateError] when nothing is registered at [parent] (register it
+  /// first) or it already has a child with this path. The parent must have
+  /// been made with its own `routes` list.
+  void addChildRoute(String parent, GoRoute route) {
+    final host = _routes
+        .whereType<GoRoute>()
+        .where((r) => r.path == parent)
+        .firstOrNull;
+    if (host == null) {
+      throw StateError('No route at "$parent" to add "${route.path}" to');
+    }
+    if (host.routes.any((r) => r is GoRoute && r.path == route.path)) {
+      throw StateError('Duplicate route path "$parent/${route.path}"');
+    }
+    host.routes.add(route);
+  }
+
   void addNavItem(NavItem item) {
     if (_navItems.any((n) => n.id == item.id)) {
       throw StateError('Duplicate nav item id "${item.id}"');
