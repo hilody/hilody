@@ -355,8 +355,8 @@ class _EqualizerGraphState extends State<EqualizerGraph> {
       selected: i == widget.selected,
       label: equalizerNames[i],
       value: text(db),
-      increasedValue: text(db + equalizerStepDb),
-      decreasedValue: text(db - equalizerStepDb),
+      increasedValue: text(_snap(db + equalizerStepDb)),
+      decreasedValue: text(_snap(db - equalizerStepDb)),
       onIncrease: () => _stepTo(i, _level(i) + equalizerStepDb),
       onDecrease: () => _stepTo(i, _level(i) - equalizerStepDb),
       child: Focus(

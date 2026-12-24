@@ -304,4 +304,16 @@ void main() {
       expect(rings(), findsOneWidget, reason: key.keyLabel);
     }
   });
+
+  testWidgets('a screen reader hears where an off-step band will land', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await openEqualizer(tester, state: _on(_at(5, 2.3)));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('1 kHz').first),
+      isSemantics(increasedValue: '+3 dB', decreasedValue: '+2 dB'),
+    );
+    semantics.dispose();
+  });
 }
