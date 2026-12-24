@@ -75,7 +75,8 @@ User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (pl
 Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 - **Root wiring (`lib/hilody.dart`):** `buildHilodyRoot` installs
-  `cloudServicesOverride` (factory, `CloudTagDecoder`, `SaveCloudCover`, metering;
+  `cloudServicesOverride` (factory, which opens the registered cloud source of
+  the kind, `CloudTagDecoder`, `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
   `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,

@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
@@ -1121,6 +1124,9 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestAppPaths.single(tempDir)),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudServicesOverride(
           decode: (_, _) => throw UnsupportedError('unused'),
           saveCover: (_) async => '',
