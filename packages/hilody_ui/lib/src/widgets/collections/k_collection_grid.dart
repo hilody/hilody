@@ -96,7 +96,10 @@ class KCollectionGrid extends StatelessWidget {
                 (mobile ? mobileMinTileWidth : desktopMinTileWidth)! * factor,
                 spacing,
               );
-        final tileWidth = (inner - spacing * (columns - 1)) / columns;
+        final tileWidth = math.max(
+          0.0,
+          (inner - spacing * (columns - 1)) / columns,
+        );
         final mainAxisExtent = tileWidth * tileAspect + footerExtent;
         fastScrollTarget?.report(
           columns: columns,

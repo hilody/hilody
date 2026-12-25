@@ -194,4 +194,25 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('a grid narrower than its padding lays out', (t) async {
+    await pump(
+      t,
+      1.0,
+      Center(
+        child: SizedBox(
+          width: 10,
+          child: CustomScrollView(
+            slivers: [
+              KCollectionGrid(
+                itemCount: 1,
+                maxTileWidth: 100,
+                itemBuilder: (_, _) => const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  });
 }
