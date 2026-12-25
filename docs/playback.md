@@ -171,6 +171,8 @@ via `audioEngineFactoryProvider`.
   media_kit's `ao=opensles`, which does not report the delay after its queue
   (position ran ahead of the sound). `audio-format=float` with
   `audiotrack-pcm-float=yes` keeps 24 bit files and the equalizer above 16 bit.
+  `gapless-audio=yes` and `audio-channels=stereo` keep one output open for
+  songs of any rate.
 - **`on_load` security (`remote_load_hook.dart`):** **never wait or send mpv
   commands in `on_load`** — `media_kit` awaits hooks inside its serial event
   handler, deadlocking pause/seek/stop. `runRemoteLoadHook` only gets/sets

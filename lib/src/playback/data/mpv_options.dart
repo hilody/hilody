@@ -58,6 +58,11 @@ const Map<String, String> androidAudioOutput = {
   'ao': 'audiotrack,opensles',
   'audio-format': 'float',
   'audiotrack-pcm-float': 'yes',
+  // AudioTrack runs at the phone's own rate for every song, so one output
+  // serves them all: reopening it between two rates left gaps. Stereo keeps a
+  // mono first song from making the rest mono.
+  'gapless-audio': 'yes',
+  'audio-channels': 'stereo',
 };
 
 /// Reads/writes mpv properties; the media_kit player in production.

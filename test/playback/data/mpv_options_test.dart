@@ -58,6 +58,9 @@ void main() {
     expect(mpv.props['ao'], 'audiotrack,opensles');
     expect(mpv.props['audio-format'], 'float');
     expect(mpv.props['audiotrack-pcm-float'], 'yes');
+    // One output for every song, whatever its rate or channels.
+    expect(mpv.props['gapless-audio'], 'yes');
+    expect(mpv.props['audio-channels'], 'stereo');
     final wrong = await applyMpvOptions(
       _Mpv({'ao': 'opensles'}),
       output: androidAudioOutput,
@@ -71,6 +74,8 @@ void main() {
     expect(mpv.props.keys, isNot(contains('ao')));
     expect(mpv.props.keys, isNot(contains('audio-format')));
     expect(mpv.props.keys, isNot(contains('audiotrack-pcm-float')));
+    expect(mpv.props['gapless-audio'], 'weak');
+    expect(mpv.props.keys, isNot(contains('audio-channels')));
   });
 
   group('MpvPropertyRead', () {
