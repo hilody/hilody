@@ -8,9 +8,7 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/state/heard_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
-import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 
 import '../support/lyrics_harness.dart';
@@ -90,32 +88,6 @@ void main() {
       await pumpEventQueue();
     }
     expect(seen, [-1, 0, 1, 2]);
-  });
-
-  test('a line lights when it is heard, not when it is played', () async {
-    final late = LyricsHarness(
-      nowPlayingStream: nowPlaying.stream,
-      extra: [
-        playbackPositionProvider.overrideWith((ref) => position.stream),
-        audioLagProvider.overrideWithValue(const Duration(milliseconds: 120)),
-        activeSpeedProvider.overrideWithValue(1),
-      ],
-    );
-    addTearDown(late.dispose);
-    final id = await late.addTrackRow('a.flac');
-    late.reader.tags['/m/${id.value}.flac'] = const EmbeddedLyrics(
-      text: synced,
-    );
-    final sub = late.container.listen(playingLyricsLineProvider, (_, _) {});
-    nowPlaying.add(_np(10, id));
-    await late.until(
-      () => late.container.read(playingLyricsProvider).lyrics is LyricsShown,
-    );
-    for (final (ms, line) in [(1500, 0), (2100, 0), (2120, 1)]) {
-      position.add(_at(10, ms));
-      await pumpEventQueue();
-      expect(sub.read(), line, reason: 'at $ms');
-    }
   });
 
   test('a position of another entry is -1', () async {

@@ -8,13 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../playback/domain/playback_loading.dart';
 import '../../playback/domain/playback_views.dart';
-import '../../playback/state/heard_position_provider.dart';
+import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
 
 /// A stretch of the track the clock has to run over.
 typedef LyricRange = ({Duration from, Duration to});
 
-/// The heard position of the queue entry [entryId], run on between the player's
+/// The position of the queue entry [entryId], run on between the player's
 /// reports so words can be swept between them.
 ///
 /// While playing it never goes back for a difference within 300 ms, and after a
@@ -47,11 +47,9 @@ class LyricClock extends ValueNotifier<Duration> {
       (_, speed) => _speed = speed,
       fireImmediately: true,
     );
-    ref.listenManual(
-      heardPositionProvider,
-      (_, next) => _onReport(next),
-      fireImmediately: true,
-    );
+    ref.listenManual(playbackPositionProvider, (_, next) {
+      _onReport(next.value);
+    }, fireImmediately: true);
   }
 
   /// A report further off than this is taken as it is.

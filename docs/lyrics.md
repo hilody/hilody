@@ -399,14 +399,6 @@ the previous availability. Errors are reported through `DictStatus`.
   - Current line anchors at `lyricsAnchor = 0.4`. `playingLyricsLineProvider`
     updates a shared `ValueNotifier<int>` so playback position ticks rebuild at
     most two lines.
-  - Lines and words follow the position being heard (`heardPositionProvider`,
-    `lib/src/playback/state/`), not the reported one: on Android mpv does not
-    count the output delay of OpenSL ES, so the lyrics wait 120 ms times the
-    playback speed (`audioLagProvider`; nothing elsewhere). After a jump (first
-    report, another entry, back over 300 ms, forward over 1 s, any move while
-    not playing) the reported position is taken as it is, so a press on a line
-    stays on it; otherwise it never goes back. Bluetooth still shows early.
-    Seek bars, history and the saved session keep the reported position.
   - User drag/wheel/trackpad pauses auto-scroll (`takeOver`), updates
     `locateSide` (`KLocateSide`), and starts the `lyrics.auto_return` timer if
     configured. Coordinates with `KPullScope` so pull-to-dismiss gestures defer
@@ -423,7 +415,7 @@ the previous availability. Errors are reported through `DictStatus`.
     where they show one; their clock (`SungClock`) runs only while their deck
     page is shown. In the accent colour the unsung part is at 80 %, in the text
     colour at 65 %. A translation and the next lines are never swept.
-  - `LyricClock` runs the heard position on by the playback speed, at most
+  - `LyricClock` runs the reported position on by the playback speed, at most
     1 s past a report. While playing, what is shown never goes back for a
     difference within 300 ms, also after a press of play, a wait for sound or
     the last word; paused or loading, it takes the reported position. After a
