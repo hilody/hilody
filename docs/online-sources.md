@@ -40,7 +40,7 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
 | `source/:installId/genres`, `.../genre?in=` | `OnlineGenreListPage`, `OnlineGenrePage` | `KColorTile` grid (title colour); `onlinePagedPageProvider` |
 | `source/:installId/more?from=...` | `OnlineSeeAllPage` | Loaded-cards-only (`seeAllRefOf`, no run) |
 | `source/:installId/paged?sc=...` | `OnlineMorePage` | `more.script` view (`moreRouteOf`, never log URI) |
-| `cloud/...` (`cloudRoutes()`) | Cloud accounts & detail pages | `accounts`, `album`, `artist`, `artist/.../top-songs`, `playlist` ([cloud.md](cloud.md)) |
+| `cloud/...` (`cloudRoutes(registry)`) | Cloud accounts & detail pages | `accounts`, `album`, `artist`, `artist/.../top-songs`, `playlist` ([cloud.md](cloud.md)) |
 
 ## Run queue, scheduling, and failures
 
@@ -233,7 +233,7 @@ tiles, top result, menus).
 ## UI architecture and state invariants
 
 - **Root and capability switch (`OnlineSourceRoot`):** checks
-  `cloudKindSettingProvider` (`online.cloudKind`: `subsonic`/`webdav`/`null`,
+  `activeCloudSourceProvider` (the registered source of `online.cloudKind`,
   separate from `plugins.streamingSlot` so Free's 2-plugin rule stays intact)
   first and renders `CloudPage` even with 0 streaming plugins. Else watches
   `onlineSourcesProvider` + `onlineSourceScriptsProvider(installId)`:
@@ -241,8 +241,9 @@ tiles, top result, menus).
   `home` is ready, `OnlineSearchRoot` otherwise, `NoSourcePage` when empty;
   `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
 - **Sources sheet (`ui/sheet/`):** two chips, `music` and `cloud` (`CloudRows`:
-  tappable `Subsonic / Navidrome` and `WebDAV`, dimmed Coming Soon Pro rows for
-  Drive/Dropbox/OneDrive); opens on cloud when `online.cloudKind` is set.
+  one tappable row per registered cloud source, dimmed Coming Soon Pro rows for
+  Drive/Dropbox/OneDrive); opens on cloud while `activeCloudSourceProvider` has a
+  source (a stored kind without one stays stored and counts as none).
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves
   `plugins.streamingSlot` untouched); `SheetActions.pick` clears
   `online.cloudKind` (keeps `plugins.streamingSlot` when returning to current

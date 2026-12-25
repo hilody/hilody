@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../cloud_kinds.dart';
@@ -57,12 +58,15 @@ class CloudAccountRow extends ConsumerWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final kind = cloudKindOf(account.kind);
+    final kind = cloudKindOf(
+      ref.watch(extensionRegistryProvider),
+      account.kind,
+    );
     if (kind == null) return const SizedBox.shrink();
     final status =
         ref.watch(cloudStatusProvider(account.uid)).value ??
         const CloudSyncStatus(SyncPhase.idle);
-    final count = kind == CloudKind.webdav
+    final count = kind.traits.scansIntoLibrary
         ? ref.watch(cloudSongCountProvider(account.uid)).value
         : null;
     final scheme = Theme.of(context).colorScheme;

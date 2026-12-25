@@ -10,6 +10,7 @@ import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
+import 'lyric_sweep.dart';
 import 'reading/lyrics_open.dart';
 import 'lyrics_state_view.dart';
 import 'now_playing_lyric_tap.dart';
@@ -157,6 +158,9 @@ class LyricsBody extends ConsumerWidget {
       autoReturn: autoReturn,
       trackId: playing.trackId,
       dictPrompt: surface != KLyricsSurface.cover,
+      unsung: surface == KLyricsSurface.cover
+          ? lyricUnsungOnCover
+          : lyricUnsung,
     );
   }
 }

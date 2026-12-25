@@ -27,6 +27,8 @@ FlightLook nowPlayingFlightLook(
   ArcGeometry? arc,
   double? album,
   double? label,
+  double? decodeSize,
+  Axis fadeAxis = Axis.vertical,
   double Function()? turn,
   bool Function()? paused,
 }) => FlightLook(
@@ -39,12 +41,17 @@ FlightLook nowPlayingFlightLook(
       : album != null
       ? KDiscCover.albumRadius
       : _nowPlayingCoverRadius,
-  coverDecodeSize: label ?? album,
+  coverDecodeSize: label ?? album ?? decodeSize,
   coverTurn: turn,
   coverPaused: paused,
   coverOnRecord: label != null || album != null,
   coverArc: arc,
-  coverFade: bleed ? NowPlayingBleed.fade : 0,
+  coverFade: !bleed
+      ? 0
+      : fadeAxis == Axis.vertical
+      ? NowPlayingBleed.fade
+      : NowPlayingBleed.sideFade,
+  coverFadeAxis: fadeAxis,
   coverShade: shade,
   coverShadeHeight: shadeHeight,
   prominentNext: true,
@@ -137,11 +144,13 @@ class StripCover extends ConsumerWidget {
     if (fade.depth == 0 || fade.strength == 0) return cover;
     final stops = NowPlayingBleed.fadeStops(fade.depth);
     // Over what flies behind it: the ground is not at hand out here.
+    final look = (to?.coverFade ?? 0) > 0 ? to : from;
+    final across = look?.coverFadeAxis == Axis.horizontal;
     final faded = ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (bounds) => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
+        begin: across ? Alignment.centerLeft : Alignment.topCenter,
+        end: across ? Alignment.centerRight : Alignment.bottomCenter,
         colors: [
           Colors.black,
           for (final s in stops)
@@ -153,7 +162,6 @@ class StripCover extends ConsumerWidget {
     );
     // The page draws its shade over its picture: the cover flying over the
     // page draws the same one, coming and going with the fade.
-    final look = (to?.coverFade ?? 0) > 0 ? to : from;
     final shade = look?.coverShade;
     if (shade == null) return faded;
     return Stack(

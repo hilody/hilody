@@ -25,9 +25,9 @@ class CloudPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final label = l10n.cloudSourceButton(kind.title);
+    final label = l10n.cloudSourceButton(kind.title(context));
     return OnlineRootFrame(
-      title: kind.shortTitle,
+      title: kind.shortTitle(context),
       actions: [
         KIconButton(
           icon: kind.icon,

@@ -6,7 +6,7 @@ import '../support/host.dart';
 
 void main() {
   for (final (name, brightness, scale) in hostVariants) {
-    testWidgets('draws a 2 dp line ($name)', (tester) async {
+    testWidgets('draws a 3 dp line ($name)', (tester) async {
       await tester.pumpWidget(
         host(
           const KProgressLine(value: 0.5),
@@ -14,7 +14,7 @@ void main() {
           textScale: scale,
         ),
       );
-      expect(tester.getSize(find.byType(KProgressLine)).height, 2);
+      expect(tester.getSize(find.byType(KProgressLine)).height, 3);
       final fill = tester.widget<FractionallySizedBox>(
         find.byType(FractionallySizedBox),
       );

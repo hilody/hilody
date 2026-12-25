@@ -13,6 +13,7 @@ import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'cloud_settings_section.dart';
 import 'library_overview_card.dart';
+import 'local_copies_settings_block.dart';
 import 'organise_block.dart';
 import 'scan_rules_block.dart';
 import 'song_sources_section.dart';
@@ -44,7 +45,10 @@ class LibrarySettingsPage extends ConsumerWidget {
           child: MusicFoldersSection(mode: SetupMode.settings),
         ),
         const ExclusionsSection(mode: SetupMode.settings),
-        const CloudSettingsSection(),
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [CloudSettingsSection(), LocalCopiesSettingsBlock()],
+        ),
         const ScanRulesBlock(),
         const OrganiseBlock(),
         const SongSourcesSection(),

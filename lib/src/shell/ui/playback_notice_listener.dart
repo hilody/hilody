@@ -27,10 +27,11 @@ import 'repeat_notice_toast.dart';
 
 typedef OpenCloudAccount = void Function(String kind, String uid);
 
-final openCloudAccountProvider = Provider.family<OpenCloudAccount, GoRouter>(
-  (ref, router) =>
-      (kind, uid) => router.go('/online'),
-);
+final openCloudAccountProvider = Provider.autoDispose
+    .family<OpenCloudAccount, GoRouter>(
+      (ref, router) =>
+          (kind, uid) => router.go('/online'),
+    );
 
 final _log = Logger('PlaybackNotice');
 
@@ -350,16 +351,25 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
         };
       } else if (notice is PausedNeedsConfig && router != null) {
         final container = ProviderScope.containerOf(context, listen: false);
-        label = l10n.playbackNoticeOpenSettings;
-        onAction = () {
-          container.read(nowPlayingPanelProvider.notifier).close();
-          switch (notice.origin) {
-            case PluginOrigin(:final installId):
-              unawaited(router.push<void>(PluginPaths.plugin(installId)));
-            case CloudOrigin(:final kind, :final sourceUid):
-              container.read(openCloudAccountProvider(router))(kind, sourceUid);
-          }
+        final VoidCallback? open = switch (notice.origin) {
+          PluginOrigin(:final installId) => () => unawaited(
+            router.push<void>(PluginPaths.plugin(installId)),
+          ),
+          CloudOrigin(kind: final kind?, :final sourceUid) =>
+            () => container.read(openCloudAccountProvider(router))(
+              kind,
+              sourceUid,
+            ),
+          // A gone account has no page to open.
+          CloudOrigin() => null,
         };
+        if (open != null) {
+          label = l10n.playbackNoticeOpenSettings;
+          onAction = () {
+            container.read(nowPlayingPanelProvider.notifier).close();
+            open();
+          };
+        }
       } else if (notice is PausedNeedsConfig) {
         // Shown without its action: there is no router to open the page with.
         _log.warning('needs-config notice without a router: no action shown');

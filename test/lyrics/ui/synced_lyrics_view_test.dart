@@ -12,6 +12,7 @@ import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'lyric_playback.dart';
 import 'lyrics_ui_host.dart';
 
 const _label = 'Back to current line';
@@ -46,8 +47,158 @@ Future<void> _dragLyrics(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Two lines sung word by word around one that is not.
+Lyrics _wordLyrics({String first = 'one two'}) => Lyrics(
+  lines: [
+    LyricLine(
+      Duration.zero,
+      first,
+      words: [
+        const LyricWord(Duration.zero, Duration(seconds: 2), 0, 3),
+        LyricWord(
+          const Duration(seconds: 2),
+          const Duration(seconds: 4),
+          4,
+          first.length,
+        ),
+      ],
+    ),
+    const LyricLine(Duration(seconds: 4), 'plain line'),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
 void main() {
   late LyricsUiHost host;
+
+  group('word by word', () {
+    late LyricPlayback playback;
+
+    Future<void> openWords(
+      WidgetTester tester, {
+      Lyrics? lyrics,
+      bool disableAnimations = false,
+    }) async {
+      playback = LyricPlayback();
+      addTearDown(playback.dispose);
+      playback.playing.value = true;
+      playback.report(500);
+      host = LyricsUiHost(extra: playback.overrides);
+      await host.pump(
+        tester,
+        _view(lyrics ?? _wordLyrics()),
+        disableAnimations: disableAnimations,
+      );
+      await settleScroll(tester);
+    }
+
+    Finder sweepOf(String text) =>
+        find.ancestor(of: find.text(text), matching: find.byType(KTextSweep));
+
+    testWidgets('a line with word times is wrapped before it is sung', (
+      tester,
+    ) async {
+      await openWords(tester);
+      final line = find.ancestor(
+        of: find.text('one two'),
+        matching: find.byType(LyricsLine),
+      );
+      final before = tester.getSize(line);
+      expect(tester.widget<KTextSweep>(sweepOf('one two')).position, isNull);
+      expect(sweepOf('plain line'), findsNothing);
+      host.setLine(0);
+      await tester.pump();
+      await tester.pump(KMotion.lyricStep * 2);
+      expect(tester.getSize(line), before);
+      expect(tester.widget<KTextSweep>(sweepOf('one two')).position, isNotNull);
+    });
+
+    testWidgets('a covered view runs no clock', (tester) async {
+      playback = LyricPlayback();
+      addTearDown(playback.dispose);
+      playback.playing.value = true;
+      playback.report(500);
+      host = LyricsUiHost(extra: playback.overrides);
+      final ticking = ValueNotifier(true);
+      addTearDown(ticking.dispose);
+      await host.pump(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: ticking,
+          builder: (_, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: _view(_wordLyrics()),
+        ),
+      );
+      host.setLine(0);
+      await settleScroll(tester);
+      final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
+      Future<Duration> moved() async {
+        final from = position.value;
+        await tester.pump(const Duration(milliseconds: 100));
+        return position.value - from;
+      }
+
+      expect(await moved(), greaterThan(Duration.zero));
+      ticking.value = false;
+      await tester.pump();
+      expect(await moved(), Duration.zero);
+      ticking.value = true;
+      await tester.pump();
+      expect(await moved(), greaterThan(Duration.zero));
+    });
+
+    testWidgets('frames of a sweep rebuild no line', (tester) async {
+      await openWords(tester);
+      host.setLine(0);
+      await settleScroll(tester);
+      final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
+      final from = position.value;
+      var rebuilds = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is LyricsLine) rebuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      debugOnRebuildDirtyWidget = null;
+      expect(position.value, greaterThan(from));
+      expect(rebuilds, 0);
+    });
+
+    testWidgets('a line without words stops the clock', (tester) async {
+      await openWords(tester);
+      host.setLine(0);
+      await settleScroll(tester);
+      final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
+      var from = position.value;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(position.value, greaterThan(from));
+      host.setLine(1);
+      await tester.pumpAndSettle();
+      from = position.value;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(position.value, from);
+    });
+
+    testWidgets('reduced motion sweeps nothing', (tester) async {
+      await openWords(tester, disableAnimations: true);
+      host.setLine(0);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTextSweep), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('a right to left line keeps its side', (tester) async {
+      const text = 'مرحبا hello';
+      await openWords(tester, lyrics: _wordLyrics(first: text));
+      final shown = tester.widget<Text>(find.text(text));
+      expect(shown.textDirection, TextDirection.rtl);
+      expect(shown.textAlign, TextAlign.end);
+    });
+  });
 
   Future<void> open(
     WidgetTester tester,
@@ -359,6 +510,80 @@ void main() {
     final short = _offset(tester);
     expect(short, isNot(closeTo(tall, 1)));
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  // The line whose reveal point is nearest the anchor, and how far off it is.
+  ({String text, double away}) read(WidgetTester tester) {
+    final list = tester.getRect(_list);
+    final lines = find.byType(LyricsLine).evaluate().map((e) {
+      final line = find.byWidget(e.widget);
+      final rect = tester.getRect(line);
+      return (
+        away: (rect.top + .4 * rect.height - list.top - .4 * list.height).abs(),
+        text: tester
+            .widget<Text>(
+              find.descendant(of: line, matching: find.byType(Text)).first,
+            )
+            .data!,
+      );
+    }).toList()..sort((a, b) => a.away.compareTo(b.away));
+    return (text: lines.first.text, away: lines.first.away);
+  }
+
+  for (final distance in [300.0, 700.0, 1100.0, 1500.0]) {
+    testWidgets('a turn after scrolling $distance keeps the line read at the '
+        'anchor', (tester) async {
+      await open(tester, syncedLyrics(80));
+      await tester.drag(_list, Offset(0, -distance));
+      await tester.pumpAndSettle();
+      final before = read(tester).text;
+      await host.pump(
+        tester,
+        _view(syncedLyrics(80), height: 320, size: 22),
+        size: const Size(400, 320),
+      );
+      await tester.pump();
+      await tester.pump();
+      final after = read(tester);
+      expect(after.text, before);
+      expect(after.away, lessThanOrEqualTo(2));
+      expect(_back, findsOneWidget);
+    });
+  }
+
+  testWidgets('a second resize while the line is put back is honoured', (
+    tester,
+  ) async {
+    final height = ValueNotifier(800.0);
+    addTearDown(height.dispose);
+    host = LyricsUiHost(line: 4);
+    await host.pump(
+      tester,
+      ValueListenableBuilder(
+        valueListenable: height,
+        builder: (_, h, _) => Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: h,
+            child: _view(syncedLyrics(80), height: h),
+          ),
+        ),
+      ),
+    );
+    await settleScroll(tester);
+    await tester.drag(_list, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    final before = read(tester).text;
+    // One frame apart, as late system insets are.
+    for (final next in [320.0, 280.0]) {
+      height.value = next;
+      await tester.pump();
+    }
+    await tester.pump();
+    await tester.pump();
+    final after = read(tester);
+    expect(after.text, before);
+    expect(after.away, lessThanOrEqualTo(2));
   });
 
   testWidgets('animations off: the line jumps and nothing keeps running', (

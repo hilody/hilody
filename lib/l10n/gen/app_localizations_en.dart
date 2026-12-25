@@ -1571,6 +1571,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryTabFolders => 'Folders';
 
   @override
+  String get libraryTabOffline => 'Offline';
+
+  @override
   String get libraryNavFavorites => 'Favorites';
 
   @override
@@ -4358,6 +4361,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistPickerNewHint => 'Created when you press Add';
+
+  @override
+  String playlistPickerEmpty(String button) {
+    return 'No playlists yet. Press “$button” above to create one.';
+  }
 
   @override
   String get playlistPickerHasThis => 'has this song';
@@ -16555,6 +16563,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String cloudGone(Object name) {
     return 'No longer on $name';
+  }
+
+  @override
+  String cloudUnsupported(Object name) {
+    return 'Not supported in this version · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'This version of Hilody doesn’t support the account “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'This version of Hilody doesn’t support this type of account.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'The account “$name” needs Hilody Pro.';
   }
 
   @override

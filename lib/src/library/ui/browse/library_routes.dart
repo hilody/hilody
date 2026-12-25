@@ -18,10 +18,11 @@ import '../folders/folder_back.dart' show FolderRouteExtra;
 import '../folders/folder_locations.dart';
 import '../folders/folders_page.dart';
 import '../library_locations.dart';
+import '../offline/offline_page.dart';
 import '../songs/songs_page.dart';
 import 'library_navigation.dart';
 
-/// The route tree of the library: `/library` and its six list pages, with
+/// The route tree of the library: `/library` and its list pages, with
 /// the detail pages nested under it.
 ///
 /// `/library` has no page. It redirects to the list shown last (or the first
@@ -36,7 +37,7 @@ GoRoute libraryRoute() => GoRoute(
   redirect: (context, state) {
     if (state.uri.path != LibraryLocations.root) return null;
     final container = ProviderScope.containerOf(context, listen: false);
-    final visible = container.read(libraryTabsProvider).visible;
+    final visible = container.read(visibleLibraryTabsProvider);
     final last = container.read(lastLibraryTabProvider);
     final tab = last != null && visible.contains(last) ? last : visible.first;
     return LibraryLocations.list(tab);
@@ -124,6 +125,7 @@ Widget _pageOf(LibraryTab tab, GoRouterState state) => switch (tab) {
   LibraryTab.genres => const GenresPage(),
   LibraryTab.languages => const LanguagesPage(),
   LibraryTab.folders => _foldersPage(state),
+  LibraryTab.offline => const OfflinePage(),
 };
 
 /// The Folders page: its location is in the URL, and the level it was opened

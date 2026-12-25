@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/form_factor.dart';
+
 /// Where lyrics are drawn; each surface has its own size rule.
 enum KLyricsSurface {
   /// The mobile full lyrics screen.
@@ -87,6 +89,11 @@ class KLyricsMetrics {
   /// Side padding of the lyrics over the cover.
   static const double coverPadding = 20;
 
+  /// Mobile screen of a phone held sideways, and the most the system's text
+  /// size grows its lyrics there.
+  static const double lowLineSize = 22;
+  static const double lowMaxTextScale = 1.5;
+
   /// The metrics of a [surface] [width] x [height] dp big. [coverColumnShown]
   /// matters on the desktop tab only.
   static KLyricsMetrics resolve({
@@ -94,8 +101,10 @@ class KLyricsMetrics {
     required double width,
     required double height,
     bool coverColumnShown = true,
+    bool low = false,
   }) {
     final (size, padding) = switch (surface) {
+      KLyricsSurface.screen when low => (lowLineSize, 24.0),
       KLyricsSurface.screen =>
         width >= tabletWidth ? (34.0, 56.0) : (25.0, 24.0),
       KLyricsSurface.tab when width < narrowPaneWidth => (22.0, 24.0),
@@ -157,16 +166,25 @@ class KLyricsMetricsBuilder extends StatelessWidget {
   final Widget Function(BuildContext context, KLyricsMetrics metrics) builder;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => builder(
-      context,
-      KLyricsMetrics.resolve(
-        surface: surface,
-        width: box.maxWidth,
-        // Unbounded (inside a scroll view): no anchor room can be computed.
-        height: box.hasBoundedHeight ? box.maxHeight : 0,
-        coverColumnShown: coverColumnShown,
+  Widget build(BuildContext context) {
+    final low = surface == KLyricsSurface.screen && isLowLandscape(context);
+    // Always there, so that turning the phone keeps the state below.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: low ? KLyricsMetrics.lowMaxTextScale : double.infinity,
+      child: LayoutBuilder(
+        builder: (context, box) => builder(
+          context,
+          KLyricsMetrics.resolve(
+            surface: surface,
+            width: box.maxWidth,
+            // Unbounded (inside a scroll view): no anchor room can be
+            // computed.
+            height: box.hasBoundedHeight ? box.maxHeight : 0,
+            coverColumnShown: coverColumnShown,
+            low: low,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

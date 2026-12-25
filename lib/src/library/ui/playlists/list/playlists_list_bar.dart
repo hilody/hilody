@@ -52,6 +52,7 @@ class PlaylistsListBar extends StatelessWidget {
         ? libraryBarGutter(context)
         : libraryGutter(context);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: gutter),

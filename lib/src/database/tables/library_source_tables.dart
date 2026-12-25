@@ -26,6 +26,10 @@ abstract final class SourceKind {
     jellyfin,
     plugin,
   };
+
+  /// Whether [kind] is a cloud account: neither this device nor a plugin. Also
+  /// true for a kind this build has no source for.
+  static bool isCloud(String kind) => kind != local && kind != plugin;
 }
 
 /// Where tracks come from: a local folder set, a remote server or a plugin.

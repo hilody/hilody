@@ -364,6 +364,52 @@ void main() {
       expect(container.read(nowPlayingPanelProvider).open, isFalse);
     });
 
+    testWidgets('a cloud account without a kind has no page to open', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        const PausedNeedsConfig(
+          sourceName: 'Navidrome',
+          origin: CloudOrigin('uid'),
+        ),
+      );
+      expect(
+        find.text('Navidrome needs setting up before it can play.'),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('a cloud account opens by kind and uid, then is let go', (
+      tester,
+    ) async {
+      final opened = <(String, String)>[];
+      final container = ProviderContainer(
+        overrides: [
+          openCloudAccountProvider.overrideWith(
+            (ref, router) =>
+                (kind, uid) => opened.add((kind, uid)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await _show(
+        tester,
+        container: container,
+        const PausedNeedsConfig(
+          sourceName: 'Navidrome',
+          origin: CloudOrigin('uid', kind: 'subsonic'),
+        ),
+      );
+      final router = GoRouter.of(tester.element(find.text('show')));
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+      expect(opened, [('subsonic', 'uid')]);
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      expect(container.exists(openCloudAccountProvider(router)), isFalse);
+    });
+
     testWidgets('countdown: disabled, ticks, enables, then closes', (
       tester,
     ) async {

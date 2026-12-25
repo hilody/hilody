@@ -32,7 +32,7 @@ class CloudSearchField extends StatelessWidget {
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final gutter = libraryGutter(context);
     final accountLabel = l10n.cloudAccountButtonLabel(
-      kind.shortTitle,
+      kind.shortTitle(context),
       accountName,
     );
     return Padding(

@@ -15,6 +15,8 @@ import '../state/reading/lyrics_reading_provider.dart';
 import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
+import 'lyric_clock.dart';
+import 'lyric_sweep.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
 import 'style/chat_layout.dart';
@@ -64,6 +66,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     this.trackId,
     this.onDownloadDict,
     this.dictPrompt = true,
+    this.unsung = lyricUnsung,
   });
 
   final Lyrics lyrics;
@@ -102,6 +105,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   /// Whether the notice about a missing dictionary may take room here.
   final bool dictPrompt;
 
+  /// Opacity of the unsung part of a line sung word by word.
+  final double unsung;
+
   @override
   ConsumerState<SyncedLyricsView> createState() => _SyncedLyricsViewState();
 }
@@ -112,6 +118,17 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         SyncedLyricsPlayback<SyncedLyricsView> {
   /// The elements of the lines built now (near the viewport), by index.
   final Map<int, BuildContext> _built = {};
+
+  /// Runs over the sung line's words; null for lyrics without word times.
+  LyricClock? _clock;
+
+  /// Reduced motion: nothing is swept.
+  bool _still = false;
+
+  /// Tickers are off: the view is covered.
+  bool _covered = false;
+
+  TextScaler? _textScaler;
 
   @override
   Lyrics get currentLyrics => widget.lyrics;
@@ -149,18 +166,35 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
+    if (widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
+      _clock = LyricClock(
+        ref,
+        entryId: ref.read(playingLyricsProvider).entryId,
+      );
+      activeLine.addListener(_watchLine);
+    }
   }
-
-  TextScaler? _textScaler;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _covered = !TickerMode.valuesOf(context).enabled;
+    _watchLine();
     final scaler = MediaQuery.textScalerOf(context);
     // A chat line anchored by its foot can grow out of the view; the plain
     // list stays as it is.
     if (_chat && _textScaler != null && _textScaler != scaler) reanchor();
     _textScaler = scaler;
+  }
+
+  void _watchLine() {
+    final index = activeLine.value;
+    _clock?.watch(
+      _still || _covered || index < 0
+          ? null
+          : lyricSweepRange(widget.lyrics.lines[index].words),
+    );
   }
 
   @override
@@ -173,12 +207,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     // the measured heights of lines not on screen are stale.
     if (oldWidget.lineSize != widget.lineSize) {
       if (listController.isAttached) listController.invalidateAllExtents();
-      revealAfterLayout();
+      keepPlaceAfterLayout();
     }
   }
 
   @override
   void dispose() {
+    _clock?.dispose();
     disposeScroll();
     disposePlayback();
     super.dispose();
@@ -240,6 +275,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             )
           : null,
       chatLine: _chat ? _chatLines[i] : null,
+      clock: _still ? null : _clock,
+      unsung: widget.unsung,
     );
     return translatedLine(
       trackId: id,

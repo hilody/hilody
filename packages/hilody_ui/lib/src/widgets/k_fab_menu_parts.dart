@@ -10,7 +10,7 @@ import 'k_pressable.dart';
 
 /// The 56 x 56 button of `KFabMenu`: rounded square with [icon] while closed,
 /// a `primary` circle with a rotating-in close glyph while open.
-const double _disabledOpacity = 0.5;
+const double _disabledOpacity = 0.38;
 const double _shadowBlur = 8;
 const Offset _shadowOffset = Offset(0, 2);
 
@@ -110,38 +110,49 @@ class FabMenuPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = scheme.onSecondaryContainer;
-    return Opacity(
-      opacity: enabled ? 1 : _disabledOpacity,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        child: Material(
-          color: scheme.secondaryContainer,
-          elevation: 1,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: enabled ? onTap : null,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: height),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.x5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: KIconSize.md, color: foreground),
-                    const KGap(KSpace.x3),
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(color: foreground),
-                      ),
+    // A dimmed pill keeps a solid ground (the page must not show through);
+    // only what is on it fades.
+    final foreground = enabled
+        ? scheme.onSecondaryContainer
+        : scheme.onSurface.withValues(alpha: _disabledOpacity);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: enabled
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerHighest,
+        elevation: 1,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.x5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: KIconSize.md, color: foreground),
+                  const KGap(KSpace.x3),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: foreground),
                     ),
-                    if (trailing != null) ...[const KGap(KSpace.x2), trailing!],
+                  ),
+                  if (trailing != null) ...[
+                    const KGap(KSpace.x2),
+                    Opacity(
+                      opacity: enabled ? 1 : _disabledOpacity,
+                      child: trailing,
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),

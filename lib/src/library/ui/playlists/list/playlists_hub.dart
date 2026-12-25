@@ -34,7 +34,8 @@ class _HubTile {
   final VoidCallback? onTap;
 }
 
-/// Two-column grid of shortcuts above "Playlist của bạn" (mobile shell only).
+/// Grid of shortcuts above "Playlist của bạn" (mobile shell only): two
+/// columns, one from [kBigTextScale].
 /// History, Most played and Queue take their label, icon and "coming soon"
 /// state from the navigation items, so they come alive when those pages do.
 class PlaylistsHub extends ConsumerWidget {
@@ -101,7 +102,7 @@ class PlaylistsHub extends ConsumerWidget {
       ),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+          crossAxisCount: isBigText(scaler) ? 1 : 2,
           mainAxisSpacing: KSpace.x2,
           crossAxisSpacing: KSpace.x2,
           mainAxisExtent: height,

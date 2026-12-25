@@ -130,7 +130,7 @@ class _CloudDetailAccountGateState
             icon: KIcons.serverUnreachable,
             title: l10n.onlineDetailGone(
               widget.nameHint ?? widget.kindLabel,
-              kind.shortTitle,
+              kind.shortTitle(context),
             ),
           ),
         ),

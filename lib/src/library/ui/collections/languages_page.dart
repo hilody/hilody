@@ -99,6 +99,7 @@ class _LanguagesBody extends ConsumerWidget {
               mobileMinTileWidth: 150,
               desktopMinTileWidth: 200,
               tileAspect: 0,
+              widenForBigText: false,
               footerExtent: KColorTile.extentOf(
                 scaler,
                 Theme.of(context).textTheme,

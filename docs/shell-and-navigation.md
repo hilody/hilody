@@ -96,7 +96,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PlayerController.notices` (all online notices — `TrackFailed`,
   `PausedOffline`, `PausedRateLimited` countdown, `PausedNeedsConfig`,
   `PausedSourceBusy`, `SourceSlow`, `TrackSkipped` — are emitted live;
-  `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
+  `PausedNeedsConfig` on a `CloudOrigin` with a `kind` (without one there is no
+  action) calls the shell's
   `openCloudAccountProvider(router)` (default `router.go('/online')`;
   `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
   A newer skip notice, or the stop notice, ends the skip bar before it, so
@@ -255,6 +256,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   not read yet gets a short wait on a tap for its info, then a toast. Sleep
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
   ⋮ menu.
+
+  A phone held sideways (`isLowLandscape`: Android or iOS, wider than high,
+  under 500 high) shows cover and controls side by side without scrolling
+  (`nowPlayingSideLayout`): the cover on the left (at most 42 % of the width),
+  and a column of header (collapse, Lyrics, Queue, More), title with ♥, seek
+  bar in a 48 dp slot and transport on the right. There is no deck or sound
+  bar, and only "on the cover" draws lyrics. The full bleed takes the left half
+  and fades to the right; arc and turntable draw the square cover. Where the
+  window has no room for it, the page scrolls as upright.
 
   `appearance.now_playing_cover = bleed` (phone only) draws the cover from the
   top edge of the screen, under the status bar, as wide as the window, while the

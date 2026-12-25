@@ -37,7 +37,7 @@ class SheetActions {
     final view = ref.read(onlineSourcesProvider).value;
     final row = view?.rows.where((r) => r.installId == id).firstOrNull;
     if (view == null || row == null) return;
-    final cloudActive = ref.read(cloudKindSettingProvider) != null;
+    final cloudActive = ref.read(activeCloudSourceProvider) != null;
     if (row.isCurrent && !cloudActive) return _close(SourcesSheetResult.closed);
     if (row.locked) return _freeLine();
     if (row.isCurrent) {

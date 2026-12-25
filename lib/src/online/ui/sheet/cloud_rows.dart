@@ -3,61 +3,42 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
+import '../../../extension/state/extension_registry.dart';
 import '../../../foundation/text/text_fold.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../state/source/cloud_kind_setting.dart';
 import '../cloud/cloud_kinds.dart';
 
-/// One cloud kind in the source sheet: either an implemented self-hosted kind
-/// ([kind] non-null, tappable) or an announced service (dim, "Coming soon").
-class _Cloud {
-  const _Cloud(this.name, this.desc, {this.kind, this.pro = false});
+/// A service that is announced but not built yet: a dim "Coming soon" row,
+/// with a Pro label until Pro is unlocked.
+class _Soon {
+  const _Soon(this.name, this.desc);
 
   final String Function(AppLocalizations) name;
   final String Function(AppLocalizations) desc;
-  final CloudKind? kind;
-  final bool pro;
 }
 
-/// Subsonic / Navidrome and WebDAV first (self-hosted, free, tappable);
-/// Google Drive, Dropbox and OneDrive stay dim with a Pro label until Pro is
-/// unlocked.
-final List<_Cloud> _clouds = [
-  _Cloud(
-    (l) => l.onlineSourcesCloudSubsonic,
-    (l) => l.onlineSourcesCloudSubsonicDesc,
-    kind: CloudKind.subsonic,
-  ),
-  _Cloud(
-    (l) => l.onlineSourcesCloudWebdav,
-    (l) => l.onlineSourcesCloudWebdavDesc,
-    kind: CloudKind.webdav,
-  ),
-  _Cloud(
-    (l) => l.onlineSourcesCloudDrive,
-    (l) => l.onlineSourcesCloudDriveDesc,
-    pro: true,
-  ),
-  _Cloud(
+final List<_Soon> _soon = [
+  _Soon((l) => l.onlineSourcesCloudDrive, (l) => l.onlineSourcesCloudDriveDesc),
+  _Soon(
     (l) => l.onlineSourcesCloudDropbox,
     (l) => l.onlineSourcesCloudDropboxDesc,
-    pro: true,
   ),
-  _Cloud(
+  _Soon(
     (l) => l.onlineSourcesCloudOnedrive,
     (l) => l.onlineSourcesCloudOnedriveDesc,
-    pro: true,
   ),
 ];
 
 /// How many cloud rows the sheet lists (the "N" of its title).
-int get cloudRowCount => _clouds.length;
+int cloudRowCount(ExtensionRegistry registry) =>
+    registry.cloudSources.length + _soon.length;
 
 /// Cloud kind rows matching [folded] (already folded; empty = all).
-/// Implemented kinds (Subsonic / Navidrome, WebDAV) are tappable single-choice
-/// icon rows; coming-soon services stay dim with a Pro label until Pro is
-/// unlocked.
+/// Registered sources are tappable single-choice icon rows; coming-soon
+/// services stay dim with a Pro label until Pro is unlocked.
 class CloudRows extends ConsumerWidget {
   const CloudRows({
     super.key,
@@ -83,65 +64,70 @@ class CloudRows extends ConsumerWidget {
     for (final account in accounts) {
       counts[account.kind] = (counts[account.kind] ?? 0) + 1;
     }
-    final shown = [
-      for (final c in _clouds)
-        if (folded.isEmpty || foldDiacritics(c.name(l10n)).contains(folded)) c,
+    bool matches(String name) =>
+        folded.isEmpty || foldDiacritics(name).contains(folded);
+    final sources = [
+      for (final e in ref.watch(extensionRegistryProvider).cloudSources)
+        if (matches(e.name(context))) e,
     ];
-    if (shown.isEmpty) return empty;
+    final soon = [
+      for (final c in _soon)
+        if (matches(c.name(l10n))) c,
+    ];
+    if (sources.isEmpty && soon.isEmpty) return empty;
     return Column(
       children: [
-        for (final c in shown)
+        for (final e in sources)
           _row(
-            l10n: l10n,
-            entry: c,
+            context,
+            kind: CloudKind(e),
             activeKind: activeKind,
-            count: c.kind == null ? 0 : (counts[c.kind!.name] ?? 0),
-            unlocked: unlocked,
+            count: counts[e.source.kind] ?? 0,
           ),
+        for (final c in soon) _soonRow(l10n, c, unlocked),
       ],
     );
   }
 
-  Widget _row({
-    required AppLocalizations l10n,
-    required _Cloud entry,
+  Widget _row(
+    BuildContext context, {
+    required CloudKind kind,
     required String? activeKind,
     required int count,
-    required bool unlocked,
   }) {
-    final kind = entry.kind;
-    if (kind != null) {
-      final selected = activeKind == kind.name;
-      final subtitle = selected
-          ? l10n.onlineSourcesInUse
-          : count > 0
-          ? l10n.cloudAccountCount(count)
-          : entry.desc(l10n);
-      return SelectionRow(
-        key: ValueKey('cloud-kind-${kind.name}'),
-        enabled: true,
-        selected: selected,
-        leading: Icon(kind.icon),
-        title: Text(
-          entry.name(l10n),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-        onTap: () => onPickKind(kind),
-      );
-    }
+    final l10n = AppLocalizations.of(context);
+    final selected = activeKind == kind.name;
+    final subtitle = selected
+        ? l10n.onlineSourcesInUse
+        : count > 0
+        ? l10n.cloudAccountCount(count)
+        : kind.entry.hint(context);
     return SelectionRow(
-      enabled: false,
-      selected: false,
-      leading: const Icon(KIcons.cloud),
+      key: ValueKey('cloud-kind-${kind.name}'),
+      enabled: true,
+      selected: selected,
+      leading: Icon(kind.icon),
       title: Text(
-        entry.name(l10n),
+        kind.title(context),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(l10n.onlineSourcesSoon(entry.desc(l10n))),
-      proLabel: entry.pro && !unlocked ? l10n.proBadge : null,
+      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: () => onPickKind(kind),
     );
   }
+
+  Widget _soonRow(AppLocalizations l10n, _Soon service, bool unlocked) =>
+      SelectionRow(
+        enabled: false,
+        selected: false,
+        leading: const Icon(KIcons.cloud),
+        title: Text(
+          service.name(l10n),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(l10n.onlineSourcesSoon(service.desc(l10n))),
+        proLabel: unlocked ? null : l10n.proBadge,
+      );
 }

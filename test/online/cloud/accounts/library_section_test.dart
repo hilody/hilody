@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/library_section.dart';
@@ -19,6 +20,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/cloud/fixture.dart';
+import '../../../support/cloud_kinds.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -95,7 +97,7 @@ void main() {
         GoRoute(
           path: '/online',
           builder: (_, _) => const Scaffold(body: Text('home')),
-          routes: cloudRoutes(),
+          routes: cloudRoutes(testCloudRegistry),
         ),
       ],
     );
@@ -103,6 +105,7 @@ void main() {
 
     container = ProviderContainer(
       overrides: [
+        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
         appDatabaseProvider.overrideWithValue(f.db),
         cloudAccountRepositoryProvider.overrideWithValue(
           repoOverride ?? f.repo,

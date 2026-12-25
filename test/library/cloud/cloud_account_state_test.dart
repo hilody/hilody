@@ -186,6 +186,8 @@ void main() {
       expect(state?.availability, CloudAvailability.unusable);
       expect(state?.block, CloudSourceBlock.locked);
       expect(state?.refreshesSongs, isTrue);
+      // A blocked account is not followed.
+      expect(app.statusAsks, 0);
 
       app.license.set(LicenseStatus.granted);
       state = await app.row(tester, 'pro');
