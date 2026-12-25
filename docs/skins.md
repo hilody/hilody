@@ -136,6 +136,10 @@ Code: `lib/src/plugins/data/skins/` and
   `PluginWriteQueue`). `SkinSweeper` removes orphan folders under `skins/`.
   Android cloud backup excludes `data/skins`; device-to-device transfer includes
   it (see [ARCHITECTURE.md](../ARCHITECTURE.md#device-id-and-android-backup-exclusions)).
+- **What an installed skin hands out (`InstalledSkinSeekStyle`):** the parsed
+  `spec`, referenced assets (`readAsset`), preview images (`readPreview`) and
+  the whole installed `skin.json` (`readManifest`, for an extension that draws
+  the skin itself from the original `seekbar` block).
 - **Safe reading invariants (`SkinFiles`, `InstalledSeekbarSkinsSourceNotifier`):**
   - Every `installId` and `packageDir` is shape-checked (`isSkinInstallIdShape`,
     `isPackageDirShape`) before touching the filesystem.

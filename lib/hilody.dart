@@ -345,6 +345,7 @@ InstalledSkinSeekStyles _toInstalledSkinSeekStyles(
       spec: r.spec,
       readAsset: r.readAsset,
       readPreview: r.readPreview,
+      readManifest: r.readManifest,
       unreadable: switch (r.unreadableReason) {
         SkinUnreadableReason.broken => UnreadableReason.broken,
         SkinUnreadableReason.packageMissing => UnreadableReason.packageMissing,

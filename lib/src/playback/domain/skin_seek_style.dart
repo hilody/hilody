@@ -76,6 +76,7 @@ class InstalledSkinSeekStyle {
     this.spec,
     this.readAsset,
     this.readPreview,
+    this.readManifest,
     this.unreadable,
     this.previewLight,
     this.previewDark,
@@ -106,6 +107,10 @@ class InstalledSkinSeekStyle {
   /// Reads preview images (`seekbar-light.webp`, `preview/seekbar-dark.png`)
   /// from this skin's package folder; falls back to [readAsset] when omitted.
   final SkinAssetReader? readPreview;
+
+  /// Reads this skin's whole `skin.json` as installed; null when no package
+  /// folder is available.
+  final Future<Uint8List?> Function()? readManifest;
 
   /// Set when the skin cannot be drawn: it stays the stored choice, the app
   /// falls back to Vạch (main) or Thanh phẳng (★) and reports why.
@@ -157,6 +162,7 @@ class InstalledSkinSeekStyle {
           spec: spec,
           readAsset: readAsset,
           readPreview: readPreview,
+          readManifest: readManifest,
           unreadable: reason,
           previewLight: previewLight,
           previewDark: previewDark,

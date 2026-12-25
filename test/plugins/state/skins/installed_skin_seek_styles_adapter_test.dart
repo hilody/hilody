@@ -201,6 +201,7 @@ void main() {
 
       final good = result.byId[goodId]!;
       expect(good.isReadable, isTrue);
+      expect(await good.readManifest!(), utf8.encode('{}'));
       expect(await good.readAsset!('t.png'), isNotNull);
       expect(await good.readPreview!('seekbar-light.png'), isNotNull);
       expect(await good.readPreview!('preview/seekbar-dark.png'), isNotNull);
