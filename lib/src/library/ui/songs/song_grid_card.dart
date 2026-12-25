@@ -83,7 +83,13 @@ class SongGridCard extends ConsumerWidget {
       librarySelectionProvider.select((s) => !s.isEmpty),
     );
     final source = watchTrackSource(ref, info);
-    final block = watchTrackBlock(ref, l10n, info, source);
+    final (:block, :stoppedHere) = watchRowBlock(
+      ref,
+      l10n,
+      info,
+      source,
+      current: current,
+    );
     return KContextRegion(
       longPressOpens: !selectable,
       onOpen: (at) => _menu(context, ref, viaKeyboard: at == null),
@@ -106,9 +112,14 @@ class SongGridCard extends ConsumerWidget {
             unknown: l10n.libraryInfoUnknownArtist,
           ),
           detail: block?.line ?? songCardDetail(info),
-          dimmed: block != null,
-          broken: block?.broken ?? false,
-          semanticsNote: sourceNoteOf(l10n, info, source),
+          dimmed: !stoppedHere && block != null,
+          broken: !stoppedHere && (block?.broken ?? false),
+          detailStrong: stoppedHere,
+          semanticsNote: rowSemanticsNote(
+            l10n,
+            block,
+            sourceNoteOf(l10n, info, source),
+          ),
           current: current,
           currentLabel: l10n.libraryNowPlaying,
           selected: selected,
@@ -127,6 +138,7 @@ class SongGridCard extends ConsumerWidget {
               radius: KGridCard.filledCoverRadius,
             ),
             current: current,
+            mark: !stoppedHere,
             selecting: selecting,
             selected: selected,
             radius: KGridCard.filledCoverRadius,

@@ -204,11 +204,13 @@ class PlayerController implements PlaybackCommands {
   Duration _position = Duration.zero;
 
   /// Where the last seek was sent, the file it was sent to and when the
-  /// guard against older position ticks ends. Until the engine reports a
-  /// tick near the target (or the deadline passes) a tick far from it is a
-  /// leftover from before the seek and is dropped; the deadline keeps a seek
-  /// that never lands from freezing the position.
+  /// guard against older position ticks ends (see [_staleAfterSeek]).
+  /// [_seekFrom] is the position it left, [_seekArrived] that a tick near
+  /// the target came; the deadline keeps a seek that never lands from
+  /// freezing the position.
   Duration? _seekTarget;
+  Duration _seekFrom = Duration.zero;
+  bool _seekArrived = false;
 
   EngineToken? _seekFile;
   int _seekDeadlineMs = 0;
@@ -440,6 +442,11 @@ class PlayerController implements PlaybackCommands {
 
   /// Why each song that failed could not play; a new map on every change.
   Stream<Map<TrackId, PlayFailure>> get failures => _failures.stream;
+
+  /// Looks again for the files that did not open. A song whose file is back
+  /// loses its reason and may be picked by itself again; nothing starts to
+  /// play.
+  Future<void> recheckFiles() => _recheckFiles();
 
   /// The current entry once the engine has loaded it and play intent is active,
   /// or null while idle, paused, or still opening.
@@ -1128,6 +1135,7 @@ class PlayerController implements PlaybackCommands {
     var p = target < Duration.zero ? Duration.zero : target;
     final d = _duration;
     if (d != null && p > d) p = d;
+    final from = _position;
     _position = p;
     _startAt = p;
     _furthest = p;
@@ -1136,6 +1144,8 @@ class PlayerController implements PlaybackCommands {
     if (_loaded != null) {
       _thaw();
       _seekTarget = p;
+      _seekFrom = from;
+      _seekArrived = false;
       _seekSerial++;
       final remote = _remoteUri.containsKey(_loaded);
       _unheardSeek = remote ? p : null;

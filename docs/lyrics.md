@@ -447,6 +447,16 @@ the previous availability. Errors are reported through `DictStatus`.
     larger jump, a press of play or a wait for sound it stands until a later
     report. A timer moves it about 30 times a second, only while the watched
     range is being played, the app is shown and the place's tickers are on.
+  - **A line changes at its time**, not at the next position report
+    (`playingLyricsLineProvider`): between two reports one timer is set for the
+    next line, `(line time − position) / speed`, at most 1 s past the last
+    report. None while paused, loading or standing after a jump or a press of
+    play, or with nobody watching. A report that does not yet reach the shown
+    line (at most 300 ms short of it) but is not behind the report before keeps
+    the line, while the next one is timed from the report; a report behind the
+    report before is a seek back: it takes its line and stands until a later
+    report. `lyrics/domain/position_report.dart` holds the rules it shares with
+    `LyricClock`, which starts a range watched late where the song is by then.
   - Unsung text is at 65 % (80 % over the cover, in the accent colour and in a
     chat bubble). Furigana is swept with its
     base text; the reading line under it follows `readingSweep` (segment

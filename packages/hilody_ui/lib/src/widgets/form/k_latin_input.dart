@@ -12,7 +12,10 @@ enum KLatinInput {
   email(TextInputType.emailAddress),
 
   /// An identifier, key or token, such as a model id or an API key.
-  code(TextInputType.visiblePassword);
+  code(TextInputType.visiblePassword),
+
+  /// A whole number typed as it is, such as a port.
+  digits(TextInputType.number);
 
   const KLatinInput(this.keyboard);
 

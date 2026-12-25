@@ -1520,6 +1520,36 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get playbackUndo;
 
+  /// No description provided for @playbackRowFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File not found'**
+  String get playbackRowFileMissing;
+
+  /// No description provided for @playbackRowFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the file'**
+  String get playbackRowFileUnreadable;
+
+  /// No description provided for @playbackRowSourceNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} hasn’t answered'**
+  String playbackRowSourceNoAnswer(String source);
+
+  /// No description provided for @playbackRowRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the library'**
+  String get playbackRowRemoved;
+
+  /// No description provided for @playbackRowNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'No permission to read music'**
+  String get playbackRowNoPermission;
+
   /// No description provided for @playbackRowPlay.
   ///
   /// In en, this message translates to:

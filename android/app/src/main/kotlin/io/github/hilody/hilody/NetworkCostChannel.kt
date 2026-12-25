@@ -16,16 +16,32 @@ import io.flutter.plugin.common.EventChannel
  *
  * The level is sent as soon as Dart listens and again on every change of the
  * default network. The callback is registered only while Dart listens and is
- * unregistered when it stops. Reading the network state needs the
+ * unregistered when it stops or the engine is destroyed. The engine outlives
+ * its activity and `configureFlutterEngine` runs again for each new activity,
+ * so an engine is registered once: a second handler would leave the first
+ * callback without anyone to unregister it. Reading the network state needs the
  * ACCESS_NETWORK_STATE permission; without it, or on any other failure, the
  * answer is `unknown` (Dart treats that like metered).
  */
 object NetworkCostChannel {
     private const val CHANNEL = "hilody/network_cost"
 
+    // Main thread only. An entry leaves when its engine is destroyed.
+    private val watchers = HashMap<FlutterEngine, Watcher>()
+
     fun register(engine: FlutterEngine, context: Context) {
-        EventChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
-            .setStreamHandler(Watcher(context))
+        if (watchers.containsKey(engine)) return
+        val watcher = Watcher(context.applicationContext)
+        watchers[engine] = watcher
+        EventChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setStreamHandler(watcher)
+        engine.addEngineLifecycleListener(object : FlutterEngine.EngineLifecycleListener {
+            override fun onPreEngineRestart() {}
+
+            override fun onEngineWillDestroy() {
+                watcher.onCancel(null)
+                watchers.remove(engine)
+            }
+        })
     }
 
     private class Watcher(context: Context) : EventChannel.StreamHandler {

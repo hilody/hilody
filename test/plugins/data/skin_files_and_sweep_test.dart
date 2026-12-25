@@ -303,6 +303,21 @@ void main() {
     },
   );
 
+  test(
+    'readManifestAt returns skin.json as stored, never through a link',
+    () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'man');
+      final pkg = _skinPkg(id: 'man');
+      final folder = await files.write(id, pkg);
+      expect(await files.readManifestAt(id, folder), pkg.manifestBytes);
+      final manifest = '${dir.path}/skins/$id/$folder/skin.json';
+      final outside = File('${dir.path}/outside.json')..writeAsStringSync('{}');
+      File(manifest).deleteSync();
+      Link(manifest).createSync(outside.path);
+      expect(await files.readManifestAt(id, folder), isNull);
+    },
+  );
+
   group('symlink boundary at every directory level', () {
     test(
       'refuses a linked skins root and preserves outside sentinel',

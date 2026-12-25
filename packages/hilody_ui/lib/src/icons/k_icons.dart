@@ -250,6 +250,7 @@ abstract final class KIcons {
   // Settings rows (glyphs of mockups/_settings.js, named by meaning).
   static const IconData appearance = FluentIcons.paint_brush_24_regular;
   static const IconData integrations = FluentIcons.plug_connected_24_regular;
+  static const IconData qrCode = FluentIcons.qr_code_24_regular;
   static const IconData dataStorage = FluentIcons.database_24_regular;
   static const IconData proEdition = FluentIcons.diamond_24_regular;
   static const IconData pureBlack = FluentIcons.dark_theme_24_regular;
