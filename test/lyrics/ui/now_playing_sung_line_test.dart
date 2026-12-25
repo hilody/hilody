@@ -1,12 +1,17 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_line.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_sung_line.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
@@ -158,4 +163,59 @@ void main() {
     expect(colorOf(tester, 'wan tsu'), isNot(onSurface(tester)));
     expect(scheduled(), isFalse);
   });
+
+  Widget deck({required bool visible}) {
+    const playing = PlayingLyrics(
+      entryId: 1,
+      trackId: TrackId(1),
+      lyrics: LyricsShown(_words),
+    );
+    return SizedBox(
+      width: 312,
+      height: 200,
+      child: DeckLyrics(
+        playing: playing,
+        state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
+        size: const Size(312, 200),
+        visible: visible,
+      ),
+    );
+  }
+
+  testWidgets('the tall card sweeps the sung line and reading only', (
+    tester,
+  ) async {
+    await open(tester, deck(visible: true), reading: true);
+    expect(sweepOf(tester, 'one two')!.unsung, 0.8);
+    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+    expect(sweepOf(tester, 'next line'), isNull);
+    expect(scheduled(), isTrue);
+  });
+
+  Widget oneLine({required bool visible}) => SizedBox(
+    width: 312,
+    child: DeckLyricLine(
+      trackId: const TrackId(1),
+      lyrics: _words,
+      visible: visible,
+    ),
+  );
+
+  testWidgets('the one line card is swept at the text level', (tester) async {
+    await open(tester, oneLine(visible: true));
+    expect(sweepOf(tester, 'one two')!.unsung, 0.65);
+    expect(sweepOf(tester, 'one two')!.position, isNotNull);
+    expect(scheduled(), isTrue);
+  });
+
+  for (final (name, card) in [('tall', deck), ('one line', oneLine)]) {
+    testWidgets('a $name card that is not shown asks for no frame', (
+      tester,
+    ) async {
+      await open(tester, card(visible: false));
+      // The line's fade has had its time.
+      await tester.pump(const Duration(seconds: 1));
+      expect(scheduled(), isFalse);
+    });
+  }
 }

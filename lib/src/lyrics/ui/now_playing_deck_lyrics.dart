@@ -8,16 +8,19 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
+import '../domain/reading/reading_sweep.dart';
 import '../domain/translation/translation_status.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
 import '../state/translation/translation_view.dart';
+import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translation_placeholder.dart';
@@ -242,72 +245,119 @@ class _SungState extends ConsumerState<_Sung> {
         .take(math.max(0, left ~/ SungLineRow.deckNext.heightIn(context)))
         .toList();
 
-    Widget mainText(String text, {TextDirection? direction, Locale? locale}) =>
-        KGroundAccent(
-          builder: (context, accent) => main.deckText(
-            context,
-            text,
-            color: accent,
-            maxLines: mainLines,
-            direction: direction,
-            locale: locale,
-          ),
-        );
-
     return TranslationPresence(
       trackId: trackId,
       active: visible && layout != null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (original == null)
-            SizedBox(
-              height: main.heightIn(context),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: KGroundAccent(
-                  builder: (context, accent) => LyricsGapMark(
-                    active: visible && line != null,
-                    color: accent,
+      child: SungClock(
+        lyrics: lyrics,
+        line: sung,
+        visible: visible,
+        builder: (context, position) {
+          final words = position == null || sung == null
+              ? const <LyricWord>[]
+              : lyricShownWords(sung.words, sung.text, original!);
+          final readingWords = readingText == null
+              ? const <LyricWord>[]
+              : readingSweep(words, lineReading!.segments);
+          Widget swept(
+            Widget row,
+            List<LyricWord> words, [
+            double unsung = lyricUnsung,
+          ]) => sweptText(
+            row,
+            spans: lyricSweepSpans(words),
+            position: position,
+            unsung: unsung,
+          );
+          // Around the sweep, which needs the text right under it.
+          Widget mainText(
+            String text,
+            List<LyricWord> words, {
+            TextDirection? direction,
+            Locale? locale,
+          }) => KGroundAccent(
+            builder: (context, accent) => swept(
+              main.deckText(
+                context,
+                text,
+                color: accent,
+                maxLines: mainLines,
+                direction: direction,
+                locale: locale,
+              ),
+              words,
+              lyricUnsungOnCover,
+            ),
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (original == null)
+                SizedBox(
+                  height: main.heightIn(context),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: KGroundAccent(
+                      builder: (context, accent) => LyricsGapMark(
+                        active: visible && line != null,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                )
+              else if (!replace)
+                mainText(original, words, locale: locale)
+              else
+                swept(
+                  small.deckText(
+                    context,
+                    original,
+                    color: words.isEmpty ? quiet : scheme.onSurface,
+                    locale: locale,
+                  ),
+                  words,
+                ),
+              if (readingText != null)
+                swept(
+                  small.deckText(
+                    context,
+                    readingText,
+                    color: readingWords.isEmpty ? quiet : scheme.onSurface,
+                  ),
+                  readingWords,
+                ),
+              if (translated != null)
+                replace
+                    ? mainText(translated, const [], direction: rtl)
+                    : extra.deckText(
+                        context,
+                        translated,
+                        color: scheme.onSurface,
+                        direction: rtl,
+                      )
+              else if (shown.pending)
+                SizedBox(
+                  height: extra.heightIn(context),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TranslationPlaceholder(
+                      style: extra.styleOf(context, quiet),
+                      centered: false,
+                    ),
                   ),
                 ),
-              ),
-            )
-          else if (!replace)
-            mainText(original, locale: locale)
-          else
-            small.deckText(context, original, color: quiet, locale: locale),
-          if (readingText != null)
-            small.deckText(context, readingText, color: quiet),
-          if (translated != null)
-            replace
-                ? mainText(translated, direction: rtl)
-                : extra.deckText(
-                    context,
-                    translated,
-                    color: scheme.onSurface,
-                    direction: rtl,
-                  )
-          else if (shown.pending)
-            SizedBox(
-              height: extra.heightIn(context),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TranslationPlaceholder(
-                  style: extra.styleOf(context, quiet),
-                  centered: false,
+              if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
+              for (final l in next)
+                SungLineRow.deckNext.deckText(
+                  context,
+                  l.text,
+                  color: scheme.onSurface.withValues(alpha: 0.4),
+                  locale: locale,
                 ),
-              ),
-            ),
-          if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
-          for (final l in next)
-            SungLineRow.deckNext.deckText(
-              context,
-              l.text,
-              color: scheme.onSurface.withValues(alpha: 0.4),
-              locale: locale,
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

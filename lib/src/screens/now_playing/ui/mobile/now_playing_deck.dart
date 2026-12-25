@@ -143,7 +143,11 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
       text: state.text.isEmpty ? null : state.text,
       action: state.text.isEmpty ? null : state.action,
       content: synced && id != null
-          ? DeckLyricLine(trackId: id, lyrics: lyrics.lyrics)
+          ? DeckLyricLine(
+              trackId: id,
+              lyrics: lyrics.lyrics,
+              visible: _shown == _lyricsPage,
+            )
           : null,
       icon: KIcons.lyrics,
       onOpen: open == null || state.target == LyricTapTarget.none
