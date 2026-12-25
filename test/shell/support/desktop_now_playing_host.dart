@@ -10,8 +10,6 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/playback/domain/remote_playback.dart';
-import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/shell/state/nav_history.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';

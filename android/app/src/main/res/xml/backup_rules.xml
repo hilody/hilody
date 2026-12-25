@@ -10,4 +10,6 @@
     <exclude domain="file" path="data/skins"/>
     <exclude domain="file" path="data/dicts"/>
     <exclude domain="file" path="data/offline"/>
+    <!-- State of extensions belongs to one install. -->
+    <exclude domain="file" path="config/extensions"/>
 </full-backup-content>

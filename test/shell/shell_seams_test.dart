@@ -12,8 +12,6 @@ import 'package:hilody/src/library/domain/scan_status.dart';
 import '../support/fake_scan_commands.dart';
 import '../support/icon_button_finders.dart';
 
-import 'package:hilody/src/playback/domain/now_playing.dart';
-import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';

@@ -41,6 +41,7 @@ extension _ClearCoordination on ListenRecorder {
   Future<int> _deleteRange(ClearBounds bounds) async {
     final removed = await _writer.deleteRange(from: bounds.from, to: bounds.to);
     if (clearTouches(bounds, _held?.acc.playedAt)) _held = null;
+    await _rememberCleared(bounds);
     if (!_cleared.isClosed) _cleared.add(bounds);
     return removed;
   }
