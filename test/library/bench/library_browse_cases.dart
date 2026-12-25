@@ -224,17 +224,20 @@ List<BenchCase> _searchCases(AppDatabase db, CasePicks p) {
         'librarySearch.songs.$name',
         () async => (await search.songs(query))!.length,
         expectRows: name != 'cjk',
+        timeCall: true,
       ),
       // Album and artist names of the fixture need not hold the song words.
       BenchCase(
         'librarySearch.albums.$name',
         () async => (await search.albums(query))!.total,
         expectRows: false,
+        timeCall: true,
       ),
       BenchCase(
         'librarySearch.artists.$name',
         () async => (await search.artists(query))!.total,
         expectRows: false,
+        timeCall: true,
       ),
     ],
     for (final n in [20, 200]) ...[
@@ -243,12 +246,14 @@ List<BenchCase> _searchCases(AppDatabase db, CasePicks p) {
         () async =>
             (await search.albumCards(p.searchAlbumKeys.take(n).toList()))
                 .length,
+        timeCall: true,
       ),
       BenchCase(
         'librarySearch.artistCards.$n',
         () async =>
             (await search.artistCards(p.searchArtistKeys.take(n).toList()))
                 .length,
+        timeCall: true,
       ),
     ],
   ];
