@@ -189,7 +189,19 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     glide.whenComplete(() {
       if (generation != _scrollGeneration) return;
       scrollingItself = false;
+      // A finger or a drag stops the glide short of its end.
+      if ((position.pixels - target).abs() < 0.5) _settle(generation);
     });
+  }
+
+  /// Rows laid out during a glide can be taller or shorter than estimated, and
+  /// the glide still ends where it was first aimed: put the line right, once.
+  void _settle(int generation) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || paused || generation != _scrollGeneration) return;
+      _reveal(animate: false, approached: true);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// The line is far from the viewport. Instant: jump onto it. Otherwise jump

@@ -94,6 +94,7 @@ void main() {
     bool translation = false,
     bool reply = false,
     bool replace = false,
+    bool translationOff = false,
   }) async {
     position = StreamController.broadcast();
     addTearDown(position.close);
@@ -103,7 +104,8 @@ void main() {
       extra: [
         trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
         playbackPositionProvider.overrideWith((ref) => position.stream),
-        if (translation) ...translationOverrides(target: 'vi'),
+        if (translation || translationOff)
+          ...translationOverrides(target: 'vi'),
       ],
     );
     final c = host.container;
@@ -274,6 +276,65 @@ void main() {
       expect(find.text('Ồ'), findsOneWidget);
     },
   );
+
+  // Rows of one to three text rows with long translations: taller than the
+  // list's estimate, and short enough for the far line to be glided to.
+  Future<void> openTranslatedLate(WidgetTester tester) async {
+    String words(int i) => 'L$i ${'ab ' * (3 * (i % 3))}'.trim();
+    await open(
+      tester,
+      lyrics: syncedLyrics(60, text: words),
+      line: 30,
+      translationOff: true,
+    );
+    host.container
+        .read(viewBox.notifier)
+        .set(
+          readyView({
+            for (var i = 0; i < 60; i++)
+              words(i): 'd$i ${'chu ' * (8 + i % 2)}'.trim(),
+          }),
+        );
+    await turnTranslationOn(host.container);
+    await settleScroll(tester);
+    await settleScroll(tester);
+  }
+
+  Future<void> glideFrames(WidgetTester tester, int frames) async {
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  testWidgets('a far seek right after turning translation on still stands the '
+      'foot', (tester) async {
+    await openTranslatedLate(tester);
+    for (final to in [8, 30, 20]) {
+      host.setLine(to);
+      await glideFrames(tester, 40);
+      await settleScroll(tester);
+      expect(
+        tester.getRect(_bubble(_row(to))).bottom,
+        closeTo(576, 2),
+        reason: 'line $to',
+      );
+    }
+  });
+
+  testWidgets('a finger put down during a glide keeps the lines where they '
+      'are', (tester) async {
+    await openTranslatedLate(tester);
+    double offset() =>
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+    host.setLine(27);
+    await glideFrames(tester, 5);
+    final finger = await tester.startGesture(const Offset(200, 400));
+    final held = offset();
+    await glideFrames(tester, 40);
+    expect(offset(), held);
+    await finger.up();
+    await settleScroll(tester);
+  });
 
   testWidgets('pressing a bubble seeks to its line', (tester) async {
     await open(tester);

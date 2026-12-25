@@ -404,7 +404,8 @@ the previous availability. Errors are reported through `DictStatus`.
   - User drag/wheel/trackpad pauses auto-scroll (`takeOver`), updates
     `locateSide` (`KLocateSide`), and starts the `lyrics.auto_return` timer if
     configured. Coordinates with `KPullScope` so pull-to-dismiss gestures defer
-    reveals until release.
+    reveals until release. A glide that reaches its end is checked once and the
+    line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **Lyrics styles:** `LyricsBody` is the one place that picks the style
