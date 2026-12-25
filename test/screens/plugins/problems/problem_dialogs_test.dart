@@ -429,6 +429,24 @@ void main() {
         },
       );
 
+      test('two scene pictures of different sizes have their own line', () {
+        for (final (l10n, line) in [
+          (
+            AppLocalizationsEn(),
+            'The two pictures of the scene must be the same size.',
+          ),
+          (AppLocalizationsVi(), 'Hai ảnh của cảnh phải cùng cỡ.'),
+        ]) {
+          expect(
+            packageProblemText(
+              l10n,
+              const InvalidAsset('assets/played.png', 'pair'),
+            ),
+            line,
+          );
+        }
+      });
+
       testWidgets('every image refusal has its own line', (tester) async {
         final ops = FakeInstallOps();
         final seen = <String>{};

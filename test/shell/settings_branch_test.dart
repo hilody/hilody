@@ -7,7 +7,6 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
-import 'package:hilody/src/shell/ui/mobile_shell.dart' show searchEntryShown;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -132,7 +131,7 @@ void main() {
             of: find.byType(PageHeader),
             matching: byIconButton('Search'),
           ),
-          searchEntryShown ? findsOneWidget : findsNothing,
+          findsOneWidget,
         );
       },
     );

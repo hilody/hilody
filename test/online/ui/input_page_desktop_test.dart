@@ -144,4 +144,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('desktop: ↓ goes to the first row after an undo', (tester) async {
+    final h = await pumpOnline(tester, width: 1280, history: _recent);
+    await tester.tap(find.byIcon(KIcons.close).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hoàn tác'));
+    await tester.pumpAndSettle();
+    expect(h.history, _recent);
+    await tester.tap(field());
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(h.history.first, 'Blinding Lights');
+    expect(h.location, '/online/search/$sourceId/results');
+  });
 }

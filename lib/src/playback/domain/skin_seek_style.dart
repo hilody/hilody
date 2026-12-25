@@ -26,7 +26,7 @@ SeekBarStyle seekBaseOf(pspec.SeekbarSpec seekbar) => switch (seekbar.track) {
   },
   pspec.SquigTrack() => SeekBarStyle.squiggle,
   pspec.StrandsTrack() => SeekBarStyle.strands,
-  pspec.FlatTrack() => SeekBarStyle.flat,
+  pspec.FlatTrack() || pspec.SceneTrack() => SeekBarStyle.flat,
 };
 
 /// Reads one referenced asset by bare file name (`t.png`, `vinyl.json`) from an
@@ -130,9 +130,15 @@ class InstalledSkinSeekStyle {
 
   bool get isReadable => unreadable == null && spec != null;
 
+  /// Pictures on the flat bar: nothing to tune, and named apart from it.
+  bool get isScene => spec?.track is pspec.SceneTrack;
+
   /// Whether the skin may stand in as the ★ style (no waveform needed).
   bool get canBeFallback => switch (spec?.track) {
-    pspec.FlatTrack() || pspec.SquigTrack() || pspec.StrandsTrack() => true,
+    pspec.FlatTrack() ||
+    pspec.SceneTrack() ||
+    pspec.SquigTrack() ||
+    pspec.StrandsTrack() => true,
     _ => false,
   };
 

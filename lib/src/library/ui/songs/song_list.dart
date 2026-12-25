@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ import '../../state/browse/track_window.dart';
 import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
 import '../browse/page_ticker_listener.dart';
+import '../browse/play_actions.dart';
 import '../collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../menus/menu_origin.dart';
@@ -175,11 +178,37 @@ class SongSlivers extends ConsumerStatefulWidget {
     this.grid = false,
     this.fastScroll,
     this.onWindow,
-  });
+  }) : ids = null,
+       limit = null,
+       onPlayed = null;
 
-  final SongScope scope;
-  final SortOrder sort;
+  /// The rows of [ids], in that order (search results). With [limit] only the
+  /// first rows show, a tap still plays all of [ids], and "select all" does
+  /// not see the list: it would pick songs that are not on screen.
+  const SongSlivers.ids({
+    super.key,
+    required List<TrackId> this.ids,
+    required this.playContext,
+    this.limit,
+    this.onPlayed,
+  }) : scope = null,
+       sort = null,
+       filter = '',
+       showNumber = false,
+       showAlbum = true,
+       numberMax = null,
+       grid = false,
+       fastScroll = null,
+       onWindow = null;
+
+  final SongScope? scope;
+  final SortOrder? sort;
   final String filter;
+  final List<TrackId>? ids;
+  final int? limit;
+
+  /// A tap on a row is about to play.
+  final VoidCallback? onPlayed;
   final PlayContext playContext;
   final bool showNumber;
 
@@ -239,19 +268,33 @@ class _SongSliversState extends ConsumerState<SongSlivers>
   }
 
   @override
-  void syncPageActivity() => _claim.sync(pageOnTop, _window.ids, () => mounted);
+  void syncPageActivity() => _claim.sync(
+    pageOnTop && widget.limit == null,
+    _window.ids,
+    () => mounted,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final key = (scope: widget.scope, sort: widget.sort, filter: widget.filter);
-    if (_scope != widget.scope) {
+    final scope = widget.scope;
+    if (_scope != scope) {
       // Other tracks altogether: never show (or play) the old scope's rows
       // while the new ids load.
-      _scope = widget.scope;
+      _scope = scope;
       _fed = null;
       _window.setIds(const []);
     }
-    final fresh = ref.watch(songIdsProvider(key)).value;
+    final fresh =
+        widget.ids ??
+        ref
+            .watch(
+              songIdsProvider((
+                scope: scope!,
+                sort: widget.sort!,
+                filter: widget.filter,
+              )),
+            )
+            .value;
     if (fresh != null && !identical(fresh, _fed)) {
       _fed = fresh;
       _window.setIds(fresh);
@@ -266,8 +309,12 @@ class _SongSliversState extends ConsumerState<SongSlivers>
     if (widget.grid) return _grid(context, ids);
     final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
     final gutter = libraryRowGutter(context);
-    final origin = MenuOrigin.ofScope(widget.scope);
+    final origin = scope == null
+        ? const MenuOrigin.list()
+        : MenuOrigin.ofScope(scope);
     final target = widget.fastScroll;
+    final limit = widget.limit;
+    final count = limit == null || limit > ids.length ? ids.length : limit;
     final list = SliverPadding(
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x4),
       sliver: SliverFixedExtentList(
@@ -275,6 +322,7 @@ class _SongSliversState extends ConsumerState<SongSlivers>
         delegate: _WindowDelegate(
           inputs: (
             ids: ids,
+            count: count,
             revision: _rowRevision,
             extent: extent,
             origin: origin,
@@ -308,6 +356,14 @@ class _SongSliversState extends ConsumerState<SongSlivers>
               showAlbum: widget.showAlbum,
               numberMax: widget.numberMax,
               origin: origin,
+              onPlay: widget.onPlayed == null
+                  ? null
+                  : () {
+                      widget.onPlayed!();
+                      unawaited(
+                        playFrom(ref, context, ids, i, widget.playContext),
+                      );
+                    },
             );
             return target == null
                 ? tile
@@ -332,7 +388,8 @@ class _SongSliversState extends ConsumerState<SongSlivers>
 extension on _SongSliversState {
   Widget _grid(BuildContext context, List<TrackId> ids) {
     final gutter = libraryGutter(context);
-    final origin = MenuOrigin.ofScope(widget.scope);
+    // Only scope lists have a grid view.
+    final origin = MenuOrigin.ofScope(widget.scope!);
     final target = widget.fastScroll;
     final grid = SliverPadding(
       padding: const EdgeInsets.only(bottom: KSpace.x4),
@@ -383,14 +440,11 @@ class _WindowDelegate extends SliverChildBuilderDelegate {
     required this.inputs,
     required this.onLayout,
     required NullableIndexedWidgetBuilder builder,
-  }) : super(
-         builder,
-         childCount: inputs.ids.length,
-         addAutomaticKeepAlives: false,
-       );
+  }) : super(builder, childCount: inputs.count, addAutomaticKeepAlives: false);
 
   final ({
     List<TrackId> ids,
+    int count,
     int revision,
     double extent,
     MenuOrigin origin,

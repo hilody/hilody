@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
 import '../support/bottom_bar_finders.dart';
 import '../support/nav_fixture.dart';
@@ -71,6 +72,7 @@ void main() {
 
       expect(await _back(tester), isTrue);
       expect(log.exits, 1);
+      await unmountApp(tester);
     });
 
     testWidgets('Settings: the platform is told, Back goes Home', (

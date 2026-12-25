@@ -141,10 +141,14 @@ class ArtistCard extends StatelessWidget {
     required this.artist,
     this.role = ArtistRole.artist,
     this.origin = const MenuOrigin.list(),
+    this.onOpened,
   });
 
   final ArtistSummary artist;
   final ArtistRole role;
+
+  /// The card was tapped, before its page opens.
+  final VoidCallback? onOpened;
 
   /// The page the card is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -159,7 +163,10 @@ class ArtistCard extends StatelessWidget {
         title: artist.name,
         subtitle: AppLocalizations.of(context)
             .librarySongCount(artist.trackCount),
-        onTap: () => _open(context, artist, role),
+        onTap: () {
+          onOpened?.call();
+          _open(context, artist, role);
+        },
         menuLabel: AppLocalizations.of(context).libraryMenuMore,
         onMenu: () => _menu(context, artist, role, origin, viaKeyboard: true),
         coverBuilder: (context, side) => ArtistCover(
