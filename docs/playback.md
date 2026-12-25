@@ -243,6 +243,16 @@ stale events and repeat-one loops.
   entry is left, playback rests `paused` at 0:00 on the last one
   (`StoppedAtFailure`) until the user acts. Songs the library already knows
   are unplayable are passed over without counting.
+- **Where the reason stays:** `play_failure_providers.dart` reads the
+  `failures` stream (empty until the player exists) and `ui/track_block.dart`
+  turns a reason into words: third line of song rows, grid cards and queue rows
+  (also for a row the library knows is missing), the artist's place on the mini
+  player and player bar, and the middle of the Now Playing time row. The current
+  row that stopped is not dimmed and shows the reason in bold without the
+  playing mark; while it plays (a retry) no reason shows. Online and cloud
+  result rows say it only when they are the current row. After any finished
+  scan `shell/state/scan_recheck.dart` calls `recheckFiles()`: files that are
+  back lose their reason and may be picked again; nothing starts to play.
 - **Remote failures:** `track` skips as above; `sourceRemoved`/`proLocked`
   re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->
   `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
