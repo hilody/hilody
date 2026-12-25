@@ -33,7 +33,11 @@ Future<void> deleteAccount(
   final total = counts.total;
   final leavingCount = counts.leaving;
   final n = NumberFormat.decimalPattern(l.localeName).format(leavingCount);
-  final leaving = account.kind == 'subsonic'
+  final source = ref
+      .read(extensionRegistryProvider)
+      .cloudSource(account.kind)
+      ?.source;
+  final leaving = source != null && !source.traits.scansIntoLibrary
       ? l.cloudSubLeaving(n)
       : l.cloudLeaving(n);
   final body = total == 0

@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../../library/state/cloud/cloud_settings.dart';
 
@@ -19,7 +20,16 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
     if (ref
             .watch(cloudAccountsProvider)
             .value
-            ?.any((a) => a.kind == 'webdav') !=
+            ?.any(
+              (a) =>
+                  ref
+                      .watch(extensionRegistryProvider)
+                      .cloudSource(a.kind)
+                      ?.source
+                      .traits
+                      .scansIntoLibrary ??
+                  false,
+            ) !=
         true) {
       return const SizedBox.shrink();
     }

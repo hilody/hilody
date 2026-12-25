@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' show removeSource;
@@ -129,6 +130,7 @@ void main() {
     bool realSongCount = false,
     CloudAccountRepository? repoOverride,
     LocalCopiesUi? localCopies,
+    ExtensionRegistry? registry,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -139,7 +141,7 @@ void main() {
         GoRoute(
           path: '/online',
           builder: (_, _) => const Scaffold(body: Text('home')),
-          routes: cloudRoutes(testCloudRegistry),
+          routes: cloudRoutes(registry ?? testCloudRegistry),
         ),
       ],
     );
@@ -148,7 +150,9 @@ void main() {
       overrides: [
         localCopiesUiProvider.overrideWithValue(localCopies),
         appDatabaseProvider.overrideWithValue(f.db),
-        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+        extensionRegistryProvider.overrideWithValue(
+          registry ?? testCloudRegistry,
+        ),
         if (realServices || realSync || metered)
           cloudServicesOverride(
             limiter: HostLimiter(),
@@ -685,6 +689,26 @@ void main() {
       expect(find.textContaining('2 bài rời thư viện'), findsOneWidget);
     },
   );
+
+  testWidgets('delete dialog of a third source that does not scan', (t) async {
+    final uid = await f.add('subsonic');
+    final source = (await f.repo.accounts.live(uid)).source;
+    await addTrack(f.db, source.id, locator: 'a', status: 'remote');
+    await f.db.customStatement('UPDATE tracks SET in_library=1');
+    await f.db.customStatement("UPDATE sources SET kind='fake-cloud'");
+    await start(
+      t,
+      kind: 'fake-cloud',
+      target: uid,
+      registry: thirdCloudRegistry(scans: false),
+      realSongCount: true,
+    );
+    await tap(t, 'Xoá tài khoản');
+    expect(
+      find.textContaining('1 bài đã thêm vào Thư viện sẽ rời thư viện'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('delete dialog carries the line about the local copies', (
     t,

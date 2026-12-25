@@ -529,8 +529,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `artist/:uid/:id/top-songs` (`CloudArtistTopSongsPage`), `playlist/:uid/:id`
   (`CloudPlaylistPage`).
 - **Settings & First run:** `cloud_settings_section.dart` renders only with >= 1
-  live `webdav` account (`cloud.useMeteredData` mobile-only,
-  `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
+  live account whose source scans into the Library (`cloud.useMeteredData`
+  mobile-only, `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
   opens `showCloudKindSheet` -> the source's `accountPage`/`CloudFolderPickerPage` on
   `firstRunPath` (`/welcome`) via `state.extra` (`first_run_registration.dart`);
   any cloud account satisfies `FirstRunPage`'s gate.

@@ -3,7 +3,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../cloud_kinds.dart';
 import 'account_row.dart';
 
 class AccountStatusBand extends ConsumerWidget {
@@ -19,6 +21,12 @@ class AccountStatusBand extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final uid = account.uid;
     final phase = status.phase;
+    final scans =
+        cloudKindOf(
+          ref.watch(extensionRegistryProvider),
+          account.kind,
+        )?.traits.scansIntoLibrary ??
+        false;
     if (phase == SyncPhase.needsLogin) {
       return KInlineNotice(
         icon: KIcons.lockClosed,
@@ -35,7 +43,7 @@ class AccountStatusBand extends ConsumerWidget {
         message: l.cloudReconnect,
         actionLabel: l.scanSetupRetry,
         onAction: () {
-          if (account.kind == 'subsonic') {
+          if (!scans) {
             retryCloudAccount(ref, uid);
           } else {
             ref.read(cloudSyncProvider).trigger(uid);
@@ -43,12 +51,12 @@ class AccountStatusBand extends ConsumerWidget {
         },
       );
     }
-    if (account.kind == 'subsonic' ||
+    if (!scans ||
         phase == SyncPhase.idle ||
         phase == SyncPhase.noLibraryFolders) {
       return const SizedBox.shrink();
     }
-    final label = cloudStatusText(l, account, status);
+    final label = cloudStatusText(l, account, status, scans: scans);
     final running = phase == SyncPhase.enriching;
     final paused = phase == SyncPhase.enrichPaused;
     final total = status.done + (status.pending ?? 0);
