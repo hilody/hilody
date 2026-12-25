@@ -1,4 +1,8 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../domain/tags/track_edits.dart';
 import '../../domain/browse/language_names.dart';
 import '../../domain/tags/tag_editor.dart';
@@ -13,16 +17,12 @@ String tagLanguageName(AppLocalizations l10n, String code) {
 }
 
 /// The name a song's source kind goes by next to the account's own name.
-String tagSourceKindName(String kind) => switch (kind) {
-  'webdav' => 'WebDAV',
-  'subsonic' => 'Subsonic',
-  'jellyfin' => 'Jellyfin',
-  's3' => 'S3',
-  'gdrive' => 'Google Drive',
-  'onedrive' => 'OneDrive',
-  'dropbox' => 'Dropbox',
-  _ => kind,
-};
+String tagSourceKindName(BuildContext context, String kind) =>
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(extensionRegistryProvider).cloudSource(kind)?.shortName(context) ??
+    kind;
 
 /// File name; a plugin song has none, so its title.
 String tagSongName(EditorSong s) =>

@@ -757,7 +757,7 @@ class TagFileRows extends StatelessWidget {
         (
           KIcons.online,
           l10n.tagEditRowSource,
-          '${song.sourceName} · ${tagSourceKindName(song.sourceKind)}',
+          '${song.sourceName} · ${tagSourceKindName(context, song.sourceKind)}',
         ),
         (KIcons.folders, l10n.tagEditRowPath, song.relPath),
       ],

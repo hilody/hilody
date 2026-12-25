@@ -188,6 +188,14 @@ class _LoadedState extends ConsumerState<_Loaded> {
     final canReveal = ref.watch(fileManagerProvider).canReveal;
     final sections = ref.watch(extensionRegistryProvider).songDetailSections;
     final online = _watchOnline(ref, details);
+    final cloudSource = switch (details.cloudKind) {
+      final kind? =>
+        ref
+            .watch(extensionRegistryProvider)
+            .cloudSource(kind)
+            ?.shortName(context),
+      null => null,
+    };
     final groups = buildSongInfoGroups(
       l10n,
       details,
@@ -196,6 +204,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
       canReveal: canReveal,
       desktop: desktop,
       online: online,
+      cloudSource: cloudSource,
     );
     final runner = MenuActionRunner(
       ProviderScope.containerOf(context, listen: false),
@@ -251,7 +260,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
           KInlineNotice(
             icon: KIcons.tag,
             title: l10n.cloudTags,
-            message: l10n.cloudTagsHint(details.sourceName ?? 'WebDAV'),
+            message: l10n.cloudTagsHint(
+              details.sourceName ?? cloudSource ?? '',
+            ),
           )
         else
           SongInfoNotice(details: details, online: online),

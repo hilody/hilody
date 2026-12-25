@@ -511,7 +511,10 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
       line = [
         ...switch (song.type) {
           .plugin => [song.sourceName],
-          .cloud => [song.sourceName, tagSourceKindName(song.sourceKind)],
+          .cloud => [
+            song.sourceName,
+            tagSourceKindName(context, song.sourceKind),
+          ],
           .file => [
             ?formatFromLocator(song.locator)?.toUpperCase(),
             if (song.bitrate != null) '${song.bitrate} kbps',
@@ -596,7 +599,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                     .plugin => song.sourceName,
                     .cloud =>
                       '${song.sourceName} · '
-                          '${tagSourceKindName(song.sourceKind)}',
+                          '${tagSourceKindName(context, song.sourceKind)}',
                     .file => path.join('/'),
                   },
                 );

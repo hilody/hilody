@@ -1949,4 +1949,26 @@ void main() {
     expect([for (final m in found) m.name.name], ['Ban An', 'Candy']);
     expect(found.first.start, 4);
   });
+
+  for (final (kind, name) in [
+    (SourceKind.subsonic, 'Subsonic'),
+    ('telegram', 'telegram'),
+  ]) {
+    testWidgets('a $kind song is named after its source', (tester) async {
+      final h = await pumpLibrary(
+        tester,
+        registry: ExtensionRegistry()..install(const [OnlineExtension()]),
+      );
+      final server = await addSource(h.db, kind: kind, name: 'Server');
+      final id = await _add(
+        tester,
+        h,
+        'song-2',
+        const TagFields(title: 'Two'),
+        sourceId: server,
+      );
+      await _open(tester, h, [id]);
+      expect(find.textContaining('Server · $name'), findsWidgets);
+    });
+  }
 }
