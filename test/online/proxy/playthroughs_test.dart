@@ -57,7 +57,8 @@ void main() {
       final p = w.playthroughs.lookup(w.key(u))!;
       expect(p.total, 10000);
       expect(p.head!.length, p.headLength);
-      expect(p.headMatches(mp3Stream(10000).sublist(0, p.headLength)), isTrue);
+      final head = mp3Stream(10000).sublist(0, p.headLength);
+      expect(await p.headMatches(head), isTrue);
       expect(contentTypeOf(p.format!), 'audio/mpeg');
     });
 

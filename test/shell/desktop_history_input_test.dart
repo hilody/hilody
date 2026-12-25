@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -146,6 +148,51 @@ void main() {
       });
     });
   }
+
+  for (final focused in [false, true]) {
+    testWidgets('Esc closes the Queue, then Now Playing, then goes back '
+        '(${focused ? 'focus in the shell' : 'nothing focused'})', (
+      tester,
+    ) async {
+      final c = await pumpHilodyApp(
+        tester,
+        extensions: [const NavFixture(), const _Pages()],
+        width: 1280,
+      );
+      _go(tester, '/beta');
+      await tester.pumpAndSettle();
+      c.read(nowPlayingPanelProvider.notifier).open();
+      c.read(rightPanelProvider.notifier).show(RightPanelKind.queue);
+      await tester.pumpAndSettle();
+      if (focused) await _focusShell(tester);
+
+      await _esc(tester);
+      expect(c.read(rightPanelProvider), RightPanelKind.closed);
+      expect(c.read(nowPlayingPanelProvider).open, isTrue);
+      expect(_location(tester), '/beta');
+      await _esc(tester);
+      expect(c.read(nowPlayingPanelProvider).open, isFalse);
+      expect(_location(tester), '/beta');
+      await _esc(tester);
+      expect(_location(tester), '/');
+    });
+  }
+
+  testWidgets('mouse Back leaves the Queue open', (tester) async {
+    final c = await pumpHilodyApp(
+      tester,
+      extensions: [const NavFixture(), const _Pages()],
+      width: 1280,
+    );
+    _go(tester, '/beta');
+    await tester.pumpAndSettle();
+    c.read(rightPanelProvider.notifier).show(RightPanelKind.queue);
+    await tester.pumpAndSettle();
+
+    await _mouse(tester, kBackMouseButton);
+    expect(_location(tester), '/');
+    expect(c.read(rightPanelProvider), RightPanelKind.queue);
+  });
 
   testWidgets('mouse Back and Forward walk the history', (tester) async {
     await _pump(tester);
