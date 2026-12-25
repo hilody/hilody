@@ -14572,6 +14572,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineCopyLink => 'Sao chép liên kết';
 
   @override
+  String get onlineArtistShuffle => 'Ngẫu nhiên';
+
+  @override
   String get onlineLinkCopied => 'Đã chép liên kết';
 
   @override

@@ -5,7 +5,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/play_shuffle_buttons.dart';
 
 /// The hero's button row of an album, playlist or artist page: ▶ and ⤮ (an
-/// artist has ⤮ only, filled) on one line at every width, off while no track is loaded.
+/// artist has ⤮ only, filled with its word) on one line at every width, off
+/// while no track is loaded.
 class DetailHeroActions extends StatelessWidget {
   const DetailHeroActions({
     super.key,
@@ -28,7 +29,9 @@ class DetailHeroActions extends StatelessWidget {
   Widget build(BuildContext context) => PlayShuffleButtons(
     compact: false,
     oneLine: true,
+    labelled: true,
     shuffleOnly: artist,
+    shuffleLabel: AppLocalizations.of(context).onlineArtistShuffle,
     playLabel: AppLocalizations.of(context).libraryPlay,
     onPlay: canPlay ? onPlay : null,
     onShuffle: canPlay ? onShuffle : null,

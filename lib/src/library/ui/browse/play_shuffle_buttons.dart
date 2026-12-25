@@ -15,8 +15,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 ///
 /// [shuffleOnly] drops play and makes shuffle the filled button (an artist
 /// page has no single list to play from the top). [oneLine] keeps every button
-/// on one row with a 2 dp gap, never wrapping (a hero row that must fit 320 dp
-/// at any text size, since icon buttons do not grow with text).
+/// on one row with a 2 dp gap, never wrapping: a [labelled] filled button that
+/// has no room for its word becomes a round icon button.
 class PlayShuffleButtons extends StatelessWidget {
   const PlayShuffleButtons({
     super.key,
@@ -28,6 +28,7 @@ class PlayShuffleButtons extends StatelessWidget {
     this.trailing = const [],
     this.shuffleOnly = false,
     this.oneLine = false,
+    this.shuffleLabel,
   });
 
   final VoidCallback? onPlay;
@@ -50,8 +51,52 @@ class PlayShuffleButtons extends StatelessWidget {
   /// One non-wrapping row instead of a wrapping run.
   final bool oneLine;
 
+  /// The word on a [labelled] [shuffleOnly] button; the tooltip keeps the
+  /// full "shuffle play".
+  final String? shuffleLabel;
+
   /// Gap between buttons of a [oneLine] row.
   static const double oneLineGap = 2;
+
+  /// A filled button with [label]; on a [oneLine] row with no room for the
+  /// word, a round filled icon button.
+  Widget _filled(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String tooltip,
+    VoidCallback? onPressed,
+  ) {
+    Widget button = FilledButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon),
+      label: Text(label, maxLines: 1, softWrap: false),
+    );
+    if (tooltip != label) button = Tooltip(message: tooltip, child: button);
+    if (!oneLine) return button;
+    final style = Theme.of(context).textTheme.labelLarge;
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final text = TextPainter(
+          text: TextSpan(text: label, style: style),
+          textScaler: scaler,
+          textDirection: Directionality.of(context),
+        )..layout();
+        // The most an M3 icon button adds to its label: 16 + 18 + 8 + 24.
+        final needed = text.width + 66;
+        text.dispose();
+        if (needed <= constraints.maxWidth) return button;
+        return KIconButton.yieldSpace(
+          child: IconButton.filled(
+            tooltip: tooltip,
+            onPressed: onPressed,
+            icon: Icon(icon),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,11 +122,7 @@ class PlayShuffleButtons extends StatelessWidget {
       ] else ...[
         if (!shuffleOnly)
           if (labelled)
-            FilledButton.icon(
-              onPressed: onPlay,
-              icon: const Icon(KIcons.play),
-              label: Text(playLabel),
-            )
+            _filled(context, KIcons.play, playLabel, playLabel, onPlay)
           else
             KIconButton.yieldSpace(
               child: IconButton.filled(
@@ -90,19 +131,28 @@ class PlayShuffleButtons extends StatelessWidget {
                 icon: const Icon(KIcons.play),
               ),
             ),
-        KIconButton.yieldSpace(
-          child: shuffleOnly
-              ? IconButton.filled(
-                  tooltip: l10n.libraryShuffle,
-                  onPressed: onShuffle,
-                  icon: const Icon(KIcons.shuffle),
-                )
-              : IconButton.filledTonal(
-                  tooltip: l10n.libraryShuffle,
-                  onPressed: onShuffle,
-                  icon: const Icon(KIcons.shuffle),
-                ),
-        ),
+        if (shuffleOnly && labelled && shuffleLabel != null)
+          _filled(
+            context,
+            KIcons.shuffle,
+            shuffleLabel!,
+            l10n.libraryShuffle,
+            onShuffle,
+          )
+        else
+          KIconButton.yieldSpace(
+            child: shuffleOnly
+                ? IconButton.filled(
+                    tooltip: l10n.libraryShuffle,
+                    onPressed: onShuffle,
+                    icon: const Icon(KIcons.shuffle),
+                  )
+                : IconButton.filledTonal(
+                    tooltip: l10n.libraryShuffle,
+                    onPressed: onShuffle,
+                    icon: const Icon(KIcons.shuffle),
+                  ),
+          ),
       ],
       ...trailing,
     ];
@@ -110,7 +160,11 @@ class PlayShuffleButtons extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: oneLineGap,
-        children: children,
+        // The labelled button is first: it takes what the others leave.
+        children: [
+          if (labelled) Flexible(child: children.first) else children.first,
+          ...children.skip(1),
+        ],
       );
     }
     // Wraps onto a second line when large text leaves no room side by side.

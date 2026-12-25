@@ -230,7 +230,7 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
               circle: true,
               placeholderIcon: KIcons.artists,
               actions: DetailHeroActions(
-                artist: false,
+                artist: true,
                 canPlay: canPlay,
                 onPlay: () => unawaited(
                   _playArtist(

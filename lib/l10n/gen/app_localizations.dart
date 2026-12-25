@@ -21775,6 +21775,12 @@ abstract class AppLocalizations {
   /// **'Copy link'**
   String get onlineCopyLink;
 
+  /// No description provided for @onlineArtistShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get onlineArtistShuffle;
+
   /// No description provided for @onlineLinkCopied.
   ///
   /// In en, this message translates to:

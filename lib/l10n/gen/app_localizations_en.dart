@@ -15775,6 +15775,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineCopyLink => 'Copy link';
 
   @override
+  String get onlineArtistShuffle => 'Shuffle';
+
+  @override
   String get onlineLinkCopied => 'Link copied';
 
   @override
