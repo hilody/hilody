@@ -11,6 +11,7 @@ class FakeWebViewPlatform extends InAppWebViewPlatform {
   /// Whether loading `about:blank` reports that it finished.
   var finishesBlank = true;
   var cookiesRemoved = true;
+  var hasWebView = true;
 
   static FakeWebViewPlatform install() =>
       InAppWebViewPlatform.instance = FakeWebViewPlatform();
@@ -109,6 +110,10 @@ class FakeWebController extends PlatformInAppWebViewController {
 
   @override
   Future<void> resume() async => platform.log.add('resume');
+
+  @override
+  Future<WebViewPackageInfo?> getCurrentWebViewPackage() async =>
+      platform.hasWebView ? WebViewPackageInfo() : null;
 
   @override
   Future<void> clearAllCache({bool includeDiskFiles = true}) async =>

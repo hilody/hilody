@@ -51,6 +51,7 @@ void main() {
       onDownload: downloads.add,
     );
     await tester.pumpWidget(PlatformWebView(session: session));
+    await tester.pump();
     platform.views.last.create();
     return session;
   }
@@ -360,6 +361,26 @@ void main() {
     );
   });
 
+  testWidgets('a device without a WebView shows an error', (tester) async {
+    platform.hasWebView = false;
+    final session = WebViewSession(url: Uri.parse(_home));
+    await tester.pumpWidget(PlatformWebView(session: session));
+    await tester.pump();
+    expect(session.state.error, WebErrorKind.unavailable);
+    expect('${session.state.errorUrl}', _home);
+    expect(session.state.loading, isFalse);
+    expect(session.state.canGoBack, isFalse);
+    expect(platform.views, isEmpty);
+
+    // The user turned it on again and tries once more.
+    platform.hasWebView = true;
+    await session.reload();
+    await tester.pump();
+    await tester.pump();
+    expect(session.state.error, isNull);
+    expect('${platform.views.single.params.initialUrlRequest!.url}', _home);
+  });
+
   testWidgets('dialogs carry the host and return the answer', (tester) async {
     await open(tester);
     final url = WebUri('https://frame.test/p');
@@ -508,6 +529,7 @@ void main() {
   ) async {
     final session = WebViewSession(url: Uri.parse(_home));
     await tester.pumpWidget(PlatformWebView(session: session));
+    await tester.pump();
     await session.load(Uri.parse('https://b.test/'));
     platform.views.last.create();
     expect(platform.log, ['load https://b.test/']);

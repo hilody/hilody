@@ -64,6 +64,10 @@ class WebViewSession extends ChangeNotifier {
   var _processDead = false;
   Timer? _fullscreen;
 
+  /// Whether Android has a WebView to create; unknown until asked.
+  var _engineFound = false;
+  var _askingEngine = false;
+
   WebViewState get state => _state;
   bool get closed => _closeSignal.isCompleted;
 
@@ -83,7 +87,7 @@ class WebViewSession extends ChangeNotifier {
   /// Going back inside one document loads nothing, so nothing here waits for
   /// a load.
   Future<void> goBack() async {
-    if (closed) return;
+    if (closed || _state.error == WebErrorKind.unavailable) return;
     // A load that never got on screen is left by dropping its error.
     final pending = _errorPending;
     final shown = _state.url;
@@ -160,8 +164,34 @@ class WebViewSession extends ChangeNotifier {
   }
 
   Widget _build(BuildContext context) {
-    if (_released) return const SizedBox.shrink();
+    if (_released || _state.error == WebErrorKind.unavailable) {
+      return const SizedBox.shrink();
+    }
+    // Creating the view without a WebView fails out of reach, and the load
+    // would never end.
+    if (defaultTargetPlatform == TargetPlatform.android && !_engineFound) {
+      unawaited(_findEngine());
+      return const SizedBox.shrink();
+    }
     return (_view ??= _createView()).build(context);
+  }
+
+  Future<void> _findEngine() async {
+    if (_askingEngine) return;
+    _askingEngine = true;
+    var found = false;
+    await _quiet(() async {
+      final engine = PlatformInAppWebViewController.static();
+      found = await engine.getCurrentWebViewPackage() != null;
+    });
+    _askingEngine = false;
+    if (closed) return;
+    _engineFound = found;
+    if (found) {
+      notifyListeners();
+    } else {
+      _fail(_target, WebErrorKind.unavailable);
+    }
   }
 
   /// The view can be gone, or lack the call on this platform.

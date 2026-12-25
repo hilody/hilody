@@ -82,6 +82,9 @@ enum WebErrorKind {
   timeout,
   offline,
   certificate,
+
+  /// The device has no usable WebView: missing or turned off.
+  unavailable,
   other,
 }
 
