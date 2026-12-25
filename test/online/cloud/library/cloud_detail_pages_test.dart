@@ -441,6 +441,7 @@ void main() {
     'album detail renders hero, local cover hints, plays via BrowseTrackWriter, and refreshes on pull-to-refresh',
     (tester) async {
       var loadCount = 0;
+      final menuCovers = <CloudBrowseCoverRequest>[];
       final browse = _FakeDetailBrowse(
         onAlbum: (id) async {
           loadCount++;
@@ -468,6 +469,15 @@ void main() {
         tester,
         initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-1'),
         browse: browse,
+        extraOverrides: (_) => [
+          localLibraryCoverKeyLookupProvider.overrideWithValue((
+            request, {
+            cancel,
+          }) async {
+            menuCovers.add(request);
+            return null;
+          }),
+        ],
       );
 
       expect(find.text('After Hours'), findsWidgets);
@@ -489,11 +499,8 @@ void main() {
       expect(find.text('Sao chép link'), findsNothing);
       // The header cover asks for the local copy first, as a card menu does.
       expect(
-        env.coverRequests.any(
-          (r) =>
-              r.cardPx == 0 &&
-              r.albumTitle == 'After Hours' &&
-              r.albumArtist == 'The Weeknd',
+        menuCovers.any(
+          (r) => r.albumTitle == 'After Hours' && r.albumArtist == 'The Weeknd',
         ),
         isTrue,
       );
