@@ -18,8 +18,8 @@ const double _dialogMaxHeight = 620;
 /// null on cancel, Back or a tap outside.
 ///
 /// Rows, top to bottom: [pinned] options, a divider (only while a pinned row
-/// shows and a row follows), the [leadingAction] row, rows that action added
-/// (selected, newest first), then [options]. Icon options show a tinted row and
+/// shows and a row or [emptyNote] follows), rows added by the [headerAction]
+/// button of the header (selected, newest first), then [options]. Icon options show a tinted row and
 /// a plain tick on the right; text options a [KCheckMark] at the start. The
 /// tristate "select all" first row exists only with [selectAllLabel] (and at
 /// least two enabled options); its subtitle is [selectedCountLabel]. It acts
@@ -58,7 +58,8 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   int minSelected = 0,
   String? minSelectedNote,
   List<SelectionOption<T>> pinned = const [],
-  MultiSelectionAction<T>? leadingAction,
+  MultiSelectionAction<T>? headerAction,
+  Widget? emptyNote,
   MultiSelectionFilter? filter,
   Future<bool> Function(Set<T> selected)? confirm,
   Duration? confirmTimeout = const Duration(seconds: 10),
@@ -95,7 +96,8 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
       options: options,
       pinned: pinned,
       initial: initial,
-      leadingAction: leadingAction,
+      headerAction: headerAction,
+      emptyNote: emptyNote,
       filter: filter,
       footerNote: footerNote,
       selectAllLabel: selectAllLabel,

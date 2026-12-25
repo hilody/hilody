@@ -96,7 +96,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PlayerController.notices` (all online notices — `TrackFailed`,
   `PausedOffline`, `PausedRateLimited` countdown, `PausedNeedsConfig`,
   `PausedSourceBusy`, `SourceSlow`, `TrackSkipped` — are emitted live;
-  `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
+  `PausedNeedsConfig` on a `CloudOrigin` with a `kind` (without one there is no
+  action) calls the shell's
   `openCloudAccountProvider(router)` (default `router.go('/online')`;
   `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
   A newer skip notice, or the stop notice, ends the skip bar before it, so
