@@ -20,7 +20,9 @@ player bar always draw plain `KSeekBar` and never read seek styles or waveforms.
   `squiggle` (`KSquiggleSeekBar`), `strands` (`KStrandsSeekBar`, 2–4 interwoven
   sine strands), and `flat` (`KFlatStyledSeekBar`).
 - **Waveform demand (`needsWaveform` / `drawnNeedsWaveform`):** true for wave
-  kinds and for `squiggle`/`strands` with `motion == music` (skins included).
+  kinds, for `squiggle`/`strands` with `motion == music` (skins included) and
+  for a skin on any base with `bounce`, `pulse` or `follow` (flat, scene and
+  the bent bar included).
   `PlaybackWaveformSeekBar` watches `waveformProvider` only when
   `SeekStyleDraw.needsWaveform` is true; fallback `squiggle`/`strands` never
   decode (`music` acts as `drift`).
@@ -45,7 +47,9 @@ phone Now Playing page passes it for the round cover kind (see
 `shell-and-navigation.md`). Only flat styles bend (`seekArcDrawProvider`): the main style
 (random pick included, the pick itself unchanged) when it is flat, else the ★
 when that one is, else the built-in flat bar with the user's options. Nothing is
-said about the change, and no waveform is decoded.
+said about the change. A waveform is decoded only for a main skin that follows
+the music; the ★ never reads it, so its thumb stands at full size and its
+particles drop at their rate.
 
 - **Geometry (`arc_geometry.dart`):** the cover's lower edge is a circle from
   97 % of the width at the left to 77 % at the right, centre x at 0.13 W, plus
@@ -171,7 +175,8 @@ mutating settings, and clear on first write.
   flat base and named "Cảnh". `KSeekSkinLayer` draws the pictures in place of
   the straight track, over the whole band (the baseline moves only the thumb
   and particles): whole tiles stretched to the width, `rest` tinted, `played`
-  up to the position with a 16 dp soft edge. No waveform is needed. The band
+  up to the position with a 16 dp soft edge. The pictures need no waveform
+  (a thumb or particles that follow the music still do). The band
   stays empty while the pictures decode. The plain flat line, in the skin's
   colours, is drawn instead on the bent bar (pictures do not bend) and when
   the decode gives no pair of pictures. A recorded decode failure makes the
@@ -195,12 +200,29 @@ mutating settings, and clear on first write.
   `KLottieThumb` (`lottie_skin_thumb.dart`) is the sole `lottie` importer (never
   `Lottie.network`/`Lottie.asset`), shares compositions via `configured`, and
   caches <= 4 recoloured `LottieDrawable`s. Reduced motion freezes frame 0 and
-  disables particles/effects. When wrapped in `KSeekFrozenTime(time: t)`
+  disables particles/effects. The ticker runs only for what moves with time: an
+  animated thumb, particles, `bob`, `sway`, and `bounce` / `pulse` once there
+  is a waveform, never on a bar that cannot seek. When wrapped in `KSeekFrozenTime(time: t)`
   (used only for off-screen preview capture, never on Now Playing), every seek
   clock/ticker owner (`KSeekSkinLayer`, `KSquiggleTrack`, `KStrandsTrack`,
   `KFlatSeekTrack`, `KWaveformSeekBar`) switches to `SeekClock.frozen(t)`
   (`energy = 1`, zero scheduled frames, warming up particles and flat sparks in
   `0.05` s steps from `0` to `t`).
+- **Loudness (`skin_loudness.dart`):** hosts pass `KSeekSkinLayer` the level
+  at the position, or at the finger while it drags (`skinLoudnessAt`: the
+  stretched levels of the bars, stretched once per set), only to a skin that
+  follows the music. `SkinLoudness` eases it on the layer's clock, up in about
+  0.1 s and down in 0.4 s, and eases a waveform that arrives late in. Previews
+  and the export use the sample levels.
+- **Growth (`thumb.grow`):** the overlay scales the thumb about its anchor by
+  the position (the finger while it drags), times `pulse`. It is not motion, so
+  it needs no clock and no waveform.
+- **Particles along the bar (`emitter.area: "bar"`):** born at a random x
+  between the insets, on the band edge they fly in from (the baseline shift
+  taken off). The bent bar drops none of them, and they start no clock there.
+- **Squiggle dot:** with the dot thumb, `motion == music` and a waveform it
+  beats like the strands dot (`strandsDotBeat`): up to 1.6 dp larger with a
+  soft halo. Drift, still, pause and reduced motion leave it at rest.
 - **Skin-layer bleed (`skinBleed` / `KSeekBleedFrame`):** only the skin layer
   (`KSeekSkinLayer`, thumb + particles) may bleed horizontally past the inner
   band so thumbs up to 32 × 32 dp do not clip at 0 % or 100 %. Built-in

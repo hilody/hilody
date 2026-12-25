@@ -76,6 +76,68 @@ void main() {
       );
     });
 
+    test('a skin that follows the music needs the waveform on any track', () {
+      bool needs(spec.SeekbarSpec seekbar) => drawnNeedsWaveform(
+        DrawnSkin(
+          InstalledSkinSeekStyle(
+            installId: _skinId(1),
+            name: 'S',
+            version: 1,
+            sha256: 'sha',
+            revision: 1,
+            spec: seekbar,
+          ),
+        ),
+        SquiggleSeekOptions.defaults,
+        const StrandsSeekOptions(motion: SquiggleMotion.drift),
+      );
+      spec.SeekbarSpec thumb({spec.SeekbarMotion? bounce, double pulse = 0}) =>
+          spec.SeekbarSpec(
+            track: _flat,
+            thumb: spec.SpriteThumb(
+              image: 'assets/t.png',
+              width: 16,
+              height: 16,
+              anchorX: 0.5,
+              anchorY: 0.5,
+              bob: (amount: 2, seconds: 2),
+              bounce: bounce,
+              pulse: pulse,
+            ),
+          );
+      const scene = spec.SceneTrack(
+        rest: 'assets/r.png',
+        played: 'assets/p.png',
+        tileWidth: 48,
+      );
+      expect(needs(thumb(bounce: (amount: 3, seconds: 0.5))), isTrue);
+      expect(needs(thumb(pulse: 0.3)), isTrue);
+      expect(
+        needs(
+          const spec.SeekbarSpec(
+            track: scene,
+            emitter: spec.SeekbarEmitter(
+              image: 'assets/e.png',
+              width: 4,
+              height: 4,
+              rate: 2,
+              lifeMin: 1,
+              lifeMax: 1,
+              velocityXMin: 0,
+              velocityXMax: 0,
+              velocityYMin: 0,
+              velocityYMax: 0,
+              followMusic: true,
+            ),
+          ),
+        ),
+        isTrue,
+      );
+      expect(needs(thumb()), isFalse);
+      expect(needs(thumb(bounce: (amount: 0, seconds: 0.5))), isFalse);
+      expect(needs(const spec.SeekbarSpec(track: scene)), isFalse);
+    });
+
     test('built-in drawnNeedsWaveform matches needsWaveform', () {
       const music = SquiggleSeekOptions(motion: SquiggleMotion.music);
       const drift = SquiggleSeekOptions.defaults;

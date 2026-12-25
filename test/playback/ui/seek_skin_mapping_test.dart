@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart' show Offset, Rect, Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/seek_style_draw.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
@@ -14,6 +15,9 @@ import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/ui/seek_style_render.dart';
 import 'package:hilody/src/playback/ui/seek_skin_mapping.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_draw_views.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart'
+    show sampleSeekLevels;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ColorScheme;
 
@@ -21,6 +25,26 @@ import '../support/fake_skin_codec.dart';
 import '../support/seek_style_fixtures.dart';
 
 void main() {
+  test('a preview hands a flat bar the sample levels', () {
+    final draw = seekStyleDrawOf(
+      const DrawnBuiltin(SeekBarStyle.flat),
+      SeekStyleTuning.empty,
+    );
+    final bar = buildSeekDrawBar(
+      draw: draw,
+      render: renderSeekStyle(
+        draw,
+        paint: SeekPaint.defaults,
+        scheme: const ColorScheme.light(),
+        decoded: null,
+      ),
+      position: Duration.zero,
+      duration: const Duration(seconds: 100),
+      onSeek: (_) {},
+    );
+    expect((bar as KFlatStyledSeekBar).levels, sampleSeekLevels);
+  });
+
   late ui.Image image;
   late ui.Image other;
 
@@ -235,6 +259,80 @@ void main() {
         expect(skinOf(vinyl, DecodedSkin()).thumb, isNull);
       },
     );
+
+    test('the motion keys reach the thumb and particles', () async {
+      const bob = (amount: 2.5, seconds: 2.6);
+      const sway = (amount: 6.0, seconds: 3.2);
+      const bounce = (amount: 3.0, seconds: 0.4);
+      final sprite = skinOf(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          thumb: spec.SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+            bob: bob,
+            sway: sway,
+            bounce: bounce,
+            pulse: 0.3,
+            grow: (0.375, 1),
+          ),
+        ),
+        DecodedSkin(thumb: image),
+      ).thumb!;
+      expect((sprite.bob, sprite.sway), (bob, sway));
+      expect((sprite.bounce, sprite.pulse), (bounce, 0.3));
+      expect(sprite.grow, (0.375, 1.0));
+      final lottie = skinOf(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          thumb: spec.LottieThumb(
+            lottie: 'assets/t.json',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+            bob: bob,
+            sway: sway,
+            bounce: bounce,
+            pulse: 0.3,
+            grow: (0.375, 1),
+          ),
+        ),
+        DecodedSkin(
+          lottie: (await KLottieThumb.decode(
+            File('test/plugins/fixtures/lottie/valid_vinyl.json')
+                .readAsBytesSync(),
+          ))!,
+        ),
+      ).thumb!;
+      expect((lottie.bob, lottie.sway), (bob, sway));
+      expect((lottie.bounce, lottie.pulse), (bounce, 0.3));
+      expect(lottie.grow, (0.375, 1.0));
+      final emitter = skinOf(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          emitter: spec.SeekbarEmitter(
+            image: 'assets/e.png',
+            width: 4,
+            height: 4,
+            rate: 2,
+            lifeMin: 1,
+            lifeMax: 1,
+            velocityXMin: 0,
+            velocityXMax: 0,
+            velocityYMin: 0,
+            velocityYMax: 0,
+            followMusic: true,
+            overBar: true,
+          ),
+        ),
+        DecodedSkin(emitter: image),
+      ).emitter!;
+      expect((emitter.followMusic, emitter.overBar), (true, true));
+    });
 
     test('a missing, disposed or Lottie image leaves its decor out', () async {
       final runner = sampleStyle('runner').spec!;

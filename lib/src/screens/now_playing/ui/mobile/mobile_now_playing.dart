@@ -410,6 +410,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
             layout: sideLayout,
             scrim: sideScrim,
             column: NowPlayingSideColumn(
+              height: sideLayout.column.height,
               flight: widget.flight,
               panelProgress: widget.panelProgress,
               onClose: widget.onClose,
