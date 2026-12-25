@@ -34,10 +34,6 @@ class _Thumb implements KSkinThumb {
   @override
   double get pulse => 0;
   @override
-  KSkinMotion? get bounce => null;
-  @override
-  double get pulse => 0;
-  @override
   void paint(
     Canvas canvas,
     Rect dst, {

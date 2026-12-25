@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -38,10 +38,6 @@ class _RoundThumb implements KSkinThumb {
   KSkinMotion? get bob => null;
   @override
   KSkinMotion? get sway => null;
-  @override
-  KSkinMotion? get bounce => null;
-  @override
-  double get pulse => 0;
   @override
   KSkinMotion? get bounce => null;
   @override
@@ -862,42 +858,6 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await _travel(tester);
     expect(log.out, [1, 0]);
-  });
-
-  testWidgets('the bent bar hands the loudness to a skin that follows it', (
-    tester,
-  ) async {
-    final image = (await tester.runAsync(
-      () => createTestImage(width: 8, height: 8),
-    ))!;
-    addTearDown(image.dispose);
-    final log = _Log();
-    await tester.pumpWidget(
-      _page(
-        log,
-        levels: Uint8List.fromList([
-          for (var i = 0; i < 100; i++) i < 50 ? 40 : 220,
-        ]),
-        skin: KSeekSkinStyle(
-          skin: KSeekSkin(
-            thumb: KSpriteThumb(
-              image: image,
-              size: const Size(16, 16),
-              pulse: 0.3,
-            ),
-          ),
-          colours: const KResolvedSkinColours(
-            track: KSeekColors(a: Color(0xFFFF0000), b: Color(0xFFFF0000)),
-          ),
-        ),
-      ),
-    );
-    await tester.tapAt(_rest.point(0.5));
-    await _travel(tester);
-    final layer = tester.widget<KSeekSkinLayer>(find.byType(KSeekSkinLayer));
-    // The position is in the quiet part.
-    expect(layer.loudness, closeTo(0, 0.01));
-    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('the bent bar hands the loudness to a skin that follows it', (

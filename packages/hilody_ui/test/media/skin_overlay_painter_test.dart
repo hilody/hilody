@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/media/seek_clock.dart';
 import 'package:hilody_ui/src/widgets/media/skin_loudness.dart';
-import 'package:hilody_ui/src/widgets/media/skin_loudness.dart';
 import 'package:hilody_ui/src/widgets/media/skin_overlay_painter.dart';
 import 'package:hilody_ui/src/widgets/media/skin_particles.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,36 +175,6 @@ void main() {
     bob: bob,
     sway: sway,
   );
-
-  test('loudness rises faster than it falls, on the clock it is given', () {
-    final music = SkinLoudness()..advance(0, 0);
-    music.advance(0.1, 1);
-    expect(music.level, closeTo(1 - math.exp(-1), 1e-9));
-    final up = music.level;
-    music.advance(0.2, 0);
-    expect(music.level, closeTo(up * math.exp(-0.25), 1e-9));
-  });
-
-  test('a waveform that arrives late eases in, a lost one eases out', () {
-    final music = SkinLoudness()..advance(0, null);
-    expect(music.weight, 0);
-    music.advance(0.05, 0.8);
-    expect(music.level, 0.8);
-    expect(music.weight, inExclusiveRange(0, 1));
-    final arrived = music.weight;
-    music.advance(0.1, null);
-    expect(music.level, 0.8);
-    expect(music.weight, inExclusiveRange(0, arrived));
-  });
-
-  test('the first call and a frozen picture go straight to the loudness', () {
-    final music = SkinLoudness()..advance(3, 0.5);
-    expect((music.level, music.weight), (0.5, 1.0));
-    music.advance(3, null, snap: true);
-    expect(music.weight, 0);
-    music.advance(3, 1, snap: true);
-    expect((music.level, music.weight), (1.0, 1.0));
-  });
 
   test('loudness rises faster than it falls, on the clock it is given', () {
     final music = SkinLoudness()..advance(0, 0);
