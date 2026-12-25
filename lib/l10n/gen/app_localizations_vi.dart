@@ -1122,6 +1122,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeStoppedGone(String title, String source) {
+    return '“$title” không còn trên $source.';
+  }
+
+  @override
+  String playbackNoticeStoppedRemoved(String title) {
+    return '“$title” đã được loại khỏi thư viện.';
+  }
+
+  @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody không còn quyền đọc nhạc.';
+
+  @override
+  String get playbackNoticeGrant => 'Cấp quyền';
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 bài liền không phát được: đã tạm dừng.';
 

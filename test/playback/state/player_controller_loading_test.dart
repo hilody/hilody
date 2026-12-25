@@ -62,9 +62,9 @@ void main() {
 
   /// Plays from the first entry with the engine silent (a slow first byte),
   /// and shows the ring.
-  Future<void> openShown() async {
+  Future<void> openShown({bool asked = true}) async {
     h.engine.holdSound = true;
-    await h.play();
+    await (asked ? h.play() : h.playUnasked());
     await pump();
     await fire(_show);
   }
@@ -171,7 +171,7 @@ void main() {
       'a failed track is skipped: opening of the next, still shown',
       () async {
         await make();
-        await openShown();
+        await openShown(asked: false);
         h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
         await pump();
         expect(now(), _is(LoadingKind.opening, shown: true));

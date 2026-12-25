@@ -279,7 +279,7 @@ class Harness {
   Future<void> play({int start = 0, bool shuffle = false}) =>
       c.playTracks(tracks, startIndex: start, shuffle: shuffle, context: ctx);
 
-  /// Waits for the reconcile after the latest commands.
+  /// Waits for the reconcile after the commands made so far.
   Future<void> settle() async {
     await c.settled();
     await pumpTicks();
@@ -293,6 +293,11 @@ class Harness {
   Future<void> markMissing(TrackId id) => db.customStatement(
     "UPDATE tracks SET status = '${TrackStatus.missing}', missing_since = 1 WHERE id = ${id.value}",
   );
+
+  /// Plays all tracks from [start] with nobody having asked for that song (an
+  /// AI tool's list): a failure of it is skipped, not stopped on.
+  Future<void> playUnasked({int start = 0}) =>
+      c.playTracksForTool(tracks, startIndex: start, contextLabel: 'test');
 
   /// Indexes into [tracks] in play order.
   List<int> order() => [
