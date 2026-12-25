@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/playback/domain/now_playing_cover.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
@@ -7,6 +9,7 @@ import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.d
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover_sides.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_side_column.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
@@ -168,6 +171,55 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
   }
+
+  for (final kind in [NowPlayingCoverKind.square, NowPlayingCoverKind.bleed]) {
+    testWidgets('$kind: lyrics on the cover turn it, but not the full bleed', (
+      tester,
+    ) async {
+      final host = await _open(tester, kind: kind);
+      await host.run(
+        tester,
+        () => host.container
+            .read(lyricsNowPlayingPlaceProvider.notifier)
+            .set(LyricsNowPlayingPlace.cover),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.byType(NowPlayingCoverSides),
+        kind == NowPlayingCoverKind.bleed ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('the side margins hold the cover and the column', (tester) async {
+    tester.view.padding = const FakeViewPadding(left: 32, right: 48);
+    tester.view.viewPadding = const FakeViewPadding(left: 32, right: 48);
+    addTearDown(tester.view.reset);
+    await pumpPlayerPanel(tester, size: _wide);
+    await openNowPlaying(tester);
+    await tester.pump(const Duration(seconds: 1));
+    // Counted once: the margin of the phone and the page's own.
+    expect(_picture(tester).left, closeTo(32 + KSpace.x4, 1));
+    expect(_column(tester).right, closeTo(_wide.width - 48 - KSpace.x4, 1));
+  });
+
+  testWidgets('a swipe up opens the queue, and it stays open through a turn', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tester.drag(find.byType(CoverSwiper), const Offset(0, -150));
+    await settlePanel(tester);
+    await settleIo(tester);
+    expect(panelState(tester).stage, 2);
+    for (final size in [const Size(393, 873), _wide]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      await settlePanel(tester);
+      await settleIo(tester);
+      expect(tester.takeException(), isNull);
+      expect(panelState(tester).stage, 2);
+    }
+  });
 
   testWidgets('turning the phone mid-swipe puts the cover back', (
     tester,
