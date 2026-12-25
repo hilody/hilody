@@ -13,6 +13,7 @@ import '../library_locations.dart';
 import '../membership/remove_from_library_flow.dart';
 import 'copy_menu.dart';
 import 'go_to_menu.dart';
+import 'keep_rows.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -76,10 +77,11 @@ MenuSpec buildOnlineSongMenuSpec({
   ValueListenable<String>? liveLyricsLabel,
   Future<bool> Function(BuildContext context)? openLyrics,
   bool useActionBar = true,
+  List<MenuItemSpec> keep = const [],
 }) {
   final l10n = env.l10n;
   final id = info.id;
-  final isCloudOnly = info.remote == null && info.cloudSourceUid != null;
+  final isCloudOnly = isCloudTrack(info);
   final pluginFacts = isCloudOnly ? null : facts;
   final links = pluginFacts?.links;
   final cloudState = isCloudOnly
@@ -274,6 +276,7 @@ MenuSpec buildOnlineSongMenuSpec({
         title: l10n.libraryMenuAddToLibrary,
         action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
       ),
+    ...keep,
   ];
   final itemGroup = <MenuItemSpec>[
     if (!lyricsRow.soon) lyricsRow,

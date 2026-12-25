@@ -171,6 +171,7 @@ abstract final class KIcons {
   static const IconData compose = FluentIcons.compose_24_regular;
   static const IconData add = FluentIcons.add_24_regular;
   static const IconData download = FluentIcons.arrow_download_24_regular;
+  static const IconData downloadOff = FluentIcons.arrow_download_off_24_regular;
   static const IconData upload = FluentIcons.arrow_upload_24_regular;
   static const IconData eye = FluentIcons.eye_24_regular;
   static const IconData remove = FluentIcons.subtract_24_regular;

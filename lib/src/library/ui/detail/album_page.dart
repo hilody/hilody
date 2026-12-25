@@ -7,6 +7,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
+import '../../../extension/state/registry_entries.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
@@ -125,6 +127,7 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
       label: album.title,
     );
     final scope = SongScope.album(key);
+    final headerLine = ref.watch(localCopiesUiProvider)?.headerLine;
     final l10n = AppLocalizations.of(context);
     return DetailFrame(
       title: album.title,
@@ -161,6 +164,20 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
               l10n.librarySongCount(album.trackCount),
               formatTotalDuration(l10n, album.durationMs),
             ].join(' · '),
+            status: headerLine == null
+                ? null
+                : drawLocalCopies(
+                    'headerLine',
+                    () => headerLine(
+                      context,
+                      KeepTarget(
+                        trackIds: [for (final id in _songIds) id.value],
+                        kind: 'album',
+                        key: albumId,
+                        title: album.title,
+                      ),
+                    ),
+                  ),
             actions: DetailActions(
               scope: scope,
               list: BrowseList.albumTracks,

@@ -97,6 +97,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.';
 
   @override
+  String get appDbRefusedConfirmCopies =>
+      'Nhạc đã giữ để nghe offline cũng bị xoá.';
+
+  @override
   String get appDbRefusedConfirmButton => 'Xoá và bắt đầu lại';
 
   @override

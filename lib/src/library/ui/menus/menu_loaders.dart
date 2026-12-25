@@ -42,6 +42,7 @@ import 'ask_ai_entry.dart';
 import 'artist_menu.dart';
 import 'folder_menu.dart';
 import 'group_menu.dart';
+import 'keep_rows.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 import 'menu_page_presenter.dart' show menuLoadLimit;
@@ -175,6 +176,15 @@ Future<MenuSpec> songMenuSpec(
       );
     }
   }
+  // Started beside the account state read, so two slow reads do not add up.
+  // It never fails.
+  final keepRows = loadKeepRows(
+    container,
+    env,
+    [info.id],
+    hasCloud: isCloudTrack(info),
+    title: info.title,
+  );
   final cloud = await readCloudAccountState(
     container,
     info,
@@ -182,9 +192,11 @@ Future<MenuSpec> songMenuSpec(
     sourceRemoved: links.sourceRemoved,
     limit: env.optionalLimit ?? const Duration(milliseconds: 500),
   );
+  final keep = await keepRows;
   return buildSongMenu(
     SongMenuData(
       info: info,
+      keep: keep,
       links: links,
       favorite: favorites.contains(info.id),
       selected: container.read(librarySelectionProvider).set.contains(info.id),
@@ -252,6 +264,14 @@ Future<MenuSpec> albumMenuSpec(
       ids: ids,
       canEdit: await container.read(tagEditorStoreProvider).anyEditable(ids),
       editIds: idsNow,
+      keep: await loadKeepRows(
+        container,
+        env,
+        ids,
+        kind: 'album',
+        key: encoded,
+        title: album.title,
+      ),
       folders: await foldersOf(db, scope),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
@@ -514,6 +534,7 @@ Future<MenuSpec> selectionMenuSpec(
       kinds: kinds,
       titles: titles,
       covers: covers,
+      keep: await loadKeepRows(container, env, ids),
     ),
     env,
   );

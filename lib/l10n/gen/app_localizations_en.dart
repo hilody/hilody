@@ -98,6 +98,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This deletes Hilody\'s library data (scanned library, playlists, history), settings stored in the database, and installed plugins and skins, then restarts startup. Your music files on this device will not be affected.';
 
   @override
+  String get appDbRefusedConfirmCopies =>
+      'Music kept for offline listening will also be deleted.';
+
+  @override
   String get appDbRefusedConfirmButton => 'Delete and start over';
 
   @override
