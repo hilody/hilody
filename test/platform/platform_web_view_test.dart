@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
@@ -537,6 +538,51 @@ void main() {
       'load about:blank',
       'dispose',
     ]);
+  });
+
+  testWidgets('closing twice closes once', (tester) async {
+    final session = await open(tester);
+    await settle(tester, Future.wait([session.close(), session.close()]));
+    expect(platform.log, ['stopLoading', 'load about:blank', 'dispose']);
+  });
+
+  testWidgets('a page that dies while closing is not waited for', (
+    tester,
+  ) async {
+    platform.finishesBlank = false;
+    final session = await open(tester);
+    var done = false;
+    unawaited(session.close().then((_) => done = true));
+    await tester.pump();
+    params().onRenderProcessGone!(
+      controller(),
+      RenderProcessGoneDetail(didCrash: true),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(done, isTrue);
+  });
+
+  testWidgets('a page cannot hold back leaving it', (tester) async {
+    await open(tester);
+    final response = await params().onJsBeforeUnload!(
+      controller(),
+      JsBeforeUnloadRequest(url: WebUri(_home)),
+    );
+    expect(response!.handledByClient, isTrue);
+    expect(response.action, JsBeforeUnloadResponseAction.CONFIRM);
+  });
+
+  testWidgets('iOS: no certificate question, a dead page is reported', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final session = await open(tester);
+    expect(params().onReceivedServerTrustAuthRequest, isNull);
+    params().onWebContentProcessDidTerminate!(controller());
+    expect(session.state.processGone, isTrue);
+    // Before the test ends: the binding checks it was put back.
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('removing the widget destroys the view', (tester) async {
