@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../form/k_field_escape.dart';
 import '../k_icon_button.dart';
 
 /// Outlined field under the sort bar. Filters only the list in view; the
@@ -118,22 +118,6 @@ class _KFilterFieldState extends State<KFilterField> {
     if (!widget.persistent) widget.onClose();
   }
 
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (!widget.enabled ||
-        event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.escape ||
-        (widget.persistent && widget.controller.text.isEmpty)) {
-      return KeyEventResult.ignored;
-    }
-    // Mid-composition Esc is the input method's, as in `KModalEscScope`.
-    final composing = widget.controller.value.composing;
-    if (composing.isValid && !composing.isCollapsed) {
-      return KeyEventResult.skipRemainingHandlers;
-    }
-    _close();
-    return KeyEventResult.handled;
-  }
-
   @override
   Widget build(BuildContext context) {
     final persistent = widget.persistent;
@@ -145,10 +129,12 @@ class _KFilterFieldState extends State<KFilterField> {
     final rest = persistent
         ? BorderSide.none
         : BorderSide(color: scheme.outlineVariant);
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: _onKey,
+    return KFieldEscape(
+      controller: controller,
+      onEscape: _close,
+      canEscape: () =>
+          widget.enabled &&
+          !(widget.persistent && widget.controller.text.isEmpty),
       child: Opacity(
         opacity: widget.enabled ? 1 : 0.38,
         child: SizedBox(

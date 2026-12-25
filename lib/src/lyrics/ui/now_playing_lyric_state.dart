@@ -110,19 +110,19 @@ class NowPlayingLyricState {
       LyricsUnavailable() => NowPlayingLyricState._(text: title),
       LyricsLookupFailed(reason: LookupFailReason.needsConfig) =>
         NowPlayingLyricState._(
-          icon: KIcons.offline,
+          icon: KIcons.errorCircle,
           text: title,
           action: l10n.lyricsStateOpenSettings,
           target: LyricTapTarget.settings,
         ),
       LyricsLookupFailed() => NowPlayingLyricState._(
-        icon: KIcons.offline,
+        icon: KIcons.errorCircle,
         text: title,
         action: l10n.lyricsStateRetry,
         target: LyricTapTarget.retry,
       ),
       LyricsLookupPaused(:final until) => NowPlayingLyricState._(
-        icon: KIcons.comingSoon,
+        icon: KIcons.clock,
         text: l10n.lyricsStatePausedUntil(title, timeOfDayText(until)),
       ),
       LyricsNoSource() => NowPlayingLyricState._(

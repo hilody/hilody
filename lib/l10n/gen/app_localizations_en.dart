@@ -1273,6 +1273,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSkippedOffline(String title) {
+    return 'Skipped “$title”: no network';
+  }
+
+  @override
+  String playbackNoticeSkippedOfflineMany(String title, String others) {
+    return 'Skipped “$title” and $others more: no network';
+  }
+
+  @override
   String get playbackSoundTitle => 'Sound';
 
   @override

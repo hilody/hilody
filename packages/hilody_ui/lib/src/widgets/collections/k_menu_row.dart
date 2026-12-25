@@ -195,8 +195,8 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                 borderRadius: edges.corners(KRadius.md),
                 child: InkWell(
                   focusNode: _main,
-                  hoverColor: scheme.onSurface.withValues(alpha: .08),
-                  highlightColor: scheme.onSurface.withValues(alpha: .12),
+                  hoverColor: KRowColors.hover(scheme.onSurface),
+                  highlightColor: KRowColors.menuPress(scheme.onSurface),
                   autofocus: widget.autofocus,
                   borderRadius: edges.corners(KRadius.md),
                   onTap: tap,

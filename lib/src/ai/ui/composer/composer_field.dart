@@ -328,6 +328,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       onKeyEvent: _onKey,
       child: Semantics(
         label: l10n.aiChatComposerLabel,
+        // reuse-ok: raw-text-field: the composer: one to six lines, no box of its own
         child: TextField(
           controller: widget.controller,
           focusNode: widget.focusNode,

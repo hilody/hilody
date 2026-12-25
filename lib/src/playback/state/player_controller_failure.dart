@@ -13,6 +13,7 @@ enum _SkipGroup {
   gone,
   refused,
   format,
+  offline,
 }
 
 /// One entry that was passed over.
@@ -91,6 +92,11 @@ class _SkipRun {
       code: code,
       count: entryIds.length,
     ),
+    _SkipGroup.offline => TrackSkipped(
+      title,
+      UnplayableReason.offline,
+      entryIds.length,
+    ),
   };
 }
 
@@ -121,7 +127,7 @@ extension _Failure on PlayerController {
     // Without the permission every song fails: it is not this song's count.
     final noPermission = failure.kind == PlayFailureKind.noPermission;
     if (!noPermission) _failuresInRow++;
-    final asked = entryId == _askedEntry;
+    final asked = _stopsOn(entryId);
     _bad.add(entryId);
     if (trackId != null) _mark(trackId, failure);
     _lastFailed = (entryId: entryId, title: title, failure: failure);
@@ -160,6 +166,7 @@ extension _Failure on PlayerController {
       UnplayableReason.cue => PlayFailureKind.fileUnreadable,
       // No name and no source: it also covers a deleted cloud account.
       UnplayableReason.remote => PlayFailureKind.refused,
+      UnplayableReason.offline => PlayFailureKind.offline,
       UnplayableReason.hidden ||
       UnplayableReason.removedSource => PlayFailureKind.removedFromLibrary,
       UnplayableReason.sourceRemoved => PlayFailureKind.sourceRemoved,
@@ -310,6 +317,7 @@ extension _Failure on PlayerController {
       UnplayableReason.proLocked ||
       UnplayableReason.sourceNotRegistered ||
       UnplayableReason.sourceLocked => _SkipGroup.locked,
+      UnplayableReason.offline => _SkipGroup.offline,
     },
     reason: reason,
     cause: null,

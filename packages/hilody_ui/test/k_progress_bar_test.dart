@@ -99,6 +99,24 @@ void main() {
     expect(_bar(tester).value, KProgressBar.stillFill);
   });
 
+  testWidgets('a thin bar is as thick as asked', (tester) async {
+    await tester.pumpWidget(_wrap(const KProgressBar(value: 0.4)));
+    expect(_bar(tester).minHeight, 4);
+    await tester.pumpWidget(
+      _wrap(const KProgressBar(value: 0.4, thickness: 2)),
+    );
+    expect(_bar(tester).minHeight, 2);
+  });
+
+  testWidgets('without a label only the value is read', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_wrap(const KProgressBar(value: 0.4)));
+    final node = tester.getSemantics(find.byType(KProgressBar));
+    expect(node.value, '40%');
+    expect(node.label, '');
+    handle.dispose();
+  });
+
   testWidgets('an unknown total that is not an error keeps running', (
     tester,
   ) async {

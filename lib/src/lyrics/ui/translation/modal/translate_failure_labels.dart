@@ -34,54 +34,54 @@ TranslateStatusText failureStatusText(
 }) => switch (failure) {
   RateLimited(:final until) => TranslateStatusText(
     // The clock: the pause ends by itself, nothing to press.
-    icon: KIcons.comingSoon,
+    icon: KIcons.clock,
     title: l10n.lyricsTranslatePausedTitle(service),
     line: l10n.lyricsTranslatePausedLine(clock(until)),
   ),
   NetworkFailure() => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateNetworkTitle(service),
     line: l10n.lyricsTranslateNetworkLine,
     actions: const [TranslateAction.retry],
   ),
   ServerFailure() => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateServerTitle(service),
     line: l10n.lyricsTranslateServerLine,
     actions: const [TranslateAction.retry],
   ),
   Quota() => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateQuotaTitle(service),
     line: l10n.lyricsTranslateQuotaLine,
     actions: const [TranslateAction.changeService],
   ),
   BadKey() => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateBadKeyTitle(service),
     line: l10n.lyricsTranslateBadKeyLine,
     actions: const [TranslateAction.configure, TranslateAction.retry],
   ),
   NeedsConfig(:final fieldTitles) => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateConfigTitle(service),
     line: l10n.lyricsTranslateConfigLine(fieldTitles.join(', ')),
     actions: const [TranslateAction.configure],
   ),
   InvalidResponse() => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateInvalidTitle,
     line: l10n.lyricsTranslateInvalidLine(service),
     actions: const [TranslateAction.retry, TranslateAction.changeService],
   ),
   TooLong() => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateTooLongTitle,
     line: l10n.lyricsTranslateTooLongLine(service),
     actions: const [TranslateAction.changeService],
   ),
   UnsupportedLanguage(:final target) => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: l10n.lyricsTranslateUnsupportedTitle(service, language(target)),
     line: l10n.lyricsTranslateUnsupportedLine,
     actions: const [TranslateAction.changeService],
@@ -104,7 +104,7 @@ TranslateStatusText? readingFailureText(
     String line,
     List<TranslateAction> actions,
   ) => TranslateStatusText(
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     title: title,
     line: line,
     actions: actions,
@@ -122,7 +122,7 @@ TranslateStatusText? readingFailureText(
       clock: clock,
     ),
     RateLimited(:final until) => TranslateStatusText(
-      icon: KIcons.comingSoon,
+      icon: KIcons.clock,
       title: l10n.lyricsTranslatePausedTitle(plugin),
       line: l10n.lyricsReadingPausedLine(clock(until)),
     ),
@@ -152,7 +152,7 @@ TranslateStatusText? readingFailureText(
 /// The service was chosen once and is no longer installed.
 TranslateStatusText goneStatusText(AppLocalizations l10n) =>
     TranslateStatusText(
-      icon: KIcons.offline,
+      icon: KIcons.errorCircle,
       title: l10n.lyricsTranslateGoneTitle,
       line: l10n.lyricsTranslateGoneLine,
       actions: const [TranslateAction.choose],
