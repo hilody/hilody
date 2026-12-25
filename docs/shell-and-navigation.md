@@ -397,7 +397,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   complete). `AiPromptEditorPage` installs `onExit` via `promptEditorGuardProvider`.
 - **Root (`settings_root_page.dart`):** four `SetupCard` blocks plus
   `extensionRegistryProvider.settingsSections` (`SettingsSlot.end` blocks after
-  them; `SettingsSlot.edition` rows replace the Hilody Pro row above About),
+  them; `SettingsSlot.edition` rows replace the Hilody Pro row above About,
+  `SettingsSlot.integrations` rows replace the Integrations row),
   `appEditionProvider` (follows the license), audio permission alert,
   plugin attention dot (`pluginAlertsProvider`/`updatesProvider`), and
   `watchPluginRestore(ref)` (`lib/src/screens/plugins/common/restore_trigger.dart`).

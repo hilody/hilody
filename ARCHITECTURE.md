@@ -164,7 +164,8 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `settingsSections`, `topBarActions`, `panelSurfaces`, `songDetailSections`
   (duplicate `id` throws `StateError`; a `SettingsSection` has a `slot`: `end`
   is a block after the app's blocks, `edition` is one row above About and
-  replaces the app's Hilody Pro row)
+  replaces the app's Hilody Pro row, and `integrations` is one row that
+  replaces the app's Integrations row)
 - `cloudSources` (a repeated kind, `local` or `plugin` throws `StateError`;
   `cloudSourceBlockProvider` says whether a kind is usable now)
 - `startupHooks`, `flushHooks`, `liveFlushHooks`, `beforeExitHooks`
