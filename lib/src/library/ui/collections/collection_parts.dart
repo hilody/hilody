@@ -18,13 +18,16 @@ class CollectionBarLeading extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: Theme.of(context).textTheme.labelLarge
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-  );
+  Widget build(BuildContext context) {
+    final big = isBigText(MediaQuery.textScalerOf(context));
+    return Text(
+      text,
+      maxLines: big ? null : 1,
+      overflow: big ? null : TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    );
+  }
 }
 
 /// The grid / list switch of a list that has two layouts, for the bar.

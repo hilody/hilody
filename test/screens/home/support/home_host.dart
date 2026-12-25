@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -122,6 +123,7 @@ Future<HomeHost> pumpHome(
   ScanStatus scanStatus = const ScanIdle(),
   Set<TrackId> current = const {},
   DateTime Function()? clock,
+  List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -158,6 +160,7 @@ Future<HomeHost> pumpHome(
       isCurrentTrackProvider.overrideWith((ref, id) => current.contains(id)),
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       ...blockedSourceOverrides(),
+      ...overrides,
     ],
   );
   host = HomeHost(

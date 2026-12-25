@@ -4,6 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
+import 'package:hilody/src/extension/domain/license.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
 import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
@@ -17,6 +24,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/cloud_kinds.dart';
+import '../../../support/fake_cloud_source.dart';
 
 class _GatedLocators implements OnlineLibraryLocators {
   _GatedLocators(this.gate);
@@ -27,6 +36,22 @@ class _GatedLocators implements OnlineLibraryLocators {
   Future<Set<String>> read(String sourceUid, Iterable<String> locators) async {
     await gate;
     return const {};
+  }
+}
+
+class _License implements LicenseService {
+  var status = LicenseStatus.locked;
+  final controller = StreamController<void>.broadcast(sync: true);
+
+  @override
+  LicenseStatus statusOf(ProFeature feature) => status;
+
+  @override
+  Stream<void> get changes => controller.stream;
+
+  void set(LicenseStatus value) {
+    status = value;
+    controller.add(null);
   }
 }
 
@@ -45,6 +70,8 @@ Future<void> _openMoonMenu(
   WidgetTester tester,
   Stream<Set<String>> favorites, {
   Future<void>? library,
+  CloudKind? kind,
+  ExtensionRegistry? registry,
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -52,6 +79,9 @@ Future<void> _openMoonMenu(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        extensionRegistryProvider.overrideWithValue(
+          registry ?? testCloudRegistry,
+        ),
         appDatabaseProvider.overrideWithValue(db),
         localLibraryCoverKeyLookupProvider.overrideWithValue(
           (_, {cancel}) async => null,
@@ -82,7 +112,7 @@ Future<void> _openMoonMenu(
   unawaited(
     openCloudSongMenu(
       hostContext,
-      kind: CloudKind.subsonic,
+      kind: kind ?? subsonicKind,
       accountUid: 'sub-1',
       accountName: 'Navidrome',
       song: _moon,
@@ -92,6 +122,120 @@ Future<void> _openMoonMenu(
 }
 
 void main() {
+  testWidgets('the song menu says that its source is blocked', (tester) async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final license = _License();
+    addTearDown(license.controller.close);
+    final registry = ExtensionRegistry()
+      ..addCloudSource(
+        fakeCloudEntry(
+          FakeCloudServer(),
+          requiredFeature: const ProFeature('pro'),
+        ),
+      );
+    final container = ProviderContainer.test(
+      overrides: [
+        extensionRegistryProvider.overrideWithValue(registry),
+        licenseServiceProvider.overrideWithValue(license),
+        cloudStatusProvider.overrideWith(
+          (ref, uid) =>
+              Stream.value(const CloudSyncStatus(SyncPhase.needsLogin)),
+        ),
+        appDatabaseProvider.overrideWithValue(db),
+        localLibraryCoverKeyLookupProvider.overrideWithValue(
+          (_, {cancel}) async => null,
+        ),
+        cloudBrowseCoverProvider.overrideWith((ref, request) async => null),
+        cloudFavoriteLocatorsProvider('sub-1')
+            .overrideWith((_) => Stream.value(const <String>{})),
+        onlineLibraryLocatorsProvider.overrideWithValue(
+          _GatedLocators(Future.value()),
+        ),
+      ],
+    );
+    late BuildContext hostContext;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    String line(CloudAvailability availability, CloudSourceBlock? block) =>
+        cloudTrackBlock(_en, (
+          uid: 'sub-1',
+          kind: 'fake-cloud',
+          name: 'Navidrome',
+          availability: availability,
+          block: block,
+          refreshesSongs: true,
+        ))!.line;
+    final locked = line(CloudAvailability.unusable, CloudSourceBlock.locked);
+    final signIn = line(CloudAvailability.needsLogin, null);
+    Future<void> open() async {
+      unawaited(
+        openCloudSongMenu(
+          hostContext,
+          kind: cloudKindOf(registry, 'fake-cloud')!,
+          accountUid: 'sub-1',
+          accountName: 'Navidrome',
+          song: _moon,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(find.text(locked), findsOneWidget);
+    expect(find.text(signIn), findsNothing);
+
+    Navigator.of(hostContext).pop();
+    await tester.pumpAndSettle();
+    license.set(LicenseStatus.granted);
+    await tester.pump();
+    await open();
+    expect(find.byType(KMenuActionBar), findsOneWidget);
+    expect(find.text(locked), findsNothing);
+  });
+
+  testWidgets('a source that does not scan offers to add the song', (
+    tester,
+  ) async {
+    final registry = ExtensionRegistry()
+      ..addCloudSource(fakeCloudEntry(FakeCloudServer()));
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      registry: registry,
+      kind: cloudKindOf(registry, 'fake-cloud'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+  });
+
+  testWidgets('a scanned source offers no add to library', (tester) async {
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      kind: webdavKind,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(KMenuActionBar), findsOneWidget);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+  });
+
   testWidgets('an unreadable favourite state dims the heart of the menu', (
     tester,
   ) async {
@@ -158,6 +302,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            extensionRegistryProvider.overrideWithValue(testCloudRegistry),
             appDatabaseProvider.overrideWithValue(db),
             localLibraryCoverKeyLookupProvider.overrideWithValue(
               (_, {cancel}) async => null,
@@ -196,7 +341,7 @@ void main() {
 
       final songFuture = openCloudSongMenu(
         hostContext,
-        kind: CloudKind.subsonic,
+        kind: subsonicKind,
         accountUid: 'sub-1',
         accountName: 'Navidrome',
         song: song,
@@ -213,7 +358,7 @@ void main() {
 
       final cardFuture = openCloudCardMenu(
         hostContext,
-        kind: CloudKind.subsonic,
+        kind: subsonicKind,
         accountUid: 'sub-1',
         accountName: 'Navidrome',
         id: 'al-1',
@@ -247,6 +392,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            extensionRegistryProvider.overrideWithValue(testCloudRegistry),
             appDatabaseProvider.overrideWithValue(db),
             localLibraryCoverKeyLookupProvider.overrideWithValue(
               (_, {cancel}) async => null,
@@ -280,7 +426,7 @@ void main() {
 
       final songFuture = openCloudSongMenu(
         hostContext,
-        kind: CloudKind.subsonic,
+        kind: subsonicKind,
         accountUid: 'sub-1',
         accountName: 'Navidrome',
         song: song,

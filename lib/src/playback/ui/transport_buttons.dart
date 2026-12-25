@@ -17,11 +17,14 @@ export 'repeat_button.dart' show RepeatButton;
 class NextButton extends ConsumerWidget {
   const NextButton({
     super.key,
+    this.padding,
     this.iconSize,
     this.prominent = false,
     this.onSkip,
   });
 
+  /// Around the glyph; the default of `KIconButton` when null.
+  final EdgeInsetsGeometry? padding;
   final double? iconSize;
   final bool prominent;
   final VoidCallback? onSkip;
@@ -31,6 +34,7 @@ class NextButton extends ConsumerWidget {
     icon: KIcons.skipNext,
     size: iconSize ?? KIconSize.md,
     color: prominent ? Theme.of(context).colorScheme.onSurface : null,
+    padding: padding ?? const EdgeInsets.symmetric(horizontal: KSpace.x2),
     tooltip: AppLocalizations.of(context).playbackNext,
     onPressed: () {
       onSkip?.call();
@@ -46,11 +50,14 @@ class NextButton extends ConsumerWidget {
 class PreviousButton extends ConsumerWidget {
   const PreviousButton({
     super.key,
+    this.padding,
     this.iconSize,
     this.prominent = false,
     this.onSkip,
   });
 
+  /// Around the glyph; the default of `KIconButton` when null.
+  final EdgeInsetsGeometry? padding;
   final double? iconSize;
   final bool prominent;
   final VoidCallback? onSkip;
@@ -60,6 +67,7 @@ class PreviousButton extends ConsumerWidget {
     icon: KIcons.skipPrevious,
     size: iconSize ?? KIconSize.md,
     color: prominent ? Theme.of(context).colorScheme.onSurface : null,
+    padding: padding ?? const EdgeInsets.symmetric(horizontal: KSpace.x2),
     tooltip: AppLocalizations.of(context).playbackPrevious,
     onPressed: () {
       onSkip?.call();

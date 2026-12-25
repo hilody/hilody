@@ -54,6 +54,7 @@ export 'now_playing_arc_stack.dart' show NowPlayingArcParts;
 export 'now_playing_bleed.dart';
 export 'now_playing_cover_box.dart';
 export 'now_playing_scroll_page.dart';
+export 'now_playing_side_layout.dart';
 export 'now_playing_split_geometry.dart';
 export 'k_now_playing_strip.dart';
 export 'k_strip_layout.dart' show KStripPlan;

@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../extension/state/extension_providers.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../library/state/music_folders_providers.dart';
@@ -114,7 +115,11 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
         ref
             .watch(cloudAccountsProvider)
             .value
-            ?.any((a) => cloudKindOf(a.kind) != null) ??
+            ?.any(
+              (a) =>
+                  cloudKindOf(ref.read(extensionRegistryProvider), a.kind) !=
+                  null,
+            ) ??
         false;
     final visible =
         hasAccount || !permission.applies || permission.allGranted && hasFolder;

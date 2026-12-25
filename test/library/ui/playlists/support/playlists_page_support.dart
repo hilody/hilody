@@ -88,6 +88,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
   double width = 400,
   double textScale = 1,
   TextScaler? textScaler,
+  Locale locale = const Locale('en'),
   bool disableAnimations = false,
   FakePlaybackCommands? playback,
   SettingsStore? settings,
@@ -100,6 +101,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
     width: width,
     textScale: textScale,
     textScaler: textScaler,
+    locale: locale,
     disableAnimations: disableAnimations,
     settings: settings,
     listBuilder: (_) =>
