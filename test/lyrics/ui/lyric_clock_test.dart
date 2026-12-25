@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/ui/lyric_clock.dart';
 import 'package:hilody/src/playback/domain/playback_loading.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyric_playback.dart';
@@ -106,7 +107,11 @@ void main() {
   testWidgets('the same position again keeps it running', (tester) async {
     await open(tester);
     await run(tester, 500);
-    playback.report(2000);
+    // Something else of the report changed, so it is published again.
+    playback.position.value = const PlaybackPosition(
+      entryId: 1,
+      position: Duration(seconds: 2),
+    );
     await tester.pump();
     await run(tester, 100);
     expect(clock.value, _ms(2600));
