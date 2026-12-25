@@ -164,7 +164,8 @@ list-like extension points (sorted stably by ascending `order` where ordered):
 - `settingsSections`, `topBarActions`, `panelSurfaces`, `songDetailSections`
   (duplicate `id` throws `StateError`; a `SettingsSection` has a `slot`: `end`
   is a block after the app's blocks, `edition` is one row above About and
-  replaces the app's Hilody Pro row)
+  replaces the app's Hilody Pro row, and `integrations` is one row that
+  replaces the app's Integrations row)
 - `cloudSources` (a repeated kind, `local` or `plugin` throws `StateError`;
   `cloudSourceBlockProvider` says whether a kind is usable now)
 - `startupHooks`, `flushHooks`, `liveFlushHooks`, `beforeExitHooks`
@@ -182,6 +183,11 @@ accounts, `cloudAppOverrides` in `lib/hilody.dart`):
 |---|---|---|
 | extension | app | `LocalCopies`, `LocalCopiesUi` |
 | app | extension | `TrackBytes` (`trackBytesProvider`), `networkCostProvider`, `StartupContext` |
+
+An extension that drives the app from outside its UI reaches the player, the
+library lists, covers, lyrics, waveforms, the seek bar look and
+`outsideListensProvider` through one export group of `lib/hilody.dart`, pinned
+by `test/extension/outside_control_exports_test.dart`.
 
 Each public module splits its registration by concern (`*_registration.dart`)
 and uses the DAG (not the registry) for direct cross-module composition.
@@ -262,11 +268,13 @@ quotas:
 
 - `android/app/src/main/res/xml/backup_rules.xml` (Android 11 and older):
   excludes `data/device_id`, `data/account`, `data/custom_covers`,
-  `data/plugins`, `data/plugin-logs`, `data/skins`, `data/dicts`, and
-  `data/offline`.
+  `data/plugins`, `data/plugin-logs`, `data/skins`, `data/dicts`,
+  `data/offline`, and `config/extensions` (state of extensions belongs to one
+  install).
 - `android/app/src/main/res/xml/data_extraction_rules.xml` (Android 12+):
-  excludes all eight from `<cloud-backup>`; `<device-transfer>` excludes only
-  `data/device_id` and `data/account` (both belong to one install) so covers,
+  excludes all nine from `<cloud-backup>`; `<device-transfer>` excludes only
+  `data/device_id`, `data/account` and `config/extensions` (each belongs to
+  one install) so covers,
   plugins, skins, dictionaries, and offline songs transfer between devices.
 
 ## Localisation

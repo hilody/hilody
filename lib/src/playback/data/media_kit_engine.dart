@@ -184,10 +184,14 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   /// its own listener: the command chain may be busy with a slow load.
   static const _coreIdle = 'core-idle';
 
+  @visibleForTesting
+  void coreIdleForTest(String value) => _onCoreIdle(value);
+
   void _onCoreIdle(String value) {
     final now = value != 'yes';
     if (_disposed || now == _lastSounding) return;
     _lastSounding = now;
+    if (now) _tracker.markPlayed();
     if (!_sounding.isClosed) _sounding.add(now);
   }
 

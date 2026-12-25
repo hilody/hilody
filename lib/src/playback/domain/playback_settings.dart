@@ -3,6 +3,7 @@ import '../../platform/domain/setting.dart';
 import 'equalizer.dart';
 import 'fade_lengths.dart';
 import 'listen_accumulator.dart';
+import 'listen_clear_scope.dart';
 import 'playback_speed.dart';
 import 'repeat_mode.dart';
 import 'replay_gain.dart';
@@ -150,6 +151,25 @@ final Setting<ListenRule> listenRuleSetting = Setting<ListenRule>(
   },
   encode: (v) => {'afterMs': v.afterMs, 'percent': v.percent},
 );
+
+/// Settings key `playback.cleared_ranges`: what history clears removed lately,
+/// as `[from, to, at]` lists. See `OutsideListens`.
+final Setting<List<ClearedRange>> clearedRangesSetting =
+    Setting<List<ClearedRange>>(
+      'playback.cleared_ranges',
+      const [],
+      decode: (json) {
+        if (json is! List) throw FormatException('Not a list: $json');
+        return [
+          for (final r in json)
+            if (r case [final int? from, final int to, final int at])
+              (from: from, to: to, at: at),
+        ];
+      },
+      encode: (v) => [
+        for (final r in v) [r.from, r.to, r.at],
+      ],
+    );
 
 /// Settings key `playback.history_enabled`, default on. Off: no new listen is
 /// written to the play log; the rows already there stay.
