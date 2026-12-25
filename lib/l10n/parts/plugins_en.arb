@@ -1368,5 +1368,81 @@
       }
     }
   },
-  "pluginsNoRepoWithPlugins": "No repository with plugins yet"
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet",
+  "pluginsWebClose": "Close",
+  "pluginsWebReload": "Reload",
+  "pluginsWebStop": "Stop loading",
+  "pluginsWebAddress": "Page address",
+  "pluginsWebAddressTap": "Page address: {url}, tap to edit",
+  "@pluginsWebAddressTap": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebLoading": "Loading the page",
+  "pluginsWebBadAddress": "Not a valid address",
+  "pluginsWebHttpsOnly": "Hilody opens https pages only",
+  "pluginsWebBack": "Back",
+  "pluginsWebHome": "Home · Coming soon",
+  "pluginsWebFailedTitle": "Can’t open the page",
+  "pluginsWebFailedBody": "{host} is not answering. Try again later, or open it in the browser.",
+  "@pluginsWebFailedBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebOfflineTitle": "No network.",
+  "pluginsWebOfflineBody": "Web pages need a network. Music on this device still plays from the Library.",
+  "pluginsWebUnsafeTitle": "Connection is not secure",
+  "pluginsWebUnsafeBody": "The certificate of {host} is not valid, so Hilody does not open this page.",
+  "@pluginsWebUnsafeBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebUnavailableBody": "Android System WebView is missing or turned off on this device.",
+  "pluginsWebOpenBrowser": "Open in browser",
+  "pluginsWebOpenBrowserFailed": "Couldn’t open the browser",
+  "pluginsWebPageGone": "The web page hit an error and was closed",
+  "pluginsWebDialogBlock": "Block dialogs",
+  "pluginsWebDialogClose": "Close",
+  "pluginsWebDialogAccept": "Accept",
+  "pluginsWebDownloadTitle": "Open in browser?",
+  "pluginsWebDownloadBody": "Hilody does not download files in the app. Open the download link from {host} in the browser.",
+  "@pluginsWebDownloadBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebMenu": "Options",
+  "pluginsWebCopyLink": "Copy link",
+  "pluginsWebLinkCopied": "Link copied",
+  "pluginsWebShare": "Share link…",
+  "pluginsWebClear": "Clear website data",
+  "pluginsWebClearTitle": "Clear website data?",
+  "pluginsWebClearBody": "Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.",
+  "pluginsWebClearConfirm": "Clear",
+  "pluginsWebCleared": "Website data cleared",
+  "pluginsWebClearFailed": "Couldn’t clear website data",
+  "pluginsWebOpenInHilody": "Open in Hilody",
+  "pluginsWebCannotOpen": "Hilody cannot open this page",
+  "pluginsWebSourceLocked": "This source is locked in the Free version",
+  "pluginsWebPickTitle": "Open with which plugin?",
+  "pluginsWebPickCaption": "{count, plural, one{{count} installed plugin takes this link} other{{count} installed plugins take this link}}",
+  "@pluginsWebPickCaption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsWebOpenInApp": "Open in app"
 }

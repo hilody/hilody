@@ -53,7 +53,8 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
 - **`metadata.webPage`.** Only meant to be opened in a WebView; the app never
   fetches this URL itself. `parseManifest` refuses a bad value on install and
   update; readers of a stored manifest pass `stored: true`, which drops it and
-  keeps the plugin working.
+  keeps the plugin working. The page is shown by
+  [the web page screen](#web-page-screen).
 - **No secret config format.** Every config value is plain text; `secret` or
   any unknown format fails install with `UnknownConfigFormat`.
 - **Host allowlist and wildcard denylist (`host_rules.dart`, `wildcard_denylist.dart`).**
@@ -388,6 +389,27 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
 - `ConfigCommit` (`config/config_commit.dart`) serializes per-field writes,
   drops superseded pending values, clears overrides equal to defaults, and
   survives editor dispose (`KFieldRows` also commits on dispose).
+
+## Web page screen
+
+A plugin with `metadata.webPage` has the row "Mở trong app" on its page
+(`details_block.dart`), only where `webViewSupportedProvider` is true. It opens
+`PluginWebPageScreen` (`lib/src/screens/plugins/web/`) on the root navigator,
+over a `WebViewSession` ([platform](platform.md)). Invariants:
+
+- **One way out.** ✕, Back, 🧩, a dead render process and a removed plugin all
+  go through `_leave`, which awaits `session.close()` before the route goes;
+  `PopScope.canPop` is always false for that reason. A route removed from
+  outside (the page under it replaced by the router) cannot wait.
+- **Back** closes a dialog or menu, then stops editing the address, then goes
+  back in the page, then closes the screen.
+- **🧩** asks `linkTargetsProvider` once the committed address has stayed
+  300 ms. The screen pops with `(installId, url)` and the caller calls
+  `openOnlineLink`.
+- **Clearing website data** closes the session, removes every site's data and
+  opens a new session on the same address.
+- **Page dialogs** are drawn by the app; from the third one in a screen the user
+  can block the rest.
 
 ## Fixture maintenance
 
