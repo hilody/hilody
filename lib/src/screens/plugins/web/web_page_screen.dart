@@ -301,7 +301,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
                 url.isScheme('https') &&
                 state.error != WebErrorKind.certificate,
             editing: _editing,
-            onEdit: _edit,
+            onEdit: _clearing ? null : _edit,
             onSubmit: _submit,
             onDone: _stopEditing,
           ),

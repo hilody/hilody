@@ -23,7 +23,9 @@ class WebAddressBar extends StatelessWidget {
   /// Whether the connection to [url] is encrypted and trusted.
   final bool secure;
   final TextEditingController? editing;
-  final VoidCallback onEdit;
+
+  /// Null while the address cannot be changed.
+  final VoidCallback? onEdit;
   final ValueChanged<String> onSubmit;
 
   /// The field lost the focus or Esc was pressed.
@@ -50,6 +52,7 @@ class WebAddressBar extends StatelessWidget {
         excludeFromSemantics: true,
         child: Semantics(
           button: true,
+          enabled: onEdit != null,
           label: label,
           excludeSemantics: true,
           onTap: onEdit,

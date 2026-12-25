@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 import 'web_page_support.dart';
@@ -101,6 +102,24 @@ void main() {
 
     expect(find.text('Couldn’t clear website data'), findsOneWidget);
     expect(rig.web.views, hasLength(2));
+  });
+
+  testWidgets('the address cannot be edited while the data goes', (
+    tester,
+  ) async {
+    final rig = await openMenu(tester);
+    // The old page takes its time to leave.
+    rig.web.finishesBlank = false;
+    await chooseClear(rig);
+    await tester.tap(find.text('Clear'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.textContaining('example.com'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(TextField), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    await rig.settle();
   });
 
   testWidgets('✕ still works after clearing', (tester) async {
