@@ -252,6 +252,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
   ⋮ menu.
 
+  A phone held sideways (`isLowLandscape`: Android or iOS, wider than high,
+  under 500 high) shows cover and controls side by side without scrolling
+  (`nowPlayingSideLayout`): the cover on the left (at most 42 % of the width),
+  and a column of header (collapse, Lyrics, Queue, More), title with ♥, seek
+  bar in a 48 dp slot and transport on the right. There is no deck or sound
+  bar, and only "on the cover" draws lyrics. The full bleed takes the left half
+  and fades to the right; arc and turntable draw the square cover. Where the
+  window has no room for it, the page scrolls as upright.
+
   `appearance.now_playing_cover = bleed` (phone only) draws the cover from the
   top edge of the screen, under the status bar, as wide as the window, while the
   window is higher than it is wide (`NowPlayingBleed.drawnIn`, the window's own

@@ -18,6 +18,7 @@ class FlightLook {
     this.artist,
     required this.coverRadius,
     this.coverFade = 0,
+    this.coverFadeAxis = Axis.vertical,
     this.coverShade,
     this.coverShadeHeight = 0,
     this.coverArc,
@@ -36,8 +37,10 @@ class FlightLook {
   final TextStyle? artist;
   final BorderRadius coverRadius;
 
-  /// Share of the cover's height that fades out at its lower edge.
+  /// Share of the cover that fades out at its lower edge, or with a
+  /// horizontal [coverFadeAxis] at its right edge.
   final double coverFade;
+  final Axis coverFadeAxis;
 
   /// The shade behind the status bar over the top of the cover, and how far
   /// down it reaches; null draws none.

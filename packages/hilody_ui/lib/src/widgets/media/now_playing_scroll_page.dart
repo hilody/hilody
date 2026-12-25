@@ -14,6 +14,7 @@ import 'now_playing_arc_layout.dart';
 import 'now_playing_arc_stack.dart';
 import 'now_playing_bleed.dart';
 import 'now_playing_cover_box.dart';
+import 'now_playing_side_layout.dart';
 import 'now_playing_turntable_layout.dart';
 import 'turntable_geometry.dart';
 
@@ -320,7 +321,13 @@ class NowPlayingScrollPage extends StatelessWidget {
     this.topCovered,
     this.arc,
     this.turntable,
+    this.side,
   });
+
+  /// Given, a phone held sideways: the picture and the column of controls
+  /// stand side by side in a page as high as the viewport, without the deck
+  /// or anything below. [bleed], [arc] and [turntable] do not apply.
+  final NowPlayingSideParts? side;
 
   /// Given (with [bleed], an upright window), the turntable stands over the
   /// full bleed where it fits (see [nowPlayingTurntable]).
@@ -538,9 +545,99 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// whatever this is.
   static const _semanticsReach = ScrollCacheExtent.pixels(2000);
 
+  Widget _scrollView(BuildContext context, Widget child) {
+    final hasScope = KPullScope.maybeOf(context) != null;
+    final Widget view = CustomScrollView(
+      controller: controller,
+      // With a pull scope the list always accepts drags so fitting pages can
+      // hand downward pulls over. Without one, keep the platform physics as
+      // they are so a fitting page does not take drags.
+      physics: hasScope
+          ? const AlwaysScrollableScrollPhysics(parent: ScrollPhysics())
+          : const ScrollPhysics(),
+      scrollCacheExtent: _semanticsReach,
+      slivers: [SliverToBoxAdapter(child: child)],
+    );
+    if (!hasScope) return view;
+    final behavior = ScrollConfiguration.of(context);
+    return ScrollConfiguration(
+      behavior: behavior.copyWith(
+        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+      ),
+      child: view,
+    );
+  }
+
+  /// The sideways page: the picture first, the controls over it.
+  Widget _side(BuildContext context, NowPlayingSideParts parts) {
+    final (:cover, :column, :bleed) = parts.layout;
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final drawn =
+        lyrics == NowPlayingLyricsKind.cover &&
+            !bleed &&
+            cover.width >= NowPlayingCoverBox.coverLyricsMinSide
+        ? NowPlayingLyricsKind.cover
+        : NowPlayingLyricsKind.card;
+    Widget picture(BuildContext context) =>
+        this.cover(context, cover.width, drawn);
+    return Stack(
+      children: [
+        // The square box keeps a margin on both sides of its cover.
+        Positioned.fromRect(
+          rect: bleed
+              ? cover
+              : Rect.fromCenter(
+                  center: cover.center,
+                  width: cover.width + NowPlayingCoverBox.sideMargin,
+                  height: cover.height,
+                ),
+          child: bleed
+              ? NowPlayingBleed(
+                  height: cover.height,
+                  topInset: 0,
+                  child: Builder(builder: picture),
+                )
+              : Builder(builder: picture),
+        ),
+        if (bleed) ...[
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: cover.width * (1 - NowPlayingBleed.sideFade),
+            width: cover.width * NowPlayingBleed.sideFade + 0.5,
+            child: const KGroundFade(axis: Axis.horizontal),
+          ),
+          if (topInset > 0)
+            Positioned(
+              top: 0,
+              left: 0,
+              width: cover.width,
+              height: topInset * 2,
+              child: KStatusScrim(color: parts.scrim),
+            ),
+        ],
+        Positioned.fromRect(rect: column, child: parts.column),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      if (side case final parts?) {
+        // The same shape above the scroll view as upright, so turning the
+        // phone keeps it.
+        return Column(
+          children: [
+            Expanded(
+              child: _scrollView(
+                context,
+                SizedBox(height: box.maxHeight, child: _side(context, parts)),
+              ),
+            ),
+          ],
+        );
+      }
       final topInset = bleed ? MediaQuery.viewPaddingOf(context).top : 0.0;
       NowPlayingLayout layoutFor(NowPlayingLyricsKind chosen) =>
           nowPlayingLayout(
@@ -577,78 +674,51 @@ class NowPlayingScrollPage extends StatelessWidget {
           layout.lyrics == NowPlayingLyricsKind.under ||
           layout.lyrics == NowPlayingLyricsKind.title;
       final drawnDeck = deck(context, layout.lyrics, layout.row);
-      final hasScope = KPullScope.maybeOf(context) != null;
-      Widget scrollView = CustomScrollView(
-        controller: controller,
-        // With a pull scope the list always accepts drags so fitting pages can
-        // hand downward pulls over. Without one, keep the platform physics as
-        // they are so a fitting page does not take drags.
-        physics: hasScope
-            ? const AlwaysScrollableScrollPhysics(parent: ScrollPhysics())
-            : const ScrollPhysics(),
-        scrollCacheExtent: _semanticsReach,
-        slivers: [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                if (round != null) ...[
-                  NowPlayingArcStack(
-                    place: round,
-                    topInset: topInset,
-                    parts: arc!,
-                    scrim:
-                        lyricsSideUp &&
-                            layout.lyrics == NowPlayingLyricsKind.cover
-                        ? Colors.black
-                        : scrim,
-                    cover: (context) =>
-                        cover(context, layout.side, layout.lyrics),
-                    block: blockInRound
-                        ? _block(context, arc!.block, titleLineHeight)
-                        : null,
-                  ),
-                  KeyedSubtree(
-                    key: const ValueKey('below'),
-                    child: arc!.controls,
-                  ),
-                ] else if (deckStage != null) ...[
-                  _turntable(context, layout, deckStage, topInset),
-                  const SizedBox(height: lineGap),
-                ] else if (bleed)
-                  _bleed(context, layout, topInset)
-                else ...[
-                  SizedBox(height: layout.gap),
-                  cover(context, layout.side, layout.lyrics),
-                  const SizedBox(height: coverGap),
-                ],
-                if (round == null &&
-                    layout.lyrics == NowPlayingLyricsKind.under)
-                  _block(context, line, lineHeight),
-                // The keys keep their state when a block goes or comes back.
-                if (round == null) ...[
-                  KeyedSubtree(key: const ValueKey('title'), child: title),
-                  if (layout.lyrics == NowPlayingLyricsKind.title)
-                    _block(context, titleLine, titleLineHeight, gapAbove: true),
-                  KeyedSubtree(
-                    key: const ValueKey('below'),
-                    child: deckStage == null ? below : turntable!.below,
-                  ),
-                ],
-                if (!layout.deckPinned) drawnDeck,
-              ],
-            ),
-          ),
-        ],
+      Widget scrollView = _scrollView(
+        context,
+        Column(
+          children: [
+            if (round != null) ...[
+              NowPlayingArcStack(
+                place: round,
+                topInset: topInset,
+                parts: arc!,
+                scrim:
+                    lyricsSideUp && layout.lyrics == NowPlayingLyricsKind.cover
+                    ? Colors.black
+                    : scrim,
+                cover: (context) => cover(context, layout.side, layout.lyrics),
+                block: blockInRound
+                    ? _block(context, arc!.block, titleLineHeight)
+                    : null,
+              ),
+              KeyedSubtree(key: const ValueKey('below'), child: arc!.controls),
+            ] else if (deckStage != null) ...[
+              _turntable(context, layout, deckStage, topInset),
+              const SizedBox(height: lineGap),
+            ] else if (bleed)
+              _bleed(context, layout, topInset)
+            else ...[
+              SizedBox(height: layout.gap),
+              cover(context, layout.side, layout.lyrics),
+              const SizedBox(height: coverGap),
+            ],
+            if (round == null && layout.lyrics == NowPlayingLyricsKind.under)
+              _block(context, line, lineHeight),
+            // The keys keep their state when a block goes or comes back.
+            if (round == null) ...[
+              KeyedSubtree(key: const ValueKey('title'), child: title),
+              if (layout.lyrics == NowPlayingLyricsKind.title)
+                _block(context, titleLine, titleLineHeight, gapAbove: true),
+              KeyedSubtree(
+                key: const ValueKey('below'),
+                child: deckStage == null ? below : turntable!.below,
+              ),
+            ],
+            if (!layout.deckPinned) drawnDeck,
+          ],
+        ),
       );
-      if (hasScope) {
-        final behavior = ScrollConfiguration.of(context);
-        scrollView = ScrollConfiguration(
-          behavior: behavior.copyWith(
-            dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
-          ),
-          child: scrollView,
-        );
-      }
       if (bleed && topInset > 0) {
         scrollView = _TopGround(
           height: topInset,

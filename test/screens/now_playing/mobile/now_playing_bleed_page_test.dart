@@ -706,7 +706,7 @@ void main() {
       await _open(tester, size: size);
       _expectSquare(tester);
       expect(_picture(tester), square);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   }
 
   testWidgets('turning the window turns the picture into the square and back', (

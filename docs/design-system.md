@@ -220,7 +220,7 @@ All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
 | `KSpace` | 4 dp spacing grid (`x1`..`x10`), paired with `KGap` for gaps between siblings |
 | `KRadius`, `KShape` | Corner radii (`xxs`..`xl`, `floating`, `full`) and `KShape.of(radius, continuous:)` |
 | `KIconSize` | Role-based icon sizes (`xs`, `sm`, `md`, `lg`, `xl`, `hero`); never numeric literals |
-| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200` for form factor / modal surface selection, `compactSheet = 600` for mobile dock, split preview, and overlay page) |
+| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200` for form factor / modal surface selection, `compactSheet = 600` for mobile dock, split preview, and overlay page, `lowHeight = 500` under which a landscape phone gets the sideways Now Playing and lyrics screen: `isLowLandscape`) |
 | `KModalScrim`, `KModal` | Three-level modal barrier alphas (`none`, `light`, `dim` over `scheme.scrim`) and per-surface modal shapes, radii and fills |
 | `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
 | `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |

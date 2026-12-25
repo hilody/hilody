@@ -36,6 +36,9 @@ class NowPlayingBleed extends InheritedWidget {
   /// Share of the picture's height that fades into the page ground.
   static const double fade = 0.23;
 
+  /// The same for a picture that fades sideways (a phone held sideways).
+  static const double sideFade = 0.18;
+
   /// How much of the fade covers the picture at [t] (0 = where it starts,
   /// 1 = the lower edge): slow to start and to end, so no line shows there.
   static double coverage(double t) => t + 0.79 * (t * t * (3 - 2 * t) - t);
@@ -64,13 +67,15 @@ class NowPlayingBleed extends InheritedWidget {
 }
 
 /// The page ground painted again over what lies below, so that it fades into
-/// the ground: clear at the top, the ground at the bottom ([solid]: the
-/// ground all over). A mesh of the ground's own colours with their alpha
+/// the ground: clear at the top, the ground at the bottom (with a horizontal
+/// [axis]: clear at the left, the ground at the right; [solid]: the ground all
+/// over). A mesh of the ground's own colours with their alpha
 /// ramped: no layer of its own and no mask over the picture underneath.
 class KGroundFade extends StatelessWidget {
-  const KGroundFade({super.key, this.solid = false});
+  const KGroundFade({super.key, this.solid = false, this.axis = Axis.vertical});
 
   final bool solid;
+  final Axis axis;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -80,6 +85,7 @@ class KGroundFade extends StatelessWidget {
         surface: Theme.of(context).colorScheme.surface,
         scroll: Scrollable.maybeOf(context)?.position,
         solid: solid,
+        axis: axis,
       ),
     ),
   );
@@ -91,8 +97,10 @@ class _Fade extends LeafRenderObjectWidget {
     required this.surface,
     required this.scroll,
     required this.solid,
+    required this.axis,
   });
 
+  final Axis axis;
   final KPageGroundPaint? ground;
   final Color surface;
   final Listenable? scroll;
@@ -100,11 +108,11 @@ class _Fade extends LeafRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderFade()..set(ground, surface, scroll, solid);
+      _RenderFade()..set(ground, surface, scroll, solid, axis);
 
   @override
   void updateRenderObject(BuildContext context, _RenderFade renderObject) =>
-      renderObject.set(ground, surface, scroll, solid);
+      renderObject.set(ground, surface, scroll, solid, axis);
 }
 
 class _RenderFade extends RenderBox {
@@ -112,6 +120,7 @@ class _RenderFade extends RenderBox {
   Color _surface = const Color(0x00000000);
   Listenable? _scroll;
   bool _solid = false;
+  Axis _axis = Axis.vertical;
   RenderPageGround? _groundBox;
 
   void set(
@@ -119,12 +128,14 @@ class _RenderFade extends RenderBox {
     Color surface,
     Listenable? scroll,
     bool solid,
+    Axis axis,
   ) {
     if (attached) _unlisten();
     _ground = ground;
     _surface = surface;
     _scroll = scroll;
     _solid = solid;
+    _axis = axis;
     if (attached) _listen();
     markNeedsPaint();
   }
@@ -161,9 +172,6 @@ class _RenderFade extends RenderBox {
   @override
   Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
 
-  static const int _columns = 8;
-  static const int _rows = 16;
-
   @override
   void paint(PaintingContext context, Offset offset) {
     final ground = _ground;
@@ -185,29 +193,34 @@ class _RenderFade extends RenderBox {
       );
     }
 
-    final positions = Float32List((_columns + 1) * (_rows + 1) * 2);
-    final colors = Int32List((_columns + 1) * (_rows + 1));
+    // Finer along the way the fade runs.
+    final across = _axis == Axis.horizontal;
+    final columns = across ? 16 : 8;
+    final rows = across ? 8 : 16;
+    final positions = Float32List((columns + 1) * (rows + 1) * 2);
+    final colors = Int32List((columns + 1) * (rows + 1));
     var n = 0;
-    for (var r = 0; r <= _rows; r++) {
-      for (var c = 0; c <= _columns; c++) {
-        final local = Offset(
-          size.width * c / _columns,
-          size.height * r / _rows,
-        );
+    for (var r = 0; r <= rows; r++) {
+      for (var c = 0; c <= columns; c++) {
+        final local = Offset(size.width * c / columns, size.height * r / rows);
         positions[n * 2] = offset.dx + local.dx;
         positions[n * 2 + 1] = offset.dy + local.dy;
         colors[n] = at(local)
-            .withValues(alpha: _solid ? 1 : NowPlayingBleed.coverage(r / _rows))
+            .withValues(
+              alpha: _solid
+                  ? 1
+                  : NowPlayingBleed.coverage(across ? c / columns : r / rows),
+            )
             .toARGB32();
         n++;
       }
     }
-    final indices = Uint16List(_columns * _rows * 6);
+    final indices = Uint16List(columns * rows * 6);
     var k = 0;
-    for (var r = 0; r < _rows; r++) {
-      for (var c = 0; c < _columns; c++) {
-        final a = r * (_columns + 1) + c;
-        final b = a + _columns + 1;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < columns; c++) {
+        final a = r * (columns + 1) + c;
+        final b = a + columns + 1;
         for (final v in [a, a + 1, b, a + 1, b + 1, b]) {
           indices[k++] = v;
         }
