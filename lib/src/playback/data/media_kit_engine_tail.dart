@@ -7,7 +7,7 @@ const _tailLimit = Duration(seconds: 1);
 /// mpv's `time-pos` jumps to the last sample queued and stays there, so the
 /// part still to be heard is the step from the last position before that.
 class _Tail {
-  final _clock = Stopwatch()..start();
+  late final _clock = clock.stopwatch()..start();
   final _heard = <(Duration, Duration)>[];
   Timer? timer;
 

@@ -485,6 +485,17 @@ void main() {
   });
 
   group('end of the last file', () {
+    /// [body] on the test's fake clock, with an engine made inside it.
+    void tail(String name, Future<void> Function(WidgetTester tester) body) {
+      testWidgets(name, (tester) async {
+        engine = MediaKitEngine(mpv: mpv);
+        events = <EngineEvent>[];
+        engine.events.listen(events.add);
+        await body(tester);
+        await engine.dispose();
+      });
+    }
+
     Future<void> endWith({required int heardMs}) async {
       await engine.load(_media(1, 'a.flac'), play: true);
       engine.heardForTest(Duration(milliseconds: heardMs));
@@ -494,30 +505,29 @@ void main() {
         ..endSeconds = 180
         ..eofReached = true;
       await engine.poll();
-      await pumpEventQueue();
+      // The report is queued behind the poll: let it start its wait.
+      await engine.poll();
     }
 
-    Future<void> wait(int ms) async {
-      await Future<void>.delayed(Duration(milliseconds: ms));
-      await pumpEventQueue();
-    }
+    Future<void> wait(WidgetTester tester, int ms) =>
+        tester.pump(Duration(milliseconds: ms));
 
     Iterable<EngineEvent> ended() => events.whereType<EngineEnded>();
 
-    test('is reported only once the tail is out', () async {
+    tail('is reported only once the tail is out', (tester) async {
       await endWith(heardMs: 179600);
-      await wait(150);
+      await wait(tester, 150);
       expect(ended(), isEmpty);
       expect(mpv.props['pause'], 'no');
-      await wait(400);
+      await wait(tester, 400);
       expect(ended(), hasLength(1));
     });
 
-    test('is not waited for longer than the limit', () async {
+    tail('is not waited for longer than the limit', (tester) async {
       await endWith(heardMs: 100000);
-      await wait(700);
+      await wait(tester, 700);
       expect(ended(), isEmpty);
-      await wait(500);
+      await wait(tester, 500);
       expect(ended(), hasLength(1));
     });
 
@@ -534,18 +544,18 @@ void main() {
       ('dispose', () => engine.dispose()),
       ('an added song', () => engine.setNext(_media(2, 'b.flac', handoff: 2))),
     ]) {
-      test('is dropped by $name during the tail', () async {
+      tail('is dropped by $name during the tail', (tester) async {
         await endWith(heardMs: 179700);
         await command();
-        await wait(500);
+        await wait(tester, 500);
         expect(ended(), isEmpty);
       });
     }
 
-    test('a seek that lands on the end reports it again', () async {
+    tail('a seek that lands on the end reports it again', (tester) async {
       await endWith(heardMs: 179700);
       await engine.seek(const Duration(seconds: 180));
-      await wait(1200);
+      await wait(tester, 1200);
       expect(ended(), hasLength(1));
     });
   });
