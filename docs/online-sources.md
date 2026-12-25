@@ -256,7 +256,8 @@ tiles, top result, menus).
 - **Search and links (`state/search/`, `state/link/`):** `OnlineSearchController`
   keeps results/empty 5 min (`SearchLifecycle`, never failures/spinners), merges
   paging into the last `list` section (50 pages / 1000 rows), and retries once
-  on `pluginChanged`/`ConfigRetry`. Chips use
+  on `pluginChanged`. `ConfigWatch` (results and link page) retries a failure a
+  setting can fix when the source's settings change. Chips use
   `onlineFilteredSearchProvider((SearchKey, filter))`; `more.script` ignored on
   search. `SuggestController` debounces 250 ms (max 6) and stops on
   `isPastedLinkText`. Pasted links never enter recents; `LinkOpenController`

@@ -1,7 +1,9 @@
 import 'dart:convert';
-import 'dart:developer' as developer;
 
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
+
+final _log = Logger('database.cover_colors');
 
 /// Stores the colours of a cover: `ON CONFLICT (cover_key) DO UPDATE`, so a
 /// version at least as new as the stored one replaces the row (an older
@@ -61,10 +63,7 @@ Future<({int seed, List<int> colors, int version})?> coverColorsFor(
       version: r.read<int>('version'),
     );
   } on FormatException catch (e) {
-    developer.log(
-      'malformed cover_colors row for $coverKey: $e',
-      name: 'hilody.database',
-    );
+    _log.warning('malformed cover_colors row for $coverKey', e);
     return null;
   }
 }
