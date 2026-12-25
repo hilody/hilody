@@ -146,7 +146,7 @@ const gemini = TranslateService(
 
 TranslateTune tuneOf({
   SelectField? model,
-  String modelValue = 'm0',
+  String? modelValue = 'm0',
   String styleValue = 'natural',
   String note = '',
 }) => TranslateTune(
