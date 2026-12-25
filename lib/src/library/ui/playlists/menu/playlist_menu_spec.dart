@@ -61,18 +61,9 @@ MenuSpec buildPlaylistMenu(
     id: MenuItemId.playlistAskAi,
   );
 
-  // Advanced: A3 Edit (Edit playlist · Duplicate · Export M3U) · A4 Remove / Delete.
+  // Advanced: A3 Edit (Duplicate · Export M3U) · A4 Remove / Delete.
   final advanced = <List<MenuItemSpec>>[
     [
-      MenuItemSpec(
-        MenuItemId.playlistEdit,
-        icon: KIcons.edit,
-        title: l10n.playlistMenuEdit,
-        hint: l10n.playlistMenuEditHint,
-        action: MenuAction.runOver(
-          (ctx) => showEditPlaylistDialog(ctx, summary),
-        ),
-      ),
       MenuItemSpec(
         MenuItemId.playlistDuplicate,
         icon: KIcons.duplicate,
@@ -144,7 +135,16 @@ MenuSpec buildPlaylistMenu(
           ),
           playlistCopyToRow(detail, l10n),
         ];
-  final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
+  final itemGroup = <MenuItemSpec>[
+    MenuItemSpec(
+      MenuItemId.playlistEdit,
+      icon: KIcons.edit,
+      title: l10n.playlistMenuEdit,
+      hint: l10n.playlistMenuEditHint,
+      action: MenuAction.runOver((ctx) => showEditPlaylistDialog(ctx, summary)),
+    ),
+    if (!aiRow.soon) aiRow,
+  ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
   final nonEmptyAdvanced = [
