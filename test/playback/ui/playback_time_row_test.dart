@@ -198,4 +198,22 @@ void main() {
     expect(row.detailsColor, scheme.error);
     expect(taps, 0);
   });
+
+  testWidgets('loading wins over the failure', (tester) async {
+    await pumpWithPlayer(
+      tester,
+      const PlaybackTimeRow(),
+      size: const Size(360, 800),
+      overrides: [
+        loadingShownProvider.overrideWithValue(true),
+        currentFailureProvider.overrideWithValue(
+          const PlayFailure(PlayFailureKind.fileUnreadable),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    final row = tester.widget<KTimeRow>(find.byType(KTimeRow));
+    expect(row.details, ['Loading…']);
+    expect(row.detailsColor, isNull, reason: 'not the colour of the failure');
+  });
 }

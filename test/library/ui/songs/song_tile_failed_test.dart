@@ -13,6 +13,8 @@ import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/state/play_failure_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
+import 'package:hilody/src/playback/ui/song_playing_overlay.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,6 +123,7 @@ void main() {
         final line = t.widget<Text>(find.text(_en.playbackRowFileMissing));
         final scheme = Theme.of(t.element(find.byType(SongTile))).colorScheme;
         expect(line.style!.color, scheme.error);
+        expect(card.semanticsNote, contains(_en.libraryRowCannotPlay));
       },
     );
   }
@@ -144,6 +147,8 @@ void main() {
           'when not current',
           (t) async {
             await _pump(t, current: current, cloud: state, grid: grid);
+            // Never the playing mark: a stopped row has none either.
+            expect(find.byType(SongPlayingOverlay), findsNothing);
             if (grid) {
               final card = t.widget<KGridCard>(find.byType(KGridCard));
               expect((card.dimmed, card.detailStrong), (!current, current));
@@ -159,19 +164,19 @@ void main() {
     }
   }
 
-  testWidgets('a row builds no player', (t) async {
+  test('asking for the reasons builds no player', () {
     var made = false;
-    await _pump(
-      t,
-      current: false,
-      failure: null,
-      extra: [
+    final container = ProviderContainer(
+      overrides: [
+        playerCreatedProvider.overrideWithValue(false),
         playerControllerProvider.overrideWith((ref) {
           made = true;
           throw StateError('no player');
         }),
       ],
     );
+    addTearDown(container.dispose);
+    expect(container.read(playFailuresProvider), isEmpty);
     expect(made, isFalse);
   });
 
