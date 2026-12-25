@@ -5,6 +5,7 @@ import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/bottom_bar_finders.dart';
 import '../../support/icon_button_finders.dart';
 import 'search_test_support.dart';
 
@@ -95,6 +96,43 @@ void main() {
       await h.end();
     });
   }
+
+  testWidgets('mobile: 🔍 again focuses the field and selects the old text', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester, width: 400, location: '/');
+    await tester.tap(byIconButton('Tìm kiếm'));
+    await tester.pumpAndSettle();
+    await h.type('song');
+    // Android's first Back closes the keyboard and leaves the focus.
+    tester.testTextInput.hide();
+    await tester.tap(bottomBarButton('Trang chủ'));
+    await tester.pumpAndSettle();
+    await tester.tap(byIconButton('Tìm kiếm'));
+    await tester.pumpAndSettle();
+    expect(h.fieldFocus.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    final text = tester.widget<TextField>(h.field).controller!;
+    expect(text.text, 'song');
+    expect(text.selection, const TextSelection(baseOffset: 0, extentOffset: 4));
+    await h.end();
+  });
+
+  testWidgets('mobile: 🔍 back to an album left open brings no keyboard', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester, width: 400);
+    await h.type('song');
+    await tester.tap(find.text('Album song'));
+    await tester.pumpAndSettle();
+    await tester.tap(bottomBarButton('Trang chủ'));
+    await tester.pumpAndSettle();
+    await tester.tap(byIconButton('Tìm kiếm'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await h.end();
+  });
 
   for (final system in [false, true]) {
     testWidgets('mobile: ${system ? 'system Back' : '←'} goes Home', (

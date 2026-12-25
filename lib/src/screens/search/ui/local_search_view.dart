@@ -120,6 +120,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   }
 
   void _refocus() {
+    // A page pushed over the search (an album) keeps its place and no keyboard.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
     _field.requestFocus();
     _text.selection = TextSelection(
       baseOffset: 0,
