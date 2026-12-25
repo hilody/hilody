@@ -11,4 +11,6 @@
     <exclude domain="file" path="data/dicts"/>
     <exclude domain="file" path="data/offline"/>
     <exclude domain="root" path="app_webview/"/>
+    <!-- State of extensions belongs to one install. -->
+    <exclude domain="file" path="config/extensions"/>
 </full-backup-content>

@@ -46,4 +46,52 @@ void main() {
     expect(networkCostProvider, isNotNull);
     expect(formatBytes(0), isNotEmpty);
   });
+
+  test('an extension reaches what it draws the three places with', () {
+    expect(<Type>[
+      AlbumCard,
+      AlbumSummary,
+      AlbumTile,
+      DayHeaderBar,
+      HistoryLineMetrics,
+      HomeCardKind,
+      HomeShelf,
+      LibraryLocations,
+      LibraryTab,
+      MenuAction,
+      MenuHeader,
+      MenuImage,
+      MenuItemId,
+      MenuItemSpec,
+      MenuSpec,
+      PageLayerScope,
+      PlayContext,
+      PlayShuffleButtons,
+      PlaylistCover,
+      PlaylistSummary,
+      PlaylistTile,
+      SelectionInsetSliver,
+      SongGridCard,
+      SongTile,
+      TrackArt,
+      TrackId,
+      TrackInfo,
+    ], isNotEmpty);
+    expect(homeStoreProvider, isNotNull);
+    for (final function in <Function>[
+      addToPlaylistRow,
+      foldDiacritics,
+      openMenu,
+      playAll,
+      shuffleAll,
+    ]) {
+      expect(function, isNotNull);
+    }
+    expect(playlistsProvider, isNotNull);
+    expect(historyDayLabel, isNotNull);
+    expect(libraryGutter, isNotNull);
+    expect(libraryRowGutter, isNotNull);
+    expect(libraryBarGutter, isNotNull);
+    expect(librarySettingsOfflineLocation, '/settings/library?section=offline');
+  });
 }

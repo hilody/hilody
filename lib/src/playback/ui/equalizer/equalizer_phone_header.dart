@@ -40,6 +40,7 @@ class EqualizerPhoneHeader extends StatelessWidget {
             header: true,
             child: Text(
               title,
+              textScaler: pageTitleScaler(context),
               style: Theme.of(context).textTheme.titleLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),

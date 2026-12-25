@@ -36,15 +36,20 @@ UI imports `state/`, never `data/`.
 - **Playable resolver (`playable_resolver.dart`):** `LocalPlayableResolver`
   joins `tracks`/`sources`/`source_mounts` in 500-id chunks. `remoteRefOf`
   selects live plugin rows (`remote`/`plugin` -> `PluginOrigin`) and live cloud
-  rows (`present`/`remote`, `webdav`/`subsonic`, excluding `#\d+` CUE and
-  `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
-  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources never reach ports.
+  rows (`present`/`remote`, any `SourceKind.isCloud` kind, excluding `#\d+` CUE
+  and `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
+  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources and blocked cloud
+  sources never reach ports. `resolve` asks `cloudSourceBlockProvider` (through
+  `blockOf`) for each cloud row; only a new load asks. The controller keeps the
+  loaded entry playing when its source gets blocked (`_unlessPlaying`); any
+  reload asks again and skips it.
   Each `urlFor` call times out at 2 s and accepts only `Unplayable`
   (`remote`/`sourceRemoved`/`proLocked`) or a matching-origin `RemoteStream` on
   `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback
   (`decidePlayable`): missing row (`unknownTrack`), deleted source (`remote` for
-  tombstoned `webdav`/`subsonic`, else `removedSource`), cloud
-  `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
+  tombstoned cloud sources, else `removedSource`), blocked cloud source
+  (`sourceNotRegistered`/`sourceLocked`, no origin, so no local copy plays),
+  cloud `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
   `#\d+` (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else
   `LocalFile` with raw locator bytes. `RemoteStream.toString` hides the URI.
 - **Remote routing (`routed_remote_playback.dart`):** `lib/hilody.dart` binds
@@ -233,18 +238,25 @@ stale events and repeat-one loops.
 | `player_controller_silence.dart` | Pause-at-volume-0 hold (`silenceHeld`) and bounded resume |
 
 - **Songs that fail to open:** a local file is asked about after the failure
-  (`LocalFileCheck`, 2 s; gone or unreadable). The song is skipped and told in
-  one notice per run of skips. After 3 failures in a row, or when no untried
-  entry is left, playback rests `paused` at 0:00 on the last one
-  (`StoppedAtFailure`) until the user acts. Songs the library already knows
-  are unplayable are passed over without counting.
+  (`LocalFileCheck`, 2 s; gone or unreadable).
+- **The asked song stops, the rest skip:** `_askedEntry` is the entry the user
+  asked for and that has not opened since (a tapped list without shuffle, a
+  queue row, Play on an unopened entry, Previous). It failing, or being known
+  unplayable before the open, rests playback `paused` at 0:00 on it
+  (`StoppedAtFailure`, with `next` and, for a refusal, `retry`). A shuffled
+  start, an AI list, Next and playback moving by itself ask for nothing.
+- **Skips:** any other song is skipped and told in one notice per run of skips.
+  After 3 failures in a row, or when no untried entry is left, playback rests
+  the same way on the last one. Songs the library already knows are
+  unplayable are passed over without counting.
 - **Remote failures:** `track` skips as above; `sourceRemoved`/`proLocked`
   re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->
   `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
   60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
   -> `PausedSourceBusy`; `offline` blocks all remote entries (`PausedOffline`).
   User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
-  auto-open while paused or blocked.
+  auto-open while paused or blocked. `PausedOffline` and `PausedSourceBusy`
+  carry `next` when a later entry exists.
 - **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
   (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
   repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker
@@ -373,6 +385,13 @@ stale events and repeat-one loops.
   load change, flush). `playback.history_enabled` off stops new inserts only.
   `listenRecorderProvider` (keepAlive) outlives controller rebuilds;
   `clearHistory` parks the open listen and drops it on `clearTouches`.
+- **Listens made elsewhere (`outsideListensProvider`, `listen_recorder_outside.dart`):**
+  an extension records a listen with its own start time. Same rule and history
+  switch, length from the database, and it never touches the open listen. It
+  runs on the recorder's chain. Every clear remembers its range for 7 days
+  (`playback.cleared_ranges`, flushed at once) and a start inside one is
+  refused, as is a start older than those 7 days, so a late listen cannot bring
+  deleted history back.
 - **Dispose bound (`player_controller.dart`):** `dispose()` waits up to 5 s
   (`_disposeBound`) for the command chain to drain. On timeout the controller
   becomes abandoned: persistence freezes (`restoring = true`), queued and
@@ -464,6 +483,7 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 | `playback.speed` | `speedSetting` | `1.0` (`0.5..2.0`, step `0.05`, `PlaybackSpeed`) |
 | `playback.previous_button` | `previousButtonSetting` | `alwaysPrevious` \| `restartAfter3s` |
 | `playback.listen_rule` | `listenRuleSetting` | `240000` ms / `50` % (`ListenRule.standard`) |
+| `playback.cleared_ranges` | `clearedRangesSetting` | `[]` (`[from, to, at]` per history clear, kept 7 days) |
 | `playback.history_enabled` | `historyEnabledSetting` | `true` (off stops new `play_log` inserts) |
 | `playback.replay_gain_mode` | `replayGainModeSetting` | `off` (`off`/`track`/`album`/`auto`) |
 | `playback.replay_gain_preamp_db` | `replayGainPreampSetting` | `0` (`replayGainPreampPresets`, `-6..+6` dB) |

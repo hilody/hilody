@@ -87,8 +87,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     and mouse Back/Forward walk `NavHistory`; `Esc` closes a persistent
     notice, then the Queue, then Now Playing (`interceptEsc`; the mouse Back
     button skips the notice and the Queue,
-    `interceptBack`); `Ctrl+F`/`Ctrl+K` search is off while the Search page is
-    empty (`searchEntryShown`), and while Now Playing covers it; `M`,
+    `interceptBack`); `Ctrl+F`/`Ctrl+K` open Search and focus its field (off
+    while Now Playing covers the page or a dialog is up); `M`,
     `[`/`]`, `Ctrl+R`, `Ctrl+S` control mute, speed, repeat, and shuffle when no
     input/dialog/menu has focus.
 - **Notices (`playback_notice_listener.dart`, `playback_loading_announcer.dart`, `repeat_notice_toast.dart`):**
@@ -96,13 +96,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PlayerController.notices` (all online notices — `TrackFailed`,
   `PausedOffline`, `PausedRateLimited` countdown, `PausedNeedsConfig`,
   `PausedSourceBusy`, `SourceSlow`, `TrackSkipped` — are emitted live;
-  `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
+  `PausedNeedsConfig` on a `CloudOrigin` with a `kind` (without one there is no
+  action) calls the shell's
   `openCloudAccountProvider(router)` (default `router.go('/online')`;
   `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
   A newer skip notice, or the stop notice, ends the skip bar before it, so
   bars never queue up behind each other. Song titles are cut at 40 characters.
   Pausing notices (`PausedOffline`, `PausedSourceBusy`, `PausedNeedsConfig`,
-  `StoppedAtFailure` with "next song" or "scan again") use `showAppSnackBarOn(persistent: true)` (Fluent
+  `StoppedAtFailure`; up to two buttons: what fixes the song ("retry", "scan
+  again", "allow"), then "next song") use `showAppSnackBarOn(persistent: true)` (Fluent
   close icon, no timeout) and close when `PlayerController.nowPlaying` resumes
   (`playing` flips true), moves to another entry, or empties the queue.
   `RepeatNoticeToast` replaces visible repeat toasts without calling
@@ -256,6 +258,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   timer, "Ask AI" (`askAiEntryProvider`) and "Add to playlist…" are rows of the
   ⋮ menu.
 
+  A phone held sideways (`isLowLandscape`: Android or iOS, wider than high,
+  under 500 high) shows cover and controls side by side without scrolling
+  (`nowPlayingSideLayout`): the cover on the left (at most 42 % of the width),
+  and a column of header (collapse, Lyrics, Queue, More), title with ♥, seek
+  bar in a 48 dp slot and transport on the right. There is no deck or sound
+  bar, and only "on the cover" draws lyrics. The full bleed takes the left half
+  and fades to the right; arc and turntable draw the square cover. Where the
+  window has no room for it, the page scrolls as upright.
+
   `appearance.now_playing_cover = bleed` (phone only) draws the cover from the
   top edge of the screen, under the status bar, as wide as the window, while the
   window is higher than it is wide (`NowPlayingBleed.drawnIn`, the window's own
@@ -373,8 +384,25 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   library tabs, music folders via `applyFirstRunDefaults`, cloud, exclusions).
   Finishing reads providers before the first await because `setupDoneProvider`
   triggers router redirect and disposes the page.
-- **Search (`lib/src/screens/ui/search_page.dart`):** `KEmptyPage` placeholder
-  at `/search`.
+- **Search (`lib/src/screens/search/`):** searches what the Library shows
+  (reads: [library.md](library.md) § Track search).
+  - *Ways in:* the header magnifier (every desktop page but Settings; mobile
+    root pages but Search and Settings) and `Ctrl+F`/`Ctrl+K`. Desktop bumps
+    `searchFocusProvider` so the field takes the focus and selects its text.
+  - *Routes (`search_routes.dart`):* `/search` is the whole screen on desktop;
+    on mobile it is a search bar over five recent searches, and `/search/find`
+    is the search screen over it (`?q=` searches, `&fill=1` only fills).
+  - *Screen (`local_search_view.dart`):* one read 150 ms after the last key;
+    the old results stay until the new songs arrive, albums and artists follow.
+    Chips All / Songs / Albums / Artists; albums and artists stop at 200 with a
+    line saying how many match. History (shared with online search) is written
+    on Enter, a history row, play, shuffle, or opening a result, never on
+    typing. A pointer on the body drops the field's focus first, so a return
+    from a card or a row menu brings no keyboard.
+  - *Keys:* `↓` in the field goes to the first row, `↑`/`↓` move between rows
+    (`rowFocusNodes`), `↑` on the first returns to the field. `Esc` clears the
+    field; on an empty field it goes back one step (`KBackIntent`, the shell
+    answers it), and a held `Esc` stops at the clearing.
 
 ## Settings framework, general pages, and plugin screens
 
@@ -387,7 +415,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   complete). `AiPromptEditorPage` installs `onExit` via `promptEditorGuardProvider`.
 - **Root (`settings_root_page.dart`):** four `SetupCard` blocks plus
   `extensionRegistryProvider.settingsSections` (`SettingsSlot.end` blocks after
-  them; `SettingsSlot.edition` rows replace the Hilody Pro row above About),
+  them; `SettingsSlot.edition` rows replace the Hilody Pro row above About,
+  `SettingsSlot.integrations` rows replace the Integrations row),
   `appEditionProvider` (follows the license), audio permission alert,
   plugin attention dot (`pluginAlertsProvider`/`updatesProvider`), and
   `watchPluginRestore(ref)` (`lib/src/screens/plugins/common/restore_trigger.dart`).

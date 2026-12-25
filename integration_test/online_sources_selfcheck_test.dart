@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/ui/online_page.dart';
 import 'package:hilody/src/online/ui/sheet/sources_sheet_header.dart';
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../test/online/ui/online_ui_support.dart';
 import '../test/screens/plugins/support/page_fixtures.dart';
+import '../test/support/cloud_kinds.dart';
 import '../test/support/icon_button_finders.dart';
 import '../test/support/memory_settings_store.dart';
 import 'support/online_search_shots.dart';
@@ -80,6 +82,7 @@ Future<OnlineHarness> _pump(
     },
     settings: settings,
     overrides: [
+      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
       for (final s in sources)
         if (s.id != sourceId)
           onlineCapabilitiesProvider(s.id)

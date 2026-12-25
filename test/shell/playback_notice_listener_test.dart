@@ -69,7 +69,7 @@ void main() {
         false,
         'Hilody chưa đọc được tệp “Song”.',
       ),
-      (PlayFailureKind.gone, 1, false, 'Bỏ qua “Song”: không còn trên Audius'),
+      (PlayFailureKind.gone, 1, false, '“Song” không còn trên Audius.'),
       (
         PlayFailureKind.format,
         1,
@@ -212,6 +212,25 @@ void main() {
     expect(noticeText(en, removed), contains('plugin was removed'));
     expect(noticeText(en, lockedMany), contains('2 more'));
     expect(noticeText(en, locked), "Skipped “Shape of You”: can't play");
+  });
+
+  test('a blocked cloud source skips with the words of a locked one', () {
+    for (final l10n in [AppLocalizationsEn(), AppLocalizationsVi()]) {
+      for (final reason in [
+        UnplayableReason.sourceNotRegistered,
+        UnplayableReason.sourceLocked,
+      ]) {
+        for (final count in [1, 3]) {
+          expect(
+            noticeText(l10n, TrackSkipped('Song', reason, count)),
+            noticeText(
+              l10n,
+              TrackSkipped('Song', UnplayableReason.proLocked, count),
+            ),
+          );
+        }
+      }
+    }
   });
 
   test('the slow-source notice has words in both languages, no action', () {
@@ -448,7 +467,7 @@ void main() {
         remoteTracks: 1,
         remote: remote,
       );
-      await host.run(tester, () => host.h.play(start: 1));
+      await host.run(tester, () => host.h.playUnasked(start: 1));
       await host.run(
         tester,
         () async =>
@@ -1069,7 +1088,9 @@ void main() {
         final host = await pumpWithPlayer(
           tester,
           const PlaybackNoticeListener(child: Text('page')),
+          play: false,
         );
+        await host.run(tester, host.h.playUnasked);
         await tester.pump();
         await host.run(tester, () => host.h.c.setRepeatTimes(2));
         await host.run(
@@ -1100,7 +1121,10 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const PlaybackNoticeListener(child: Text('page')),
+      play: false,
     );
+    // An unasked song: its failure is skipped, so a skip bar comes first.
+    await host.run(tester, host.h.playUnasked);
     await tester.pump();
     Future<void> fail() async {
       host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));

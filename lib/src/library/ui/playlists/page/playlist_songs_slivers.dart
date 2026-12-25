@@ -208,10 +208,7 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
         : '${l10n.librarySongCount(totals.count)} · '
               '${formatTotalDuration(l10n, totals.durationMs)}';
     final criterion = sort.primary.criterion;
-    final target = _fast.targets.single
-      ..pinnedExtent = KListSortFilterBar.heightFor(
-        MediaQuery.textScalerOf(context),
-      );
+    final target = _fast.targets.single;
     final fastScroll = _fast.config(
       context,
       ref,
@@ -232,6 +229,7 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
         PlaylistEmptyState(uid: _uid)
       else ...[
         PlaylistListBar(
+          target: target,
           countText: countText,
           editLead: editing ? l10n.plScreensEditBarLead(totals.count) : null,
           sort: sort,

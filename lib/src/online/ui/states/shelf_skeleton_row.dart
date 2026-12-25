@@ -22,7 +22,10 @@ class ShelfSkeletonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = KLayout.shelfCard(FormFactor.of(context));
+    final width = KLayout.shelfCard(
+      FormFactor.of(context),
+      MediaQuery.textScalerOf(context),
+    );
     final scaler = MediaQuery.textScalerOf(context);
     final scheme = Theme.of(context).colorScheme;
     return Padding(

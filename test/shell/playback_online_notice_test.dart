@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -14,6 +16,8 @@ import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
+
+import '../screens/home/support/home_host.dart';
 
 PausedRateLimited _limited({
   Duration length = const Duration(seconds: 60),
@@ -275,6 +279,148 @@ void main() {
     });
   });
 
+  group('two buttons', () {
+    StoppedAtFailure stop(
+      PlayFailureKind kind, {
+      void Function()? next,
+      void Function()? retry,
+      String? sourceName,
+    }) => StoppedAtFailure(
+      'Song',
+      PlayFailure(kind, sourceName: sourceName),
+      inRow: 1,
+      next: next,
+      retry: retry,
+    );
+
+    test('what fixes the song comes first, then the next song', () {
+      for (final (notice, first) in [
+        (stop(PlayFailureKind.fileMissing, next: () {}), NoticeAction.rescan),
+        (
+          stop(PlayFailureKind.refused, next: () {}, retry: () {}),
+          NoticeAction.retry,
+        ),
+        (PausedOffline(retry: () {}, next: () {}), NoticeAction.retry),
+        (
+          PausedSourceBusy(sourceName: 'A', retry: () {}, next: () {}),
+          NoticeAction.retry,
+        ),
+      ]) {
+        expect(noticeAction(notice), first);
+        expect(noticeSecondAction(notice), NoticeAction.next);
+      }
+      for (final notice in [
+        stop(PlayFailureKind.fileUnreadable, next: () {}),
+        stop(PlayFailureKind.fileMissing),
+        PausedOffline(retry: () {}),
+      ]) {
+        expect(noticeSecondAction(notice), isNull);
+      }
+      expect(
+        noticeAction(stop(PlayFailureKind.noPermission)),
+        NoticeAction.grant,
+      );
+    });
+
+    test('words of a stop on the asked song', () {
+      for (final (kind, words) in [
+        (PlayFailureKind.gone, '“Song” không còn trên Drive.'),
+        (
+          PlayFailureKind.removedFromLibrary,
+          '“Song” đã được loại khỏi thư viện.',
+        ),
+        (PlayFailureKind.sourceRemoved, 'Plugin đã gỡ.'),
+        (
+          PlayFailureKind.sourceLocked,
+          'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.',
+        ),
+        (PlayFailureKind.accountLocked, 'Tài khoản “Drive” cần Hilody Pro.'),
+        (
+          PlayFailureKind.accountUnsupported,
+          'Bản Hilody này không hỗ trợ tài khoản “Drive”.',
+        ),
+        (PlayFailureKind.noPermission, 'Hilody không còn quyền đọc nhạc.'),
+      ]) {
+        expect(noticeText(vi, stop(kind, sourceName: 'Drive')), words);
+      }
+    });
+
+    testWidgets('Allow asks for the permission again', (tester) async {
+      final port = FakeMediaPermissions(FakeMediaPermissions.missing);
+      final container = ProviderContainer(
+        overrides: [mediaPermissionsProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      await _show(
+        tester,
+        stop(PlayFailureKind.noPermission),
+        container: container,
+      );
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      expect(port.requests, 1);
+    });
+
+    Future<FakeMediaPermissions> tapAllow(
+      WidgetTester tester,
+      MediaPermissionState before,
+      MediaPermissionState now,
+    ) async {
+      final port = FakeMediaPermissions(before);
+      final container = ProviderContainer(
+        overrides: [mediaPermissionsProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      // The cached state is read before it changes outside the app.
+      await container.read(mediaPermissionStateProvider.future);
+      port.state = now;
+      await _show(
+        tester,
+        stop(PlayFailureKind.noPermission),
+        container: container,
+      );
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      return port;
+    }
+
+    testWidgets('Allow asks even when the cached state says granted', (
+      tester,
+    ) async {
+      final port = await tapAllow(
+        tester,
+        FakeMediaPermissions.granted,
+        FakeMediaPermissions.missing,
+      );
+      expect((port.requests, port.settingsOpened), (1, 0));
+    });
+
+    testWidgets('Allow opens the settings when refused for good', (
+      tester,
+    ) async {
+      final port = await tapAllow(
+        tester,
+        FakeMediaPermissions.blocked,
+        FakeMediaPermissions.blocked,
+      );
+      expect(port.settingsOpened, 1);
+    });
+
+    testWidgets('both show, and the second one plays on', (tester) async {
+      var next = 0;
+      var retried = 0;
+      await _show(
+        tester,
+        PausedOffline(retry: () => retried++, next: () => next++),
+      );
+      expect(find.text('Retry'), findsOneWidget);
+      await tester.tap(find.text('Next song'));
+      await tester.pumpAndSettle();
+      expect((next, retried), (1, 0));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
   group('snack bars', () {
     testWidgets('a local notice has no action and closes after 4 s', (
       tester,
@@ -362,6 +508,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('plugin aud 1'), findsOneWidget);
       expect(container.read(nowPlayingPanelProvider).open, isFalse);
+    });
+
+    testWidgets('a cloud account without a kind has no page to open', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        const PausedNeedsConfig(
+          sourceName: 'Navidrome',
+          origin: CloudOrigin('uid'),
+        ),
+      );
+      expect(
+        find.text('Navidrome needs setting up before it can play.'),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('a cloud account opens by kind and uid, then is let go', (
+      tester,
+    ) async {
+      final opened = <(String, String)>[];
+      final container = ProviderContainer(
+        overrides: [
+          openCloudAccountProvider.overrideWith(
+            (ref, router) =>
+                (kind, uid) => opened.add((kind, uid)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await _show(
+        tester,
+        container: container,
+        const PausedNeedsConfig(
+          sourceName: 'Navidrome',
+          origin: CloudOrigin('uid', kind: 'subsonic'),
+        ),
+      );
+      final router = GoRouter.of(tester.element(find.text('show')));
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+      expect(opened, [('subsonic', 'uid')]);
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      expect(container.exists(openCloudAccountProvider(router)), isFalse);
     });
 
     testWidgets('countdown: disabled, ticks, enables, then closes', (

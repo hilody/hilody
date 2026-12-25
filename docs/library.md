@@ -14,7 +14,7 @@ membership, menus, info, selection, history, Home reads, search). Related:
 `lib/src/library/` depends on `playback`, `storage`, `media`, `database`,
 `extension`, `platform`. Higher modules (`lyrics`, `online`, `ai`) plug into
 menus/song info via seams in `lib/hilody.dart`. Home/First-run UI and `/search`
-(`lib/src/screens/ui/search_page.dart`) live in
+(`lib/src/screens/search/`) live in
 [shell-and-navigation.md](shell-and-navigation.md); playlists/M3U/saved queues
 in [playlists.md](playlists.md); scanning in [library-scan.md](library-scan.md);
 cloud sync, browse and the Online cloud page in `docs/cloud.md`.
@@ -265,8 +265,13 @@ trio). Readers always use stored columns and never recompute keys. Changing
 ## Browse queries, caching, sections, and search
 
 - **Tabs, sorts, artist roles:** `LibraryTab` (`songs`, `albums`, `artists`,
-  `genres`, `languages`, `folders`) drives mobile sub-tabs (`library.tabs`,
-  `libraryTabsProvider`); desktop sidebar always lists all six in default order.
+  `genres`, `languages`, `folders`, `offline`) drives mobile sub-tabs
+  (`library.tabs`, `libraryTabsProvider`); desktop sidebar lists them in default
+  order. `offline` exists only while `offlineTabShownProvider` is true (an
+  extension draws `libraryPage` and reports `available`): what is on screen comes
+  from `visibleLibraryTabsProvider` / `existingLibraryTabsProvider`, never from
+  `LibraryTabsConfig.visible`. A list whose tab goes away while on screen moves
+  to the first visible one.
   Per-list sort/view lives in `library.list_views` (`libraryListViewsProvider`);
   detail pages keep session overrides in `detailSortOverridesProvider` /
   `detailSortProvider`. **Artists tab role switcher:** `artistTabRoleProvider`
@@ -337,6 +342,16 @@ trio). Readers always use stored columns and never recompute keys. Changing
     `bm25(track_search, 10.0, 6.0, 4.0, 3.0, 1.0, 0.5)` (title, artist, album,
     album artist, genre, composer), ties by `title_sort, id`. Caps 16 words /
     200 chars; count+page in one transaction; `limit` clamps `1..50`.
+  - `LibrarySearch` / `LibrarySearchQuery` (the Search screen, providers in
+    `state/library_search_provider.dart`): three reads, run one after another
+    and reloaded after library writes. *Songs:* every match, in title, artist,
+    album, album artist and genre (not composer), ranked by the same `bm25`
+    weights; above `librarySearchRankLimit` (5000) title matches come first,
+    both halves in id order. *Albums:* title or album artist (an online album:
+    its first artist). *Artists:* the artist's own name. Albums and artists
+    keep the first 200 keys plus the total; cards are read per limit (20 on a
+    shelf, 200 in the grid). A query with a Han, Kana or Hangul letter is
+    matched as substrings, since the index takes a run of them as one word.
   - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
     900-id chunks (under SQLite's 999 limit).
 - **Search history (`search_history.dart`):** `searchHistoryProvider`
@@ -424,7 +439,11 @@ trio). Readers always use stored columns and never recompute keys. Changing
     track is a cloud one, with a 2 s limit (a slow or failing port adds no
     row). `SongTile` draws `rowMark` before the third line (not on a row that
     cannot play), and playlist and album pages draw `headerLine` under the
-    buttons. The account removal dialog carries `removalNote`.
+    buttons. The account removal dialog carries `removalNote`. While
+    `available` is true (`localCopiesAvailableProvider`) the app also draws
+    `libraryPage` (Offline tab), `homeShelf` (after Recently played) and
+    `settingsBlock` (Settings › Library, under the cloud block, section
+    `offline`).
   - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
     `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
   - `removeRows` (`menu_items.dart`): single builder shared by song, album,
@@ -581,7 +600,7 @@ keys: [library-scan.md](library-scan.md)):
 
 | Key | Provider | Default / rules |
 |---|---|---|
-| `library.tabs` | `libraryTabsProvider` | All 6 `LibraryTab` values enabled; cannot disable last tab |
+| `library.tabs` | `libraryTabsProvider` | All `LibraryTab` values enabled; cannot disable last tab |
 | `library.list_views` | `libraryListViewsProvider` | Per-`BrowseList` sort/view and `FolderView` |
 | `library.compact_folders` | `compactFoldersProvider` | `true` (merge single-subfolder chains in Folders rows) |
 | `library.artist_tab_role` | `artistTabRoleProvider` | `ArtistRole.artist` (`artist`, `albumArtist`, `composer`) |

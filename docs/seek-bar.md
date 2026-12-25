@@ -25,7 +25,8 @@ player bar always draw plain `KSeekBar` and never read seek styles or waveforms.
   `SeekStyleDraw.needsWaveform` is true; fallback `squiggle`/`strands` never
   decode (`music` acts as `drift`).
 - **★ Fallback (`SeekBarFallback`):** `squiggle`, `strands`, or `flat`
-  (default), or an eligible installed skin (`flat`/`squiggle`/`strands` base),
+  (default), or an eligible installed skin (`flat`/`squiggle`/`strands` base,
+  scene skins included),
   drawn when a wave style has no levels (remote track, unsupported/corrupt, or
   < 10 ms). Fallback widgets (`KSquiggleTrack`, `KStrandsTrack`,
   `KFlatSeekTrack`) have no gesture area or semantics and sit inside
@@ -133,8 +134,8 @@ mutating settings, and clear on first write.
   `resolveSeekStyle` never rewrites stored choices: a missing or unreadable main
   skin draws `bars` (`unreadableMain` set when the row exists or decode failed);
   a missing, unreadable, or wave-base ★ skin draws `flat`. Eligible ★ bases
-  (`canBeFallback`, `skin_seek_style.dart`): `FlatTrack`, `SquigTrack`,
-  `StrandsTrack`. While installed skins load on cold start, a `skin:` main
+  (`canBeFallback`, `skin_seek_style.dart`): `FlatTrack`, `SceneTrack`,
+  `SquigTrack`, `StrandsTrack`. While installed skins load on cold start, a `skin:` main
   resolves to `shownMain == null` (`mainPending`), holding the band empty
   (`SizedBox.shrink()`) with no Bars flash and no decode; `fallbackPending`
   never holds the band.
@@ -166,6 +167,17 @@ mutating settings, and clear on first write.
   flat `effect` are locked off (`LockReason.skinEffects`);
   `squiggle`/`strands`/`flat` `thumb` is forced to `none` and locked
   (`imageThumb`/`lottieThumb`) when the spec ships a sprite or Lottie thumb.
+- **Scene skins (`track.kind: scene`, `scene_painter.dart`):** drawn on the
+  flat base and named "Cảnh". `KSeekSkinLayer` draws the pictures in place of
+  the straight track, over the whole band (the baseline moves only the thumb
+  and particles): whole tiles stretched to the width, `rest` tinted, `played`
+  up to the position with a 16 dp soft edge. No waveform is needed. The band
+  stays empty while the pictures decode. The plain flat line, in the skin's
+  colours, is drawn instead on the bent bar (pictures do not bend) and when
+  the decode gives no pair of pictures. A recorded decode failure makes the
+  skin unreadable like any other. Every tuning key and Màu are locked, and the
+  customise sheet has no rows: thickness, stroke and colour would only change
+  that fallback line, so a change would show nothing.
 - **Decode (`SKINDEC`) and render (`seek_skin_providers.dart`):**
   install-time decode (`SkinAssetDecoder`) catches corrupt assets before
   install; runtime `seekSkinStyleProvider` + `SeekSkinLoader` decode <= 2 skins

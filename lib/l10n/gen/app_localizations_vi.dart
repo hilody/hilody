@@ -157,6 +157,45 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadFailed => 'Không tải được. Kiểm tra mạng rồi thử lại.';
 
   @override
+  String get searchFieldHint => 'Tìm bài hát, album, nghệ sĩ';
+
+  @override
+  String get searchFieldLabel => 'Tìm trong nhạc của bạn';
+
+  @override
+  String get searchShowAll => 'Hiển thị tất cả';
+
+  @override
+  String get searchAll => 'Tất cả';
+
+  @override
+  String searchNoResults(String query) {
+    return 'Không tìm thấy “$query”.';
+  }
+
+  @override
+  String get searchNoResultsHint => 'Thử bớt từ hoặc gõ ngắn hơn.';
+
+  @override
+  String get searchFailed => 'Không tìm được';
+
+  @override
+  String get searchAlbumsFailed => 'Không tìm được album';
+
+  @override
+  String get searchArtistsFailed => 'Không tìm được nghệ sĩ';
+
+  @override
+  String searchAlbumsCapped(int shown, int total) {
+    return 'Đang hiện $shown album đầu trong $total album. Thêm từ để thu hẹp kết quả.';
+  }
+
+  @override
+  String searchArtistsCapped(int shown, int total) {
+    return 'Đang hiện $shown nghệ sĩ đầu trong $total nghệ sĩ. Thêm từ để thu hẹp kết quả.';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -1083,6 +1122,23 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeStoppedGone(String title, String source) {
+    return '“$title” không còn trên $source.';
+  }
+
+  @override
+  String playbackNoticeStoppedRemoved(String title) {
+    return '“$title” đã được loại khỏi thư viện.';
+  }
+
+  @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody không còn quyền đọc nhạc.';
+
+  @override
+  String get playbackNoticeGrant => 'Cấp quyền';
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 bài liền không phát được: đã tạm dừng.';
 
@@ -1474,6 +1530,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryTabFolders => 'Thư mục';
+
+  @override
+  String get libraryTabOffline => 'Offline';
 
   @override
   String get libraryNavFavorites => 'Yêu thích';
@@ -11307,6 +11366,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair => 'Hai ảnh của cảnh phải cùng cỡ.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: chiều rộng ảnh không chia đều cho số khung hình';
   }
@@ -15433,6 +15495,25 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String cloudUnsupported(Object name) {
+    return 'Bản này không hỗ trợ · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'Bản Hilody này không hỗ trợ tài khoản “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'Bản Hilody này không hỗ trợ loại tài khoản này.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'Tài khoản “$name” cần Hilody Pro.';
+  }
+
+  @override
   String get cloudTags => 'Chưa đọc tag';
 
   @override
@@ -15701,6 +15782,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String skinsSeekBarFallbackSub(String base) {
     return 'Skin · nền $base';
   }
+
+  @override
+  String get skinsSeekBarBaseScene => 'Cảnh';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'Skin này vẽ bằng ảnh nên không có tuỳ chỉnh.';
 
   @override
   String skinsSeekBarSubline(String base) {

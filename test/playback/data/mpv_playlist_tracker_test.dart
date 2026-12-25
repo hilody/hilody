@@ -186,6 +186,34 @@ void main() {
     expect(t.onSnapshot(snap(id: 10, seconds: 3)), isEmpty);
   });
 
+  group('a file that reports no length', () {
+    test('that reached its end without a sound failed', () {
+      t.registerNext(tok(2), 11);
+      expect(t.onSnapshot(snap(id: 10, count: 2, eof: true)), isEmpty);
+      expect(kinds(t.onSnapshot(snap(pos: 1, id: 11, count: 2))), [
+        'failed:1',
+        'advanced:2.1',
+      ]);
+    });
+
+    test('that played and was left did not fail', () {
+      t.markPlayed();
+      t.registerNext(tok(2), 11);
+      expect(kinds(t.onSnapshot(snap(pos: 1, id: 11, count: 2))), [
+        'loaded:1',
+        'advanced:2.1',
+      ]);
+    });
+
+    test('that played and went idle is over', () {
+      t.markPlayed();
+      expect(kinds(t.onSnapshot(snap(pos: -1, idle: true, count: 0))), [
+        'loaded:1',
+        'ended:1',
+      ]);
+    });
+  });
+
   test('a next with the current entry id is refused and never promoted', () {
     expect(t.registerNext(tok(2, handoff: 2), 10), isFalse);
     expect(t.nextToken, isNull);

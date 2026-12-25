@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -128,6 +129,96 @@ void main() {
       decidePlayable(null),
       const Unplayable(UnplayableReason.unknownTrack),
     );
+  });
+
+  group('cloud sources of any kind', () {
+    const kind = 'third-cloud';
+    late _CaptureCloudPort port;
+    late int cloud;
+    late String uid;
+    CloudSourceBlock? block;
+    final asked = <String>[];
+
+    setUp(() async {
+      port = _CaptureCloudPort();
+      block = null;
+      asked.clear();
+      resolver = LocalPlayableResolver(
+        db,
+        remote: port,
+        blockOf: (k) {
+          asked.add(k);
+          return block;
+        },
+      );
+      cloud = await addSource(db, kind: kind, root: '');
+      uid = (await (db.select(
+        db.sources,
+      )..where((s) => s.id.equals(cloud))).getSingle()).uid;
+    });
+
+    Future<List<TrackId>> songs({bool gone = false}) async {
+      final ids = [
+        await addTrack(db, cloud, locator: 'a.flac'),
+        await addTrack(db, cloud, locator: 'b', status: TrackStatus.remote),
+        if (gone)
+          await addTrack(db, cloud, locator: 'c', status: TrackStatus.remote),
+      ];
+      if (gone) {
+        await (db.update(db.tracks)..where((t) => t.id.equals(ids.last))).write(
+          const TracksCompanion(scanError: Value('cloud_gone')),
+        );
+      }
+      return [for (final id in ids) TrackId(id)];
+    }
+
+    test('a usable one reaches the port with its kind', () async {
+      final got = await resolver.resolve(await songs());
+      expect(got.values, everyElement(isA<RemoteStream>()));
+      expect(port.calls, 2);
+      for (final ref in port.refs) {
+        expect(ref.origin, CloudOrigin(uid));
+        expect(ref.sourceKind, kind);
+      }
+    });
+
+    for (final (why, reason) in [
+      (CloudSourceBlock.locked, UnplayableReason.sourceLocked),
+      (CloudSourceBlock.notRegistered, UnplayableReason.sourceNotRegistered),
+    ]) {
+      test('a blocked one (${why.name}) never reaches the port', () async {
+        final ids = await songs(gone: true);
+        block = why;
+        final got = await resolver.resolve(ids);
+        expect(got.values, everyElement(Unplayable(reason)));
+        // The words of a stop on it name the account.
+        expect(
+          got.values.map((v) => (v as Unplayable).sourceName),
+          everyElement(isNotNull),
+        );
+        expect(port.calls, 0);
+
+        await (db.update(db.sources)..where((s) => s.id.equals(cloud))).write(
+          const SourcesCompanion(deletedAt: Value(1)),
+        );
+        final removed = await resolver.resolve(ids);
+        expect(
+          removed.values,
+          everyElement(const Unplayable(UnplayableReason.remote)),
+        );
+      });
+    }
+
+    test('a file and a plugin song are never asked about', () async {
+      final plugin = await addSource(db, kind: SourceKind.plugin, root: 'i');
+      await resolver.resolve([
+        TrackId(await addTrack(db, src, locator: 'f.mp3')),
+        TrackId(
+          await addTrack(db, plugin, locator: 'p', status: TrackStatus.remote),
+        ),
+      ]);
+      expect(asked, isEmpty);
+    });
   });
 
   group('remote rows', () {

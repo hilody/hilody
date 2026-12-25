@@ -30,6 +30,12 @@ enum UnplayableReason {
 
   /// The free edition does not play it; it needs Hilody Pro.
   proLocked,
+
+  /// This build has no such cloud source.
+  sourceNotRegistered,
+
+  /// The cloud source needs Hilody Pro.
+  sourceLocked,
 }
 
 /// What the engine may be given for one track.
@@ -129,10 +135,13 @@ class RemoteStream extends Playable {
 }
 
 class Unplayable extends Playable {
-  const Unplayable(this.reason, {this.origin});
+  const Unplayable(this.reason, {this.origin, this.sourceName});
 
   final UnplayableReason reason;
   final RemoteOrigin? origin;
+
+  /// Words only, not part of the identity: the name of [origin]'s account.
+  final String? sourceName;
 
   @override
   bool operator ==(Object other) =>

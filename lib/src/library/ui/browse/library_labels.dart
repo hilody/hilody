@@ -15,6 +15,7 @@ IconData libraryTabIcon(LibraryTab tab) => switch (tab) {
   LibraryTab.genres => KIcons.genres,
   LibraryTab.languages => KIcons.languages,
   LibraryTab.folders => KIcons.folders,
+  LibraryTab.offline => KIcons.download,
 };
 
 /// Name of a library list (sub-tab, sidebar item, desktop page title).
@@ -25,6 +26,7 @@ String libraryTabLabel(AppLocalizations l10n, LibraryTab tab) => switch (tab) {
   LibraryTab.genres => l10n.libraryTabGenres,
   LibraryTab.languages => l10n.libraryTabLanguages,
   LibraryTab.folders => l10n.libraryTabFolders,
+  LibraryTab.offline => l10n.libraryTabOffline,
 };
 
 /// Name of a sort criterion in the sort popover and on the bar chip.

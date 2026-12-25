@@ -5,11 +5,13 @@ import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
 import '../../extension/domain/local_copies.dart';
+import '../../extension/state/extension_providers.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/remote_covers.dart'
     show DoneRemoteCoverLoad, remoteCoverOfTrack;
 import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/media_controls_provider.dart';
+import '../../platform/state/media_permissions_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../data/track_info_rows.dart';
 import '../data/db_track_title_lookup.dart';
@@ -75,6 +77,9 @@ final playableResolverProvider = Provider<PlayableResolver>((ref) {
   final inner = LocalPlayableResolver(
     db,
     remote: ref.read(remotePlaybackProvider),
+    // Read, not watched: the resolver lives as long as the app.
+    blockOf: (kind) =>
+        ref.mounted ? ref.read(cloudSourceBlockProvider(kind)) : null,
   );
   final copies = ref.watch(localCopiesProvider);
   if (copies == null) return inner;
@@ -95,7 +100,12 @@ final remoteDurationStoreProvider = Provider<RemoteDurationStore>(
 );
 
 final localFileCheckProvider = Provider<LocalFileCheck>(
-  (ref) => checkLocalFile,
+  (ref) =>
+      (path) => checkLocalFile(
+        path,
+        audioBlocked: () async =>
+            (await ref.read(mediaPermissionsProvider).status()).audioBlocked,
+      ),
 );
 
 final trackTitleLookupProvider = Provider<TrackTitleLookup>(

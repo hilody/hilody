@@ -257,6 +257,26 @@ void main() {
     expect(mpv.ids, [10, 11]);
   });
 
+  test('a current without a length that played hands over once', () async {
+    mpv.durationSeconds = null;
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    engine.coreIdleForTest('no');
+
+    mpv.eofReached = true;
+    await engine.poll();
+    await engine.poll();
+    await pumpEventQueue();
+
+    expect(events.whereType<EngineEnded>(), isEmpty);
+    expect(events.whereType<EngineFailed>(), isEmpty);
+    expect(events.whereType<EngineLoaded>().map((e) => e.token.entryId), [1]);
+    expect(events.whereType<EngineAdvanced>().map((e) => e.token.entryId), [2]);
+  });
+
   test('a current without a length gets its next at its end', () async {
     mpv.durationSeconds = null;
     await engine.load(

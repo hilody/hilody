@@ -33,4 +33,28 @@ void main() {
       LocalFileState.missing,
     );
   });
+
+  test('a blocked permission is asked before the file', () async {
+    var asked = 0;
+    expect(
+      await checkLocalFile(
+        '/x',
+        audioBlocked: () async => true,
+        exists: (_) async {
+          asked++;
+          return true;
+        },
+      ),
+      LocalFileState.noPermission,
+    );
+    expect(asked, 0);
+    expect(
+      await checkLocalFile(
+        '/x',
+        audioBlocked: () => Future.error(StateError('no')),
+        exists: (_) async => true,
+      ),
+      LocalFileState.found,
+    );
+  });
 }

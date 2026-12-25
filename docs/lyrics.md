@@ -175,7 +175,8 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     `LyricsLookupPaused`.
   - `localLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is strictly local
     (zero network work) and re-runs only when `LyricsFacts.readKey` changes.
-    Any `RemoteStream` or transient `UnplayableReason.remote` returns an empty
+    Any `RemoteStream`, transient `UnplayableReason.remote` or blocked cloud source
+    (`sourceNotRegistered`/`sourceLocked`) returns an empty
     `LocalLyricsRead()` so cloud file lyrics, online cache, and lookup proceed;
     truly unplayable tracks return `LocalLyricsRead.unavailable(reason)`.
   - `cloudLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is a separate
@@ -404,6 +405,13 @@ the previous availability. Errors are reported through `DictStatus`.
     reveals until release.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **Phone lyrics screen held sideways (`isLowLandscape`):** a one-line 48 dp
+  header (title · artist, no cover), lyrics of 22 dp with the system text size
+  capped at 150 % (lyrics only), `Previous · Play/Pause · Next` in a column on
+  the right, and a 3 dp read-only progress line instead of the footer. Turning
+  the phone keeps the synced view's state: while the user scrolls, the line
+  they were reading stays at the anchor (`keepPlaceAfterLayout`); plain lyrics
+  keep the share scrolled.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
   `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)

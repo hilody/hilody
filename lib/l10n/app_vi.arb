@@ -54,6 +54,17 @@
   "downloadCancel": "Huỷ tải {name}",
   "downloadRetry": "Thử lại {name}",
   "downloadFailed": "Không tải được. Kiểm tra mạng rồi thử lại.",
+  "searchFieldHint": "Tìm bài hát, album, nghệ sĩ",
+  "searchFieldLabel": "Tìm trong nhạc của bạn",
+  "searchShowAll": "Hiển thị tất cả",
+  "searchAll": "Tất cả",
+  "searchNoResults": "Không tìm thấy “{query}”.",
+  "searchNoResultsHint": "Thử bớt từ hoặc gõ ngắn hơn.",
+  "searchFailed": "Không tìm được",
+  "searchAlbumsFailed": "Không tìm được album",
+  "searchArtistsFailed": "Không tìm được nghệ sĩ",
+  "searchAlbumsCapped": "Đang hiện {shown} album đầu trong {total} album. Thêm từ để thu hẹp kết quả.",
+  "searchArtistsCapped": "Đang hiện {shown} nghệ sĩ đầu trong {total} nghệ sĩ. Thêm từ để thu hẹp kết quả.",
   "scanSetupWelcomeTitle": "Chào mừng đến Hilody",
   "scanSetupWelcomeSubtitle": "Thiết lập vài thứ cơ bản. Đổi lại được trong Cài đặt bất cứ lúc nào.",
   "scanSetupPermissionsTitle": "Quyền truy cập",
@@ -743,6 +754,27 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” không còn trên {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” đã được loại khỏi thư viện.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedNoPermission": "Hilody không còn quyền đọc nhạc.",
+  "playbackNoticeGrant": "Cấp quyền",
   "playbackNoticeStoppedRow": "3 bài liền không phát được: đã tạm dừng.",
   "playbackNoticeStoppedRowMissing": "3 bài liền không tìm thấy tệp: đã tạm dừng.",
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",
@@ -1036,6 +1068,7 @@
   "libraryTabGenres": "Thể loại",
   "libraryTabLanguages": "Ngôn ngữ",
   "libraryTabFolders": "Thư mục",
+  "libraryTabOffline": "Offline",
   "libraryNavFavorites": "Yêu thích",
   "libraryNavHistory": "Lịch sử",
   "libraryNavMostPlayed": "Phát nhiều nhất",
@@ -8714,6 +8747,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "Hai ảnh của cảnh phải cùng cỡ.",
   "pluginsReasonAssetFrames": "{detail}: chiều rộng ảnh không chia đều cho số khung hình",
   "@pluginsReasonAssetFrames": {
     "placeholders": {
@@ -12562,6 +12596,10 @@
   "cloudSignIn": "Đăng nhập",
   "cloudNetwork": "Cần mạng",
   "cloudGone": "Không còn trên {name}",
+  "cloudUnsupported": "Bản này không hỗ trợ · {name}",
+  "cloudUnsupportedTap": "Bản Hilody này không hỗ trợ tài khoản “{name}”.",
+  "cloudUnsupportedKind": "Bản Hilody này không hỗ trợ loại tài khoản này.",
+  "cloudNeedsProTap": "Tài khoản “{name}” cần Hilody Pro.",
   "cloudTags": "Chưa đọc tag",
   "cloudTrackId": "Mã bài",
   "cloudTagsHint": "Tên bài lấy từ tên tệp. Nghệ sĩ, album, bìa và thời lượng có sau khi Hilody đọc tag của tệp trên {name}.",
@@ -12813,6 +12851,8 @@
       }
     }
   },
+  "skinsSeekBarBaseScene": "Cảnh",
+  "skinsSeekBarSceneNoTuning": "Skin này vẽ bằng ảnh nên không có tuỳ chỉnh.",
   "skinsSeekBarSubline": "Skin · nền {base}",
   "@skinsSeekBarSubline": {
     "placeholders": {

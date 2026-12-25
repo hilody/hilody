@@ -47,20 +47,24 @@ Widget _viewButton() => KIconButton(
 
 void main() {
   for (final scale in [1.0, 2.0, 3.0]) {
-    testWidgets('heightFor($scale) is the height the bar takes', (
-      tester,
-    ) async {
-      useWindow(tester, const Size(400, 800));
-      // Every caller's leading text is one line.
-      await tester.pumpWidget(
-        scaledHost(_bar(leadingLines: 1), textScale: scale),
-      );
-      final height = tester.getSize(find.byType(KListSortFilterBar)).height;
-      expect(
-        KListSortFilterBar.heightFor(TextScaler.linear(scale)),
-        closeTo(height, 1),
-      );
-    });
+    // On one line the bar is exactly heightFor; wrapped, it is taller.
+    for (final (width, wraps) in [(1200.0, false), (240.0, true)]) {
+      testWidgets('heightFor($scale) at $width dp is the minimum height', (
+        tester,
+      ) async {
+        useWindow(tester, Size(width, 800));
+        await tester.pumpWidget(
+          scaledHost(_bar(leadingLines: 1), textScale: scale),
+        );
+        final height = tester.getSize(find.byType(KListSortFilterBar)).height;
+        final least = KListSortFilterBar.heightFor(TextScaler.linear(scale));
+        if (wraps && scale >= 1.5) {
+          expect(height, greaterThan(least));
+        } else {
+          expect(height, closeTo(least, 1));
+        }
+      });
+    }
   }
 
   for (final (name, brightness, scale) in hostVariants) {

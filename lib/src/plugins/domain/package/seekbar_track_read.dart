@@ -1,6 +1,7 @@
 import 'skin_warning.dart';
 import 'json_read.dart';
 import 'seekbar_field_read.dart';
+import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
 
 const _waveKeys = {'kind', 'density', 'color', 'rest'};
@@ -15,6 +16,8 @@ const _strandsKeys = {
   'color',
 };
 const _flatKeys = {'kind', 'thickness', 'thumb', 'color', 'stroke'};
+
+const _sceneKeys = {'kind', 'rest', 'played', 'tileWidth', 'restTint'};
 
 const _path = 'seekbar.track';
 
@@ -120,6 +123,9 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           StrandsColor.solid,
         ),
       );
+    case 'scene':
+      f.noUnknownKeys(raw, _sceneKeys, _path);
+      return _scene(raw, f);
     case 'flat':
       f.noUnknownKeys(raw, _flatKeys, _path);
       return FlatTrack(
@@ -158,5 +164,57 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
             fallback: SkinWarningFallback.value,
             replacement: 'flat',
           ),
+  );
+}
+
+/// A scene cannot be drawn without all of `rest`, `played` and `tileWidth`, so
+/// the first of them that is missing or wrong drops the whole track.
+SeekbarTrack _scene(JsonObject raw, SeekbarFields f) {
+  SeekbarTrack flat(
+    String key,
+    SkinWarningProblem problem, [
+    SkinExpectedType? expected,
+  ]) => f.refuse(
+    '$_path.$key',
+    defaultSeekbarTrack,
+    warning: () => SkinWarning(
+      path: '$_path.$key',
+      problem: problem,
+      expectedType: expected,
+      fallback: SkinWarningFallback.value,
+      replacement: 'flat',
+    ),
+  );
+
+  for (final key in const ['rest', 'played']) {
+    final v = raw[key];
+    if (v is String && seekbarImageAsset.hasMatch(v)) continue;
+    if (!raw.containsKey(key)) return flat(key, SkinWarningProblem.missing);
+    return v is String
+        ? flat(key, SkinWarningProblem.invalidPath)
+        : flat(key, SkinWarningProblem.wrongType, SkinExpectedType.string);
+  }
+  final width = raw['tileWidth'];
+  if (!raw.containsKey('tileWidth')) {
+    return flat('tileWidth', SkinWarningProblem.missing);
+  }
+  if (width is! num || !width.isFinite) {
+    return flat(
+      'tileWidth',
+      SkinWarningProblem.wrongType,
+      SkinExpectedType.number,
+    );
+  }
+  return SceneTrack(
+    rest: raw['rest']! as String,
+    played: raw['played']! as String,
+    tileWidth: f.numberIn(
+      width,
+      '$_path.tileWidth',
+      seekbarSceneTileWidthRange.min,
+      seekbarSceneTileWidthRange.max,
+      width.toDouble(),
+    ),
+    restTint: f.optionalColour(raw, 'restTint', _path),
   );
 }

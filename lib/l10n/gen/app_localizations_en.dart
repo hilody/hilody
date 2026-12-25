@@ -159,6 +159,45 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download failed. Check your network and try again.';
 
   @override
+  String get searchFieldHint => 'Search songs, albums, artists';
+
+  @override
+  String get searchFieldLabel => 'Search your music';
+
+  @override
+  String get searchShowAll => 'Show all';
+
+  @override
+  String get searchAll => 'All';
+
+  @override
+  String searchNoResults(String query) {
+    return 'Nothing found for “$query”.';
+  }
+
+  @override
+  String get searchNoResultsHint => 'Try fewer words or type less.';
+
+  @override
+  String get searchFailed => 'Couldn\'t search';
+
+  @override
+  String get searchAlbumsFailed => 'Couldn\'t search albums';
+
+  @override
+  String get searchArtistsFailed => 'Couldn\'t search artists';
+
+  @override
+  String searchAlbumsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total albums. Add a word to narrow the results.';
+  }
+
+  @override
+  String searchArtistsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total artists. Add a word to narrow the results.';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -1172,6 +1211,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeStoppedGone(String title, String source) {
+    return '“$title” is no longer on $source.';
+  }
+
+  @override
+  String playbackNoticeStoppedRemoved(String title) {
+    return '“$title” was removed from the library.';
+  }
+
+  @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody can no longer read your music.';
+
+  @override
+  String get playbackNoticeGrant => 'Allow';
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 songs in a row couldn’t play: paused.';
 
@@ -1569,6 +1625,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryTabFolders => 'Folders';
+
+  @override
+  String get libraryTabOffline => 'Offline';
 
   @override
   String get libraryNavFavorites => 'Favorites';
@@ -12226,6 +12285,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair =>
+      'The two pictures of the scene must be the same size.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: the image width does not divide by its number of frames';
   }
@@ -16654,6 +16717,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String cloudUnsupported(Object name) {
+    return 'Not supported in this version · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'This version of Hilody doesn’t support the account “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'This version of Hilody doesn’t support this type of account.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'The account “$name” needs Hilody Pro.';
+  }
+
+  @override
   String get cloudTags => 'Tags not read yet';
 
   @override
@@ -16931,6 +17013,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String skinsSeekBarFallbackSub(String base) {
     return 'Skin · based on $base';
   }
+
+  @override
+  String get skinsSeekBarBaseScene => 'Scene';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'This skin is drawn with pictures, so there is nothing to customise.';
 
   @override
   String skinsSeekBarSubline(String base) {

@@ -13,6 +13,13 @@ const String librarySettingsFoldersSection = 'folders';
 const String librarySettingsFoldersLocation =
     '$librarySettingsLocation?section=$librarySettingsFoldersSection';
 
+/// Section id of the block an extension adds for its local copies.
+const String librarySettingsOfflineSection = 'offline';
+
+/// Settings › Library scrolled to that block, pulsed once.
+const String librarySettingsOfflineLocation =
+    '$librarySettingsLocation?section=$librarySettingsOfflineSection';
+
 /// Opens Settings › Library; with [folders] the page scrolls to "Thư mục
 /// nhạc" and pulses it.
 void openLibrarySettings(BuildContext context, {bool folders = false}) =>

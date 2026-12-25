@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
-import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/shell/ui/player_bar.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,22 +120,21 @@ void main() {
     await tester.pump();
     expect(excluder().excluding, isTrue);
 
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
-    Future<void> ctrlF() async {
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pumpAndSettle();
-    }
-
-    await ctrlF();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/');
 
-    // Uncovered it stays quiet too while the Search page is empty.
+    // Uncovered, the same shortcut opens Search again.
     c.read(nowPlayingPanelProvider.notifier).setCovered(false);
     await tester.pump();
-    await ctrlF();
-    expect(router.routerDelegate.currentConfiguration.uri.path, '/');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/search');
   });
 
   testWidgets('close clears covered', (tester) async {

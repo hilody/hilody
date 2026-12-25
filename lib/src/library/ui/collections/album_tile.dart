@@ -97,9 +97,25 @@ class AlbumTile extends ConsumerWidget {
     super.key,
     required this.album,
     this.origin = const MenuOrigin.list(),
+    this.subtitle,
+    this.showPlay = true,
+    this.detailLine,
+    this.detailAction,
   });
 
+  /// Second line in place of `artist • year`.
+  final String? subtitle;
+
+  /// False leaves the ▶ out.
+  final bool showPlay;
+
   final AlbumSummary album;
+
+  /// Third line in place of the usual one.
+  final String? detailLine;
+
+  /// A button before the ⋮.
+  final Widget? detailAction;
 
   /// The page the tile is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -111,15 +127,19 @@ class AlbumTile extends ConsumerWidget {
       onOpen: (at) => _menu(context, album, origin, viaKeyboard: at == null),
       child: KMediaCard(
         title: album.title,
-        line2: albumByLine(
-          album,
-          unknown: l10n.libraryInfoUnknownArtist,
-          variousArtists: l10n.libraryVariousArtists,
-        ),
-        line3: l10n.libraryAlbumStats(
-          album.trackCount,
-          minutesOf(album.durationMs),
-        ),
+        line2:
+            subtitle ??
+            albumByLine(
+              album,
+              unknown: l10n.libraryInfoUnknownArtist,
+              variousArtists: l10n.libraryVariousArtists,
+            ),
+        line3:
+            detailLine ??
+            l10n.libraryAlbumStats(
+              album.trackCount,
+              minutesOf(album.durationMs),
+            ),
         leading: AlbumCover(
           itemKey: album.key,
           coverKey: album.coverKey,
@@ -127,11 +147,14 @@ class AlbumTile extends ConsumerWidget {
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),
-        onAction: () => _play(ref, context),
+        onAction: showPlay ? () => _play(ref, context) : null,
         actionLabel: l10n.libraryPlayAlbum,
-        trailing: LibraryMoreButton(
-          onPressed: ({required viaKeyboard}) =>
-              _menu(context, album, origin, viaKeyboard: viaKeyboard),
+        trailing: withRowAction(
+          detailAction,
+          LibraryMoreButton(
+            onPressed: ({required viaKeyboard}) =>
+                _menu(context, album, origin, viaKeyboard: viaKeyboard),
+          ),
         ),
         onTap: () => _open(context, album),
       ),
@@ -175,9 +198,13 @@ class AlbumGrid extends StatelessWidget {
     this.origin = const MenuOrigin.list(),
     this.fastScrollTarget,
     this.showReleaseType = false,
+    this.onOpened,
   });
 
   final List<AlbumSummary> albums;
+
+  /// A card was tapped, before its page opens.
+  final VoidCallback? onOpened;
   final EdgeInsets padding;
   final MenuOrigin origin;
 
@@ -197,6 +224,7 @@ class AlbumGrid extends StatelessWidget {
       album: albums[i],
       origin: origin,
       showReleaseType: showReleaseType,
+      onOpened: onOpened,
     );
     final target = fastScrollTarget;
     if (target != null) {
@@ -229,9 +257,13 @@ class AlbumCard extends StatelessWidget {
     required this.album,
     this.origin = const MenuOrigin.list(),
     this.showReleaseType = false,
+    this.onOpened,
   });
 
   final AlbumSummary album;
+
+  /// The card was tapped, before its page opens.
+  final VoidCallback? onOpened;
 
   /// The page the card is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -255,7 +287,10 @@ class AlbumCard extends StatelessWidget {
                 unknown: l10n.libraryInfoUnknownArtist,
                 variousArtists: l10n.libraryVariousArtists,
               ),
-        onTap: () => _open(context, album),
+        onTap: () {
+          onOpened?.call();
+          _open(context, album);
+        },
         menuLabel: AppLocalizations.of(context).libraryMenuMore,
         onMenu: () => _menu(context, album, origin, viaKeyboard: true),
         coverBuilder: (context, side) => AlbumCover(

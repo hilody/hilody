@@ -106,14 +106,12 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
   /// suggestion), not on the buttons of the heading above them.
   /// False when there is no row to go to (the key stays the field's).
   bool _focusFirstRow() {
-    for (final node in _rows.traversalDescendants) {
-      if (node.canRequestFocus &&
-          node.context?.findAncestorWidgetOfExactType<QueryRow>() != null) {
-        node.requestFocus();
-        return true;
-      }
-    }
-    return false;
+    final first = rowFocusNodes(
+      _rows,
+      (n) => n.context?.findAncestorWidgetOfExactType<QueryRow>(),
+    ).firstOrNull;
+    first?.requestFocus();
+    return first != null;
   }
 
   @override
@@ -151,7 +149,7 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
                     onBack: () => leaveOnlinePage(context),
                     onChanged: _changed,
                     onSubmitted: _open,
-                    onEscapeWhenEmpty: () => leaveOnlinePage(context),
+                    onEscapeWhenEmpty: (_) => leaveOnlinePage(context),
                     onArrowDown: _focusFirstRow,
                   ),
                   Expanded(

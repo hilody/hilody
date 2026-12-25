@@ -57,11 +57,13 @@ void main() {
     await _withAccount(tester, 'webdav', (container) async {
       await _accounts(container);
       final provider = viewedCloudAccountUidProvider('webdav');
-      final listener = container.listen(provider, (_, _) {});
-      uids.add(listener.read());
+      final account = viewedCloudAccountProvider('webdav');
+      final listener = container.listen(account, (_, _) {});
+      uids.add(listener.read()?.uid);
       listener.close();
       await pumpEventQueue();
-      keptAfterClose = container.read(provider.exists);
+      keptAfterClose =
+          container.read(provider.exists) || container.read(account.exists);
       uids.add(container.read(provider));
     });
     expect(keptAfterClose, isFalse);

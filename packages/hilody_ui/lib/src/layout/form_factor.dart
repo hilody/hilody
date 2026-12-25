@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../tokens/k_layout.dart';
@@ -13,4 +14,15 @@ enum FormFactor {
 
   static FormFactor of(BuildContext context) =>
       fromWidth(MediaQuery.sizeOf(context).width);
+}
+
+/// A phone held sideways: Android or iOS, wider than high and lower than
+/// [KBreakpoints.lowHeight]. A keyboard does not change the answer.
+bool isLowLandscape(BuildContext context) {
+  final platform = defaultTargetPlatform;
+  if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
+    return false;
+  }
+  final size = MediaQuery.sizeOf(context);
+  return size.height < KBreakpoints.lowHeight && size.width > size.height;
 }

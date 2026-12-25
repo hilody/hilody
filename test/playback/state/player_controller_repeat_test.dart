@@ -377,18 +377,38 @@ void main() {
       expect(handed().entryId, entryA);
     });
 
+    test(
+      'Play on a restored unplayable entry stops on it and keeps the count',
+      () async {
+        await h.play();
+        await h.settle();
+        await h.c.setRepeatTimes(2);
+        await h.settle();
+        await h.markMissing(h.tracks[0]);
+        await h.restart();
+        await h.settle();
+        expect(await times(), 2, reason: 'restored count stays while frozen');
+        expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+
+        await h.c.play();
+        await h.settle();
+
+        expect(h.c.queueState.current, 0);
+        expect(await times(), 2);
+        expect(h.notices.whereType<StoppedAtFailure>(), hasLength(1));
+        expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
+      },
+    );
+
     test('reconcile skipping an unplayable current entry drops its repeat count before picking next', () async {
       await h.play();
+      await h.settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
       await h.settle();
       await h.c.setRepeatTimes(2);
       await h.settle();
       await h.markMissing(h.tracks[0]);
-      await h.restart();
-      await h.settle();
-      expect(await times(), 2, reason: 'restored count stays while frozen');
-      expect(h.notices.whereType<RepeatCountDropped>(), isEmpty);
-
-      await h.c.play();
+      h.engine.emit(EngineEnded(h.loadedToken));
       await h.settle();
 
       expect(h.c.queueState.current, 1);
@@ -551,7 +571,7 @@ void main() {
     });
 
     test('failure skip with a count emits TrackFailed only and drops the count without RepeatCountDropped', () async {
-      await h.play();
+      await h.playUnasked();
       await h.settle();
       await h.c.setRepeatTimes(2);
       await h.settle();
