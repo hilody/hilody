@@ -399,7 +399,12 @@ void main() {
     test('albums and artists', () async {
       await check(libraryAlbumsQuery('"a"*'));
       final online = await check(libraryOnlineAlbumsQuery('"a"*', '"a"*'));
-      expect(online.join('\n'), contains('tracks_online_library'));
+      final small = online.indexWhere(
+        (d) => d.contains('tracks_online_library'),
+      );
+      final wide = online.indexWhere((d) => d.startsWith('SEARCH t '));
+      expect(small, isNonNegative, reason: '$online');
+      expect(wide, greaterThan(small), reason: '$online');
       final artists = await check(libraryArtistsQuery('"a"*'));
       expect(artists.join('\n'), contains('tracks_visible'));
     });

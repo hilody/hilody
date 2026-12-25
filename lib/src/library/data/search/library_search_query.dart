@@ -77,11 +77,11 @@ LibrarySearchSql libraryOnlineAlbumsQuery(String match, String albumMatch) => (
   sql:
       'SELECT t.album_artist_key AS a, t.album_title_key AS b, '
       't.album_search AS name, ta.artist_name AS artist FROM track_search '
-      'CROSS JOIN tracks t ON t.id = track_search.rowid '
+      // CROSS JOIN keeps this order: `tracks` is read for online rows only.
+      'CROSS JOIN ${onlineLibraryFrom('o')} ON o.id = track_search.rowid '
+      'CROSS JOIN tracks t ON t.id = o.id '
       'LEFT JOIN track_artists ta ON ta.track_id = t.id AND ta.position = 0 '
-      'WHERE track_search MATCH ? AND EXISTS (SELECT 1 FROM '
-      "${onlineLibraryFrom('o')} WHERE o.id = track_search.rowid "
-      "AND ${onlineLibraryWhere('o')}) "
+      "WHERE track_search MATCH ? AND ${onlineLibraryWhere('o')} "
       "AND t.album_artist_search IS NULL AND ${visibleTrackWhere('t')} "
       'AND $_albumKeys AND track_search.rowid NOT IN '
       '(SELECT rowid FROM track_search WHERE track_search MATCH ?)',
