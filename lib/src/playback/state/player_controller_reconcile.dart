@@ -162,6 +162,13 @@ extension _Reconcile on PlayerController {
       if (_loaded != null || _focusKept) await _halt();
       return;
     }
+    if (_failedStop) {
+      // Playback rests on an entry that failed until the user acts.
+      await _settleForStop();
+      if (_abandoned) return;
+      if (_loaded != null || _focusKept) await _halt();
+      return;
+    }
 
     // Find the entry to play: skip what cannot play, once per run. Entries
     // are resolved in windows of 50, one query each.
@@ -194,8 +201,15 @@ extension _Reconcile on PlayerController {
           ? null
           : nextIndex(_queue, auto: false);
       if (i == null || i == _queue.current) {
-        _intent = PlayIntent.stopped;
-        if (_skipRun == null) _notice(const QueueEnd());
+        // Nowhere left to go. After a failure playback rests on that
+        // song; with only songs known to be unplayable it ends the queue.
+        if (_lastFailed != null) return _stopAtFailure(deadEnd: true);
+        _intent = PlayIntent.paused;
+        _atEnd = true;
+        _failedStop = true;
+        if (skippedEntries.isEmpty && _skipRun == null) {
+          _notice(const QueueEnd());
+        }
         break;
       }
       _queue = _queue.withCurrent(i, _queue.playNextRunIds);

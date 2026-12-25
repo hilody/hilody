@@ -5,6 +5,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -29,8 +30,88 @@ void main() {
     expect(noticeText(vi, skipped), 'Bỏ qua “Song”: tệp không còn');
     expect(noticeText(en, many), contains('2 more'));
     expect(noticeText(vi, many), contains('2 bài nữa'));
-    expect(noticeText(en, const TrackFailed('Song')), 'Could not play “Song”');
-    expect(noticeText(vi, const TrackFailed('Song')), 'Không phát được “Song”');
+    expect(
+      noticeText(en, const TrackFailed('Song')),
+      'Skipped “Song”: Hilody can’t read the file yet',
+    );
+    expect(
+      noticeText(vi, const TrackFailed('Song')),
+      'Bỏ qua “Song”: Hilody chưa đọc được tệp',
+    );
+    expect(
+      noticeText(vi, const TrackFailed('Song', count: 3)),
+      'Bỏ qua “Song” và 2 bài nữa: Hilody chưa đọc được tệp',
+    );
+    expect(
+      noticeText(vi, const TrackSkipped('Song', null, 3)),
+      'Bỏ qua “Song” và 2 bài nữa: không phát được',
+    );
+    for (final reason in [
+      UnplayableReason.remote,
+      UnplayableReason.hidden,
+      UnplayableReason.removedSource,
+    ]) {
+      expect(
+        noticeText(vi, TrackSkipped('Song', reason, 1)),
+        'Bỏ qua “Song”: không phát được',
+      );
+    }
+    expect(
+      noticeText(vi, const TrackSkipped('Song', UnplayableReason.cue, 1)),
+      'Bỏ qua “Song”: Hilody chưa đọc được tệp',
+    );
+    for (final (kind, inRow, allMissing, words) in [
+      (PlayFailureKind.fileMissing, 1, true, 'Không tìm thấy tệp của “Song”.'),
+      (
+        PlayFailureKind.fileUnreadable,
+        2,
+        false,
+        'Hilody chưa đọc được tệp “Song”.',
+      ),
+      (PlayFailureKind.gone, 1, false, 'Bỏ qua “Song”: không còn trên Audius'),
+      (
+        PlayFailureKind.format,
+        1,
+        false,
+        'Không phát được “Song”: Hilody chưa phát được định dạng của Audius',
+      ),
+      (PlayFailureKind.refused, 1, false, 'Không phát được “Song” (403)'),
+      (
+        PlayFailureKind.fileUnreadable,
+        3,
+        false,
+        '3 bài liền không phát được: đã tạm dừng.',
+      ),
+      (
+        PlayFailureKind.fileMissing,
+        3,
+        true,
+        '3 bài liền không tìm thấy tệp: đã tạm dừng.',
+      ),
+    ]) {
+      final notice = StoppedAtFailure(
+        'Song',
+        PlayFailure(
+          kind,
+          sourceName: 'Audius',
+          code: '403',
+          cause: switch (kind) {
+            PlayFailureKind.gone => RemoteFailureCause.gone,
+            PlayFailureKind.format => RemoteFailureCause.formatUnsupported,
+            _ => null,
+          },
+        ),
+        inRow: inRow,
+        allMissing: allMissing,
+      );
+      expect(noticeText(vi, notice), words);
+      expect(noticeText(en, notice), isNotEmpty);
+      expect(noticeStaysUntilDismissed(notice), isTrue);
+      expect(
+        noticeAction(notice),
+        kind == PlayFailureKind.fileMissing ? NoticeAction.rescan : null,
+      );
+    }
     expect(noticeText(en, const FirstTrack()), 'This is the first track');
     expect(noticeText(vi, const FirstTrack()), 'Đây là bài đầu');
     expect(noticeText(en, const QueueEnd()), 'End of the queue');
@@ -873,7 +954,10 @@ void main() {
         await settleIo(tester);
         await tester.pumpAndSettle();
 
-        expect(find.text('Could not play “T0”'), findsOneWidget);
+        expect(
+          find.text('Skipped “T0”: Hilody can’t read the file yet'),
+          findsOneWidget,
+        );
         expect(find.text('Song changed, repeat not set'), findsNothing);
         expect(find.text('Repeat this song'), findsNothing);
         final repeatTimes = await tester.runAsync(
@@ -882,5 +966,33 @@ void main() {
         expect(repeatTimes, 0);
       },
     );
+  });
+
+  testWidgets('the stop notice is not held back by the skips before it', (
+    tester,
+  ) async {
+    final host = await pumpWithPlayer(
+      tester,
+      const PlaybackNoticeListener(child: Text('page')),
+    );
+    await tester.pump();
+    await host.run(tester, () async {
+      for (var i = 0; i < 3; i++) {
+        host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));
+        await host.h.settle();
+      }
+    });
+    await settleIo(tester);
+    // Past the slide of the bars, well before a skip bar's 4 s.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    expect(
+      find.text('3 songs in a row couldn’t play: paused.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Skipped'), findsNothing);
+    expect(find.text('Next song'), findsOneWidget);
   });
 }

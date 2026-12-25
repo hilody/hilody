@@ -314,6 +314,15 @@ class PlayerController implements PlaybackCommands {
   final Set<TrackId> _durationOffered = {};
   int _failuresInRow = 0;
   _SkipRun? _skipRun;
+
+  /// The last song of the run that failed to open, and whether one of them
+  /// was something other than a missing file.
+  ({int entryId, String title, PlayFailure failure})? _lastFailed;
+  bool _otherThanMissing = false;
+
+  /// Playback rests on an entry after failures: nothing moves it on until the
+  /// user acts.
+  bool _failedStop = false;
   final Set<int> _bad = {};
   int? _savedCurrent;
   List<int> _savedRun = const [];
@@ -329,7 +338,6 @@ class PlayerController implements PlaybackCommands {
   _Block? _offline;
   int _blockEpisode = 0;
   (int, int)? _lastBlockNotice;
-  ({RemoteOrigin origin, int count})? _trackFails;
   int? _reresolveEntry;
 
   /// Furthest position the loaded file reported since it loaded, seeked or
@@ -682,6 +690,7 @@ class PlayerController implements PlaybackCommands {
     // Keep repeat-count ownership in sync (also drops the count on stop/end).
     if (_syncRepeatOwner()) _dirty = true;
     final cur = _queue.currentItem;
+    _dropNetworkMarks(cur?.trackId);
     if (cur?.entryId != _publishedEntry ||
         _stoppedOrEnded != _publishedStopped) {
       _publishedEntry = cur?.entryId;
@@ -858,6 +867,7 @@ class PlayerController implements PlaybackCommands {
     _rewind();
     _duration = null;
     _endFailRun();
+    _failedStop = false;
     _bad.clear();
     _atEnd = false;
     _forceReload = true;
@@ -928,6 +938,7 @@ class PlayerController implements PlaybackCommands {
       _endFailRun();
       _bad.clear();
     }
+    _failedStop = false;
     // A user play (Retry included) starts the count of cuts over.
     _cutsInRow = null;
     _stopLoadOf = null;
@@ -976,6 +987,7 @@ class PlayerController implements PlaybackCommands {
     _thaw();
     _disarmPlayFade();
     _intent = PlayIntent.stopped;
+    _failedStop = false;
     _rewind();
     _forceReload = true;
     _pairedFailureToken = null;
@@ -1059,6 +1071,8 @@ class PlayerController implements PlaybackCommands {
     _duration = null;
     _atEnd = false;
     _forceReload = true;
+    final wasFailedStop = _failedStop;
+    _failedStop = false;
     if (user) _thaw();
     _saveNow();
     if (user) {
@@ -1066,7 +1080,9 @@ class PlayerController implements PlaybackCommands {
       _cutsInRow = null;
       _bad.clear();
       _liftUserBlocks();
-      if (_intent == PlayIntent.stopped) _intent = PlayIntent.playing;
+      if (_intent == PlayIntent.stopped || wasFailedStop) {
+        _intent = PlayIntent.playing;
+      }
     }
     _syncRepeatOwner(notify: notifyRepeatDrop && !sleep);
   }
@@ -1548,6 +1564,7 @@ class PlayerController implements PlaybackCommands {
     _undo = null;
     final now = _queue.currentItem?.entryId;
     if (now != null && now != before) {
+      _failedStop = false;
       _pairedFailureToken = null;
       if (now != _loaded?.entryId) _forceReload = true;
       if (now == token.previousCurrentEntryId) {

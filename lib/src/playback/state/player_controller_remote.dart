@@ -149,6 +149,7 @@ extension _Remote on PlayerController {
     _intent = PlayIntent.paused;
     if (_loaded != null) await _halt();
     if (_abandoned) return;
+    _markBlocked(_queue.currentItem!.entryId, b.failure);
     final key = (b.episode, _queue.currentItem!.entryId);
     if (wasPlaying || key != _lastBlockNotice) {
       _lastBlockNotice = key;
@@ -200,24 +201,7 @@ extension _Remote on PlayerController {
       _forceReload = true;
       return;
     }
-    if (f?.cause != RemoteFailureCause.gone) {
-      final count = _trackFails?.origin == info.origin
-          ? _trackFails!.count + 1
-          : 1;
-      _trackFails = (origin: info.origin, count: count);
-      if (count >= 3) {
-        // A plugin failing every track: stop spending runs on it.
-        return _pauseAt(
-          token,
-          RemoteFailure(
-            RemoteFailureKind.busy,
-            origin: info.origin,
-            sourceName: info.sourceName,
-          ),
-        );
-      }
-    }
-    await _skipFailed(
+    await _failAt(
       token,
       _remoteFailure(
         f?.cause,
@@ -227,7 +211,6 @@ extension _Remote on PlayerController {
       origin: f?.origin ?? info.origin,
     );
   }
-
   /// The port's record of [uri], or null after [_failureTimeout] or an
   /// error. Bounded by a cancellable timer so the chain never freezes.
   Future<RemoteFailure?> _failureWithin(Uri uri) {
@@ -264,7 +247,6 @@ extension _Remote on PlayerController {
     // snapshot must not make the next entry current.
     _generation++;
     _forceReload = true;
-    _trackFails = null;
     // Retry after a failure starts a listen of its own.
     _listenAs = null;
     final index = _queue.indexOfEntry(token.entryId);
@@ -274,6 +256,7 @@ extension _Remote on PlayerController {
     _intent = PlayIntent.paused;
     await _halt();
     if (_abandoned) return;
+    _markBlocked(token.entryId, f);
     final now = _nowMs();
     final episode = ++_blockEpisode;
     final _Block block;

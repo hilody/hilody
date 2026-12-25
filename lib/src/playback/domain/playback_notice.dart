@@ -1,3 +1,4 @@
+import 'play_failure.dart';
 import 'playable.dart';
 import 'repeat_mode.dart';
 import 'remote_origin.dart';
@@ -33,9 +34,8 @@ enum RemoteFailureCause {
 }
 
 /// The engine could not play [title]. Without [cause] it is a local file
-/// failure. With one, [sourceName] names the source and [code] is a short code
-/// such as `403` (never a host, URL or plugin message). The emitter supplies
-/// [retry] when trying the same track again makes sense.
+/// that cannot be read. With one, [sourceName] names the source and [code] is
+/// a short code such as `403` (never a host, URL or plugin message).
 class TrackFailed extends PlaybackNotice {
   const TrackFailed(
     this.title, {
@@ -43,14 +43,12 @@ class TrackFailed extends PlaybackNotice {
     this.cause,
     this.code,
     this.count = 1,
-    this.retry,
   });
   final String title;
   final String? sourceName;
   final RemoteFailureCause? cause;
   final String? code;
   final int count;
-  final void Function()? retry;
 }
 
 /// Playback paused at the same entry because a source or the network failed,
@@ -112,6 +110,24 @@ class PausedSourceBusy extends PlaybackPaused {
 class SourceSlow extends PlaybackNotice {
   const SourceSlow(this.sourceName);
   final String sourceName;
+}
+
+/// Playback stopped on [title] because songs failed to open: [inRow] in a
+/// row ([allMissing] = every one because its file is gone). [next] plays on;
+/// null when no untried song is left.
+class StoppedAtFailure extends PlaybackPaused {
+  const StoppedAtFailure(
+    this.title,
+    this.failure, {
+    required this.inRow,
+    this.allMissing = false,
+    this.next,
+  });
+  final String title;
+  final PlayFailure failure;
+  final int inRow;
+  final bool allMissing;
+  final void Function()? next;
 }
 
 /// Previous at the first entry.

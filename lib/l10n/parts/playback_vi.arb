@@ -395,6 +395,26 @@
       }
     }
   },
+  "playbackNoticeNextSong": "Bài kế",
+  "playbackNoticeRescan": "Quét lại",
+  "playbackNoticeStoppedMissing": "Không tìm thấy tệp của “{title}”.",
+  "@playbackNoticeStoppedMissing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedUnreadable": "Hilody chưa đọc được tệp “{title}”.",
+  "@playbackNoticeStoppedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRow": "3 bài liền không phát được: đã tạm dừng.",
+  "playbackNoticeStoppedRowMissing": "3 bài liền không tìm thấy tệp: đã tạm dừng.",
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {

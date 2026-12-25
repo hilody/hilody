@@ -167,6 +167,7 @@ extension _Cut on PlayerController {
       // Ticks of the next file are held back while C's title is read: they
       // are not C's. C's failure is told before the entries passed over.
       _bad.add(c.entryId);
+      if (_trackOfEntry(c.entryId) case final id?) _mark(id, failure);
       _cutChecking = true;
       try {
         await _noteSkipped([_failedSkip(c.entryId, failure, info.origin)]);
@@ -180,6 +181,6 @@ extension _Cut on PlayerController {
     _generation++;
     _handedNext = null;
     _handedSkip = null;
-    await _skipFailed(c, failure, origin: info.origin);
+    await _failAt(c, failure, origin: info.origin);
   }
 }

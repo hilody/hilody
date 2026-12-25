@@ -395,6 +395,26 @@
       }
     }
   },
+  "playbackNoticeNextSong": "Next song",
+  "playbackNoticeRescan": "Scan again",
+  "playbackNoticeStoppedMissing": "Can’t find the file of “{title}”.",
+  "@playbackNoticeStoppedMissing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedUnreadable": "Hilody can’t read the file of “{title}” yet.",
+  "@playbackNoticeStoppedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
+  "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {

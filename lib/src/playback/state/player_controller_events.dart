@@ -20,7 +20,7 @@ extension _Events on PlayerController {
         }
         _loadedOk = true;
         _endFailRun();
-        _trackFails = null;
+        if (_trackOfEntry(token.entryId) case final id?) _mark(id, null);
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
         _thaw();
@@ -252,7 +252,7 @@ extension _Events on PlayerController {
     if (remote != null) return _onRemoteFailed(token, remote, code);
     final failure = await _fileFailureOf(token);
     if (_abandoned) return;
-    await _skipFailed(token, failure);
+    await _failAt(token, failure);
   }
 
   /// A local copy did not open: its entry plays from the stream instead. No
@@ -284,43 +284,6 @@ extension _Events on PlayerController {
       _startAt = _position;
     }
     _forceReload = true;
-  }
-
-  /// The track-level failure path: the entry is noted as skipped, marked bad
-  /// and the queue moves on (the same for files and remote tracks).
-  Future<void> _skipFailed(
-    EngineToken token,
-    PlayFailure failure, {
-    RemoteOrigin? origin,
-  }) async {
-    await _noteSkipped([_failedSkip(token.entryId, failure, origin)]);
-    if (_abandoned) return;
-    _failuresInRow++;
-    _bad.add(token.entryId);
-    if (_failuresInRow >= _queue.length) {
-      _intent = PlayIntent.stopped;
-      return;
-    }
-    if (token == _handedNext) {
-      // mpv left the current and could not open the next: it is empty. Make
-      // the failed entry current; the reconcile skips it and loads the one
-      // after it.
-      _makeHandedNextCurrent(token);
-      return;
-    }
-    if (token == _loaded) {
-      final i = await _stepIndex(auto: false);
-      if (_abandoned) return;
-      if (i == null) {
-        _intent = PlayIntent.stopped;
-        return;
-      }
-      _jump(i, user: false, notifyRepeatDrop: false);
-      final next = _handedNext;
-      if (next != null && next.entryId == _queue.currentItem?.entryId) {
-        _pairedFailureToken = next;
-      }
-    }
   }
 
   Future<void> _onEnded() async {

@@ -1,5 +1,8 @@
 part of 'player_controller.dart';
 
+/// Songs in a row that fail to open before playback stops.
+const _failuresBeforeStop = 3;
+
 /// Skips are told together when their entries share one of these.
 enum _SkipGroup {
   missing,
@@ -96,7 +99,150 @@ extension _Failure on PlayerController {
   /// Forgets the run of failures: a song opened or the user acted.
   void _endFailRun() {
     _skipRun = null;
+    _lastFailed = null;
+    _otherThanMissing = false;
     _failuresInRow = 0;
+  }
+
+  /// The entry of [token] could not open: skip it, or stop after
+  /// [_failuresBeforeStop] in a row and when no untried entry is left.
+  Future<void> _failAt(
+    EngineToken token,
+    PlayFailure failure, {
+    RemoteOrigin? origin,
+  }) async {
+    final entryId = token.entryId;
+    // One failing entry may report twice.
+    if (_bad.contains(entryId)) return;
+    final trackId = _trackOfEntry(entryId);
+    final title = await _titleOf(trackId);
+    if (_abandoned) return;
+    _failuresInRow++;
+    _bad.add(entryId);
+    if (trackId != null) _mark(trackId, failure);
+    _lastFailed = (entryId: entryId, title: title, failure: failure);
+    if (failure.kind != PlayFailureKind.fileMissing) _otherThanMissing = true;
+    final handed = token == _handedNext;
+    // mpv left the current and could not open the next: it is empty.
+    if (handed) _makeHandedNextCurrent(token);
+    if (_failuresInRow >= _failuresBeforeStop || !_hasUntried()) {
+      return _stopAtFailure();
+    }
+    await _noteSkipped([_failedSkip(entryId, failure, origin)]);
+    if (_abandoned || (!handed && token != _loaded)) return;
+    final i = await _stepIndex(auto: false);
+    if (_abandoned) return;
+    if (i == null) return _stopAtFailure();
+    _jump(i, user: false, notifyRepeatDrop: false);
+    final next = _handedNext;
+    if (next != null && next.entryId == _queue.currentItem?.entryId) {
+      _pairedFailureToken = next;
+    }
+  }
+
+  /// Whether playback can still go to an entry that has not failed.
+  bool _hasUntried() {
+    final current = _queue.current;
+    if (current == null) return false;
+    final wraps =
+        _queue.repeat == RepeatMode.all ||
+        _queue.repeat == RepeatMode.allShuffled;
+    for (var i = wraps ? 0 : current + 1; i < _queue.length; i++) {
+      if (i != current && !_bad.contains(_queue.items[i].entryId)) return true;
+    }
+    return false;
+  }
+
+  /// Rests paused at 0:00 on the last entry that failed, with one notice.
+  /// [deadEnd]: everything after it is known to be unplayable.
+  Future<void> _stopAtFailure({bool deadEnd = false}) async {
+    final last = _lastFailed!;
+    final index = _queue.indexOfEntry(last.entryId);
+    if (index >= 0 && index != _queue.current) {
+      _jump(index, user: false, notifyRepeatDrop: false);
+    }
+    // Drops the rest of this load's events.
+    _generation++;
+    _forceReload = true;
+    _pairedFailureToken = null;
+    _handedSkip = null;
+    _intent = PlayIntent.paused;
+    _silenceHold = null;
+    _rewind();
+    _failedStop = true;
+    await _halt();
+    if (_abandoned) return;
+    _saveNow();
+    final entryId = last.entryId;
+    _notice(
+      StoppedAtFailure(
+        last.title,
+        last.failure,
+        inRow: _failuresInRow,
+        allMissing: !_otherThanMissing,
+        next: !deadEnd && _hasUntried()
+            ? () => _playNextFromNotice(entryId)
+            : null,
+      ),
+    );
+  }
+
+  /// The stop notice's "next song": plays on, unless the user moved already.
+  void _playNextFromNotice(int entryId) {
+    if (_disposed) return;
+    unawaited(
+      _cmd(() async {
+        if (_queue.currentItem?.entryId != entryId) return;
+        final i = await _stepIndex(auto: false);
+        if (_abandoned || i == null) return;
+        _jump(i);
+        _intent = PlayIntent.playing;
+      }).then<void>(
+        (_) {},
+        onError: (Object e) {
+          _log.fine('next did not run: ${e.runtimeType}');
+        },
+      ),
+    );
+  }
+
+  /// Sets or, with null, clears why [id] could not play.
+  void _mark(TrackId id, PlayFailure? failure) {
+    final marks = _failures.value;
+    if (failure == null ? !marks.containsKey(id) : marks[id] == failure) {
+      return;
+    }
+    final next = {...marks};
+    if (failure == null) {
+      next.remove(id);
+    } else {
+      next[id] = failure;
+    }
+    _failures.add(next);
+  }
+
+  void _markBlocked(int entryId, RemoteFailure f) {
+    final id = _trackOfEntry(entryId);
+    if (id == null) return;
+    _mark(
+      id,
+      PlayFailure(
+        f.kind == RemoteFailureKind.offline
+            ? PlayFailureKind.offline
+            : PlayFailureKind.busy,
+        sourceName: f.sourceName,
+      ),
+    );
+  }
+
+  /// A source or network mark goes when another song becomes current.
+  void _dropNetworkMarks(TrackId? current) {
+    bool stale(TrackId id, PlayFailure f) =>
+        id != current &&
+        (f.kind == PlayFailureKind.busy || f.kind == PlayFailureKind.offline);
+    final marks = _failures.value;
+    if (!marks.entries.any((e) => stale(e.key, e.value))) return;
+    _failures.add({...marks}..removeWhere(stale));
   }
 
   _Skip _unplayableSkip(
