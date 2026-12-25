@@ -200,6 +200,10 @@ void main() {
   testWidgets('no track loaded: only the link rows', (tester) async {
     final r = _Rig();
     await r.open(tester, rows: 0, sections: _shelfOnly);
+    final actions = tester.widget<DetailHeroActions>(
+      find.byType(DetailHeroActions),
+    );
+    expect(actions.canPlay, isFalse);
     await _openMenu(tester);
     expect(_row(_l10n.onlineMenuCopyLink), findsOneWidget);
     expect(_row(_l10n.onlineSaveAsNewPlaylist), findsNothing);
