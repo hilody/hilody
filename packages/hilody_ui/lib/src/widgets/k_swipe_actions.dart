@@ -24,10 +24,10 @@ export 'k_swipe_actions_gesture.dart'
 /// an action does not move but still takes the drag, so a surrounding tab
 /// swipe does not start.
 ///
-/// [KSwipeActions.remove]: both directions; letting go after covering 70 % of
-/// the width slides the row out and awaits `onRemove`; false or a throw
-/// brings the row back. A fling alone removes nothing. Its drag reveals no
-/// strip and no icon.
+/// [KSwipeActions.remove]: both directions; letting go after covering
+/// [removeShare] of the width slides the row out and awaits `onRemove`; false
+/// or a throw brings the row back. A fling alone removes nothing. Its drag
+/// reveals no strip and no icon.
 /// `onRemove` starts at release, at the same time as the slide-out, so a
 /// caller that drops the row synchronously cuts the slide short and should
 /// wait for the slide first if the animation matters.
@@ -43,13 +43,15 @@ class KSwipeActions extends StatefulWidget {
     this.end,
     this.enabled = true,
   }) : removeLabel = null,
-       onRemove = null;
+       onRemove = null,
+       removeShare = KSwipeGeometry.defaultRemoveShare;
 
   const KSwipeActions.remove({
     super.key,
     required this.child,
     required String label,
     required Future<bool> Function() this.onRemove,
+    this.removeShare = KSwipeGeometry.defaultRemoveShare,
     this.enabled = true,
   }) : removeLabel = label,
        start = null,
@@ -64,6 +66,10 @@ class KSwipeActions extends StatefulWidget {
   final KSwipeAction? end;
   final String? removeLabel;
   final Future<bool> Function()? onRemove;
+
+  /// Share of the width a drag must cover to remove the row. Lower it only
+  /// where the removal can be undone.
+  final double removeShare;
   final bool enabled;
 
   @override
@@ -91,7 +97,11 @@ class _KSwipeActionsState extends State<KSwipeActions>
 
   bool get _isRemove => widget.onRemove != null;
   KSwipeAction? get _action => _side > 0 ? widget.start : widget.end;
-  KSwipeGeometry get _geo => KSwipeGeometry(width: _width, isRemove: _isRemove);
+  KSwipeGeometry get _geo => KSwipeGeometry(
+    width: _width,
+    isRemove: _isRemove,
+    removeShare: widget.removeShare,
+  );
   bool get _reached =>
       _geo.reached(_travel, hasAction: _isRemove || _action != null);
 
@@ -168,7 +178,7 @@ class _KSwipeActionsState extends State<KSwipeActions>
   /// (the list drops it); otherwise it comes back.
   Future<void> _slideOut() async {
     _leaving = true;
-    // A semantics removal starts from rest: fade as if released at 70 %.
+    // A semantics removal starts from rest: fade as if released there.
     _slideFrom = math.max(_dx.value.abs(), _geo.removeTravel);
     final removal = _remove();
     unawaited(
@@ -271,7 +281,7 @@ class _KSwipeActionsState extends State<KSwipeActions>
                     child: child,
                   ),
                 ),
-                // The remove kind reveals nothing: it must be dragged to 70 %
+                // The remove kind reveals nothing: it must be dragged far
                 // and an icon halfway would read as already removed.
                 if (dx != 0 && !_isRemove)
                   _strip(scheme, Theme.of(context), dx, side),
