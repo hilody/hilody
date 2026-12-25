@@ -1,3 +1,6 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
@@ -6,6 +9,9 @@ import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
+import 'package:hilody/src/playback/state/play_failure_providers.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 
 import '../../support/blocked_source_support.dart';
@@ -275,5 +281,67 @@ void main() {
       state: TrackSourceState.removed,
       name: null,
     ));
+  });
+
+  test('every failure kind has its words and colour', () {
+    final l = AppLocalizationsEn();
+    for (final (kind, line, broken) in [
+      (PlayFailureKind.fileMissing, l.playbackRowFileMissing, true),
+      (PlayFailureKind.fileUnreadable, l.playbackRowFileUnreadable, true),
+      (PlayFailureKind.gone, l.cloudGone('Audius'), true),
+      (PlayFailureKind.format, l.libraryRowCannotPlay, true),
+      (PlayFailureKind.refused, l.libraryRowCannotPlay, true),
+      (PlayFailureKind.busy, l.playbackRowSourceNoAnswer('Audius'), false),
+      (PlayFailureKind.offline, '${l.cloudNetwork} · Audius', false),
+    ]) {
+      final block = failureBlock(l, PlayFailure(kind, sourceName: 'Audius'));
+      expect((block.line, block.broken), (line, broken), reason: kind.name);
+      expect(block.blocksPlayback, isFalse, reason: 'a tap tries again');
+    }
+  });
+
+  testWidgets('one failure rebuilds only its row of fifty', (tester) async {
+    final marks = StateProvider<Map<TrackId, PlayFailure>>((ref) => const {});
+    final builds = List.filled(50, 0);
+    final container = ProviderContainer(
+      overrides: [playFailuresProvider.overrideWith((ref) => ref.watch(marks))],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              for (var i = 0; i < 50; i++)
+                Consumer(
+                  builder: (context, ref, _) {
+                    builds[i]++;
+                    watchTrackBlock(
+                      ref,
+                      AppLocalizationsEn(),
+                      TrackInfo(
+                        id: TrackId(i),
+                        title: '$i',
+                        status: TrackAvailability.present,
+                        relPath: '$i',
+                      ),
+                      null,
+                    );
+                    return const SizedBox.shrink();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    container.read(marks.notifier).state = {
+      const TrackId(7): const PlayFailure(PlayFailureKind.fileMissing),
+    };
+    await tester.pump();
+    expect(builds[7], 2);
+    expect(builds.reduce((a, b) => a + b), 51);
   });
 }

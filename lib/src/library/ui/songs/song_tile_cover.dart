@@ -17,6 +17,7 @@ class SongTileCover extends StatelessWidget {
     this.selecting = false,
     this.selected = false,
     this.missing = false,
+    this.mark = true,
   });
 
   final TrackInfo info;
@@ -31,6 +32,9 @@ class SongTileCover extends StatelessWidget {
   /// The song's file is gone: a placeholder cover in place of the picture and
   /// no playing mark.
   final bool missing;
+
+  /// See [TrackRowCover.mark].
+  final bool mark;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +55,7 @@ class SongTileCover extends StatelessWidget {
               radius: radius,
             ),
       current: current && !missing,
+      mark: mark,
       selecting: selecting,
       selected: selected,
     );

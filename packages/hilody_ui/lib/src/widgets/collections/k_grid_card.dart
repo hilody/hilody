@@ -39,6 +39,7 @@ class KGridCard extends StatelessWidget {
     this.selecting = false,
     this.dimmed = false,
     this.broken = false,
+    this.detailStrong = false,
     this.coverBadge,
     this.semanticsNote,
     this.onTap,
@@ -94,6 +95,9 @@ class KGridCard extends StatelessWidget {
   /// removed): dimmed, and the [detail] line is in the error colour. Same
   /// meaning as `KMediaCard.broken`.
   final bool broken;
+
+  /// Same meaning as `KMediaCard.line3Strong`, for [detail].
+  final bool detailStrong;
 
   /// Small control at the cover's bottom-end corner, on a round backing the
   /// card draws (the song grid's heart). Null shows none.
@@ -350,7 +354,12 @@ class KGridCard extends StatelessWidget {
                                   height: _filledSubtitleHeight,
                                   color: broken && i == 1
                                       ? scheme.error
+                                      : detailStrong && i == 1
+                                      ? colors.ink
                                       : colors.soft,
+                                  fontWeight: detailStrong && i == 1
+                                      ? FontWeight.w700
+                                      : null,
                                 ),
                               ),
                           ],

@@ -493,6 +493,9 @@
     }
   },
   "playbackUndo": "Hoàn tác",
+  "playbackRowFileMissing": "Không tìm thấy tệp",
+  "playbackRowFileUnreadable": "Chưa đọc được tệp",
+  "playbackRowSourceNoAnswer": "{source} chưa trả lời",
   "playbackRowPlay": "Phát bài này",
   "playbackRowMoveUpNext": "Đưa lên tiếp theo",
   "playbackRowAlreadyNext": "Đã ở ngay tiếp theo",

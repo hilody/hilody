@@ -11,8 +11,11 @@ import '../../media/domain/track_info.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 
+import '../domain/play_failure.dart';
 import '../state/cloud_account_resolver.dart';
+import '../state/play_failure_providers.dart';
 import '../state/playback_data_providers.dart';
+import '../state/playback_providers.dart';
 export '../state/cloud_account_resolver.dart';
 
 /// What a row knows about the source of one online song: whether it can play
@@ -49,6 +52,7 @@ class TrackBlock {
     this.actionLabel,
     this.action,
     this.onBlockedTap,
+    this.fromFailure = false,
   });
 
   /// For the third line: the state with the source name when known, or the
@@ -70,6 +74,38 @@ class TrackBlock {
   /// Optional non-blocking side effect run when a blocked row is tapped (for
   /// example a throttled background check of a gone row).
   final VoidCallback? onBlockedTap;
+
+  /// Told by the player (or a scan), not by the source: a retry hides it.
+  final bool fromFailure;
+}
+
+/// Why a song could not play, as a row, the player bars and Now Playing
+/// say it. A tap tries again.
+TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
+  final name = failure.sourceName;
+  final named = name != null && name.isNotEmpty;
+  final line = switch (failure.kind) {
+    PlayFailureKind.fileMissing => l.playbackRowFileMissing,
+    PlayFailureKind.fileUnreadable => l.playbackRowFileUnreadable,
+    PlayFailureKind.gone when named => l.cloudGone(name),
+    PlayFailureKind.busy when named => l.playbackRowSourceNoAnswer(name),
+    PlayFailureKind.offline =>
+      named ? '${l.cloudNetwork} · $name' : l.cloudNetwork,
+    PlayFailureKind.gone ||
+    PlayFailureKind.busy ||
+    PlayFailureKind.format ||
+    PlayFailureKind.refused => l.libraryRowCannotPlay,
+  };
+  return TrackBlock(
+    line: line,
+    // The error colour only where the user has to act.
+    broken:
+        failure.kind != PlayFailureKind.busy &&
+        failure.kind != PlayFailureKind.offline,
+    message: line,
+    blocksPlayback: false,
+    fromFailure: true,
+  );
 }
 
 /// The one place that turns the state of a song's source into words. Null
@@ -171,7 +207,7 @@ TrackBlock? watchTrackBlock(
     );
     cloud = shownWithCopy(cloud, hasCopy);
   }
-  return trackBlockOf(
+  final block = trackBlockOf(
     l,
     info,
     source,
@@ -183,6 +219,45 @@ TrackBlock? watchTrackBlock(
         ? ref.watch(cloudGoneRetryProvider)
         : null,
   );
+  if (block != null) return block;
+  final failure = ref.watch(trackFailureProvider(info.id));
+  if (failure != null) return failureBlock(l, failure);
+  // A scan already knows the file is gone.
+  return info.remote == null &&
+          cloud == null &&
+          info.status == TrackAvailability.missing
+      ? failureBlock(l, const PlayFailure(PlayFailureKind.fileMissing))
+      : null;
+}
+
+/// What a row shows. [stoppedHere]: the row is the current song and playback
+/// rests on it after a failure, so it keeps its playing look (not dimmed, no
+/// error colour, a bold reason, no playing mark).
+({TrackBlock? block, bool stoppedHere}) watchRowBlock(
+  WidgetRef ref,
+  AppLocalizations l,
+  TrackInfo info,
+  TrackSource? source, {
+  required bool current,
+}) {
+  var block = watchTrackBlock(ref, l, info, source);
+  if (!current) return (block: block, stoppedHere: false);
+  if (ref.watch(isPlayingProvider) && (block?.fromFailure ?? false)) {
+    block = null;
+  }
+  // Asked, not read off the block: a source's own block wins the words while
+  // the song still stopped here.
+  return (block: block, stoppedHere: ref.watch(currentFailureProvider) != null);
+}
+
+/// The screen reader's note of a row: the source, and that it cannot play.
+String? rowSemanticsNote(
+  AppLocalizations l,
+  TrackBlock? block,
+  String? source,
+) {
+  if (block == null || !block.fromFailure) return source;
+  return [?source, l.libraryRowCannotPlay].join('. ');
 }
 
 /// Status line and error flag for a cloud [account]; null when playable.

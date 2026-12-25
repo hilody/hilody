@@ -1454,6 +1454,24 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get playbackUndo;
 
+  /// No description provided for @playbackRowFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File not found'**
+  String get playbackRowFileMissing;
+
+  /// No description provided for @playbackRowFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the file'**
+  String get playbackRowFileUnreadable;
+
+  /// No description provided for @playbackRowSourceNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} hasn’t answered'**
+  String playbackRowSourceNoAnswer(String source);
+
   /// No description provided for @playbackRowPlay.
   ///
   /// In en, this message translates to:
