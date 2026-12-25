@@ -250,14 +250,18 @@ void main() {
   testWidgets('follows a new alignment that needs no layout', (tester) async {
     final sweep = _sweep(const Text('aa', style: _style), [
       _span(0, 2, 0, 1000),
-    ], ValueNotifier(Duration.zero));
+    ], ValueNotifier(_ms(500)));
     Widget aligned(TextAlign align) =>
         _host(DefaultTextStyle(style: _style, textAlign: align, child: sweep));
 
     await tester.pumpWidget(aligned(TextAlign.left));
-    expect((await _pixels(tester))(10, 10), _unlit);
+    var at = await _pixels(tester);
+    expect(at(5, 10), _lit);
+    expect(at(35, 10), _unlit);
     await tester.pumpWidget(aligned(TextAlign.right));
-    expect((await _pixels(tester))(190, 10), _unlit);
+    at = await _pixels(tester);
+    expect(at(165, 10), _lit);
+    expect(at(195, 10), _unlit);
   });
 
   testWidgets('new spans replace the boxes of the old ones', (tester) async {
