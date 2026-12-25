@@ -30,6 +30,12 @@ enum UnplayableReason {
 
   /// The free edition does not play it; it needs Hilody Pro.
   proLocked,
+
+  /// This build has no such cloud source.
+  sourceNotRegistered,
+
+  /// The cloud source needs Hilody Pro.
+  sourceLocked,
 }
 
 /// What the engine may be given for one track.

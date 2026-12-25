@@ -214,6 +214,25 @@ void main() {
     expect(noticeText(en, locked), "Skipped “Shape of You”: can't play");
   });
 
+  test('a blocked cloud source skips with the words of a locked one', () {
+    for (final l10n in [AppLocalizationsEn(), AppLocalizationsVi()]) {
+      for (final reason in [
+        UnplayableReason.sourceNotRegistered,
+        UnplayableReason.sourceLocked,
+      ]) {
+        for (final count in [1, 3]) {
+          expect(
+            noticeText(l10n, TrackSkipped('Song', reason, count)),
+            noticeText(
+              l10n,
+              TrackSkipped('Song', UnplayableReason.proLocked, count),
+            ),
+          );
+        }
+      }
+    }
+  });
+
   test('the slow-source notice has words in both languages, no action', () {
     const slow = SourceSlow('Zing');
     expect(

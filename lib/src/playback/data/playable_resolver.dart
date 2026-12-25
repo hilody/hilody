@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/tables.dart';
+import '../../extension/domain/cloud_source_block.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/playable.dart';
 import '../domain/remote_origin.dart';
@@ -39,6 +40,7 @@ class PlayableRow {
     this.sourceName,
     required this.mountRoot,
     required this.mountEnabled,
+    this.block,
   });
 
   final int? trackId;
@@ -59,21 +61,29 @@ class PlayableRow {
   /// Null when the source has no mount (or a mount without a path).
   final String? mountRoot;
   final bool mountEnabled;
+
+  /// Why this build cannot use the cloud source of the row now; null when it
+  /// can, and for a file or a plugin song.
+  final CloudSourceBlock? block;
 }
 
 /// The decision for one row ([row] null = no such track). Pure.
 Playable decidePlayable(PlayableRow? row) {
   if (row == null) return const Unplayable(UnplayableReason.unknownTrack);
+  final cloud = SourceKind.isCloud(row.sourceKind);
   if (row.sourceDeleted) {
-    if (row.sourceKind == SourceKind.webdav ||
-        row.sourceKind == SourceKind.subsonic) {
-      return const Unplayable(UnplayableReason.remote);
-    }
-    return const Unplayable(UnplayableReason.removedSource);
+    return Unplayable(
+      cloud ? UnplayableReason.remote : UnplayableReason.removedSource,
+    );
   }
-  if ((row.sourceKind == SourceKind.webdav ||
-          row.sourceKind == SourceKind.subsonic) &&
-      row.scanError == 'cloud_gone') {
+  // No origin: a blocked song must not play from a local copy.
+  if (row.block case final block?) {
+    return Unplayable(switch (block) {
+      CloudSourceBlock.notRegistered => UnplayableReason.sourceNotRegistered,
+      CloudSourceBlock.locked => UnplayableReason.sourceLocked,
+    });
+  }
+  if (cloud && row.scanError == 'cloud_gone') {
     final uid = row.sourceUid;
     return Unplayable(
       UnplayableReason.missing,
@@ -111,11 +121,10 @@ Playable decidePlayable(PlayableRow? row) {
 
 /// Live plugin rows and live cloud tracks (scanned or remote) ask their own port.
 RemoteTrackRef? remoteRefOf(PlayableRow row) {
-  if (row.sourceDeleted) return null;
+  if (row.sourceDeleted || row.block != null) return null;
   final uid = row.sourceUid;
   if ((row.status == TrackStatus.present || row.status == TrackStatus.remote) &&
-      (row.sourceKind == SourceKind.webdav ||
-          row.sourceKind == SourceKind.subsonic) &&
+      SourceKind.isCloud(row.sourceKind) &&
       row.scanError != 'cloud_gone' &&
       !_cueSuffix.hasMatch(row.locator) &&
       uid != null &&
@@ -147,10 +156,16 @@ RemoteTrackRef? remoteRefOf(PlayableRow row) {
 /// Resolves tracks from the library database: local files to paths, plugin
 /// rows through the remote port.
 class LocalPlayableResolver implements PlayableResolver {
-  LocalPlayableResolver(this._db, {this._remote = const NoRemotePlayback()});
+  /// Without [blockOf] every cloud source counts as usable.
+  LocalPlayableResolver(
+    this._db, {
+    this._remote = const NoRemotePlayback(),
+    this._blockOf,
+  });
 
   final DatabaseConnectionUser _db;
   final RemotePlayback _remote;
+  final CloudSourceCheck? _blockOf;
 
   /// The port may only hand out a stream of this ref's own origin, or say why
   /// it cannot; anything else (a local file, another origin) fails closed.
@@ -212,12 +227,14 @@ class LocalPlayableResolver implements PlayableResolver {
           .get();
       for (final r in result) {
         final trackId = r.read<int>('id');
+        final kind = r.read<String>('kind');
         rows[trackId] = PlayableRow(
           trackId: trackId,
           status: r.read<String>('status'),
           locator: r.read<String>('locator'),
           durationMs: r.readNullable<int>('duration_ms'),
-          sourceKind: r.read<String>('kind'),
+          sourceKind: kind,
+          block: SourceKind.isCloud(kind) ? _blockOf?.call(kind) : null,
           sourceDeleted: r.readNullable<int>('deleted_at') != null,
           sourceId: r.read<int>('source_id'),
           sourceUid: r.read<String>('source_uid'),

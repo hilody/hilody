@@ -153,9 +153,14 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
       // A remote track has no local file, so it has no local lyrics: the
       // order goes on to cloud file lyrics (when lookup is enabled), the cache
       // and online lookup. A `remote` failure of the resolver is transient
-      // (timeout, proxy not ready) and reads the same.
+      // (timeout, proxy not ready) and reads the same. A song of a blocked
+      // source shows the lyrics that are stored in the same way.
       case RemoteStream():
-      case Unplayable(reason: UnplayableReason.remote):
+      case Unplayable(
+        reason: UnplayableReason.remote ||
+            UnplayableReason.sourceNotRegistered ||
+            UnplayableReason.sourceLocked,
+      ):
         return const LocalLyricsRead();
       case Unplayable(:final reason):
         return LocalLyricsRead.unavailable(reason);

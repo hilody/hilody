@@ -104,7 +104,7 @@ class _FakeProvider
     if (_refused case final error?) return Err(error);
     final bytes = server.files[locator];
     if (bytes == null) {
-      return const Err(SourceError(SourceErrorKind.notFound));
+      return const Err(SourceError(SourceErrorKind.notFound, trackGone: true));
     }
     if (start >= bytes.length) {
       return const Err(SourceError(SourceErrorKind.protocol, statusCode: 416));

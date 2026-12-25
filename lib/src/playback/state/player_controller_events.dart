@@ -138,6 +138,7 @@ extension _Events on PlayerController {
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     _syncRepeatOwner(notify: natural && !sleep && skip == null);
+    _movedUnasked = true;
     final handed = token == _handedNext;
     final handedLength = handed ? _handedDurationMs : null;
     _loaded = token;

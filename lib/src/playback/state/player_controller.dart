@@ -281,6 +281,10 @@ class PlayerController implements PlaybackCommands {
   bool _enginePlaying = false;
   bool _forceReload = false;
 
+  /// The engine moved on to its next song by itself, and no reconcile has
+  /// asked the resolver about that song yet.
+  bool _movedUnasked = false;
+
   /// The handed next token selected by an automatic failure skip of the
   /// current load; still allowed to report its paired failure from the same
   /// load snapshot until any user jump, stop, replacement, removal, undo,

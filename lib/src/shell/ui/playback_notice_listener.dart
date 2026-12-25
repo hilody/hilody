@@ -30,10 +30,11 @@ import 'repeat_notice_toast.dart';
 
 typedef OpenCloudAccount = void Function(String kind, String uid);
 
-final openCloudAccountProvider = Provider.family<OpenCloudAccount, GoRouter>(
-  (ref, router) =>
-      (kind, uid) => router.go('/online'),
-);
+final openCloudAccountProvider = Provider.autoDispose
+    .family<OpenCloudAccount, GoRouter>(
+      (ref, router) =>
+          (kind, uid) => router.go('/online'),
+    );
 
 final _log = Logger('PlaybackNotice');
 
@@ -363,19 +364,24 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
           return null;
         }
         final container = ProviderScope.containerOf(context, listen: false);
+        final VoidCallback? open = switch (notice.origin) {
+          PluginOrigin(:final installId) => () => unawaited(
+            router.push<void>(PluginPaths.plugin(installId)),
+          ),
+          CloudOrigin(kind: final kind?, :final sourceUid) =>
+            () => container.read(openCloudAccountProvider(router))(
+              kind,
+              sourceUid,
+            ),
+          // A gone account has no page to open.
+          CloudOrigin() => null,
+        };
+        if (open == null) return null;
         return (
           l10n.playbackNoticeOpenSettings,
           () {
             container.read(nowPlayingPanelProvider.notifier).close();
-            switch (notice.origin) {
-              case PluginOrigin(:final installId):
-                unawaited(router.push<void>(PluginPaths.plugin(installId)));
-              case CloudOrigin(:final kind, :final sourceUid):
-                container.read(openCloudAccountProvider(router))(
-                  kind,
-                  sourceUid,
-                );
-            }
+            open();
           },
         );
       case NoticeAction.repeatCurrent:

@@ -159,7 +159,10 @@ extension _Failure on PlayerController {
       UnplayableReason.unknownTrack => PlayFailureKind.fileMissing,
       UnplayableReason.cue => PlayFailureKind.fileUnreadable,
       // No name and no source: it also covers a deleted cloud account.
-      UnplayableReason.remote => PlayFailureKind.refused,
+      UnplayableReason.remote ||
+      // The row of a blocked cloud source says why, and names Pro if needed.
+      UnplayableReason.sourceNotRegistered ||
+      UnplayableReason.sourceLocked => PlayFailureKind.refused,
       UnplayableReason.hidden ||
       UnplayableReason.removedSource => PlayFailureKind.removedFromLibrary,
       UnplayableReason.sourceRemoved => PlayFailureKind.sourceRemoved,
@@ -304,7 +307,9 @@ extension _Failure on PlayerController {
       UnplayableReason.hidden ||
       UnplayableReason.removedSource => _SkipGroup.unavailable,
       UnplayableReason.sourceRemoved => _SkipGroup.removed,
-      UnplayableReason.proLocked => _SkipGroup.locked,
+      UnplayableReason.proLocked ||
+      UnplayableReason.sourceNotRegistered ||
+      UnplayableReason.sourceLocked => _SkipGroup.locked,
     },
     reason: reason,
     cause: null,

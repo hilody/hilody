@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import '../../database/tables.dart' show SourceKind;
+import '../../extension/domain/cloud_source_block.dart';
 import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_id.dart';
@@ -68,7 +68,7 @@ class TrackBlock {
   final void Function(BuildContext)? action;
 
   /// Optional non-blocking side effect run when a blocked row is tapped (for
-  /// example a throttled background Subsonic `getSong` check on a gone row).
+  /// example a throttled background check of a gone row).
   final VoidCallback? onBlockedTap;
 }
 
@@ -179,8 +179,7 @@ TrackBlock? watchTrackBlock(
     open: cloud == null ? null : ref.watch(openCloudAccountProvider),
     reAdd: cloud == null ? null : ref.watch(openCloudAccountReAddProvider),
     retryGone:
-        cloud?.availability == CloudAvailability.gone &&
-            cloud?.kind == SourceKind.subsonic
+        cloud?.availability == CloudAvailability.gone && cloud!.refreshesSongs
         ? ref.watch(cloudGoneRetryProvider)
         : null,
   );
@@ -196,36 +195,56 @@ TrackBlock? cloudTrackBlock(
   CloudReAdd? reAdd,
   CloudGoneRetry? retryGone,
 }) {
-  final (:uid, :kind, :name, :availability, block: _, refreshesSongs: _) =
-      account;
-  if (availability == CloudAvailability.available) return null;
-  final line = switch (availability) {
-    CloudAvailability.removed => l.cloudRemoved(name),
-    CloudAvailability.gone => l.cloudGone(name),
-    CloudAvailability.needsLogin => '${l.cloudLogin} · $name',
-    CloudAvailability.offline => '${l.cloudNetwork} · $name',
-    _ => '${l.cloudOffline} · $name',
-  };
+  final (:uid, :kind, :name, :availability, :block, :refreshesSongs) = account;
+  final unsupported = block == CloudSourceBlock.notRegistered;
+  final String line;
+  switch (availability) {
+    case CloudAvailability.available:
+      return null;
+    case CloudAvailability.removed:
+      line = l.cloudRemoved(name);
+    case CloudAvailability.unusable:
+      line = switch (block) {
+        CloudSourceBlock.locked => '${l.onlineSourcesLockedHint} · $name',
+        CloudSourceBlock.notRegistered || null => l.cloudUnsupported(name),
+      };
+    case CloudAvailability.gone:
+      line = l.cloudGone(name);
+    case CloudAvailability.needsLogin:
+      line = '${l.cloudLogin} · $name';
+    case CloudAvailability.offline:
+      line = '${l.cloudNetwork} · $name';
+    case CloudAvailability.unreachable:
+      line = '${l.cloudOffline} · $name';
+  }
   final removed = availability == CloudAvailability.removed;
   final login = availability == CloudAvailability.needsLogin;
-  final goneSubsonic =
-      availability == CloudAvailability.gone && kind == SourceKind.subsonic;
+  // A source this build cannot use cannot be added again either.
+  final addAgain = removed && block == null && reAdd != null;
+  final goneRefreshable =
+      availability == CloudAvailability.gone && refreshesSongs;
   return TrackBlock(
     line: line,
     blocksPlayback: availability != CloudAvailability.unreachable,
     broken: login || availability == CloudAvailability.gone,
-    message: removed ? l.cloudRemovedTap(name) : line,
-    actionLabel: removed && reAdd != null
+    message: switch (availability) {
+      CloudAvailability.removed =>
+        unsupported ? l.cloudUnsupportedKind : l.cloudRemovedTap(name),
+      CloudAvailability.unusable =>
+        unsupported ? l.cloudUnsupportedTap(name) : l.cloudNeedsProTap(name),
+      _ => line,
+    },
+    actionLabel: addAgain
         ? l.cloudReAdd
         : login && open != null
         ? l.cloudSignIn
         : null,
-    action: removed && reAdd != null
+    action: addAgain
         ? (context) => reAdd(context, uid)
         : login && open != null
         ? (context) => open(context, kind, uid)
         : null,
-    onBlockedTap: goneSubsonic && retryGone != null && trackId != null
+    onBlockedTap: goneRefreshable && retryGone != null && trackId != null
         ? () => retryGone(trackId, uid)
         : null,
   );
