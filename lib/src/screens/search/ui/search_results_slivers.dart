@@ -146,6 +146,7 @@ class SearchResults {
   Widget body(
     BuildContext context,
     WidgetRef ref, {
+    required ScrollController controller,
     required ValueChanged<SearchKind> onKind,
     required VoidCallback onUsed,
   }) {
@@ -188,6 +189,7 @@ class SearchResults {
     return CustomScrollView(
       // A new query or kind starts at the top.
       key: ValueKey((query, kind)),
+      controller: controller,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: switch (kind) {
         SearchKind.all => [

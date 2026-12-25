@@ -9,6 +9,24 @@ import '../states/online_icons.dart';
 /// and suggestion row (user 30/11).
 const _actionIconSize = KIconSize.xs;
 
+/// The node of each row under [rows], top to bottom: the leftmost of a row's
+/// nodes is the row, not its buttons. The focus tree itself lists buttons
+/// before their row, and rows in the order they were attached.
+List<FocusNode> rowFocusNodes(
+  FocusNode rows,
+  Widget? Function(FocusNode) rowOf,
+) {
+  final found = <Widget, FocusNode>{};
+  for (final node in rows.traversalDescendants) {
+    final row = rowOf(node);
+    if (row == null || !node.canRequestFocus) continue;
+    final best = found[row];
+    if (best == null || node.rect.left < best.rect.left) found[row] = node;
+  }
+  return found.values.toList()
+    ..sort((a, b) => a.rect.top.compareTo(b.rect.top));
+}
+
 /// One query of the input page: a recent search or a suggestion.
 ///
 /// `[icon] query [↖] [×]`. Tap runs the search ([onTap]); ↖ ([onFill]) copies

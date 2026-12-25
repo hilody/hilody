@@ -55,6 +55,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     skipTraversal: true,
   );
 
+  /// Of the history list or the results, to reach the first row from the field.
+  final ScrollController _scroll = ScrollController();
+
   Timer? _debounce;
 
   /// The query being read, and the one whose results are on screen.
@@ -79,6 +82,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     _text.dispose();
     _field.dispose();
     _rows.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -154,17 +158,38 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     }
   }
 
-  /// Focus nodes of the history and song rows, in order.
-  Iterable<FocusNode> get _rowNodes => _rows.traversalDescendants.where(
-    (n) =>
-        n.canRequestFocus &&
-        (n.context?.findAncestorWidgetOfExactType<QueryRow>() != null ||
-            n.context?.findAncestorWidgetOfExactType<SongTile>() != null),
-  );
+  static Widget? _rowOf(FocusNode node) =>
+      node.context?.findAncestorWidgetOfExactType<QueryRow>() ??
+      node.context?.findAncestorWidgetOfExactType<SongTile>();
+
+  List<FocusNode> get _rowNodes => rowFocusNodes(_rows, _rowOf);
+
+  void _focusRow(FocusNode node, {bool up = false}) {
+    node.requestFocus();
+    unawaited(
+      Scrollable.ensureVisible(
+        node.context!,
+        alignmentPolicy: up
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+            : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ),
+    );
+  }
 
   bool _focusFirstRow() {
+    if (!_scroll.hasClients) return false;
+    // Scrolled away: the first row may not even be built.
+    if (_scroll.offset > 0) {
+      _scroll.jumpTo(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final first = _rowNodes.firstOrNull;
+        if (first != null) _focusRow(first);
+      });
+      return true;
+    }
     final first = _rowNodes.firstOrNull;
-    first?.requestFocus();
+    if (first != null) _focusRow(first);
     return first != null;
   }
 
@@ -176,12 +201,18 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       return KeyEventResult.ignored;
     }
     final focus = FocusManager.instance.primaryFocus;
-    if (focus?.context?.findAncestorWidgetOfExactType<SongTile>() == null) {
-      return KeyEventResult.ignored;
-    }
-    if (up && focus == _rowNodes.firstOrNull) {
+    final row = focus == null ? null : _rowOf(focus);
+    if (row is! SongTile) return KeyEventResult.ignored;
+    if (up && row.index == 0) {
       _field.requestFocus();
+      return KeyEventResult.handled;
+    }
+    final rows = _rowNodes;
+    final next = rows.indexWhere((n) => _rowOf(n) == row) + (up ? -1 : 1);
+    if (next >= 0 && next < rows.length) {
+      _focusRow(rows[next], up: up);
     } else {
+      // Past the last song: the shelves.
       focus!.focusInDirection(
         up ? TraversalDirection.up : TraversalDirection.down,
       );
@@ -229,6 +260,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
               message: l10n.emptySearch,
             )
           : CustomScrollView(
+              controller: _scroll,
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
@@ -255,6 +287,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       body = results.body(
         context,
         ref,
+        controller: _scroll,
         onKind: _choose,
         onUsed: () => recordSearch(ref, _shown),
       );

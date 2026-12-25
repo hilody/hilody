@@ -4,8 +4,10 @@ import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/online/ui/rows/query_row.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/search/state/search_focus.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_playback_commands.dart';
 import 'search_test_support.dart';
 
 Future<void> _key(SearchHost h, LogicalKeyboardKey key) async {
@@ -18,11 +20,13 @@ Future<void> _enter(SearchHost h) async {
   await h.tester.pumpAndSettle();
 }
 
-/// The song title of the focused row.
-String? _focusedSong() => FocusManager.instance.primaryFocus?.context
-    ?.findAncestorWidgetOfExactType<SongTile>()
-    ?.info
-    .title;
+/// The song title of the focused row (the row itself, not one of its buttons).
+String? _focusedSong() {
+  final node = FocusManager.instance.primaryFocus;
+  return node?.debugLabel == 'KMediaCard'
+      ? node?.context?.findAncestorWidgetOfExactType<SongTile>()?.info.title
+      : null;
+}
 
 String _text(SearchHost h) =>
     h.tester.widget<TextField>(h.field).controller!.text;
@@ -109,6 +113,80 @@ void main() {
     await _key(h, LogicalKeyboardKey.delete);
     expect(h.history, isEmpty);
     expect(h.fieldFocus.hasFocus, isTrue);
+    await h.end();
+  });
+
+  testWidgets('↓ goes to the row itself, from any scroll place', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester, songs: 30);
+    await h.type('song');
+    await tester.tap(find.widgetWithText(KChip, 'Bài hát 30'));
+    await tester.pumpAndSettle();
+    Future<void> fromField() async {
+      h.fieldFocus.requestFocus();
+      await tester.pump();
+      await _key(h, LogicalKeyboardKey.arrowDown);
+    }
+
+    String? node() => FocusManager.instance.primaryFocus?.debugLabel;
+    await fromField();
+    expect((node(), _focusedSong()), ('KMediaCard', 'Song 1'));
+    await _key(h, LogicalKeyboardKey.enter);
+    expect((h.playback.calls.single as PlayTracksCall).startIndex, 0);
+
+    await tester.drag(find.text('Song 4'), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Song 1'), findsNothing);
+    await fromField();
+    expect((node(), _focusedSong()), ('KMediaCard', 'Song 1'));
+    expect(find.text('Song 1').hitTestable(), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      await _key(h, LogicalKeyboardKey.arrowDown);
+    }
+    expect(_focusedSong(), 'Song 13');
+    expect(find.text('Song 13').hitTestable(), findsOneWidget);
+    await _key(h, LogicalKeyboardKey.arrowUp);
+    expect((node(), _focusedSong()), ('KMediaCard', 'Song 12'));
+    expect(h.fieldFocus.hasFocus, isFalse);
+    for (var i = 12; i < 25; i++) {
+      await _key(h, LogicalKeyboardKey.arrowDown);
+    }
+    for (var i = 24; i >= 1; i--) {
+      await _key(h, LogicalKeyboardKey.arrowUp);
+      expect((node(), _focusedSong()), ('KMediaCard', 'Song $i'));
+    }
+    await _key(h, LogicalKeyboardKey.arrowUp);
+    expect(h.fieldFocus.hasFocus, isTrue);
+    await h.end();
+  });
+
+  testWidgets('↓ goes to the first history row after an undo', (tester) async {
+    final h = await pumpSearch(tester);
+    for (final q in ['one', 'two']) {
+      await h.type(q);
+      await _enter(h);
+    }
+    await h.type('');
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(QueryRow, 'two'),
+        matching: find.byIcon(KIcons.close),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hoàn tác'));
+    await tester.pumpAndSettle();
+    expect(h.history, ['two', 'one']);
+    h.fieldFocus.requestFocus();
+    await tester.pump();
+    await _key(h, LogicalKeyboardKey.arrowDown);
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<QueryRow>()
+          ?.query,
+      'two',
+    );
     await h.end();
   });
 }
