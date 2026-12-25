@@ -18,6 +18,8 @@ import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
@@ -35,6 +37,7 @@ Future<LyricsUiHost> _pump(
   List<String> lines = const ['Sung', 'Next'],
   int line = 0,
   String? reading,
+  List<ReadingSegment> segments = const [],
   TranslationView? view,
   String target = 'vi',
   bool replace = false,
@@ -56,7 +59,9 @@ Future<LyricsUiHost> _pump(
             LyricsReading(
               source: const InlineReadingSource(),
               language: 'ja',
-              byText: {lines[line]: LineReading(text: reading)},
+              byText: {
+                lines[line]: LineReading(text: reading, segments: segments),
+              },
             ),
           ),
         ),
@@ -151,6 +156,44 @@ void main() {
         find.text(AppLocalizationsEn().lyricsChatGapLeft(seconds)),
         shown ? findsOneWidget : findsNothing,
       );
+    });
+  }
+
+  for (final replace in [false, true]) {
+    testWidgets('the chat card sweeps the sung line and its reading at 80 '
+        'percent, ${replace ? 'small above a replacing translation' : 'with a '
+                  'reply left alone'}', (tester) async {
+      await _pump(
+        tester,
+        160,
+        style: LyricsStyle.chat,
+        reply: true,
+        reading: 'utatta',
+        segments: const [
+          ReadingSegment(srcStart: 0, srcEnd: 4, readStart: 0, readEnd: 6),
+        ],
+        timed: const Lyrics(
+          lines: [
+            LyricLine(
+              Duration.zero,
+              'Sung',
+              words: [LyricWord(Duration.zero, Duration(seconds: 2), 0, 4)],
+            ),
+          ],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+        lines: ['Sung'],
+        view: readyView({'Sung': 'Hát'}),
+        replace: replace,
+      );
+      Finder sweepOf(String text) =>
+          find.ancestor(of: find.text(text), matching: find.byType(KTextSweep));
+      final sung = tester.widget<KTextSweep>(sweepOf('Sung'));
+      expect(sung.unsung, 0.8);
+      expect(sung.position, isNotNull);
+      expect(tester.widget<KTextSweep>(sweepOf('utatta')).unsung, 0.8);
+      expect(sweepOf('Hát'), findsNothing);
     });
   }
 

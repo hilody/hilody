@@ -276,7 +276,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           : null,
       chatLine: _chat ? _chatLines[i] : null,
       clock: _still ? null : _clock,
-      unsung: widget.unsung,
+      // A bubble is a ground of its own, whatever the place.
+      unsung: _chat ? lyricUnsungOnCover : widget.unsung,
     );
     return translatedLine(
       trackId: id,

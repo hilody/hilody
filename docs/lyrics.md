@@ -437,7 +437,8 @@ the previous availability. Errors are reported through `DictStatus`.
     (`DeckLyrics`, `DeckLyricLine`) sweep the sung line too, and its reading
     where they show one; their clock (`SungClock`) runs only while their deck
     page is shown. In the accent colour the unsung part is at 80 %, in the text
-    colour at 65 %. A translation and the next lines are never swept.
+    colour at 65 %; in a chat bubble, on the screen and the card, at 80 %. A
+    translation, a reply and the next lines are never swept.
   - `LyricClock` runs the reported position on by the playback speed, at most
     1 s past a report. While playing, what is shown never goes back for a
     difference within 300 ms, also after a press of play, a wait for sound or

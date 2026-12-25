@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -290,30 +291,42 @@ class _SungState extends ConsumerState<_Sung> {
     const small = SungLineRow.deckReading;
     const extra = SungLineRow.deckTranslation;
     if (widget.chat) {
-      final Widget child;
-      if (sung == null) {
-        child = _stretch(context, index);
-      } else {
-        child = _bubble(
-          context,
-          second: _chatLines()[at].second,
-          replies:
-              layout != null &&
-              !layout.replace &&
-              ref.watch(lyricsChatReplyProvider),
-          original: original!,
-          readingText: readingText,
-          translated: translated,
-          pending: shown.pending,
-          replace: replace,
-          rtl: rtl,
-          locale: locale,
-        );
-      }
+      final replies =
+          layout != null &&
+          !layout.replace &&
+          ref.watch(lyricsChatReplyProvider);
       return TranslationPresence(
         trackId: trackId,
         active: visible && layout != null,
-        child: child,
+        // Over the stretches too: one clock for the whole song.
+        child: SungClock(
+          lyrics: lyrics,
+          line: sung,
+          visible: visible,
+          builder: (context, position) {
+            if (sung == null) return _stretch(context, index);
+            final words = position == null
+                ? const <LyricWord>[]
+                : lyricShownWords(sung.words, sung.text, original!);
+            return _bubble(
+              context,
+              second: _chatLines()[at].second,
+              replies: replies,
+              original: original!,
+              readingText: readingText,
+              position: position,
+              words: words,
+              readingWords: readingText == null
+                  ? const []
+                  : readingSweep(words, lineReading!.segments),
+              translated: translated,
+              pending: shown.pending,
+              replace: replace,
+              rtl: rtl,
+              locale: locale,
+            );
+          },
+        ),
       );
     }
     final others =
@@ -520,6 +533,9 @@ class _SungState extends ConsumerState<_Sung> {
     required bool replies,
     required String original,
     required String? readingText,
+    required ValueListenable<Duration>? position,
+    required List<LyricWord> words,
+    required List<LyricWord> readingWords,
     required String? translated,
     required bool pending,
     required bool replace,
@@ -564,6 +580,22 @@ class _SungState extends ConsumerState<_Sung> {
           locale: locale,
           overflow: TextOverflow.ellipsis,
         );
+    Widget swept(Widget row, List<LyricWord> words) => sweptText(
+      row,
+      spans: lyricSweepSpans(words),
+      position: position,
+      unsung: lyricUnsungOnCover,
+    );
+    // A swept small row is in the full ink once sung.
+    Widget smallRow(String text, List<LyricWord> words) => swept(
+      small.deckText(
+        context,
+        text,
+        color: words.isEmpty ? quiet : ink,
+        locale: text == original ? locale : null,
+      ),
+      words,
+    );
 
     Widget shell(
       Key key,
@@ -600,16 +632,10 @@ class _SungState extends ConsumerState<_Sung> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (replace && showTr)
-                      small.deckText(
-                        context,
-                        original,
-                        color: quiet,
-                        locale: locale,
-                      )
+                      smallRow(original, words)
                     else
-                      mainText(original, locale: locale),
-                    if (showReading)
-                      small.deckText(context, readingText, color: quiet),
+                      swept(mainText(original, locale: locale), words),
+                    if (showReading) smallRow(readingText, readingWords),
                     if (under && showTr)
                       if (translated == null)
                         SizedBox(

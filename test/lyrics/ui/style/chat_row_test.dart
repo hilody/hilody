@@ -43,6 +43,27 @@ final _song = Lyrics(
   origin: LyricsOrigin.tag,
 );
 
+/// Three lines sung word by word.
+final _worded = Lyrics(
+  lines: [
+    for (var i = 0; i < 3; i++)
+      LyricLine(
+        Duration(seconds: i * 4),
+        'Line $i',
+        words: [
+          LyricWord(
+            Duration(seconds: i * 4),
+            Duration(seconds: i * 4 + 2),
+            0,
+            6,
+          ),
+        ],
+      ),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
 Finder _bubble(Finder line) =>
     find.descendant(of: line, matching: find.byKey(chatBubbleKey));
 
@@ -103,6 +124,36 @@ void main() {
     );
     await settleScroll(tester);
   }
+
+  for (final dim in LyricsDim.values) {
+    testWidgets('a sung line with word times keeps 80 percent of its unsung '
+        'words at ${dim.name} dim', (tester) async {
+      await open(tester, lyrics: _worded, dim: dim);
+      KTextSweep sweep(String text) => tester.widget(
+        find.ancestor(of: find.text(text), matching: find.byType(KTextSweep)),
+      );
+      expect(sweep('Line 1').unsung, 0.8);
+      expect(sweep('Line 1').position, isNotNull);
+      expect(sweep('Line 0').position, isNull);
+      expect(sweep('Line 2').position, isNull);
+    });
+  }
+
+  testWidgets('a reply is not swept, and reduced motion sweeps nothing', (
+    tester,
+  ) async {
+    await open(tester, lyrics: _worded, translation: true, reply: true);
+    host.container.read(viewBox.notifier).set(readyView({'Line 1': 'Hai'}));
+    await settleScroll(tester);
+    expect(find.text('Hai'), findsOneWidget);
+    expect(
+      find.ancestor(of: find.text('Hai'), matching: find.byType(KTextSweep)),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, lyrics: _worded, disableAnimations: true);
+    expect(find.byType(KTextSweep), findsNothing);
+  });
 
   testWidgets('a jump there and back leaves every row in its state', (
     tester,
