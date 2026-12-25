@@ -113,9 +113,15 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       queueRowInfosProvider.select((m) => m[item.trackId]),
     );
     final source = watchTrackSource(ref, info);
-    final block = info == null
-        ? null
-        : watchTrackBlock(ref, l10n, info, source);
+    final (:block, :stoppedHere) = info == null
+        ? (block: null, stoppedHere: false)
+        : watchRowBlock(
+            ref,
+            l10n,
+            info,
+            source,
+            current: role == QueueRowRole.current,
+          );
     final selecting = sel != null && ref.watch(sel.selecting);
     final duration = info?.durationMs;
     final handle = KDragHandle(
@@ -140,8 +146,11 @@ class _QueueRowState extends ConsumerState<QueueRow> {
           : block == null
           ? trackAlbumLine(info)
           : block.line,
-      broken: block?.broken ?? false,
-      semanticsNote: info == null ? null : sourceNoteOf(l10n, info, source),
+      broken: !stoppedHere && (block?.broken ?? false),
+      line3Strong: stoppedHere,
+      semanticsNote: info == null
+          ? null
+          : rowSemanticsNote(l10n, block, sourceNoteOf(l10n, info, source)),
       leading: TrackRowCover(
         picture: TrackCover(
           art: TrackArt.ofOrNone(info),
@@ -150,6 +159,7 @@ class _QueueRowState extends ConsumerState<QueueRow> {
           radius: KMediaCard.coverRadius,
         ),
         current: role == QueueRowRole.current,
+        mark: !stoppedHere,
         selecting: selecting,
         selected: selected,
       ),
@@ -181,7 +191,7 @@ class _QueueRowState extends ConsumerState<QueueRow> {
         loadingLabel: l10n.playbackRowLoading,
       ),
       // A locked row is simply dimmed, like one already played.
-      dimmed: role == QueueRowRole.played || block != null,
+      dimmed: role == QueueRowRole.played || (!stoppedHere && block != null),
       selected: selected,
       selecting: selecting,
       onTap: () => _tap(block),

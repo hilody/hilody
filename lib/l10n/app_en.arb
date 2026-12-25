@@ -569,6 +569,18 @@
     }
   },
   "playbackUndo": "Undo",
+  "playbackRowFileMissing": "File not found",
+  "playbackRowFileUnreadable": "Couldn’t read the file",
+  "playbackRowSourceNoAnswer": "{source} hasn’t answered",
+  "@playbackRowSourceNoAnswer": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowRemoved": "Removed from the library",
+  "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
   "playbackRowMoveUpNext": "Move up next",
   "playbackRowAlreadyNext": "Already up next",
