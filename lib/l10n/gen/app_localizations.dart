@@ -11292,6 +11292,24 @@ abstract class AppLocalizations {
   /// **'Seek to {time}'**
   String lyricsSeekHint(String time);
 
+  /// No description provided for @lyricsChatGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Interlude'**
+  String get lyricsChatGap;
+
+  /// No description provided for @lyricsChatGapLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Interlude · {seconds} s'**
+  String lyricsChatGapLeft(int seconds);
+
+  /// No description provided for @lyricsChatAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sung again, time {count}'**
+  String lyricsChatAgain(int count);
+
   /// No description provided for @lyricsGapLabel.
   ///
   /// In en, this message translates to:

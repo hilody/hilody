@@ -7,6 +7,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,7 +43,11 @@ void main() {
 
   testWidgets('the style applies off the cover only, and a new one rebuilds '
       'the view', (tester) async {
-    final host = LyricsUiHost(lyrics: LyricsShown(syncedLyrics(5)), line: 1);
+    final host = LyricsUiHost(
+      lyrics: LyricsShown(syncedLyrics(5)),
+      line: 1,
+      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
+    );
     await host.pump(tester, _body());
     final before = tester.state(find.byType(SyncedLyricsView));
     LyricsStyle style() =>

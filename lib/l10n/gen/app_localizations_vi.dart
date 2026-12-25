@@ -7799,6 +7799,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsChatGap => 'Nhạc dạo';
+
+  @override
+  String lyricsChatGapLeft(int seconds) {
+    return 'Nhạc dạo · $seconds giây';
+  }
+
+  @override
+  String lyricsChatAgain(int count) {
+    return 'Hát lại lần $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override

@@ -15,6 +15,8 @@ TextStyle _scaled(TextStyle line, double scale, Color color) => line.copyWith(
 
 Color _syncedColor(BuildContext context, bool current, LyricsDim dim) {
   final onSurface = Theme.of(context).colorScheme.onSurface;
+  final fixed = Theme.of(context).extension<LyricsDimFloor>()?.added;
+  if (fixed != null) return onSurface.withValues(alpha: fixed);
   // Other lines are as dim as the lyrics are, but never dimmer than the sung
   // line's translation (the "no dimming" level would make them brighter).
   final alpha = current

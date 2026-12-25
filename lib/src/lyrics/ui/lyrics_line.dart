@@ -11,10 +11,15 @@ import '../domain/reading/reading_prefs.dart';
 import '../domain/translation/translation_size.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
+import 'style/chat_layout.dart';
+import 'style/chat_row.dart';
 import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 import 'translation/translation_text_styles.dart';
+
+/// Size of the words in a chat bubble, against the line size.
+const double _bubbleScale = 0.8;
 
 /// Scale of the current line.
 const double _currentScale = 1.02;
@@ -50,7 +55,9 @@ class LyricsLine extends StatefulWidget {
     this.reading,
     this.readingSize = ReadingSize.medium,
     this.locale,
-  });
+    this.chat,
+    this.chatLine,
+  }) : assert((chat == null) == (chatLine == null));
 
   final int index;
   final LyricLine line;
@@ -77,6 +84,10 @@ class LyricsLine extends StatefulWidget {
   /// Song script locale (`ja`, `zh`, `ko`) for CJK glyph selection.
   final Locale? locale;
 
+  /// Set for the two-sided chat style, with what stands around this line.
+  final ChatStyle? chat;
+  final ChatLine? chatLine;
+
   @override
   State<LyricsLine> createState() => _LyricsLineState();
 }
@@ -85,9 +96,18 @@ class _LyricsLineState extends State<LyricsLine> {
   double? _builtSize;
   TranslationSize? _builtTrSize;
   ReadingSize? _builtReadingSize;
-  late bool _current = _isCurrent();
+  late LyricPhase _phase = _phaseNow();
 
-  bool _isCurrent() => widget.active.value == widget.index;
+  bool get _current => _phase == LyricPhase.current;
+
+  /// The plain list only tells the sung line from the others.
+  LyricPhase _phaseNow() {
+    final active = widget.active.value;
+    if (active == widget.index) return LyricPhase.current;
+    return widget.chat != null && widget.index < active
+        ? LyricPhase.past
+        : LyricPhase.upcoming;
+  }
 
   @override
   void initState() {
@@ -102,7 +122,7 @@ class _LyricsLineState extends State<LyricsLine> {
       oldWidget.active.removeListener(_onActive);
       widget.active.addListener(_onActive);
     }
-    _current = _isCurrent();
+    _phase = _phaseNow();
   }
 
   @override
@@ -112,8 +132,8 @@ class _LyricsLineState extends State<LyricsLine> {
   }
 
   void _onActive() {
-    final current = _isCurrent();
-    if (current != _current) setState(() => _current = current);
+    final phase = _phaseNow();
+    if (phase != _phase) setState(() => _phase = phase);
   }
 
   /// The text of a line that is not a gap: original alone, with readings,
@@ -124,6 +144,10 @@ class _LyricsLineState extends State<LyricsLine> {
     bool isCurrent,
     Duration duration,
   ) {
+    final chat = widget.chat != null;
+    // In a bubble the line is set smaller; the rows added to it keep the
+    // sizes they have in the list.
+    final base = chat ? style.copyWith(fontSize: widget.size) : style;
     final translation = widget.translation;
     final reading = widget.reading;
     if (translation == null && reading == null) {
@@ -140,7 +164,7 @@ class _LyricsLineState extends State<LyricsLine> {
           ? null
           : lyricsTranslationStyle(
               context,
-              line: style,
+              line: base,
               current: isCurrent,
               dim: widget.dim,
               size: widget.translationSize,
@@ -149,7 +173,7 @@ class _LyricsLineState extends State<LyricsLine> {
           ? null
           : lyricsReplacedOriginalStyle(
               context,
-              line: style,
+              line: base,
               current: isCurrent,
               dim: widget.dim,
               size: widget.translationSize,
@@ -160,7 +184,7 @@ class _LyricsLineState extends State<LyricsLine> {
           ? null
           : lyricsReadingLineStyle(
               context,
-              line: style,
+              line: base,
               current: isCurrent,
               dim: widget.dim,
               size: widget.readingSize,
@@ -172,6 +196,8 @@ class _LyricsLineState extends State<LyricsLine> {
       textAlign: lyricsTextAlign(widget.align),
       duration: duration,
       curve: KMotion.lyricStepCurve,
+      hug: chat,
+      rubyUp: chat ? 1 / _bubbleScale : 1,
     );
   }
 
@@ -190,21 +216,38 @@ class _LyricsLineState extends State<LyricsLine> {
     final duration = snap || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : KMotion.lyricStep;
-    return _listShell(
-      context,
+    final chat = widget.chat;
+    if (chat == null) {
+      return _listShell(
+        context,
+        duration: duration,
+        child: _words(context, duration: duration),
+      );
+    }
+    return ChatRow(
+      data: widget.chatLine!,
+      style: chat,
+      line: widget.line,
+      phase: _phase,
+      dim: widget.dim,
+      align: widget.align,
       duration: duration,
-      child: _words(context, duration: duration),
+      onTap: widget.onTap,
+      words: (context) => _words(context, duration: duration),
     );
   }
 
   /// The words of the line (or the gap mark), styled from [context].
   Widget _words(BuildContext context, {required Duration duration}) {
     final isCurrent = _current;
+    final chat = widget.chat != null;
+    // In a bubble the dim floor alone says how faint a line that is not sung
+    // is, so every setting starts from the faintest the floor raises.
     final style = lyricsLineStyle(
       context,
-      size: widget.size,
+      size: chat ? widget.size * _bubbleScale : widget.size,
       current: isCurrent,
-      dim: widget.dim,
+      dim: chat ? LyricsDim.light : widget.dim,
     );
     return AnimatedDefaultTextStyle(
       style: style,

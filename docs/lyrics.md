@@ -202,7 +202,9 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 | Key | Default | Values / role |
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
-| `lyrics.align` | `start` | `start`, `center` (`LyricsAlign`) |
+| `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
+| `lyrics.style` | `list` | `list`, `chat` (`LyricsStyle`); no picker in the app yet |
+| `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble; not drawn yet |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
 | `lyrics.local_first` | `tag` | `tag`, `lrc` (`LocalFirst`) |
@@ -396,6 +398,19 @@ the previous availability. Errors are reported through `DictStatus`.
     reveals until release.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **Lyrics styles:** `LyricsBody` is the one place that picks the style
+  (`lyrics.style`); the lyrics on the cover and the bottom card stay the list.
+  A style changes the shell of a row and where the sung line stands; seeking,
+  manual scrolling, readings and translation are shared. The view is keyed by
+  the style (and, for chat, the alignment), so a change rebuilds it at the sung
+  line.
+  - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
+    (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
+    a run of more than six lines at its longest wait; stanzas take sides. A
+    music-only stretch of 3 s or more has a bubble that counts down. The foot
+    of the sung bubble stands at 72 % of the height (a row too tall for that:
+    its top at 12 %). A bubble only changes `onSurface` and `LyricsDimFloor`
+    for the words inside it.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
   `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)

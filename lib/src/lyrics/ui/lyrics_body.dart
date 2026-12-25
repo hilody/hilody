@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../media/domain/track_art.dart';
+import '../../playback/state/track_info_providers.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/lyrics_status.dart';
@@ -61,6 +63,9 @@ class LyricsBody extends ConsumerWidget {
         style == LyricsStyle.chat && ref.watch(lyricsChatReplyProvider);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
+    final art = style == LyricsStyle.chat && trackId != null
+        ? TrackArt.ofOrNone(ref.watch(trackInfoProvider(trackId)).value)
+        : TrackArt.none;
     // The lyrics on the cover only show the saved readings: they never ask
     // for a new one.
     if (surface != KLyricsSurface.cover) {
@@ -77,6 +82,7 @@ class LyricsBody extends ConsumerWidget {
           metrics,
           style: style,
           reply: reply,
+          art: art,
           fontScale: fontScale,
           align: align,
           dim: dim,
@@ -104,6 +110,7 @@ class LyricsBody extends ConsumerWidget {
     KLyricsMetrics metrics, {
     required LyricsStyle style,
     required bool reply,
+    required TrackArt art,
     required double fontScale,
     required LyricsAlign align,
     required LyricsDim dim,
@@ -140,7 +147,9 @@ class LyricsBody extends ConsumerWidget {
       style: style,
       lyrics: lyrics,
       lineSize: size,
-      sidePadding: metrics.sidePadding,
+      art: art,
+      bubbleMax: metrics.chatBubbleMax,
+      sidePadding: chat ? metrics.chatSidePadding : metrics.sidePadding,
       viewportHeight: metrics.viewportHeight,
       dim: dim,
       align: align,

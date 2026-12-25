@@ -6117,6 +6117,23 @@
       }
     }
   },
+  "lyricsChatGap": "Interlude",
+  "lyricsChatGapLeft": "Interlude · {seconds} s",
+  "@lyricsChatGapLeft": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsChatAgain": "Sung again, time {count}",
+  "@lyricsChatAgain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lyricsGapLabel": "Instrumental break",
   "lyricsHide": "Hide",
   "lyricsHideLabel": "Hide lyrics until the next song",

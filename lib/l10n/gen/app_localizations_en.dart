@@ -8607,6 +8607,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricsChatGap => 'Interlude';
+
+  @override
+  String lyricsChatGapLeft(int seconds) {
+    return 'Interlude · $seconds s';
+  }
+
+  @override
+  String lyricsChatAgain(int count) {
+    return 'Sung again, time $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Instrumental break';
 
   @override

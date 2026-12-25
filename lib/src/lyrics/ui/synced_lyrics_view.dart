@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
@@ -16,6 +17,8 @@ import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
+import 'style/chat_layout.dart';
+import 'style/chat_row.dart';
 import 'reading/lyrics_dict_prompt.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'synced_lyrics_list.dart';
@@ -52,6 +55,8 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.align,
     required this.autoReturn,
     this.style = LyricsStyle.list,
+    this.art = TrackArt.none,
+    this.bubbleMax = _anyWidth,
     this.trackId,
     this.onDownloadDict,
     this.dictPrompt = true,
@@ -71,6 +76,13 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
 
   /// Fixed for the life of the view: the owner keys it by the style.
   final LyricsStyle style;
+
+  /// Chat style: the cover of the playing song and the widest a bubble may be.
+  /// Its [sidePadding] is the space beside the chat column.
+  final TrackArt art;
+  final double Function({required bool big}) bubbleMax;
+
+  static double _anyWidth({required bool big}) => double.infinity;
 
   /// The track whose translation and per-track reading overrides apply; null
   /// uses global reading settings and shows no translation.
@@ -104,6 +116,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   int get lineCount => widget.lyrics.lines.length;
 
   bool get _chat => widget.style == LyricsStyle.chat;
+
+  /// Worked out once: the view is built for one set of lyrics.
+  late final List<ChatLine> _chatLines = chatLines(widget.lyrics.lines);
 
   @override
   double get anchor => _chat ? _chatAnchor : super.anchor;
@@ -176,6 +191,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       reading: lineReading,
       readingSize: readingSize,
       locale: lyricsLocale,
+      chat: _chat
+          ? ChatStyle(art: widget.art, bubbleMax: widget.bubbleMax)
+          : null,
+      chatLine: _chat ? _chatLines[i] : null,
     );
     return translatedLine(
       trackId: id,
@@ -224,8 +243,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         reading != null && reading.byText.values.any((r) => r.hasRuby);
     final hasReadingLine =
         reading != null && reading.byText.values.any((r) => r.hasText);
+    // A chat line has smaller words and a bubble around them.
     _estimatedLine =
-        scaler.scale(widget.lineSize) * 1.3 +
+        scaler.scale(widget.lineSize * (_chat ? .8 : 1)) * 1.3 +
+        (_chat ? KSpace.x1 : 0) +
         2 * KSpace.x2 +
         KSpace.x1 +
         (hasReadingRuby
@@ -237,10 +258,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         (layout == null
             ? 0
             : scaler.scale(widget.lineSize * trSize.translation) * 1.3);
-    final side = (widget.sidePadding - lyricsLineInset).clamp(
-      0.0,
-      double.infinity,
-    );
+    final side = _chat
+        ? widget.sidePadding
+        : (widget.sidePadding - lyricsLineInset).clamp(0.0, double.infinity);
     return TranslationPresence(
       trackId: id,
       active: layout != null,
@@ -263,6 +283,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               onBackToLine: backToLine,
               estimateExtent: _estimateExtent,
               sidePadding: side,
+              viewportHeight: height,
+              fadeTopOnlyScrolled: _chat,
               topRoom: _chat ? _chatTopRoom : height * anchor,
               bottomRoom: height * (1 - anchor),
               lineCount: lyrics.lines.length,

@@ -24,12 +24,14 @@ class SyncedLyricsList extends StatelessWidget {
     required this.onBackToLine,
     required this.estimateExtent,
     required this.sidePadding,
+    required this.viewportHeight,
     required this.topRoom,
     required this.bottomRoom,
     required this.lineCount,
     required this.builtLines,
     required this.lineBuilder,
     this.creditBuilder,
+    this.fadeTopOnlyScrolled = false,
   });
 
   final ScrollController scroll;
@@ -40,6 +42,7 @@ class SyncedLyricsList extends StatelessWidget {
   final VoidCallback onBackToLine;
   final double Function(int? index, double crossAxisExtent) estimateExtent;
   final double sidePadding;
+  final double viewportHeight;
 
   /// Room above and below, so the first and last lines can reach the anchor.
   final double topRoom;
@@ -48,6 +51,40 @@ class SyncedLyricsList extends StatelessWidget {
   final Map<int, BuildContext> builtLines;
   final Widget Function(BuildContext context, int index) lineBuilder;
   final WidgetBuilder? creditBuilder;
+
+  /// The top edge fades only what has scrolled away, so a list that starts at
+  /// the top does not dim its first line.
+  final bool fadeTopOnlyScrolled;
+
+  /// [child] under the soft top and bottom edges.
+  Widget _faded(Widget child) {
+    Widget mask(double top, Widget? child) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [
+          Color(0x00000000),
+          Color(0xFF000000),
+          Color(0xFF000000),
+          Color(0x00000000),
+        ],
+        stops: [0, top, 1 - _edgeFade, 1],
+      ).createShader(rect),
+      child: child,
+    );
+    if (!fadeTopOnlyScrolled) return mask(_edgeFade, child);
+    return ListenableBuilder(
+      listenable: scroll,
+      builder: (context, child) {
+        final scrolled = scroll.hasClients && viewportHeight > 0
+            ? scroll.offset / viewportHeight
+            : 0.0;
+        return mask(scrolled.clamp(0.0, _edgeFade), child);
+      },
+      child: child,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,20 +105,8 @@ class SyncedLyricsList extends StatelessWidget {
                 child: ScrollConfiguration(
                   behavior: ScrollConfiguration.of(context)
                       .copyWith(scrollbars: false),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x00000000),
-                        Color(0xFF000000),
-                        Color(0xFF000000),
-                        Color(0x00000000),
-                      ],
-                      stops: [0, _edgeFade, 1 - _edgeFade, 1],
-                    ).createShader(rect),
-                    child: SuperListView.builder(
+                  child: _faded(
+                    SuperListView.builder(
                       // Hand the first move to the page even in a single-update drag.
                       dragStartBehavior: scroll is KPullScrollController
                           ? DragStartBehavior.down

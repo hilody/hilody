@@ -19,6 +19,9 @@
       }
     }
   },
+  "lyricsChatGap": "Nhạc dạo",
+  "lyricsChatGapLeft": "Nhạc dạo · {seconds} giây",
+  "lyricsChatAgain": "Hát lại lần {count}",
   "lyricsGapLabel": "Khoảng nhạc không lời",
   "lyricsHide": "Ẩn",
   "lyricsHideLabel": "Ẩn lời tới bài sau",
