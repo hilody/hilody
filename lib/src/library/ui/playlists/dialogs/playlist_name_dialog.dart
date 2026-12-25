@@ -17,8 +17,8 @@ final _log = Logger('library.playlists');
 ///
 /// [submit] gets the cleaned name. Returning normally closes the dialog (the
 /// caller keeps what it needs from the call); throwing keeps it open with a
-/// "could not save" line under the field, so the user can retry. Esc, Back and the scrim
-/// close it without submitting, except while a submit runs.
+/// "could not save" line under the field, so the user can retry. Esc, Back and
+/// the scrim close it without submitting, except while a submit runs.
 class PlaylistNameDialog extends StatefulWidget {
   const PlaylistNameDialog({
     super.key,

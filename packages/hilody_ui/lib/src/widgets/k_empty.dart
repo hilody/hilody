@@ -44,8 +44,7 @@ class KEmpty extends StatelessWidget {
   final List<Widget> actions;
 
   /// The title and message are live regions: a screen reader reads them when
-  /// they appear
-  /// (a state the page reaches by itself, like a failed load).
+  /// they appear (a state the page reaches by itself, like a failed load).
   final bool announce;
 
   /// The state fills a page that runs behind the mobile dock: it centres in
