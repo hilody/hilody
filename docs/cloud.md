@@ -79,7 +79,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
-  `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
+  `cloudLyricsOverride`, `cloudSongRefreshOverride`,
   `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
@@ -233,16 +233,16 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   only once loaded with play intent active, deduped by `(entryId, loadId)`,
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
   for live signed-in accounts whose source `refreshesSongs` schedules unawaited
-  `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
+  `CloudSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
-  logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
+  logged by kind/type only); `songDetailsProvider` (`cloudSongRefreshProvider`)
   and tapping a dimmed gone row (`cloudGoneRetryProvider`) share this
   throttle. A blocked source (`cloudSourceBlockProvider`) is asked for no song
   and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
-  `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
+  `cloudSidecarCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
@@ -285,18 +285,18 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   incoming host rate-limit pauses before and during the wait while keeping the
   shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
-- **Song identity, covers, refresh:** `buildSubsonicTrackRow`
-  (`subsonic_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
+- **Song identity, covers, refresh:** `buildServerTagsRow`
+  (`cloud_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
   item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
   maps OpenSubsonic `replayGain` (ignoring invalid/non-finite fields and old
-  Navidrome all-zero placeholders). `SubsonicCoverImport`
+  Navidrome all-zero placeholders). `CloudCoverRefImport`
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
-  `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
+  `CloudSongRefresh` (`cloud_song_refresh.dart`, wired via `CloudPlayTouch`,
   `songDetailsProvider`, and `cloudGoneRetryProvider`) asks the account's
   `SongRefreshProvider.fetchSong`, fetches covers with `fetchCover`, and runs
   coalesced refresh
@@ -349,7 +349,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
   <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
-  HTTP 200 (`noRange`) to that file. WebDAV listing and `WebDavSidecars` reuse
+  HTTP 200 (`noRange`) to that file. WebDAV listing and `CloudSidecars` reuse
   `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
   `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
   excluding `.mp4`) and skipped folders (including `@Recycle`) match local
@@ -361,7 +361,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   saved excluded rows under live non-absent roots are repaired before GC and
   when unchanged roots skip listing. An excluded file deleted on the server
   stays a `remote` row that fails to play until the user removes it.
-  `WebDavSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
+  `CloudSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
   optional BOM <= 1 MiB). `FolderCoverPass` (32 MiB, `RustCoverMaker.extract`,
   persisting `cover_colors`) matches local cover order: embedded art is fetched
   and tried before sidecars even when a folder sidecar exists, unfetched or

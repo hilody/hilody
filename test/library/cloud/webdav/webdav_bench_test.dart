@@ -100,7 +100,7 @@ void main() {
       if (const bool.fromEnvironment('WEBDAV_LIST_ONLY')) return;
       clock.reset();
       final enriched =
-          await EnrichRunner.webDav(
+          await EnrichRunner.ranged(
             db,
             provider,
             cache,

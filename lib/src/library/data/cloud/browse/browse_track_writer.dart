@@ -23,9 +23,9 @@ import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
-import '../subsonic/subsonic_cover_import.dart';
-import '../subsonic/subsonic_row_builder.dart';
-import '../webdav/webdav_browse_cover_import.dart';
+import '../cloud_cover_ref_import.dart';
+import '../cloud_row_builder.dart';
+import '../cloud_sidecar_cover_import.dart';
 
 /// Most browsed songs one [BrowseTrackWriter.addToLibrary] call takes.
 const maxBrowseLibraryAdd = 1000;
@@ -36,7 +36,7 @@ const maxBrowseEnsureCoverImports = 16;
 
 const _sqlChunk = 500;
 const _coverRefChunk = 250;
-const _webDavDetailsChunk = 200;
+const _sidecarDetailsChunk = 200;
 const _maxConcurrentCoverImports = 4;
 
 final _log = Logger('library.cloud.browse_track_writer');
@@ -76,7 +76,7 @@ typedef _RelinkKey = ({
   int durationMs,
 });
 
-typedef _WebDavSidecarRow = ({
+typedef _SidecarRow = ({
   int trackId,
   String? lrcLocator,
   String? lrcRevision,
@@ -92,8 +92,8 @@ typedef _EnsureOutcome = ({
   bool wroteNames,
   Set<String> affectedAlbumBaseTitles,
   List<CloudSongItem> missingCoverItems,
-  List<_NoLrcHint> noWebDavLrc,
-  Set<String> updatedWebDavLrc,
+  List<_NoLrcHint> noSidecarLrc,
+  Set<String> updatedSidecarLrc,
 });
 
 /// Receipt returned by [BrowseTrackWriter.saveAsNewPlaylist] so Undo can
@@ -119,9 +119,9 @@ class BrowseTrackWriter {
     required this.traitsOf,
     this.covers,
     this.providerFor,
-    this.webDavCovers,
-    this.onNoWebDavLrc,
-    this.onWebDavLrcUpdated,
+    this.sidecarCovers,
+    this.onNoLrc,
+    this.onLrcUpdated,
     int Function()? now,
     this.readRules,
     this.runLibraryPasses,
@@ -129,12 +129,12 @@ class BrowseTrackWriter {
 
   final AppDatabase _db;
   final CloudSourceTraits? Function(String kind) traitsOf;
-  final SubsonicCoverImport? covers;
+  final CloudCoverRefImport? covers;
   final FutureOr<StorageProvider?> Function(String uid)? providerFor;
-  final WebDavBrowseCoverImport? webDavCovers;
+  final CloudSidecarCoverImport? sidecarCovers;
   final void Function(String uid, String lrcLocator, {String? revision})?
-  onNoWebDavLrc;
-  final void Function(String uid, String lrcLocator)? onWebDavLrcUpdated;
+  onNoLrc;
+  final void Function(String uid, String lrcLocator)? onLrcUpdated;
   final int Function() _now;
   final LibraryReadRules Function()? readRules;
   final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
@@ -145,7 +145,7 @@ class BrowseTrackWriter {
   /// Runs in one transaction, reading live library folders inside it. Existing
   /// `present`/`remote` rows are kept untouched (except clearing a stale
   /// `cloud_gone` error and updating remote cover/sidecar refs);
-  /// `hidden`/`missing` rows are promoted to `present` (WebDAV inside a live
+  /// `hidden`/`missing` rows are promoted to `present` (a scanning source inside a live
   /// folder) or `remote` without touching tags or user columns.
   ///
   /// After commit, asynchronously imports missing covers (bounded to
@@ -165,7 +165,7 @@ class BrowseTrackWriter {
       () => _ensureInTx(accountUid, snapshot, stamp),
     );
     _notifyAfterCommit(outcome);
-    _syncWebDavLyricsCache(outcome, accountUid);
+    _syncSidecarLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     final priorityLocator =
         priorityIndex != null &&
@@ -208,7 +208,7 @@ class BrowseTrackWriter {
       return addRemoteWrite(_db, outcome.ids, stamp);
     });
     _notifyAfterCommit(outcome);
-    _syncWebDavLyricsCache(outcome, accountUid);
+    _syncSidecarLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     _importCovers(outcome.sourceId, accountUid, snapshot);
     return added;
@@ -252,7 +252,7 @@ class BrowseTrackWriter {
       ))!;
     });
     _notifyAfterCommit(outcome);
-    _syncWebDavLyricsCache(outcome, accountUid);
+    _syncSidecarLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     _importCovers(outcome.sourceId, accountUid, unique);
     return saved;
@@ -309,7 +309,7 @@ class BrowseTrackWriter {
     if (saved == null || outcome == null) return null;
     final committed = outcome!;
     _notifyAfterCommit(committed);
-    _syncWebDavLyricsCache(committed, accountUid);
+    _syncSidecarLyricsCache(committed, accountUid);
     await _resolveAlbums(committed.affectedAlbumBaseTitles);
     _importCovers(committed.sourceId, accountUid, unique);
     return saved;
@@ -352,7 +352,7 @@ class BrowseTrackWriter {
       );
     });
     _notifyAfterCommit(outcome);
-    _syncWebDavLyricsCache(outcome, accountUid);
+    _syncSidecarLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     _importCovers(outcome.sourceId, accountUid, unique);
     return saved;
@@ -440,11 +440,11 @@ class BrowseTrackWriter {
     final missingCoverLocators = <String>{};
     final existingCoverRefs = <({int trackId, String? coverSrc})>[];
     final existingExtraTags = <({int trackId, String? extraTags})>[];
-    final backfillPresentWebDavDetails = <_WebDavSidecarRow>[];
-    final replaceRemoteWebDavDetails = <_WebDavSidecarRow>[];
-    final resetWebDavCoverIds = <int>[];
-    final noWebDavLrc = <_NoLrcHint>[];
-    final updatedWebDavLrc = <String>{};
+    final backfillPresentSidecarDetails = <_SidecarRow>[];
+    final replaceRemoteSidecarDetails = <_SidecarRow>[];
+    final resetSidecarCoverIds = <int>[];
+    final noSidecarLrc = <_NoLrcHint>[];
+    final updatedSidecarLrc = <String>{};
 
     void enqueueMissingCover(CloudSongItem item) {
       if (missingCoverLocators.add(item.locator)) {
@@ -452,14 +452,14 @@ class BrowseTrackWriter {
       }
     }
 
-    void recordWebDavLyricsHint(CloudSongItem item, String? trackRevision) {
+    void recordSidecarLyricsHint(CloudSongItem item, String? trackRevision) {
       final lrc = item.lrcLocator;
       if (lrc != null && lrc.isNotEmpty) {
-        updatedWebDavLrc.add(lrc);
+        updatedSidecarLrc.add(lrc);
       } else if (item.sidecarsListed) {
-        final derived = derivedWebDavLrcLocator(item.locator);
+        final derived = derivedLrcLocator(item.locator);
         if (derived != null) {
-          noWebDavLrc.add((locator: derived, revision: trackRevision));
+          noSidecarLrc.add((locator: derived, revision: trackRevision));
         }
       }
     }
@@ -524,10 +524,10 @@ class BrowseTrackWriter {
               ? item.lrcLocator
               : null;
           final coverSrc = row.coverKey == null && row.coverSrc == null
-              ? _webDavCoverSrc(item)
+              ? _sidecarCoverSrc(item)
               : null;
           if (lrc != null || coverSrc != null) {
-            backfillPresentWebDavDetails.add((
+            backfillPresentSidecarDetails.add((
               trackId: row.id,
               lrcLocator: lrc,
               lrcRevision: lrc == null ? null : item.lrcRevision,
@@ -535,7 +535,7 @@ class BrowseTrackWriter {
             ));
           }
         } else {
-          // Browsed remote WebDAV row: refresh changed/removed sidecars.
+          // Browsed remote source row: refresh changed/removed sidecars.
           final hasExplicitLrc =
               item.lrcLocator != null && item.lrcLocator!.isNotEmpty;
           final nextLrc = hasExplicitLrc
@@ -544,14 +544,14 @@ class BrowseTrackWriter {
           final nextLrcRev = hasExplicitLrc
               ? item.lrcRevision
               : (item.sidecarsListed ? null : row.lrcRevision);
-          final itemCoverSrc = _webDavCoverSrc(item);
+          final itemCoverSrc = _sidecarCoverSrc(item);
           final nextCoverSrc =
               itemCoverSrc ?? (item.sidecarsListed ? null : row.coverSrc);
           final lrcChanged =
               nextLrc != row.lrcLocator || nextLrcRev != row.lrcRevision;
           final coverChanged = nextCoverSrc != row.coverSrc;
           if (lrcChanged || coverChanged) {
-            replaceRemoteWebDavDetails.add((
+            replaceRemoteSidecarDetails.add((
               trackId: row.id,
               lrcLocator: nextLrc,
               lrcRevision: nextLrcRev,
@@ -559,12 +559,12 @@ class BrowseTrackWriter {
             ));
           }
           if (coverChanged) {
-            resetWebDavCoverIds.add(row.id);
+            resetSidecarCoverIds.add(row.id);
             if (nextCoverSrc != null) {
               enqueueMissingCover(item);
             }
           }
-          recordWebDavLyricsHint(item, row.revision);
+          recordSidecarLyricsHint(item, row.revision);
         }
       } else {
         enqueueMissingCover(item);
@@ -572,7 +572,7 @@ class BrowseTrackWriter {
           newPresent.add(item);
         } else {
           newRemote.add(item);
-          recordWebDavLyricsHint(item, item.revision);
+          recordSidecarLyricsHint(item, item.revision);
         }
       }
     }
@@ -586,14 +586,14 @@ class BrowseTrackWriter {
     if (existingExtraTags.isNotEmpty) {
       await _writeExtraTags(existingExtraTags);
     }
-    if (backfillPresentWebDavDetails.isNotEmpty) {
-      await _backfillWebDavSidecars(backfillPresentWebDavDetails);
+    if (backfillPresentSidecarDetails.isNotEmpty) {
+      await _backfillSidecars(backfillPresentSidecarDetails);
     }
-    if (replaceRemoteWebDavDetails.isNotEmpty) {
-      await _replaceWebDavSidecars(replaceRemoteWebDavDetails);
+    if (replaceRemoteSidecarDetails.isNotEmpty) {
+      await _replaceSidecars(replaceRemoteSidecarDetails);
     }
-    if (resetWebDavCoverIds.isNotEmpty) {
-      await _resetWebDavCovers(resetWebDavCoverIds, now);
+    if (resetSidecarCoverIds.isNotEmpty) {
+      await _resetSidecarCovers(resetSidecarCoverIds, now);
     }
 
     final rules = readRules?.call();
@@ -608,7 +608,7 @@ class BrowseTrackWriter {
     if (relinkGone &&
         (traitsOf(source.kind)?.refreshesSongs ?? false) &&
         newRemote.isNotEmpty) {
-      remainingNewRemote = await _relinkGoneSubsonic(
+      remainingNewRemote = await _relinkGone(
         source: source,
         items: newRemote,
         now: now,
@@ -661,8 +661,8 @@ class BrowseTrackWriter {
       wroteNames: nameEntries.isNotEmpty,
       affectedAlbumBaseTitles: affectedAlbumBaseTitles,
       missingCoverItems: filteredMissingCovers,
-      noWebDavLrc: noWebDavLrc,
-      updatedWebDavLrc: updatedWebDavLrc,
+      noSidecarLrc: noSidecarLrc,
+      updatedSidecarLrc: updatedSidecarLrc,
     );
   }
 
@@ -711,7 +711,7 @@ class BrowseTrackWriter {
     return out;
   }
 
-  Future<List<CloudSongItem>> _relinkGoneSubsonic({
+  Future<List<CloudSongItem>> _relinkGone({
     required Source source,
     required List<CloudSongItem> items,
     required int now,
@@ -1053,7 +1053,7 @@ class BrowseTrackWriter {
       }
       builtTracks.add(
         hasFileNames
-            ? _buildWebDavRow(
+            ? _buildFileNameRow(
                 item,
                 source,
                 now,
@@ -1084,7 +1084,7 @@ class BrowseTrackWriter {
 
     final coverRefs = <({int trackId, String? coverSrc})>[];
     final extraTagRows = <({int trackId, String? extraTags})>[];
-    final webDavSidecars = <_WebDavSidecarRow>[];
+    final sidecarRows = <_SidecarRow>[];
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       final id = ids[i];
@@ -1121,9 +1121,9 @@ class BrowseTrackWriter {
       }
       final lrc = item.lrcLocator;
       final hasLrc = lrc != null && lrc.isNotEmpty;
-      final coverSrc = _webDavCoverSrc(item);
+      final coverSrc = _sidecarCoverSrc(item);
       if (hasLrc || coverSrc != null) {
-        webDavSidecars.add((
+        sidecarRows.add((
           trackId: id,
           lrcLocator: hasLrc ? lrc : null,
           lrcRevision: hasLrc ? item.lrcRevision : null,
@@ -1137,16 +1137,16 @@ class BrowseTrackWriter {
     if (extraTagRows.isNotEmpty) {
       await _writeExtraTags(extraTagRows);
     }
-    if (webDavSidecars.isNotEmpty) {
-      await _backfillWebDavSidecars(webDavSidecars);
+    if (sidecarRows.isNotEmpty) {
+      await _backfillSidecars(sidecarRows);
     }
   }
 
-  Future<void> _backfillWebDavSidecars(List<_WebDavSidecarRow> entries) async {
-    for (var from = 0; from < entries.length; from += _webDavDetailsChunk) {
-      final end = from + _webDavDetailsChunk > entries.length
+  Future<void> _backfillSidecars(List<_SidecarRow> entries) async {
+    for (var from = 0; from < entries.length; from += _sidecarDetailsChunk) {
+      final end = from + _sidecarDetailsChunk > entries.length
           ? entries.length
-          : from + _webDavDetailsChunk;
+          : from + _sidecarDetailsChunk;
       final part = entries.sublist(from, end);
       await _db.customInsert(
         'INSERT INTO track_details (track_id, lrc_locator, lrc_revision, cover_src) VALUES '
@@ -1169,11 +1169,11 @@ class BrowseTrackWriter {
     }
   }
 
-  Future<void> _replaceWebDavSidecars(List<_WebDavSidecarRow> entries) async {
-    for (var from = 0; from < entries.length; from += _webDavDetailsChunk) {
-      final end = from + _webDavDetailsChunk > entries.length
+  Future<void> _replaceSidecars(List<_SidecarRow> entries) async {
+    for (var from = 0; from < entries.length; from += _sidecarDetailsChunk) {
+      final end = from + _sidecarDetailsChunk > entries.length
           ? entries.length
-          : from + _webDavDetailsChunk;
+          : from + _sidecarDetailsChunk;
       final part = entries.sublist(from, end);
       await _db.customInsert(
         'INSERT INTO track_details (track_id, lrc_locator, lrc_revision, cover_src) VALUES '
@@ -1195,7 +1195,7 @@ class BrowseTrackWriter {
     }
   }
 
-  Future<void> _resetWebDavCovers(List<int> ids, int now) async {
+  Future<void> _resetSidecarCovers(List<int> ids, int now) async {
     for (var from = 0; from < ids.length; from += _sqlChunk) {
       final end = from + _sqlChunk > ids.length ? ids.length : from + _sqlChunk;
       final part = ids.sublist(from, end);
@@ -1258,7 +1258,7 @@ class BrowseTrackWriter {
     }
   }
 
-  BuiltTrack _buildWebDavRow(
+  BuiltTrack _buildFileNameRow(
     CloudSongItem item,
     Source source,
     int now,
@@ -1314,16 +1314,16 @@ class BrowseTrackWriter {
     }
   }
 
-  void _syncWebDavLyricsCache(_EnsureOutcome outcome, String accountUid) {
-    final clear = onWebDavLrcUpdated;
+  void _syncSidecarLyricsCache(_EnsureOutcome outcome, String accountUid) {
+    final clear = onLrcUpdated;
     if (clear != null) {
-      for (final locator in outcome.updatedWebDavLrc) {
+      for (final locator in outcome.updatedSidecarLrc) {
         clear(accountUid, locator);
       }
     }
-    final mark = onNoWebDavLrc;
+    final mark = onNoLrc;
     if (mark != null) {
-      for (final hint in outcome.noWebDavLrc) {
+      for (final hint in outcome.noSidecarLrc) {
         mark(accountUid, hint.locator, revision: hint.revision);
       }
     }
@@ -1341,7 +1341,7 @@ class BrowseTrackWriter {
       priorityLocator,
     );
     _importCovers(outcome.sourceId, accountUid, ordered, maxRefs: maxRefs);
-    _importWebDavCovers(
+    _importSidecarCovers(
       outcome.sourceId,
       accountUid,
       ordered,
@@ -1383,20 +1383,20 @@ class BrowseTrackWriter {
     );
   }
 
-  void _importWebDavCovers(
+  void _importSidecarCovers(
     int sourceId,
     String accountUid,
     List<CloudSongItem> items, {
     int? maxRefs,
   }) {
-    final coverImport = webDavCovers;
+    final coverImport = sidecarCovers;
     final resolveProvider = providerFor;
     if (coverImport == null || resolveProvider == null) return;
     final refs = <({String coverLocator, String coverSrc})>[];
     final seen = <String>{};
     for (final item in items) {
       final locator = item.coverLocator;
-      final coverSrc = _webDavCoverSrc(item);
+      final coverSrc = _sidecarCoverSrc(item);
       if (locator != null &&
           locator.isNotEmpty &&
           coverSrc != null &&
@@ -1407,7 +1407,7 @@ class BrowseTrackWriter {
     }
     if (refs.isEmpty) return;
     unawaited(
-      _runWebDavCoverImport(
+      _runSidecarCoverImport(
         coverImport,
         resolveProvider,
         sourceId,
@@ -1417,8 +1417,8 @@ class BrowseTrackWriter {
     );
   }
 
-  Future<void> _runWebDavCoverImport(
-    WebDavBrowseCoverImport coverImport,
+  Future<void> _runSidecarCoverImport(
+    CloudSidecarCoverImport coverImport,
     FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,
@@ -1461,7 +1461,7 @@ class BrowseTrackWriter {
   }
 
   Future<void> _runCoverImport(
-    SubsonicCoverImport coverImport,
+    CloudCoverRefImport coverImport,
     FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,
@@ -1518,7 +1518,7 @@ bool _inLiveFolder(String locator, List<({String from, String to})?> ranges) {
   return false;
 }
 
-String? _webDavCoverSrc(CloudSongItem item) {
+String? _sidecarCoverSrc(CloudSongItem item) {
   final locator = item.coverLocator;
   if (locator == null || locator.isEmpty) return null;
   final rev = item.coverRevision;

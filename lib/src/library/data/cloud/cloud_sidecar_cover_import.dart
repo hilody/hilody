@@ -1,16 +1,16 @@
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
-import '../../../../database/database.dart';
-import '../../scan/native_cover_import.dart';
-import '../cloud_cover_import.dart';
+import '../../../database/database.dart';
+import '../scan/native_cover_import.dart';
+import 'cloud_cover_import.dart';
 
 final _log = Logger('library.cloud.webdav_browse_cover_import');
 
-/// Imports sidecar artwork for browsed WebDAV tracks into the shared cover
+/// Imports sidecar artwork for browsed source tracks into the shared cover
 /// cache. Concurrent calls for the same `(sourceId, coverSrc)` share work.
-class WebDavBrowseCoverImport {
-  WebDavBrowseCoverImport(
+class CloudSidecarCoverImport {
+  CloudSidecarCoverImport(
     this.db,
     this.outDir, {
     this.importer = const RustCoverImporter(),

@@ -2,22 +2,22 @@ import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
+import 'package:hilody/src/library/data/cloud/cloud_row_builder.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
-import '../../../database/support/test_db.dart';
+import '../../database/support/test_db.dart';
 
-import '../../../support/test_cloud_connections.dart';
+import '../../support/test_cloud_connections.dart';
 
 void main() {
   test(
     'buildSubsonicTrackRow stores ReplayGain with rg kind and cloudTagsVersion',
     () {
-      final built = buildSubsonicTrackRow(
+      final built = buildServerTagsRow(
         sourceId: 3,
         sourceUid: 'sub-1',
         locator: 'tr-1',

@@ -72,7 +72,7 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
         () {
           final stem = fileStemOf(item.key).toLowerCase();
           final lrc = sidecars['$stem.lrc'];
-          final cover = matchWebDavSidecarCover(sidecars, stem);
+          final cover = matchSidecarCover(sidecars, stem);
           return CloudSongItem(
             accountUid: accountUid,
             locator: item.key,

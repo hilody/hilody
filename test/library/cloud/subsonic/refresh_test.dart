@@ -5,8 +5,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
@@ -68,7 +68,7 @@ void main() {
   late int id, source;
   late Map<String, Object> song;
   late _Importer importer;
-  late SubsonicSongRefresh refresh;
+  late CloudSongRefresh refresh;
   late SubsonicProvider? provider;
   late List<String> failures;
   int? code;
@@ -128,14 +128,14 @@ void main() {
     });
     importer = _Importer();
     provider = server.provider;
-    refresh = SubsonicSongRefresh(
+    refresh = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (uid) async {
         failures.add(uid);
       },
-      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      covers: CloudCoverRefImport(db, 'unused', importer: importer),
     );
   });
 
@@ -274,12 +274,12 @@ void main() {
     song['albumArtists'] = [
       {'name': 'Duo/Band'},
     ];
-    final customRefresh = SubsonicSongRefresh(
+    final customRefresh = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (_) async {},
-      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      covers: CloudCoverRefImport(db, 'unused', importer: importer),
       readRules: () => LibraryReadRules(
         separators: const [';', '|'],
         keepWhole: const ['Duo/Band'],
@@ -347,7 +347,7 @@ void main() {
       locator: 'a.mp3',
     );
     final asked = <String>[];
-    await SubsonicSongRefresh(
+    await CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) {
@@ -355,7 +355,7 @@ void main() {
         return null;
       },
       reportAuthFailed: (_) async {},
-      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      covers: CloudCoverRefImport(db, 'unused', importer: importer),
     ).refresh(dav);
     expect(asked, isEmpty);
   });
@@ -366,7 +366,7 @@ void main() {
     addTearDown(sub.cancel);
     final http = _Offline(SourceNetErrorKind.timeout);
     addTearDown(http.close);
-    await SubsonicCoverImport(db, 'unused', importer: importer).load(
+    await CloudCoverRefImport(db, 'unused', importer: importer).load(
       source,
       'art-1',
       SubsonicProvider(SubsonicClient.login(http, server.address, 'u', 'p')),
@@ -389,7 +389,7 @@ void main() {
         palette: [0xFF112233, 0xFF445566],
       ),
     );
-    await SubsonicCoverImport(
+    await CloudCoverRefImport(
       db,
       'unused',
       importer: colored,
@@ -407,7 +407,7 @@ void main() {
     final sub = Logger.root.onRecord.listen(logs.add);
     addTearDown(sub.cancel);
 
-    await SubsonicCoverImport(
+    await CloudCoverRefImport(
       db,
       'unused',
       importer: _Importer(error: const FileSystemException('secret-path')),
@@ -422,7 +422,7 @@ void main() {
     );
 
     await expectLater(
-      SubsonicCoverImport(
+      CloudCoverRefImport(
         db,
         'unused',
         importer: _Importer(error: StateError('bug')),
@@ -435,12 +435,12 @@ void main() {
     'unchanged revision still imports missing artwork when cover_key is null',
     () async {
       song['coverArt'] = 'art-same';
-      final failingRefresh = SubsonicSongRefresh(
+      final failingRefresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == 'account' ? provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           'unused',
           importer: _Importer(error: const FileSystemException('transient')),
@@ -457,12 +457,12 @@ void main() {
 
   test('refresh runs library album grouping pass for old and new albums when album changes', () async {
     final passedKeys = <Set<String>>[];
-    final groupingRefresh = SubsonicSongRefresh(
+    final groupingRefresh = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
       reportAuthFailed: (_) async {},
-      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      covers: CloudCoverRefImport(db, 'unused', importer: importer),
       runLibraryPasses: (keys) async => passedKeys.add(keys),
     );
 
@@ -480,7 +480,7 @@ void main() {
 
   Future<
     ({
-      SubsonicSongRefresh refresher,
+      CloudSongRefresh refresher,
       Completer<void> started,
       Completer<void> release,
       SubsonicProvider heldProvider,
@@ -531,12 +531,12 @@ void main() {
       SubsonicClient.login(http, addr, 'u', 'p'),
     );
     SubsonicProvider? current = heldProvider;
-    final refresher = SubsonicSongRefresh(
+    final refresher = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? current : null,
       reportAuthFailed: (_) async {},
-      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      covers: CloudCoverRefImport(db, 'unused', importer: importer),
     );
     return (
       refresher: refresher,

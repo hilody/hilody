@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/library/data/cloud/webdav/webdav_sidecars.dart';
+import 'package:hilody/src/library/data/cloud/cloud_sidecars.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 void main() {
   test(
     'scope lyrics and artwork to their directory and skip oversized images',
     () {
-      final index = WebDavSidecars();
+      final index = CloudSidecars();
       for (final name in [
         'Track.LRC',
         'cover.jpeg',
@@ -30,7 +30,7 @@ void main() {
   );
 
   test('keeps dotfile stems intact when matching sidecars', () {
-    final index = WebDavSidecars()
+    final index = CloudSidecars()
       ..add(const RemoteEntry(locator: 'A/.lrc', name: '.lrc', size: 1))
       ..add(
         const RemoteEntry(

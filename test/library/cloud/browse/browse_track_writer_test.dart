@@ -19,10 +19,10 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
-import 'package:hilody/src/library/data/cloud/webdav/webdav_browse_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_row_builder.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_sidecar_cover_import.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart'
     as library_passes;
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
@@ -116,7 +116,7 @@ class _FakeCoverImporter implements CoverImporter {
   }
 }
 
-class _CountingCoverImport extends SubsonicCoverImport {
+class _CountingCoverImport extends CloudCoverRefImport {
   _CountingCoverImport(
     super.db,
     super.outDir, {
@@ -630,12 +630,12 @@ void main() {
       expect((await trackById(ids.single.value)).revision, isNull);
 
       await installUpdateCounter();
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           'unused',
           importer: _FakeCoverImporter(),
@@ -1678,12 +1678,12 @@ void main() {
           expect(stored.revision, expectedDetailRevision);
 
           await installUpdateCounter();
-          final refresh = SubsonicSongRefresh(
+          final refresh = CloudSongRefresh(
             db,
             traitsOf: testTraitsOf,
             providerFor: (uid) => uid == subsonicUid ? server.provider : null,
             reportAuthFailed: (_) async {},
-            covers: SubsonicCoverImport(
+            covers: CloudCoverRefImport(
               db,
               'unused',
               importer: _FakeCoverImporter(),
@@ -1748,7 +1748,7 @@ void main() {
       };
 
       // Confirm default rules would diverge on both artist splitting and keep-whole.
-      final defaultBuilt = buildSubsonicTrackRow(
+      final defaultBuilt = buildServerTagsRow(
         sourceId: subsonicSourceId,
         sourceUid: subsonicUid,
         locator: 'split-1',
@@ -1824,12 +1824,12 @@ void main() {
 
       // Change only an unrelated fingerprinted field so refresh must rebuild.
       rawSong['musicBrainzId'] = 'mb-changed';
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           'unused',
           importer: _FakeCoverImporter(),
@@ -2792,7 +2792,7 @@ void main() {
         fetchedCovers.add(locator);
         return Ok(Uint8List.fromList([137, 80, 78, 71]));
       });
-      final webDavCovers = WebDavBrowseCoverImport(
+      final sidecarCovers = CloudSidecarCoverImport(
         db,
         'unused-out-dir',
         importer: importer,
@@ -2801,7 +2801,7 @@ void main() {
         db,
         traitsOf: testTraitsOf,
         now: () => clock,
-        webDavCovers: webDavCovers,
+        sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
       );
 
@@ -2843,7 +2843,7 @@ void main() {
         if (!returnBytes) return const Ok(null);
         return Ok(Uint8List.fromList([137, 80, 78, 71]));
       });
-      final webDavCovers = WebDavBrowseCoverImport(
+      final sidecarCovers = CloudSidecarCoverImport(
         db,
         'unused-out-dir',
         importer: importer,
@@ -2852,9 +2852,9 @@ void main() {
         db,
         traitsOf: testTraitsOf,
         now: () => clock,
-        webDavCovers: webDavCovers,
+        sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
-        onWebDavLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
+        onLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
       );
 
       // 1. Existing remote WebDAV row initially has no sidecars at all.
@@ -3007,7 +3007,7 @@ void main() {
         fetchedCovers.add(locator);
         return Ok(Uint8List.fromList([137, 80, 78, 71]));
       });
-      final webDavCovers = WebDavBrowseCoverImport(
+      final sidecarCovers = CloudSidecarCoverImport(
         db,
         'unused-out-dir',
         importer: importer,
@@ -3016,7 +3016,7 @@ void main() {
         db,
         traitsOf: testTraitsOf,
         now: () => clock,
-        webDavCovers: webDavCovers,
+        sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
       );
 

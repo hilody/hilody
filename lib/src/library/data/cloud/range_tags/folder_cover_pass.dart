@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../domain/cloud/range_tags/tag_budget.dart';
-import '../webdav/webdav_sidecars.dart';
+import '../cloud_sidecars.dart';
 
 typedef ExtractFolderCover = Future<String?> Function(
   String path, {
@@ -29,7 +29,7 @@ final class FolderCoverSkipped implements Exception {
 /// Keep one pass per account scan so folders spanning batches share a key.
 final class FolderCoverPass {
   FolderCoverPass(this.index, this.extract, {this.limit = 32 * 1024 * 1024});
-  final WebDavSidecars index;
+  final CloudSidecars index;
   final ExtractFolderCover extract;
   final int limit;
   final keys = <String, String?>{};

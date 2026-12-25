@@ -1,17 +1,17 @@
 import '../posix_path.dart';
 import 'remote_entry.dart';
 
-/// Maximum size for a WebDAV sidecar cover image (32 MiB).
-const maxWebDavSidecarCoverBytes = 32 * 1024 * 1024;
+/// Maximum size for a sidecar cover image (32 MiB).
+const maxSidecarCoverBytes = 32 * 1024 * 1024;
 
-/// Matches a WebDAV sidecar cover for [stem] (lowercased audio filename stem)
+/// Matches a sidecar cover for [stem] (lowercased audio filename stem)
 /// from [siblings] (lowercased sibling filename -> [RemoteEntry]), enforcing
-/// [maxBytes]. Shared by Depth-1 folder browse and WebDAV library scans so both
+/// [maxBytes]. Shared by Depth-1 folder browse and library scans so both
 /// paths produce identical `cover_src` values.
-RemoteEntry? matchWebDavSidecarCover(
+RemoteEntry? matchSidecarCover(
   Map<String, RemoteEntry> siblings,
   String stem, {
-  int maxBytes = maxWebDavSidecarCoverBytes,
+  int maxBytes = maxSidecarCoverBytes,
 }) {
   for (final name in [stem, 'cover', 'folder', 'front']) {
     for (final ext in const ['jpg', 'jpeg', 'png']) {
@@ -24,9 +24,9 @@ RemoteEntry? matchWebDavSidecarCover(
   return null;
 }
 
-/// Derives the sibling `<stem>.lrc` locator for a WebDAV audio [locator], or
+/// Derives the sibling `<stem>.lrc` locator for an audio [locator], or
 /// `null` when [locator] has no filename stem.
-String? derivedWebDavLrcLocator(String locator) {
+String? derivedLrcLocator(String locator) {
   final stem = fileStemOf(locator);
   if (stem.isEmpty) return null;
   final folder = folderKeyOf(locator);
