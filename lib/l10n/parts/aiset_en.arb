@@ -941,5 +941,63 @@
         "type": "String"
       }
     }
+  },
+  "aiSetStoreTitle": "Skill store",
+  "aiSetStoreSearchHint": "Search name, description, author",
+  "aiSetStoreNewer": "{count, plural, one{1 skill needs a newer Hilody} other{{count} skills need a newer Hilody}}",
+  "@aiSetStoreNewer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreNote": "A skill is only instructions for the AI and runs no code. Every change still follows the permissions of the chat.",
+  "aiSetStoreNoMatch": "No matching skills.",
+  "aiSetStoreOffline": "No network. Showing installed skills only.",
+  "aiSetStoreListFailed": "Couldn’t read the skill list.",
+  "aiSetStoreFilterTools": "Tools",
+  "aiSetStoreShowing": "{count, plural, one{Showing 1 skill} other{Showing {count} skills}}",
+  "@aiSetStoreShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreNoRepoWithSkills": "No repository has skills yet",
+  "aiSetStoreNoRepoBody": "Skills come from repositories: lists of skills published by their makers. Add a repository you trust.",
+  "aiSetStoreReposFooter": "This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.",
+  "aiSetStoreAllDone": "{count, plural, one{Updated 1 skill} other{Updated {count} skills}}",
+  "@aiSetStoreAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllDoneAlone": "{count, plural, one{Updated 1 skill.} other{Updated {count} skills.}}",
+  "@aiSetStoreAllDoneAlone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllReview": "{count, plural, one{1 needs review before updating} other{{count} need review before updating}}",
+  "@aiSetStoreAllReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllFailed": "{count, plural, one{1 skill failed} other{{count} skills failed}}",
+  "@aiSetStoreAllFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

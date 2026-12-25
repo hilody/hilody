@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show AxisDirection, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
@@ -12,9 +12,10 @@ import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/skills/page/skill_page.dart';
 import 'package:hilody/src/screens/skills/skill_paths.dart';
+import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart' show FilledButton, TextField;
 
 import '../test/support/icon_button_finders.dart';
 import 'support/harness.dart';
@@ -37,7 +38,7 @@ const _writes = 'tidy-playlist';
 /// Self-check of the page of a repository skill, on the real app with the real
 /// catalog (needs the network, makes no sound): adds the repository, installs
 /// each listed skill from its page, updates two of them after lowering their
-/// stored version, switches "/", copies one and removes them. Removes the
+/// stored version, searches, filters and updates all from the store, switches "/", copies one and removes them. Removes the
 /// repository, the skills and the copy it made.
 ///
 /// Linux, from `hilody-community/`:
@@ -203,6 +204,93 @@ void main() {
         () async => await versionOf(ids[_writes]!) == versions[_writes],
         what: '$_writes updated',
       );
+
+      // The store: search, filter, then "update all" with one of the two new
+      // versions to be read first.
+      for (final id in versions.keys) {
+        await sql(
+          'UPDATE ai_store_skills SET version = 0, '
+          "instructions = instructions || ' y' WHERE install_id = ?",
+          [ids[id]!],
+        );
+      }
+      router.go('/library/songs');
+      await settle();
+      router.go(SkillPaths.home);
+      await app.pumpUntil(
+        () => find.byType(SkillStorePage).evaluate().isNotEmpty,
+        what: 'the store',
+      );
+      await settle();
+      final store = AppLocalizations.of(
+        tester.element(find.byType(SkillStorePage)),
+      );
+      final names = {
+        for (final skill in await container.read(storeSkillRowsProvider).all())
+          skill.skill.id: skill.skill.name,
+      };
+      // The page's own list, not the sideways one inside the search field.
+      final list = find
+          .descendant(
+            of: find.byType(SkillStorePage),
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      // The list is lazy: what is below the screen is built once scrolled to.
+      Future<void> scrollTo(Finder finder) async {
+        await tester.scrollUntilVisible(finder, 200, scrollable: list);
+        await settle();
+      }
+
+      await shot('store');
+      if (!Platform.isAndroid) {
+        tester.view.physicalSize = const Size(900, 900);
+        await settle();
+        await shot('store-900');
+        tester.view.physicalSize = const Size(1280, 900);
+        await settle();
+      }
+
+      final search = find.descendant(
+        of: find.byType(SkillStorePage),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(search, names[ids[_writes]]!);
+      await settle();
+      expect(find.text(names[ids[_writes]]!), findsWidgets);
+      expect(find.text(names[ids[_readOnly]]!), findsNothing);
+      await shot('store-search');
+      await tester.enterText(search, '');
+      await settle();
+
+      await tap(byAnyIconButton(store.pluginsFilterTooltip), 'Lọc');
+      await tap(find.text(store.aiSetSkillToolWrite).last, 'Sửa dữ liệu chip');
+      await shot('store-filter');
+      await tap(find.text(store.pluginsFilterDone), 'Xong');
+      expect(find.text(names[ids[_readOnly]]!), findsNothing);
+      await tap(byAnyIconButton(store.pluginsFilterTooltip), 'Lọc again');
+      await tap(find.text(store.skinsFilterReset), 'Đặt lại');
+      await tap(find.text(store.pluginsFilterDone), 'Xong again');
+      await scrollTo(find.text(names[ids[_readOnly]]!));
+
+      final updateAll = find.text(store.pluginsUpdateAll(2));
+      await tester.scrollUntilVisible(updateAll, -200, scrollable: list);
+      await tap(updateAll, 'Cập nhật tất cả');
+      await app.pumpUntil(
+        () async => await versionOf(ids[_readOnly]!) == versions[_readOnly],
+        what: '$_readOnly updated with the rest',
+      );
+      await app.pumpUntil(
+        () => find
+            .textContaining(store.aiSetStoreAllReview(1))
+            .evaluate()
+            .isNotEmpty,
+        what: 'the summary of update all',
+      );
+      expect(await versionOf(ids[_writes]!), 0);
+      await shot('store-update-all');
 
       await open(ids[_readOnly]!);
       await tap(find.byType(KSwitch), 'the "/" switch');

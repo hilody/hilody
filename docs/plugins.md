@@ -385,7 +385,8 @@ Routes (`lib/src/screens/plugins/plugin_routes.dart`, `PluginPaths`):
 `/settings/plugins` (`?kind=lyrics|translate|streaming|metadata|aiChat` pre-fills first
 `#tag` via `storeSearchForKind`; unknown kinds such as `seekbar` are ignored),
 `/settings/plugins/repositories` (`RepositoriesPage`, shared with Cửa hàng skin
-at `/settings/skins/repositories`), `/settings/plugins/p/:installId`
+at `/settings/skins/repositories` and Cửa hàng skill at
+`/settings/ai/skills/store/repositories`), `/settings/plugins/p/:installId`
 (`PluginPage`, `?section=config` via `pluginPageLocation`),
 `/settings/plugins/p/:installId/logs` (`PluginLogsPage`).
 

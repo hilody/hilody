@@ -9,6 +9,7 @@ import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../../plugins/state/suggested_repos_provider.dart';
 import '../../settings/ui/settings_scaffold.dart';
+import '../../skills/skill_paths.dart';
 import '../../skins/skin_paths.dart';
 import '../plugin_paths.dart';
 import 'add_repository_dialog.dart';
@@ -17,13 +18,16 @@ import 'repo_suggestions.dart';
 import 'repository_row.dart';
 
 /// Repository: the repositories the user added, a refresh button in the
-/// header and a floating button to add one. Shared by Kho plugin and Cửa hàng
-/// skin; when [fromSkins] is true, ← returns to Cửa hàng skin. Below the list,
-/// from either store, the suggested repositories that are left to add.
-class RepositoriesPage extends ConsumerWidget {
-  const RepositoriesPage({super.key, this.fromSkins = false});
+/// header and a floating button to add one. Shared by the three stores; [from]
+/// says where ← returns. Below the list the suggested repositories that are
+/// left to add.
+/// The store that opened the repositories.
+enum RepositoriesFrom { plugins, skins, skills }
 
-  final bool fromSkins;
+class RepositoriesPage extends ConsumerWidget {
+  const RepositoriesPage({super.key, this.from = RepositoriesFrom.plugins});
+
+  final RepositoriesFrom from;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,7 +43,11 @@ class RepositoriesPage extends ConsumerWidget {
       children: [
         SettingsScaffold(
           title: l10n.pluginsReposTitle,
-          parentPath: fromSkins ? SkinPaths.store : PluginPaths.store,
+          parentPath: switch (from) {
+            RepositoriesFrom.plugins => PluginPaths.store,
+            RepositoriesFrom.skins => SkinPaths.store,
+            RepositoriesFrom.skills => SkillPaths.home,
+          },
           actions: [
             KIconButton(
               icon: KIcons.refresh,
@@ -89,7 +97,11 @@ class RepositoriesPage extends ConsumerWidget {
                 const KGap(KSpace.x2),
                 Expanded(
                   child: Text(
-                    fromSkins ? l10n.skinsReposFooter : l10n.pluginsReposFooter,
+                    switch (from) {
+                      RepositoriesFrom.plugins => l10n.pluginsReposFooter,
+                      RepositoriesFrom.skins => l10n.skinsReposFooter,
+                      RepositoriesFrom.skills => l10n.aiSetStoreReposFooter,
+                    },
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),

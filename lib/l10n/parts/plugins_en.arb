@@ -294,7 +294,7 @@
       }
     }
   },
-  "pluginsRemoveRepoBody": "Plugins already installed from this repository are kept, but they will no longer get updates.",
+  "pluginsRemoveRepoBody": "Everything already installed from this repository is kept, but it will no longer get updates.",
   "pluginsRemoveRepoConfirm": "Remove",
   "pluginsRemoveRepoFailed": "Couldn't remove {name}",
   "@pluginsRemoveRepoFailed": {

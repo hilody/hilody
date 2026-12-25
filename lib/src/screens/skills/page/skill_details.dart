@@ -12,6 +12,7 @@ import '../../../ai/ui/ai_builtin_texts.dart';
 import '../../plugins/common/plugin_labels.dart';
 import '../../settings/state/ai_skill_editor.dart' show groupSkillTools;
 import '../../settings/ui/ai/ai_tools_section.dart' show aiToolGroupTexts;
+import '../skill_tile.dart';
 
 /// The blocks of a skill's page, top to bottom as the mockup has them.
 
@@ -48,15 +49,7 @@ class SkillHero extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              width: KSpace.x9,
-              height: KSpace.x9,
-              decoration: BoxDecoration(
-                color: scheme.tertiaryContainer,
-                borderRadius: KRadius.sm,
-              ),
-              child: Icon(KIcons.skill, color: scheme.onTertiaryContainer),
-            ),
+            const SkillTile(),
             const KGap(KSpace.x3),
             Expanded(
               child: Column(

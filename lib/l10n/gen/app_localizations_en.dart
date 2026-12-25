@@ -11165,7 +11165,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsRemoveRepoBody =>
-      'Plugins already installed from this repository are kept, but they will no longer get updates.';
+      'Everything already installed from this repository is kept, but it will no longer get updates.';
 
   @override
   String get pluginsRemoveRepoConfirm => 'Remove';
@@ -15798,6 +15798,105 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String aiSetStoreLatest(String name) {
     return '“$name” is already the latest version.';
+  }
+
+  @override
+  String get aiSetStoreTitle => 'Skill store';
+
+  @override
+  String get aiSetStoreSearchHint => 'Search name, description, author';
+
+  @override
+  String aiSetStoreNewer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills need a newer Hilody',
+      one: '1 skill needs a newer Hilody',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetStoreNote =>
+      'A skill is only instructions for the AI and runs no code. Every change still follows the permissions of the chat.';
+
+  @override
+  String get aiSetStoreNoMatch => 'No matching skills.';
+
+  @override
+  String get aiSetStoreOffline => 'No network. Showing installed skills only.';
+
+  @override
+  String get aiSetStoreListFailed => 'Couldn’t read the skill list.';
+
+  @override
+  String get aiSetStoreFilterTools => 'Tools';
+
+  @override
+  String aiSetStoreShowing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing $count skills',
+      one: 'Showing 1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetStoreNoRepoWithSkills => 'No repository has skills yet';
+
+  @override
+  String get aiSetStoreNoRepoBody =>
+      'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.';
+
+  @override
+  String get aiSetStoreReposFooter =>
+      'This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.';
+
+  @override
+  String aiSetStoreAllDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated $count skills',
+      one: 'Updated 1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiSetStoreAllDoneAlone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated $count skills.',
+      one: 'Updated 1 skill.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiSetStoreAllReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count need review before updating',
+      one: '1 needs review before updating',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiSetStoreAllFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills failed',
+      one: '1 skill failed',
+    );
+    return '$_temp0';
   }
 
   @override

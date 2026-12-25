@@ -15290,7 +15290,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRemoveRepoBody.
   ///
   /// In en, this message translates to:
-  /// **'Plugins already installed from this repository are kept, but they will no longer get updates.'**
+  /// **'Everything already installed from this repository is kept, but it will no longer get updates.'**
   String get pluginsRemoveRepoBody;
 
   /// No description provided for @pluginsRemoveRepoConfirm.
@@ -21846,6 +21846,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'“{name}” is already the latest version.'**
   String aiSetStoreLatest(String name);
+
+  /// No description provided for @aiSetStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill store'**
+  String get aiSetStoreTitle;
+
+  /// No description provided for @aiSetStoreSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, description, author'**
+  String get aiSetStoreSearchHint;
+
+  /// No description provided for @aiSetStoreNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 skill needs a newer Hilody} other{{count} skills need a newer Hilody}}'**
+  String aiSetStoreNewer(int count);
+
+  /// No description provided for @aiSetStoreNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill is only instructions for the AI and runs no code. Every change still follows the permissions of the chat.'**
+  String get aiSetStoreNote;
+
+  /// No description provided for @aiSetStoreNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skills.'**
+  String get aiSetStoreNoMatch;
+
+  /// No description provided for @aiSetStoreOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No network. Showing installed skills only.'**
+  String get aiSetStoreOffline;
+
+  /// No description provided for @aiSetStoreListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the skill list.'**
+  String get aiSetStoreListFailed;
+
+  /// No description provided for @aiSetStoreFilterTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get aiSetStoreFilterTools;
+
+  /// No description provided for @aiSetStoreShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Showing 1 skill} other{Showing {count} skills}}'**
+  String aiSetStoreShowing(int count);
+
+  /// No description provided for @aiSetStoreNoRepoWithSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository has skills yet'**
+  String get aiSetStoreNoRepoWithSkills;
+
+  /// No description provided for @aiSetStoreNoRepoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.'**
+  String get aiSetStoreNoRepoBody;
+
+  /// No description provided for @aiSetStoreReposFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.'**
+  String get aiSetStoreReposFooter;
+
+  /// No description provided for @aiSetStoreAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Updated 1 skill} other{Updated {count} skills}}'**
+  String aiSetStoreAllDone(int count);
+
+  /// No description provided for @aiSetStoreAllDoneAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Updated 1 skill.} other{Updated {count} skills.}}'**
+  String aiSetStoreAllDoneAlone(int count);
+
+  /// No description provided for @aiSetStoreAllReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 needs review before updating} other{{count} need review before updating}}'**
+  String aiSetStoreAllReview(int count);
+
+  /// No description provided for @aiSetStoreAllFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 skill failed} other{{count} skills failed}}'**
+  String aiSetStoreAllFailed(int count);
 
   /// No description provided for @onlineTitle.
   ///

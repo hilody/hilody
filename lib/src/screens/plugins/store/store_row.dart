@@ -8,6 +8,7 @@ import '../../../ai/state/chat_providers.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/store_filter.dart';
 import '../../../plugins/state/store_view_models.dart';
+import '../../store_frame/store_row_subtitle.dart';
 import '../common/plugin_icon.dart';
 import '../common/plugin_labels.dart';
 
@@ -77,30 +78,7 @@ class StoreRowFrame extends ConsumerWidget {
         alerted: row.alerted,
       ),
       title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const KGap(KSpace.x1),
-          // One thing only: the error, else the status, else the tags. The
-          // hidden tags keep the row at one height while that changes.
-          if (line == null)
-            tags
-          else
-            Stack(
-              alignment: AlignmentDirectional.centerStart,
-              children: [
-                Visibility(
-                  visible: false,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  child: tags,
-                ),
-                line,
-              ],
-            ),
-        ],
-      ),
+      subtitle: StoreRowSubtitle(tags: tags, line: line),
       contentPadding: trailing == null
           ? null
           : const EdgeInsets.fromLTRB(

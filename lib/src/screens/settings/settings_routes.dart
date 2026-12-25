@@ -145,7 +145,7 @@ GoRoute buildSettingsRoute() => GoRoute(
           path: 'skills',
           pageBuilder: (_, s) => _page(s, const AiSkillsPage()),
           routes: [
-            buildSkillPageRoute(),
+            buildSkillStoreRoute(),
             GoRoute(
               path: 'new',
               pageBuilder: (_, s) => _page(

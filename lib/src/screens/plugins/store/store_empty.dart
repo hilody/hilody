@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/catalog/suggested_repo.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/suggested_repos_provider.dart';
+import '../../store_frame/store_note_footer.dart';
 import '../repos/add_repository_dialog.dart';
 import '../repos/repo_suggestions.dart';
 import 'store_actions.dart';
@@ -121,32 +122,11 @@ class StoreFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: scheme.onSurfaceVariant);
-    return Column(
-      children: [
-        if (newerAppCount > 0) ...[
-          Text(
-            l10n.pluginsFooterNewer(newerAppCount),
-            style: style,
-            textAlign: TextAlign.center,
-          ),
-          const KGap(KSpace.x3),
-        ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              KIcons.sandbox,
-              size: KIconSize.xs,
-              color: scheme.onSurfaceVariant,
-            ),
-            const KGap(KSpace.x2),
-            Expanded(child: Text(l10n.pluginsSandboxNote, style: style)),
-          ],
-        ),
-      ],
+    return StoreNoteFooter(
+      newerLine: newerAppCount > 0
+          ? l10n.pluginsFooterNewer(newerAppCount)
+          : null,
+      note: l10n.pluginsSandboxNote,
     );
   }
 }

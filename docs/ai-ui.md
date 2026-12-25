@@ -218,6 +218,13 @@ saves immediately.
   skill" and "import from a file". Loading and a failed load are rows of their
   own, never the empty note. The import and export entries show only where
   `documentPickerSupportedProvider` is true.
+- **Repository skills (`screens/skills/`):** `skills/store` (`SkillStorePage`
+  on `StoreFrame`), `skills/store/repositories` (the shared `RepositoriesPage`)
+  and `skills/store/:installId` (`SkillPage`). `storeSkillViewProvider`
+  (`ai/state/store_skill_filter.dart`) searches and filters into update /
+  installed / not installed; `flows/skill_store_flows.dart` holds install,
+  update, update all and remove for both pages. Update all never stores a
+  version the user has to read.
 - **Skill files (`skill_import_flow.dart`, `skill_import_dialog.dart`,
   `skill_export_flow.dart`):** one `.md` (`skill_md_codec.dart`) through the
   system dialogs. Import reads at most 64 KiB as strict UTF-8, shows exactly

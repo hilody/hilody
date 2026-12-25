@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -10,6 +11,8 @@ import '../../../ai/domain/skills/store_skill.dart';
 import '../../../ai/state/store_skill_ops.dart';
 import '../../plugins/updates/update_failures.dart';
 import '../skill_paths.dart';
+
+final _log = Logger('ai.skills');
 
 /// Stores the [pack] the user has read.
 Future<void> installSkill(
@@ -65,6 +68,48 @@ Future<StoreSkillResult> applyReviewedSkill(
   return result;
 }
 
+/// "Cập nhật tất cả": updates what can be updated without asking and says how
+/// it went. A version the user has to see stays offered.
+Future<void> updateAllSkills(BuildContext context, StoreSkillOps ops) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final l10n = AppLocalizations.of(context);
+  final failures = _failuresOf(context);
+  final List<(String, StoreSkillResult)> results;
+  try {
+    results = await ops.updateAll();
+  } on Object catch (error) {
+    _log.warning('Updating every skill failed: ${error.runtimeType}');
+    showAppSnackBarOn(messenger, l10n.aiSetStoreListFailed);
+    return;
+  }
+  var updated = 0;
+  var review = 0;
+  var failed = 0;
+  for (final (installId, result) in results) {
+    failures.clear(installId);
+    switch (result) {
+      case StoreSkillDone():
+        updated++;
+      case StoreSkillNeedsReview():
+        review++;
+      case StoreSkillFailed(:final problem):
+        final reason = _reason(l10n, problem);
+        if (reason == null) continue;
+        failures.set(installId, l10n.pluginsUpdateFailedLine(reason));
+        failed++;
+    }
+  }
+  final parts = [
+    if (updated > 0)
+      review == 0 && failed == 0
+          ? l10n.aiSetStoreAllDoneAlone(updated)
+          : l10n.aiSetStoreAllDone(updated),
+    if (review > 0) l10n.aiSetStoreAllReview(review),
+    if (failed > 0) l10n.aiSetStoreAllFailed(failed),
+  ];
+  if (parts.isNotEmpty) showAppSnackBarOn(messenger, parts.join(' · '));
+}
+
 /// Asks, then removes; [onConfirmed] runs before anything is removed. False
 /// when nothing was.
 Future<bool> removeSkill(
@@ -102,10 +147,7 @@ void Function(StoreSkillResult) _updateReport(
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final l10n = AppLocalizations.of(context);
-  final failures = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(updateFailuresProvider.notifier)..clear(installId);
+  final failures = _failuresOf(context)..clear(installId);
   return (result) {
     switch (result) {
       case StoreSkillDone():
@@ -113,16 +155,7 @@ void Function(StoreSkillResult) _updateReport(
       case StoreSkillNeedsReview():
         break;
       case StoreSkillFailed(:final problem):
-        final reason = switch (problem) {
-          StoreSkillProblem.network => l10n.pluginsLoadReasonNetwork,
-          StoreSkillProblem.notFound ||
-          StoreSkillProblem.refused ||
-          StoreSkillProblem.changed => l10n.aiSetStoreReasonFile,
-          StoreSkillProblem.unreadable ||
-          StoreSkillProblem.needsNewerApp => l10n.aiSetStoreReasonUnusable,
-          StoreSkillProblem.storage => l10n.pluginsLoadReasonStorage,
-          StoreSkillProblem.gone || StoreSkillProblem.alreadyNewest => null,
-        };
+        final reason = _reason(l10n, problem);
         if (reason != null) {
           failures.set(installId, l10n.pluginsUpdateFailedLine(reason));
           showAppSnackBarOn(
@@ -140,3 +173,21 @@ void Function(StoreSkillResult) _updateReport(
     }
   };
 }
+
+UpdateFailures _failuresOf(BuildContext context) => ProviderScope.containerOf(
+  context,
+  listen: false,
+).read(updateFailuresProvider.notifier);
+
+/// Why an update failed; null when nothing is wrong with the skill's row.
+String? _reason(AppLocalizations l10n, StoreSkillProblem problem) =>
+    switch (problem) {
+      StoreSkillProblem.network => l10n.pluginsLoadReasonNetwork,
+      StoreSkillProblem.notFound ||
+      StoreSkillProblem.refused ||
+      StoreSkillProblem.changed => l10n.aiSetStoreReasonFile,
+      StoreSkillProblem.unreadable ||
+      StoreSkillProblem.needsNewerApp => l10n.aiSetStoreReasonUnusable,
+      StoreSkillProblem.storage => l10n.pluginsLoadReasonStorage,
+      StoreSkillProblem.gone || StoreSkillProblem.alreadyNewest => null,
+    };

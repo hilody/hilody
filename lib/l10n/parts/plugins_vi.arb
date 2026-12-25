@@ -294,7 +294,7 @@
       }
     }
   },
-  "pluginsRemoveRepoBody": "Plugin đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.",
+  "pluginsRemoveRepoBody": "Những gì đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.",
   "pluginsRemoveRepoConfirm": "Gỡ",
   "pluginsRemoveRepoFailed": "Không gỡ được {name}",
   "@pluginsRemoveRepoFailed": {

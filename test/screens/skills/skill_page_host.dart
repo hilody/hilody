@@ -9,9 +9,12 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/skills/catalog_skill_entry.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/skills/skill_paths.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../plugins/support/plugin_fixtures.dart' show FakeStoreOps;
 import '../settings/ai/ai_skills_host.dart';
 import '../settings/support/settings_host.dart';
 
@@ -102,6 +105,14 @@ class FakeSkillOps extends StoreSkillOps {
   final applied = <StoreSkillNeedsReview>[];
   final removed = <String>[];
   final switched = <bool>[];
+  Future<List<(String, StoreSkillResult)>> Function() onUpdateAll = () async =>
+      const [];
+
+  /// Marks [ids] as being written.
+  void writing(Set<String> ids) => state = ids;
+
+  @override
+  Future<List<(String, StoreSkillResult)>> updateAll() => onUpdateAll();
 
   @override
   Future<Load> load(String installId) {
@@ -146,7 +157,7 @@ class _Items extends Notifier<List<StoreSkillItem>> {
   List<StoreSkillItem> build() => first;
 }
 
-/// Opens the skill page over fakes, in Vietnamese.
+/// Opens the skill page, or [location], over fakes, in Vietnamese.
 Future<SettingsHarness> openSkillPage(
   WidgetTester tester,
   FakeSkillOps ops, {
@@ -156,6 +167,10 @@ Future<SettingsHarness> openSkillPage(
   Size size = const Size(400, 3000),
   double textScale = 1,
   bool settle = true,
+  String? location,
+  List<RepoView>? repos,
+  FakeStoreOps? storeOps,
+  bool listed = true,
 }) async {
   final shown = NotifierProvider<_Items, List<StoreSkillItem>>(
     () => _Items(items ?? [skillItem()]),
@@ -172,8 +187,12 @@ Future<SettingsHarness> openSkillPage(
       storeSkillOpsProvider.overrideWith(() => ops),
       storeSkillsProvider.overrideWith((ref) async => const []),
       storeSkillItemsProvider.overrideWith(
-        (ref) => AsyncData(ref.watch(shown)),
+        (ref) => listed
+            ? AsyncData(ref.watch(shown))
+            : const AsyncLoading<List<StoreSkillItem>>(),
       ),
+      storeOpsProvider.overrideWithValue(storeOps ?? FakeStoreOps()),
+      repoViewsProvider.overrideWithValue(AsyncData(repos ?? const [])),
       pluginReposProvider.overrideWith(
         (ref) => Stream.value([
           PluginRepoRow(
@@ -190,7 +209,7 @@ Future<SettingsHarness> openSkillPage(
   );
   // `go` builds the pages above it too, as in the app.
   h.router.go(
-    SkillPaths.page((items?.firstOrNull ?? skillItem()).installId),
+    location ?? SkillPaths.page((items?.firstOrNull ?? skillItem()).installId),
     extra: review,
   );
   if (settle) {

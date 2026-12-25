@@ -26,7 +26,7 @@ import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, OutlinedButton, SnackBar, TextButton, TextField;
+    show FilledButton, SnackBar, TextButton, TextField;
 
 import '../../support/fake_document_picker.dart';
 import '../../support/icon_button_finders.dart';
@@ -466,7 +466,7 @@ void main() {
         await pumpSkinStore(tester, fixture);
 
         expect(find.text('No repository yet'), findsOneWidget);
-        final addBtn = find.widgetWithText(OutlinedButton, 'Add repository');
+        final addBtn = find.widgetWithText(FilledButton, 'Add repository');
         final suggestion = find.byType(RepoSuggestionRow);
         expect(addBtn, findsOneWidget);
         expect(suggestion, findsOneWidget);
@@ -694,7 +694,7 @@ void main() {
     });
 
     testWidgets(
-      'Repositories menu item opens shared RepositoriesPage with fromSkins',
+      'Repositories menu item opens shared RepositoriesPage from skins',
       (tester) async {
         final fixture = SkinStoreFixture(
           suggestions: builtInSuggestedRepos,

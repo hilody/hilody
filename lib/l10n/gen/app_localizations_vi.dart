@@ -10313,7 +10313,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsRemoveRepoBody =>
-      'Plugin đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.';
+      'Những gì đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.';
 
   @override
   String get pluginsRemoveRepoConfirm => 'Gỡ';
@@ -14599,6 +14599,69 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String aiSetStoreLatest(String name) {
     return '“$name” đã là bản mới nhất.';
+  }
+
+  @override
+  String get aiSetStoreTitle => 'Cửa hàng skill';
+
+  @override
+  String get aiSetStoreSearchHint => 'Tìm tên, mô tả, tác giả';
+
+  @override
+  String aiSetStoreNewer(int count) {
+    return '$count skill cần Hilody mới hơn';
+  }
+
+  @override
+  String get aiSetStoreNote =>
+      'Skill chỉ là lời dặn cho AI, không chạy mã. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.';
+
+  @override
+  String get aiSetStoreNoMatch => 'Không có skill khớp.';
+
+  @override
+  String get aiSetStoreOffline => 'Không có mạng. Chỉ hiện skill đã cài.';
+
+  @override
+  String get aiSetStoreListFailed => 'Không đọc được danh sách skill.';
+
+  @override
+  String get aiSetStoreFilterTools => 'Công cụ';
+
+  @override
+  String aiSetStoreShowing(int count) {
+    return 'Hiện $count skill';
+  }
+
+  @override
+  String get aiSetStoreNoRepoWithSkills => 'Chưa có repository nào có skill';
+
+  @override
+  String get aiSetStoreNoRepoBody =>
+      'Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin.';
+
+  @override
+  String get aiSetStoreReposFooter =>
+      'Trang dùng chung với Kho plugin và Cửa hàng skin. Gỡ một repository thì những gì đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.';
+
+  @override
+  String aiSetStoreAllDone(int count) {
+    return 'Đã cập nhật $count skill';
+  }
+
+  @override
+  String aiSetStoreAllDoneAlone(int count) {
+    return 'Đã cập nhật $count skill.';
+  }
+
+  @override
+  String aiSetStoreAllReview(int count) {
+    return '$count bản cần xem trước khi cập nhật';
+  }
+
+  @override
+  String aiSetStoreAllFailed(int count) {
+    return '$count skill lỗi';
   }
 
   @override

@@ -214,7 +214,7 @@ void main() {
         container.read(routerProvider).go(SkinPaths.repositories);
         await app.pumpUntil(
           () => find.byType(RepositoriesPage).evaluate().isNotEmpty,
-          what: 'RepositoriesPage (fromSkins)',
+          what: 'RepositoriesPage from skins',
         );
         await settle();
         final suggestion = find.byKey(const ValueKey(hilodySkinsRepoUrl));
