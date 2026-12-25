@@ -157,6 +157,26 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('the address pill is drawn 40 high and tapped 48 high', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    final pill = tester.getRect(
+      find.ancestor(
+        of: find.textContaining('example.com'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(pill.height, 40);
+
+    await tester.tapAt(pill.topCenter - const Offset(0, 3));
+    await rig.settle();
+
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
   testWidgets('a long host is cut at its start', (tester) async {
     final rig = WebRig(tester);
     await rig.open();

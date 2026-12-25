@@ -52,23 +52,35 @@ class WebAddressBar extends StatelessWidget {
           label: label,
           excludeSemantics: true,
           onTap: onEdit,
-          child: Material(
-            color: scheme.surfaceContainerHigh,
-            shape: shape,
-            child: InkWell(
-              customBorder: shape,
-              onTap: onEdit,
-              child: SizedBox(
-                height: _height,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      lock,
-                      const KGap(KSpace.x2),
-                      Flexible(child: KTailText(url.host, style: text)),
-                    ],
+          // Drawn 40 dp high, tapped 48 dp high.
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onEdit,
+            child: SizedBox(
+              height: KLayout.minTarget,
+              child: Center(
+                child: Material(
+                  color: scheme.surfaceContainerHigh,
+                  shape: shape,
+                  child: InkWell(
+                    customBorder: shape,
+                    onTap: onEdit,
+                    child: SizedBox(
+                      height: _height,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.x3,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            lock,
+                            const KGap(KSpace.x2),
+                            Flexible(child: KTailText(url.host, style: text)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
