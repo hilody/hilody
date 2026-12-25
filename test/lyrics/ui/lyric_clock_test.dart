@@ -286,6 +286,16 @@ void main() {
     expect(behind / 400, inInclusiveRange(-20, 20));
   });
 
+  testWidgets('a range watched late starts where the song is', (tester) async {
+    await open(tester);
+    clock.watch((from: _ms(1000), to: _ms(1900)));
+    await tester.pump(_ms(150));
+    expect(clock.running, isFalse);
+    clock.watch(_range);
+    await tester.pump(_ms(33));
+    expect(clock.value, _ms(2183));
+  });
+
   testWidgets('it stops while the app is hidden', (tester) async {
     await open(tester);
     Future<void> turn(AppLifecycleState state) async {
