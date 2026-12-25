@@ -22,15 +22,12 @@ import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/library/ui/menus/more_button.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/online/ui/online_root/online_root_header.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/state/cover_providers.dart';
-import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -160,7 +157,10 @@ class _App {
     try {
       final response = await (await client.getUrl(uri)).close();
       if (response.statusCode >= 300) return [-response.statusCode];
-      return response.fold<List<int>>([], (all, part) => all..addAll(part));
+      return await response.fold<List<int>>(
+        [],
+        (all, part) => all..addAll(part),
+      );
     } finally {
       client.close(force: true);
     }
