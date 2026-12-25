@@ -8,6 +8,7 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/state/seek_skin_queue.dart';
+import 'package:hilody/src/plugins/domain/package/image_header.dart';
 import 'package:hilody/src/plugins/domain/package/lottie_rules.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
@@ -90,6 +91,94 @@ void main() {
     );
   });
   tearDown(() => container.dispose());
+
+  group('a scene', () {
+    final png = _readSkin('rocket').assets.entries
+        .firstWhere((e) => e.key.endsWith('.png'))
+        .value;
+    const scene = SceneTrack(
+      rest: 'assets/rest.png',
+      played: 'assets/played.png',
+      tileWidth: 40,
+    );
+    final assets = {'rest.png': png, 'played.png': png};
+
+    test('decodes both tiles for a tileWidth x 72 box', () async {
+      final skin = (await decodeSkin(
+        const SeekbarSpec(track: scene),
+        assets,
+        2,
+        loader: codec.loader(),
+      ))!;
+      expect(skin.sceneRest, isNotNull);
+      expect(skin.scenePlayed, isNotNull);
+      final header = readImageHeader('rest.png', png);
+      final size = decodeSizeFor(
+        header.width,
+        header.height,
+        frames: 1,
+        boxWidth: 40,
+        boxHeight: 72,
+        dpr: 2,
+      );
+      expect(codec.sizes, [size, size]);
+      skin.dispose();
+      expect(codec.live, 0);
+    });
+
+    // Cancelled after the 1st, 2nd and 3rd asset: rest, played, Lottie.
+    for (final after in [1, 2, 3]) {
+      test('cancelled after asset $after leaves no image alive', () async {
+        var checks = 0;
+        final result = await decodeSkin(
+          const SeekbarSpec(
+            track: scene,
+            thumb: LottieThumb(
+              lottie: 'assets/a.json',
+              width: 16,
+              height: 16,
+              anchorX: 0.5,
+              anchorY: 0.5,
+            ),
+          ),
+          {
+            ...assets,
+            'a.json': File('test/plugins/fixtures/lottie/valid_vinyl.json')
+                .readAsBytesSync(),
+          },
+          2,
+          loader: codec.loader(),
+          isCancelled: () => ++checks >= after,
+        );
+        expect(result, isNull);
+        expect(codec.created, hasLength(after == 1 ? 1 : 2));
+        expect(codec.live, 0);
+      });
+    }
+
+    test('a first timeout is retried once', () async {
+      final loader = _ScriptedSkinLoader(
+        codecFactory: codec.call,
+        shouldTimeout: (call, _) => call == 1,
+      );
+      final container = ProviderContainer(
+        overrides: [seekSkinLoaderProvider.overrideWithValue(loader)],
+      );
+      addTearDown(container.dispose);
+      final held = HeldSkinPackage(
+        spec: const SeekbarSpec(track: scene),
+        assets: assets,
+        dpr: 2,
+      );
+      container.listen(packageSkinProvider(held), (_, _) {});
+      final skin = await container.read(packageSkinProvider(held).future);
+      expect(skin.problems, isEmpty);
+      expect(skin.sceneRest, isNotNull);
+      expect(skin.scenePlayed, isNotNull);
+      expect(loader.decodeCalls, 4);
+      expect(codec.live, 2);
+    });
+  });
 
   group('decodeSkin', () {
     test('cancelling disposes what was decoded', () async {

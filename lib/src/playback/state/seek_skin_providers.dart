@@ -8,6 +8,8 @@ import 'package:logging/logging.dart';
 
 import '../../plugins/domain/package/image_header.dart';
 import '../../plugins/domain/package/seekbar_assets.dart';
+import '../../plugins/domain/package/seekbar_limits.dart'
+    show seekbarBandHeight;
 import '../../plugins/domain/package/seekbar_spec.dart';
 import '../../plugins/domain/skins/skin_limits.dart';
 import '../data/seek_skin_loader.dart';
@@ -27,6 +29,8 @@ class DecodedSkin {
     this.thumb,
     this.lottie,
     this.emitter,
+    this.sceneRest,
+    this.scenePlayed,
     this.problems = const {},
   });
 
@@ -40,6 +44,11 @@ class DecodedSkin {
   /// The particle image.
   final ui.Image? emitter;
 
+  /// The two tiles of a scene track; null when the skin is no scene or the
+  /// picture failed.
+  final ui.Image? sceneRest;
+  final ui.Image? scenePlayed;
+
   /// Asset name to the reason it has no image.
   final Map<String, String> problems;
 
@@ -52,11 +61,13 @@ class DecodedSkin {
     _disposed = true;
     thumb?.dispose();
     emitter?.dispose();
+    sceneRest?.dispose();
+    scenePlayed?.dispose();
   }
 }
 
-/// The one decode path: the sprite thumb and the emitter image of [spec] from
-/// [assets] (bare file names), at [dpr]. A Lottie thumb is checked against the
+/// The one decode path: the scene tiles, the sprite thumb and the emitter image
+/// of [spec] from [assets] (bare file names), at [dpr]. A Lottie thumb is checked against the
 /// Lottie rules and parsed by the loader (the bytes go to hilody_ui). Stops and disposes what it decoded when
 /// [isCancelled] turns true.
 Future<DecodedSkin?> decodeSkin(
@@ -70,6 +81,20 @@ Future<DecodedSkin?> decodeSkin(
   ui.Image? thumbImage;
   KLottieThumb? lottieThumb;
   ui.Image? emitterImage;
+  ui.Image? restImage;
+  ui.Image? playedImage;
+
+  // The one cleanup of every way out that returns no skin.
+  void dropImages() {
+    for (final image in [restImage, playedImage, thumbImage, emitterImage]) {
+      image?.dispose();
+    }
+  }
+
+  DecodedSkin? abandon() {
+    dropImages();
+    return null;
+  }
 
   void recordProblem(String key, String reason) {
     if (problems[key] != 'timeout') {
@@ -107,6 +132,21 @@ Future<DecodedSkin?> decodeSkin(
   }
 
   try {
+    final track = spec.track;
+    if (track is SceneTrack) {
+      restImage = await one(
+        track.rest,
+        width: track.tileWidth,
+        height: seekbarBandHeight,
+      );
+      if (isCancelled()) return abandon();
+      playedImage = await one(
+        track.played,
+        width: track.tileWidth,
+        height: seekbarBandHeight,
+      );
+      if (isCancelled()) return abandon();
+    }
     final thumb = spec.thumb;
     if (thumb is SpriteThumb) {
       thumbImage = await one(
@@ -115,10 +155,7 @@ Future<DecodedSkin?> decodeSkin(
         height: thumb.height,
         frames: thumb.frames,
       );
-      if (isCancelled()) {
-        thumbImage?.dispose();
-        return null;
-      }
+      if (isCancelled()) return abandon();
     }
     if (thumb is LottieThumb) {
       final name = assetNameOf(thumb.lottie);
@@ -133,9 +170,7 @@ Future<DecodedSkin?> decodeSkin(
             problems[name] = reason;
         }
       }
-      if (isCancelled()) {
-        return null;
-      }
+      if (isCancelled()) return abandon();
     }
     final emitter = spec.emitter;
     if (emitter != null) {
@@ -144,21 +179,18 @@ Future<DecodedSkin?> decodeSkin(
         width: emitter.width,
         height: emitter.height,
       );
-      if (isCancelled()) {
-        thumbImage?.dispose();
-        emitterImage?.dispose();
-        return null;
-      }
+      if (isCancelled()) return abandon();
     }
   } on Object {
-    thumbImage?.dispose();
-    emitterImage?.dispose();
+    dropImages();
     rethrow;
   }
   return DecodedSkin(
     thumb: thumbImage,
     lottie: lottieThumb,
     emitter: emitterImage,
+    sceneRest: restImage,
+    scenePlayed: playedImage,
     problems: problems,
   );
 }
