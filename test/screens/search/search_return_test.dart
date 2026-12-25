@@ -5,6 +5,7 @@ import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/icon_button_finders.dart';
 import 'search_test_support.dart';
 
 Future<void> _back(SearchHost h) async {
@@ -15,7 +16,7 @@ Future<void> _back(SearchHost h) async {
 void main() {
   for (final (shell, width, location) in [
     ('desktop', 1280.0, '/search'),
-    ('mobile', 400.0, '/search/find'),
+    ('mobile', 400.0, '/search'),
   ]) {
     testWidgets('$shell: back from an album keeps query, chip and place', (
       tester,
@@ -90,6 +91,25 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(h.fieldFocus.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await h.end();
+    });
+  }
+
+  for (final system in [false, true]) {
+    testWidgets('mobile: ${system ? 'system Back' : '←'} goes Home', (
+      tester,
+    ) async {
+      final h = await pumpSearch(tester, width: 400, location: '/');
+      await tester.tap(byIconButton('Tìm kiếm'));
+      await tester.pumpAndSettle();
+      if (system) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(find.byIcon(KIcons.back));
+      }
+      await tester.pumpAndSettle();
+      expect(h.location, '/');
       expect(tester.testTextInput.isVisible, isFalse);
       await h.end();
     });

@@ -25,29 +25,14 @@ const _debounceDelay = Duration(milliseconds: 150);
 /// The search screen: field, filter chips and results. Nothing typed shows the
 /// recent searches; while a new query is read the old body stays.
 class LocalSearchView extends ConsumerStatefulWidget {
-  const LocalSearchView({
-    super.key,
-    this.initialQuery = '',
-    this.fillOnly = false,
-    this.pushed = false,
-  });
-
-  final String initialQuery;
-
-  /// Only put [initialQuery] in the field (↖).
-  final bool fillOnly;
-
-  /// Pushed over the mobile root: the header has a Back.
-  final bool pushed;
+  const LocalSearchView({super.key});
 
   @override
   ConsumerState<LocalSearchView> createState() => _LocalSearchViewState();
 }
 
 class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.initialQuery,
-  );
+  final TextEditingController _text = TextEditingController();
   final FocusNode _field = FocusNode(debugLabel: 'library search field');
 
   /// Wraps the body: it only finds the rows for the arrow keys.
@@ -66,17 +51,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   String _query = '';
   String _shown = '';
   SearchKind _kind = SearchKind.all;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.fillOnly) _query = widget.initialQuery.trim();
-    if (widget.fillOnly) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _announceFill();
-      });
-    }
-  }
 
   @override
   void dispose() {
@@ -153,12 +127,19 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     );
   }
 
-  /// Esc in the empty field: the shell steps back, else this page pops.
+  /// The system's own Back, so the mobile shell decides where it goes.
+  void _back() {
+    _field.unfocus();
+    Router.of(context).backButtonDispatcher
+        ?.invokeCallback(Future.value(false));
+  }
+
+  /// Esc in the empty field: the desktop shell steps back, else [_back].
   void _leave(KeyEvent event) {
     if (Actions.maybeFind<KBackIntent>(context) != null) {
       Actions.invoke(context, KBackIntent(event));
     } else {
-      unawaited(Navigator.maybePop(context));
+      _back();
     }
   }
 
@@ -315,10 +296,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 title: l10n.navSearch,
                 placeholder: l10n.searchFieldHint,
                 fieldLabel: l10n.searchFieldLabel,
-                autofocus: widget.initialQuery.isEmpty || widget.fillOnly,
-                onBack: widget.pushed && !desktop
-                    ? () => unawaited(Navigator.maybePop(context))
-                    : null,
+                onBack: desktop ? null : _back,
                 onChanged: _changed,
                 onSubmitted: _submit,
                 // Desktop keeps the focus in the field after Enter.
