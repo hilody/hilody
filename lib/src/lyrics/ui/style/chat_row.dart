@@ -503,18 +503,17 @@ class ChatGapContent extends ConsumerWidget {
                   ),
               ],
             ),
-            Flexible(
-              child: Text(
-                phase == LyricPhase.past
-                    ? l10n.lyricsChatGap
-                    : l10n.lyricsChatGapLeft(left),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: ink,
-                  fontWeight: FontWeight.w500,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            if (phase != LyricPhase.past)
+              Flexible(
+                child: Text(
+                  l10n.lyricsChatGapLeft(left),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: ink,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

@@ -11376,16 +11376,10 @@ abstract class AppLocalizations {
   /// **'Seek to {time}'**
   String lyricsSeekHint(String time);
 
-  /// No description provided for @lyricsChatGap.
-  ///
-  /// In en, this message translates to:
-  /// **'Interlude'**
-  String get lyricsChatGap;
-
   /// No description provided for @lyricsChatGapLeft.
   ///
   /// In en, this message translates to:
-  /// **'Interlude · {seconds} s'**
+  /// **'{seconds} s'**
   String lyricsChatGapLeft(int seconds);
 
   /// No description provided for @lyricsChatAgain.

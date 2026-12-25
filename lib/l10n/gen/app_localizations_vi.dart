@@ -7857,11 +7857,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsChatGap => 'Nhạc dạo';
-
-  @override
   String lyricsChatGapLeft(int seconds) {
-    return 'Nhạc dạo · $seconds giây';
+    return '$seconds giây';
   }
 
   @override

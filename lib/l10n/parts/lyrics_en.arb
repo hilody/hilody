@@ -19,8 +19,7 @@
       }
     }
   },
-  "lyricsChatGap": "Interlude",
-  "lyricsChatGapLeft": "Interlude · {seconds} s",
+  "lyricsChatGapLeft": "{seconds} s",
   "@lyricsChatGapLeft": {"placeholders": {"seconds": {"type": "int"}}},
   "lyricsChatAgain": "Sung again, time {count}",
   "@lyricsChatAgain": {"placeholders": {"count": {"type": "int"}}},

@@ -356,7 +356,7 @@ void main() {
 
   testWidgets('a music-only stretch counts its seconds down', (tester) async {
     await open(tester, line: 4);
-    expect(find.text('Interlude · 10 s'), findsOneWidget);
+    expect(find.text('10 s'), findsOneWidget);
     position.add(
       const PlaybackPosition(
         entryId: 1,
@@ -365,10 +365,20 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('Interlude · 7 s'), findsOneWidget);
+    expect(find.text('7 s'), findsOneWidget);
     host.setLine(5);
     await settleScroll(tester);
-    expect(find.text('Interlude'), findsOneWidget);
+    // Past: the three dots alone.
+    final bubble = _bubble(_row(4));
+    expect(
+      find.descendant(of: bubble, matching: find.byType(Text)),
+      findsNothing,
+    );
+    expect(
+      tester.getSize(bubble).width,
+      // 16 on each side, three dots and the gaps between them.
+      lessThan(80),
+    );
   });
 
   testWidgets('each line is one button; the decorations are not read', (

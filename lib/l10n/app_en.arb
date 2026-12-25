@@ -6183,8 +6183,7 @@
       }
     }
   },
-  "lyricsChatGap": "Interlude",
-  "lyricsChatGapLeft": "Interlude · {seconds} s",
+  "lyricsChatGapLeft": "{seconds} s",
   "@lyricsChatGapLeft": {
     "placeholders": {
       "seconds": {
