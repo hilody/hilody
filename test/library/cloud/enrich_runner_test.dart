@@ -290,8 +290,8 @@ void main() {
       [davPresentKey, davRemoteKey, subsonicKey, 'not-a-valid-key'],
       cancel: CancelToken(),
       traitsOf: testTraitsOf,
-      scheduleWebDav: scheduledWebDav.add,
-      recoverSubsonicRemote: (sourceId, accountUid, ref, _) async {
+      scheduleReread: scheduledWebDav.add,
+      fetchStoredCover: (sourceId, accountUid, ref, _) async {
         recoveredSubsonic.add((sourceId, accountUid, ref));
       },
     );
@@ -344,8 +344,8 @@ void main() {
       [lost],
       cancel: CancelToken(),
       traitsOf: testTraitsOf,
-      scheduleWebDav: calls.add,
-      recoverSubsonicRemote: (_, uid, _, _) async => calls.add(uid),
+      scheduleReread: calls.add,
+      fetchStoredCover: (_, uid, _, _) async => calls.add(uid),
     );
     expect(calls, isEmpty);
     for (final id in ids) {
@@ -368,8 +368,8 @@ void main() {
         hasFileNames: false,
         refreshesSongs: false,
       ),
-      scheduleWebDav: scheduled.add,
-      recoverSubsonicRemote: (_, uid, ref, _) async => asked.add((uid, ref)),
+      scheduleReread: scheduled.add,
+      fetchStoredCover: (_, uid, ref, _) async => asked.add((uid, ref)),
     );
     expect(scheduled, ['third-scans']);
     expect(asked, [('third-asks', 'third-asks-ref')]);
@@ -451,7 +451,7 @@ void main() {
       [keyA, keyB],
       cancel: disposeCancel,
       traitsOf: testTraitsOf,
-      recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
+      fetchStoredCover: (_, accountUid, ref, jobCancel) async {
         seenTokens.add((accountUid, ref, jobCancel.isCancelled));
         if (accountUid == uidA) {
           jobCancel.cancel();
@@ -474,7 +474,7 @@ void main() {
       [keyC],
       cancel: disposeCancel,
       traitsOf: testTraitsOf,
-      recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
+      fetchStoredCover: (_, accountUid, ref, jobCancel) async {
         secondBatch.add((accountUid, ref, jobCancel.isCancelled));
       },
     );
@@ -494,7 +494,7 @@ void main() {
       [keyC],
       cancel: disposeCancel,
       traitsOf: testTraitsOf,
-      recoverSubsonicRemote: (_, _, _, jobCancel) async {
+      fetchStoredCover: (_, _, _, jobCancel) async {
         inFlightToken = jobCancel;
         started.complete();
         await release.future;

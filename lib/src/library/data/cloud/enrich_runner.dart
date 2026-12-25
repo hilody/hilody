@@ -21,9 +21,9 @@ import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_cover_redo.dart';
+import 'cloud_sidecars.dart';
 import 'range_tags/folder_cover_pass.dart';
 import 'range_tags/range_tag_reader.dart';
-import 'webdav/webdav_sidecars.dart';
 
 final _log = Logger('library.cloud.enrich_runner');
 
@@ -127,9 +127,9 @@ class EnrichRunner {
     this.readRules,
     this.runLibraryPasses,
   }) : read = reader,
-       dav = null;
+       ranged = null;
 
-  EnrichRunner.webDav(
+  EnrichRunner.ranged(
     this.db,
     RangeReadProvider provider,
     Directory cache, {
@@ -140,7 +140,7 @@ class EnrichRunner {
     this.runLibraryPasses,
   }) : read = null,
        covers = null,
-       dav = (
+       ranged = (
          provider: provider,
          cache: cache,
          decode: decode,
@@ -155,7 +155,7 @@ class EnrichRunner {
     ExtractFolderCover? extract,
     CoverMaker coverMaker,
   })?
-  dav;
+  ranged;
   final AppDatabase db;
   final ReadCloudTags? read;
   final CloudCoverRedo? covers;
@@ -175,7 +175,7 @@ class EnrichRunner {
     final folders = await liveRemoteLibraryFolders(db, source.id);
     final includePresent = folders.isNotEmpty;
     RangeTagReader<TagRead>? ranges;
-    if (dav case final config?) {
+    if (ranged case final config?) {
       final roots = LibraryFolders(folders.map((f) => f.folderKey));
       final stored = readCursor(account.mount.scanCursor, roots)?.caps;
       if (!(await config.provider.capabilities(
@@ -184,7 +184,7 @@ class EnrichRunner {
       )).rangeReads) {
         return 0;
       }
-      final index = WebDavSidecars();
+      final index = CloudSidecars();
       final covers = FolderCoverPass(
         index,
         config.extract ??
@@ -419,7 +419,7 @@ class EnrichRunner {
     final pass = ranges.covers!;
     for (final detail in details.values) {
       if (detail.coverSrc case final ref?) {
-        final path = WebDavSidecars.coverPath(ref);
+        final path = CloudSidecars.coverPath(ref);
         pass.index.add(RemoteEntry(locator: path, name: path.split('/').last));
       }
     }

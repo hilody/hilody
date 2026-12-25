@@ -246,7 +246,7 @@ class _Fixture {
   late final sync = CloudSyncController(
     db,
     () => connections,
-    (p) => EnrichRunner.webDav(
+    (p) => EnrichRunner.ranged(
       db,
       p as WebDavProvider,
       cache,

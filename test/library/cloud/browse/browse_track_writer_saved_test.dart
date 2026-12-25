@@ -4,8 +4,8 @@ import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_writes.dart';
 import 'package:hilody/src/library/data/membership/saved_item_store.dart';
@@ -1031,7 +1031,7 @@ void main() {
       });
 
       final coverImporter = _StubCoverImporter('fresh-art-key');
-      final subCovers = SubsonicCoverImport(
+      final subCovers = CloudCoverRefImport(
         db,
         'unused',
         importer: coverImporter,
@@ -1120,8 +1120,8 @@ void main() {
       )..where((d) => d.trackId.equals(origRow.id))).getSingle();
       expect(details.coverSrc, 'new-art');
 
-      // Next SubsonicSongRefresh does NOT skip writing detail-only tags.
-      final refresher = SubsonicSongRefresh(
+      // Next CloudSongRefresh does NOT skip writing detail-only tags.
+      final refresher = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? server.provider : null,

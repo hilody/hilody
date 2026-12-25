@@ -5,12 +5,12 @@ import 'package:drift/drift.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
-import '../../../../database/database.dart';
-import '../../../domain/cloud/remote_revision.dart';
+import '../../../database/database.dart';
+import '../../domain/cloud/remote_revision.dart';
 
 /// Populate during listing. Resolve after the last batch so the XML order
 /// does not affect matches, including a sidecar listed after its track.
-final class WebDavSidecars {
+final class CloudSidecars {
   final _files = <String, Map<String, RemoteEntry>>{};
   void add(RemoteEntry entry) {
     final folder = folderKeyOf(entry.locator);
@@ -39,7 +39,7 @@ final class WebDavSidecars {
         final path = row.read<String>('locator');
         final lyric = _files[folderKeyOf(path)]?['${_stem(path)}.lrc'];
         final revision = lyric == null ? null : remoteRevision(lyric);
-        final image = cover(path, maxWebDavSidecarCoverBytes);
+        final image = cover(path, maxSidecarCoverBytes);
         final art = image == null
             ? null
             : jsonEncode([image.locator, remoteRevision(image)]);
@@ -96,6 +96,6 @@ final class WebDavSidecars {
   RemoteEntry? cover(String locator, int limit) {
     final files = _files[folderKeyOf(locator)];
     if (files == null) return null;
-    return matchWebDavSidecarCover(files, _stem(locator), maxBytes: limit);
+    return matchSidecarCover(files, _stem(locator), maxBytes: limit);
   }
 }

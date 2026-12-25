@@ -5,12 +5,12 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/hilody.dart' show cloudSubsonicRefreshOverride;
+import 'package:hilody/hilody.dart' show cloudSongRefreshOverride;
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
@@ -98,10 +98,10 @@ void _scoped(String name, String kind, Future<void> Function(_App app) body) {
           extensionRegistryProvider.overrideWithValue(
             ExtensionRegistry()..install(const [OnlineExtension()]),
           ),
-          subsonicCoverImportProvider.overrideWithValue(
-            SubsonicCoverImport(db, dir.path, importer: _Importer()),
+          cloudCoverRefImportProvider.overrideWithValue(
+            CloudCoverRefImport(db, dir.path, importer: _Importer()),
           ),
-          cloudSubsonicRefreshOverride,
+          cloudSongRefreshOverride,
           cloudServicesOverride(
             limiter: limiter,
             metered: () => false,
