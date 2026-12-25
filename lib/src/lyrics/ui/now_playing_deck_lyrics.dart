@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
-import '../domain/lyric_stanzas.dart';
+import '../domain/lyric_stanzas.dart' show lyricGapShown;
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
@@ -18,9 +18,12 @@ import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
 import '../state/translation/translation_view.dart';
 import 'lyrics_gap_mark.dart';
+import 'lyrics_text_styles.dart' show LyricsDimFloor;
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'style/chat_layout.dart';
+import 'style/chat_row.dart' show ChatGapContent, LyricPhase;
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translation_placeholder.dart';
@@ -42,13 +45,20 @@ const double _bigBubbleTop = 4;
 const double _replyPad = 5;
 const double _replyGap = KSpace.x1;
 
+const BorderRadius _bubbleRadius = BorderRadius.only(
+  topLeft: Radius.circular(6),
+  topRight: Radius.circular(18),
+  bottomLeft: Radius.circular(18),
+  bottomRight: Radius.circular(18),
+);
+
 /// From this text scale on, the chat bubble takes the label's room.
 const double _bigText = 1.6;
 
 /// The deck's lyrics page with a tall row: the line being sung on up to two
 /// lines with its reading and translation, then as many next lines, dimmed, as
 /// there is room for (in the chat style, one bubble with the sung line and no
-/// next lines); or the state in words with its action under it. The whole
+/// next lines, and a bubble of its own for a long wordless stretch); or the state in words with its action under it. The whole
 /// page is one tap target, so the action only looks like a button. It draws to
 /// [size] and cuts nothing.
 class DeckLyrics extends ConsumerWidget {
@@ -206,18 +216,15 @@ class _SungState extends ConsumerState<_Sung> {
   /// another page shows, and a new one starts with nothing.
   ({TrackId id, TranslationView view})? _held;
 
-  /// Which lines the chat style puts on the second side.
-  ({Lyrics of, List<bool> sides})? _sides;
+  /// What the chat style knows about each line.
+  ({Lyrics of, List<ChatLine> rows})? _chat;
 
-  bool _second(int index) {
-    var sides = _sides;
-    if (sides == null || !identical(sides.of, widget.lyrics)) {
-      sides = _sides = (
-        of: widget.lyrics,
-        sides: chatSides(lyricStanzas(widget.lyrics.lines)),
-      );
+  List<ChatLine> _chatLines() {
+    var chat = _chat;
+    if (chat == null || !identical(chat.of, widget.lyrics)) {
+      chat = _chat = (of: widget.lyrics, rows: chatLines(widget.lyrics.lines));
     }
-    return sides.sides[index];
+    return chat.rows;
   }
 
   @override
@@ -237,7 +244,16 @@ class _SungState extends ConsumerState<_Sung> {
     final scheme = Theme.of(context).colorScheme;
     final quiet = scheme.onSurfaceVariant;
 
-    final sung = line == null || line.isGap ? null : line;
+    var at = index;
+    if (widget.chat && line != null && line.isGap && _chatLines()[at].hidden) {
+      // A short stretch keeps the line just sung.
+      while (at >= 0 && lines[at].isGap) {
+        at--;
+      }
+    }
+    final sung = at < 0 || at >= lines.length || lines[at].isGap
+        ? null
+        : lines[at];
     final live = visible && layout != null
         ? ref.watch(trackTranslationProvider(trackId))
         : null;
@@ -267,13 +283,14 @@ class _SungState extends ConsumerState<_Sung> {
     const main = SungLineRow.line;
     const small = SungLineRow.deckReading;
     const extra = SungLineRow.deckTranslation;
-    if (widget.chat && sung != null) {
-      return TranslationPresence(
-        trackId: trackId,
-        active: visible && layout != null,
-        child: _bubble(
+    if (widget.chat) {
+      final Widget child;
+      if (sung == null) {
+        child = _stretch(context, index);
+      } else {
+        child = _bubble(
           context,
-          second: _second(index),
+          second: _chatLines()[at].second,
           replies:
               layout != null &&
               !layout.replace &&
@@ -285,7 +302,12 @@ class _SungState extends ConsumerState<_Sung> {
           replace: replace,
           rtl: rtl,
           locale: locale,
-        ),
+        );
+      }
+      return TranslationPresence(
+        trackId: trackId,
+        active: visible && layout != null,
+        child: child,
       );
     }
     final others =
@@ -382,6 +404,60 @@ class _SungState extends ConsumerState<_Sung> {
     );
   }
 
+  /// The chat style with no line to show: the bubble of a wordless stretch,
+  /// the one before the first line too.
+  Widget _stretch(BuildContext context, int index) {
+    final lines = widget.lyrics.lines;
+    var line = const LyricLine(Duration.zero, '');
+    Duration? end;
+    if (index >= 0 && index < lines.length) {
+      line = lines[index];
+      end = _chatLines()[index].gapEnd;
+    } else if (lines.isNotEmpty && lyricGapShown([line], [lines[0].time], 0)) {
+      end = lines[0].time;
+    }
+    if (end == null) return SizedBox(height: widget.room);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      height: widget.room,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: DecoratedBox(
+          key: deckBubbleKey,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: _bubbleRadius,
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: _bubbleSide,
+              vertical: widget.bubbleTop,
+            ),
+            child: Theme(
+              data: theme.copyWith(
+                colorScheme: scheme.copyWith(onSurface: scheme.onPrimary),
+                extensions: [
+                  ...theme.extensions.values,
+                  const LyricsDimFloor(1, added: 1),
+                ],
+              ),
+              // Large text shrinks to the card instead of wrapping out of it.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ChatGapContent(
+                  end: end,
+                  line: line,
+                  phase: LyricPhase.current,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The chat style: the sung line in a bubble of its side, with its reading
   /// and translation, or the translation as a reply under it. What does not
   /// fit the room is left out, the reading first.
@@ -462,8 +538,7 @@ class _SungState extends ConsumerState<_Sung> {
             child: shell(
               deckBubbleKey,
               other ? scheme.tertiary : scheme.primary,
-              const BorderRadius.all(Radius.circular(18))
-                  .copyWith(topLeft: const Radius.circular(6)),
+              _bubbleRadius,
               widget.bubbleTop,
               Column(
                 mainAxisSize: MainAxisSize.min,

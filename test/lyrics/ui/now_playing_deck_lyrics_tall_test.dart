@@ -16,6 +16,7 @@ import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,13 +41,15 @@ Future<LyricsUiHost> _pump(
   LyricsStyle? style,
   bool reply = false,
   double textScale = 1,
+  Lyrics? timed,
 }) async {
-  final lyrics = LyricsShown(_lyrics(lines));
+  final lyrics = LyricsShown(timed ?? _lyrics(lines));
   final host = LyricsUiHost(
     lyrics: lyrics,
     line: line,
     extra: <Override>[
       ...translationOverrides(target: target),
+      playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
       if (reading != null)
         lyricsReadingProvider.overrideWith(
           (ref, key) => AsyncData(
@@ -120,6 +123,36 @@ void main() {
     expect(_text(tester, 'Sung').style!.color, scheme.onTertiary);
     expect(tester.getSize(find.byKey(deckBubbleKey)).width, lessThan(150));
   });
+
+  for (final (seconds, shown) in [(3, true), (2, false)]) {
+    testWidgets('a wordless stretch of $seconds s in the chat card '
+        '${shown ? 'has its own bubble' : 'keeps the sung line'}', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        160,
+        style: LyricsStyle.chat,
+        line: 1,
+        timed: Lyrics(
+          lines: [
+            const LyricLine(Duration.zero, 'Sung'),
+            const LyricLine(Duration(seconds: 4), ''),
+            LyricLine(Duration(seconds: 4 + seconds), 'Next'),
+          ],
+          synced: true,
+          origin: LyricsOrigin.tag,
+        ),
+      );
+      expect(find.text('Next'), findsNothing);
+      expect(find.byType(LyricsGapMark), findsNothing);
+      expect(find.text('Sung'), shown ? findsNothing : findsOneWidget);
+      expect(
+        find.text(AppLocalizationsEn().lyricsChatGapLeft(seconds)),
+        shown ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('a long line takes the two rows drawn in its bubble', (
     tester,

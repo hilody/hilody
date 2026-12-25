@@ -215,7 +215,11 @@ class _ChatRowState extends State<ChatRow> {
                     ],
                   ),
                   child: gap
-                      ? _GapContent(data: data, line: widget.line, phase: phase)
+                      ? ChatGapContent(
+                          end: data.gapEnd!,
+                          line: widget.line,
+                          phase: phase,
+                        )
                       : ExcludeSemantics(
                           excluding: reply != null,
                           child: Builder(builder: widget.words),
@@ -443,21 +447,21 @@ class _Avatar extends StatelessWidget {
 }
 
 /// Three dots that fill over a music-only stretch, and the seconds left.
-class _GapContent extends ConsumerWidget {
-  const _GapContent({
-    required this.data,
+class ChatGapContent extends ConsumerWidget {
+  const ChatGapContent({
+    super.key,
+    required this.end,
     required this.line,
     required this.phase,
   });
 
-  final ChatLine data;
+  final Duration end;
   final LyricLine line;
   final LyricPhase phase;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final end = data.gapEnd!;
     int seconds(Duration d) => (d.inMilliseconds / 1000).ceil();
     final total = seconds(end - line.time);
     // Only the running stretch listens, and only to whole seconds.
