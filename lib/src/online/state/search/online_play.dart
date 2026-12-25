@@ -15,7 +15,17 @@ import 'online_list_key.dart';
 export '../../domain/tracks/online_play_context.dart' show OnlinePlayPage;
 export 'online_list_key.dart';
 
-enum OnlinePlayResult { played, superseded, refused, failed }
+enum OnlinePlayResult {
+  played,
+  superseded,
+
+  /// The rows could not be written.
+  refused,
+
+  /// The player kept its queue and said why.
+  declined,
+  failed,
+}
 
 final _log = Logger('online.play');
 
@@ -64,13 +74,13 @@ class OnlinePlayAction {
         _log.warning('play mark failed: ${e.runtimeType}');
       }
       // reuse-ok: play-start: online play action, a working path outside playIds
-      await commands.playTracks(
+      final started = await commands.playTracks(
         ids,
         startIndex: tapped == null ? null : window.index,
         shuffle: shuffle,
         context: onlinePlayContext(sourceName, page: page),
       );
-      return OnlinePlayResult.played;
+      return started ? OnlinePlayResult.played : OnlinePlayResult.declined;
     } on OnlineWriteRefused {
       _log.warning('play refused, $count cards');
       return OnlinePlayResult.refused;

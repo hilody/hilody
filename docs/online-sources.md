@@ -270,7 +270,9 @@ tiles, top result, menus).
   the address, asks before using a plugin that is not on its own site, and
   calls `openOnlineLink(context, installId, url)`. The link page then keeps the
   skeleton and, once on screen (`onlinePageCanLeave`), is replaced by the
-  album, playlist or artist page, or plays the track and leaves; a card with
+  album, playlist or artist page, or plays the track, leaves and opens Now
+  Playing once the song has started (`NowPlayingPanel.openForStarted`; the page
+  below may have no mini player, as in Settings); a card with
   no page of its own is shown as for a pasted link.
 - **Source page, details, genres, paged:** `SourcePageController` listens to
   `pluginConfigStatusProvider` (`PageConfig`): missing required field ->
