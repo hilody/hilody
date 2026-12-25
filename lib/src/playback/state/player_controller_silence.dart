@@ -13,6 +13,7 @@ extension _Silence on PlayerController {
     if (hold && entryId != null) {
       _silenceHold = (entryId: entryId, atMs: nowMs);
     }
+    _notice(const PausedForSilence());
   }
 
   Future<void> _resumeFromSilenceBody(Duration? limit) async {

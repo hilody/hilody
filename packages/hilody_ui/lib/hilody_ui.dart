@@ -54,6 +54,7 @@ export 'src/widgets/k_download_button.dart';
 export 'src/widgets/k_dialog.dart';
 export 'src/widgets/k_input_dialog.dart';
 export 'src/widgets/k_drag_area.dart';
+export 'src/widgets/k_fit_label_button.dart';
 export 'src/widgets/k_focus_ink_well.dart';
 export 'src/widgets/k_drag_handle.dart';
 export 'src/widgets/k_compact_state.dart';

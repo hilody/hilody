@@ -9,6 +9,7 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
+import '../../library/ui/saved_queues/live_queue_row.dart';
 import '../../platform/domain/system_accent.dart';
 import '../../platform/state/app_wallpaper_seed.dart';
 import '../../platform/state/system_accent_provider.dart';
@@ -209,18 +210,27 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: PlaybackNoticeListener(
         key: _notices,
         autoStart: false,
-        child: switch (FormFactor.of(context)) {
-          FormFactor.desktop => DesktopShell(
-            navigationShell: widget.navigationShell,
-            items: registry.navItems,
-            history: _history!,
-          ),
-          FormFactor.mobile => MobileShell(
-            navigationShell: widget.navigationShell,
-            items: registry.branchNavItems,
-            sidebarItems: registry.navItems,
-          ),
-        },
+        child: LiveQueueScope(
+          // The desktop shell has a side panel; the phone's player panel
+          // opens its queue stage.
+          open: () => mobile
+              ? ref.read(nowPlayingPanelProvider.notifier).openQueue()
+              : ref
+                    .read(rightPanelProvider.notifier)
+                    .show(RightPanelKind.queue),
+          child: switch (FormFactor.of(context)) {
+            FormFactor.desktop => DesktopShell(
+              navigationShell: widget.navigationShell,
+              items: registry.navItems,
+              history: _history!,
+            ),
+            FormFactor.mobile => MobileShell(
+              navigationShell: widget.navigationShell,
+              items: registry.branchNavItems,
+              sidebarItems: registry.navItems,
+            ),
+          },
+        ),
       ),
     );
   }

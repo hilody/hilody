@@ -4,15 +4,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/state/actions/online_radio.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/detail/detail_hero_actions.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KIconButton;
+
+import '../../../support/icon_button_finders.dart';
+
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'detail_support.dart';
 
@@ -42,10 +49,41 @@ class _FakeRadio implements OnlineRadio {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A page of another kind of thing only: a hero, but nothing to play.
+const _shelfOnly = [
+  PageSection(
+    title: 'Album',
+    layout: SectionLayout.shelf,
+    cards: [
+      OnlineCard(kind: OnlineCardKind.album, id: 'al1', title: 'Dawn FM'),
+    ],
+  ),
+];
+
+class _FakeSaved implements SavedItems {
+  _FakeSaved(this.saved);
+
+  final bool saved;
+
+  @override
+  Stream<bool> watchSaved(SavedRef ref) => Stream.value(saved);
+
+  @override
+  Future<Set<String>> savedRemoteIds(
+    String sourceUid,
+    String kind,
+    Iterable<String> remoteIds,
+  ) async => saved ? {...remoteIds} : {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Rig {
-  _Rig({this.copyable = true});
+  _Rig({this.copyable = true, this.saved = false});
 
   final bool copyable;
+  final bool saved;
   final radio = _FakeRadio();
   final clipboard = <String>[];
   late DetailHarness h;
@@ -60,6 +98,7 @@ class _Rig {
     int rows = 3,
     List<OnlineCard>? tracks,
     DetailHeader head = _head,
+    List<PageSection> sections = const [],
     double width = 412,
   }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -77,9 +116,11 @@ class _Rig {
       tester,
       nameHint: 'After Hours',
       width: width,
+      height: 1400,
       capabilities: capabilities,
       overrides: [
         onlineRadioProvider.overrideWithValue(radio),
+        savedItemsProvider.overrideWithValue(_FakeSaved(saved)),
         copyableLinkProvider.overrideWith((ref, key) async => copyable),
       ],
     );
@@ -87,6 +128,7 @@ class _Rig {
       tester,
       answerWith(
         head: head,
+        sections: sections,
         tracks: tracks ?? [for (var i = 0; i < rows; i++) albumSong(i)],
       ),
     );
@@ -97,23 +139,26 @@ class _Rig {
   }
 }
 
-/// A light icon button by its tooltip text.
-Finder _btn(String label) =>
-    find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == label);
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(byIconButton(_l10n.libraryMenuMore).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pumpAndSettle();
+}
+
+Finder _row(String label) => find.text(label);
 
 void main() {
-  testWidgets('radio, add to and copy link follow shuffle on one row', (
+  testWidgets('play, shuffle and ⋮ are one row on a 360 dp phone', (
     tester,
   ) async {
     final r = _Rig();
-    await r.open(tester);
+    await r.open(tester, width: 360);
     final tops = {
       for (final f in [
-        find.byTooltip(_l10n.libraryPlay),
+        find.byIcon(KIcons.play),
         find.byTooltip(_l10n.libraryShuffle),
-        _btn(_l10n.onlineKindRadio),
-        _btn(_l10n.onlineAddTo),
-        _btn(_l10n.onlineCopyLink),
+        byIconButton(_l10n.libraryMenuMore).first,
       ])
         tester.getCenter(f).dy,
     };
@@ -121,17 +166,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('no related script, no radio button', (tester) async {
+  testWidgets('the ⋮ holds everything the old buttons did', (tester) async {
     final r = _Rig();
-    await r.open(tester, capabilities: bothPages);
-    expect(_btn(_l10n.onlineKindRadio), findsNothing);
-    expect(_btn(_l10n.onlineAddTo), findsOneWidget);
+    await r.open(tester);
+    await _openMenu(tester);
+    final rows = [
+      _l10n.libraryMenuAddToLibrary,
+      _l10n.libraryMenuAddToPlaylist,
+      _l10n.onlineSaveAsNewPlaylist,
+      _l10n.onlinePageRadio,
+      _l10n.onlineMenuCopyLink,
+      _l10n.libraryInfoOpenOn('Audius'),
+    ];
+    final tops = [for (final t in rows) tester.getTopLeft(_row(t)).dy];
+    expect(tops, [...tops]..sort());
+    expect(
+      _row(_l10n.onlinePageRadioHint('After Hours', 'Audius')),
+      findsOneWidget,
+    );
+    expect(_row(_l10n.libraryMenuPlayNext), findsOneWidget);
+    expect(_row(_l10n.libraryMenuAddToQueue), findsOneWidget);
+    expect(find.byIcon(KIcons.startRadio), findsOneWidget);
   });
 
-  testWidgets('no track loaded: no radio and add to is off', (tester) async {
+  testWidgets('no related script, no radio row', (tester) async {
     final r = _Rig();
-    await r.open(tester, rows: 0);
-    expect(_btn(_l10n.onlineKindRadio), findsNothing);
+    await r.open(tester, capabilities: bothPages);
+    await _openMenu(tester);
+    expect(_row(_l10n.onlinePageRadio), findsNothing);
+    expect(_row(_l10n.onlineSaveAsNewPlaylist), findsOneWidget);
+  });
+
+  testWidgets('no track loaded: only the link rows', (tester) async {
+    final r = _Rig();
+    await r.open(tester, rows: 0, sections: _shelfOnly);
+    final actions = tester.widget<DetailHeroActions>(
+      find.byType(DetailHeroActions),
+    );
+    expect(actions.canPlay, isFalse);
+    await _openMenu(tester);
+    expect(_row(_l10n.onlineMenuCopyLink), findsOneWidget);
+    expect(_row(_l10n.onlineSaveAsNewPlaylist), findsNothing);
+    expect(_row(_l10n.libraryMenuPlayNext), findsNothing);
+  });
+
+  testWidgets('a saved page with no track and no link keeps the ⋮ to leave '
+      'the library', (tester) async {
+    final r = _Rig(copyable: false, saved: true);
+    await r.open(tester, rows: 0, sections: _shelfOnly);
+    await _openMenu(tester);
+    expect(_row(_l10n.libraryMenuRemoveFromLibrary), findsOneWidget);
+  });
+
+  testWidgets('no track and no row to offer: no ⋮', (tester) async {
+    final r = _Rig(copyable: false);
+    await r.open(tester, rows: 0, sections: _shelfOnly);
+    expect(find.byType(DetailHeroActions), findsOneWidget);
+    expect(byIconButton(_l10n.libraryMenuMore), findsNothing);
   });
 
   testWidgets('radio starts from the first loaded track of this source', (
@@ -139,7 +230,8 @@ void main() {
   ) async {
     final r = _Rig();
     await r.open(tester);
-    await tester.tap(_btn(_l10n.onlineKindRadio));
+    await _openMenu(tester);
+    await tester.tap(_row(_l10n.onlinePageRadio));
     await tester.pump();
     expect(r.radio.starts.single.seed, 't0');
     expect(r.radio.starts.single.source, 'Audius');
@@ -149,7 +241,8 @@ void main() {
       'with a duration', (tester) async {
     final r = _Rig();
     await r.open(tester, tracks: [albumSong(0, duration: null), albumSong(1)]);
-    await tester.tap(_btn(_l10n.onlineKindRadio));
+    await _openMenu(tester);
+    await tester.tap(_row(_l10n.onlinePageRadio));
     await tester.pump();
     expect(r.radio.starts.single.seed, 't1');
   });
@@ -157,7 +250,8 @@ void main() {
   testWidgets('only live stations loaded: no radio button', (tester) async {
     final r = _Rig();
     await r.open(tester, tracks: [albumSong(0, duration: null)]);
-    expect(_btn(_l10n.onlineKindRadio), findsNothing);
+    await _openMenu(tester);
+    expect(_row(_l10n.onlinePageRadio), findsNothing);
   });
 
   testWidgets('a radio that fails says playback could not start', (
@@ -166,7 +260,8 @@ void main() {
     final r = _Rig();
     r.radio.result = OnlinePlayResult.failed;
     await r.open(tester);
-    await tester.tap(_btn(_l10n.onlineKindRadio));
+    await _openMenu(tester);
+    await tester.tap(_row(_l10n.onlinePageRadio));
     await tester.pump();
     await tester.pump();
     expect(find.text(_l10n.libraryPlayFailed), findsOneWidget);
@@ -175,7 +270,8 @@ void main() {
   testWidgets('leaving the page ends the radio run', (tester) async {
     final r = _Rig();
     await r.open(tester);
-    await tester.tap(_btn(_l10n.onlineKindRadio));
+    await _openMenu(tester);
+    await tester.tap(_row(_l10n.onlinePageRadio));
     await tester.pump();
     final cancel = r.radio.starts.single.cancel;
     expect(cancel.isCancelled, isFalse);
@@ -185,49 +281,32 @@ void main() {
     expect(cancel.isCancelled, isTrue);
   });
 
-  testWidgets('add to opens a menu with the queue and playlist rows', (
-    tester,
-  ) async {
-    final r = _Rig();
-    await r.open(tester);
-    await tester.tap(_btn(_l10n.onlineAddTo));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pumpAndSettle();
-    for (final t in [
-      _l10n.onlineAddToQueue,
-      _l10n.libraryMenuPlayNext,
-      _l10n.onlineAddToPlaylist,
-      _l10n.onlineSaveAsNewPlaylist,
-    ]) {
-      expect(find.text(t), findsOneWidget, reason: t);
-    }
-  });
-
   testWidgets('copy link puts the link on the clipboard and says so', (
     tester,
   ) async {
     final r = _Rig();
     await r.open(tester);
-    await tester.tap(_btn(_l10n.onlineCopyLink));
-    await tester.pump();
-    await tester.pump();
+    await _openMenu(tester);
+    await tester.tap(_row(_l10n.onlineMenuCopyLink));
+    await tester.pumpAndSettle();
     expect(r.clipboard, [_link]);
-    expect(find.text(_l10n.onlineLinkCopied), findsOneWidget);
-    expect(find.text(_l10n.onlineMenuLinkCopied), findsNothing);
+    expect(find.text(_l10n.onlineMenuLinkCopied), findsOneWidget);
   });
 
-  testWidgets('a link that fails the rule (a key in it) has no button', (
+  testWidgets('a link that fails the rule (a key in it) has no rows', (
     tester,
   ) async {
     final r = _Rig(copyable: false);
     await r.open(tester);
-    expect(_btn(_l10n.onlineCopyLink), findsNothing);
+    await _openMenu(tester);
+    expect(_row(_l10n.onlineMenuCopyLink), findsNothing);
+    expect(_row(_l10n.libraryInfoOpenOn('Audius')), findsNothing);
   });
 
-  testWidgets('a page with no link has no button', (tester) async {
+  testWidgets('a page with no link has no link rows', (tester) async {
     final r = _Rig();
     await r.open(tester, head: const DetailHeader(title: 'After Hours'));
-    expect(_btn(_l10n.onlineCopyLink), findsNothing);
+    await _openMenu(tester);
+    expect(_row(_l10n.onlineMenuCopyLink), findsNothing);
   });
 }
