@@ -180,6 +180,7 @@ export 'src/playback/state/playback_providers.dart'
 export 'src/playback/state/volume_controls.dart'
     show VolumeControls, VolumeView, volumeControlsProvider, volumeViewProvider;
 export 'src/playback/domain/now_playing.dart';
+export 'src/playback/state/now_playing_panel.dart' show nowPlayingPanelProvider;
 export 'src/playback/domain/playback_loading.dart';
 export 'src/playback/domain/playback_notice.dart';
 export 'src/playback/domain/playback_views.dart';
