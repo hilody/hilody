@@ -279,6 +279,86 @@ void main() {
     expect(session.state.error, isNull);
   });
 
+  /// The engine's answer to a bad certificate: cancel, then the end of the
+  /// load, with no error and no commit.
+  Future<void> badCertificate(String url) async {
+    await params().onReceivedServerTrustAuthRequest!(
+      controller(),
+      ServerTrustChallenge(
+        protectionSpace: URLProtectionSpace(host: Uri.parse(url).host),
+      ),
+    );
+    params().onLoadStop!(controller(), WebUri(url));
+  }
+
+  testWidgets('a bad certificate behind a link is reported with its address', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    await badCertificate('https://b.test/x');
+    expect(session.state.error, WebErrorKind.certificate);
+    expect('${session.state.errorUrl}', 'https://b.test/x');
+    expect('${session.state.url}', _home);
+    expect(session.state.canGoBack, isTrue);
+
+    await session.goBack();
+    expect(session.state.error, isNull);
+    expect(session.state.errorUrl, isNull);
+    expect(session.state.canGoBack, isFalse);
+    expect(platform.log, isEmpty);
+
+    await badCertificate('https://b.test/x');
+    await session.reload();
+    expect(platform.log, ['load https://b.test/x']);
+  });
+
+  testWidgets('a bad certificate after a redirect is reported', (tester) async {
+    final session = await open(tester);
+    await badCertificate('https://www.a.test/');
+    expect(session.state.error, WebErrorKind.certificate);
+    expect('${session.state.errorUrl}', 'https://www.a.test/');
+    expect(session.state.loading, isFalse);
+    // Nothing is on screen: nothing to go back to.
+    expect(session.state.canGoBack, isFalse);
+  });
+
+  testWidgets('reload before the first page loads the address', (tester) async {
+    final session = await open(tester);
+    await session.stop();
+    await session.reload();
+    expect(platform.log, ['stopLoading', 'load $_home']);
+  });
+
+  testWidgets('no load is waited for after it ended without a page', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    Future<void> ends(void Function() end) async {
+      await session.load(Uri.parse('https://a.test/next'));
+      expect(session.state.loading, isTrue);
+      end();
+      await tester.pump();
+      expect(session.state.loading, isFalse);
+      expect(session.state.error, isNull);
+    }
+
+    await ends(() => params().onProgressChanged!(controller(), 100));
+    await ends(
+      () => params().shouldOverrideUrlLoading!(
+        controller(),
+        _action('http://a.test/'),
+      ),
+    );
+    await ends(
+      () => params().onDownloadStarting!(
+        controller(),
+        DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+      ),
+    );
+  });
+
   testWidgets('dialogs carry the host and return the answer', (tester) async {
     await open(tester);
     final url = WebUri('https://frame.test/p');

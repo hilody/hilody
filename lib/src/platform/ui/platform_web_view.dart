@@ -38,8 +38,15 @@ class WebViewSession extends ChangeNotifier {
   /// The address the main frame was last asked to load.
   Uri _target;
 
-  /// The address whose load failed; its error page must keep the error.
-  Uri? _failed;
+  /// Whether the failed address has its error page on screen, and so in
+  /// history.
+  var _errorCommitted = false;
+
+  /// Whether the engine has a page to go back to.
+  var _historyBack = false;
+
+  /// Host whose certificate was last refused.
+  String? _rejectedHost;
 
   /// Whether the load of [_target] has put a page on screen.
   var _committed = false;
@@ -66,17 +73,31 @@ class WebViewSession extends ChangeNotifier {
     );
   }
 
+  bool get _errorPending => _state.errorUrl != null && !_errorCommitted;
+
   /// Going back inside one document loads nothing, so nothing here waits for
   /// a load.
   Future<void> goBack() async {
     if (closed) return;
-    _failed = null;
-    _emit(_state.copyWith(error: () => null));
+    // A load that never got on screen is left by dropping its error.
+    final pending = _errorPending;
+    final shown = _state.url;
+    if (pending && shown != null) {
+      _target = shown;
+      _committed = true;
+    }
+    _emit(_state.copyWith(failure: () => null));
+    if (pending) return;
     await _quiet(() async => _controller?.goBack());
   }
 
   Future<void> reload() async {
     if (closed) return;
+    // The engine reloads the page on screen only.
+    final pending = _errorPending
+        ? _state.errorUrl
+        : (_committed ? null : _target);
+    if (pending != null) return load(pending);
     _newLoad(_target);
     await _quiet(() async => _controller?.reload());
   }
@@ -149,20 +170,26 @@ class WebViewSession extends ChangeNotifier {
 
   void _emit(WebViewState next) {
     if (closed) return;
-    _state = next;
+    _state = next.copyWith(
+      canGoBack:
+          _historyBack ||
+          (next.errorUrl != null && !_errorCommitted && next.url != null),
+    );
     notifyListeners();
   }
 
   void _newLoad(Uri url) {
     _target = url;
-    _failed = null;
     _committed = false;
-    _emit(_state.copyWith(loading: true, progress: 0, error: () => null));
+    _rejectedHost = null;
+    _emit(_state.copyWith(loading: true, progress: 0, failure: () => null));
   }
 
   void _fail(Uri url, WebErrorKind kind) {
-    _failed = url;
-    _emit(_state.copyWith(loading: false, error: () => kind));
+    _errorCommitted = false;
+    _emit(
+      _state.copyWith(loading: false, failure: () => (kind: kind, url: url)),
+    );
   }
 
   Future<void> _history(Uri url, {required bool committed}) async {
@@ -173,15 +200,21 @@ class WebViewSession extends ChangeNotifier {
     if (committed) {
       _committed = true;
       _target = url;
-      next = next.copyWith(url: url, error: url == _failed ? null : () => null);
+      _rejectedHost = null;
+      _errorCommitted = url == _state.errorUrl;
+      next = next.copyWith(
+        url: url,
+        failure: _errorCommitted ? null : () => null,
+      );
     } else if (shown != null && shown.origin == url.origin) {
       // pushState and hash changes commit nothing.
       next = next.copyWith(url: url);
     }
     _emit(next);
-    var canGoBack = false;
-    await _quiet(() async => canGoBack = await controller.canGoBack());
-    _emit(_state.copyWith(canGoBack: canGoBack));
+    var back = false;
+    await _quiet(() async => back = await controller.canGoBack());
+    _historyBack = back;
+    _emit(_state);
   }
 
   Future<WebDialogAnswer> _ask(
@@ -222,6 +255,8 @@ class WebViewSession extends ChangeNotifier {
       }
       final mainFrame = action.isForMainFrame;
       if (!isAllowedWebNavigation(url, mainFrame: mainFrame)) {
+        // A load sent to another scheme never commits: stop waiting for it.
+        if (mainFrame && !_committed) _emit(_state.copyWith(loading: false));
         return NavigationActionPolicy.CANCEL;
       }
       if (mainFrame) {
@@ -284,21 +319,33 @@ class WebViewSession extends ChangeNotifier {
             _state.copyWith(
               loading: true,
               progress: 0,
-              error: url == _failed ? null : () => null,
+              failure: url == _state.errorUrl ? null : () => null,
             ),
           );
         },
-        onLoadStop: (_, url) {
+        onLoadStop: (_, value) {
           if (closed) {
-            if ('$url' == 'about:blank' && !_blank.isCompleted) {
+            if ('$value' == 'about:blank' && !_blank.isCompleted) {
               _blank.complete();
             }
             return;
           }
+          // A refused certificate reports no error, only the end of a page
+          // that is not the one on screen.
+          final url = _uri(value);
+          if (url != null && url.host == _rejectedHost && url != _state.url) {
+            _fail(url, WebErrorKind.certificate);
+            return;
+          }
           _emit(_state.copyWith(loading: false));
         },
-        onProgressChanged: (_, progress) =>
-            _emit(_state.copyWith(progress: progress)),
+        // 100 also ends the loads that stop without any other call.
+        onProgressChanged: (_, progress) => _emit(
+          _state.copyWith(
+            progress: progress,
+            loading: progress >= 100 ? false : null,
+          ),
+        ),
         onPageCommitVisible: (_, value) {
           final url = _uri(value);
           if (url != null) unawaited(_history(url, committed: true));
@@ -324,10 +371,12 @@ class WebViewSession extends ChangeNotifier {
             : (_, challenge) async {
                 // Always cancelled. Only the page itself changes the screen,
                 // not a picture from another host.
-                if (!closed &&
-                    !_committed &&
-                    challenge.protectionSpace.host == _target.host) {
-                  _fail(_target, WebErrorKind.certificate);
+                if (!closed) {
+                  final host = challenge.protectionSpace.host;
+                  _rejectedHost = host;
+                  if (!_committed && host == _target.host) {
+                    _fail(_target, WebErrorKind.certificate);
+                  }
                 }
                 return ServerTrustAuthResponse(
                   action: ServerTrustAuthResponseAction.CANCEL,
@@ -338,6 +387,7 @@ class WebViewSession extends ChangeNotifier {
           if (!closed && url != null && url.isScheme('https')) {
             onDownload?.call(url);
           }
+          _emit(_state.copyWith(loading: false));
           return DownloadStartResponse(
             handled: true,
             action: DownloadStartResponseAction.CANCEL,

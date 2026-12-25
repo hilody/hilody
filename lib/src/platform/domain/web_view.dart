@@ -93,17 +93,24 @@ class WebViewState {
     this.loading = false,
     this.progress = 0,
     this.error,
+    this.errorUrl,
     this.processGone = false,
   });
 
   /// The committed address: what is on screen, not what is being fetched.
   final Uri? url;
+
+  /// Back does something: there is a page before this one, or an error of a
+  /// load that never got on screen to leave.
   final bool canGoBack;
   final bool loading;
 
   /// Load progress, 0 to 100.
   final int progress;
   final WebErrorKind? error;
+
+  /// The address [error] is about; it can differ from [url].
+  final Uri? errorUrl;
 
   /// The page's render process died; the view is unusable.
   final bool processGone;
@@ -113,16 +120,20 @@ class WebViewState {
     bool? canGoBack,
     bool? loading,
     int? progress,
-    WebErrorKind? Function()? error,
+    ({WebErrorKind kind, Uri url})? Function()? failure,
     bool? processGone,
-  }) => WebViewState(
-    url: url ?? this.url,
-    canGoBack: canGoBack ?? this.canGoBack,
-    loading: loading ?? this.loading,
-    progress: progress ?? this.progress,
-    error: error == null ? this.error : error(),
-    processGone: processGone ?? this.processGone,
-  );
+  }) {
+    final failed = failure?.call();
+    return WebViewState(
+      url: url ?? this.url,
+      canGoBack: canGoBack ?? this.canGoBack,
+      loading: loading ?? this.loading,
+      progress: progress ?? this.progress,
+      error: failure == null ? error : failed?.kind,
+      errorUrl: failure == null ? errorUrl : failed?.url,
+      processGone: processGone ?? this.processGone,
+    );
+  }
 }
 
 enum WebDialogKind { alert, confirm, prompt }
