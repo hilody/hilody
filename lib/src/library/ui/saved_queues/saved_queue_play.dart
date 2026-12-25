@@ -64,7 +64,7 @@ Future<void> playSavedQueue(
     }
     // The place among the songs that play; by entry, as a song can be listed
     // twice.
-    var start = 0;
+    int? start;
     if (entryUid != null) {
       start = detail.entries
           .where((e) => e.available)

@@ -59,6 +59,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('an unknown total stands still with animations off', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        const ProgressNoticeCard(icon: KIcons.rescan, title: Text('t')),
+        reduceMotion: true,
+      ),
+    );
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      KProgressBar.stillFill,
+    );
+  });
+
   testWidgets('a finished notice has no bar', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(

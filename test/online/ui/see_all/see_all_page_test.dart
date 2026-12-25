@@ -17,7 +17,7 @@ import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/online/ui/see_all/online_see_all_page.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, Navigator, Text, showDialog;
+    show Brightness, Navigator, PageRouteBuilder, Text, showDialog;
 
 import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
@@ -290,6 +290,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('a dialog'), findsNothing);
       expect(o.h.location, '/online');
+    });
+
+    testWidgets('a page opened over a gone section in the same frame stays', (
+      tester,
+    ) async {
+      final o = await _open(tester);
+      final navigator = Navigator.of(
+        tester.element(find.byType(OnlineSeeAllPage)),
+      );
+      o.page.emit(loadedSections([listSection('Hot', 3)]));
+      // Registered before the frame, so it runs ahead of the page's own
+      // after-frame leave.
+      tester.binding.addPostFrameCallback((_) {
+        unawaited(
+          navigator.push(
+            PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => const Text('newer page'),
+            ),
+          ),
+        );
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('newer page'), findsOneWidget);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(o.h.location, '/album');
+    });
+
+    testWidgets('a section gone during a back swipe shows its empty page, not '
+        'a blank one', (tester) async {
+      final o = await _open(tester);
+      final navigator = Navigator.of(
+        tester.element(find.byType(OnlineSeeAllPage)),
+      );
+      navigator.didStartUserGesture();
+      o.page.emit(loadedSections([listSection('Hot', 3)]));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(_empty), findsOneWidget);
+      expect(o.h.location, '/online/source/$sourceId/more');
+      navigator.didStopUserGesture();
+      await tester.pumpAndSettle();
+      expect(o.h.location, '/album');
     });
 
     testWidgets('a section that never was leaves at once', (tester) async {

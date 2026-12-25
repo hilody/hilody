@@ -49,9 +49,11 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   OnlinePlayPage get playPage =>
       (kind: detailKey.kind, title: loadedDetail.header.title);
 
-  /// Plays [index] of [queue] on this page's list.
-  void playAt(List<OnlineCard> queue, int index, {bool shuffle = false}) {
-    if (index < 0 || index >= queue.length) return;
+  /// Plays [index] of [queue] on this page's list; null = from the first, no
+  /// song chosen.
+  void playAt(List<OnlineCard> queue, int? index, {bool shuffle = false}) {
+    final first = index ?? 0;
+    if (first < 0 || first >= queue.length) return;
     playOnlineCard(
       context,
       ref,
@@ -101,7 +103,7 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (queue.isEmpty) return;
     playAt(
       queue,
-      shuffle ? (detailRandom ?? math.Random()).nextInt(queue.length) : 0,
+      shuffle ? (detailRandom ?? math.Random()).nextInt(queue.length) : null,
       shuffle: shuffle,
     );
   }

@@ -433,6 +433,7 @@ class TagForm extends ConsumerWidget {
         validationResult: error == null
             ? SemanticsValidationResult.none
             : SemanticsValidationResult.invalid,
+        // reuse-ok: raw-text-field: a bare number inside a shared box
         child: TextField(
           key: ValueKey(f),
           controller: controllers[f],

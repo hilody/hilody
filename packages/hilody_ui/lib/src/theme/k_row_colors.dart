@@ -102,4 +102,11 @@ abstract final class KRowColors {
   /// Alpha of the `onSurface` state layer over a row.
   static const double hoverAlpha = 0.08;
   static const double pressAlpha = 0.10;
+
+  /// Press of a menu or suggestion row, one step stronger than a list row.
+  static const double menuPressAlpha = 0.12;
+
+  static Color hover(Color ink) => ink.withValues(alpha: hoverAlpha);
+  static Color press(Color ink) => ink.withValues(alpha: pressAlpha);
+  static Color menuPress(Color ink) => ink.withValues(alpha: menuPressAlpha);
 }

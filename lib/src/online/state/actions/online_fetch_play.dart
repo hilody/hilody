@@ -136,7 +136,7 @@ class OnlineFetchPlay {
           installId,
           sourceName,
           value,
-          shuffle ? _random.nextInt(value.length) : 0,
+          shuffle ? _random.nextInt(value.length) : null,
           shuffle: shuffle,
           page: (kind: kind, title: title),
         );

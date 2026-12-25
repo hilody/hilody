@@ -523,6 +523,25 @@ void main() {
     expect(actionOpacity(tester), 0);
   });
 
+  testWidgets('hover shows play at once with animations off', (tester) async {
+    useWindow(tester, const Size(1300, 800));
+    await tester.pumpWidget(host(_card(onAction: () {}), reduceMotion: true));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(KMediaCard)));
+    await tester.pump();
+    final fade = tester.widget<FadeTransition>(
+      find
+          .ancestor(
+            of: find.byIcon(KIcons.play),
+            matching: find.byType(FadeTransition),
+          )
+          .first,
+    );
+    expect(fade.opacity.value, 1);
+  });
+
   testWidgets('the current row announces its state', (tester) async {
     useWindow(tester, const Size(400, 800));
     final handle = tester.ensureSemantics();

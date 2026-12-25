@@ -65,12 +65,8 @@ class KSecondaryTab extends StatelessWidget {
             child: InkWell(
               canRequestFocus: false,
               onTap: onTap,
-              hoverColor: scheme.onSurface.withValues(
-                alpha: KRowColors.hoverAlpha,
-              ),
-              highlightColor: scheme.onSurface.withValues(
-                alpha: KRowColors.pressAlpha,
-              ),
+              hoverColor: KRowColors.hover(scheme.onSurface),
+              highlightColor: KRowColors.press(scheme.onSurface),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: 72, minHeight: height),
                 child: SizedBox(

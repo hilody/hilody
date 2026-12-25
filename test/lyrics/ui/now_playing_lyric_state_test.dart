@@ -109,7 +109,7 @@ final List<_Row> _rows = [
   (
     name: 'network failure',
     lyrics: _failed(LookupFailReason.network),
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     target: LyricTapTarget.retry,
     vi: ('Lỗi mạng khi tìm lời', 'Thử lại'),
     en: ('Network error while searching', 'Try again'),
@@ -117,7 +117,7 @@ final List<_Row> _rows = [
   (
     name: 'no answer',
     lyrics: _failed(LookupFailReason.noAnswer),
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     target: LyricTapTarget.retry,
     vi: ('Nguồn lời không trả lời', 'Thử lại'),
     en: ('Lyrics sources didn’t answer', 'Try again'),
@@ -125,7 +125,7 @@ final List<_Row> _rows = [
   (
     name: 'needs configuration',
     lyrics: _failed(LookupFailReason.needsConfig),
-    icon: KIcons.offline,
+    icon: KIcons.errorCircle,
     target: LyricTapTarget.settings,
     vi: ('Nguồn lời cần cấu hình', 'Mở cài đặt'),
     en: ('Lyrics sources need setup', 'Open settings'),
@@ -133,7 +133,7 @@ final List<_Row> _rows = [
   (
     name: 'paused',
     lyrics: LyricsLookupPaused(DateTime(2030, 1, 1, 21, 5)),
-    icon: KIcons.comingSoon,
+    icon: KIcons.clock,
     target: LyricTapTarget.lyricsScreen,
     vi: ('Nguồn lời đang bận · thử lại 21:05', null),
     en: ('Lyrics sources are busy · retry at 21:05', null),

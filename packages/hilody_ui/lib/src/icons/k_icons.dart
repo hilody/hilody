@@ -62,7 +62,7 @@ abstract final class KIcons {
   static const IconData reset = FluentIcons.arrow_reset_24_regular;
   static const IconData keymap = FluentIcons.keyboard_24_regular;
   static const IconData ai = FluentIcons.sparkle_24_regular;
-  static const IconData comingSoon = FluentIcons.clock_24_regular;
+  static const IconData clock = FluentIcons.clock_24_regular;
 
   /// Show or hide the time marks of lyrics.
   static const IconData timestamps = FluentIcons.clock_24_regular;
@@ -132,7 +132,7 @@ abstract final class KIcons {
   /// A value the user cannot change (a locked row of a customise sheet).
   static const IconData lockClosed = FluentIcons.lock_closed_24_regular;
 
-  /// Something that cannot be read or used (an unreadable plugin style).
+  /// An error, or something that cannot be read or used.
   static const IconData errorCircle = FluentIcons.error_circle_24_regular;
   static const IconData sortAsc = FluentIcons.arrow_sort_up_24_regular;
   static const IconData sortDesc = FluentIcons.arrow_sort_down_24_regular;
@@ -172,6 +172,13 @@ abstract final class KIcons {
   static const IconData add = FluentIcons.add_24_regular;
   static const IconData download = FluentIcons.arrow_download_24_regular;
   static const IconData downloadOff = FluentIcons.arrow_download_off_24_regular;
+
+  /// A song that has a copy on this device: its state mark.
+  static const IconData localCopyFilled =
+      FluentIcons.arrow_circle_down_24_filled;
+
+  /// The same, where nothing is ready yet or as a heading.
+  static const IconData localCopy = FluentIcons.arrow_circle_down_24_regular;
   static const IconData upload = FluentIcons.arrow_upload_24_regular;
   static const IconData eye = FluentIcons.eye_24_regular;
   static const IconData remove = FluentIcons.subtract_24_regular;
@@ -308,13 +315,15 @@ abstract final class KIcons {
   static const IconData pluginLogs =
       FluentIcons.document_bullet_list_24_regular;
   static const IconData sandbox = FluentIcons.shield_checkmark_24_regular;
-  static const IconData offline = FluentIcons.error_circle_24_regular;
 
   /// "Fill the search box" arrow (up-left) of recent-search and suggestion rows.
   static const IconData fillQuery = FluentIcons.arrow_up_left_24_regular;
 
   /// No network connection (online search failure state).
   static const IconData offlineNetwork = FluentIcons.wifi_off_24_regular;
+
+  /// Waiting for Wi-Fi.
+  static const IconData wifi = FluentIcons.wifi_1_24_regular;
 
   /// The source's server cannot be reached (online search failure state).
   static const IconData serverUnreachable = FluentIcons.cloud_off_24_regular;

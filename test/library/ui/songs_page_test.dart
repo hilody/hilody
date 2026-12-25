@@ -239,7 +239,7 @@ void main() {
     final call = _only(playback);
     expect(call.tracks.length, 3);
     expect(call.tracks.first, TrackId(extra));
-    expect(call.tracks[call.startIndex], TrackId(ids[0]));
+    expect(call.tracks[call.startIndex!], TrackId(ids[0]));
     await unmountApp(tester);
   });
 
@@ -255,7 +255,7 @@ void main() {
     await tester.tap(byIconButton('Play'));
     await tester.pump();
     var call = _only(playback);
-    expect(call.startIndex, 0);
+    expect(call.startIndex, isNull);
     expect(call.shuffle, isFalse);
     expect(call.tracks, [for (final i in ids) TrackId(i)]);
     playback.calls.clear();

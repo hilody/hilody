@@ -371,6 +371,7 @@ class _SleepTimerNumberFieldState extends State<SleepTimerNumberField> {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     return Semantics(
       label: widget.semanticsLabel,
+      // reuse-ok: raw-text-field: a large centred clock number
       child: TextField(
         key: _fieldKey,
         controller: _controller,

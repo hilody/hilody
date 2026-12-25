@@ -37,7 +37,7 @@ class StoreRepoBanner extends StatelessWidget {
         failed.every((r) => isNetworkFailure(r.errorKind));
     if (offline) {
       return KInlineNotice(
-        icon: KIcons.offline,
+        icon: KIcons.offlineNetwork,
         tone: KInlineNoticeTone.errorFilled,
         title: l10n.pluginsOfflineTitle,
         message: l10n.pluginsOfflineBody,

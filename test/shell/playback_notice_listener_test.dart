@@ -31,6 +31,18 @@ void main() {
     expect(noticeText(vi, skipped), 'Bỏ qua “Song”: tệp không còn');
     expect(noticeText(en, many), contains('2 more'));
     expect(noticeText(vi, many), contains('2 bài nữa'));
+    const offline = TrackSkipped('Song', UnplayableReason.offline, 1);
+    const offlineMany = TrackSkipped('Song', UnplayableReason.offline, 3);
+    expect(noticeText(en, offline), 'Skipped “Song”: no network');
+    expect(noticeText(vi, offline), 'Bỏ qua “Song”: không có mạng');
+    expect(
+      noticeText(en, offlineMany),
+      'Skipped “Song” and 2 more: no network',
+    );
+    expect(
+      noticeText(vi, offlineMany),
+      'Bỏ qua “Song” và 2 bài nữa: không có mạng',
+    );
     expect(
       noticeText(en, const TrackFailed('Song')),
       'Skipped “Song”: Hilody can’t read the file yet',

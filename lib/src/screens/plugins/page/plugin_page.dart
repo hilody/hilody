@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/leave_page.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../../plugins/state/alerts_provider.dart';
 import '../../../plugins/state/install_ops.dart';
@@ -196,10 +197,6 @@ class _PluginPageState extends ConsumerState<PluginPage> {
       setState(() => _removing = false);
       return;
     }
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(PluginPaths.store);
-    }
+    leavePageWhenShown(context, fallback: PluginPaths.store);
   }
 }
