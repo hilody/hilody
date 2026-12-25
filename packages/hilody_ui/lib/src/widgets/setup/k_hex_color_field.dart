@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_font.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../form/k_error_line.dart';
 
 /// `RRGGBB` (with or without `#`, any case, outer spaces ignored) as an opaque
 /// colour; null for anything else. Eight digits (`RRGGBBAA`) are read too and
@@ -242,15 +243,9 @@ class _KHexColorFieldState extends State<KHexColorField> {
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: KSpace.x4),
           child: _incomplete
-              ? Padding(
+              ? KErrorLine(
+                  widget.incompleteMessage,
                   padding: const EdgeInsets.only(top: KSpace.x1),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      widget.incompleteMessage,
-                      style: text.bodySmall?.copyWith(color: scheme.error),
-                    ),
-                  ),
                 )
               : null,
         ),

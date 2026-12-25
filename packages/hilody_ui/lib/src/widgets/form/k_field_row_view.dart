@@ -149,28 +149,3 @@ bool sameRows(List<List<String>> a, List<List<String>> b) {
   }
   return true;
 }
-
-/// The one error line under a whole block of rows. Not exported.
-class FieldRowsError extends StatelessWidget {
-  const FieldRowsError(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: KSpace.x4,
-        right: KSpace.x4,
-        top: KSpace.x1,
-      ),
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
-        ),
-      ),
-    );
-  }
-}

@@ -261,7 +261,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A surface whose press must not scroll the page or move the sheet (press and hold, drag in any direction; within the touch slop it is a tap and reports no update, past it a drag counted from `onDragStart`; a double tap is two taps and counts on the second release; `sidewaysTouch` leaves a finger's up or down swipe to the page, `touchFrom` limits where a finger may start) | `KDragArea` |
 | One press at a time across several drag surfaces, cancellable from outside | `KDragGroup` + `KDragGroupScope` |
 | Ink target with the keyboard focus ring | `KFocusInkWell` |
-| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
+| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KErrorLine`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
 | Seek bar bent along a round cover edge | `KArcSeekBar` over `ArcGeometry` (which also clips the cover and places what is under it); flat styles only, rests as a faint line and comes out on a touch, a new song or play. On the phone player page it comes with `NowPlayingScrollPage(arc: NowPlayingArcParts(...))` |
