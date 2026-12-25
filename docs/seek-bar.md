@@ -175,7 +175,8 @@ mutating settings, and clear on first write.
   flat base and named "Cảnh". `KSeekSkinLayer` draws the pictures in place of
   the straight track, over the whole band (the baseline moves only the thumb
   and particles): whole tiles stretched to the width, `rest` tinted, `played`
-  up to the position with a 16 dp soft edge. No waveform is needed. The band
+  up to the position with a 16 dp soft edge. The pictures need no waveform
+  (a thumb or particles that follow the music still do). The band
   stays empty while the pictures decode. The plain flat line, in the skin's
   colours, is drawn instead on the bent bar (pictures do not bend) and when
   the decode gives no pair of pictures. A recorded decode failure makes the
