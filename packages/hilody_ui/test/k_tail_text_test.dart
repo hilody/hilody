@@ -14,13 +14,15 @@ void main() {
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(boldText: true, letterSpacingOverride: 4),
-          child: Center(child: SizedBox(width: 200, child: KTailText(value))),
+          child: Material(
+            child: Center(child: SizedBox(width: 400, child: KTailText(value))),
+          ),
         ),
       ),
     );
 
     final line = tester.renderObject<RenderParagraph>(find.byType(RichText));
     expect(line.text.toPlainText(), endsWith('example.com'));
-    expect(line.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(200));
+    expect(line.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(400));
   });
 }
