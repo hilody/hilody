@@ -2,13 +2,11 @@ import 'dart:io';
 import 'dart:math' show min;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
-
-import 'server.dart';
+import 'package:hilody_subsonic/src/browse/subsonic_library_browse.dart';
+import 'package:hilody_subsonic/src/subsonic_source.dart';
+import 'package:hilody_subsonic/src/testing/server.dart';
 
 const _bytes = [1, 2, 3, 4, 5, 6, 7, 8];
 const _source = SubsonicSource();
@@ -38,7 +36,7 @@ void main() {
   });
 
   test('browses only its own provider', () async {
-    final s = Server();
+    final s = Server(addTearDown);
     await s.start((r) => fail('Unexpected network request'));
     final provider = open(s);
     expect(
@@ -49,21 +47,14 @@ void main() {
         'uid',
       ),
     );
-    final other = const WebDavSource().open(
-      CloudOpenRequest(
-        http: s.http,
-        root: s.address.toString(),
-        user: 'u',
-        password: 'p',
-      ),
-    );
+    final other = FakeScanProvider(files: const {});
     expect(_source.browse(other, 'uid'), isNull);
     expect(() => _source.browse(provider, ''), throwsArgumentError);
   });
 
   for (final honoured in [true, false]) {
     test('openRange keeps the contract, range honoured: $honoured', () async {
-      final s = Server();
+      final s = Server(addTearDown);
       var ranges = 0;
       await s.start((r) {
         r.response.headers.contentType = ContentType('audio', 'mpeg');

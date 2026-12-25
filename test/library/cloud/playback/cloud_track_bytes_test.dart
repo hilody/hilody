@@ -9,8 +9,7 @@ import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.da
 import 'package:hilody/src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'package:hilody/src/playback/domain/track_bytes.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody_subsonic/testing.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';

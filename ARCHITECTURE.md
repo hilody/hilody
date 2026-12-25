@@ -42,8 +42,8 @@ their own standalone doc:
 - `lib/src/media/`: shared music value types (`TrackId`, `TrackInfo`,
   `PlayContext`, library keys, playability rules, `RemoteSources`, cover and
   color port providers).
-- `lib/src/storage/`: M3U parsing/formatting, local folder listing, and
-  Subsonic/WebDAV storage providers over the user-source HTTP client of
+- `lib/src/storage/`: M3U parsing/formatting, local folder listing, and the
+  WebDAV storage provider over the user-source HTTP client of
   `packages/hilody_source_api` (details in `docs/cloud.md` and
   `docs/playlists.md`).
 - Skins live under the `plugins/` module (`lib/src/plugins/{domain,data,state}/skins/`)
@@ -63,6 +63,9 @@ Outside the DAG:
 - `packages/hilody_source_api`: source contracts, the helpers they share
   (`Result`, `CancelToken`, POSIX paths) and, behind `net.dart`, the HTTP client
   of the sources; never imports `package:hilody/`.
+- `packages/hilody_subsonic`: the Subsonic source over `hilody_source_api`; the
+  app registers its `SubsonicSource`, `testing.dart` is for tests; never imports
+  `package:hilody/`.
 - `packages/hilody_extensions`: build-specific extension list (`bundledExtensions`);
   empty in the public repository.
 

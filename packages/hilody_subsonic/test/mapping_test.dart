@@ -2,14 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/foundation/async/cancel_token.dart';
-import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_fingerprint.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-
-import 'server.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_subsonic/src/browse/subsonic_library_browse.dart';
+import 'package:hilody_subsonic/src/subsonic_fingerprint.dart';
+import 'package:hilody_subsonic/src/subsonic_mapping.dart';
+import 'package:hilody_subsonic/src/subsonic_provider.dart';
+import 'package:hilody_subsonic/src/testing/server.dart';
 
 Map<String, dynamic> fixture(String server, String endpoint) {
   final data =
@@ -286,7 +284,7 @@ void main() {
         },
       }).replaceFirst('"__INF__"', '1e999');
 
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         r.response
           ..headers.set('content-type', 'application/json')

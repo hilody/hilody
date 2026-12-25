@@ -2,13 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 
+import '../subsonic_client.dart';
+import '../subsonic_provider.dart';
+
 class Server {
+  /// [_addTearDown] is the test's `addTearDown`: a started server is closed.
+  Server(this._addTearDown);
+
+  final void Function(Future<void> Function() close) _addTearDown;
   final http = SourceHttpClient();
   late SourceAddress address;
   late SubsonicClient client;
@@ -17,7 +21,7 @@ class Server {
   final params = <Map<String, String>>[];
   Future<void> start(FutureOr<void> Function(HttpRequest request) reply) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() async {
+    _addTearDown(() async {
       http.close();
       await server.close(force: true);
     });

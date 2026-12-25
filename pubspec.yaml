@@ -11,6 +11,7 @@ environment:
 # (so external builds can override it), only a plain path dependency.
 workspace:
   - packages/hilody_source_api
+  - packages/hilody_subsonic
   - packages/hilody_ui
   - rust_builder
 
@@ -65,6 +66,8 @@ dependencies:
   # Workspace packages
   hilody_source_api:
     path: packages/hilody_source_api
+  hilody_subsonic:
+    path: packages/hilody_subsonic
   hilody_ui:
     path: packages/hilody_ui
   hilody_extensions:

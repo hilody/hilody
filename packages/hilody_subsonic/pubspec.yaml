@@ -1,0 +1,19 @@
+name: hilody_subsonic
+description: "The Subsonic source of Hilody. Knows nothing about the app."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  crypto: ^3.0.7
+  hilody_source_api:
+    path: ../hilody_source_api
+  logging: ^1.3.0
+  xml: ^7.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

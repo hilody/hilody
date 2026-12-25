@@ -15,12 +15,12 @@ import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
-import '../../../storage/subsonic/server.dart';
 
 import '../../../support/test_cloud_connections.dart';
 
@@ -1001,7 +1001,7 @@ void main() {
     });
 
     test('relinking invalidates changed or removed artwork, updates browse tags, and allows the next detail refresh to write tags', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       final detailSong = <String, Object>{
         'id': 'new-id-1',
         'title': 'Restored',

@@ -70,14 +70,25 @@ void main() {
   );
 
   group('where the trust lives', () {
-    final libFiles = Directory('lib')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList();
+    // Every package beside this one, so that moved source code stays covered.
+    final packages = {
+      for (final d in Directory('..').listSync().whereType<Directory>())
+        if (d.path.startsWith('../hilody_') &&
+            File('${d.path}/pubspec.yaml').existsSync())
+          d.path.substring('../'.length),
+    };
+    // This package's own files keep the short path the checks below name.
+    final libFiles = [
+      for (final name in packages)
+        ...Directory(name == 'hilody_source_api' ? 'lib' : '../$name/lib')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart')),
+    ];
 
     test('lib has files to look at', () {
       expect(libFiles.length, greaterThan(30));
+      expect(packages, containsAll(['hilody_source_api', 'hilody_subsonic']));
     });
 
     test('nothing installs a global HttpOverrides', () {

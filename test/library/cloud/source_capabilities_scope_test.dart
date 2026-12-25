@@ -30,9 +30,9 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import '../../database/support/test_db.dart';
-import '../../storage/subsonic/server.dart';
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
@@ -68,7 +68,7 @@ void _scoped(String name, String kind, Future<void> Function(_App app) body) {
     HttpOverrides.global = null;
     addTearDown(() => HttpOverrides.global = overrides);
     await tester.runAsync(() async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response

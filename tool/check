@@ -26,7 +26,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-source_packages=(hilody_source_api)
+source_packages=(hilody_source_api hilody_subsonic)
 
 usage() {
   echo "usage: tool/check [--rust | static | app-tests [I/N] [-- <flutter test args>] | ui-tests | source-tests [-- <flutter test args>]]" >&2

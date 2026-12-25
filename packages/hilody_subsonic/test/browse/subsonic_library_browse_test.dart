@@ -4,16 +4,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_fingerprint.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
+import 'package:hilody_subsonic/src/browse/subsonic_library_browse.dart';
+import 'package:hilody_subsonic/src/subsonic_client.dart';
+import 'package:hilody_subsonic/src/subsonic_fingerprint.dart';
+import 'package:hilody_subsonic/src/subsonic_provider.dart';
+import 'package:hilody_subsonic/src/testing/server.dart';
 import 'package:logging/logging.dart';
-
-import '../server.dart';
 
 T _ok<T>(Result<T, SourceError> result) => result.fold(
   (v) => v,
@@ -24,7 +23,7 @@ SourceError _err<T>(Result<T, SourceError> result) =>
     result.fold((v) => fail('Expected error, got $v'), (e) => e);
 
 Map<String, Object?> _fixtureResponse(String name) {
-  final file = File('test/storage/subsonic/browse/fixtures/$name');
+  final file = File('test/browse/fixtures/$name');
   final decoded = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
   return (decoded['response'] as Map).cast<String, Object?>();
 }
@@ -58,7 +57,7 @@ void main() {
   late CancelToken cancel;
 
   setUp(() {
-    s = Server();
+    s = Server(addTearDown);
     cancel = CancelToken();
   });
 
