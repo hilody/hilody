@@ -172,7 +172,9 @@ via `audioEngineFactoryProvider`.
   (position ran ahead of the sound). `audio-format=float` with
   `audiotrack-pcm-float=yes` keeps 24 bit files and the equalizer above 16 bit.
   `gapless-audio=yes` and `audio-channels=stereo` keep one output open for
-  songs of any rate.
+  songs of any rate. `audio-buffer=0.3` covers the two blocks AudioTrack takes
+  on start (less puts a gap 0.2 s in); `audio-samplerate=48000` is for the
+  fall back to OpenSL ES.
 - **`on_load` security (`remote_load_hook.dart`):** **never wait or send mpv
   commands in `on_load`** — `media_kit` awaits hooks inside its serial event
   handler, deadlocking pause/seek/stop. `runRemoteLoadHook` only gets/sets
