@@ -27,7 +27,7 @@ class _SavingPlayback extends FakePlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) {
@@ -329,7 +329,7 @@ void main() {
       await settle(t);
       final call = playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((i) => i.value), [1, 2, 4, 5]);
-      expect(call.startIndex, 0);
+      expect(call.startIndex, isNull);
       expect(call.shuffle, isFalse);
       expect(
         call.context,

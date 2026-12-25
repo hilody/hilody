@@ -41,7 +41,7 @@ class OnlinePlayAction {
     String installId,
     String sourceName,
     List<OnlineCard> cards,
-    int tapped, {
+    int? tapped, {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
@@ -50,7 +50,7 @@ class OnlinePlayAction {
     final request = requests.begin();
     int count = 0;
     try {
-      final window = playWindow(cards, tapped);
+      final window = playWindow(cards, tapped ?? 0);
       count = window.items.length;
       final ids = await writer.upsertCards(installId, window.items);
       // A newer tap (here or in the library) owns the player now.
@@ -66,7 +66,7 @@ class OnlinePlayAction {
       // reuse-ok: play-start: online play action, a working path outside playIds
       await commands.playTracks(
         ids,
-        startIndex: window.index,
+        startIndex: tapped == null ? null : window.index,
         shuffle: shuffle,
         context: onlinePlayContext(sourceName, page: page),
       );

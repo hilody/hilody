@@ -98,7 +98,7 @@ class _FailingLater extends FakePlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) async {

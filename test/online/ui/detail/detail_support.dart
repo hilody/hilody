@@ -62,7 +62,7 @@ class DetailPlay implements OnlinePlayAction {
       <
         ({
           List<OnlineCard> cards,
-          int tapped,
+          int? tapped,
           bool shuffle,
           OnlinePlayPage? page,
         })
@@ -74,7 +74,7 @@ class DetailPlay implements OnlinePlayAction {
     String installId,
     String sourceName,
     List<OnlineCard> cards,
-    int tapped, {
+    int? tapped, {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
