@@ -60,7 +60,10 @@ class DetailsBlock extends ConsumerWidget {
               title: Text(l10n.pluginsWebOpenInApp),
               value: Text(
                 webPage.toString(),
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: const TextStyle(
+                  fontFamily: KFont.mono,
+                  fontFamilyFallback: KFont.monoFallback,
+                ),
               ),
               onTap: () => unawaited(
                 openPluginWebPage(
