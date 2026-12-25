@@ -2853,6 +2853,14 @@
   "playlistPickerNewConfirm": "Add to list",
   "playlistPickerNewBadge": "New",
   "playlistPickerNewHint": "Created when you press Add",
+  "playlistPickerEmpty": "No playlists yet. Press “{button}” above to create one.",
+  "@playlistPickerEmpty": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPickerHasThis": "has this song",
   "playlistPickerHasSome": "has {have} / {total}",
   "@playlistPickerHasSome": {

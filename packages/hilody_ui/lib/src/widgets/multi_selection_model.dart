@@ -1,19 +1,23 @@
-import 'multi_selection_parts.dart';
 import 'selection_picker.dart';
 
-/// The filter field of a multi picker: its [hint] and the rule that decides
-/// which rows stay. A field without a rule cannot be built.
+/// The filter field of a multi picker: its [hint], the rule that decides which
+/// rows stay, and the [noMatch] line shown when none does.
 class MultiSelectionFilter {
-  const MultiSelectionFilter({required this.hint, required this.matcher});
+  const MultiSelectionFilter({
+    required this.hint,
+    required this.matcher,
+    required this.noMatch,
+  });
 
   final String hint;
+  final String noMatch;
 
   /// Called with the typed text; returns the test for a row's filter text.
   final bool Function(String) Function(String query) matcher;
 }
 
 /// What one entry of the scrolling list of a multi picker is.
-enum MultiKind { banner, selectAll, option, divider, action, empty, footer }
+enum MultiKind { banner, selectAll, option, divider, empty, noMatch, footer }
 
 class MultiEntry<T> {
   const MultiEntry(this.kind, [this.option]);
@@ -27,8 +31,10 @@ class MultiEntry<T> {
 /// list entries.
 ///
 /// Entry order: banner, select-all, pinned rows, a divider (only while a
-/// pinned row is visible and a row follows), the action row, rows the action
-/// added (newest first), options, the empty note, the list footer.
+/// pinned row is visible and a row or the empty note follows), rows added by the
+/// header action (newest first), options, the empty note (no option and no
+/// added row) or the no-match line (the filter hid every row), the list
+/// footer.
 class MultiSelectionView<T> {
   MultiSelectionView({
     required this.pinned,
@@ -37,7 +43,6 @@ class MultiSelectionView<T> {
     required this.chosen,
     required String query,
     this.filter,
-    required this.action,
     required this.hasBanner,
     required this.hasEmptyNote,
     required this.hasListFooter,
@@ -69,18 +74,24 @@ class MultiSelectionView<T> {
     final visiblePinned = pinned.where(shown).toList();
     final visibleAdded = addedRows.where(shown).toList();
     final visibleOptions = options.where(shown).toList();
-    final followsDivider =
-        action != null || visibleAdded.isNotEmpty || visibleOptions.isNotEmpty;
+    final showEmpty = hasEmptyNote && options.isEmpty && addedRows.isEmpty;
+    final noneShown = visibleAdded.isEmpty && visibleOptions.isEmpty;
+    final showNoMatch =
+        !showEmpty &&
+        noneShown &&
+        visiblePinned.isEmpty &&
+        match != null &&
+        allRows.isNotEmpty;
     entries = [
       if (hasBanner) const MultiEntry(MultiKind.banner),
       if (showAll) const MultiEntry(MultiKind.selectAll),
       for (final o in visiblePinned) MultiEntry(MultiKind.option, o),
-      if (visiblePinned.isNotEmpty && followsDivider)
+      if (visiblePinned.isNotEmpty && (!noneShown || showEmpty))
         const MultiEntry(MultiKind.divider),
-      if (action != null) const MultiEntry(MultiKind.action),
       for (final o in visibleAdded) MultiEntry(MultiKind.option, o),
       for (final o in visibleOptions) MultiEntry(MultiKind.option, o),
-      if (allRows.isEmpty && hasEmptyNote) const MultiEntry(MultiKind.empty),
+      if (showEmpty) const MultiEntry(MultiKind.empty),
+      if (showNoMatch) const MultiEntry(MultiKind.noMatch),
       if (hasListFooter) const MultiEntry(MultiKind.footer),
     ];
   }
@@ -89,7 +100,6 @@ class MultiSelectionView<T> {
   final List<SelectionOption<T>> options;
   final Set<T> chosen;
   final MultiSelectionFilter? filter;
-  final MultiSelectionAction<T>? action;
   final bool hasBanner;
   final bool hasEmptyNote;
   final bool hasListFooter;

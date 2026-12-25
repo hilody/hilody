@@ -242,8 +242,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return ref.read(chatViewProvider.notifier).back();
   }
 
-  /// Esc closes the open Queue before what [_closeNowPlaying] takes.
-  bool _closeOnEsc() => _closeQueue() || _closeNowPlaying();
+  /// Esc closes a notice that stays, then the open Queue, then what
+  /// [_closeNowPlaying] takes.
+  bool _closeOnEsc() => _closeOverPage() || _closeNowPlaying();
+
+  bool _closeOverPage() => _closeNotice() || _closeQueue();
+
+  bool _closeNotice() =>
+      mounted && closePersistentSnackBar(ScaffoldMessenger.of(context));
 
   bool _closeQueue() {
     if (ref.read(rightPanelProvider) != RightPanelKind.queue) return false;
@@ -401,7 +407,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             ),
                             // Covers the region above, player bar's place
                             // included; never the right panel.
-                            DesktopNowPlayingOverlay(escFirst: _closeQueue),
+                            DesktopNowPlayingOverlay(escFirst: _closeOverPage),
                           ],
                         ),
                       ),

@@ -4399,6 +4399,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistPickerNewHint => 'Created when you press Add';
 
   @override
+  String playlistPickerEmpty(String button) {
+    return 'No playlists yet. Press “$button” above to create one.';
+  }
+
+  @override
   String get playlistPickerHasThis => 'has this song';
 
   @override
