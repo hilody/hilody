@@ -24,6 +24,7 @@ class QueryRow extends StatelessWidget {
     required this.onTap,
     this.onFill,
     this.onRemove,
+    this.onUp,
   });
 
   final IconData icon;
@@ -31,6 +32,9 @@ class QueryRow extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onFill;
   final VoidCallback? onRemove;
+
+  /// ↑ goes here instead of to the widget above.
+  final VoidCallback? onUp;
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +109,9 @@ class QueryRow extends StatelessWidget {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
-      FocusScope.of(context).focusInDirection(TraversalDirection.up);
+      onUp == null
+          ? FocusScope.of(context).focusInDirection(TraversalDirection.up)
+          : onUp!();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.delete && onRemove != null) {

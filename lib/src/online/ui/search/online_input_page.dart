@@ -151,7 +151,7 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
                     onBack: () => leaveOnlinePage(context),
                     onChanged: _changed,
                     onSubmitted: _open,
-                    onEscapeWhenEmpty: () => leaveOnlinePage(context),
+                    onEscapeWhenEmpty: (_) => leaveOnlinePage(context),
                     onArrowDown: _focusFirstRow,
                   ),
                   Expanded(
