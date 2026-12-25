@@ -356,6 +356,66 @@ abstract class AppLocalizations {
   /// **'Download failed. Check your network and try again.'**
   String get downloadFailed;
 
+  /// No description provided for @searchFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search songs, albums, artists'**
+  String get searchFieldHint;
+
+  /// No description provided for @searchFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your music'**
+  String get searchFieldLabel;
+
+  /// No description provided for @searchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchAll;
+
+  /// No description provided for @searchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found for “{query}”.'**
+  String searchNoResults(String query);
+
+  /// No description provided for @searchNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try fewer words or type less.'**
+  String get searchNoResultsHint;
+
+  /// No description provided for @searchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search'**
+  String get searchFailed;
+
+  /// No description provided for @searchAlbumsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search albums'**
+  String get searchAlbumsFailed;
+
+  /// No description provided for @searchArtistsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search artists'**
+  String get searchArtistsFailed;
+
+  /// No description provided for @searchAlbumsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} albums. Add a word to narrow the results.'**
+  String searchAlbumsCapped(int shown, int total);
+
+  /// No description provided for @searchArtistsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} artists. Add a word to narrow the results.'**
+  String searchArtistsCapped(int shown, int total);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -1454,6 +1514,36 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get playbackUndo;
 
+  /// No description provided for @playbackRowFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File not found'**
+  String get playbackRowFileMissing;
+
+  /// No description provided for @playbackRowFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the file'**
+  String get playbackRowFileUnreadable;
+
+  /// No description provided for @playbackRowSourceNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} hasn’t answered'**
+  String playbackRowSourceNoAnswer(String source);
+
+  /// No description provided for @playbackRowRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the library'**
+  String get playbackRowRemoved;
+
+  /// No description provided for @playbackRowNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'No permission to read music'**
+  String get playbackRowNoPermission;
+
   /// No description provided for @playbackRowPlay.
   ///
   /// In en, this message translates to:
@@ -1619,7 +1709,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackNoticeRetry;
 
   /// No description provided for @playbackNoticeOpenSettings.
@@ -1750,6 +1840,30 @@ abstract class AppLocalizations {
   /// **'Hilody can’t read the file of “{title}” yet.'**
   String playbackNoticeStoppedUnreadable(String title);
 
+  /// No description provided for @playbackNoticeStoppedGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is no longer on {source}.'**
+  String playbackNoticeStoppedGone(String title, String source);
+
+  /// No description provided for @playbackNoticeStoppedRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” was removed from the library.'**
+  String playbackNoticeStoppedRemoved(String title);
+
+  /// No description provided for @playbackNoticeStoppedNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can no longer read your music.'**
+  String get playbackNoticeStoppedNoPermission;
+
+  /// No description provided for @playbackNoticeGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get playbackNoticeGrant;
+
   /// No description provided for @playbackNoticeStoppedRow.
   ///
   /// In en, this message translates to:
@@ -1785,6 +1899,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skipped “{title}” and {others} more: can\'t play'**
   String playbackNoticeSkippedLockedMany(String title, String others);
+
+  /// No description provided for @playbackNoticeSkippedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: no network'**
+  String playbackNoticeSkippedOffline(String title);
+
+  /// No description provided for @playbackNoticeSkippedOfflineMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: no network'**
+  String playbackNoticeSkippedOfflineMany(String title, String others);
 
   /// No description provided for @playbackSoundTitle.
   ///
@@ -2365,7 +2491,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackEqHeadphonesRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackEqHeadphonesRetry;
 
   /// No description provided for @playbackNoticePausedSilence.
@@ -2421,6 +2547,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Folders'**
   String get libraryTabFolders;
+
+  /// No description provided for @libraryTabOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get libraryTabOffline;
 
   /// No description provided for @libraryNavFavorites.
   ///
@@ -3091,7 +3223,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get libraryRetry;
 
   /// No description provided for @libraryPermissionMissing.
@@ -14840,7 +14972,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get pluginsRetry;
 
   /// No description provided for @pluginsOfflineTitle.
@@ -16876,6 +17008,12 @@ abstract class AppLocalizations {
   /// **'{detail}: the image has a side of 0 px'**
   String pluginsReasonAssetSizeZero(String detail);
 
+  /// No description provided for @pluginsReasonAssetPair.
+  ///
+  /// In en, this message translates to:
+  /// **'The two pictures of the scene must be the same size.'**
+  String get pluginsReasonAssetPair;
+
   /// No description provided for @pluginsReasonAssetFrames.
   ///
   /// In en, this message translates to:
@@ -16917,6 +17055,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics'**
   String pluginsDataSavedLyricsMisses(int count);
+
+  /// No description provided for @pluginsSuggestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get pluginsSuggestTitle;
+
+  /// No description provided for @pluginsSuggestCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody only suggests. It never adds a repository by itself.'**
+  String get pluginsSuggestCaption;
+
+  /// No description provided for @pluginsSuggestByHilody.
+  ///
+  /// In en, this message translates to:
+  /// **'By Hilody'**
+  String get pluginsSuggestByHilody;
+
+  /// No description provided for @pluginsSuggestThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Third party'**
+  String get pluginsSuggestThirdParty;
+
+  /// No description provided for @pluginsSuggestPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get pluginsSuggestPlugins;
+
+  /// No description provided for @pluginsSuggestSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins'**
+  String get pluginsSuggestSkins;
+
+  /// No description provided for @pluginsSuggestPluginsAndSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins, skins'**
+  String get pluginsSuggestPluginsAndSkins;
+
+  /// No description provided for @pluginsSuggestAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add repository {name}'**
+  String pluginsSuggestAdd(String name);
+
+  /// No description provided for @pluginsNoRepoWithPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with plugins yet'**
+  String get pluginsNoRepoWithPlugins;
 
   /// Title of the block of fonts shipped with the app.
   ///
@@ -20146,7 +20338,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetHistRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get aiSetHistRetry;
 
   /// No description provided for @aiSetHistCount.
@@ -21238,7 +21430,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get onlineRetry;
 
   /// No description provided for @onlineRetryIn.
@@ -23293,6 +23485,18 @@ abstract class AppLocalizations {
   /// **'Skin · based on {base}'**
   String skinsSeekBarFallbackSub(String base);
 
+  /// Kind of a scene seek bar skin, in its subline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get skinsSeekBarBaseScene;
+
+  /// Customise sheet of a scene seek bar skin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin is drawn with pictures, so there is nothing to customise.'**
+  String get skinsSeekBarSceneNoTuning;
+
   /// Origin subline in a skin's customise sheet when the skin has no author.
   ///
   /// In en, this message translates to:
@@ -23592,30 +23796,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.'**
   String get skinsNoRepoBody;
-
-  /// Title of the dashed suggestion row to add the official Hilody skin repository.
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody skin'**
-  String get skinsSuggestHilodyTitle;
-
-  /// Subtitle of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Suggestion · skins made by Hilody'**
-  String get skinsSuggestHilodySubtitle;
-
-  /// Accessible label of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Hilody skin repository'**
-  String get skinsSuggestHilodySemantics;
-
-  /// SnackBar after adding the Hilody skin repository from the suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Added Hilody repository.'**
-  String get skinsAddedHilodyRepo;
 
   /// Page title of the skin preview screen.
   ///
@@ -24162,6 +24342,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This skin has a broken file ({asset}), so it can\'t be exported.'**
   String skinsPreviewExportBrokenAsset(String asset);
+
+  /// No description provided for @skinsNoRepoWithSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with skins yet'**
+  String get skinsNoRepoWithSkins;
+
+  /// No description provided for @skinsNoRepoBodyAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust.'**
+  String get skinsNoRepoBodyAlone;
 }
 
 class _AppLocalizationsDelegate

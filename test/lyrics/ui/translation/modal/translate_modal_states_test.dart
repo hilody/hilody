@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_page_parts.dart';
 import 'package:hilody/src/lyrics/state/reading/open_lyrics.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
@@ -485,6 +487,30 @@ void main() {
           .width,
       KLayout.dialog,
     );
+  });
+
+  testWidgets('a service that cannot be saved says so on its page', (
+    tester,
+  ) async {
+    final host = TranslateHost()..serviceOk = false;
+    await host.turnOn();
+    await host.open(tester);
+    await tester.tap(find.text('Default for every song'));
+    await tester.pumpAndSettle();
+    expect(find.text('Translation service'), findsOneWidget);
+    await tester.tap(find.text('Gemini Translate'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(TranslateCaption),
+        matching: find.text(
+          lookupAppLocalizations(const Locale('en')).lyricsTranslateWriteFailed,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Translation service'), findsOneWidget);
   });
 
   testWidgets('392 dp phone: both halves fit without an overflow', (

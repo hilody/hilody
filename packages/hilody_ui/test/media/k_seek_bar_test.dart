@@ -202,6 +202,22 @@ void main() {
       expect(painter(tester).thickness, KSeekBar.trackHeightActive);
     });
 
+    testWidgets('the played part jumps with animations off', (tester) async {
+      Widget at(int seconds) => host(
+        Center(
+          child: _bar(
+            position: Duration(seconds: seconds),
+            seeks: [],
+          ),
+        ),
+        reduceMotion: true,
+      );
+      await tester.pumpWidget(at(20));
+      await tester.pumpWidget(at(60));
+      await tester.pump();
+      expect(painter(tester).playedProgress, closeTo(0.6, 0.001));
+    });
+
     testWidgets('the bar keeps the default look and never schedules a frame', (
       tester,
     ) async {

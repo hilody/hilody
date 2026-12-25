@@ -211,4 +211,42 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
     expect(count.value, 0);
   });
+
+  testWidgets('F5 stays quiet under a sheet on the root navigator', (
+    tester,
+  ) async {
+    var count = 0;
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Builder(
+            builder: (c) {
+              ctx = c;
+              return Navigator(
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    body: RefreshKeys(
+                      onRefresh: () => count++,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    expect(count, 1);
+    showModalBottomSheet<void>(
+      context: ctx,
+      useRootNavigator: true,
+      builder: (_) => const SizedBox(height: 100),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    expect(count, 1);
+  });
 }

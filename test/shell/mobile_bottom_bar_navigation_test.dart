@@ -64,8 +64,9 @@ void main() {
         expect(bottomBar(), findsOneWidget);
         expect(bottomBarSelectedLabel(tester), isNull);
         expect(byIconButton('Search'), findsNothing);
-        expect(byIconButton('Menu'), findsOneWidget);
-        expect(byIconButton('AI chat'), findsOneWidget);
+        // The search screen has its own row: back and the field.
+        expect(byIconButton('Back'), findsOneWidget);
+        expect(byIconButton('Menu'), findsNothing);
 
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
@@ -88,11 +89,11 @@ void main() {
   });
 
   group('desktop is unchanged', () {
-    testWidgets('no bottom bar, no magnifier while Search is empty; Settings '
-        'at the sidebar foot', (tester) async {
+    testWidgets('no bottom bar; Search stays in the top bar and Settings at '
+        'the sidebar foot', (tester) async {
       await pumpHilodyApp(tester, width: 1400, height: 900);
       expect(bottomBar(), findsNothing);
-      expect(byIconButton('Search'), findsNothing);
+      expect(byIconButton('Search'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
     });
   });

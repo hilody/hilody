@@ -18,6 +18,7 @@ Future<void> _pumpFrame(
   required Widget child,
   Size size = const Size(400, 900),
   double textScale = 1,
+  bool reduceMotion = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -33,8 +34,10 @@ Future<void> _pumpFrame(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, inner) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: reduceMotion,
+          ),
           child: inner!,
         ),
         home: Scaffold(body: child),
@@ -68,6 +71,7 @@ StoreFrame _frame({
   String? refreshOfflineMessage,
   String? refreshFailedMessage,
   bool noMatch = false,
+  bool loading = false,
   VoidCallback? onClearFilters,
   List<KStoreSection> sections = const [],
   Widget? footer,
@@ -105,6 +109,7 @@ StoreFrame _frame({
   refreshOfflineMessage: refreshOfflineMessage,
   refreshFailedMessage: refreshFailedMessage,
   noMatch: noMatch,
+  loading: loading,
   noMatchMessage: 'No matching items.',
   clearFiltersLabel: 'Clear filters',
   onClearFilters: onClearFilters,
@@ -114,6 +119,21 @@ StoreFrame _frame({
 );
 
 void main() {
+  testWidgets('the first load says it is loading', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final search = TextEditingController();
+    addTearDown(search.dispose);
+    await _pumpFrame(
+      tester,
+      reduceMotion: true,
+      child: _frame(search: search, loading: true),
+    );
+    // Would never return with the ring animating.
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('empty sections are hidden while populated ones render', (
     tester,
   ) async {
@@ -535,7 +555,7 @@ void main() {
         find.text("Couldn't load Demo Repo: file not found"),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(retried, [7]);
       expect(find.text('Refreshing 1 repository…'), findsOneWidget);
@@ -633,5 +653,27 @@ void main() {
       expect(r2.top, greaterThan(r0.bottom));
       expect(r2.left, closeTo(r0.left, 0.5));
     });
+  });
+
+  testWidgets('all repositories offline show the no-network icon', (
+    tester,
+  ) async {
+    RepoView repo(int id, String errorKind) => RepoView(
+      id: id,
+      name: 'Repo $id',
+      url: 'https://r$id.example.com/p.json',
+      pluginCount: 0,
+      errorKind: errorKind,
+    );
+    await _pumpFrame(
+      tester,
+      child: StoreRepoBanner(
+        repos: [repo(1, 'network'), repo(2, 'timeout')],
+        onRetryAll: () {},
+        onRetryRepo: (_) {},
+      ),
+    );
+    expect(find.byIcon(KIcons.offlineNetwork), findsOneWidget);
+    expect(find.text('No network connection'), findsOneWidget);
   });
 }

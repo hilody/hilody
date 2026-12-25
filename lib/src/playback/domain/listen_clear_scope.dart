@@ -12,3 +12,7 @@ bool boundsCover(ClearBounds bounds, int playedAt) =>
 /// and dropping it is the safe side.
 bool clearTouches(ClearBounds bounds, int? playedAt) =>
     playedAt == null || boundsCover(bounds, playedAt);
+
+/// A range a clear removed and when that clear ran (epoch ms). Its end is
+/// never later than the clear: what is played afterwards is not covered.
+typedef ClearedRange = ({int? from, int to, int at});

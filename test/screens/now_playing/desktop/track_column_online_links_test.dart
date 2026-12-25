@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:material_ui/material_ui.dart';
 

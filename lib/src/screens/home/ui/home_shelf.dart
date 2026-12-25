@@ -25,6 +25,7 @@ class HomeShelf<T> extends StatelessWidget {
     required this.onSeeAll,
     required this.card,
     this.below,
+    this.gutter,
   });
 
   final String title;
@@ -34,17 +35,23 @@ class HomeShelf<T> extends StatelessWidget {
 
   /// The line of a finished empty shelf; null leaves the blank row.
   final String? emptyText;
-  final VoidCallback onSeeAll;
+  final VoidCallback? onSeeAll;
   final Widget Function(BuildContext context, List<T> rows, int index) card;
 
   /// Under the title (the Mới thêm chips).
   final Widget? below;
 
+  /// Side padding inside the scrolling row; null: the page gutter.
+  final double? gutter;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final width = KLayout.shelfCard(FormFactor.of(context));
+    final width = KLayout.shelfCard(
+      FormFactor.of(context),
+      MediaQuery.textScalerOf(context),
+    );
     final footer = switch (kind) {
       HomeCardKind.song => KGridCard.footerExtent(
         scaler,
@@ -62,7 +69,9 @@ class HomeShelf<T> extends StatelessWidget {
         itemCount: loaded?.length ?? 0,
         itemWidth: width,
         height: width + footer,
-        padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+        padding: EdgeInsets.symmetric(
+          horizontal: gutter ?? libraryGutter(context),
+        ),
         onSeeAll: onSeeAll,
         seeAllTooltip: l10n.libraryShelfSeeAll,
         seeAllLabel: l10n.onlineSeeAllOf(title),

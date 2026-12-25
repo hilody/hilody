@@ -233,7 +233,8 @@ void main() {
       await tester.tap(iconButton('Copy lyrics'));
       await tester.pump();
       await tester.pump();
-      expect(tester.takeException(), isA<PlatformException>());
+      expect(tester.takeException(), isNotNull);
+      expect(find.text('Could not copy'), findsOneWidget);
       expect(copied, isNull);
       expect(find.textContaining('Lyrics copied'), findsNothing);
     });

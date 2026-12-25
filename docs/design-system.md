@@ -8,12 +8,16 @@ from `package:hilody/`. General Dart rules live in
 
 ## Core rules and Material widget ban
 
-- **Never use raw Material controls outside `packages/hilody_ui`** (enforced in
-  code review; `tool/check_reuse` already gates dialogs, sheets, and scrims).
+- **Never use raw Material controls outside `packages/hilody_ui`** (gated by
+  `tool/check_reuse`: `raw-control`, `raw-menu`, `raw-text-field`, `raw-dialog`;
+  `Scrollbar` and the choice mark are enforced in code review).
   Banned outside `packages/hilody_ui`:
-  - `Switch(`, `Checkbox(`, `Radio(`
+  - `Switch(`, `Checkbox(`, `Radio(`, `Slider(`
+  - `TextField(`, `TextFormField(` (use `KTextFieldRow` or `KFilterField`)
+  - `MenuAnchor(`, `PopupMenuButton(`, `DropdownButton(`, `DropdownMenu(`,
+    `showMenu(` (use the shared menus and pickers)
   - `FilterChip(`, `ChoiceChip(`, `SegmentedButton(`
-  - `ListTile(`, `RadioListTile(`
+  - `ListTile(`, `SwitchListTile(`, `CheckboxListTile(`, `RadioListTile(`
   - `Scrollbar(`, `RawScrollbar(`
   - `showDialog`, `showModalBottomSheet`, `showGeneralDialog`
   - `Icon(KIcons.check)` used as a choice mark
@@ -220,7 +224,7 @@ All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
 | `KSpace` | 4 dp spacing grid (`x1`..`x10`), paired with `KGap` for gaps between siblings |
 | `KRadius`, `KShape` | Corner radii (`xxs`..`xl`, `floating`, `full`) and `KShape.of(radius, continuous:)` |
 | `KIconSize` | Role-based icon sizes (`xs`, `sm`, `md`, `lg`, `xl`, `hero`); never numeric literals |
-| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200` for form factor / modal surface selection, `compactSheet = 600` for mobile dock, split preview, and overlay page) |
+| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200` for form factor / modal surface selection, `compactSheet = 600` for mobile dock, split preview, and overlay page, `lowHeight = 500` under which a landscape phone gets the sideways Now Playing and lyrics screen: `isLowLandscape`) |
 | `KModalScrim`, `KModal` | Three-level modal barrier alphas (`none`, `light`, `dim` over `scheme.scrim`) and per-surface modal shapes, radii and fills |
 | `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
 | `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |
@@ -235,6 +239,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Need | Use (`packages/hilody_ui`) |
 |---|---|
 | Page shell and header | `KPage`, `KPage.slivers`, `PageHeader`, `KDetailPage`, `KDetailTitle` |
+| Header that stays over a scrolling body; the page's side gutter | `KPageFrame`, `KLayout.gutterOf` |
 | Plain icon button / overflow menu | `KIconButton`, `KMoreButton`, `KToggleIconButton` |
 | Download / update / retry / delete at the end of a downloadable row, with its progress ring and cancel | `KDownloadButton`, `KDownloadButton.running` |
 | Switch or switch row | `KSwitch`, `KSwitchRow` |
@@ -247,6 +252,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KRevealScope` / `KRevealTarget` |
 | Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |
 | Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
+| One page per tab, swiped on mobile, under a tab bar | `KTabPager` (the caller holds `selectedIndex`; `position` drives the underline) |
 | Multi-select action bar | `KSelectionPanel` |
 | Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
 | Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
@@ -261,7 +267,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A surface whose press must not scroll the page or move the sheet (press and hold, drag in any direction; within the touch slop it is a tap and reports no update, past it a drag counted from `onDragStart`; a double tap is two taps and counts on the second release; `sidewaysTouch` leaves a finger's up or down swipe to the page, `touchFrom` limits where a finger may start) | `KDragArea` |
 | One press at a time across several drag surfaces, cancellable from outside | `KDragGroup` + `KDragGroupScope` |
 | Ink target with the keyboard focus ring | `KFocusInkWell` |
-| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
+| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KErrorLine`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
 | Seek bar bent along a round cover edge | `KArcSeekBar` over `ArcGeometry` (which also clips the cover and places what is under it); flat styles only, rests as a faint line and comes out on a touch, a new song or play. On the phone player page it comes with `NowPlayingScrollPage(arc: NowPlayingArcParts(...))` |
@@ -269,6 +275,8 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | The turntable of the phone player page | `NowPlayingScrollPage(turntable: NowPlayingTurntableParts(...))` over `nowPlayingTurntable` and `TurntableGeometry`; `KTurntableSlab`, `KTonearm` (the seek control) |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
+| Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
+| Main button of a dialog or form footer, with its working state | `KMainButton`, `KDestructiveButton(busy:)`, `KBusyLabel` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
 | Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
@@ -279,10 +287,17 @@ tappable or focusable; on a plain row its icon is `primary` and an error is
 `error`, on a row `KMediaRowHighlight.of` reports as current or selected both
 take the row's text colour) and `KDetailHero.status` (a line above the description
 that keeps room only when it has a height).
+`KMediaCard.line3Strong` (`KGridCard.detailStrong` on a grid card) draws the
+third line bold in the title ink: why the current song stopped, on a row that is
+not dimmed. `KTimeRow.detailsColor` colours the middle text alone.
 
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
+
+## Big text (from 150 %)
+
+`isBigText(scaler)` / `kBigTextScale` (`hilody_ui`) is the one threshold; below it nothing changes. From it: the Playlists hub is one column; `KListSortFilterBar` moves its right group to a second line when both do not fit (sticky bars pass `KStickyBarSliver(grow: true)`, and `target:` so a fast-scroll jump uses the measured height); `KGridCard` shelves and grids are 1.25 times as wide with two title lines; page header titles stop growing (`pageTitleScaler`); `kCountedDecoration` / `KTextFieldRow` show a whole field error with the counter under it. `isLargeText` stays the separate 200 % rule. A dimmed `KFabMenu` pill keeps a solid ground at every scale.
 
 ## Now playing in media lists and grids
 
@@ -328,6 +343,9 @@ Never use radio buttons. Choose the control by what the user picks:
   badges and marks fade to 0.5 on their own. Marks animate and turn instant when animations are disabled.
 - Confirmations before changing a choice go through the `confirm:` callback of
   `showSelectionPicker` so cancelling keeps the picker open (never pop then ask).
+
+Seek bar ★: besides Lượn, Thanh phẳng and the skins built on them, scene skins
+(`track.kind: scene`) are eligible, since their pictures need no waveform.
 
 ### User rules for selection rows (word for word from the workspace rules; pointers to workspace files kept as written)
 

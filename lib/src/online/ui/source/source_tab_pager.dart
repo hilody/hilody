@@ -9,11 +9,10 @@ import '../../state/browse/tab_state.dart';
 import 'source_tab_bar.dart' show selectedTabOf;
 import 'tab_page.dart';
 
-/// One page per tab. The selection lives in the controller: a bar tap or key
-/// selects first, then this pager moves to the page (one jump, or one
-/// animation whose passing pages are ignored); a swipe selects when the page
-/// has come to rest. Desktop never swipes.
-class SourceTabPager extends ConsumerStatefulWidget {
+/// One page per tab, over [KTabPager]. The selection lives in the controller:
+/// a bar tap or key selects first, a swipe selects when the page has come to
+/// rest.
+class SourceTabPager extends ConsumerWidget {
   const SourceTabPager({
     super.key,
     required this.pageKey,
@@ -26,90 +25,20 @@ class SourceTabPager extends ConsumerStatefulWidget {
   final String sourceName;
   final int tabCount;
 
-  /// Written with the pager's fractional page on every scroll frame, for the
-  /// tab bar's underline. Only listeners of it repaint.
+  /// Passed to [KTabPager.position].
   final ValueNotifier<double>? position;
 
   @override
-  ConsumerState<SourceTabPager> createState() => _SourceTabPagerState();
-}
-
-class _SourceTabPagerState extends ConsumerState<SourceTabPager> {
-  late final PageController _pages;
-  int _move = 0;
-  bool _moving = false;
-
-  SourcePageController get _controller =>
-      ref.read(sourcePageProvider(widget.pageKey).notifier);
-
-  @override
-  void initState() {
-    super.initState();
-    final selected = selectedTabOf(
-      ref.read(sourcePageProvider(widget.pageKey)),
-    );
-    _pages = PageController(initialPage: selected)..addListener(_publish);
-  }
-
-  void _publish() {
-    final position = widget.position;
-    if (position == null || !_pages.hasClients) return;
-    final metrics = _pages.position;
-    if (!metrics.haveDimensions) return;
-    position.value = _pages.page ?? position.value;
-  }
-
-  @override
-  void dispose() {
-    _pages.removeListener(_publish);
-    _pages.dispose();
-    super.dispose();
-  }
-
-  Future<void> _goTo(int i) async {
-    // Skip only at rest: while a move runs, the nearest page is just passing by.
-    if (!_pages.hasClients || (!_moving && _pages.page == i.toDouble())) return;
-    final mine = ++_move;
-    _moving = true;
-    try {
-      await KMotion.goToPage(context, _pages, i);
-    } finally {
-      if (mine == _move) _moving = false;
-    }
-  }
-
-  /// A drag came to rest on another page: that page is now selected.
-  bool _onScrollEnd(ScrollEndNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.horizontal || _moving) {
-      return false;
-    }
-    final page = _pages.page?.round();
-    if (page != null &&
-        page != selectedTabOf(ref.read(sourcePageProvider(widget.pageKey)))) {
-      _controller.select(page);
-    }
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen(
-      sourcePageProvider(widget.pageKey).select(selectedTabOf),
-      (_, next) => _goTo(next),
-    );
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    return NotificationListener<ScrollEndNotification>(
-      onNotification: _onScrollEnd,
-      child: PageView.builder(
-        controller: _pages,
-        itemCount: widget.tabCount,
-        physics: desktop ? const NeverScrollableScrollPhysics() : null,
-        itemBuilder: (_, i) => _KeptTab(
-          pageKey: widget.pageKey,
-          index: i,
-          sourceName: widget.sourceName,
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    return KTabPager(
+      tabCount: tabCount,
+      selectedIndex: ref.watch(
+        sourcePageProvider(pageKey).select(selectedTabOf),
       ),
+      onSettled: ref.read(sourcePageProvider(pageKey).notifier).select,
+      position: position,
+      itemBuilder: (_, i) =>
+          _KeptTab(pageKey: pageKey, index: i, sourceName: sourceName),
     );
   }
 }

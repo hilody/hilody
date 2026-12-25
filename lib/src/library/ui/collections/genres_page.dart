@@ -83,6 +83,7 @@ class _GenresBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(genreListProvider(_key(input))),
+      onRetry: () => ref.invalidate(genreSummariesProvider),
       (genres) {
         final grid = input.view == CollectionView.grid;
         return LibraryFastScroll(
@@ -107,6 +108,7 @@ class _GenresBody extends ConsumerWidget {
                   mobileMinTileWidth: 150,
                   desktopMinTileWidth: 200,
                   tileAspect: 0,
+                  widenForBigText: false,
                   footerExtent: KColorTile.extentOf(
                     scaler,
                     Theme.of(context).textTheme,

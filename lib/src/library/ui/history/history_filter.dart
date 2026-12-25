@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../state/history/history_providers.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/library_load_failed.dart';
 import 'history_line_metrics.dart';
 import 'history_row.dart';
 
@@ -56,14 +57,14 @@ class _HistoryFilterListState extends ConsumerState<HistoryFilterList> {
     if (result == null) {
       return SliverToBoxAdapter(
         child: found.hasError
-            ? Padding(
-                padding: const EdgeInsets.all(KSpace.x4),
-                child: Text(
-                  l10n.libraryLoadFailed,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
+            // Not the filter provider: it is worked out from the year.
+            ? LibraryLoadFailed(
+                onRetry: () => ref.invalidate(historyYearProvider(widget.year)),
               )
-            : const LinearProgressIndicator(minHeight: 2),
+            : KProgressBar(
+                thickness: 2,
+                semanticLabel: AppLocalizations.of(context).cloudLoading,
+              ),
       );
     }
     if (result.matched == 0) {

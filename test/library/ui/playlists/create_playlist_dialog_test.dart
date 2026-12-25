@@ -160,6 +160,22 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  uiTest('saving keeps the size of Create', (t) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final l10n = h.l10n(t);
+    h.store.createGate = Completer<void>();
+    final result = await _open(t, h);
+    final button = find.byType(FilledButton);
+    final size = t.getSize(button);
+    await t.tap(_create(l10n.playlistCreateConfirm));
+    await t.pump();
+    expect(t.getSize(button), size);
+
+    h.store.createGate!.complete();
+    await _awaitResult(t, result);
+    await t.pumpAndSettle();
+  });
+
   uiTest('a second tap while saving creates one playlist', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);
@@ -185,7 +201,7 @@ void main() {
     expect((await storedPlaylists(t, h)), hasLength(1));
   });
 
-  uiTest('failure keeps the dialog, toasts, and a retry works', (t) async {
+  uiTest('failure says so in the dialog, and a retry works', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);
     h.store.createError = StateError('disk full');
@@ -194,14 +210,25 @@ void main() {
     await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
-      what: 'failure toast',
+      what: 'failure line',
     );
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(l10n.playlistSaveFailed),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
     expect(canTap(t, _create(l10n.playlistCreateConfirm)), isTrue);
     expect(await storedPlaylists(t, h), isEmpty);
 
     h.store.createError = null;
+    h.store.createGate = Completer<void>();
     await t.tap(_create(l10n.playlistCreateConfirm));
+    await t.pump();
+    expect(find.text(l10n.playlistSaveFailed), findsNothing);
+    h.store.createGate!.complete();
     await _awaitResult(t, result);
     await t.pumpAndSettle();
     expect(await storedPlaylists(t, h), hasLength(1));

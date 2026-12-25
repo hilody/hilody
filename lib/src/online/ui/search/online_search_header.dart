@@ -24,18 +24,34 @@ class OnlineSearchHeader extends StatefulWidget {
     required this.onChanged,
     required this.onEscapeWhenEmpty,
     required this.onArrowDown,
+    this.title = '',
+    this.fieldLabel,
+    this.autofocus = true,
+    this.onEditingComplete,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final String placeholder;
-  final VoidCallback onBack;
+
+  /// Null: no back button (a root page on desktop, which then shows [title]).
+  final VoidCallback? onBack;
   final ValueChanged<String> onSubmitted;
   final ValueChanged<String> onChanged;
-  final VoidCallback onEscapeWhenEmpty;
+  final ValueChanged<KeyEvent> onEscapeWhenEmpty;
 
   /// ↓ in the field: moves on to the rows under it; false when there is none.
   final bool Function() onArrowDown;
+
+  /// The desktop page title.
+  final String title;
+
+  /// Screen-reader name of the field.
+  final String? fieldLabel;
+  final bool autofocus;
+
+  /// Null: Enter drops the focus (the keyboard closes).
+  final VoidCallback? onEditingComplete;
 
   @override
   State<OnlineSearchHeader> createState() => _OnlineSearchHeaderState();
@@ -74,8 +90,23 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
     widget.focusNode.requestFocus();
   }
 
-  void _escape() =>
-      widget.controller.text.isEmpty ? widget.onEscapeWhenEmpty() : _clear();
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      // A held Esc clears, but does not go on to leave the page.
+      if (widget.controller.text.isNotEmpty) {
+        _clear();
+      } else if (event is KeyDownEvent) {
+        widget.onEscapeWhenEmpty(event);
+      }
+      return KeyEventResult.handled;
+    }
+    return event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.arrowDown &&
+            widget.onArrowDown()
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,40 +114,34 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
     final scheme = Theme.of(context).colorScheme;
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final hasText = widget.controller.text.isNotEmpty;
-    final field = CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
-      child: Semantics(
-        label: l10n.onlineSearchFieldLabel,
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: (_, event) =>
-              event is KeyDownEvent &&
-                  event.logicalKey == LogicalKeyboardKey.arrowDown &&
-                  widget.onArrowDown()
-              ? KeyEventResult.handled
-              : KeyEventResult.ignored,
-          child: TextField(
-            controller: widget.controller,
-            focusNode: widget.focusNode,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            inputFormatters: [_RuneLimit(maxQueryRunes)],
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            style: Theme.of(context).textTheme.bodyLarge,
-            cursorColor: scheme.primary,
-            decoration: InputDecoration(
-              hintText: widget.placeholder,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              // Mockup: the text sits 3 px inside the field box on mobile.
-              contentPadding: desktop
-                  ? null
-                  : const EdgeInsetsDirectional.only(start: 3),
-            ),
+    final field = Semantics(
+      label: widget.fieldLabel ?? l10n.onlineSearchFieldLabel,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        // reuse-ok: raw-text-field: the page's search box, submitted by the keyboard
+        child: TextField(
+          controller: widget.controller,
+          focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
+          onEditingComplete: widget.onEditingComplete,
+          textInputAction: TextInputAction.search,
+          inputFormatters: [_RuneLimit(maxQueryRunes)],
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          style: Theme.of(context).textTheme.bodyLarge,
+          cursorColor: scheme.primary,
+          decoration: InputDecoration(
+            hintText: widget.placeholder,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            // Mockup: the text sits 3 px inside the field box on mobile.
+            contentPadding: desktop
+                ? null
+                : const EdgeInsetsDirectional.only(start: 3),
           ),
         ),
       ),
@@ -146,11 +171,13 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
             child: Row(
               spacing: KSpace.x1,
               children: [
-                KIconButton(
-                  icon: KIcons.back,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: widget.onBack,
-                ),
+                if (widget.onBack != null)
+                  KIconButton(
+                    icon: KIcons.back,
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
+                    onPressed: widget.onBack,
+                  ),
                 Expanded(child: field),
                 ?clear,
               ],
@@ -162,7 +189,11 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PageHeader(title: '', onBack: widget.onBack, shellActions: false),
+        PageHeader(
+          title: widget.title,
+          onBack: widget.onBack,
+          shellActions: false,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
           child: DecoratedBox(

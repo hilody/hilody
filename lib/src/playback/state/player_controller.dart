@@ -204,11 +204,13 @@ class PlayerController implements PlaybackCommands {
   Duration _position = Duration.zero;
 
   /// Where the last seek was sent, the file it was sent to and when the
-  /// guard against older position ticks ends. Until the engine reports a
-  /// tick near the target (or the deadline passes) a tick far from it is a
-  /// leftover from before the seek and is dropped; the deadline keeps a seek
-  /// that never lands from freezing the position.
+  /// guard against older position ticks ends (see [_staleAfterSeek]).
+  /// [_seekFrom] is the position it left, [_seekArrived] that a tick near
+  /// the target came; the deadline keeps a seek that never lands from
+  /// freezing the position.
   Duration? _seekTarget;
+  Duration _seekFrom = Duration.zero;
+  bool _seekArrived = false;
 
   EngineToken? _seekFile;
   int _seekDeadlineMs = 0;
@@ -326,6 +328,13 @@ class PlayerController implements PlaybackCommands {
   /// user acts.
   bool _failedStop = false;
   final Set<int> _bad = {};
+
+  /// The entry the user asked for and that has not opened (or was seeked)
+  /// since. Without a network playback does not move off it.
+  int? _askedEntry;
+
+  /// An asked song that never opened: a failure stops on it.
+  bool _stopsOn(int entryId) => entryId == _askedEntry && !_loadedOk;
   int? _savedCurrent;
   List<int> _savedRun = const [];
 
@@ -437,6 +446,11 @@ class PlayerController implements PlaybackCommands {
 
   /// Why each song that failed could not play; a new map on every change.
   Stream<Map<TrackId, PlayFailure>> get failures => _failures.stream;
+
+  /// Looks again for the files that did not open. A song whose file is back
+  /// loses its reason and may be picked by itself again; nothing starts to
+  /// play.
+  Future<void> recheckFiles() => _recheckFiles();
 
   /// The current entry once the engine has loaded it and play intent is active,
   /// or null while idle, paused, or still opening.
@@ -790,17 +804,18 @@ class PlayerController implements PlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) {
     if (tracks.isEmpty) {
       return Future.error(ArgumentError.value(tracks, 'tracks', 'is empty'));
     }
-    if (startIndex < 0 || startIndex >= tracks.length) {
-      return Future.error(RangeError.index(startIndex, tracks, 'startIndex'));
+    final first = startIndex ?? 0;
+    if (first < 0 || first >= tracks.length) {
+      return Future.error(RangeError.index(first, tracks, 'startIndex'));
     }
-    return _startCmd(tracks, startIndex, () async {
+    return _startCmd(tracks, first, () async {
       await _replaceQueue(tracks, startIndex, shuffle, context);
       return true;
     }, onRefused: () => false);
@@ -808,10 +823,12 @@ class PlayerController implements PlaybackCommands {
 
   Future<void> _replaceQueue(
     List<TrackId> tracks,
-    int startIndex,
+    int? startIndex,
     bool shuffle,
-    PlayContext context,
-  ) async {
+    PlayContext context, {
+    bool asked = true,
+  }) async {
+    final first = startIndex ?? 0;
     // Opening a queue keeps the user's shuffle mode: with shuffle already on
     // the new queue is shuffled too, and `shuffle: true` turns it on.
     final shuffled = shuffle || _queue.shuffled;
@@ -819,9 +836,9 @@ class PlayerController implements PlaybackCommands {
     if (shuffled) {
       final rest = [
         for (var i = 0; i < tracks.length; i++)
-          if (i != startIndex) i,
+          if (i != first) i,
       ]..shuffle(_random);
-      order = [startIndex, ...rest];
+      order = [first, ...rest];
     }
     // Captured before the queue is reassigned, so the event carries the old one.
     final replaced = _queue.items.isEmpty ? null : _replacedNow(tracks);
@@ -829,7 +846,7 @@ class PlayerController implements PlaybackCommands {
     if (_abandoned) return;
     _queue = QueueState(
       items: items,
-      current: shuffled ? 0 : startIndex,
+      current: shuffled ? 0 : first,
       shuffled: shuffled,
       repeat: _queue.repeat,
     );
@@ -838,6 +855,11 @@ class PlayerController implements PlaybackCommands {
     _undo = null;
     _repeatRevision++;
     _resetPlayback(replaced: replaced != null);
+    // A shuffled start and Play all (no startIndex) are the app's pick, not the
+    // user's. A list of one song is that song, however it was asked for.
+    if (asked && !shuffle && (startIndex != null || tracks.length == 1)) {
+      _askedEntry = _queue.currentItem?.entryId;
+    }
     _thaw();
     _writeSetting(shuffleSetting, shuffled);
     _writeSetting(contextSetting, context);
@@ -870,6 +892,7 @@ class PlayerController implements PlaybackCommands {
     _endFailRun();
     _failedStop = false;
     _bad.clear();
+    _askedEntry = null;
     _atEnd = false;
     _forceReload = true;
     _pairedFailureToken = null;
@@ -887,7 +910,7 @@ class PlayerController implements PlaybackCommands {
         if (_queue.items.isEmpty) {
           return _replaceQueue(
             tracks,
-            0,
+            null,
             false,
             const PlayContext(PlayContextKind.queue),
           );
@@ -907,7 +930,7 @@ class PlayerController implements PlaybackCommands {
         if (_queue.items.isEmpty) {
           return _replaceQueue(
             tracks,
-            0,
+            null,
             false,
             const PlayContext(PlayContextKind.queue),
           );
@@ -929,9 +952,16 @@ class PlayerController implements PlaybackCommands {
 
   /// Play intent on. After the queue ran out, play starts it over from the
   /// first entry in play order.
-  void _startPlaying() {
+  ///
+  /// [asked] false: nobody pressed anything (sound came back), so the entry
+  /// does not become an asked one.
+  void _startPlaying({bool asked = true}) {
     // Read first: the jump below turns a stopped intent into playing.
     final starting = _intent != PlayIntent.playing;
+    // A queue that ran out starts over: nobody chose its first song.
+    if (asked && !_loadedOk && !_atEnd) {
+      _askedEntry = _queue.currentItem?.entryId;
+    }
     if (_atEnd) {
       _jump(0);
     } else {
@@ -1020,6 +1050,7 @@ class PlayerController implements PlaybackCommands {
       return;
     }
     _jump(i);
+    _askedEntry = _queue.currentItem?.entryId;
   }
 
   /// "Previous" from a button or the system media controls. With the
@@ -1043,6 +1074,7 @@ class PlayerController implements PlaybackCommands {
     final i = _queue.indexOfEntry(entryId);
     if (i < 0) return;
     _jump(i);
+    _askedEntry = entryId;
     _intent = PlayIntent.playing;
   });
 
@@ -1065,6 +1097,10 @@ class PlayerController implements PlaybackCommands {
     }
     _pairedFailureToken = null;
     _silenceHold = null;
+    // A user command that asks for the entry sets it again afterwards.
+    if (user || _queue.items[index].entryId != _queue.currentItem?.entryId) {
+      _askedEntry = null;
+    }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     // Another entry never fades in.
     _disarmPlayFade();
@@ -1102,12 +1138,16 @@ class PlayerController implements PlaybackCommands {
   );
 
   Future<void> _seekTo(Duration target) async {
-    if (_queue.currentItem == null) return;
+    final current = _queue.currentItem;
+    if (current == null) return;
+    // A seek is a choice of this song too: an outage does not move off it.
+    _askedEntry = current.entryId;
     await _settlePlayFade();
     if (_abandoned) return;
     var p = target < Duration.zero ? Duration.zero : target;
     final d = _duration;
     if (d != null && p > d) p = d;
+    final from = _position;
     _position = p;
     _startAt = p;
     _furthest = p;
@@ -1116,6 +1156,8 @@ class PlayerController implements PlaybackCommands {
     if (_loaded != null) {
       _thaw();
       _seekTarget = p;
+      _seekFrom = from;
+      _seekArrived = false;
       _seekSerial++;
       final remote = _remoteUri.containsKey(_loaded);
       _unheardSeek = remote ? p : null;
@@ -1495,6 +1537,7 @@ class PlayerController implements PlaybackCommands {
         startIndex,
         false,
         PlayContext(PlayContextKind.queue, label: contextLabel),
+        asked: false,
       );
       return (
         previous: previous,
@@ -1564,6 +1607,7 @@ class PlayerController implements PlaybackCommands {
       // A stop the app made itself (failure, only gone songs) is undone too.
       final wasFailedStop = _failedStop;
       _failedStop = false;
+      _askedEntry = null;
       _atEnd = false;
       _pairedFailureToken = null;
       if (now != _loaded?.entryId) _forceReload = true;

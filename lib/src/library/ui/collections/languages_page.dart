@@ -90,6 +90,7 @@ class _LanguagesBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(languageListProvider(_key(input))),
+      onRetry: () => ref.invalidate(languageSummariesProvider),
       (languages) => CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: note),
@@ -99,6 +100,7 @@ class _LanguagesBody extends ConsumerWidget {
               mobileMinTileWidth: 150,
               desktopMinTileWidth: 200,
               tileAspect: 0,
+              widenForBigText: false,
               footerExtent: KColorTile.extentOf(
                 scaler,
                 Theme.of(context).textTheme,

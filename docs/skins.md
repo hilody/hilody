@@ -84,6 +84,13 @@ theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
     (bool), `color` (`solid`|`grad`|`perStrand`).
   - `flat`: `thickness` (`thin`|`mid`|`thick`), `thumb`, `color`
     (`solid`|`grad`), `stroke` (`solid`|`dots`|`dashes`).
+  - `scene`: two pictures of one tile, repeated across the bar. `rest` and
+    `played` (required, `assets/<name>.png|webp`, the same pixel size),
+    `tileWidth` (required, `24..144` dp, clamped with a warning) and `restTint`
+    (optional colour of `rest`, default `onSurfaceVariant`; only the alpha of
+    `rest` is used). A missing or wrong `rest`, `played` or `tileWidth` makes
+    the whole `track` a flat bar with one warning; a missing, corrupt or
+    differently sized file refuses the install.
 - `thumb`: `size: [w, h]` (`4..32` dp), `anchor: [x, y]` (`0..1`), plus either
   sprite (`image`, `frames` `1..64`, `fps` `1..30`, `tint?`, `paused`) or Lottie
   (`lottie`, `recolor?`, `paused` int or `"freeze"`).
@@ -101,7 +108,7 @@ Repositories share one catalog JSON (`plugin_repos.catalog_json`) that may carry
 `data` (plugins) and/or `skins` (`catalog_skin_entry.dart`,
 `catalog_skin_parser.dart`). The official skins repository is
 `hilodySkinsRepoUrl` (`lib/src/plugins/state/skins/skin_ops.dart`), suggested on
-the empty Skin Store and empty Repositories page (`HilodySkinSuggestionRow`).
+the empty Skin Store and the Repositories page (`RepoSuggestions`).
 
 Each `skins[]` entry declares `id`, `version`, `schema`, `name`, `author`,
 `description`, `parts` (1–8 names matching `skinPartNamePattern`; currently
@@ -136,6 +143,10 @@ Code: `lib/src/plugins/data/skins/` and
   `PluginWriteQueue`). `SkinSweeper` removes orphan folders under `skins/`.
   Android cloud backup excludes `data/skins`; device-to-device transfer includes
   it (see [ARCHITECTURE.md](../ARCHITECTURE.md#device-id-and-android-backup-exclusions)).
+- **What an installed skin hands out (`InstalledSkinSeekStyle`):** the parsed
+  `spec`, referenced assets (`readAsset`), preview images (`readPreview`) and
+  the whole installed `skin.json` (`readManifest`, for an extension that draws
+  the skin itself from the original `seekbar` block).
 - **Safe reading invariants (`SkinFiles`, `InstalledSeekbarSkinsSourceNotifier`):**
   - Every `installId` and `packageDir` is shape-checked (`isSkinInstallIdShape`,
     `isPackageDirShape`) before touching the filesystem.

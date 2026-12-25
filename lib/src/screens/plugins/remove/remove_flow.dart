@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -11,6 +12,8 @@ import '../../../plugins/state/plugin_run_info_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart'
     show PluginConfigStatus, pluginConfigStatusProvider;
 import 'remove_plugin_dialog.dart';
+
+final _log = Logger('screens.plugins.remove');
 
 /// Asks, removes plugin [installId], and says how it went ("Đã gỡ {tên}" /
 /// "Không gỡ được {tên}"). Always asked; the dialog shows the size of the
@@ -50,7 +53,14 @@ Future<bool> _removeFlow(
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
-  final preview = await ops.removePreview(installId);
+  final RemovePreview? preview;
+  try {
+    preview = await ops.removePreview(installId);
+  } on Object catch (error) {
+    _log.warning('Remove preview failed: ${error.runtimeType}');
+    showAppSnackBarOn(messenger, l10n.libraryActionFailed);
+    return false;
+  }
   if (preview == null || !context.mounted) return false;
   final storageBytes = await _readOr(
     container.read(pluginStorageBytesProvider(installId).future),

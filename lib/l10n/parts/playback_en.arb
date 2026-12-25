@@ -163,6 +163,18 @@
     }
   },
   "playbackUndo": "Undo",
+  "playbackRowFileMissing": "File not found",
+  "playbackRowFileUnreadable": "Couldn’t read the file",
+  "playbackRowSourceNoAnswer": "{source} hasn’t answered",
+  "@playbackRowSourceNoAnswer": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowRemoved": "Removed from the library",
+  "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
   "playbackRowMoveUpNext": "Move up next",
   "playbackRowAlreadyNext": "Already up next",
@@ -250,7 +262,7 @@
     }
   },
   "playbackQueueEmpty": "The queue is empty",
-  "playbackNoticeRetry": "Retry",
+  "playbackNoticeRetry": "Try again",
   "playbackNoticeOpenSettings": "Open settings",
   "playbackNoticeFailedLink": "Could not play “{title}”: {source} returned no stream link ({code})",
   "@playbackNoticeFailedLink": {
@@ -413,6 +425,27 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” is no longer on {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” was removed from the library.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedNoPermission": "Hilody can no longer read your music.",
+  "playbackNoticeGrant": "Allow",
   "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
   "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
@@ -444,6 +477,25 @@
   },
   "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: can't play",
   "@playbackNoticeSkippedLockedMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedOffline": "Skipped “{title}”: no network",
+  "@playbackNoticeSkippedOffline": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedOfflineMany": "Skipped “{title}” and {others} more: no network",
+  "@playbackNoticeSkippedOfflineMany": {
     "placeholders": {
       "title": {
         "type": "String"
@@ -690,7 +742,7 @@
   "playbackEqHeadphonesEarbud": "Earbud",
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
-  "playbackEqHeadphonesRetry": "Retry",
+  "playbackEqHeadphonesRetry": "Try again",
   "playbackNoticePausedSilence": "Paused because the sound is off",
   "playbackNoticeSettings": "Settings"
 }

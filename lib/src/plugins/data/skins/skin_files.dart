@@ -8,6 +8,7 @@ import '../../../database/tables.dart';
 import '../../domain/package/image_header.dart';
 import '../../domain/package/package_limits.dart';
 import '../../domain/skins/skin_install_id.dart';
+import '../../domain/skins/skin_limits.dart';
 import '../../domain/skins/skin_manifest.dart';
 import '../../domain/skins/skin_package.dart';
 import '../store/plugin_files.dart' show WriteFileBytes;
@@ -374,6 +375,35 @@ class SkinFiles {
     } on FileSystemException catch (e) {
       _log.fine(
         'Skin asset not read: ${e.osError?.errorCode ?? e.runtimeType}',
+      );
+      return null;
+    }
+  }
+
+  /// Reads `skin.json` of `<skins>/<installId>/<packageDir>/` as stored, with
+  /// the same refusals and time bound as [readAssetAt].
+  Future<Uint8List?> readManifestAt(
+    String installId,
+    String packageDir, {
+    Duration timeout = defaultSkinFileReadTimeout,
+  }) async {
+    if (!isSkinInstallIdShape(installId) || !isPackageDirShape(packageDir)) {
+      return null;
+    }
+    if (!_hasRealVersionAncestorsSync(installId, packageDir)) return null;
+    final file = File('${_dir(installId, packageDir).path}/skin.json');
+    try {
+      if (!_isRealFileSync(file.path)) return null;
+      return await _readBoundedFile(
+        file,
+        maxSkinManifestBytes,
+        timeout: timeout,
+        reader: _fileReader,
+        clock: _clock,
+      );
+    } on FileSystemException catch (e) {
+      _log.fine(
+        'Skin manifest not read: ${e.osError?.errorCode ?? e.runtimeType}',
       );
       return null;
     }

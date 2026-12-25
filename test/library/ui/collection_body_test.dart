@@ -13,6 +13,7 @@ Future<void> _pump(
   Size size = const Size(400, 800),
   bool skeleton = true,
   bool round = false,
+  VoidCallback? onRetry,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -28,6 +29,7 @@ Future<void> _pump(
             context,
             async,
             (items) => Text('rows ${items.length}'),
+            onRetry: onRetry ?? () {},
             skeletonRows: skeleton,
             roundCover: round,
           ),
@@ -107,6 +109,7 @@ void main() {
                   context,
                   ref.watch(provider),
                   (items) => Text('rows ${items.length}'),
+                  onRetry: () {},
                   skeletonRows: true,
                 );
               },
@@ -157,6 +160,7 @@ void main() {
                   context,
                   ref.watch(provider),
                   (items) => Text('rows ${items.length}'),
+                  onRetry: () {},
                   skeletonRows: true,
                 );
               },
@@ -217,6 +221,7 @@ void main() {
                     ),
                   ],
                 ),
+                onRetry: () {},
                 skeletonRows: true,
                 skeletonHeader: header,
               ),
@@ -260,6 +265,7 @@ void main() {
                   context,
                   ref.watch(provider),
                   (items) => Text('rows ${items.length}'),
+                  onRetry: () {},
                   skeletonRows: true,
                 );
               },
@@ -287,6 +293,17 @@ void main() {
     await _pump(tester, const AsyncData<List<int>>([1]));
     expect(find.text('rows 1'), findsOneWidget);
     expect(find.byType(KMediaCard), findsNothing);
+  });
+
+  testWidgets('error offers Try again', (tester) async {
+    var retries = 0;
+    await _pump(
+      tester,
+      AsyncError<List<int>>('x', StackTrace.empty),
+      onRetry: () => retries++,
+    );
+    await tester.tap(find.text('Try again'));
+    expect(retries, 1);
   });
 
   testWidgets('error keeps the message', (tester) async {

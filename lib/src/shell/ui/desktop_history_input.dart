@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KEscClaim;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KBackIntent, KEscClaim, textInputFocused;
 import 'package:material_ui/material_ui.dart';
 
 import '../state/nav_history.dart';
@@ -93,14 +94,6 @@ class DesktopHistoryInput extends StatefulWidget {
     if (history.canGoBack) history.back();
   });
 
-  /// Whether a text input has focus, so plain keys and arrows belong to it.
-  static bool textFieldFocused() {
-    final ctx = FocusManager.instance.primaryFocus?.context;
-    if (ctx == null) return false;
-    return ctx.widget is EditableText ||
-        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
-
   /// Whether [event] is Alt+Left, Alt+Right or Esc.
   static bool isHistoryKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
@@ -145,7 +138,7 @@ class _DesktopHistoryInputState extends State<DesktopHistoryInput> {
     if (event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
-    if (DesktopHistoryInput.textFieldFocused()) return KeyEventResult.ignored;
+    if (textInputFocused()) return KeyEventResult.ignored;
     DesktopHistoryInput.escBack(event, widget.history, widget.interceptEsc);
     return KeyEventResult.handled;
   }
@@ -164,12 +157,26 @@ class _DesktopHistoryInputState extends State<DesktopHistoryInput> {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      focusNode: _node,
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: _onKey,
-      child: widget.child,
+    return Actions(
+      actions: {
+        KBackIntent: CallbackAction<KBackIntent>(
+          onInvoke: (intent) {
+            DesktopHistoryInput.escBack(
+              intent.event,
+              widget.history,
+              widget.interceptEsc,
+            );
+            return null;
+          },
+        ),
+      },
+      child: Focus(
+        focusNode: _node,
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: widget.child,
+      ),
     );
   }
 }

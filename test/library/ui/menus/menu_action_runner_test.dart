@@ -279,7 +279,7 @@ void main() {
     );
     final plain = rig.playback.calls[0] as PlayTracksCall;
     final shuffled = rig.playback.calls[1] as PlayTracksCall;
-    expect(plain.startIndex, 0);
+    expect(plain.startIndex, isNull);
     expect(plain.shuffle, isFalse);
     expect(shuffled.shuffle, isTrue);
     expect(shuffled.tracks, trackIds(3));

@@ -17,6 +17,7 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
+import '../../screens/search/state/search_focus.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
@@ -33,11 +34,6 @@ import 'nav_groups.dart';
 
 /// Id of the nav item the mobile header's Search button opens.
 const String searchNavId = 'search';
-
-/// The ways into Search: the header magnifier on both shells and Ctrl+F /
-/// Ctrl+K. The route stays.
-// shortcut: search page is empty, show again when it is built
-const bool searchEntryShown = false;
 
 /// Phone and tablet layout: the page runs to the bottom edge behind a floating
 /// dock (selection panel, mini player, icon-only bar), with a push sidebar
@@ -209,7 +205,9 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     if (!atHome && !item.containsLocation(location)) return false;
     final popped =
         await (_branchNavigator(current)?.maybePop() ?? Future.value(false));
-    if (popped) return true;
+    if (popped || !context.mounted || navigationShell.currentIndex != current) {
+      return true;
+    }
     if (atHome) {
       await SystemNavigator.pop();
     } else if (item.atRoot(location)) {
@@ -333,16 +331,19 @@ class _MobileShellState extends ConsumerState<MobileShell> {
               for (final a in aiActions) a.builder(context),
           ],
           // The header's Search button: opens the Search branch as it was left
-          // (no reset). Not on that branch itself, not in Settings.
+          // (no reset), its field taking the focus again. Not on that branch
+          // itself, not in Settings.
           rootTrailing: [
-            if (searchEntryShown &&
-                searchBranch >= 0 &&
+            if (searchBranch >= 0 &&
                 !inSettings &&
                 navigationShell.currentIndex != searchBranch)
               KIconButton(
                 icon: items[searchBranch].icon,
                 tooltip: items[searchBranch].label(context),
-                onPressed: () => _goBranch(context, searchBranch),
+                onPressed: () => _leaveThen(context, () {
+                  navigationShell.goBranch(searchBranch);
+                  ref.read(searchFocusProvider.notifier).bump();
+                }),
               ),
           ],
           child: MobilePushLayout(

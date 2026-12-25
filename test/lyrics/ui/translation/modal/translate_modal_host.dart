@@ -80,6 +80,7 @@ class FakeCommands extends TranslationCommands {
   Future<void> setService(String? installId) async {
     host.calls.add('service:$installId');
     await host.gate?.future;
+    if (!host.serviceOk) throw StateError('refused');
     return super.setService(installId);
   }
 
@@ -146,7 +147,7 @@ const gemini = TranslateService(
 
 TranslateTune tuneOf({
   SelectField? model,
-  String modelValue = 'm0',
+  String? modelValue = 'm0',
   String styleValue = 'natural',
   String note = '',
 }) => TranslateTune(
@@ -233,6 +234,7 @@ class TranslateHost {
   /// What the fake commands were asked, in order.
   final calls = <String>[];
   bool targetOk = true;
+  bool serviceOk = true;
 
   /// Set before [open]: the settings of this plugin never arrive.
   String? tuneLoadingFor;

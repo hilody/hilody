@@ -46,15 +46,13 @@ class CloudOfflineView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: KEmpty(
-        aboveDock: true,
-        icon: KIcons.offlineNetwork,
-        title: l10n.cloudOfflineTitle,
-        message: l10n.cloudOfflineMessage,
-        actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
-      ),
+    return KEmpty(
+      announce: true,
+      aboveDock: true,
+      icon: KIcons.offlineNetwork,
+      title: l10n.cloudOfflineTitle,
+      message: l10n.cloudOfflineMessage,
+      actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
     );
   }
 }
@@ -73,15 +71,13 @@ class CloudNeedsLoginView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: KEmpty(
-        aboveDock: true,
-        icon: KIcons.serverUnreachable,
-        title: l10n.cloudAccountNeedsLoginTitle(accountName),
-        message: l10n.cloudAccountNeedsLoginMessage,
-        actions: [KErrorAction(label: l10n.cloudSignIn, onPressed: onSignIn)],
-      ),
+    return KEmpty(
+      announce: true,
+      aboveDock: true,
+      icon: KIcons.serverUnreachable,
+      title: l10n.cloudAccountNeedsLoginTitle(accountName),
+      message: l10n.cloudAccountNeedsLoginMessage,
+      actions: [KErrorAction(label: l10n.cloudSignIn, onPressed: onSignIn)],
     );
   }
 }
@@ -102,18 +98,16 @@ class CloudUnreachableView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: KEmpty(
-        aboveDock: true,
-        icon: KIcons.serverUnreachable,
-        title: l10n.cloudAccountUnreachableTitle(accountName),
-        message: l10n.cloudAccountUnreachableMessage,
-        actions: [
-          if (onRetry case final retry?)
-            KErrorAction(label: l10n.onlineRetry, onPressed: retry),
-        ],
-      ),
+    return KEmpty(
+      announce: true,
+      aboveDock: true,
+      icon: KIcons.serverUnreachable,
+      title: l10n.cloudAccountUnreachableTitle(accountName),
+      message: l10n.cloudAccountUnreachableMessage,
+      actions: [
+        if (onRetry case final retry?)
+          KErrorAction(label: l10n.onlineRetry, onPressed: retry),
+      ],
     );
   }
 }

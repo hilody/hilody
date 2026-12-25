@@ -242,6 +242,9 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
         : Material(
             type: MaterialType.transparency,
             child: InkWell(
+              hoverColor: KRowColors.hover(scheme.onSurface),
+              focusColor: KRowColors.press(scheme.onSurface),
+              highlightColor: KRowColors.press(scheme.onSurface),
               onTap: w.onTap,
               onFocusChange: (v) => setState(() => _focused = v),
               child: KFocusRing(

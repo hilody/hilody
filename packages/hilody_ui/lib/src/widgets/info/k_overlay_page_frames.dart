@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/large_text.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_modal.dart';
@@ -24,6 +25,7 @@ Widget _title(
   String text, {
   String? subtitle,
   bool dialog = false,
+  TextScaler? textScaler,
 }) => Semantics(
   header: true,
   child: Column(
@@ -32,6 +34,7 @@ Widget _title(
     children: [
       Text(
         text,
+        textScaler: textScaler,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: dialog
@@ -96,7 +99,14 @@ class KOverlayPageFrame extends StatelessWidget {
                     onPressed: onClose,
                   ),
                   const SizedBox(width: KSpace.x2),
-                  Expanded(child: _title(theme, title, subtitle: subtitle)),
+                  Expanded(
+                    child: _title(
+                      theme,
+                      title,
+                      subtitle: subtitle,
+                      textScaler: pageTitleScaler(context),
+                    ),
+                  ),
                   ...actions,
                   const SizedBox(width: KLayout.mobileHeaderEdge),
                 ]),

@@ -13,6 +13,7 @@ import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/shelf_block_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/library_load_failed.dart';
 import '../browse/play_actions.dart';
 import '../collections/album_tile.dart';
 import '../collections/artist_tile.dart';
@@ -135,23 +136,21 @@ class DetailNotFound extends StatelessWidget {
 
 /// A detail page waiting for its first answer, or one whose query failed.
 class DetailPending extends StatelessWidget {
-  const DetailPending({super.key, required this.fallback, this.failed = false});
+  const DetailPending({super.key, required this.fallback, this.onRetry});
 
   final String fallback;
-  final bool failed;
+
+  /// Null while the first answer is awaited; else the query failed and this
+  /// reads it again.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => DetailFrame(
     title: '',
     fallback: fallback,
-    child: failed
-        ? Center(
-            child: Text(
-              AppLocalizations.of(context).libraryLoadFailed,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          )
-        : const SizedBox.shrink(),
+    child: onRetry == null
+        ? const SizedBox.shrink()
+        : LibraryLoadFailed(onRetry: onRetry!),
   );
 }
 
@@ -303,7 +302,10 @@ class _Shelf extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final width = KLayout.shelfCard(FormFactor.of(context));
+    final width = KLayout.shelfCard(
+      FormFactor.of(context),
+      MediaQuery.textScalerOf(context),
+    );
     final scaler = MediaQuery.textScalerOf(context);
     final collapsed = ref.watch(
       shelfBlockCollapsedProvider.select((kinds) => kinds.contains(kind)),

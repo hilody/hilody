@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'lyric_playback.dart';
 import 'lyrics_ui_host.dart';
 import 'now_playing_lyric_host.dart';
 
@@ -141,5 +143,30 @@ void main() {
         )
         .style;
     expect(style.color!.a, closeTo(0.20, 1e-6));
+  });
+
+  testWidgets('over the cover the unsung words keep 80 percent', (
+    tester,
+  ) async {
+    final playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    const lyrics = Lyrics(
+      lines: [
+        LyricLine(
+          Duration.zero,
+          'one',
+          words: [LyricWord(Duration.zero, Duration(seconds: 2), 0, 3)],
+        ),
+      ],
+      synced: true,
+      origin: LyricsOrigin.lrc,
+    );
+    final host = LyricsUiHost(
+      lyrics: const LyricsShown(lyrics),
+      line: 0,
+      extra: playback.overrides,
+    );
+    await host.pump(tester, _body(surface: KLyricsSurface.cover));
+    expect(tester.widget<KTextSweep>(find.byType(KTextSweep)).unsung, 0.8);
   });
 }

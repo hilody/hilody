@@ -405,6 +405,36 @@ the previous availability. Errors are reported through `DictStatus`.
     reveals until release.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`,
+  `sung_clock.dart`):** a synced view
+  whose lines have word times sweeps its current line (`KTextSweep` around the
+  text it already draws), on the lyrics screen, the desktop tab and the cover.
+  Lines without word times are built as before; reduced motion sweeps nothing.
+  - The line under the cover or the title (`SungLine`) and both deck cards
+    (`DeckLyrics`, `DeckLyricLine`) sweep the sung line too, and its reading
+    where they show one; their clock (`SungClock`) runs only while their deck
+    page is shown. In the accent colour the unsung part is at 80 %, in the text
+    colour at 65 %. A translation and the next lines are never swept.
+  - `LyricClock` runs the reported position on by the playback speed, at most
+    1 s past a report. While playing, what is shown never goes back for a
+    difference within 300 ms, also after a press of play, a wait for sound or
+    the last word; paused or loading, it takes the reported position. After a
+    larger jump, a press of play or a wait for sound it stands until a later
+    report. A timer moves it about 30 times a second, only while the watched
+    range is being played, the app is shown and the place's tickers are on.
+  - Unsung text is at 65 % (80 % over the cover and in the accent colour). Furigana is swept with its
+    base text; the reading line under it follows `readingSweep` (segment
+    alignment), so a reading without segments is not swept. Both are at full
+    `onSurface` once sung. With "replace line" the small original and reading
+    are swept, the translation is not.
+  - A right to left line is laid out right to left and keeps its side.
+- **Phone lyrics screen held sideways (`isLowLandscape`):** a one-line 48 dp
+  header (title · artist, no cover), lyrics of 22 dp with the system text size
+  capped at 150 % (lyrics only), `Previous · Play/Pause · Next` in a column on
+  the right, and a 3 dp read-only progress line instead of the footer. Turning
+  the phone keeps the synced view's state: while the user scrolls, the line
+  they were reading stays at the anchor (`keepPlaceAfterLayout`); plain lyrics
+  keep the share scrolled.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
   `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)

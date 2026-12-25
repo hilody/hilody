@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
 import '../layout/k_button_metrics.dart';
-import '../tokens/k_icon_size.dart';
 import '../tokens/k_space.dart';
+import 'k_busy_label.dart';
 
-/// The button at an error or an empty state: "Thử lại" on a row, a band, an
-/// error page or a form, and the one action of an empty page. Tonal
+/// The button at an error: "Thử lại" on a row, a band, an error page or a
+/// form. The main action of an empty page is a `FilledButton` instead. Tonal
 /// (`secondaryContainer`), the height and corners of a text chip
 /// (`KButtonMetrics`), 16 dp side padding, an optional [icon].
 ///
@@ -55,28 +55,11 @@ class KErrorAction extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final shell = FormFactor.of(context);
     final (fill, fg) = colors(scheme, foreground);
-    final text = Visibility(
-      visible: !busy,
-      maintainSize: true,
-      maintainAnimation: true,
-      maintainState: true,
+    final child = KBusyLabel(
+      busy: busy,
+      label: busyLabel ?? label,
       child: Text(label),
     );
-    final child = busy
-        ? Semantics(
-            label: busyLabel ?? label,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                text,
-                SizedBox.square(
-                  dimension: KIconSize.xs,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-                ),
-              ],
-            ),
-          )
-        : text;
     final style = FilledButton.styleFrom(
       // Height and shape follow the shell here too, so the button is right
       // even outside the button scope.

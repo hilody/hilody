@@ -44,6 +44,8 @@
       }
     }
   },
+  "skinsSeekBarBaseScene": "Cảnh",
+  "skinsSeekBarSceneNoTuning": "Skin này vẽ bằng ảnh nên không có tuỳ chỉnh.",
   "skinsSeekBarSubline": "Skin · nền {base}",
   "@skinsSeekBarSubline": {
     "placeholders": {
@@ -212,10 +214,6 @@
   },
   "skinsFilterReset": "Đặt lại",
   "skinsNoRepoBody": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "skinsSuggestHilodySubtitle": "Gợi ý · skin do Hilody làm",
-  "skinsSuggestHilodySemantics": "Thêm repository Hilody skin",
-  "skinsAddedHilodyRepo": "Đã thêm repository Hilody.",
   "skinsPreviewTitle": "Xem thử",
   "skinsPreviewLoadFailed": "Không tải được skin để xem thử.",
   "skinsPreviewFromFile": "Từ tệp {file}",
@@ -678,5 +676,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "Chưa có repository nào có skin",
+  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin."
 }

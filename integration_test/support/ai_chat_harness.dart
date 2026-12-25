@@ -15,9 +15,6 @@ import 'package:hilody/src/ai/state/chat_view/card_view.dart';
 import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
 import 'package:hilody/src/ai/ui/cards/playlist_link.dart';
 import 'package:hilody/src/ai/ui/track_actions.dart';
-import 'package:hilody/src/library/state/browse/song_list_providers.dart'
-    show trackRowLoaderProvider;
-import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:material_ui/material_ui.dart';

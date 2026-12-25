@@ -157,7 +157,7 @@ void main() {
       expect(call.tracks, hasLength(100));
       expect(call.tracks.first, const TrackId(1));
       expect(call.tracks.last, const TrackId(100));
-      expect(call.startIndex, 0);
+      expect(call.startIndex, isNull);
       expect(call.shuffle, isFalse);
       await _end(tester, host);
     });
@@ -242,7 +242,7 @@ void main() {
     store
       ..failWith = null
       ..memories = FakeHomeStore.ids(1, 2);
-    await tester.tap(find.widgetWithText(KErrorAction, 'Retry'));
+    await tester.tap(find.widgetWithText(KErrorAction, 'Try again'));
     await tester.pumpAndSettle();
     expect(find.byType(SongTile), findsNWidgets(2));
     await _end(tester, host);
@@ -261,7 +261,7 @@ void main() {
     }
     final retry = find.descendant(
       of: find.byType(KInlineNotice),
-      matching: find.text('Retry'),
+      matching: find.text('Try again'),
     );
     await tester.ensureVisible(retry);
     await tester.pump();

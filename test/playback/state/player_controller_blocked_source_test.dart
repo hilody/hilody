@@ -219,10 +219,16 @@ void main() {
       if (usableAgain) s.block = null;
       await h.c.play();
       await h.settle();
-      final current = usableAgain ? 0 : 1;
-      expect(h.c.queueState.current, current);
-      expect(h.engine.loads.single.token.entryId, s.entry(current));
-      expect(s.skips, hasLength(usableAgain ? 0 : 1));
+      expect(h.c.queueState.current, 0);
+      expect(s.skips, isEmpty);
+      if (usableAgain) {
+        expect(h.engine.loads.single.token.entryId, s.entry(0));
+        expect(h.notices, isEmpty);
+      } else {
+        // Play asked for this very song: it stays, with the reason.
+        expect(h.engine.loads, isEmpty);
+        expect(h.notices.single, isA<StoppedAtFailure>());
+      }
     });
   }
 }

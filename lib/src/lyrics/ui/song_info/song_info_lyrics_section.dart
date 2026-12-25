@@ -167,6 +167,7 @@ class SongInfoLyricsSection extends ConsumerWidget {
       copyText: copy,
       onCopied: (text) =>
           showAppSnackBar(context, l10n.libraryInfoCopied(text)),
+      onCopyFailed: () => showAppSnackBar(context, l10n.libraryMenuCopyFailed),
     );
   }
 

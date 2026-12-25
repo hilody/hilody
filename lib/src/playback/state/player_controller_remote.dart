@@ -254,6 +254,7 @@ extension _Remote on PlayerController {
     if (index >= 0 && index != _queue.current) {
       _jump(index, user: false, notifyRepeatDrop: false);
     }
+    if (f.kind == RemoteFailureKind.offline && await _skipToLocal()) return;
     _intent = PlayIntent.paused;
     await _halt();
     if (_abandoned) return;
@@ -298,10 +299,67 @@ extension _Remote on PlayerController {
     _notice(_pausedNotice(block));
   }
 
+  /// The network gave up on the current entry: playback goes on at the next
+  /// one that plays from this device. False = the pause stays (no such entry,
+  /// or the user chose this one). Nothing is kept: a later entry without a
+  /// file is tried again, so a network that came back is used.
+  Future<bool> _skipToLocal() async {
+    final current = _queue.currentItem!;
+    if (_intent != PlayIntent.playing ||
+        current.entryId == _askedEntry ||
+        _queue.repeat == RepeatMode.one ||
+        _repeatTimes > 0) {
+      return false;
+    }
+    final wraps =
+        _queue.repeat == RepeatMode.all ||
+        _queue.repeat == RepeatMode.allShuffled;
+    _Skip offline(QueueItem item) => _unplayableSkip(
+      item.entryId,
+      item.trackId,
+      UnplayableReason.offline,
+      null,
+    );
+    final passed = [offline(current)];
+    final cache = <int, Playable>{};
+    var i = _queue.current!;
+    // shortcut: looks 500 entries ahead, so the transport commands are not
+    // held up by a huge queue of streams; a file further on is not found.
+    final ahead = min(_queue.length, 500);
+    for (var step = 1; step < ahead; step++) {
+      // A sleep stop due after the entry before holds here.
+      if (_policy != null &&
+          _sleepStopNow(_queue.withCurrent(i, _queue.playNextRunIds))) {
+        return false;
+      }
+      if (++i == _queue.length) {
+        if (!wraps) return false;
+        i = 0;
+      }
+      final item = _queue.items[i];
+      if (_bad.contains(item.entryId)) continue;
+      final p = await _playableAt(i, cache);
+      if (_abandoned) return true;
+      if (p is LocalFile) {
+        await _noteSkipped(passed);
+        if (!_abandoned) _jump(i, user: false, notifyRepeatDrop: false);
+        return true;
+      }
+      passed.add(
+        p is Unplayable
+            ? _unplayableSkip(item.entryId, item.trackId, p.reason, p.origin)
+            : offline(item),
+      );
+    }
+    return false;
+  }
+
   PlaybackPaused _pausedNotice(_Block b) {
     final f = b.failure;
+    final entryId = _queue.currentItem?.entryId;
+    final next = entryId == null ? null : _nextAfter(entryId);
     return switch (f.kind) {
-      RemoteFailureKind.offline => PausedOffline(retry: _retry),
+      RemoteFailureKind.offline => PausedOffline(retry: _retry, next: next),
       RemoteFailureKind.rateLimited => PausedRateLimited(
         sourceName: f.sourceName,
         pauseLength: f.pauseLength ?? Duration(milliseconds: b.lengthMs),
@@ -310,7 +368,11 @@ extension _Remote on PlayerController {
       ),
       RemoteFailureKind.needsConfig || RemoteFailureKind.authRequired =>
         PausedNeedsConfig(sourceName: f.sourceName, origin: f.origin),
-      _ => PausedSourceBusy(sourceName: f.sourceName, retry: _retry),
+      _ => PausedSourceBusy(
+        sourceName: f.sourceName,
+        retry: _retry,
+        next: next,
+      ),
     };
   }
 

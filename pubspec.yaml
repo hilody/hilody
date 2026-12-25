@@ -20,6 +20,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   characters: ^1.4.0
+  clock: ^1.1.3
 
   # State management & routing
   flutter_riverpod: ^3.4.3
@@ -76,6 +77,11 @@ dependencies:
   table_calendar: ^3.3.0
   super_sliver_list: ^0.4.1
   xml: ^7.0.1
+  # WebView: the platform packages directly, not the umbrella package, so no
+  # Linux implementation enters the tree. Pinned: the newer builds are beta.
+  flutter_inappwebview_android: 1.2.0-beta.3
+  flutter_inappwebview_ios: 1.2.0-beta.3
+  flutter_inappwebview_platform_interface: 1.4.0-beta.3
 
 dev_dependencies:
   flutter_test:

@@ -159,6 +159,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download failed. Check your network and try again.';
 
   @override
+  String get searchFieldHint => 'Search songs, albums, artists';
+
+  @override
+  String get searchFieldLabel => 'Search your music';
+
+  @override
+  String get searchAll => 'All';
+
+  @override
+  String searchNoResults(String query) {
+    return 'Nothing found for “$query”.';
+  }
+
+  @override
+  String get searchNoResultsHint => 'Try fewer words or type less.';
+
+  @override
+  String get searchFailed => 'Couldn\'t search';
+
+  @override
+  String get searchAlbumsFailed => 'Couldn\'t search albums';
+
+  @override
+  String get searchArtistsFailed => 'Couldn\'t search artists';
+
+  @override
+  String searchAlbumsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total albums. Add a word to narrow the results.';
+  }
+
+  @override
+  String searchArtistsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total artists. Add a word to narrow the results.';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -930,6 +966,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackUndo => 'Undo';
 
   @override
+  String get playbackRowFileMissing => 'File not found';
+
+  @override
+  String get playbackRowFileUnreadable => 'Couldn’t read the file';
+
+  @override
+  String playbackRowSourceNoAnswer(String source) {
+    return '$source hasn’t answered';
+  }
+
+  @override
+  String get playbackRowRemoved => 'Removed from the library';
+
+  @override
+  String get playbackRowNoPermission => 'No permission to read music';
+
+  @override
   String get playbackRowPlay => 'Play this track';
 
   @override
@@ -1056,7 +1109,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackQueueEmpty => 'The queue is empty';
 
   @override
-  String get playbackNoticeRetry => 'Retry';
+  String get playbackNoticeRetry => 'Try again';
 
   @override
   String get playbackNoticeOpenSettings => 'Open settings';
@@ -1172,6 +1225,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeStoppedGone(String title, String source) {
+    return '“$title” is no longer on $source.';
+  }
+
+  @override
+  String playbackNoticeStoppedRemoved(String title) {
+    return '“$title” was removed from the library.';
+  }
+
+  @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody can no longer read your music.';
+
+  @override
+  String get playbackNoticeGrant => 'Allow';
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 songs in a row couldn’t play: paused.';
 
@@ -1197,6 +1267,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String playbackNoticeSkippedLockedMany(String title, String others) {
     return 'Skipped “$title” and $others more: can\'t play';
+  }
+
+  @override
+  String playbackNoticeSkippedOffline(String title) {
+    return 'Skipped “$title”: no network';
+  }
+
+  @override
+  String playbackNoticeSkippedOfflineMany(String title, String others) {
+    return 'Skipped “$title” and $others more: no network';
   }
 
   @override
@@ -1541,7 +1621,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load the numbers for these headphones.';
 
   @override
-  String get playbackEqHeadphonesRetry => 'Retry';
+  String get playbackEqHeadphonesRetry => 'Try again';
 
   @override
   String get playbackNoticePausedSilence => 'Paused because the sound is off';
@@ -1569,6 +1649,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryTabFolders => 'Folders';
+
+  @override
+  String get libraryTabOffline => 'Offline';
 
   @override
   String get libraryNavFavorites => 'Favorites';
@@ -2196,7 +2279,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get libraryRetry => 'Retry';
+  String get libraryRetry => 'Try again';
 
   @override
   String get libraryPermissionMissing => 'Missing permission to read music';
@@ -10873,7 +10956,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsRetry => 'Retry';
+  String get pluginsRetry => 'Try again';
 
   @override
   String get pluginsOfflineTitle => 'No network connection';
@@ -12226,6 +12309,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair =>
+      'The two pictures of the scene must be the same size.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: the image width does not divide by its number of frames';
   }
@@ -12292,6 +12379,36 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'None yet · $_temp0 without lyrics';
   }
+
+  @override
+  String get pluginsSuggestTitle => 'Suggested';
+
+  @override
+  String get pluginsSuggestCaption =>
+      'Hilody only suggests. It never adds a repository by itself.';
+
+  @override
+  String get pluginsSuggestByHilody => 'By Hilody';
+
+  @override
+  String get pluginsSuggestThirdParty => 'Third party';
+
+  @override
+  String get pluginsSuggestPlugins => 'Plugins';
+
+  @override
+  String get pluginsSuggestSkins => 'Skins';
+
+  @override
+  String get pluginsSuggestPluginsAndSkins => 'Plugins, skins';
+
+  @override
+  String pluginsSuggestAdd(String name) {
+    return 'Add repository $name';
+  }
+
+  @override
+  String get pluginsNoRepoWithPlugins => 'No repository with plugins yet';
 
   @override
   String get fontsBuiltInTitle => 'Built in';
@@ -14707,7 +14824,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The count and size are not available. Delete all still works.';
 
   @override
-  String get aiSetHistRetry => 'Retry';
+  String get aiSetHistRetry => 'Try again';
 
   @override
   String aiSetHistCount(int count, String size) {
@@ -15415,7 +15532,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online needs a network. Music on this device still plays from Library.';
 
   @override
-  String get onlineRetry => 'Retry';
+  String get onlineRetry => 'Try again';
 
   @override
   String onlineRetryIn(String time) {
@@ -16835,6 +16952,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get skinsSeekBarBaseScene => 'Scene';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'This skin is drawn with pictures, so there is nothing to customise.';
+
+  @override
   String skinsSeekBarSubline(String base) {
     return 'Skin · based on $base';
   }
@@ -17040,18 +17164,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get skinsNoRepoBody =>
       'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.';
-
-  @override
-  String get skinsSuggestHilodyTitle => 'Hilody skin';
-
-  @override
-  String get skinsSuggestHilodySubtitle => 'Suggestion · skins made by Hilody';
-
-  @override
-  String get skinsSuggestHilodySemantics => 'Add Hilody skin repository';
-
-  @override
-  String get skinsAddedHilodyRepo => 'Added Hilody repository.';
 
   @override
   String get skinsPreviewTitle => 'Preview';
@@ -17445,4 +17557,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String skinsPreviewExportBrokenAsset(String asset) {
     return 'This skin has a broken file ($asset), so it can\'t be exported.';
   }
+
+  @override
+  String get skinsNoRepoWithSkins => 'No repository with skins yet';
+
+  @override
+  String get skinsNoRepoBodyAlone =>
+      'Skins come from repositories: lists published by skin makers. Add a repository you trust.';
 }

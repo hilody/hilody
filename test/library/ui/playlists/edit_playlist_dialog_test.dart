@@ -231,14 +231,24 @@ void main() {
       await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
-        what: 'failure toast',
+        what: 'failure line',
       );
+      expect(
+        find.ancestor(
+          of: find.text(l10n.playlistSaveFailed),
+          matching: find.byType(KErrorLine),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
       expect(find.text(l10n.playlistEditTitle), findsOneWidget);
       expect(canTap(t, _save(l10n.playlistSave)), isTrue);
       expect((await _stored(t, h, src.uid)).name, 'Src');
 
       h.store.updateError = null;
       await _tapSave(t, h);
+      await t.pump();
+      expect(find.text(l10n.playlistSaveFailed), findsNothing);
       await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistEditTitle).evaluate().isEmpty,

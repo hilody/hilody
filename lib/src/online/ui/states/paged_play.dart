@@ -19,11 +19,12 @@ void playPagedAt(
   required OnlinePlayPage? page,
   required String sourceName,
   required List<OnlineCard> queue,
-  required int index,
+  required int? index,
   required bool Function() mounted,
   bool shuffle = false,
 }) {
-  if (index < 0 || index >= queue.length) return;
+  final first = index ?? 0;
+  if (first < 0 || first >= queue.length) return;
   playOnlineCard(
     context,
     ref,

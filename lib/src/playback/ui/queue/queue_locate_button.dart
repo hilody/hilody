@@ -80,8 +80,14 @@ class QueueLocateButtonState extends State<QueueLocateButton> {
     final cur = widget.currentIndex;
     if (cur == null || !widget.controller.hasClients) return;
     final max = widget.controller.position.maxScrollExtent;
+    final target = queueOffsetFor(cur, widget.extent).clamp(0.0, max);
+    // `ScrollController.animateTo` asserts a duration above zero.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      widget.controller.jumpTo(target);
+      return;
+    }
     widget.controller.animateTo(
-      queueOffsetFor(cur, widget.extent).clamp(0, max),
+      target,
       duration: KMotion.slow,
       curve: Curves.easeOutCubic,
     );

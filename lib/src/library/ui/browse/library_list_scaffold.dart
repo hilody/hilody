@@ -13,6 +13,7 @@ import '../../state/scan_providers.dart';
 import '../library_locations.dart';
 import 'library_empty_state.dart';
 import 'library_labels.dart';
+import 'library_load_failed.dart';
 import 'library_navigation.dart';
 import 'scan_banner.dart';
 
@@ -33,7 +34,7 @@ double libraryRowGutter(BuildContext context) =>
 double libraryBarGutter(BuildContext context) =>
     libraryRowGutter(context) + KMediaCard.sidePadding;
 
-/// Frame of one of the six list pages.
+/// Frame of one of the list pages.
 ///
 /// A root page: [PageHeader] without a back button, so the shell's header
 /// scope shows its own slots. Mobile adds the sub-tab row (tap or a drag of
@@ -78,7 +79,7 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
   void initState() {
     super.initState();
     final previous = ref.read(lastLibraryTabProvider);
-    final visible = ref.read(libraryTabsProvider).visible;
+    final visible = ref.read(visibleLibraryTabsProvider);
     final from = previous == null ? -1 : visible.indexOf(previous);
     final to = visible.indexOf(widget.tab);
     if (from >= 0 && to >= 0 && from != to) {
@@ -115,7 +116,7 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final distance = _drag;
     _drag = 0;
     if (distance.abs() <= _swipeDistance) return;
-    final visible = ref.read(libraryTabsProvider).visible;
+    final visible = ref.read(visibleLibraryTabsProvider);
     final index = visible.indexOf(widget.tab);
     if (index < 0) return;
     // Dragging left reveals the next tab.
@@ -129,7 +130,10 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final gutter = libraryGutter(context);
-    final visible = ref.watch(libraryTabsProvider.select((c) => c.visible));
+    final visible = ref.watch(visibleLibraryTabsProvider);
+    // The Offline list has its own empty state. The shell moves off it when its
+    // tab goes away.
+    final offline = widget.tab == LibraryTab.offline;
     final total = ref.watch(songCountProvider(const SongScope.all()));
     final scanning = ref.watch(
       scanStatusProvider.select((s) => s.value is ScanRunning),
@@ -137,14 +141,13 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final empty = total.value == 0 && !scanning;
 
     Widget body;
-    if (empty) {
+    if (offline) {
+      body = widget.child;
+    } else if (empty) {
       body = const LibraryEmptyState();
     } else if (total.hasError && !total.hasValue) {
-      body = Center(
-        child: Text(
-          l10n.libraryLoadFailed,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+      body = LibraryLoadFailed(
+        onRetry: () => ref.invalidate(songCountProvider(const SongScope.all())),
       );
     } else if (!total.hasValue && !scanning) {
       // Not known yet: draw nothing rather than a list that may be replaced

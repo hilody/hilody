@@ -18,6 +18,7 @@ class HilodyArchitecturePlugin extends Plugin {
       DirectiveRule('module_dependency', 'Import crosses the module DAG.'),
       DirectiveRule('domain_no_flutter', 'domain/ imports Flutter.'),
       DirectiveRule('domain_layer', 'domain/ imports data/, state/ or ui/.'),
+      DirectiveRule('state_no_ui', 'state/ imports ui/.'),
       DirectiveRule('package_imports_app', 'A package imports the app.'),
       DirectiveRule('source_api_door', 'Closed door of hilody_source_api.'),
       DirectiveRule('screens_no_data', 'screens/ imports data/ or database/.'),

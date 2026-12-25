@@ -175,7 +175,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -1301,6 +1301,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "The two pictures of the scene must be the same size.",
   "pluginsReasonAssetFrames": "{detail}: the image width does not divide by its number of frames",
   "@pluginsReasonAssetFrames": {
     "placeholders": {
@@ -1351,5 +1352,21 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pluginsSuggestTitle": "Suggested",
+  "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
+  "pluginsSuggestByHilody": "By Hilody",
+  "pluginsSuggestThirdParty": "Third party",
+  "pluginsSuggestPlugins": "Plugins",
+  "pluginsSuggestSkins": "Skins",
+  "pluginsSuggestPluginsAndSkins": "Plugins, skins",
+  "pluginsSuggestAdd": "Add repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet"
 }

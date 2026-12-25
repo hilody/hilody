@@ -92,6 +92,43 @@
     }
   },
   "downloadFailed": "Download failed. Check your network and try again.",
+  "searchFieldHint": "Search songs, albums, artists",
+  "searchFieldLabel": "Search your music",
+  "searchAll": "All",
+  "searchNoResults": "Nothing found for “{query}”.",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchNoResultsHint": "Try fewer words or type less.",
+  "searchFailed": "Couldn't search",
+  "searchAlbumsFailed": "Couldn't search albums",
+  "searchArtistsFailed": "Couldn't search artists",
+  "searchAlbumsCapped": "Showing the first {shown} of {total} albums. Add a word to narrow the results.",
+  "@searchAlbumsCapped": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "searchArtistsCapped": "Showing the first {shown} of {total} artists. Add a word to narrow the results.",
+  "@searchArtistsCapped": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -531,6 +568,18 @@
     }
   },
   "playbackUndo": "Undo",
+  "playbackRowFileMissing": "File not found",
+  "playbackRowFileUnreadable": "Couldn’t read the file",
+  "playbackRowSourceNoAnswer": "{source} hasn’t answered",
+  "@playbackRowSourceNoAnswer": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackRowRemoved": "Removed from the library",
+  "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
   "playbackRowMoveUpNext": "Move up next",
   "playbackRowAlreadyNext": "Already up next",
@@ -618,7 +667,7 @@
     }
   },
   "playbackQueueEmpty": "The queue is empty",
-  "playbackNoticeRetry": "Retry",
+  "playbackNoticeRetry": "Try again",
   "playbackNoticeOpenSettings": "Open settings",
   "playbackNoticeFailedLink": "Could not play “{title}”: {source} returned no stream link ({code})",
   "@playbackNoticeFailedLink": {
@@ -781,6 +830,27 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” is no longer on {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” was removed from the library.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedNoPermission": "Hilody can no longer read your music.",
+  "playbackNoticeGrant": "Allow",
   "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
   "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
@@ -812,6 +882,25 @@
   },
   "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: can't play",
   "@playbackNoticeSkippedLockedMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedOffline": "Skipped “{title}”: no network",
+  "@playbackNoticeSkippedOffline": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedOfflineMany": "Skipped “{title}” and {others} more: no network",
+  "@playbackNoticeSkippedOfflineMany": {
     "placeholders": {
       "title": {
         "type": "String"
@@ -1064,7 +1153,7 @@
   "playbackEqHeadphonesEarbud": "Earbud",
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
-  "playbackEqHeadphonesRetry": "Retry",
+  "playbackEqHeadphonesRetry": "Try again",
   "playbackNoticePausedSilence": "Paused because the sound is off",
   "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
@@ -1074,6 +1163,7 @@
   "libraryTabGenres": "Genres",
   "libraryTabLanguages": "Languages",
   "libraryTabFolders": "Folders",
+  "libraryTabOffline": "Offline",
   "libraryNavFavorites": "Favorites",
   "libraryNavHistory": "History",
   "libraryNavMostPlayed": "Most played",
@@ -1451,7 +1541,7 @@
       }
     }
   },
-  "libraryRetry": "Retry",
+  "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
   "libraryNotFoundTitle": "Not found",
@@ -7764,7 +7854,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -8890,6 +8980,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "The two pictures of the scene must be the same size.",
   "pluginsReasonAssetFrames": "{detail}: the image width does not divide by its number of frames",
   "@pluginsReasonAssetFrames": {
     "placeholders": {
@@ -8941,6 +9032,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Suggested",
+  "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
+  "pluginsSuggestByHilody": "By Hilody",
+  "pluginsSuggestThirdParty": "Third party",
+  "pluginsSuggestPlugins": "Plugins",
+  "pluginsSuggestSkins": "Skins",
+  "pluginsSuggestPluginsAndSkins": "Plugins, skins",
+  "pluginsSuggestAdd": "Add repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet",
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."
@@ -11501,7 +11608,7 @@
   "aiSetHistLoading": "Reading chat history…",
   "aiSetHistErrorTitle": "Could not read chat history",
   "aiSetHistErrorDesc": "The count and size are not available. Delete all still works.",
-  "aiSetHistRetry": "Retry",
+  "aiSetHistRetry": "Try again",
   "aiSetHistCount": "{count, plural, one{{count} conversation · {size} MB} other{{count} conversations · {size} MB}}",
   "@aiSetHistCount": {
     "placeholders": {
@@ -12082,7 +12189,7 @@
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",
-  "onlineRetry": "Retry",
+  "onlineRetry": "Try again",
   "onlineRetryIn": "Retry in {time}",
   "@onlineRetryIn": {
     "placeholders": {
@@ -13099,6 +13206,14 @@
       }
     }
   },
+  "skinsSeekBarBaseScene": "Scene",
+  "@skinsSeekBarBaseScene": {
+    "description": "Kind of a scene seek bar skin, in its subline."
+  },
+  "skinsSeekBarSceneNoTuning": "This skin is drawn with pictures, so there is nothing to customise.",
+  "@skinsSeekBarSceneNoTuning": {
+    "description": "Customise sheet of a scene seek bar skin."
+  },
   "skinsSeekBarSubline": "Skin · based on {base}",
   "@skinsSeekBarSubline": {
     "description": "Origin subline in a skin's customise sheet when the skin has no author.",
@@ -13384,22 +13499,6 @@
   "skinsNoRepoBody": "Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.",
   "@skinsNoRepoBody": {
     "description": "Explanation shown when the skin store has no skin repositories."
-  },
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "@skinsSuggestHilodyTitle": {
-    "description": "Title of the dashed suggestion row to add the official Hilody skin repository."
-  },
-  "skinsSuggestHilodySubtitle": "Suggestion · skins made by Hilody",
-  "@skinsSuggestHilodySubtitle": {
-    "description": "Subtitle of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsSuggestHilodySemantics": "Add Hilody skin repository",
-  "@skinsSuggestHilodySemantics": {
-    "description": "Accessible label of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsAddedHilodyRepo": "Added Hilody repository.",
-  "@skinsAddedHilodyRepo": {
-    "description": "SnackBar after adding the Hilody skin repository from the suggestion row."
   },
   "skinsPreviewTitle": "Preview",
   "@skinsPreviewTitle": {
@@ -14049,5 +14148,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "No repository with skins yet",
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
 }

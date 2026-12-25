@@ -36,6 +36,10 @@ enum UnplayableReason {
 
   /// The cloud source needs Hilody Pro.
   sourceLocked,
+
+  /// No network and no file on this device. The player's own: no resolver
+  /// answers it.
+  offline,
 }
 
 /// What the engine may be given for one track.
@@ -135,10 +139,13 @@ class RemoteStream extends Playable {
 }
 
 class Unplayable extends Playable {
-  const Unplayable(this.reason, {this.origin});
+  const Unplayable(this.reason, {this.origin, this.sourceName});
 
   final UnplayableReason reason;
   final RemoteOrigin? origin;
+
+  /// Words only, not part of the identity: the name of [origin]'s account.
+  final String? sourceName;
 
   @override
   bool operator ==(Object other) =>

@@ -6,6 +6,7 @@
   "libraryTabGenres": "Genres",
   "libraryTabLanguages": "Languages",
   "libraryTabFolders": "Folders",
+  "libraryTabOffline": "Offline",
   "libraryNavFavorites": "Favorites",
   "libraryNavHistory": "History",
   "libraryNavMostPlayed": "Most played",
@@ -383,7 +384,7 @@
       }
     }
   },
-  "libraryRetry": "Retry",
+  "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
   "libraryNotFoundTitle": "Not found",

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
@@ -88,18 +89,21 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
   double width = 400,
   double textScale = 1,
   TextScaler? textScaler,
+  Locale locale = const Locale('en'),
   bool disableAnimations = false,
   FakePlaybackCommands? playback,
   SettingsStore? settings,
   ExtensionRegistry? registry,
   bool asRoot = false,
   Widget Function(Widget page)? wrap,
+  List<Override> overrides = const [],
 }) async {
   final h = await PlaylistUiHarness.pump(
     t,
     width: width,
     textScale: textScale,
     textScaler: textScaler,
+    locale: locale,
     disableAnimations: disableAnimations,
     settings: settings,
     listBuilder: (_) =>
@@ -110,6 +114,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
       playbackCommandsProvider.overrideWithValue(
         playback ?? FakePlaybackCommands(),
       ),
+      ...overrides,
     ],
   );
   _containers.add(h.container);

@@ -1,3 +1,7 @@
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
+import 'package:hilody/src/playback/state/play_failure_providers.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -596,6 +600,60 @@ void main() {
         });
       }
     }
+  });
+  testWidgets('the artists are joined, then a failure takes their place', (
+    tester,
+  ) async {
+    await pumpWithPlayer(
+      tester,
+      _bar,
+      size: const Size(1280, 700),
+      overrides: [
+        trackInfoProvider.overrideWith(
+          (ref, id) => Stream.value(
+            TrackInfo(
+              id: id,
+              title: 'Shape of You',
+              artist: 'Eminem;Rihanna',
+              artists: const ['Eminem', 'Rihanna'],
+              status: TrackAvailability.present,
+              relPath: 'a.flac',
+            ),
+          ),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    expect(find.text('Eminem, Rihanna'), findsOneWidget);
+
+    await pumpWithPlayer(
+      tester,
+      _bar,
+      size: const Size(900, 700),
+      textScale: 2,
+      overrides: [
+        trackInfoProvider.overrideWith(
+          (ref, id) => Stream.value(
+            TrackInfo(
+              id: id,
+              title: 'Shape of You',
+              artist: 'Eminem;Rihanna',
+              artists: const ['Eminem', 'Rihanna'],
+              status: TrackAvailability.present,
+              relPath: 'a.flac',
+            ),
+          ),
+        ),
+        currentFailureProvider.overrideWithValue(
+          const PlayFailure(PlayFailureKind.fileMissing),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    final line = tester.widget<Text>(find.text('File not found'));
+    final scheme = Theme.of(tester.element(find.byType(PlayerBar))).colorScheme;
+    expect(line.style!.color, scheme.error);
+    expect(find.text('Eminem, Rihanna'), findsNothing);
   });
 }
 

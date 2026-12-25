@@ -31,6 +31,18 @@ void main() {
     expect(noticeText(vi, skipped), 'Bỏ qua “Song”: tệp không còn');
     expect(noticeText(en, many), contains('2 more'));
     expect(noticeText(vi, many), contains('2 bài nữa'));
+    const offline = TrackSkipped('Song', UnplayableReason.offline, 1);
+    const offlineMany = TrackSkipped('Song', UnplayableReason.offline, 3);
+    expect(noticeText(en, offline), 'Skipped “Song”: no network');
+    expect(noticeText(vi, offline), 'Bỏ qua “Song”: không có mạng');
+    expect(
+      noticeText(en, offlineMany),
+      'Skipped “Song” and 2 more: no network',
+    );
+    expect(
+      noticeText(vi, offlineMany),
+      'Bỏ qua “Song” và 2 bài nữa: không có mạng',
+    );
     expect(
       noticeText(en, const TrackFailed('Song')),
       'Skipped “Song”: Hilody can’t read the file yet',
@@ -69,7 +81,7 @@ void main() {
         false,
         'Hilody chưa đọc được tệp “Song”.',
       ),
-      (PlayFailureKind.gone, 1, false, 'Bỏ qua “Song”: không còn trên Audius'),
+      (PlayFailureKind.gone, 1, false, '“Song” không còn trên Audius.'),
       (
         PlayFailureKind.format,
         1,
@@ -467,7 +479,7 @@ void main() {
         remoteTracks: 1,
         remote: remote,
       );
-      await host.run(tester, () => host.h.play(start: 1));
+      await host.run(tester, () => host.h.playUnasked(start: 1));
       await host.run(
         tester,
         () async =>
@@ -511,7 +523,7 @@ void main() {
       host.h.engine.failEveryRemoteLoad = false;
       await tester.pump(const Duration(seconds: 10));
       expect(find.text(busyText), findsOneWidget);
-      await host.tap(tester, find.text('Retry'));
+      await host.tap(tester, find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text(busyText), findsNothing);
       expect(host.h.c.intent.name, 'playing');
@@ -568,7 +580,7 @@ void main() {
       expect(host.h.c.queueState.currentItem!.entryId, isNot(firstEntry));
       expect(host.h.c.intent.name, 'paused');
       expect(find.text(busyText), findsNothing);
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('Retry tapped while leaving after Next does not play the new '
@@ -578,8 +590,8 @@ void main() {
       final firstEntry = host.h.c.queueState.currentItem!.entryId;
       await host.run(tester, host.h.c.next);
       await settleIo(tester);
-      if (find.text('Retry').evaluate().isNotEmpty) {
-        await tester.tap(find.text('Retry'));
+      if (find.text('Try again').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Try again'));
         await host.run(tester, () async {});
       }
       await tester.pumpAndSettle();
@@ -646,7 +658,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('This is the first track'), findsOneWidget);
         expect(find.text(busyText), findsNothing);
-        expect(find.text('Retry'), findsNothing);
+        expect(find.text('Try again'), findsNothing);
         await tester.pump(const Duration(seconds: 10));
         await tester.pumpAndSettle();
         expect(find.text(busyText), findsNothing);
@@ -1088,7 +1100,9 @@ void main() {
         final host = await pumpWithPlayer(
           tester,
           const PlaybackNoticeListener(child: Text('page')),
+          play: false,
         );
+        await host.run(tester, host.h.playUnasked);
         await tester.pump();
         await host.run(tester, () => host.h.c.setRepeatTimes(2));
         await host.run(
@@ -1119,7 +1133,10 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const PlaybackNoticeListener(child: Text('page')),
+      play: false,
     );
+    // An unasked song: its failure is skipped, so a skip bar comes first.
+    await host.run(tester, host.h.playUnasked);
     await tester.pump();
     Future<void> fail() async {
       host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));

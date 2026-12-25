@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../library/ui/menus/online_song_entry.dart';
+import '../../../library/state/menus/online_song_entry.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../playback/state/track_info_providers.dart';
 

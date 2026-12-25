@@ -116,6 +116,19 @@ void main() {
       expect(check().$2, contains('[screens_no_data]'));
     });
 
+    test('state may not import ui', () {
+      write('lib/src/library/ui/u.dart', '');
+      write('lib/src/screens/home/ui/u.dart', '');
+      write('lib/src/library/state/a.dart', "import '../ui/u.dart';\n");
+      write('lib/src/library/state/b.dart', "export 'package:app/src/library/ui/u.dart';\n");
+      write('lib/src/screens/home/state/c.dart', "import '../ui/u.dart';\n");
+      write('lib/src/library/state/ok.dart', "import 'a.dart';\n");
+      final (code, out) = check();
+      expect(code, 1);
+      expect(RegExp('state_no_ui').allMatches(out), hasLength(3));
+      expect(out, isNot(contains('state/ok.dart')));
+    });
+
     test('rust only from a data folder', () {
       write('lib/src/rust/api.dart', '');
       write('lib/src/library/ui/u.dart', "import '../../rust/api.dart';\n");

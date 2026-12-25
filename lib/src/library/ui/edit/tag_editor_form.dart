@@ -433,6 +433,7 @@ class TagForm extends ConsumerWidget {
         validationResult: error == null
             ? SemanticsValidationResult.none
             : SemanticsValidationResult.invalid,
+        // reuse-ok: raw-text-field: a bare number inside a shared box
         child: TextField(
           key: ValueKey(f),
           controller: controllers[f],
@@ -813,10 +814,16 @@ class TagFileRows extends StatelessWidget {
                 ? KIconButton(
                     icon: KIcons.copy,
                     tooltip: l10n.tagEditCopyPath,
-                    onPressed: () {
-                      unawaited(Clipboard.setData(ClipboardData(text: value)));
+                    onPressed: () async {
+                      final copied = await copyText(context, value);
+                      if (!context.mounted) return;
                       // The desktop dialog has a toast host of its own.
-                      KSheetToastHost.show(context, l10n.tagEditCopied);
+                      KSheetToastHost.show(
+                        context,
+                        copied
+                            ? l10n.tagEditCopied
+                            : l10n.libraryMenuCopyFailed,
+                      );
                     },
                   )
                 : null,

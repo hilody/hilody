@@ -71,6 +71,7 @@ class RepeatNoticeToast {
       wrapContent: (child) =>
           _OnScreen(onMounted: () => _mounted(toast), child: child),
     );
+    if (shown == null) return;
     unawaited(
       shown.closed.then((_) {
         toast.handled = true;

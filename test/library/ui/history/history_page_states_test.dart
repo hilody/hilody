@@ -126,6 +126,26 @@ void main() {
       h.store.hashCode;
     });
 
+    testWidgets('a loading year stands still with animations off and is '
+        'named', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final store = FakeHistoryStore()..yearGate = Completer<void>();
+      await pumpHistoryPage(
+        tester,
+        byYear: {
+          2026: playsOverDays([2]),
+        },
+        store: store,
+        animations: false,
+        settle: false,
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      // Would never return with the bar animating.
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Đang tải…'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('a failed overview shows the load error', (tester) async {
       await pumpHistoryPage(
         tester,
@@ -140,6 +160,31 @@ void main() {
       );
       expect(find.text('Không tải được danh sách'), findsOneWidget);
     });
+  });
+
+  testWidgets('Try again reads it again', (tester) async {
+    var reads = 0;
+    await pumpHistoryPage(
+      tester,
+      byYear: {
+        2026: playsOverDays([1]),
+      },
+      overrides: [
+        historyOverviewProvider.overrideWith(
+          (ref) => ++reads == 1
+              ? Future<Never>.error(StateError('boom'))
+              : ref.watch(historyStoreProvider).overview(),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Không tải được danh sách'), findsOneWidget);
+
+    await tester.tap(find.text('Thử lại'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tải được danh sách'), findsNothing);
+    expect(find.text('1 lượt nghe'), findsOneWidget);
   });
 
   group('empty and recording off', () {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,7 +41,7 @@ Future<void> _showChatOver(
 ) async {
   // A library detail restored with `go` would be alone in its tab, with no
   // page to leave to: put the library list below it and push the detail.
-  final detail = _isLibraryDetail(target.underLocation);
+  final detail = isLibraryDetail(target.underLocation);
   if (detail) {
     router.go(LibraryLocations.root);
   } else {
@@ -69,7 +70,8 @@ Future<void> _showChatOver(
 
 /// A page below a library list (album, artist, genre, language and their
 /// see-all pages), as opposed to the list pages themselves.
-bool _isLibraryDetail(String location) {
+@visibleForTesting
+bool isLibraryDetail(String location) {
   final segments = Uri.parse(location).pathSegments;
   if (segments.length < 2 || '/${segments.first}' != LibraryLocations.root) {
     return false;

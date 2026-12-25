@@ -87,6 +87,14 @@
       }
     }
   },
+  "skinsSeekBarBaseScene": "Scene",
+  "@skinsSeekBarBaseScene": {
+    "description": "Kind of a scene seek bar skin, in its subline."
+  },
+  "skinsSeekBarSceneNoTuning": "This skin is drawn with pictures, so there is nothing to customise.",
+  "@skinsSeekBarSceneNoTuning": {
+    "description": "Customise sheet of a scene seek bar skin."
+  },
   "skinsSeekBarSubline": "Skin · based on {base}",
   "@skinsSeekBarSubline": {
     "description": "Origin subline in a skin's customise sheet when the skin has no author.",
@@ -372,22 +380,6 @@
   "skinsNoRepoBody": "Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.",
   "@skinsNoRepoBody": {
     "description": "Explanation shown when the skin store has no skin repositories."
-  },
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "@skinsSuggestHilodyTitle": {
-    "description": "Title of the dashed suggestion row to add the official Hilody skin repository."
-  },
-  "skinsSuggestHilodySubtitle": "Suggestion · skins made by Hilody",
-  "@skinsSuggestHilodySubtitle": {
-    "description": "Subtitle of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsSuggestHilodySemantics": "Add Hilody skin repository",
-  "@skinsSuggestHilodySemantics": {
-    "description": "Accessible label of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsAddedHilodyRepo": "Added Hilody repository.",
-  "@skinsAddedHilodyRepo": {
-    "description": "SnackBar after adding the Hilody skin repository from the suggestion row."
   },
   "skinsPreviewTitle": "Preview",
   "@skinsPreviewTitle": {
@@ -1037,5 +1029,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "No repository with skins yet",
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
 }

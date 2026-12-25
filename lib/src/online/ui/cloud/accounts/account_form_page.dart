@@ -598,12 +598,7 @@ class _FormState extends ConsumerState<_AccountForm> {
               children: [
                 Expanded(
                   child: KStatusLine(
-                    leading: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      value: MediaQuery.disableAnimationsOf(context)
-                          ? 0.25
-                          : null,
-                    ),
+                    leading: const KSpinner(size: 18),
                     text: l.cloudChecking,
                   ),
                 ),

@@ -14,6 +14,7 @@ class SongInfoRowActions {
     required this.copied,
     required this.copyLink,
     required this.openWeb,
+    required this.copyFailed,
     required this.copyPath,
     required this.goFolder,
     required this.reveal,
@@ -30,6 +31,9 @@ class SongInfoRowActions {
   /// The web link of an online song: copy it / open it in the browser.
   final ValueChanged<String> copyLink;
   final ValueChanged<String> openWeb;
+
+  /// The system refused to copy a value: say so.
+  final VoidCallback copyFailed;
   final VoidCallback copyPath;
   final VoidCallback goFolder;
   final VoidCallback reveal;

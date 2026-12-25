@@ -473,7 +473,7 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   existing items under a buttonless busy notice; empty busy surfaces stay
   pull-to-refreshable / F5-refreshable and auto-reload once after `Retry-After`.
 - **Library body (`library/`):** `LibraryCloudBody` switches `LibraryCloudTabs`
-  (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KMotion.goToPage`,
+  (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KTabPager`,
   `NearEndListener`, pull-to-refresh, F5 `RefreshKeys`), tab-0 failures, and
   `LibrarySearchResults` (<= 5 songs + albums/artists shelves).
 - **Folder body (`folder/`):** `FolderCloudBody` (`CloudBrowseView.folder`) opens

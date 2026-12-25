@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +20,8 @@ import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
@@ -118,6 +121,22 @@ _pumpLoading(
 }
 
 void main() {
+  testWidgets('a scene skin is tried with its pictures', (tester) async {
+    final load = await _pumpLoading(tester);
+    final package = (readSkinPackage(
+      File('test/plugins/fixtures/skins/scene.zip').readAsBytesSync(),
+    ) as Ok<SkinPackage, PackageProblem>).value;
+    load.gate.complete(Ok(sampleHeldSkin(package: package)));
+    final bar = find.byType(KFlatStyledSeekBar);
+    await pumpUntil(
+      tester,
+      () =>
+          bar.evaluate().isNotEmpty &&
+          tester.widget<KFlatStyledSeekBar>(bar).skin?.skin.scene != null,
+      what: 'the scene on the preview bar',
+    );
+  });
+
   group('button states & Use / Undo', () {
     testWidgets(
       'installed not in use: Use sets skin style and Undo restores previous',
@@ -230,6 +249,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        // The page leaves a frame after the dialog is gone.
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
 
@@ -392,6 +414,51 @@ void main() {
   });
 
   group('not installed & file preview (in-memory held bytes)', () {
+    testWidgets('installing keeps the size of the button and says so', (
+      tester,
+    ) async {
+      final aurora = skinStoreItemOf(
+        3,
+        id: 'aurora',
+        name: 'Aurora',
+        state: SkinStoreItemState.notInstalled,
+        sourceRepoId: 2,
+      );
+      final held = sampleHeldSkin(
+        token: 'held-aurora',
+        installId: aurora.installId,
+        package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [aurora],
+      );
+      final gate = Completer<void>();
+      fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+      fixture.skinOps.onInstall = (_) async {
+        await gate.future;
+        return SkinInstalled(aurora.installId, InstallOutcome.installed);
+      };
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: CatalogSkinPreviewTarget(aurora),
+      );
+      await tester.pump();
+      final button = find.ancestor(
+        of: find.text('Install and use'),
+        matching: find.byType(FilledButton),
+      );
+      final size = tester.getSize(button);
+      await tester.tap(button);
+      await tester.pump();
+
+      expect(tester.getSize(button), size);
+      expect(find.bySemanticsLabel('Installing…'), findsOneWidget);
+      gate.complete();
+      await tester.pump();
+    });
+
     testWidgets(
       'catalog skin downloads once, Install and use consumes held token without second download',
       (tester) async {
@@ -550,7 +617,7 @@ void main() {
         isNull,
       );
 
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       await tester.pump();
 
@@ -800,7 +867,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Try again'));
       await tester.pump();
       expect(find.text('Waiting…'), findsOneWidget);
       expect(find.textContaining('63 %'), findsNothing);

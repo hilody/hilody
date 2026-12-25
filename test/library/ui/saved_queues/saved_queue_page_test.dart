@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -26,7 +27,7 @@ class _SavingPlayback extends FakePlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) {
@@ -145,6 +146,18 @@ void main() {
       await _pump(t, _q());
       expect(find.text(l10nOf(t).savedQueueBar(5)), findsOneWidget);
       expect(find.byType(SongTile), findsNWidgets(5));
+    });
+
+    testWidgets('at 200 % text the bar grows and keeps the whole line', (
+      t,
+    ) async {
+      await _pump(t, _q(), width: 360, textScale: 2);
+      final line = find.descendant(
+        of: find.text(l10nOf(t).savedQueueBar(5)),
+        matching: find.byType(RichText),
+      );
+      expect(t.renderObject<RenderParagraph>(line).didExceedMaxLines, isFalse);
+      expect(t.getSize(line).height, greaterThan(40));
     });
 
     testWidgets('songs that are gone are dimmed, answer a tap and have no ✕', (
@@ -316,7 +329,7 @@ void main() {
       await settle(t);
       final call = playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((i) => i.value), [1, 2, 4, 5]);
-      expect(call.startIndex, 0);
+      expect(call.startIndex, isNull);
       expect(call.shuffle, isFalse);
       expect(
         call.context,
@@ -401,6 +414,19 @@ void main() {
       final store = FakeSavedQueueStore([_q()])..failReads = true;
       await _pump(t, _q(), store: store);
       expect(find.text(l10nOf(t).libraryLoadFailed), findsOneWidget);
+    });
+
+    testWidgets('Try again reads it again', (t) async {
+      final store = FakeSavedQueueStore([_q()])..failReads = true;
+      await _pump(t, _q(), store: store);
+      store.failReads = false;
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(l10nOf(t).libraryLoadFailed), findsOneWidget);
+
+      await t.tap(find.text(l10nOf(t).libraryRetry));
+      await t.pumpAndSettle();
+      expect(find.text(l10nOf(t).libraryLoadFailed), findsNothing);
+      expect(find.byType(SavedQueueHero), findsOneWidget);
     });
   });
 

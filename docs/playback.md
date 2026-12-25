@@ -167,6 +167,14 @@ via `audioEngineFactoryProvider`.
   `ytdl=no`, `vid=no`, `network-timeout=45`, `prefetch-playlist=no` (prefetch
   bypasses `on_load`), `audio-pitch-correction=yes`. Verifies `mpvExpected`
   (incl. `keep-open=yes`).
+- **Android output (`androidAudioOutput`):** `ao=audiotrack,opensles` over
+  media_kit's `ao=opensles`, which does not report the delay after its queue
+  (position ran ahead of the sound). `audio-format=float` with
+  `audiotrack-pcm-float=yes` keeps 24 bit files and the equalizer above 16 bit.
+  `gapless-audio=yes` and `audio-channels=stereo` keep one output open for
+  songs of any rate. `audio-buffer=0.3` covers the two blocks AudioTrack takes
+  on start (less puts a gap 0.2 s in); `audio-samplerate=48000` is for the
+  fall back to OpenSL ES.
 - **`on_load` security (`remote_load_hook.dart`):** **never wait or send mpv
   commands in `on_load`** — `media_kit` awaits hooks inside its serial event
   handler, deadlocking pause/seek/stop. `runRemoteLoadHook` only gets/sets
@@ -238,18 +246,49 @@ stale events and repeat-one loops.
 | `player_controller_silence.dart` | Pause-at-volume-0 hold (`silenceHeld`) and bounded resume |
 
 - **Songs that fail to open:** a local file is asked about after the failure
-  (`LocalFileCheck`, 2 s; gone or unreadable). The song is skipped and told in
-  one notice per run of skips. After 3 failures in a row, or when no untried
-  entry is left, playback rests `paused` at 0:00 on the last one
-  (`StoppedAtFailure`) until the user acts. Songs the library already knows
-  are unplayable are passed over without counting.
+  (`LocalFileCheck`, 2 s; gone or unreadable).
+- **The asked song stops, the rest skip:** `_askedEntry` is the entry the user
+  asked for and that has not opened since: a tap on a row (`playTracks` with a
+  `startIndex`, or a list of one, not shuffled), a queue row, Play on an
+  unopened entry, Previous, a seek. A shuffled start, Play all (no
+  `startIndex`), an AI list, Next and playback moving by itself ask for
+  nothing. It failing before it ever opened, or being known unplayable before
+  the open, rests playback `paused` at 0:00 on it (`StoppedAtFailure`, with
+  `next` and, for a refusal, `retry`). A seek on an open song only keeps the
+  player on it without a network.
+- **Skips:** any other song is skipped and told in one notice per run of skips.
+  After 3 failures in a row, or when no untried entry is left, playback rests
+  the same way on the last one. Songs the library already knows are
+  unplayable are passed over without counting.
+- **Where the reason stays:** `play_failure_providers.dart` reads the
+  `failures` stream (empty until the player exists) and `ui/track_block.dart`
+  turns a reason into words: third line of song rows, grid cards and queue rows
+  (also for a row the library knows is missing), the artist's place on the mini
+  player and player bar, and the middle of the Now Playing time row. The current
+  row that stopped is not dimmed and shows the reason in bold without the
+  playing mark; while it plays (a retry) no reason shows. Online and cloud
+  result rows say it only when they are the current row. After any finished
+  scan `shell/state/scan_recheck.dart` calls `recheckFiles()`: a missing file
+  that is back, or one the read permission is back for, loses its reason and may
+  be picked again; "couldn't read" stays until the song opens. Nothing starts to play, and the playing song is never
+  cut.
 - **Remote failures:** `track` skips as above; `sourceRemoved`/`proLocked`
   re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->
   `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
   60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
   -> `PausedSourceBusy`; `offline` blocks all remote entries (`PausedOffline`).
   User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
-  auto-open while paused or blocked.
+  auto-open while paused or blocked. `PausedOffline` and `PausedSourceBusy`
+  carry `next` when a later entry exists.
+- **Without a network:** where a remote failure would pause with
+  `PausedOffline` while playing, the player goes on at the next entry that
+  resolves to a `LocalFile` (a file or a local copy; in play order, wrapping
+  under repeat all) and tells the entries passed over in one
+  `TrackSkipped(offline)` notice, outside the count of 3 failures. It looks at
+  most 500 entries ahead and never past a sleep stop. It pauses as before when
+  no such entry is left, under repeat one or a counted repeat, or on
+  `_askedEntry`. No offline state is kept, so the next remote entry after that
+  file is tried again.
 - **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
   (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
   repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker
@@ -257,6 +296,11 @@ stale events and repeat-one loops.
   non-track cuts) and pauses as `busy` at 50 s. Ticks > 5 s
   past an unheard remote seek trigger jump-ahead checks. `startLost` is polled
   in memory and pauses immediately as `PausedOffline`.
+- **Ticks after a seek (`_staleAfterSeek`):** ticks far from the target are
+  dropped until one comes within 1 s of it; from then on nothing behind the
+  target is shown (an output with latency reports the target, then slightly
+  less) until a tick passes it, another file loads or 3 s run out. The 3 s
+  start again at the first tick near the target (paused seek, slow source).
 - **Loading:** `opening` locks seeks (`seekable == false`); `stalled` allows
   seeks. `shown` waits 0.5 s; `SourceSlow` emits once per remote load at 10 s.
   Pausing a published remote load bumps generation, halts keeping audio focus,
@@ -378,6 +422,13 @@ stale events and repeat-one loops.
   load change, flush). `playback.history_enabled` off stops new inserts only.
   `listenRecorderProvider` (keepAlive) outlives controller rebuilds;
   `clearHistory` parks the open listen and drops it on `clearTouches`.
+- **Listens made elsewhere (`outsideListensProvider`, `listen_recorder_outside.dart`):**
+  an extension records a listen with its own start time. Same rule and history
+  switch, length from the database, and it never touches the open listen. It
+  runs on the recorder's chain. Every clear remembers its range for 7 days
+  (`playback.cleared_ranges`, flushed at once) and a start inside one is
+  refused, as is a start older than those 7 days, so a late listen cannot bring
+  deleted history back.
 - **Dispose bound (`player_controller.dart`):** `dispose()` waits up to 5 s
   (`_disposeBound`) for the command chain to drain. On timeout the controller
   becomes abandoned: persistence freezes (`restoring = true`), queued and
@@ -469,6 +520,7 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 | `playback.speed` | `speedSetting` | `1.0` (`0.5..2.0`, step `0.05`, `PlaybackSpeed`) |
 | `playback.previous_button` | `previousButtonSetting` | `alwaysPrevious` \| `restartAfter3s` |
 | `playback.listen_rule` | `listenRuleSetting` | `240000` ms / `50` % (`ListenRule.standard`) |
+| `playback.cleared_ranges` | `clearedRangesSetting` | `[]` (`[from, to, at]` per history clear, kept 7 days) |
 | `playback.history_enabled` | `historyEnabledSetting` | `true` (off stops new `play_log` inserts) |
 | `playback.replay_gain_mode` | `replayGainModeSetting` | `off` (`off`/`track`/`album`/`auto`) |
 | `playback.replay_gain_preamp_db` | `replayGainPreampSetting` | `0` (`replayGainPreampPresets`, `-6..+6` dB) |

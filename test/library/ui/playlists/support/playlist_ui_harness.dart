@@ -14,7 +14,7 @@ import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KDetailPage;
+import 'package:hilody_ui/hilody_ui.dart' show KDetailPage, buildHilodyTheme;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/async_settle.dart';
@@ -52,6 +52,7 @@ class PlaylistUiHarness {
     bool disableAnimations = false,
     double textScale = 1,
     TextScaler? textScaler,
+    Locale locale = const Locale('en'),
     List<Override> overrides = const [],
     SettingsStore? settings,
   }) async {
@@ -111,8 +112,12 @@ class PlaylistUiHarness {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp.router(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          locale: locale,
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
           builder: (context, child) => MediaQuery(

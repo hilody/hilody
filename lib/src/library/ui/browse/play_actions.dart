@@ -40,7 +40,12 @@ Future<void> playAll(
   BuildContext context,
   List<TrackId> ids,
   PlayContext playContext,
-) => playFrom(ref, context, ids, 0, playContext);
+) => _run(
+  ref,
+  context,
+  (commands) => playIds(commands, ids, playContext),
+  isEmpty: ids.isEmpty,
+);
 
 /// Plays [ids] shuffled, starting at a random one.
 Future<void> shuffleAll(

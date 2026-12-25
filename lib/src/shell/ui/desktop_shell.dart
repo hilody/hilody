@@ -24,7 +24,7 @@ import 'desktop_sidebar.dart';
 import 'desktop_snack_bar_theme.dart';
 import 'desktop_song_info_key.dart';
 import 'leave_branch.dart';
-import 'mobile_shell.dart' show searchEntryShown;
+import '../../screens/search/state/search_focus.dart';
 import 'nav_groups.dart';
 import 'desktop_top_bar.dart';
 import 'player_bar.dart';
@@ -123,7 +123,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     super.dispose();
   }
 
-  /// Ctrl+F / Ctrl+K open Search (while [searchEntryShown]). A global key handler rather than a focus
+  /// Ctrl+F / Ctrl+K open Search. A global key handler rather than a focus
   /// widget: it keeps working after focus moves (dialogs, text fields). It
   /// stays quiet while a dialog or sheet is on top. The check only sees
   /// modals on the root navigator (`showDialog` default, `showKSheet`); a modal
@@ -139,8 +139,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     }
     if (ModalRoute.of(context)?.isCurrent == false) return false;
     if (_onPanelKey(key)) return true;
-    if (!searchEntryShown ||
-        (key != LogicalKeyboardKey.keyF && key != LogicalKeyboardKey.keyK)) {
+    if (key != LogicalKeyboardKey.keyF && key != LogicalKeyboardKey.keyK) {
       return _onPlaybackKey(event);
     }
     // The page under Now Playing is hidden: no search from there.
@@ -163,7 +162,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// selected song, else the playing one. A text field keeps the key.
   bool _onSongInfoKey() {
     if (ModalRoute.of(context)?.isCurrent == false) return false;
-    if (DesktopHistoryInput.textFieldFocused()) return false;
+    if (textInputFocused()) return false;
     return _songInfoKey.open(context, ref);
   }
 
@@ -268,7 +267,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return true;
   }
 
-  void _openSearch() => _leaveThen(() => context.go(_searchPath));
+  void _openSearch() => _leaveThen(() {
+    context.go(_searchPath);
+    ref.read(searchFocusProvider.notifier).bump();
+  });
 
   Widget _leftRegion(
     AppLocalizations l10n,
@@ -316,7 +318,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
               Expanded(
                 child: PageHeaderScope(
                   trailing: [
-                    if (searchEntryShown && !inSettings)
+                    if (!inSettings)
                       KIconButton(
                         icon: KIcons.search,
                         size: KIconSize.sm,

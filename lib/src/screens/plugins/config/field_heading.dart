@@ -26,18 +26,21 @@ class FieldHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text.rich(
-          TextSpan(
-            text: title,
-            children: [
-              if (required)
-                TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: scheme.error),
-                ),
-            ],
+        Semantics(
+          header: true,
+          child: Text.rich(
+            TextSpan(
+              text: title,
+              children: [
+                if (required)
+                  TextSpan(
+                    text: ' *',
+                    style: TextStyle(color: scheme.error),
+                  ),
+              ],
+            ),
+            style: theme.textTheme.titleSmall,
           ),
-          style: theme.textTheme.titleSmall,
         ),
         if (subtitle != null)
           Padding(
@@ -51,27 +54,6 @@ class FieldHeading extends StatelessWidget {
           ),
         SizedBox(height: gap),
       ],
-    );
-  }
-}
-
-/// A line of text under a field in the error colour.
-class FieldErrorLine extends StatelessWidget {
-  const FieldErrorLine(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x1),
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
-        ),
-      ),
     );
   }
 }

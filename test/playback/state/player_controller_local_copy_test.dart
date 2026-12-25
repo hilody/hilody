@@ -219,7 +219,7 @@ void main() {
   test('a stream that fails too is skipped as usual, without looping on the '
       'copy', () async {
     final w = await _make({0});
-    await w.h.play();
+    await w.h.playUnasked();
     await _settle(w.h);
     w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
     await _settle(w.h);
@@ -230,6 +230,23 @@ void main() {
     expect(w.h.notices.whereType<TrackFailed>(), hasLength(1));
     expect(w.h.c.queueState.current, 1);
   });
+
+  test(
+    'the asked song stays asked when its copy and then its stream fail',
+    () async {
+      final w = await _make({0});
+      await w.h.play();
+      await _settle(w.h);
+      w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+      await _settle(w.h);
+      w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+      await _settle(w.h);
+
+      expect(w.h.notices.whereType<StoppedAtFailure>(), hasLength(1));
+      expect(w.h.c.queueState.current, 0);
+      expect(w.h.c.intent, PlayIntent.paused);
+    },
+  );
 
   test('a restored copy that does not open: Play streams it', () async {
     final w = await _make({0}, prepare: (h, ids) => saveSession(h, current: 0));
@@ -322,6 +339,28 @@ void main() {
     expect(w.h.settings.read('playback.queue.current_entry'), entry);
     expect(w.h.settings.read('playback.position_ms'), 30000);
     expect(w.copies.broken, isEmpty);
+  });
+
+  test('without a network, passes to the next kept track', () async {
+    final port = _CloudPort();
+    final w = await _make({0, 3}, port: port, count: 4);
+    await w.h.play();
+    await _settle(w.h);
+    await _opens(w.h);
+    final next = w.h.engine.nexts.last!.token;
+    port.fallback = const RemoteFailure(
+      RemoteFailureKind.offline,
+      origin: CloudOrigin('u1', kind: SourceKind.subsonic),
+      sourceName: 'Cloud',
+    );
+    w.h.engine.emit(EngineAdvanced(next));
+    await _settle(w.h);
+    w.h.engine.emit(EngineFailed(next, 'gone'));
+    await _settle(w.h);
+
+    expect(w.h.c.queueState.current, 3);
+    expect(w.h.engine.loads.last.format, 'flac');
+    expect((w.h.notices.single as TrackSkipped).count, 2);
   });
 
   test('a new map with new objects for every copy reloads nothing', () async {

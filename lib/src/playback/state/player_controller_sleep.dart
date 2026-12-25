@@ -75,6 +75,8 @@ extension _SleepStop on PlayerController {
     _enginePlaying = false;
     _thaw();
     _seekTarget = Duration.zero;
+    _seekFrom = Duration.zero;
+    _seekArrived = false;
     _seekFile = _loaded;
     _seekDeadlineMs = _nowMs() + PlayerController._seekGuard.inMilliseconds;
     try {

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../library/ui/browse/page_shortcut.dart';
 import '../../../playback/state/now_playing_panel.dart';
 
 /// F5 reloads the page on desktop (Ctrl+R is the Repeat key of the shell).
@@ -11,8 +12,8 @@ import '../../../playback/state/now_playing_panel.dart';
 ///
 /// While focus is inside the page, the shortcut map takes the key. When focus
 /// stayed outside (a click on the sidebar item), a keyboard handler takes it,
-/// but only while the page is visible (its tickers run) and no other route or
-/// sheet covers it. The handler is removed when the page is paused or gone.
+/// but only while the page takes keys ([pageTakesKeys]). The handler is removed
+/// when the page is paused or gone.
 class RefreshKeys extends ConsumerStatefulWidget {
   const RefreshKeys({super.key, required this.onRefresh, required this.child});
 
@@ -47,9 +48,7 @@ class _RefreshKeysState extends ConsumerState<RefreshKeys> {
     if (event is! KeyDownEvent || !mounted) return false;
     if (event.logicalKey != LogicalKeyboardKey.f5) return false;
     // Focus inside the page: the shortcut map below handles it.
-    if (_focus.hasFocus || ModalRoute.isCurrentOf(context) == false) {
-      return false;
-    }
+    if (_focus.hasFocus || !pageTakesKeys(context)) return false;
     return _refresh();
   }
 

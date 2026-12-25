@@ -58,6 +58,15 @@ class FlutterSkinAssetDecoder implements SkinAssetDecoder {
     final spec = package.manifest.seekbar;
     final checkedImages = <String>{};
 
+    final track = spec.track;
+    if (track is SceneTrack) {
+      for (final path in [track.rest, track.played]) {
+        if (!checkedImages.add(path)) continue;
+        final problem = await _checkImage(path, package.assets);
+        if (problem != null) return problem;
+      }
+    }
+
     final thumb = spec.thumb;
     if (thumb is SpriteThumb) {
       checkedImages.add(thumb.image);

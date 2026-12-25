@@ -125,22 +125,26 @@ class _ArtistsLeadingState extends ConsumerState<_ArtistsLeading> {
       l10n: l10n,
     );
     // One chip like Namida: the count already names the role ("608 nghệ sĩ").
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: ListSortChip(
-        chipKey: _chipKey,
-        label: count.isEmpty ? label : count,
-        semanticLabel: count.isEmpty
-            ? l10n.libraryArtistRoleLabel(label)
-            : '${l10n.libraryArtistRoleLabel(label)}, $count',
-        tooltip: l10n.libraryArtistRoleTooltip,
-        maxWidth: 240,
-        minHeight: KListSortFilterBar.chipHeight,
-        leadingIcon: _roleIcon(role),
-        trailingIcon: KIcons.collapse,
-        onTap: () => _openRoleMenu(context, role),
-      ),
+    final big = isBigText(MediaQuery.textScalerOf(context));
+    final chip = ListSortChip(
+      chipKey: _chipKey,
+      label: count.isEmpty ? label : count,
+      semanticLabel: count.isEmpty
+          ? l10n.libraryArtistRoleLabel(label)
+          : '${l10n.libraryArtistRoleLabel(label)}, $count',
+      tooltip: l10n.libraryArtistRoleTooltip,
+      maxWidth: big ? double.infinity : 240,
+      wrap: big,
+      minHeight: KListSortFilterBar.chipHeight,
+      leadingIcon: _roleIcon(role),
+      trailingIcon: KIcons.collapse,
+      onTap: () => _openRoleMenu(context, role),
     );
+    // At big text the chip keeps its own width: an Align would fill the bar
+    // and always push the sort group to a second line.
+    return big
+        ? chip
+        : Align(alignment: AlignmentDirectional.centerStart, child: chip);
   }
 }
 
@@ -158,6 +162,7 @@ class _ArtistsBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(artistListProvider(_key(input))),
+      onRetry: () => ref.invalidate(artistSummariesProvider),
       (artists) {
         final grid = input.view == CollectionView.grid;
         return LibraryFastScroll(

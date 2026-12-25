@@ -239,7 +239,7 @@ void main() {
     final call = _only(playback);
     expect(call.tracks.length, 3);
     expect(call.tracks.first, TrackId(extra));
-    expect(call.tracks[call.startIndex], TrackId(ids[0]));
+    expect(call.tracks[call.startIndex!], TrackId(ids[0]));
     await unmountApp(tester);
   });
 
@@ -255,7 +255,7 @@ void main() {
     await tester.tap(byIconButton('Play'));
     await tester.pump();
     var call = _only(playback);
-    expect(call.startIndex, 0);
+    expect(call.startIndex, isNull);
     expect(call.shuffle, isFalse);
     expect(call.tracks, [for (final i in ids) TrackId(i)]);
     playback.calls.clear();
@@ -552,7 +552,7 @@ void main() {
     // In the place of the two rows; nothing above the list.
     expect(find.text('Could not load the list'), findsNWidgets(2));
     expect(h.songTitles(tester), isEmpty);
-    await tester.tap(find.text('Retry').first);
+    await tester.tap(find.text('Try again').first);
     await h.settle(tester);
     expect(find.text('Could not load the list'), findsNothing);
     expect(h.songTitles(tester), ['Alpha', 'Bravo']);
@@ -594,7 +594,7 @@ void main() {
     await h.settle(tester);
     expect(find.text('Could not load the list'), findsWidgets);
     failLast = false;
-    await tester.tap(find.text('Retry').last);
+    await tester.tap(find.text('Try again').last);
     await h.settle(tester);
     expect(find.text('Could not load the list'), findsNothing);
     expect(find.text('Song 0259'), findsOneWidget);

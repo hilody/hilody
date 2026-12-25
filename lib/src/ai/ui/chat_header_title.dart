@@ -63,6 +63,7 @@ class ChatHeaderTitle extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style,
+              textScaler: pageTitleScaler(context),
             ),
           ),
         ),
@@ -114,6 +115,7 @@ class _RenameFieldState extends ConsumerState<_RenameField> {
         }
         return KeyEventResult.ignored;
       },
+      // reuse-ok: raw-text-field: renames in place, in the title's own text style
       child: TextField(
         controller: _controller,
         autofocus: true,

@@ -1,11 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KEscClaim;
+import 'package:hilody_ui/hilody_ui.dart' show KEscClaim, textInputFocused;
 
 import '../../../playback/state/now_playing_panel.dart';
 import '../../state/browse/selection_providers.dart';
-import 'selection_shortcuts.dart';
 
 /// Whether a dialog, sheet or page sits on the root navigator above the app
 /// (the app's own pages are branch routes, so they do not count).
@@ -70,7 +69,7 @@ class _SelectionBackScopeState extends ConsumerState<SelectionBackScope> {
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    if (textFieldHasFocus()) return false;
+    if (textInputFocused()) return false;
     if (!_canCollapse() || !KEscClaim.take(event)) return false;
     return _collapse();
   }

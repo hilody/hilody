@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/ai/state/chat_return.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -82,10 +84,22 @@ class _Lists implements HilodyExtension {
             ),
           ),
           GoRoute(path: 'd', builder: (_, _) => const Text('detail d')),
+          GoRoute(
+            path: 'slow',
+            // The only way to make `maybePop` take its time.
+            // ignore: deprecated_member_use
+            builder: (_, _) => WillPopScope(
+              onWillPop: () => _slowPop,
+              child: const Text('slow page'),
+            ),
+          ),
         ],
       ),
     );
 }
+
+/// What the slow page's answer to a pop waits for.
+late Future<bool> _slowPop;
 
 /// An open filter: its page claims Back until the first Back closes it.
 final _filterOpen = ValueNotifier<bool>(false);
@@ -162,6 +176,33 @@ void main() {
       expect(exits, hasLength(1));
     },
   );
+
+  testWidgets('Back does nothing more when the shell left the tree meanwhile', (
+    tester,
+  ) async {
+    final gate = Completer<bool>();
+    _slowPop = gate.future;
+    final container = await pumpHilodyApp(
+      tester,
+      extensions: [const NavFixture(), const _Lists()],
+      width: 400,
+    );
+    _go(tester, '/lists/slow');
+    await tester.pumpAndSettle();
+    final router = container.read(routerProvider);
+    // Answers only once the gate opens.
+    final back = tester.binding.handlePopRoute();
+    await tester.pump();
+    // A wide window swaps the phone shell for the desktop one; the tab's
+    // navigator moves over, so its pop still answers "nothing to pop".
+    tester.view.physicalSize = const Size(1400, 900);
+    await tester.pumpAndSettle();
+    gate.complete(true);
+    await back;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(router.routeInformationProvider.value.uri.path, '/lists/slow');
+  });
 
   testWidgets('Back from a pushed Settings page closes it, not the tab', (
     tester,

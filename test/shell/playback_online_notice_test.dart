@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -14,6 +16,8 @@ import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
+
+import '../screens/home/support/home_host.dart';
 
 PausedRateLimited _limited({
   Duration length = const Duration(seconds: 60),
@@ -275,6 +279,148 @@ void main() {
     });
   });
 
+  group('two buttons', () {
+    StoppedAtFailure stop(
+      PlayFailureKind kind, {
+      void Function()? next,
+      void Function()? retry,
+      String? sourceName,
+    }) => StoppedAtFailure(
+      'Song',
+      PlayFailure(kind, sourceName: sourceName),
+      inRow: 1,
+      next: next,
+      retry: retry,
+    );
+
+    test('what fixes the song comes first, then the next song', () {
+      for (final (notice, first) in [
+        (stop(PlayFailureKind.fileMissing, next: () {}), NoticeAction.rescan),
+        (
+          stop(PlayFailureKind.refused, next: () {}, retry: () {}),
+          NoticeAction.retry,
+        ),
+        (PausedOffline(retry: () {}, next: () {}), NoticeAction.retry),
+        (
+          PausedSourceBusy(sourceName: 'A', retry: () {}, next: () {}),
+          NoticeAction.retry,
+        ),
+      ]) {
+        expect(noticeAction(notice), first);
+        expect(noticeSecondAction(notice), NoticeAction.next);
+      }
+      for (final notice in [
+        stop(PlayFailureKind.fileUnreadable, next: () {}),
+        stop(PlayFailureKind.fileMissing),
+        PausedOffline(retry: () {}),
+      ]) {
+        expect(noticeSecondAction(notice), isNull);
+      }
+      expect(
+        noticeAction(stop(PlayFailureKind.noPermission)),
+        NoticeAction.grant,
+      );
+    });
+
+    test('words of a stop on the asked song', () {
+      for (final (kind, words) in [
+        (PlayFailureKind.gone, '“Song” không còn trên Drive.'),
+        (
+          PlayFailureKind.removedFromLibrary,
+          '“Song” đã được loại khỏi thư viện.',
+        ),
+        (PlayFailureKind.sourceRemoved, 'Plugin đã gỡ.'),
+        (
+          PlayFailureKind.sourceLocked,
+          'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.',
+        ),
+        (PlayFailureKind.accountLocked, 'Tài khoản “Drive” cần Hilody Pro.'),
+        (
+          PlayFailureKind.accountUnsupported,
+          'Bản Hilody này không hỗ trợ tài khoản “Drive”.',
+        ),
+        (PlayFailureKind.noPermission, 'Hilody không còn quyền đọc nhạc.'),
+      ]) {
+        expect(noticeText(vi, stop(kind, sourceName: 'Drive')), words);
+      }
+    });
+
+    testWidgets('Allow asks for the permission again', (tester) async {
+      final port = FakeMediaPermissions(FakeMediaPermissions.missing);
+      final container = ProviderContainer(
+        overrides: [mediaPermissionsProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      await _show(
+        tester,
+        stop(PlayFailureKind.noPermission),
+        container: container,
+      );
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      expect(port.requests, 1);
+    });
+
+    Future<FakeMediaPermissions> tapAllow(
+      WidgetTester tester,
+      MediaPermissionState before,
+      MediaPermissionState now,
+    ) async {
+      final port = FakeMediaPermissions(before);
+      final container = ProviderContainer(
+        overrides: [mediaPermissionsProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      // The cached state is read before it changes outside the app.
+      await container.read(mediaPermissionStateProvider.future);
+      port.state = now;
+      await _show(
+        tester,
+        stop(PlayFailureKind.noPermission),
+        container: container,
+      );
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      return port;
+    }
+
+    testWidgets('Allow asks even when the cached state says granted', (
+      tester,
+    ) async {
+      final port = await tapAllow(
+        tester,
+        FakeMediaPermissions.granted,
+        FakeMediaPermissions.missing,
+      );
+      expect((port.requests, port.settingsOpened), (1, 0));
+    });
+
+    testWidgets('Allow opens the settings when refused for good', (
+      tester,
+    ) async {
+      final port = await tapAllow(
+        tester,
+        FakeMediaPermissions.blocked,
+        FakeMediaPermissions.blocked,
+      );
+      expect(port.settingsOpened, 1);
+    });
+
+    testWidgets('both show, and the second one plays on', (tester) async {
+      var next = 0;
+      var retried = 0;
+      await _show(
+        tester,
+        PausedOffline(retry: () => retried++, next: () => next++),
+      );
+      expect(find.text('Try again'), findsOneWidget);
+      await tester.tap(find.text('Next song'));
+      await tester.pumpAndSettle();
+      expect((next, retried), (1, 0));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
   group('snack bars', () {
     testWidgets('a local notice has no action and closes after 4 s', (
       tester,
@@ -327,7 +473,7 @@ void main() {
         find.text('No network: online tracks cannot play'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -420,7 +566,7 @@ void main() {
         _limited(remaining: const Duration(seconds: 3), retry: () => calls++),
         clock: clock,
       );
-      final retry = find.widgetWithText(TextButton, 'Retry');
+      final retry = find.widgetWithText(TextButton, 'Try again');
       expect(
         find.text(
           'Audius paused for 1 minute (429). Playback can resume in 0:03.',
@@ -458,7 +604,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Audius is no longer paused.'), findsOneWidget);
       expect(
-        tester.getSemantics(find.widgetWithText(TextButton, 'Retry')),
+        tester.getSemantics(find.widgetWithText(TextButton, 'Try again')),
         isSemantics(isEnabled: true),
       );
     });
@@ -483,7 +629,7 @@ void main() {
       await _show(tester, _limited(remaining: const Duration(seconds: 30)));
       expect(find.textContaining('resume in 0:30'), findsOneWidget);
       expect(
-        tester.getSemantics(find.widgetWithText(TextButton, 'Retry')),
+        tester.getSemantics(find.widgetWithText(TextButton, 'Try again')),
         isSemantics(isEnabled: false),
       );
     });
@@ -509,7 +655,7 @@ void main() {
         clock: clock,
       );
       await _advance(tester, clock, const Duration(seconds: 1));
-      await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+      await tester.tap(find.widgetWithText(TextButton, 'Try again'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -523,7 +669,7 @@ void main() {
         _limited(remaining: const Duration(seconds: 45)),
         clock: clock,
       );
-      final retry = find.widgetWithText(TextButton, 'Retry');
+      final retry = find.widgetWithText(TextButton, 'Try again');
       // One tick fires 30 s late: the text must show the real time left.
       clock.t = clock.t.add(const Duration(seconds: 30));
       await tester.pump(const Duration(seconds: 1));
@@ -575,7 +721,7 @@ void main() {
         find.text('Audius is not answering: paused at this track.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -658,19 +804,25 @@ void main() {
       final text = tester.getRect(
         find.text('No network: online tracks cannot play'),
       );
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Retry'));
+      final button = tester.getRect(
+        find.widgetWithText(TextButton, 'Try again'),
+      );
       expect(button.top, greaterThanOrEqualTo(text.bottom));
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       expect(calls, 1);
     });
 
-    testWidgets('412 px, 100 %: retry stays right of a wrapped sentence', (
+    testWidgets('600 px, 100 %: retry stays right of a wrapped sentence', (
       tester,
     ) async {
-      await _show(tester, _limited(), size: const Size(412, 800));
+      // The test font is far wider than the real one: on a narrower bar the
+      // label passes the width where the action moves below.
+      await _show(tester, _limited(), size: const Size(600, 800));
       expect(tester.takeException(), isNull);
       final text = tester.getRect(find.textContaining('paused for'));
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Retry'));
+      final button = tester.getRect(
+        find.widgetWithText(TextButton, 'Try again'),
+      );
       // The sentence wraps to two lines, the button stays on its right.
       expect(text.height, greaterThan(24));
       expect(button.left, greaterThanOrEqualTo(text.right));
@@ -679,7 +831,9 @@ void main() {
     testWidgets('countdown at 200 % does not overflow', (tester) async {
       await _show(tester, _limited(), textScale: 2, size: const Size(412, 800));
       expect(tester.takeException(), isNull);
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Retry'));
+      final button = tester.getRect(
+        find.widgetWithText(TextButton, 'Try again'),
+      );
       final text = tester.getRect(find.textContaining('paused for'));
       expect(button.top, greaterThanOrEqualTo(text.bottom));
     });

@@ -61,6 +61,7 @@ class ChatHistoryHeader extends ConsumerWidget {
             Expanded(
               child: Text(
                 l10n.aiChatHistoryTitle,
+                textScaler: pageTitleScaler(context),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: style,
@@ -242,11 +243,14 @@ class _GroupHeading extends StatelessWidget {
         KSpace.x4,
         KSpace.x1,
       ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: theme.colorScheme.primary,
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.primary,
+          ),
         ),
       ),
     );

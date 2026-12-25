@@ -89,7 +89,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(BottomSheet), findsOneWidget);
-      expect(find.byType(SelectionRow), findsNWidgets(3));
+      // The test font is wide: at 150 % the last row is a scroll away.
+      await tester.scrollUntilVisible(
+        find.text('Recordings'),
+        50,
+        scrollable: find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tester.takeException(), isNull);
     });
   }
 

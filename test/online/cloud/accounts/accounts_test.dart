@@ -847,7 +847,7 @@ void main() {
     expect(find.text('copies of $uid'), findsOneWidget);
     expect(
       t.getTopLeft(find.text('copies of $uid')).dy,
-      greaterThan(t.getTopLeft(find.textContaining('trên server')).dy),
+      lessThan(t.getTopLeft(find.textContaining('trên server')).dy),
     );
   });
 
@@ -1524,7 +1524,7 @@ void main() {
     final indicator = t.widget<CircularProgressIndicator>(
       find.byType(CircularProgressIndicator),
     );
-    expect(indicator.value, 0.25);
+    expect(indicator.value, KSpinner.stillFill);
     await tap(t, 'Huỷ');
     f.delay!.complete();
     await t.pumpAndSettle();

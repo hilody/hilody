@@ -39,7 +39,7 @@ import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
-import 'src/library/ui/menus/online_song_entry.dart';
+import 'src/library/state/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -121,6 +121,180 @@ export 'src/platform/state/network_cost_provider.dart' show networkCostProvider;
 export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
     show trackBytesProvider;
+
+// What the Offline tab, the Home shelf and the Settings block of an extension
+// are built from. Filter field, shelf, cards and notices come from hilody_ui.
+export 'src/foundation/text/text_fold.dart' show foldDiacritics;
+export 'src/library/domain/browse/browse_items.dart' show AlbumSummary;
+export 'src/library/domain/library_tabs.dart' show LibraryTab;
+export 'src/library/domain/playlists/playlist_models.dart' show PlaylistSummary;
+export 'src/library/state/home/home_store_provider.dart' show homeStoreProvider;
+export 'src/library/state/playlists/playlist_providers.dart'
+    show playlistsProvider;
+export 'src/library/ui/browse/day_header_bar.dart' show DayHeaderBar;
+export 'src/library/ui/browse/library_list_scaffold.dart'
+    show libraryBarGutter, libraryGutter, libraryRowGutter;
+export 'src/library/ui/browse/page_layer_scope.dart' show PageLayerScope;
+export 'src/library/ui/browse/play_actions.dart' show playAll, shuffleAll;
+export 'src/library/ui/browse/play_shuffle_buttons.dart'
+    show PlayShuffleButtons;
+export 'src/library/ui/collections/album_tile.dart' show AlbumCard, AlbumTile;
+export 'src/library/ui/history/history_labels.dart' show historyDayLabel;
+export 'src/library/ui/history/history_line_metrics.dart'
+    show HistoryLineMetrics;
+export 'src/library/ui/library_locations.dart' show LibraryLocations;
+export 'src/library/ui/library_settings_links.dart'
+    show librarySettingsOfflineLocation;
+export 'src/library/ui/menus/menu_actions.dart' show MenuAction;
+export 'src/library/ui/menus/menu_items.dart' show addToPlaylistRow;
+export 'src/library/ui/menus/menu_model.dart'
+    show MenuHeader, MenuImage, MenuItemId, MenuItemSpec, MenuSpec;
+export 'src/library/ui/menus/open_menu.dart' show openMenu;
+export 'src/library/ui/playlist_common/playlist_cover.dart' show PlaylistCover;
+export 'src/library/ui/playlists/list/playlist_tile.dart' show PlaylistTile;
+export 'src/library/ui/selection/selection_inset.dart'
+    show SelectionInsetSliver;
+export 'src/library/ui/songs/song_grid_card.dart' show SongGridCard;
+export 'src/library/ui/songs/song_tile.dart' show SongTile;
+export 'src/media/domain/play_context.dart';
+export 'src/media/domain/track_art.dart' show TrackArt;
+export 'src/media/domain/track_id.dart' show TrackId;
+export 'src/media/domain/track_info.dart' show TrackInfo;
+export 'src/screens/home/ui/home_shelf.dart' show HomeCardKind, HomeShelf;
+
+// What an extension that drives the app from outside its UI needs.
+// test/extension/outside_control_exports_test.dart pins this group.
+export 'src/library/state/play/play_requests.dart'
+    show playIds, playRequestsProvider;
+export 'src/playback/domain/repeat_mode.dart' show RepeatMode;
+export 'src/playback/domain/undo_token.dart';
+export 'src/playback/state/player_controller.dart' show PlayerController;
+export 'src/playback/state/player_ready.dart' show playerReadyProvider;
+export 'src/playback/state/playback_providers.dart'
+    show
+        nowPlayingProvider,
+        openedPlayingProvider,
+        playbackLoadingProvider,
+        playerControllerProvider,
+        transportViewProvider;
+export 'src/playback/state/volume_controls.dart'
+    show VolumeControls, VolumeView, volumeControlsProvider, volumeViewProvider;
+export 'src/playback/domain/now_playing.dart';
+export 'src/playback/state/now_playing_panel.dart' show nowPlayingPanelProvider;
+export 'src/playback/domain/playback_loading.dart';
+export 'src/playback/domain/playback_notice.dart';
+export 'src/playback/domain/playback_views.dart';
+export 'src/playback/domain/queue_state.dart' show QueueItem;
+export 'src/playback/state/playback_position_provider.dart'
+    show playbackPositionProvider;
+export 'src/playback/state/queue_totals_provider.dart'
+    show queueRemainingProvider;
+export 'src/playback/state/queue_view_provider.dart' show queueViewProvider;
+export 'src/media/domain/library_keys.dart' show AlbumKey, ArtistKey, groupKey;
+export 'src/media/domain/remote_track_info.dart';
+export 'src/media/domain/track_id.dart';
+export 'src/media/domain/track_info.dart';
+export 'src/playback/domain/playable.dart';
+export 'src/playback/domain/remote_origin.dart';
+export 'src/playback/domain/remote_playback.dart'
+    show RemoteOpenOptions, RemotePlayback;
+export 'src/playback/state/playback_data_providers.dart'
+    show playableResolverProvider, remotePlaybackProvider;
+export 'src/library/data/browse/song_sections_query.dart' show SongListData;
+export 'src/library/domain/browse/browse_items.dart'
+    show AlbumSummary, ArtistRole, ArtistSummary;
+export 'src/library/domain/browse/list_sort.dart' show BrowseList;
+export 'src/library/domain/browse/song_scope.dart';
+export 'src/library/domain/browse/sort_order.dart' show SortOrder;
+export 'src/library/domain/playlists/playlist_models.dart'
+    show PlaylistDetail, PlaylistEntryView, PlaylistSummary;
+export 'src/library/state/browse/collection_providers.dart'
+    show CollectionViewKey, albumListProvider, artistListProvider;
+export 'src/library/state/browse/detail_providers.dart'
+    show
+        albumArtistNameProvider,
+        albumDetailProvider,
+        artistDetailProvider,
+        composerDetailProvider;
+export 'src/library/state/browse/list_prefs_providers.dart'
+    show
+        DetailPageKey,
+        artistTabRoleProvider,
+        detailSortProvider,
+        libraryListViewsProvider;
+export 'src/library/state/browse/song_list_providers.dart'
+    show SongListKey, songListDataProvider, trackRowLoaderProvider;
+export 'src/library/state/playlists/playlist_providers.dart'
+    show
+        favoritesSummaryProvider,
+        playlistDetailProvider,
+        sortedPlaylistsProvider;
+export 'src/library/domain/playlists/playlist_sort.dart' show filterPlaylists;
+export 'src/library/domain/search/library_search.dart' show LibraryKeyMatches;
+export 'src/library/state/library_search_provider.dart'
+    show
+        librarySearchAlbumCardsProvider,
+        librarySearchAlbumsProvider,
+        librarySearchArtistCardsProvider,
+        librarySearchArtistsProvider,
+        librarySearchSongsProvider;
+export 'src/library/domain/custom_cover_controller.dart' show CustomCoverKind;
+export 'src/library/state/custom_cover_providers.dart' show CustomCoverItem;
+export 'src/library/state/shown_cover_provider.dart'
+    show
+        ShownAutomaticCover,
+        ShownCover,
+        ShownCoverLoading,
+        ShownCoverQuery,
+        ShownCustomCover,
+        shownCoverProvider;
+export 'src/media/domain/cover_files.dart' show CoverSize, coverRelativePath;
+export 'src/media/domain/remote_covers.dart'
+    show
+        RemoteCoverFiles,
+        RemoteCoverLoad,
+        RemoteCoverNone,
+        RemoteCoverRef,
+        RemoteCoverResult,
+        RemoteCovers,
+        remoteCoverOfTrack;
+export 'src/media/state/remote_covers_provider.dart' show remoteCoversProvider;
+export 'src/playback/state/cover_providers.dart' show coverColorsProvider;
+export 'src/lyrics/domain/lyrics.dart' show LyricLine, Lyrics;
+export 'src/lyrics/domain/lyrics_status.dart';
+export 'src/lyrics/state/stored_track_lyrics_provider.dart'
+    show storedTrackLyricsProvider;
+export 'src/lyrics/state/translation/translation_view.dart'
+    show TranslationView;
+export 'src/lyrics/ui/translation/shown_translation.dart'
+    show shownTranslationProvider;
+export 'src/playback/data/waveform_repository.dart'
+    show WaveformLoad, WaveformRepository;
+export 'src/playback/domain/waveform.dart'
+    show NoWaveform, Ready, RetryLater, WaveformResult;
+export 'src/playback/state/waveform_providers.dart'
+    show waveformRepositoryProvider;
+export 'src/playback/domain/now_playing_cover.dart';
+export 'src/playback/domain/seek_bar_options.dart';
+export 'src/playback/domain/seek_bar_style.dart' show SeekBarStyle;
+export 'src/playback/domain/seek_paint.dart';
+export 'src/playback/domain/seek_style_draw.dart'
+    show SeekColourSource, SeekStyleDraw;
+export 'src/playback/domain/seek_style_resolver.dart'
+    show DrawnBuiltin, DrawnSeekStyle, DrawnSkin;
+export 'src/playback/domain/skin_seek_style.dart'
+    show InstalledSkinSeekStyle, SkinAssetReader;
+export 'src/playback/state/seek_bar_style_provider.dart' show seekPaintProvider;
+export 'src/playback/state/seek_skin_random_provider.dart'
+    show seekArcDrawProvider, seekRandomMainDrawProvider;
+export 'src/playback/state/seek_style_draw_provider.dart'
+    show seekFallbackDrawProvider;
+export 'src/screens/settings/state/display_settings.dart'
+    show nowPlayingCoverProvider;
+export 'src/screens/settings/ui/soon_row.dart' show SoonRow;
+export 'src/playback/domain/outside_listens.dart' show OutsideListens;
+export 'src/playback/state/listen_recorder_provider.dart'
+    show outsideListensProvider;
 
 // What the account page of an extension's cloud source needs.
 export 'src/library/data/cloud/cloud_account_repository.dart'
@@ -307,6 +481,7 @@ InstalledSkinSeekStyles _toInstalledSkinSeekStyles(
       spec: r.spec,
       readAsset: r.readAsset,
       readPreview: r.readPreview,
+      readManifest: r.readManifest,
       unreadable: switch (r.unreadableReason) {
         SkinUnreadableReason.broken => UnreadableReason.broken,
         SkinUnreadableReason.packageMissing => UnreadableReason.packageMissing,

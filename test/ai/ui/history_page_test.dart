@@ -203,6 +203,7 @@ void main() {
     });
 
     testWidgets('headings and the line of each row', (tester) async {
+      final handle = tester.ensureSemantics();
       await _pump(
         tester,
         conversations: [
@@ -224,12 +225,19 @@ void main() {
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Past 7 days'), findsOneWidget);
       expect(find.text('Older'), findsOneWidget);
+      for (final heading in ['Today', 'Past 7 days', 'Older']) {
+        expect(
+          tester.getSemantics(find.text(heading)),
+          isSemantics(label: heading, isHeader: true),
+        );
+      }
       // Today shows the time, the others day and month; the plugin name and
       // the permission follow.
       expect(find.textContaining('09:05 · Claude'), findsOneWidget);
       expect(find.textContaining('Automatic'), findsOneWidget);
       expect(find.textContaining('24/11 · Claude'), findsOneWidget);
       expect(find.textContaining('04/01 · plugin removed'), findsOneWidget);
+      handle.dispose();
     });
   });
 

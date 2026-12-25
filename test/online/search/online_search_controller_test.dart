@@ -224,7 +224,7 @@ void main() {
         ]);
         open();
         await settle();
-        c.read(onlineSourceSearchProvider(_q).notifier).onConfigReady();
+        c.read(onlineSourceSearchProvider(_q).notifier).onConfigChanged();
         await settle();
         expect(view(), isA<SearchResults>());
       },
@@ -239,7 +239,7 @@ void main() {
       open();
       await settle();
       final n = c.read(onlineSourceSearchProvider(_q).notifier);
-      n.onConfigReady();
+      n.onConfigChanged();
       n.onConfigChanged();
       await settle();
       expect(runner.callsOf(install, 'search'), 1);
@@ -492,7 +492,7 @@ void main() {
       (
         'needs config, config ready',
         const RunNeedsConfig(['Key']),
-        (OnlineSearchController n) => n.onConfigReady(),
+        (OnlineSearchController n) => n.onConfigChanged(),
       ),
     ]) {
       test('a page that failed on a setting loads again: $name', () async {

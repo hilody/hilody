@@ -129,11 +129,14 @@ void main() {
       await unmountApp(tester);
     });
 
-    testWidgets('Search has its own page and no header button', (tester) async {
+    testWidgets('Search has its own page, opened from the header', (
+      tester,
+    ) async {
       await pumpHilodyApp(tester);
-      expect(_byTooltip('Search'), findsNothing);
-      await openSearch(tester);
+      await tester.tap(_byTooltip('Search'));
+      await tester.pumpAndSettle();
       expect(find.text('Search your music.'), findsOneWidget);
+      await unmountApp(tester);
     });
 
     testWidgets('Back and Forward follow the Library pages', (tester) async {
@@ -172,10 +175,11 @@ void main() {
       await unmountApp(tester);
     });
 
-    testWidgets('Search is not a bar button', (tester) async {
+    testWidgets('Search is a header button, not a bar button', (tester) async {
       await pumpHilodyApp(tester, width: 360);
-      expect(byIconButton('Search'), findsNothing);
+      expect(byIconButton('Search'), findsOneWidget);
       expect(bottomBarButton('Search'), findsNothing);
+      await unmountApp(tester);
     });
 
     testWidgets('labels follow the locale', (tester) async {

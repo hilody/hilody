@@ -14,9 +14,28 @@ import 'playlist_play.dart';
 /// when there is none). ▶ plays the playlist in its saved order and is off
 /// for an empty one; ⋮ and long press open the menu.
 class PlaylistTile extends ConsumerWidget {
-  const PlaylistTile({super.key, required this.playlist});
+  const PlaylistTile({
+    super.key,
+    required this.playlist,
+    this.subtitle,
+    this.showPlay = true,
+    this.detailLine,
+    this.detailAction,
+  });
 
   final PlaylistSummary playlist;
+
+  /// Second line in place of the counts.
+  final String? subtitle;
+
+  /// False leaves the ▶ out.
+  final bool showPlay;
+
+  /// Third line in place of the usual one.
+  final String? detailLine;
+
+  /// A button before the ⋮.
+  final Widget? detailAction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,20 +56,26 @@ class PlaylistTile extends ConsumerWidget {
           openPlaylistListMenu(context, playlist, viaKeyboard: at == null),
       child: KMediaCard(
         title: playlist.name,
-        line2: playlistStatsLine(l10n, playlist),
-        line3: line3,
+        line2: subtitle ?? playlistStatsLine(l10n, playlist),
+        line3: detailLine ?? line3,
         leading: PlaylistCover(
           uid: playlist.uid,
           autoCovers: playlist.autoCovers,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),
-        onAction: () => playPlaylist(ref, context, playlist),
+        onAction: showPlay ? () => playPlaylist(ref, context, playlist) : null,
         actionEnabled: playlist.trackCount > 0,
         actionLabel: l10n.plScreensPlay,
-        trailing: LibraryMoreButton(
-          onPressed: ({required viaKeyboard}) =>
-              openPlaylistListMenu(context, playlist, viaKeyboard: viaKeyboard),
+        trailing: withRowAction(
+          detailAction,
+          LibraryMoreButton(
+            onPressed: ({required viaKeyboard}) => openPlaylistListMenu(
+              context,
+              playlist,
+              viaKeyboard: viaKeyboard,
+            ),
+          ),
         ),
         onTap: () => openPlaylistPage(context, playlist),
       ),

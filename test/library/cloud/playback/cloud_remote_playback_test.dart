@@ -17,7 +17,6 @@ import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
-import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/db_track_title_lookup.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
@@ -2113,11 +2112,8 @@ void main() {
       await controller.dispose();
     });
 
-    await controller.playTracks([
-      t0,
-      t1,
-      t2,
-    ], context: const PlayContext(PlayContextKind.songs));
+    // A list nobody asked a song of: the gone ones are skipped, not stopped on.
+    await controller.playTracksForTool([t0, t1, t2], contextLabel: 'test');
     await until(
       () =>
           controller.queueState.current == 2 &&

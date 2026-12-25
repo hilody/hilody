@@ -411,7 +411,7 @@ class _CloudArtistTopSongsBody extends ConsumerWidget {
             ref: '$accountUid:$artistId',
             label: detail.artist.name,
           );
-          void play({int startIndex = 0, bool shuffle = false}) => unawaited(
+          void play({int? startIndex, bool shuffle = false}) => unawaited(
             playCloudSongs(
               ProviderScope.containerOf(context, listen: false),
               context,
