@@ -97,4 +97,12 @@ void main() {
     expect(sort.top, greaterThanOrEqualTo(count.bottom));
     expect(t.getRect(find.byType(KTonalToggleButton)).right, 360);
   });
+
+  testWidgets('page title stops growing at 150 %', (t) async {
+    double height(Finder f) => t.getSize(f).height;
+    await pump(t, 1.5, const Column(children: [PageHeader(title: 'Ab')]));
+    final capped = height(find.text('Ab'));
+    await pump(t, 2.0, const Column(children: [PageHeader(title: 'Ab')]));
+    expect(height(find.text('Ab')), capped);
+  });
 }

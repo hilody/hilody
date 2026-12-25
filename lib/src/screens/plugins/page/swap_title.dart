@@ -71,6 +71,8 @@ class _SwapTitleState extends State<SwapTitle>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: style,
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: kBigTextScale),
               ),
             ),
           ),

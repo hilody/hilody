@@ -2,6 +2,8 @@ import '../icons/k_icons.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/large_text.dart';
+
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
@@ -69,6 +71,7 @@ class PageHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _style(context),
+                    textScaler: _scaler(context),
                   ),
           ),
           ...actions,
@@ -79,6 +82,9 @@ class PageHeader extends StatelessWidget {
     );
   }
 }
+
+TextScaler _scaler(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: kBigTextScale);
 
 TextStyle? _style(BuildContext context) =>
     Theme.of(context).textTheme.titleLarge
@@ -156,6 +162,7 @@ class _CollapsingTitleState extends State<_CollapsingTitle>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _style(context),
+                  textScaler: _scaler(context),
                 ),
               ),
             ),
