@@ -177,7 +177,6 @@ class _LyricsLineState extends State<LyricsLine> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     // Re-anchor at the final height. The next active-line notification
     // can rebuild this state without a widget update.
     final snap =
@@ -191,15 +190,48 @@ class _LyricsLineState extends State<LyricsLine> {
     final duration = snap || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : KMotion.lyricStep;
-    final centered = widget.align == LyricsAlign.center;
+    return _listShell(
+      context,
+      duration: duration,
+      child: _words(context, duration: duration),
+    );
+  }
+
+  /// The words of the line (or the gap mark), styled from [context].
+  Widget _words(BuildContext context, {required Duration duration}) {
     final isCurrent = _current;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
     final style = lyricsLineStyle(
       context,
       size: widget.size,
       current: isCurrent,
       dim: widget.dim,
     );
+    return AnimatedDefaultTextStyle(
+      style: style,
+      duration: duration,
+      curve: KMotion.lyricStepCurve,
+      textAlign: lyricsTextAlign(widget.align),
+      child: widget.line.isGap
+          ? _Gap(
+              active: isCurrent,
+              centered: widget.align == LyricsAlign.center,
+              label: AppLocalizations.of(context).lyricsGapLabel,
+            )
+          : _text(context, style, isCurrent, duration),
+    );
+  }
+
+  /// The row of the plain list around [child]: the pressable area, the fill
+  /// behind the current line and its slight growth.
+  Widget _listShell(
+    BuildContext context, {
+    required Duration duration,
+    required Widget child,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final centered = widget.align == LyricsAlign.center;
+    final isCurrent = _current;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x1),
       child: RepaintBoundary(
@@ -230,19 +262,7 @@ class _LyricsLineState extends State<LyricsLine> {
                 alignment: centered ? Alignment.center : Alignment.centerLeft,
                 duration: duration,
                 curve: KMotion.lyricStepCurve,
-                child: AnimatedDefaultTextStyle(
-                  style: style,
-                  duration: duration,
-                  curve: KMotion.lyricStepCurve,
-                  textAlign: lyricsTextAlign(widget.align),
-                  child: widget.line.isGap
-                      ? _Gap(
-                          active: isCurrent,
-                          centered: centered,
-                          label: l10n.lyricsGapLabel,
-                        )
-                      : _text(context, style, isCurrent, duration),
-                ),
+                child: child,
               ),
             ),
           ),
