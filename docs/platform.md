@@ -39,8 +39,10 @@ Additional platform helpers:
   no network security config that permits it), so do not turn that on.
   Screen state and typed addresses are plain Dart in
   `lib/src/platform/domain/web_view.dart`. `close()` loads `about:blank` (at
-  most 1 s) before the view is destroyed, because a render process that dies
-  during the destroy kills the app; wait for it before removing the widget.
+  most 1 s) before the view is destroyed; a page too busy to get there has its
+  render process ended on Android (at most 1 s more), or the next page would
+  wait for it. Wait for `close()` before removing the widget: a stuck page
+  removed without it still blocks the next one until the app restarts.
   Dialogs and downloads of the page are handed to the caller. Tests use
   `test/support/fake_web_view.dart`.
 
@@ -78,11 +80,15 @@ and answers `true`, `false` when the installed WebView cannot (Dart then deletes
 cookies, web storage and cache through the package), or an error.
 
 `hilody/web_view` (`WebViewChannel.kt`, called from
-`lib/src/platform/data/web_view_channel.dart`) has one method, `blockFullscreen`
-with the id of the platform view: it wraps the package's chrome client in one
-without the full screen callbacks, so the page reports `fullscreenEnabled`
-false and nothing can cover the app. It is called before the first load; when it fails, nothing is loaded and the screen
-gets `unavailable`. iOS does it with `isElementFullscreenEnabled: false`.
+`lib/src/platform/data/web_view_channel.dart`) has two methods, both with
+the id of the platform view. `blockFullscreen` wraps the package's chrome client
+in one without the full screen callbacks, so the page reports `fullscreenEnabled`
+false and nothing can cover the app. It is called before the first load; when it
+fails, nothing is loaded and the screen gets `unavailable`. iOS does it with
+`isElementFullscreenEnabled: false`. The same call makes sure the view is
+destroyed right after the package disposed it: the package waits for an empty
+page, and a render process that dies meanwhile takes the app down.
+`terminateRenderer` ends the render process of a page that no longer answers.
 
 `OutputSwitcher.kt` selects the system output picker by Android API level and
 falls through on failure: API 34+ `MediaRouter2.showSystemOutputSwitcher()`,

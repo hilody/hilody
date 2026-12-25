@@ -38,7 +38,8 @@ class WebViewSession extends ChangeNotifier {
 
   static const _noAnswer = (confirmed: false, value: null);
 
-  /// Longest wait for the empty page before the view is destroyed.
+  /// Longest wait for the empty page when closing, and again for the render
+  /// process of a stuck page to end.
   static const _blankLimit = Duration(seconds: 1);
 
   /// Longest wait for the removal of the data; past it, it counts as failed.
@@ -127,9 +128,9 @@ class WebViewSession extends ChangeNotifier {
     await _quiet(() async => _controller?.stopLoading());
   }
 
-  /// Stops the page, leaves it for an empty one and destroys the view. The
-  /// empty page first: a render process that dies while the view is being
-  /// destroyed takes the app with it.
+  /// Stops the page, leaves it for an empty one and destroys the view. A
+  /// page too busy to leave has its render process ended (Android), so that the
+  /// next page does not wait for it.
   Future<void> close() => _closing ??= _close();
 
   /// [close], then removes every site's cookies and stored data. Throws when
