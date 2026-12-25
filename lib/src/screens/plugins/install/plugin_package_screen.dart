@@ -130,27 +130,13 @@ class _PackageScreenState extends ConsumerState<PluginPackageScreen>
                 onPressed: working ? null : requestModalClose,
                 child: Text(update ? l10n.pluginsPkgLater : l10n.pluginsCancel),
               ),
-              FilledButton(
+              KMainButton(
+                label: update ? l10n.pluginsPkgUpdate : l10n.pluginsPkgInstall,
+                busyLabel: update
+                    ? l10n.pluginsPkgUpdating
+                    : l10n.pluginsPkgInstalling,
+                busy: working,
                 onPressed: ready ? _c.confirm : null,
-                child: working
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: KSpace.x2,
-                        children: [
-                          const SizedBox.square(
-                            dimension: KIconSize.sm,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          Text(
-                            update
-                                ? l10n.pluginsPkgUpdating
-                                : l10n.pluginsPkgInstalling,
-                          ),
-                        ],
-                      )
-                    : Text(
-                        update ? l10n.pluginsPkgUpdate : l10n.pluginsPkgInstall,
-                      ),
               ),
             ],
           ),

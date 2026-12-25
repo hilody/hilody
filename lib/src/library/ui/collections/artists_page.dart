@@ -162,6 +162,7 @@ class _ArtistsBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(artistListProvider(_key(input))),
+      onRetry: () => ref.invalidate(artistSummariesProvider),
       (artists) {
         final grid = input.view == CollectionView.grid;
         return LibraryFastScroll(

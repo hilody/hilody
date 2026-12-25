@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/library_tabs.dart';
+import '../../state/browse/collection_providers.dart';
 import '../../state/browse/detail_providers.dart';
 import '../browse/library_list_scaffold.dart';
 import '../collections/album_tile.dart';
@@ -64,7 +65,16 @@ class ArtistAlbumsPage extends ConsumerWidget {
     if (title == null || data == null) {
       return name.hasValue && title == null
           ? DetailNotFound(fallback: _fallback)
-          : DetailPending(fallback: _fallback, failed: albums.hasError);
+          : DetailPending(
+              fallback: _fallback,
+              onRetry: !name.hasError && !albums.hasError
+                  ? null
+                  : () {
+                      ref.invalidate(artistDetailProvider(key));
+                      ref.invalidate(artistAlbumsProvider(key));
+                      ref.invalidate(albumArtistNameProvider(key));
+                    },
+            );
     }
     final (heading, shown, caption) = switch (section) {
       ArtistAlbumsSection.albums => (
@@ -128,7 +138,15 @@ class GroupSeeAllPage extends ConsumerWidget {
       return DetailNotFound(fallback: fallback);
     }
     if (name == null || data == null) {
-      return DetailPending(fallback: fallback, failed: shelves.hasError);
+      return DetailPending(
+        fallback: fallback,
+        onRetry: !named.hasError && !shelves.hasError
+            ? null
+            : () {
+                ref.invalidate(genreSummariesProvider);
+                ref.invalidate(groupShelvesProvider(target.scope));
+              },
+      );
     }
     // A language with no track (a stale link) is not a page either.
     if (data.artists.isEmpty && data.albums.isEmpty) {

@@ -163,9 +163,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get searchFieldLabel => 'Tìm trong nhạc của bạn';
 
   @override
-  String get searchShowAll => 'Hiển thị tất cả';
-
-  @override
   String get searchAll => 'Tất cả';
 
   @override
@@ -10122,7 +10119,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsLoadReasonNetwork => 'lỗi mạng';
 
   @override
-  String get pluginsLoadReasonNotFound => 'không tìm thấy file';
+  String get pluginsLoadReasonNotFound => 'không tìm thấy tệp';
 
   @override
   String get pluginsLoadReasonTooLarge => 'file quá lớn';
@@ -10456,7 +10453,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgReasonNetwork => 'lỗi mạng';
 
   @override
-  String get pluginsPkgReasonTimeout => 'quá thời gian chờ';
+  String get pluginsPkgReasonTimeout => 'hết thời gian chờ';
 
   @override
   String pluginsPkgReasonStatus(int status) {
@@ -11455,6 +11452,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String pluginsDataSavedLyricsMisses(int count) {
     return 'Chưa có · $count bài không có lời';
   }
+
+  @override
+  String get pluginsSuggestTitle => 'Gợi ý';
+
+  @override
+  String get pluginsSuggestCaption =>
+      'Hilody chỉ giới thiệu, không tự thêm repository nào.';
+
+  @override
+  String get pluginsSuggestByHilody => 'Của Hilody';
+
+  @override
+  String get pluginsSuggestThirdParty => 'Bên thứ ba';
+
+  @override
+  String get pluginsSuggestPlugins => 'Plugin';
+
+  @override
+  String get pluginsSuggestSkins => 'Skin';
+
+  @override
+  String get pluginsSuggestPluginsAndSkins => 'Plugin, skin';
+
+  @override
+  String pluginsSuggestAdd(String name) {
+    return 'Thêm repository $name';
+  }
+
+  @override
+  String get pluginsNoRepoWithPlugins => 'Chưa có repository nào có plugin';
 
   @override
   String get pluginsWebClose => 'Đóng';
@@ -16011,18 +16038,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.';
 
   @override
-  String get skinsSuggestHilodyTitle => 'Hilody skin';
-
-  @override
-  String get skinsSuggestHilodySubtitle => 'Gợi ý · skin do Hilody làm';
-
-  @override
-  String get skinsSuggestHilodySemantics => 'Thêm repository Hilody skin';
-
-  @override
-  String get skinsAddedHilodyRepo => 'Đã thêm repository Hilody.';
-
-  @override
   String get skinsPreviewTitle => 'Xem thử';
 
   @override
@@ -16385,4 +16400,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String skinsPreviewExportBrokenAsset(String asset) {
     return 'Skin này có tệp hỏng ($asset), không xuất được.';
   }
+
+  @override
+  String get skinsNoRepoWithSkins => 'Chưa có repository nào có skin';
+
+  @override
+  String get skinsNoRepoBodyAlone =>
+      'Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin.';
 }

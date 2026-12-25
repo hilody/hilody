@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/playlists/playlist_ids.dart';
 import '../../state/custom_cover_providers.dart';
 import '../../state/playlists/playlist_page_controller.dart';
+import '../../state/playlists/playlist_providers.dart';
 import '../detail/detail_header.dart';
 import '../library_locations.dart';
 import '../playlist_common/first_picture_tint.dart';
@@ -83,7 +84,13 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
     if (detail == null) {
       return async.hasValue
           ? PlaylistNotFound(showBack: showBack)
-          : PlaylistPending(showBack: showBack, failed: async.hasError);
+          : PlaylistPending(
+              showBack: showBack,
+              // Not the page provider: it only holds what this one answers.
+              onRetry: async.hasError
+                  ? () => ref.invalidate(playlistDetailProvider(uid))
+                  : null,
+            );
     }
     final summary = detail.summary;
     // Favorites has no custom cover: its tint comes from the first picture of

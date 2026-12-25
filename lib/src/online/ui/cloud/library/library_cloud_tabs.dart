@@ -28,60 +28,16 @@ class LibraryCloudTabs extends ConsumerStatefulWidget {
 }
 
 class _LibraryCloudTabsState extends ConsumerState<LibraryCloudTabs> {
-  final _pages = PageController();
   final _position = ValueNotifier<double>(0);
   int _selected = 0;
-  int _move = 0;
-  bool _moving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _pages.addListener(_publishPosition);
-  }
-
-  void _publishPosition() {
-    if (!_pages.hasClients || !_pages.position.haveDimensions) return;
-    _position.value = _pages.page ?? _position.value;
-  }
 
   @override
   void dispose() {
-    _pages.removeListener(_publishPosition);
-    _pages.dispose();
     _position.dispose();
     super.dispose();
   }
 
-  void _selectTab(int index) {
-    if (index == _selected) return;
-    setState(() => _selected = index);
-    unawaited(_goTo(index));
-  }
-
-  Future<void> _goTo(int index) async {
-    if (!_pages.hasClients || (!_moving && _pages.page == index.toDouble())) {
-      return;
-    }
-    final mine = ++_move;
-    _moving = true;
-    try {
-      await KMotion.goToPage(context, _pages, index);
-    } finally {
-      if (mine == _move) _moving = false;
-    }
-  }
-
-  bool _onScrollEnd(ScrollEndNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.horizontal || _moving) {
-      return false;
-    }
-    final page = _pages.page?.round();
-    if (page != null && page != _selected) {
-      setState(() => _selected = page);
-    }
-    return false;
-  }
+  void _selectTab(int index) => setState(() => _selected = index);
 
   void _refreshActiveTab() {
     final kindName = widget.kind.name;
@@ -104,7 +60,6 @@ class _LibraryCloudTabsState extends ConsumerState<LibraryCloudTabs> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
     return RefreshKeys(
       onRefresh: _refreshActiveTab,
       child: Column(
@@ -126,17 +81,15 @@ class _LibraryCloudTabsState extends ConsumerState<LibraryCloudTabs> {
             forwardLabel: l10n.onlineTabsScrollForward,
           ),
           Expanded(
-            child: NotificationListener<ScrollEndNotification>(
-              onNotification: _onScrollEnd,
-              child: PageView.builder(
-                controller: _pages,
-                itemCount: 4,
-                physics: desktop ? const NeverScrollableScrollPhysics() : null,
-                itemBuilder: (_, index) => _KeptLibraryTab(
-                  kind: widget.kind,
-                  account: widget.account,
-                  index: index,
-                ),
+            child: KTabPager(
+              tabCount: 4,
+              selectedIndex: _selected,
+              onSettled: _selectTab,
+              position: _position,
+              itemBuilder: (_, index) => _KeptLibraryTab(
+                kind: widget.kind,
+                account: widget.account,
+                index: index,
               ),
             ),
           ),

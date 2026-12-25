@@ -129,21 +129,11 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog>
           ),
           ListenableBuilder(
             listenable: _url,
-            builder: (context, _) => FilledButton(
-              onPressed: loading || _url.text.trim().isEmpty ? null : _submit,
-              child: loading
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: KSpace.x2,
-                      children: [
-                        const SizedBox.square(
-                          dimension: KIconSize.sm,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        Text(l10n.pluginsAddDialogLoading),
-                      ],
-                    )
-                  : Text(l10n.pluginsAddDialogConfirm),
+            builder: (context, _) => KMainButton(
+              label: l10n.pluginsAddDialogConfirm,
+              busyLabel: l10n.pluginsAddDialogLoading,
+              busy: loading,
+              onPressed: _url.text.trim().isEmpty ? null : _submit,
             ),
           ),
         ],

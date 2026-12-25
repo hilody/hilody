@@ -138,7 +138,7 @@ List<Widget> failureSlivers(
 }
 
 /// The page that failed under kept rows is a 429: the strip goes on top of
-/// them, as the mockup draws it, and the footer stays quiet.
+/// them, as the mockup draws it, and the footer keeps counting down.
 bool pagingBandOnTop(SearchResults results) {
   final paging = results.paging;
   return paging is PagingFailed &&

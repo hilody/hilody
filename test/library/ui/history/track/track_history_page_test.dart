@@ -448,6 +448,19 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('Try again reads it again', (tester) async {
+      final store = _store()..trackError = StateError('disk');
+      await _pump(tester, store: store);
+      store.trackError = null;
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Không tải được danh sách'), findsOneWidget);
+
+      await tester.tap(find.text('Thử lại'));
+      await settleIo(tester, rounds: 2);
+      expect(find.text('Không tải được danh sách'), findsNothing);
+      expect(find.byType(TrackHistoryRow), findsNWidgets(3));
+    });
+
     testWidgets('a reload that fails keeps the rows and shows the error', (
       tester,
     ) async {

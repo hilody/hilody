@@ -175,7 +175,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -1353,6 +1353,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Suggested",
+  "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
+  "pluginsSuggestByHilody": "By Hilody",
+  "pluginsSuggestThirdParty": "Third party",
+  "pluginsSuggestPlugins": "Plugins",
+  "pluginsSuggestSkins": "Skins",
+  "pluginsSuggestPluginsAndSkins": "Plugins, skins",
+  "pluginsSuggestAdd": "Add repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet",
   "pluginsWebClose": "Close",
   "pluginsWebReload": "Reload",
   "pluginsWebStop": "Stop loading",

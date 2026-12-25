@@ -1,0 +1,176 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/plugins/domain/catalog/repo_url.dart';
+import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
+
+import '../../screens/plugins/support/plugin_fixtures.dart' show liveRow;
+import '../../support/async_settle.dart';
+import '../../support/test_app_paths.dart';
+import '../data/services_test_support.dart';
+
+const _plugins =
+    'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json';
+const _basic =
+    'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins-basic.json';
+
+Future<Result<FetchResult, FetchFailure>> _offline(Uri _) async =>
+    const Err(FetchFailure(FetchFailureKind.network));
+
+Uint8List _list(String name) => utf8.encode(
+  jsonEncode({
+    'version': 1,
+    'repos': [
+      {
+        'name': name,
+        'url': 'https://one.example.com/plugins.json',
+        'contains': ['plugin'],
+      },
+    ],
+  }),
+);
+
+RepoView _added(String url) =>
+    RepoView(id: 1, name: 'r', url: url, pluginCount: 1);
+
+PluginRow _from(String url) =>
+    liveRow('p').copyWith(repoUrl: Value<String?>(url));
+
+void main() {
+  late Directory root;
+
+  setUp(() => root = Directory.systemTemp.createTempSync('suggested_state'));
+  tearDown(() => root.deleteSync(recursive: true));
+
+  /// Every list the provider hands out, in order, once there are [lists] of
+  /// them and the download was asked for.
+  Future<List<List<String>>> load(FakeFetcher fetcher, {int lists = 1}) async {
+    final container = ProviderContainer(
+      overrides: [
+        pluginFetcherProvider.overrideWithValue(fetcher),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final seen = <List<String>>[];
+    container.listen(suggestedReposProvider, (_, next) {
+      expect(next.hasError, isFalse);
+      final value = next.value;
+      if (value != null) seen.add([for (final r in value) r.name]);
+    }, fireImmediately: true);
+    await until(() => fetcher.calls.isNotEmpty && seen.length >= lists);
+    await pumpEventQueue();
+    return seen;
+  }
+
+  const builtIn = ['Hilody skin', 'Hilody Plugins'];
+
+  test('nothing kept and no network: the two built-in entries', () async {
+    final fetcher = FakeFetcher(_offline);
+    expect(await load(fetcher), [builtIn]);
+    expect(fetcher.calls.single.uri, Uri.parse(suggestedReposUrl));
+  });
+
+  test('no network: the kept list', () async {
+    File('${root.path}/cache/suggested-repos.json')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(_list('Kept'));
+    expect(await load(FakeFetcher(_offline)), [
+      ['Kept'],
+    ]);
+  });
+
+  test('the list from the network replaces the built-in entries', () async {
+    final fetcher = FakeFetcher((_) async => served(_list('Fresh')));
+    expect(await load(fetcher, lists: 2), [
+      builtIn,
+      ['Fresh'],
+    ]);
+  });
+
+  test('the built-in entries are Hilody addresses in their one spelling', () {
+    for (final repo in builtInSuggestedRepos) {
+      expect(canonicalRepoUrl(repo.url), repo.url);
+      for (final other in repo.coveredBy) {
+        expect(canonicalRepoUrl(other), other);
+      }
+      expect(repo.isByHilody, isTrue);
+    }
+  });
+
+  group('left to show', () {
+    Future<List<String>> left({
+      Stream<List<RepoView>>? repos,
+      List<RepoView> added = const [],
+      List<PluginRow> live = const [],
+      bool pluginsRead = true,
+    }) async {
+      final container = ProviderContainer(
+        overrides: [
+          suggestedReposProvider.overrideWith(
+            (ref) => Stream<List<SuggestedRepo>>.value(builtInSuggestedRepos),
+          ),
+          repoViewsProvider.overrideWithValue(
+            repos == null ? AsyncData(added) : const AsyncLoading(),
+          ),
+          installedPluginsProvider.overrideWith(
+            (ref) => pluginsRead
+                ? Stream.value(live)
+                : StreamController<List<PluginRow>>().stream,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(repoSuggestionsProvider, (_, _) {});
+      await pumpEventQueue();
+      return [for (final r in container.read(repoSuggestionsProvider)) r.name];
+    }
+
+    test('an added repository is hidden', () async {
+      expect(await left(), builtIn);
+      expect(await left(added: [_added(_basic)]), ['Hilody skin']);
+    });
+
+    test('an added repository that holds the same hides it', () async {
+      expect(await left(added: [_added(_plugins)]), ['Hilody skin']);
+    });
+
+    test('the address GitHub gives for Raw hides it too', () async {
+      const repos = 'https://raw.githubusercontent.com/hilody/';
+      expect(
+        await left(
+          added: [_added('${repos}hilody-skins/refs/heads/main/skins.json')],
+        ),
+        ['Hilody Plugins'],
+      );
+      for (final file in ['plugins-basic.json', 'plugins.json']) {
+        final url = '${repos}hilody-plugins/refs/heads/main/$file';
+        expect(await left(added: [_added(url)]), ['Hilody skin'], reason: file);
+      }
+    });
+
+    test('a plugin left from the covering repository hides it', () async {
+      expect(await left(live: [_from(_plugins)]), ['Hilody skin']);
+      expect(await left(live: [_from(_basic)]), builtIn);
+    });
+
+    test('empty until the repositories and the plugins are read', () async {
+      expect(await left(repos: const Stream.empty()), isEmpty);
+      expect(await left(pluginsRead: false), isEmpty);
+    });
+  });
+}

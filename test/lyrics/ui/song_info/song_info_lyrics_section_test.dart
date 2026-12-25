@@ -236,8 +236,8 @@ void main() {
     expect(find.text('No lyrics yet'), findsNothing);
   });
 
-  testWidgets('loading with animations off is still', (tester) async {
-    await show(tester, const LyricsLoading(), still: true);
+  testWidgets('loading is still', (tester) async {
+    await show(tester, const LyricsLoading());
     expect(find.byType(LyricsSectionSkeleton), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.hasRunningAnimations, isFalse);

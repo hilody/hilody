@@ -1,4 +1,4 @@
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 
 import '../layout/form_factor.dart';
 import '../layout/large_text.dart';
@@ -7,6 +7,12 @@ import '../layout/large_text.dart';
 abstract final class KLayout {
   static const double gutterMobile = 16;
   static const double gutterDesktop = 24;
+
+  /// Side gutter of a page on the current shell.
+  static double gutterOf(BuildContext context) =>
+      FormFactor.of(context) == FormFactor.desktop
+      ? gutterDesktop
+      : gutterMobile;
 
   /// Floating bottom bar (`KBottomBar`): height of the bar, size of the
   /// selected pill (a stadium: its radius is half its height). Buttons share

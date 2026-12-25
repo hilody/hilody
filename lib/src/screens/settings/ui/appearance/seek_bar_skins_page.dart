@@ -162,6 +162,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         child: child,
       ),
     );
+    if (shown == null) return;
     unawaited(
       shown.closed.then((_) {
         toast.handled = true;

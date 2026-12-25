@@ -172,10 +172,7 @@ class _RefusedDbScreenState extends State<_RefusedDbScreen> {
                         ? null
                         : () => unawaited(_askAndReset(l10n)),
                     icon: _deleting
-                        ? const SizedBox.square(
-                            dimension: KIconSize.sm,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const KSpinner()
                         : Icon(
                             KIcons.delete,
                             size: KIconSize.sm,

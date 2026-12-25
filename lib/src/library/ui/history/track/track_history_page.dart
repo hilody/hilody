@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../state/history/history_providers.dart';
+import '../../browse/library_load_failed.dart';
 import '../../../state/history/local_day_provider.dart';
 import '../../playlists/page/playlist_page_states.dart'
     show PlaylistStateSliver;
@@ -48,11 +49,9 @@ class TrackHistoryPage extends ConsumerWidget {
         titleInContent: true,
         showBack: true,
         child: async.hasError
-            ? Center(
-                child: Text(
-                  l10n.libraryLoadFailed,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+            ? LibraryLoadFailed(
+                onRetry: () =>
+                    ref.invalidate(trackHistoryProvider(TrackId(id))),
               )
             : const SizedBox.shrink(),
       );

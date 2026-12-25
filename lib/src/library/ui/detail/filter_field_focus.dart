@@ -11,6 +11,7 @@ void focusFilterField(FocusNode scope, {required bool Function() stillOpen}) {
         .where(
           (n) =>
               n.canRequestFocus &&
+              // reuse-ok: text-input-focus: finds the field to focus
               n.context?.findAncestorWidgetOfExactType<EditableText>() != null,
         )
         .firstOrNull

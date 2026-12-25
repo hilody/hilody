@@ -58,7 +58,21 @@ class ArtistPage extends ConsumerWidget {
     if (title == null) {
       return name.hasValue
           ? DetailNotFound(fallback: _fallback)
-          : DetailPending(fallback: _fallback, failed: name.hasError);
+          : DetailPending(
+              fallback: _fallback,
+              // The name is worked out from these: they are what reads.
+              onRetry: !name.hasError
+                  ? null
+                  : () {
+                      if (isComposer) {
+                        ref.invalidate(composerDetailProvider(key));
+                      } else {
+                        ref.invalidate(artistDetailProvider(key));
+                        ref.invalidate(artistAlbumsProvider(key));
+                        ref.invalidate(albumArtistNameProvider(key));
+                      }
+                    },
+            );
     }
     final detail = isComposer
         ? ref.watch(composerDetailProvider(key)).value

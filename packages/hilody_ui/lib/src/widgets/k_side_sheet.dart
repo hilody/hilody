@@ -160,6 +160,7 @@ class _RowArrows extends StatelessWidget {
   /// Focus in a text field or in a control attached to one (a clear / search
   /// suffix): its arrow keys are never taken.
   static bool _inTextField(BuildContext context) =>
+      // reuse-ok: text-input-focus: wider on purpose
       context.findAncestorWidgetOfExactType<EditableText>() != null ||
       context.findAncestorWidgetOfExactType<InputDecorator>() != null ||
       context.findAncestorWidgetOfExactType<TextField>() != null;

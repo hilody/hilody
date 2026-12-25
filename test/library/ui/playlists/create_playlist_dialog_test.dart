@@ -160,6 +160,22 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  uiTest('saving keeps the size of Create', (t) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final l10n = h.l10n(t);
+    h.store.createGate = Completer<void>();
+    final result = await _open(t, h);
+    final button = find.byType(FilledButton);
+    final size = t.getSize(button);
+    await t.tap(_create(l10n.playlistCreateConfirm));
+    await t.pump();
+    expect(t.getSize(button), size);
+
+    h.store.createGate!.complete();
+    await _awaitResult(t, result);
+    await t.pumpAndSettle();
+  });
+
   uiTest('a second tap while saving creates one playlist', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);

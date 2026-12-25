@@ -12,7 +12,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
-import '../../history/state/fake_history_store.dart' show info;
+import '../../history/state/fake_history_store.dart'
+    show FakeHistoryStore, info;
 import 'history_page_harness.dart';
 
 ScrollPosition _pos(WidgetTester t) =>
@@ -73,6 +74,28 @@ void main() {
     expect(find.text('Song 3'), findsNothing);
     expect(find.text(l10n.historyFilterMatches(1)), findsOneWidget);
     expect(h.playback.calls, isEmpty);
+  });
+
+  testWidgets('Try again reads it again', (tester) async {
+    final store = _FailingYears();
+    await pumpHistoryPage(
+      tester,
+      byYear: {
+        2026: playsOverDays([3]),
+      },
+      store: store,
+    );
+    await _openFilter(tester);
+    await _type(tester, 'song 2');
+    store.fail = false;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Không tải được danh sách'), findsOneWidget);
+
+    await tester.tap(find.text('Thử lại'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tải được danh sách'), findsNothing);
+    expect(find.text('Song 2'), findsOneWidget);
   });
 
   testWidgets('a filter nothing matches says so', (tester) async {
@@ -233,4 +256,14 @@ void main() {
     expect(find.text('Song 2'), findsNothing);
     expect(find.text('Song 1'), findsOneWidget);
   });
+}
+
+class _FailingYears extends FakeHistoryStore {
+  bool fail = true;
+
+  @override
+  Future<List<HistoryPlay>> yearPlays(int year) async {
+    if (fail) throw StateError('db');
+    return super.yearPlays(year);
+  }
 }

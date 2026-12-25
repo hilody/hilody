@@ -52,10 +52,7 @@ class AiSkillsPage extends ConsumerWidget {
               )
             else if (list == null)
               SetupRowFrame(
-                leading: const SizedBox.square(
-                  dimension: KIconSize.xs,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                leading: const KSpinner(size: KIconSize.xs),
                 title: Text(l10n.aiSetSkillsLoading),
               )
             else if (list.isEmpty)
@@ -234,7 +231,7 @@ class _SkillRow extends ConsumerWidget {
         skill.id,
         expectedUpdatedAt: skill.updatedAt,
       );
-      _toast(
+      showAppSnackBarOn(
         messenger,
         result is SkillWritten
             ? l10n.aiSetSkillDeleted(skill.name)
@@ -242,7 +239,7 @@ class _SkillRow extends ConsumerWidget {
       );
     } on Object catch (e, st) {
       _log.warning('deleting a skill failed: ${e.runtimeType}', null, st);
-      _toast(messenger, l10n.aiSetSkillWriteFailed);
+      showAppSnackBarOn(messenger, l10n.aiSetSkillWriteFailed);
     }
   }
 }
@@ -272,7 +269,7 @@ class _SlashSwitchState extends ConsumerState<_SlashSwitch> {
     } on Object catch (e, st) {
       // Without the error text: it can carry what the user wrote.
       _log.warning('switching a skill failed: ${e.runtimeType}', null, st);
-      _toast(messenger, failed);
+      showAppSnackBarOn(messenger, failed);
     }
     try {
       if (mounted) {
@@ -293,10 +290,4 @@ class _SlashSwitchState extends ConsumerState<_SlashSwitch> {
       onChanged: (show) => unawaited(_toggle(show)),
     ),
   );
-}
-
-void _toast(ScaffoldMessengerState? messenger, String message) {
-  if (messenger != null && messenger.mounted) {
-    showAppSnackBarOn(messenger, message);
-  }
 }

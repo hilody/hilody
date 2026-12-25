@@ -1,6 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/text_input_focus.dart';
+
 /// False when an ancestor [Offstage] hides the page (the desktop shell does
 /// this under Now Playing; tickers and focus stay on, so they cannot tell).
 bool kFastScrollOnScreen(BuildContext context) {
@@ -18,12 +20,7 @@ bool kFastScrollOnScreen(BuildContext context) {
 bool kFastScrollFocusAllows(FocusScopeNode? mine) {
   final focus = FocusManager.instance.primaryFocus;
   if (focus == null) return true;
-  final ctx = focus.context;
-  if (ctx != null &&
-      (ctx.widget is EditableText ||
-          ctx.findAncestorWidgetOfExactType<EditableText>() != null)) {
-    return false;
-  }
+  if (textInputFocused()) return false;
   final scope = focus.nearestScope;
   return mine == null ||
       scope == null ||
