@@ -115,6 +115,7 @@ class WebViewSession extends ChangeNotifier {
       _target = shown;
       _committed = true;
     }
+    _loadFailed = false;
     _emit(_state.copyWith(failure: () => null));
     if (pending) return;
     await _quiet(() async => _controller?.goBack());

@@ -326,6 +326,36 @@ void main() {
     });
   }
 
+  testWidgets('the page gone back to is shown when it has the same address', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    // A form sent to its own address while the network is gone.
+    fail(_home);
+    commit(_home);
+    await tester.pump();
+    await session.goBack();
+    await session.stop();
+    commit(_home);
+    await tester.pump();
+    expect(session.state.error, isNull);
+    expect(session.state.errorPage, isFalse);
+  });
+
+  testWidgets('a retry given up over a hidden http page can be repeated', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit('http://a.test/p');
+    await tester.pump();
+    await session.reload();
+    await session.stop();
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['load $_home']);
+  });
+
   testWidgets('a retry given up twice still loads its own address', (
     tester,
   ) async {
