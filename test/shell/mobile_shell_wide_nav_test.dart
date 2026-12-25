@@ -17,8 +17,8 @@ import '../support/app_harness.dart';
 import '../support/bottom_bar_finders.dart';
 import '../support/icon_button_finders.dart';
 
-/// Starting pages, one per tab of the real navigation.
-const _roots = ['/', '/library/songs', '/playlists', '/online', '/search'];
+/// Starting pages, one per tab that has the shell's header.
+const _roots = ['/', '/library/songs', '/playlists', '/online'];
 
 /// The destinations the bar used to give, by sidebar label, and the exact
 /// location each row leads to (Library as its six lists).
@@ -79,6 +79,20 @@ void main() {
       await unmountApp(tester);
     });
   }
+
+  testWidgets('no bar: Back on Search returns to a page with the menu button', (
+    tester,
+  ) async {
+    final c = await pumpHilodyApp(tester, width: 800, height: 600);
+    c.read(routerProvider).go('/search');
+    await tester.pumpAndSettle();
+    expect(bottomBar(), findsNothing);
+    await tester.tap(byIconButton('Back'));
+    await tester.pumpAndSettle();
+    expect(_where(tester), '/');
+    expect(byIconButton('Menu'), findsOneWidget);
+    await unmountApp(tester);
+  });
 
   testWidgets('no bar: Online with a source installed leads everywhere', (
     tester,
