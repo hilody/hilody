@@ -169,6 +169,27 @@ void main() {
     await thirdLineIn(tester, 640);
   });
 
+  testWidgets('after a press of play the line waits for a report', (
+    tester,
+  ) async {
+    await open(tester, 1900);
+    playback.playing.value = false;
+    await pass(tester, 10);
+    playback.playing.value = true;
+    await pass(tester, 10);
+    await pass(tester, 500);
+    expect(line.read(), 0);
+  });
+
+  testWidgets('after loading the line waits for a report', (tester) async {
+    await open(tester, 1900);
+    playback.loading.value = LoadingKind.stalled;
+    await tester.pump();
+    playback.loading.value = LoadingKind.none;
+    await pass(tester, 500);
+    expect(line.read(), 0);
+  });
+
   testWidgets('a new speed times the line again', (tester) async {
     await open(tester, 1600);
     await pass(tester, 200);
