@@ -167,9 +167,10 @@ via `audioEngineFactoryProvider`.
   `ytdl=no`, `vid=no`, `network-timeout=45`, `prefetch-playlist=no` (prefetch
   bypasses `on_load`), `audio-pitch-correction=yes`. Verifies `mpvExpected`
   (incl. `keep-open=yes`).
-- **Android output (`androidAudioOutput`):** `ao=audiotrack,opensles` and
-  `audiotrack-pcm-float=yes` over media_kit's `ao=opensles`, which does not
-  report the delay after its queue (position ran ahead of the sound).
+- **Android output (`androidAudioOutput`):** `ao=audiotrack,opensles` over
+  media_kit's `ao=opensles`, which does not report the delay after its queue
+  (position ran ahead of the sound). `audio-format=float` with
+  `audiotrack-pcm-float=yes` keeps 24 bit files and the equalizer above 16 bit.
 - **`on_load` security (`remote_load_hook.dart`):** **never wait or send mpv
   commands in `on_load`** — `media_kit` awaits hooks inside its serial event
   handler, deadlocking pause/seek/stop. `runRemoteLoadHook` only gets/sets

@@ -56,6 +56,7 @@ void main() {
     final mpv = _Mpv({});
     expect(await applyMpvOptions(mpv, output: androidAudioOutput), isEmpty);
     expect(mpv.props['ao'], 'audiotrack,opensles');
+    expect(mpv.props['audio-format'], 'float');
     expect(mpv.props['audiotrack-pcm-float'], 'yes');
     final wrong = await applyMpvOptions(
       _Mpv({'ao': 'opensles'}),
@@ -68,6 +69,7 @@ void main() {
     final mpv = _Mpv({});
     await applyMpvOptions(mpv);
     expect(mpv.props.keys, isNot(contains('ao')));
+    expect(mpv.props.keys, isNot(contains('audio-format')));
     expect(mpv.props.keys, isNot(contains('audiotrack-pcm-float')));
   });
 

@@ -52,9 +52,11 @@ const Map<String, String> mpvExpected = {
 
 /// Audio output on Android, over media_kit's `ao=opensles`: OpenSL ES does not
 /// report the delay after its queue, so the position ran ahead of the sound.
-/// AudioTrack reports it; float output keeps the bit depth (default 16 bit).
+/// AudioTrack reports it. It takes float only when asked and fed float: without
+/// both, 24 bit files (`s32`) and the equalizer (`doublep`) drop to 16 bit.
 const Map<String, String> androidAudioOutput = {
   'ao': 'audiotrack,opensles',
+  'audio-format': 'float',
   'audiotrack-pcm-float': 'yes',
 };
 
