@@ -108,11 +108,11 @@ int? shownSourceIndex(TrackLyrics? cached, List<LyricsSource> sources) {
 /// The state a cached result of a known source gives, or null: the first
 /// usable result with word times of this very recording ([durationExact];
 /// not when it would drop the plugin reading of the result chosen by the rest
-/// of this rule), else the first usable result with synced text, else the first with any text, else the
-/// first instrumental, each in the order of [sources]. "Synced" is what the
-/// parsed text says, not the column it was stored in. A duration further than
-/// [maxDurationDelta] from [trackDuration] and a result the track refused are
-/// ignored.
+/// of this rule), else the first usable result with synced text, else the
+/// first with any text, else the first instrumental, each in the order of
+/// [sources]. "Synced" is what the parsed text says, not the column it was
+/// stored in. A duration further than [maxDurationDelta] from [trackDuration]
+/// and a result the track refused are ignored.
 TrackLyrics? lyricsFromCache(
   List<OnlineCacheEntry> cache,
   List<LyricsSource> sources,

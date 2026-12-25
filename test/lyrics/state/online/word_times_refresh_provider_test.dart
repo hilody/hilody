@@ -5,6 +5,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_match_keys.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -303,6 +304,47 @@ void main() {
       sub.pause();
       await h.advance(const Duration(seconds: 2));
       expect(await written(song.w), isFalse);
+    });
+  });
+
+  group('nothing comes back', () {
+    test('when saved lyrics are cleared while a text is held', () async {
+      final s = await setUpSong();
+      await seed(s.old);
+      // A delete of no row tells nobody.
+      await seed(s.w, seconds: 90);
+      await playOn(s.t);
+      expect(h.runner.callsOf(s.w, 'search'), 1);
+      await h.container.read(pluginDataOpsProvider).clearSavedLyrics(s.w);
+      h.play(await h.addSongRow('b.flac', title: 'Next'), entryId: 2);
+      await h.advance(const Duration(seconds: 1));
+      expect(await written(s.w), isFalse);
+    });
+
+    test(
+      'when the lyrics are refused before the song is asked about',
+      () async {
+        final s = await setUpSong();
+        await seed(s.old);
+        view(s.t);
+        h.play(s.t);
+        await h.advance(const Duration(seconds: 3));
+        await h.container.read(onlineLyricsCommandsProvider).reject(s.t);
+        await h.advance(const Duration(seconds: 15));
+        // The automatic lookup for the next candidate, not a second, quiet one.
+        expect(h.runner.callsOf(s.w, 'search'), 1);
+      },
+    );
+
+    test('when a refusal deletes no row', () async {
+      final s = await setUpSong();
+      await seed(s.old);
+      await playOn(s.t);
+      expect(h.runner.callsOf(s.w, 'search'), 1);
+      h.container.read(onlineLyricsCommandsProvider).onRejected(s.t);
+      h.play(await h.addSongRow('b.flac', title: 'Next'), entryId: 2);
+      await h.advance(const Duration(seconds: 1));
+      expect(await written(s.w), isFalse);
     });
   });
 

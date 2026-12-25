@@ -247,6 +247,8 @@ never blocks a result.
 
 - A result is held in memory, so the lyrics on screen do not change, and written
   when the queue entry changes or no view of the track's lyrics is left.
+- Deleting saved lyrics or a reject drops the pass and the held result
+  (`forget`), so neither comes back.
 - A plugin that answered with nothing acceptable gets a mark: a `not_found` row
   with `provider_id = 'words:<installId>'`. It has no expiry and is deleted with
   the plugin's saved lyrics.

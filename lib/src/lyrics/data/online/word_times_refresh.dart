@@ -93,6 +93,13 @@ class WordTimesRefresh {
     _taken = false;
   }
 
+  /// The user deleted saved lyrics or refused the shown ones: what this entry
+  /// asked for or holds must not bring them back. The entry is not asked again.
+  void forget() {
+    _stop();
+    _held = null;
+  }
+
   void _stop() {
     _round++;
     _wait?.cancel();

@@ -1,6 +1,8 @@
 import 'package:collection/collection.dart';
+import 'package:drift/drift.dart' show TableUpdateQuery, UpdateKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../database/state/database_providers.dart';
 import '../../../library/state/scan/read_rules_settings.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/domain/network_cost.dart';
@@ -63,6 +65,17 @@ final wordTimesRefreshProvider = Provider<WordTimesRefresh>((ref) {
     },
   );
   ref.onDispose(refresh.dispose);
+  // "Xoá lời đã lưu" or a reject. The service's own writes are inserts.
+  final db = ref.watch(appDatabaseProvider);
+  final deletes = db
+      .tableUpdates(
+        TableUpdateQuery.onTable(
+          db.onlineLyrics,
+          limitUpdateKind: UpdateKind.delete,
+        ),
+      )
+      .listen((_) => refresh.forget());
+  ref.onDispose(deletes.cancel);
   return refresh;
 });
 
