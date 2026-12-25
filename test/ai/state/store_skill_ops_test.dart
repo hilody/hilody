@@ -14,7 +14,6 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
-import 'package:hilody/src/plugins/data/net/fetcher.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
