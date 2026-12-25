@@ -91,23 +91,33 @@ class EndOfAlbumPolicy implements SleepStopPolicy {
     if (next is! KnownNeighbour) return true;
     // One step is enough to decide; the walk reports what it found missing.
     final walk = albumRunFrom(queue, albumOf, limit: 2);
-    final ahead = _afterNext(queue);
-    // Ask for the pair and the entry after it together, so moving on inside
-    // an album finds the next pair already known.
-    final missing = [
+    // Ask far past the pair: the player may look past a run of streams without
+    // a network at once, and an unknown key would stop it there.
+    final missing = {
       ...walk.unknown,
-      if (ahead != null && albumOf(ahead) is AlbumUnknown) ahead,
-    ];
-    if (missing.isNotEmpty) want(missing);
+      for (final id in _ahead(queue))
+        if (albumOf(id) is AlbumUnknown) id,
+    };
+    if (missing.isNotEmpty) want([...missing]);
     return walk.length <= 1;
   }
 
-  /// The track two steps on in play order, or null when none is known.
-  TrackId? _afterNext(QueueState queue) {
-    final nextIdx = nextIndex(queue, auto: false);
-    if (nextIdx == null) return null;
-    final after = neighboursOf(queue.items, nextIdx, queue.repeat).next;
-    return after is KnownNeighbour ? after.item.trackId : null;
+  // shortcut: with the current one, inside the 32 answers [want]'s owner
+  // keeps; a longer run of streams still stops at its end.
+  static const _lookAhead = 30;
+
+  /// The tracks after the current one in play order, [_lookAhead] at most.
+  Iterable<TrackId> _ahead(QueueState queue) sync* {
+    var at = queue.current!;
+    for (var i = 0; i < _lookAhead; i++) {
+      final next = neighboursOf(queue.items, at, queue.repeat).next;
+      if (next is! KnownNeighbour) return;
+      yield next.item.trackId;
+      at = nextIndex(
+        QueueState(items: queue.items, current: at, repeat: queue.repeat),
+        auto: false,
+      )!;
+    }
   }
 
   @override

@@ -819,6 +819,25 @@
       }
     }
   },
+  "playbackNoticeSkippedOffline": "Bỏ qua “{title}”: không có mạng",
+  "@playbackNoticeSkippedOffline": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedOfflineMany": "Bỏ qua “{title}” và {others} bài nữa: không có mạng",
+  "@playbackNoticeSkippedOfflineMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
   "playbackSoundTitle": "Âm thanh",
   "playbackSoundSystemVolume": "Âm lượng hệ thống {percent} %",
   "@playbackSoundSystemVolume": {

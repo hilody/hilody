@@ -48,7 +48,7 @@ class RowsScript {
 /// publishes the tapped card as the current track, playing or paused, so the
 /// rows show the playing and the paused look and the song never ends.
 class RowsPlayer implements OnlinePlayAction {
-  final calls = <({List<OnlineCard> cards, int tapped})>[];
+  final calls = <({List<OnlineCard> cards, int? tapped})>[];
   final _changes = StreamController<NowPlaying>.broadcast();
   NowPlaying? _last;
 
@@ -93,20 +93,21 @@ class RowsPlayer implements OnlinePlayAction {
     String installId,
     String sourceName,
     List<OnlineCard> cards,
-    int tapped, {
+    int? tapped, {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     calls.add((cards: cards, tapped: tapped));
+    final at = tapped ?? 0; // null = the whole page
     final id = TrackId(700 + calls.length);
-    onUpserted?.call({cards[tapped].id: id});
+    onUpserted?.call({cards[at].id: id});
     _publish(
       NowPlaying(
         entryId: calls.length,
         trackId: id,
         playing: true,
-        index: tapped,
+        index: at,
         length: cards.length,
       ),
     );

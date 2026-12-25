@@ -118,16 +118,18 @@ void main() {
       expect(stops(makeQueue(3, current: 0)), isTrue);
     });
 
-    test('unknown keys stop and ask for the entry and the two after it', () {
-      expect(stops(makeQueue(5, current: 1)), isTrue);
-      expect(wanted.single.map((t) => t.value), [1, 2, 3]);
+    test('unknown keys stop and ask for the entry and the 30 after it', () {
+      expect(stops(makeQueue(40, current: 1)), isTrue);
+      expect(wanted.single.map((t) => t.value), [
+        for (var i = 1; i <= 31; i++) i,
+      ]);
     });
 
     test('only what is missing is asked for', () {
       known[1] = const AlbumKnown(null);
       known[2] = const AlbumKnown(null);
       stops(makeQueue(5, current: 1));
-      expect(wanted.single.map((t) => t.value), [3]);
+      expect(wanted.single.map((t) => t.value), [3, 4]);
     });
 
     test('after the answer the decision is the real one', () {
@@ -139,10 +141,10 @@ void main() {
       expect(wanted, hasLength(1));
     });
 
-    test('a known pair with an unknown third asks only for the third', () {
+    test('a known pair asks only for the unknown ones after it', () {
       setAlbums(['x', 'x']);
       expect(stops(makeQueue(4, current: 0)), isFalse);
-      expect(wanted.single.map((t) => t.value), [2]);
+      expect(wanted.single.map((t) => t.value), [2, 3]);
     });
 
     test('no neighbour stops: last entry, one entry, nothing current', () {

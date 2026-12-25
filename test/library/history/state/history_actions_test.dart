@@ -152,7 +152,7 @@ void main() {
       expect(await a.playTop(entries, shuffle: true, label: 'Top'), isTrue);
       final calls = commands.calls.cast<PlayTracksCall>();
       expect(calls[0].startIndex, 1);
-      expect(calls[1].startIndex, 0);
+      expect(calls[1].startIndex, isNull);
       expect(calls[2].startIndex, 1);
       expect(calls[2].shuffle, isTrue);
       expect(
