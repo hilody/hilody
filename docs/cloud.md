@@ -350,7 +350,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
   <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
   HTTP 200 (`noRange`) to that file. WebDAV listing and `CloudSidecars` reuse
-  `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
+  `posix_path.dart` and `local_audio_rules.dart` of `hilody_source_api` (`isAudioPath`,
   `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
   excluding `.mp4`) and skipped folders (including `@Recycle`) match local
   scans. On a complete listing, previously scanned rows newly excluded by these
