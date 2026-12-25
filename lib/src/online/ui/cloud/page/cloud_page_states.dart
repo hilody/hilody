@@ -95,7 +95,9 @@ class CloudUnreachableView extends StatelessWidget {
   });
 
   final String accountName;
-  final VoidCallback onRetry;
+
+  /// Null when a retry cannot do anything.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +109,10 @@ class CloudUnreachableView extends StatelessWidget {
         icon: KIcons.serverUnreachable,
         title: l10n.cloudAccountUnreachableTitle(accountName),
         message: l10n.cloudAccountUnreachableMessage,
-        actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
+        actions: [
+          if (onRetry case final retry?)
+            KErrorAction(label: l10n.onlineRetry, onPressed: retry),
+        ],
       ),
     );
   }

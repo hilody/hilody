@@ -1,3 +1,4 @@
+import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/online/online_extension.dart';
@@ -15,7 +16,10 @@ final subsonicKind = cloudKindOf(testCloudRegistry, 'subsonic')!;
 final webdavKind = cloudKindOf(testCloudRegistry, 'webdav')!;
 
 /// The app's sources and a third one, kind `fake-cloud`, that scans or not.
-ExtensionRegistry thirdCloudRegistry({required bool scans}) {
+ExtensionRegistry thirdCloudRegistry({
+  required bool scans,
+  ProFeature? requiredFeature,
+}) {
   late final CloudSourceEntry entry;
   entry = CloudSourceEntry(
     source: _ThirdSource(scans),
@@ -26,6 +30,7 @@ ExtensionRegistry thirdCloudRegistry({required bool scans}) {
     emptyText: (_) => '',
     accountPage: (_, {uid, prefill, setupPath}) =>
         CloudAccountFormPage(kind: CloudKind(entry), uid: uid),
+    requiredFeature: requiredFeature,
   );
   return ExtensionRegistry()
     ..install(const [OnlineExtension()])
