@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
@@ -10,6 +11,7 @@ import 'package:hilody/src/screens/home/ui/home_shelf.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../database/support/test_db.dart';
 import '../../support/fake_playback_commands.dart';
 import 'search_test_support.dart';
 
@@ -188,4 +190,21 @@ void main() {
     }
     await h.end();
   });
+
+  for (final (shell, width) in [('desktop', 1280.0), ('mobile', 400.0)]) {
+    testWidgets('$shell: the first song brings the search back', (
+      tester,
+    ) async {
+      final h = await pumpSearch(tester, width: width, songs: 0);
+      await h.container.read(searchHistoryProvider.notifier).record('abc');
+      await tester.pumpAndSettle();
+      expect(find.text('abc'), findsNothing);
+      final db = h.container.read(appDatabaseProvider);
+      await addTrack(db, await addSource(db), locator: 'new', title: 'New');
+      await tester.pumpAndSettle();
+      expect(find.text('abc'), findsOneWidget);
+      expect(find.text('Tìm bài hát, album, nghệ sĩ'), findsOneWidget);
+      await h.end();
+    });
+  }
 }

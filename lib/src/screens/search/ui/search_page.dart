@@ -6,7 +6,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/state/scan/library_counts_provider.dart';
+import '../../../library/domain/browse/song_scope.dart';
+import '../../../library/state/browse/song_list_providers.dart';
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../online/ui/online_root/recent_search_list.dart';
 import '../search_routes.dart';
@@ -41,7 +42,8 @@ class SearchPage extends ConsumerWidget {
     }
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final emptyLibrary = ref.watch(libraryOverviewProvider).value?.tracks == 0;
+    final emptyLibrary =
+        ref.watch(songCountProvider(const SongScope.all())).value == 0;
     return Column(
       children: [
         PageHeader(title: l10n.navSearch),

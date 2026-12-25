@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/library_search_provider.dart';
-import '../../../library/state/scan/library_counts_provider.dart';
+import '../../../library/domain/browse/song_scope.dart';
+import '../../../library/state/browse/song_list_providers.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/songs/song_tile.dart';
 import '../../../online/ui/online_root/recent_search_list.dart';
@@ -249,7 +250,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
 
     final gutter = libraryGutter(context);
     final edge = EdgeInsets.symmetric(horizontal: desktop ? gutter : 0);
-    final emptyLibrary = ref.watch(libraryOverviewProvider).value?.tracks == 0;
+    final emptyLibrary =
+        ref.watch(songCountProvider(const SongScope.all())).value == 0;
 
     final Widget body;
     if (results == null) {
