@@ -1,3 +1,5 @@
+import '../../plugins/domain/plugin_page_location.dart';
+
 /// Locations of the plugin pages under Settings. The store takes an optional
 /// `kind` query (`lyrics`, `translate`, `streaming`, `metadata` or `aiChat`) that opens it
 /// with Lọc › Loại set to that kind.
@@ -6,8 +8,7 @@ abstract final class PluginPaths {
   static const repositories = '/settings/plugins/repositories';
 
   /// The page of the installed plugin [installId].
-  static String plugin(String installId) =>
-      '$store/p/${Uri.encodeComponent(installId)}';
+  static String plugin(String installId) => pluginPageLocation(installId);
 
   /// The run log of the installed plugin [installId].
   static String pluginLogs(String installId) => '${plugin(installId)}/logs';
