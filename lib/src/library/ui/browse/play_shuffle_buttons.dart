@@ -126,8 +126,8 @@ class PlayShuffleButtons extends StatelessWidget {
                     icon: const Icon(KIcons.shuffle),
                   )
                 : IconButton.filledTonal(
-                    // 40, not 48: the worded ▶ needs the room.
-                    style: oneLine
+                    // 40, not 48: a worded ▶ needs the room.
+                    style: oneLine && labelled
                         ? IconButton.styleFrom(
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           )
