@@ -28,7 +28,7 @@ import '../../foundation/format/duration_clock.dart';
 /// the wave kinds a [KWaveformSeekBar] (dotted row until the playing entry's
 /// status is known, then the shapes, or the ★ fallback track), the squiggle a
 /// [KSquiggleSeekBar], the flat style a [KFlatStyledSeekBar]; the last two do
-/// not watch the waveform unless the squiggle follows the music.
+/// not watch the waveform unless the squiggle or their skin follows the music.
 ///
 /// With [arc] the flat bar is bent along the round cover (see
 /// [seekArcDrawProvider] for which style that draws).
@@ -190,8 +190,12 @@ class _PlaybackWaveformSeekBarState
     final waiting = ref.watch(isWaitingForSoundProvider);
     final playing = started && !waiting;
     // Not watched when no waveform is needed, so the decoder never starts for
-    // a flat bar or a squiggle that does not follow the music.
-    final loaded = main.needsWaveform ? ref.watch(waveformProvider) : null;
+    // a flat bar or a squiggle where nothing follows the music.
+    // Nor for the ★ bent in place of a main style that cannot bend.
+    final reads =
+        main.needsWaveform &&
+        (arc == null || main == ref.watch(seekRandomMainDrawProvider));
+    final loaded = reads ? ref.watch(waveformProvider) : null;
     final view = loaded?.value;
     // A view of another entry (or none yet, while the provider loads) is no
     // decision about this track: `unknown`, never the previous track's.
@@ -226,6 +230,8 @@ class _PlaybackWaveformSeekBarState
         skin: render.skin,
         playing: started,
         waiting: waiting,
+        levels: ready ? view.levels : null,
+        levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
         onOut: widget.onArcOut,
         timeLabel: formatClock,
         semanticLabel: label,
@@ -242,6 +248,8 @@ class _PlaybackWaveformSeekBarState
         skin: render.skin,
         skinBleed: widget.skinBleed,
         playing: playing,
+        levels: ready ? view.levels : null,
+        levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
         semanticLabel: label,
         semanticValue: value,
         bubbleLabel: formatClock,
