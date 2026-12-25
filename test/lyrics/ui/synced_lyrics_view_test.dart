@@ -11,6 +11,7 @@ import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'lyric_playback.dart';
 import 'lyrics_ui_host.dart';
 
 const _label = 'Back to current line';
@@ -43,8 +44,118 @@ Future<void> _dragLyrics(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Two lines sung word by word around one that is not.
+Lyrics _wordLyrics({String first = 'one two'}) => Lyrics(
+  lines: [
+    LyricLine(
+      Duration.zero,
+      first,
+      words: [
+        const LyricWord(Duration.zero, Duration(seconds: 2), 0, 3),
+        LyricWord(
+          const Duration(seconds: 2),
+          const Duration(seconds: 4),
+          4,
+          first.length,
+        ),
+      ],
+    ),
+    const LyricLine(Duration(seconds: 4), 'plain line'),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
 void main() {
   late LyricsUiHost host;
+
+  group('word by word', () {
+    late LyricPlayback playback;
+
+    Future<void> openWords(
+      WidgetTester tester, {
+      Lyrics? lyrics,
+      bool disableAnimations = false,
+    }) async {
+      playback = LyricPlayback();
+      addTearDown(playback.dispose);
+      playback.playing.value = true;
+      playback.report(500);
+      host = LyricsUiHost(extra: playback.overrides);
+      await host.pump(
+        tester,
+        _view(lyrics ?? _wordLyrics()),
+        disableAnimations: disableAnimations,
+      );
+      await settleScroll(tester);
+    }
+
+    Finder sweepOf(String text) =>
+        find.ancestor(of: find.text(text), matching: find.byType(KTextSweep));
+
+    testWidgets('a line with word times is wrapped before it is sung', (
+      tester,
+    ) async {
+      await openWords(tester);
+      final line = find.ancestor(
+        of: find.text('one two'),
+        matching: find.byType(LyricsLine),
+      );
+      final before = tester.getSize(line);
+      expect(tester.widget<KTextSweep>(sweepOf('one two')).position, isNull);
+      expect(sweepOf('plain line'), findsNothing);
+      host.setLine(0);
+      await tester.pump();
+      await tester.pump(KMotion.lyricStep * 2);
+      expect(tester.getSize(line), before);
+      expect(tester.widget<KTextSweep>(sweepOf('one two')).position, isNotNull);
+    });
+
+    testWidgets('frames of a sweep rebuild no line', (tester) async {
+      await openWords(tester);
+      host.setLine(0);
+      await settleScroll(tester);
+      final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
+      final from = position.value;
+      var rebuilds = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is LyricsLine) rebuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      debugOnRebuildDirtyWidget = null;
+      expect(position.value, greaterThan(from));
+      expect(rebuilds, 0);
+    });
+
+    testWidgets('a line without words stops the clock', (tester) async {
+      await openWords(tester);
+      host.setLine(0);
+      await settleScroll(tester);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      host.setLine(1);
+      await tester.pumpAndSettle();
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('reduced motion sweeps nothing', (tester) async {
+      await openWords(tester, disableAnimations: true);
+      host.setLine(0);
+      await tester.pumpAndSettle();
+      expect(find.byType(KTextSweep), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('a right to left line keeps its side', (tester) async {
+      const text = 'مرحبا hello';
+      await openWords(tester, lyrics: _wordLyrics(first: text));
+      final shown = tester.widget<Text>(find.text(text));
+      expect(shown.textDirection, TextDirection.rtl);
+      expect(shown.textAlign, TextAlign.end);
+    });
+  });
 
   Future<void> open(
     WidgetTester tester,

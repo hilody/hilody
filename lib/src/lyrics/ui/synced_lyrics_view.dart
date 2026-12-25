@@ -13,6 +13,8 @@ import '../state/reading/lyrics_reading_provider.dart';
 import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
+import 'lyric_clock.dart';
+import 'lyric_sweep.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
 import 'reading/lyrics_dict_prompt.dart';
@@ -48,6 +50,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     this.trackId,
     this.onDownloadDict,
     this.dictPrompt = true,
+    this.unsung = lyricUnsung,
   });
 
   final Lyrics lyrics;
@@ -73,16 +76,26 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   /// Whether the notice about a missing dictionary may take room here.
   final bool dictPrompt;
 
+  /// Opacity of the unsung part of a line sung word by word.
+  final double unsung;
+
   @override
   ConsumerState<SyncedLyricsView> createState() => _SyncedLyricsViewState();
 }
 
 class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     with
+        SingleTickerProviderStateMixin,
         SyncedLyricsScroll<SyncedLyricsView>,
         SyncedLyricsPlayback<SyncedLyricsView> {
   /// The elements of the lines built now (near the viewport), by index.
   final Map<int, BuildContext> _built = {};
+
+  /// Runs over the sung line's words; null for lyrics without word times.
+  LyricClock? _clock;
+
+  /// Reduced motion: nothing is swept.
+  bool _still = false;
 
   @override
   Lyrics get currentLyrics => widget.lyrics;
@@ -101,6 +114,30 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
+    if (widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
+      _clock = LyricClock(
+        ref,
+        this,
+        entryId: ref.read(playingLyricsProvider).entryId,
+      );
+      activeLine.addListener(_watchLine);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _watchLine();
+  }
+
+  void _watchLine() {
+    final index = activeLine.value;
+    _clock?.watch(
+      _still || index < 0
+          ? null
+          : lyricSweepRange(widget.lyrics.lines[index].words),
+    );
   }
 
   @override
@@ -119,6 +156,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   @override
   void dispose() {
+    _clock?.dispose();
     disposeScroll();
     disposePlayback();
     super.dispose();
@@ -158,6 +196,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       reading: lineReading,
       readingSize: readingSize,
       locale: lyricsLocale,
+      clock: _still ? null : _clock,
+      unsung: widget.unsung,
     );
     return translatedLine(
       trackId: id,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../text/domain/line_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../lyric_sweep.dart';
 import '../reading/reading_text_styles.dart';
 import 'line_translation.dart';
 import 'translation_placeholder.dart';
@@ -34,6 +35,9 @@ class TranslatedLineText extends StatelessWidget {
     this.readingSize = ReadingSize.medium,
     this.rubyColor,
     this.locale,
+    this.sweep,
+    this.originalDirection,
+    this.originalAlign,
     required this.textAlign,
     required this.duration,
     this.curve = KMotion.emphasized,
@@ -69,6 +73,13 @@ class TranslatedLineText extends StatelessWidget {
 
   final TextAlign textAlign;
 
+  /// Sweeps the sung line word by word; null leaves it as it is.
+  final LyricSweep? sweep;
+
+  /// Direction and alignment of the original's own rows ([lyricTextLayout]).
+  final TextDirection? originalDirection;
+  final TextAlign? originalAlign;
+
   /// How long a colour change takes.
   final Duration duration;
 
@@ -80,30 +91,58 @@ class TranslatedLineText extends StatelessWidget {
     String text,
     TextStyle style, {
     TextDirection? direction,
+    TextAlign? align,
     Locale? locale,
   }) => AnimatedDefaultTextStyle(
     style: locale == null ? style : style.copyWith(locale: locale),
     duration: duration,
     curve: curve,
-    textAlign: textAlign,
+    textAlign: align ?? textAlign,
     child: Text(text, textDirection: direction, locale: locale),
   );
 
+  /// [child], which draws [shown] of the original, swept by the line's words.
+  Widget _swept(
+    Widget child,
+    String shown, [
+    List<KRubySpan> rubySpans = const [],
+  ]) {
+    final sweep = this.sweep;
+    if (sweep == null) return child;
+    return sweptText(
+      child,
+      spans: lyricSweepSpans(sweep.words, original, shown),
+      position: sweep.position,
+      unsung: sweep.unsung,
+      ruby: rubySpans,
+    );
+  }
+
   Widget _originalRow(String shown, List<KRubySpan> rubySpans) {
     if (rubySpans.isEmpty) {
-      return Text(
+      return _swept(
+        Text(
+          shown,
+          style: locale == null ? null : TextStyle(locale: locale),
+          locale: locale,
+          textDirection: originalDirection,
+          textAlign: originalAlign,
+        ),
         shown,
-        style: locale == null ? null : TextStyle(locale: locale),
-        locale: locale,
       );
     }
-    return KRubyText(
+    return _swept(
+      KRubyText(
+        shown,
+        spans: rubySpans,
+        readingScale: readingSize.lineScale,
+        rubyColor: rubyColor,
+        locale: locale,
+        textDirection: originalDirection,
+        textAlign: originalAlign ?? textAlign,
+      ),
       shown,
-      spans: rubySpans,
-      readingScale: readingSize.lineScale,
-      rubyColor: rubyColor,
-      locale: locale,
-      textAlign: textAlign,
+      rubySpans,
     );
   }
 
@@ -128,7 +167,13 @@ class TranslatedLineText extends StatelessWidget {
     final replace = trText != null && (tr?.replace ?? false);
     final children = <Widget>[
       if (replace) ...[
-        _added(shownOriginal, originalStyle!, locale: locale),
+        _added(
+          shownOriginal,
+          originalStyle!,
+          direction: originalDirection,
+          align: originalAlign,
+          locale: locale,
+        ),
         if (readingText != null) _added(readingText, originalStyle!),
         Text(trText, textDirection: direction),
       ] else ...[

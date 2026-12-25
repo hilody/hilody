@@ -9,6 +9,7 @@ import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/reading/reading_prefs.dart';
 import '../domain/translation/translation_size.dart';
+import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
 import 'reading/reading_text_styles.dart';
@@ -50,6 +51,8 @@ class LyricsLine extends StatefulWidget {
     this.reading,
     this.readingSize = ReadingSize.medium,
     this.locale,
+    this.clock,
+    this.unsung = lyricUnsung,
   });
 
   final int index;
@@ -76,6 +79,13 @@ class LyricsLine extends StatefulWidget {
 
   /// Song script locale (`ja`, `zh`, `ko`) for CJK glyph selection.
   final Locale? locale;
+
+  /// The position words are swept by; null sweeps nothing. A line with word
+  /// times is wrapped whether it is the current one or not.
+  final ValueListenable<Duration>? clock;
+
+  /// Opacity of the unsung part of the current line.
+  final double unsung;
 
   @override
   State<LyricsLine> createState() => _LyricsLineState();
@@ -126,15 +136,40 @@ class _LyricsLineState extends State<LyricsLine> {
   ) {
     final translation = widget.translation;
     final reading = widget.reading;
+    final text = widget.line.text;
+    final (direction, align) = lyricTextLayout(
+      text,
+      lyricsTextAlign(widget.align),
+    );
+    final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
+        ? null
+        : (
+            words: widget.line.words,
+            position: isCurrent ? widget.clock : null,
+            unsung: widget.unsung,
+          );
     if (translation == null && reading == null) {
-      return Text(
-        widget.line.text,
+      final plain = Text(
+        text,
         style: widget.locale == null ? null : TextStyle(locale: widget.locale),
         locale: widget.locale,
+        textDirection: direction,
+        textAlign: align,
       );
+      return sweep == null
+          ? plain
+          : sweptText(
+              plain,
+              spans: lyricSweepSpans(sweep.words, text, text),
+              position: sweep.position,
+              unsung: sweep.unsung,
+            );
     }
     return TranslatedLineText(
-      original: widget.line.text,
+      original: text,
+      sweep: sweep,
+      originalDirection: direction,
+      originalAlign: align,
       translation: translation,
       translationStyle: translation == null
           ? null

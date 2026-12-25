@@ -1,0 +1,91 @@
+import 'package:flutter/foundation.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:intl/intl.dart' show Bidi;
+import 'package:material_ui/material_ui.dart';
+
+import '../../text/domain/inline_readings.dart';
+import '../domain/lyrics.dart';
+import 'lyric_clock.dart';
+
+/// Opacity of what is not sung yet, against what is.
+const lyricUnsung = 0.65;
+
+/// The same over the cover and in the accent colour.
+const lyricUnsungOnCover = 0.8;
+
+/// The direction of the first letter that has one; null leaves the page's.
+TextDirection? lyricDirectionOf(String text) => Bidi.startsWithRtl(text)
+    ? TextDirection.rtl
+    : Bidi.startsWithLtr(text)
+    ? TextDirection.ltr
+    : null;
+
+/// The spans of [words], timed on [text], in the [shown] text: [text] itself,
+/// or [text] without its bracketed readings. Empty for any other text.
+List<KSweepSpan> lyricSweepSpans(
+  List<LyricWord> words,
+  String text,
+  String shown,
+) {
+  if (words.isEmpty) return const [];
+  List<int>? moved;
+  if (shown != text) {
+    final inline = inlineReadings(text);
+    if (inline.shown != shown) return const [];
+    moved = inline.sourceToShown;
+  }
+  return [
+    for (final word in words)
+      KSweepSpan(
+        start: word.start,
+        end: word.end,
+        from: moved?[word.from] ?? word.from,
+        to: moved?[word.to] ?? word.to,
+      ),
+  ];
+}
+
+/// The stretch of the track [words] are sung over; null without words.
+LyricRange? lyricSweepRange(List<LyricWord> words) {
+  if (words.isEmpty) return null;
+  var to = words.first.end;
+  for (final word in words) {
+    if (word.end > to) to = word.end;
+  }
+  return (from: words.first.start, to: to);
+}
+
+/// How a sung line is swept: its [words], and the [position] while it is the
+/// current one.
+typedef LyricSweep = ({
+  List<LyricWord> words,
+  ValueListenable<Duration>? position,
+  double unsung,
+});
+
+/// The direction and alignment of a sung line's own text: a right to left one
+/// is laid out as such and stays on the side [align] put it. Nulls change
+/// nothing.
+(TextDirection?, TextAlign?) lyricTextLayout(String text, TextAlign align) =>
+    lyricDirectionOf(text) != TextDirection.rtl
+    ? (null, null)
+    : (TextDirection.rtl, align == TextAlign.start ? TextAlign.end : align);
+
+/// [child], a text of [spans], swept up to [position]; as it is without spans.
+/// The widget is there with or without a [position], so a line keeps its tree
+/// when it becomes the sung one.
+Widget sweptText(
+  Widget child, {
+  required List<KSweepSpan> spans,
+  required ValueListenable<Duration>? position,
+  double unsung = lyricUnsung,
+  List<KRubySpan> ruby = const [],
+}) => spans.isEmpty
+    ? child
+    : KTextSweep(
+        spans: spans,
+        position: position,
+        unsung: unsung,
+        ruby: ruby,
+        child: child,
+      );
