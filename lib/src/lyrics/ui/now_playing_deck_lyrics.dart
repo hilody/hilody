@@ -36,6 +36,9 @@ const double _labelHeight = 13 / 11;
 const Key deckBubbleKey = ValueKey('deck-bubble');
 const Key deckReplyKey = ValueKey('deck-reply');
 
+@visibleForTesting
+const Key deckRuleKey = ValueKey('deck-rule');
+
 /// Room beside and above the words in a bubble; large text takes less above.
 const double _bubbleSide = 14;
 const double _bubbleTop = 10;
@@ -541,44 +544,61 @@ class _SungState extends ConsumerState<_Sung> {
               other ? scheme.tertiary : scheme.primary,
               _bubbleRadius,
               widget.bubbleTop,
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (replace && showTr)
-                    small.deckText(
-                      context,
-                      original,
-                      color: quiet,
-                      locale: locale,
-                    )
-                  else
-                    mainText(original, locale: locale),
-                  if (showReading)
-                    small.deckText(context, readingText, color: quiet),
-                  if (under && showTr)
-                    if (translated == null)
-                      SizedBox(
-                        height: extra.heightIn(context),
-                        width: widget.width / 2,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TranslationPlaceholder(
-                            style: extra.styleOf(context, quiet),
-                            centered: false,
+              IntrinsicWidth(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (replace && showTr)
+                      small.deckText(
+                        context,
+                        original,
+                        color: quiet,
+                        locale: locale,
+                      )
+                    else
+                      mainText(original, locale: locale),
+                    if (showReading)
+                      small.deckText(context, readingText, color: quiet),
+                    if (under && showTr)
+                      if (translated == null)
+                        SizedBox(
+                          height: extra.heightIn(context),
+                          width: widget.width / 2,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TranslationPlaceholder(
+                              style: extra.styleOf(context, quiet),
+                              centered: false,
+                            ),
+                          ),
+                        )
+                      else if (replace)
+                        mainText(translated, direction: rtl)
+                      else
+                        // The rule is drawn over the row's own top: it takes no
+                        // height from a card this tight.
+                        DecoratedBox(
+                          key: deckRuleKey,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(
+                                color: ink.withValues(alpha: .35),
+                              ),
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: extra.deckText(
+                              context,
+                              translated,
+                              color: quiet,
+                              direction: rtl,
+                            ),
                           ),
                         ),
-                      )
-                    else if (replace)
-                      mainText(translated, direction: rtl)
-                    else
-                      extra.deckText(
-                        context,
-                        translated,
-                        color: quiet,
-                        direction: rtl,
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

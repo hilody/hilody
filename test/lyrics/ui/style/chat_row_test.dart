@@ -268,6 +268,11 @@ void main() {
     await open(tester, align: LyricsAlign.center);
     expect(find.byKey(chatAvatarKey), findsNothing);
     expect(tester.getCenter(_bubble(_row(3))).dx, closeTo(200, .5));
+    // Nor a corner that would point at one.
+    expect(
+      _box(tester, 3).borderRadius,
+      const BorderRadius.all(Radius.circular(22)),
+    );
   });
 
   testWidgets('the picture stands by the first line of a stanza and the '

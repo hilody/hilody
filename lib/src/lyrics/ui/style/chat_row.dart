@@ -149,7 +149,7 @@ class _ChatRowState extends State<ChatRow> {
     const sharp = Radius.circular(_corner);
     final tail = data.first || gap;
     final radius = BorderRadius.only(
-      topLeft: tail && !right && !big ? sharp : round,
+      topLeft: tail && !right && !big && !centered ? sharp : round,
       topRight: tail && right && !big ? sharp : round,
       bottomLeft: round,
       bottomRight: round,

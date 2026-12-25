@@ -179,6 +179,22 @@ void main() {
     expect(tester.getSize(find.byKey(deckReplyKey)).height, 20 + 10);
   });
 
+  testWidgets('a thin rule as wide as the words parts a translation from '
+      'them, taking no height', (tester) async {
+    await _pump(
+      tester,
+      160,
+      style: LyricsStyle.chat,
+      lines: ['A longer sung line', 'Next'],
+      view: readyView({'A longer sung line': 'Hát'}),
+    );
+    final rule = tester.getRect(find.byKey(deckRuleKey));
+    final sung = tester.getRect(find.text('A longer sung line'));
+    expect(rule.width, moreOrLessEquals(sung.width, epsilon: 1));
+    expect(rule.top, moreOrLessEquals(sung.bottom));
+    expect(tester.getSize(find.byKey(deckBubbleKey)).height, 24 + 20 + 20);
+  });
+
   testWidgets('a card with no room for a reply keeps the translation in the '
       'bubble', (tester) async {
     await _pump(
