@@ -413,7 +413,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(page.pixels, 0);
     await _openMenu(tester);
-    expect(find.text('Lyrics source'), findsOneWidget);
+    // A row near the top: the lower ones are not built in a window this low.
+    expect(find.text('Sleep timer'), findsOneWidget);
     expect(find.text('Show lyrics'), findsNothing);
     await _finish(tester);
   });
