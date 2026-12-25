@@ -101,15 +101,15 @@ class _KListSortFilterBarState extends State<KListSortFilterBar> {
               1 +
               (widget.view == null ? 0 : 1) +
               (widget.onReverse == null ? 0 : 1);
+          final big = isBigText(MediaQuery.textScalerOf(context));
+          final room = bar.maxWidth - KListSortFilterBar.buttonSize * buttons;
+          // At big text the controls can take a line of their own, so only
+          // their own buttons come off the chip's width.
           final maxChipWidth = math.max(
             48.0,
-            math.min(
-              bar.maxWidth / 2,
-              bar.maxWidth -
-                  leadingMin -
-                  KListSortFilterBar.buttonSize * buttons -
-                  KSpace.x3,
-            ),
+            big
+                ? room
+                : math.min(bar.maxWidth / 2, room - leadingMin - KSpace.x3),
           );
           final controls = <Widget>[
             ?widget.view,
@@ -140,7 +140,7 @@ class _KListSortFilterBarState extends State<KListSortFilterBar> {
               disc: KListSortFilterBar.buttonSize,
             ),
           ];
-          if (isBigText(MediaQuery.textScalerOf(context))) {
+          if (big) {
             return KEndWrap(
               spacing: KSpace.x3,
               start: widget.leading,

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,6 +97,18 @@ void main() {
     final sort = t.getRect(find.text('Ngày sửa'));
     expect(sort.top, greaterThanOrEqualTo(count.bottom));
     expect(t.getRect(find.byType(KTonalToggleButton)).right, 360);
+  });
+
+  testWidgets('the sort name is whole on its own line', (t) async {
+    useWindow(t, const Size(320, 800));
+    await t.pumpWidget(host(Column(children: [_bar()]), textScale: 2));
+    final name = t.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Ngày sửa'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(name.didExceedMaxLines, isFalse);
   });
 
   testWidgets('page title stops growing at 150 %', (t) async {
