@@ -26,6 +26,10 @@ class _Thumb implements KSkinThumb {
   @override
   bool get animated => false;
   @override
+  KSkinMotion? get bob => null;
+  @override
+  KSkinMotion? get sway => null;
+  @override
   void paint(
     Canvas canvas,
     Rect dst, {

@@ -258,6 +258,10 @@ class _SpyThumb implements KSkinThumb {
   @override
   bool get animated => inner.animated;
   @override
+  KSkinMotion? get bob => inner.bob;
+  @override
+  KSkinMotion? get sway => inner.sway;
+  @override
   KSkinColor? get tint => null;
   @override
   Map<String, KSkinColor> get recolor => inner.recolor;

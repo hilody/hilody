@@ -33,6 +33,10 @@ class _RoundThumb implements KSkinThumb {
   @override
   bool get animated => false;
   @override
+  KSkinMotion? get bob => null;
+  @override
+  KSkinMotion? get sway => null;
+  @override
   KSkinColor? get tint => null;
   @override
   Map<String, KSkinColor> get recolor => const {};

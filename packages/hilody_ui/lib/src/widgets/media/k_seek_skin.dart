@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -72,6 +73,10 @@ const double skinMaxLife = 3;
 const double skinMinLife = 0.05;
 const int skinMaxFrames = 64;
 const double skinMaxFps = 30;
+const double skinMaxBob = 6;
+const double skinMaxSway = 15;
+const double skinMinCycle = 1;
+const double skinMaxCycle = 8;
 
 /// [size] of a particle held inside what a skin may draw: width 4..64,
 /// height 4..band.
@@ -98,6 +103,22 @@ Size capSkinThumbSize(Size size) {
   );
 }
 
+/// A repeating move of a thumb: [amount] each side (dp, or degrees for a sway),
+/// one cycle every [seconds].
+typedef KSkinMotion = ({double amount, double seconds});
+
+/// [motion] held inside [maxAmount] and the cycle limits; null when nothing
+/// moves.
+KSkinMotion? capSkinMotion(KSkinMotion? motion, double maxAmount) {
+  if (motion == null) return null;
+  final (:amount, :seconds) = motion;
+  if (!amount.isFinite || !seconds.isFinite || amount <= 0) return null;
+  return (
+    amount: math.min(amount, maxAmount),
+    seconds: seconds.clamp(skinMinCycle, skinMaxCycle),
+  );
+}
+
 /// The marker of a skin at the playing position. The overlay places it:
 /// [paint] draws into [dst] (already capped and anchored).
 abstract interface class KSkinThumb {
@@ -109,6 +130,10 @@ abstract interface class KSkinThumb {
 
   /// Whether the thumb moves with time while playing (needs a clock).
   bool get animated;
+
+  /// Up and down, and tilting about [anchor], while playing; null is still.
+  KSkinMotion? get bob;
+  KSkinMotion? get sway;
 
   /// Tint role / colour; null keeps the pixels.
   KSkinColor? get tint;
@@ -161,6 +186,8 @@ class KSpriteThumb implements KSkinThumb {
     double fps = 12,
     int pausedFrame = 0,
     this.tint,
+    this.bob,
+    this.sway,
   }) : frames = frames.clamp(1, skinMaxFrames),
        fps = fps.clamp(1, skinMaxFps),
        pausedFrame = pausedFrame < 0 ? 0 : pausedFrame;
@@ -175,6 +202,10 @@ class KSpriteThumb implements KSkinThumb {
   final int pausedFrame;
   @override
   final KSkinColor? tint;
+  @override
+  final KSkinMotion? bob;
+  @override
+  final KSkinMotion? sway;
 
   @override
   bool get animated => frames > 1;

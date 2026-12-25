@@ -236,6 +236,48 @@ void main() {
       },
     );
 
+    test('bob and sway reach the thumb, image and Lottie', () async {
+      const bob = (amount: 2.5, seconds: 2.6);
+      const sway = (amount: 6.0, seconds: 3.2);
+      final sprite = skinOf(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          thumb: spec.SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+            bob: bob,
+            sway: sway,
+          ),
+        ),
+        DecodedSkin(thumb: image),
+      ).thumb!;
+      expect((sprite.bob, sprite.sway), (bob, sway));
+      final lottie = skinOf(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          thumb: spec.LottieThumb(
+            lottie: 'assets/t.json',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+            bob: bob,
+            sway: sway,
+          ),
+        ),
+        DecodedSkin(
+          lottie: (await KLottieThumb.decode(
+            File('test/plugins/fixtures/lottie/valid_vinyl.json')
+                .readAsBytesSync(),
+          ))!,
+        ),
+      ).thumb!;
+      expect((lottie.bob, lottie.sway), (bob, sway));
+    });
+
     test('a missing, disposed or Lottie image leaves its decor out', () async {
       final runner = sampleStyle('runner').spec!;
       expect(skinOf(runner, DecodedSkin()).thumb, isNull);

@@ -69,6 +69,8 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             fps: thumb.fps.toDouble(),
             pausedFrame: thumb.paused,
             tint: _colourOf(thumb.tint),
+            bob: thumb.bob,
+            sway: thumb.sway,
           )
         : thumb is spec.LottieThumb && decoded.lottie != null
         ? decoded.lottie!.configured(
@@ -78,6 +80,8 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
               for (final e in thumb.recolor.entries) e.key: _colourOf(e.value)!,
             },
             pausedFrame: thumb.pausedFrame,
+            bob: thumb.bob,
+            sway: thumb.sway,
           )
         : null,
     emitter: emitter != null && emitterImage != null
