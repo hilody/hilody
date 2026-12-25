@@ -185,9 +185,19 @@ void main() {
     recorder.gate = Completer<void>();
     await tester.tap(find.text('Toàn bộ'));
     await tester.pump();
+    final size = tester.getSize(_clear);
     await tester.tap(_clear);
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.getSize(_clear), size);
+    expect(
+      tester
+          .widget<Material>(
+            find.descendant(of: _clear, matching: find.byType(Material)),
+          )
+          .color,
+      Theme.of(tester.element(_clear)).colorScheme.error,
+    );
     expect(_enabled(tester, _clear), isFalse);
     expect(_enabled(tester, _cancel), isFalse);
     // Esc and Back do not close it.

@@ -393,24 +393,11 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
 
   Widget _saveButton(AppLocalizations l10n, {required bool valid}) {
     final canSave = !_saving && _draft.changedCount > 0 && valid;
-    final button = FilledButton(
+    final button = KMainButton(
+      label: l10n.tagEditSave,
+      busyLabel: l10n.tagEditSaving,
+      busy: _saving,
       onPressed: canSave ? () => unawaited(_save()) : null,
-      child: _saving
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: KSpace.x2,
-              children: [
-                SizedBox.square(
-                  dimension: KIconSize.sm,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    value: MediaQuery.disableAnimationsOf(context) ? 0.3 : null,
-                  ),
-                ),
-                Flexible(child: Text(l10n.tagEditSaving)),
-              ],
-            )
-          : Text(l10n.tagEditSave),
     );
     return FormFactor.of(context) == FormFactor.desktop
         ? Tooltip(message: l10n.tagEditSaveShortcut, child: button)

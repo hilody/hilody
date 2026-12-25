@@ -42,17 +42,10 @@ class CoverDialogFooter extends StatelessWidget {
       note: Text(scope),
       buttons: [
         TextButton(onPressed: onCancel, child: Text(l10n.coverCancel)),
-        FilledButton(
+        KMainButton(
+          label: label,
+          busy: saving,
           onPressed: enabled ? onConfirm : null,
-          child: saving
-              ? Semantics(
-                  label: label,
-                  child: const SizedBox.square(
-                    dimension: KIconSize.sm,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : Text(label),
         ),
       ],
     );

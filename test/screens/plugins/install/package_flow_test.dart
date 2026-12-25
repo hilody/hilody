@@ -4,7 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
 import 'package:material_ui/material_ui.dart'
-    show Dialog, Material, TextButton, Tooltip;
+    show Dialog, FilledButton, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
@@ -134,6 +134,27 @@ void main() {
         expect(ops.installed, ['token-1']);
         expect(find.text('Installed Demo'), findsOneWidget);
         expect(find.text('Install Demo?'), findsNothing);
+      });
+
+      testWidgets('Install keeps its size and says it is installing', (
+        tester,
+      ) async {
+        final gate = Completer<InstallResult>();
+        final ops = FakeInstallOps()..onInstall = (_) => gate.future;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          onTap: (c) => _open(c, ops),
+        );
+        final button = find.byType(FilledButton).last;
+        final before = tester.getSize(button);
+        await tester.tap(button);
+        await tester.pump();
+        expect(tester.getSize(button), before);
+        expect(find.bySemanticsLabel('Installing…'), findsOneWidget);
+        gate.complete(const Installed('id-demo', InstallOutcome.installed));
+        await tester.pumpAndSettle();
       });
 
       testWidgets('closing without installing discards the held package', (
