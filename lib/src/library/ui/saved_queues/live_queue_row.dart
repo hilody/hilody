@@ -53,6 +53,8 @@ class LiveQueueRow extends ConsumerWidget {
         title: playing
             ? l10n.savedQueueLivePlaying(songs)
             : l10n.savedQueueLivePaused(songs),
+        // At big text the count would be cut: let it wrap.
+        titleWraps: MediaQuery.textScalerOf(context).scale(10) >= 15,
         line2: info == null ? null : [info.title, ?info.artist].join(' · '),
         leading: Container(
           width: KMediaCard.coverSize,

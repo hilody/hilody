@@ -101,6 +101,8 @@ non-empty queue is replaced or cleared ([playback.md](playback.md)), mounted at
 - **Live queue row (`live_queue_row.dart`):** above the list and the empty
   message while a track is loaded; a tap calls `LiveQueueScope`, which
   `AppShell` provides (desktop: right panel; mobile: the player's queue stage).
+  From 150 % text a title that does not fit takes two lines and the song moves
+  to the third (`KMediaCard.titleWraps`).
 
 ## M3U import and export
 

@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
@@ -107,6 +108,32 @@ void main() {
       expect(find.text('Đang phát · 2 bài'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    // The test font is 1 em per glyph: 510 dp of title at 200 %.
+    for (final (scale, width, lines) in [
+      (1.3, 360.0, 1),
+      (2.0, 450.0, 2),
+      (2.0, 900.0, 1),
+    ]) {
+      testWidgets('the title at $scale on $width takes $lines line(s)', (
+        t,
+      ) async {
+        await pumpSavedQueues(
+          t,
+          overrides: live(),
+          width: width,
+          textScale: scale,
+        );
+        final title = find.text('Đang phát · 2 bài');
+        expect(t.widget<Text>(title).maxLines, lines);
+        if (scale >= 1.5) {
+          final paragraph = t.renderObject<RenderParagraph>(title);
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
+        expect(find.textContaining('Shape of You'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 
   group('states', () {
