@@ -125,6 +125,37 @@ void main() {
     expect(find.text('host page'), findsOneWidget);
   });
 
+  testWidgets('after Cancel, downloads wait for a new page or a reload', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    Future<bool> asks() async {
+      await rig.view.params.onDownloadStarting!(
+        rig.view.controller,
+        DownloadStartRequest(url: WebUri('${homeUrl}a.mp3'), contentLength: 1),
+      );
+      await rig.settle();
+      return find.text('Cancel').evaluate().isNotEmpty;
+    }
+
+    Future<void> cancel() async {
+      await tester.tap(find.text('Cancel'));
+      await rig.settle();
+    }
+
+    expect(await asks(), isTrue);
+    await cancel();
+    expect(await asks(), isFalse);
+
+    await rig.commit('${homeUrl}other');
+    expect(await asks(), isTrue);
+    await cancel();
+    expect(await asks(), isFalse);
+
+    await rig.tap('Reload');
+    expect(await asks(), isTrue);
+  });
+
   testWidgets('a download is offered to the browser', (tester) async {
     final rig = await open(tester);
     await rig.view.params.onDownloadStarting!(

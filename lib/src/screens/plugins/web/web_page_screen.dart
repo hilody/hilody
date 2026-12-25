@@ -75,6 +75,9 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     closing: () => !mounted || _leaving,
   );
 
+  /// The page's committed address at the last change.
+  Uri? _address;
+
   /// The old page is gone and the site data is being removed.
   var _clearing = false;
 
@@ -109,7 +112,17 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     if (state.processGone) {
       unawaited(_leave(toast: AppLocalizations.of(context).pluginsWebPageGone));
     }
+    if (state.url != _address) {
+      _address = state.url;
+      _questions.allowDownloads();
+    }
     setState(() {});
+  }
+
+  /// ⟳ or Retry of the user.
+  void _reload() {
+    _questions.allowDownloads();
+    unawaited(_session.reload());
   }
 
   /// The only way out. The page is closed first; then this screen and whatever
@@ -177,6 +190,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     switch (parseTypedAddress(input)) {
       case TypedWebAddress(:final url):
         _stopEditing();
+        _questions.allowDownloads();
         unawaited(_session.load(url));
       case TypedOtherScheme():
         _stopEditing();
@@ -299,9 +313,9 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
                   : l10n.pluginsWebReload,
               onPressed: _clearing
                   ? null
-                  : () => unawaited(
-                      state.loading ? _session.stop() : _session.reload(),
-                    ),
+                  : state.loading
+                  ? () => unawaited(_session.stop())
+                  : _reload,
             ),
           ],
         ),
@@ -344,7 +358,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
             offline:
                 ref.read(networkCostProvider).current ==
                 NetworkCostLevel.offline,
-            onRetry: () => unawaited(_session.reload()),
+            onRetry: _reload,
             onOpenBrowser: () => unawaited(_openBrowser(url)),
           )
         else if (state.errorPage)

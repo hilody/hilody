@@ -20,6 +20,12 @@ class WebPageQuestions {
   /// A page firing many downloads asks once.
   var _askingDownload = false;
 
+  /// The user said no: later downloads of this page are dropped.
+  var _declined = false;
+
+  /// The page moved to another address, or the user loaded it again.
+  void allowDownloads() => _declined = false;
+
   Future<WebDialogAnswer> ask(WebDialog dialog) async {
     const refused = (confirmed: false, value: null);
     if (closing() || _blocked) return refused;
@@ -36,7 +42,7 @@ class WebPageQuestions {
 
   /// Whether the user wants [url] opened in the browser.
   Future<bool> download(Uri url) async {
-    if (closing() || _askingDownload) return false;
+    if (closing() || _askingDownload || _declined) return false;
     _askingDownload = true;
     final l10n = AppLocalizations.of(_context);
     final open = await confirmAction(
@@ -46,6 +52,7 @@ class WebPageQuestions {
       confirmLabel: l10n.pluginsWebOpenBrowser,
     );
     _askingDownload = false;
+    _declined = !open;
     return open && !closing();
   }
 }
