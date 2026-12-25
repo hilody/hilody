@@ -1,18 +1,16 @@
+import '../net/plugin_fetch_rules.dart' show maxRetryAfter, minRetryAfter;
 import 'plugin_engine.dart';
 import 'run_outcome.dart';
 
 /// Who stopped a job on purpose, if anyone; the first cause wins.
 enum RunCancelCause { none, caller, pluginChanged, deadline }
 
-const _minRetry = Duration(seconds: 1);
-const _maxRetry = Duration(minutes: 15);
-
 /// [seconds] as a duration clamped to 1 s .. 15 min; null when not given.
 Duration? clampRetryAfter(int? seconds) {
   if (seconds == null) return null;
   final wait = Duration(seconds: seconds);
-  if (wait < _minRetry) return _minRetry;
-  return wait > _maxRetry ? _maxRetry : wait;
+  if (wait < minRetryAfter) return minRetryAfter;
+  return wait > maxRetryAfter ? maxRetryAfter : wait;
 }
 
 /// The engine's answer as a [RunOutcome]. A sticky fetch failure never
