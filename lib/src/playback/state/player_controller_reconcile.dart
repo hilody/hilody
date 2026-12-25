@@ -185,6 +185,7 @@ extension _Reconcile on PlayerController {
       final bad = _bad.contains(item.entryId);
       if ((resolved is LocalFile || resolved is RemoteStream) && !bad) {
         playable = resolved;
+        _movedUnasked = false;
         break;
       }
       if (restoring) {
@@ -392,7 +393,8 @@ extension _Reconcile on PlayerController {
       reason == UnplayableReason.sourceLocked;
 
   /// [got] for the entry to play, except that a song already loaded plays on
-  /// from its own stream when its source got blocked meanwhile.
+  /// from its own stream when its source got blocked meanwhile. The song the
+  /// engine just moved on to may already be loaded too, but is a new one.
   Playable _unlessPlaying(int entryId, Playable got) {
     final token = _loaded;
     if (got is! Unplayable ||
@@ -400,6 +402,7 @@ extension _Reconcile on PlayerController {
         token == null ||
         token.entryId != entryId ||
         !_loadedOk ||
+        _movedUnasked ||
         _forceReload) {
       return got;
     }

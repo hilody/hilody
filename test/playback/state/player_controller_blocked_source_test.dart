@@ -15,6 +15,10 @@ import '../support/controller_harness.dart';
 
 class _CountingCloudPort extends NoRemotePlayback {
   var calls = 0;
+  RemoteFailure? failure;
+
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) async => failure;
 
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
@@ -151,6 +155,44 @@ void main() {
     expect(h.c.queueState.current, 2);
     expect(h.engine.loads.last.path, '/music/t0.mp3');
     expect(s.skips, hasLength(1));
+  });
+
+  test('nor when the engine reports it loaded at once', () async {
+    final s = _Setup();
+    await s.create();
+    final h = s.h;
+    await s.playTwoSongs();
+    final next = h.engine.nexts.last!.token;
+
+    s.block = CloudSourceBlock.locked;
+    // One snapshot of the engine can carry both.
+    h.engine.emit(EngineAdvanced(next));
+    h.engine.emit(EngineLoaded(next, const Duration(seconds: 200)));
+    await h.settle();
+
+    expect(h.c.queueState.current, 2);
+    expect(h.engine.loads.last.path, '/music/t0.mp3');
+    expect(s.skips, hasLength(1));
+  });
+
+  test('a stream that breaks once blocked is not loaded again', () async {
+    final s = _Setup();
+    await s.create();
+    final h = s.h;
+    await s.playTwoSongs();
+    final loads = h.engine.loads.length;
+
+    s.block = CloudSourceBlock.locked;
+    s.port.failure = const RemoteFailure(
+      RemoteFailureKind.sourceRemoved,
+      origin: CloudOrigin('x'),
+      sourceName: 'Cloud',
+    );
+    h.engine.emit(EngineFailed(h.loadedToken, 'x'));
+    await h.settle();
+
+    expect(h.engine.loads.skip(loads).map((l) => l.path), ['/music/t0.mp3']);
+    expect(h.c.queueState.current, 2);
   });
 
   for (final usableAgain in [false, true]) {
