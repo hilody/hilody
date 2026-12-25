@@ -39,7 +39,7 @@ import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
-import 'src/library/ui/menus/online_song_entry.dart';
+import 'src/library/state/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';

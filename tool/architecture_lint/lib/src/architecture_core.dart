@@ -1,3 +1,5 @@
+import 'package:path/path.dart' as p;
+
 import 'architecture_config.dart';
 
 export 'architecture_config.dart';
@@ -90,6 +92,11 @@ List<Violation> checkDirective({
   if (from.layer == 'domain' && (to.layer == 'data' || to.layer == 'state' || to.layer == 'ui')) {
     out.add(Violation('domain_layer',
         "'domain/' may not import '${to.layer}/' (found '${to.module}/${to.layer}')."));
+  }
+  // By path segment: `screens/<page>/state/` has no `Place.layer`.
+  if (p.posix.split(fileRel).contains('state') &&
+      p.posix.split(targetRel!).contains('ui')) {
+    out.add(Violation('state_no_ui', "'state/' may not import 'ui/' ('$targetRel')."));
   }
   if (to.module == 'rust' && from.module != 'rust' && from.layer != 'data') {
     out.add(Violation('rust_only_from_data',

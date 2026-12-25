@@ -19,7 +19,7 @@ import '../edit/tag_editor.dart';
 import '../menus/link_rows.dart' show folderLocation;
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_actions.dart';
-import '../menus/online_song_entry.dart';
+import '../../state/menus/online_song_entry.dart';
 import 'song_info_group_aligner.dart';
 import 'song_info_groups.dart';
 import 'song_info_hero.dart';

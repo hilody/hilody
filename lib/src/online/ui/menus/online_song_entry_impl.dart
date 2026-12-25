@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../../database/state/database_providers.dart';
-import '../../../library/ui/menus/online_song_entry.dart';
+import '../../../library/state/menus/online_song_entry.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../plugins/state/plugin_store_providers.dart'
     show installedPluginsProvider;

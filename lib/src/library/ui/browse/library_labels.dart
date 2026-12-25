@@ -2,10 +2,11 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../domain/browse/language_names.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/library_tabs.dart';
+
+export '../../state/display_names.dart' show languageDisplayName;
 
 /// Icon of a library list (sub-tab).
 IconData libraryTabIcon(LibraryTab tab) => switch (tab) {
@@ -86,17 +87,4 @@ String formatTotalDuration(AppLocalizations l10n, int milliseconds) {
   final rest = minutes % 60;
   if (rest == 0) return l10n.libraryDurationHours(hours);
   return l10n.libraryDurationHoursMinutes(hours, rest);
-}
-
-/// Name of a language for a list row or page: its own name, plus the name in
-/// the app language when that differs (`日本語 · Tiếng Nhật`). A code the table
-/// does not know shows as the code; null is the group without a language.
-String languageDisplayName(AppLocalizations l10n, String? code) {
-  if (code == null) return l10n.libraryLanguageUnknown;
-  final names = languageNameOf(code);
-  if (names == null) return code;
-  final localized = l10n.localeName == 'vi' ? names.vi : names.en;
-  return localized == names.native
-      ? names.native
-      : '${names.native} · $localized';
 }
