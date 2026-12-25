@@ -194,7 +194,9 @@ class SongTile extends ConsumerWidget {
     final edit = this.edit;
     // An online song whose source cannot play it. A missing file wins.
     final source = watchTrackSource(ref, info);
-    final block = unavailable ? null : watchTrackBlock(ref, l10n, info, source);
+    final (:block, :stoppedHere) = unavailable
+        ? (block: null, stoppedHere: false)
+        : watchRowBlock(ref, l10n, info, source, current: current);
     final selecting = ref.watch(
       librarySelectionProvider.select((s) => !s.isEmpty),
     );
@@ -295,9 +297,14 @@ class SongTile extends ConsumerWidget {
                       'rowMark',
                       () => rowMark(context, info.id.value),
                     ),
-              dimmed: block != null,
-              broken: block?.broken ?? false,
-              semanticsNote: sourceNoteOf(l10n, info, source),
+              dimmed: !stoppedHere && block != null,
+              broken: !stoppedHere && (block?.broken ?? false),
+              line3Strong: stoppedHere,
+              semanticsNote: rowSemanticsNote(
+                l10n,
+                block,
+                sourceNoteOf(l10n, info, source),
+              ),
               // 0, not null, for a track without a number: the row still
               // counts as numbered, so in column style it gets an empty number
               // column and its cover stays out (null would bring it back).
@@ -311,6 +318,7 @@ class SongTile extends ConsumerWidget {
                 selecting: selecting,
                 selected: selected,
                 missing: unavailable,
+                mark: !stoppedHere,
               ),
               top: duration == null
                   ? null

@@ -10,6 +10,7 @@ import '../../../../foundation/format/duration_clock.dart';
 import '../../../../library/ui/menus/more_button.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/play_mark_for.dart';
+import '../../../../playback/ui/track_block.dart';
 import '../../../../playback/ui/track_row_cover.dart';
 import '../cloud_kinds.dart';
 import 'cloud_cover.dart';
@@ -70,12 +71,17 @@ class CloudSongRow extends ConsumerWidget {
         viaKeyboard: viaKeyboard,
       ),
     );
+    final stopped = watchStoppedBlock(ref, l10n, current: playing);
     return KContextRegion(
       onOpen: (at) => openMenu(viaKeyboard: at == null),
       child: KMediaCard(
         title: cloudSongTitle(song),
         line2: cloudSongArtist(song) ?? l10n.libraryInfoUnknownArtist,
-        line3: showAlbum && album != null && album.isNotEmpty ? album : null,
+        line3:
+            stopped?.line ??
+            (showAlbum && album != null && album.isNotEmpty ? album : null),
+        line3Strong: stopped != null,
+        semanticsNote: rowSemanticsNote(l10n, stopped, null),
         leading: TrackRowCover(
           picture: CloudCover(
             kind: kind,
@@ -89,6 +95,7 @@ class CloudSongRow extends ConsumerWidget {
             albumArtist: albumArtist,
           ),
           current: playing,
+          mark: stopped == null,
         ),
         position: number,
         positionMax: positionMax,

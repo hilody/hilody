@@ -1,3 +1,6 @@
+import 'package:hilody/src/playback/domain/play_failure.dart';
+import 'package:hilody/src/playback/state/play_failure_providers.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +12,7 @@ import 'package:hilody/src/playback/state/playback_scrub_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/ui/playback_time_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show Size, VoidCallback;
+import 'package:material_ui/material_ui.dart' show Size, Theme, VoidCallback;
 
 import '../../support/async_settle.dart';
 import '../support/ui_host.dart';
@@ -172,5 +175,45 @@ void main() {
     expect(find.text('Loading…'), findsOneWidget);
     await tester.tapAt(row.center);
     expect(taps, 0);
+  });
+  testWidgets('a failure takes the format place and is not a button', (
+    tester,
+  ) async {
+    var taps = 0;
+    await pumpWithPlayer(
+      tester,
+      PlaybackTimeRow(onFormat: () => taps++),
+      size: const Size(360, 800),
+      overrides: [
+        currentFailureProvider.overrideWithValue(
+          const PlayFailure(PlayFailureKind.fileUnreadable),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    final row = tester.widget<KTimeRow>(find.byType(KTimeRow));
+    expect(row.details, ['Couldn’t read the file']);
+    expect(row.onDetails, isNull);
+    final scheme = Theme.of(tester.element(find.byType(KTimeRow))).colorScheme;
+    expect(row.detailsColor, scheme.error);
+    expect(taps, 0);
+  });
+
+  testWidgets('loading wins over the failure', (tester) async {
+    await pumpWithPlayer(
+      tester,
+      const PlaybackTimeRow(),
+      size: const Size(360, 800),
+      overrides: [
+        loadingShownProvider.overrideWithValue(true),
+        currentFailureProvider.overrideWithValue(
+          const PlayFailure(PlayFailureKind.fileUnreadable),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    final row = tester.widget<KTimeRow>(find.byType(KTimeRow));
+    expect(row.details, ['Loading…']);
+    expect(row.detailsColor, isNull, reason: 'not the colour of the failure');
   });
 }
