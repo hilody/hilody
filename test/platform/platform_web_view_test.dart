@@ -435,6 +435,19 @@ void main() {
     expect(failed!.action, JsConfirmResponseAction.CANCEL);
   });
 
+  testWidgets('a frame without a host asks under the name of the page', (
+    tester,
+  ) async {
+    await open(tester);
+    commit(_home);
+    await tester.pump();
+    await params().onJsAlert!(
+      controller(),
+      JsAlertRequest(url: WebUri('data:text/html,x'), message: 'm'),
+    );
+    expect(dialogs.single.host, 'a.test');
+  });
+
   testWidgets('closing answers a dialog that is still open', (tester) async {
     final session = await open(tester);
     answer = (_) => Completer<WebDialogAnswer>().future;
@@ -658,6 +671,22 @@ void main() {
         'deleteAllData',
         'clearAllCache',
       ]);
+    });
+
+    testWidgets('does not wait for ever', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) => Completer<Object?>().future,
+      );
+      final session = await open(tester);
+      Object? error;
+      unawaited(
+        session.closeAndClearData().catchError((Object e) => error = e),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 11));
+      expect(error, isA<TimeoutException>());
     });
 
     testWidgets('reports a failure', (tester) async {

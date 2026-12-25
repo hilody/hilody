@@ -40,6 +40,9 @@ class WebViewSession extends ChangeNotifier {
   /// Longest wait for the empty page before the view is destroyed.
   static const _blankLimit = Duration(seconds: 1);
 
+  /// Longest wait for the removal of the data; past it, it counts as failed.
+  static const _clearLimit = Duration(seconds: 10);
+
   /// How long a page gets to leave full screen before the session ends.
   static const _fullscreenLimit = Duration(milliseconds: 500);
 
@@ -131,7 +134,7 @@ class WebViewSession extends ChangeNotifier {
   /// the data could not be removed.
   Future<void> closeAndClearData() async {
     await close();
-    await _clearWebData();
+    await _clearWebData().timeout(_clearLimit);
   }
 
   Future<void> _close({bool viewGone = false}) async {
@@ -274,9 +277,11 @@ class WebViewSession extends ChangeNotifier {
   ]) async {
     final ask = onDialog;
     if (closed || ask == null) return _noAnswer;
+    // A `data:` or `srcdoc` frame has no host: name the page's.
+    final host = url?.host ?? '';
     final dialog = WebDialog(
       kind: kind,
-      host: url?.host ?? _state.url?.host ?? '',
+      host: host.isEmpty ? _state.url?.host ?? '' : host,
       message: message ?? '',
       defaultValue: defaultValue,
     );
