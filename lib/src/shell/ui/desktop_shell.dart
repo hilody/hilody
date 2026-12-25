@@ -162,7 +162,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// selected song, else the playing one. A text field keeps the key.
   bool _onSongInfoKey() {
     if (ModalRoute.of(context)?.isCurrent == false) return false;
-    if (DesktopHistoryInput.textFieldFocused()) return false;
+    if (textInputFocused()) return false;
     return _songInfoKey.open(context, ref);
   }
 

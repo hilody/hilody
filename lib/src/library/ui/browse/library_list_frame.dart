@@ -135,6 +135,7 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
           .where(
             (n) =>
                 n.canRequestFocus &&
+                // reuse-ok: text-input-focus: finds the field to focus
                 n.context?.findAncestorWidgetOfExactType<EditableText>() !=
                     null,
           )

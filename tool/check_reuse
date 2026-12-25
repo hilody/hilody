@@ -56,6 +56,7 @@ router-top-location @@ ImperativeRouteMatch @@ page-on-top test copy: use router
 raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet: use showKDialog / showKSheet / confirmAction @@ lib/ packages/hilody_source_api/lib/
 raw-control @@ \b(Switch|Checkbox|Radio|Slider|SwitchListTile|CheckboxListTile|RadioListTile|ListTile|FilterChip|ChoiceChip|SegmentedButton|IconButton)(\.adaptive)?(<[^>]*>)?\( @@ raw Material control: use the hilody_ui one (docs/design-system.md, Core rules) @@ lib/
 raw-menu @@ \b(MenuAnchor|PopupMenuButton|DropdownButton|DropdownMenu|showMenu)\s*(<[^>]*>)?\( @@ raw Material menu: use the shared menu or picker of hilody_ui (docs/design-system.md) @@ lib/
+text-input-focus @@ findAncestorWidgetOfExactType<EditableText> @@ "is the user typing" by hand: use textInputFocused (hilody_ui text_input_focus.dart) @@ lib/ packages/hilody_ui/lib/ --except packages/hilody_ui/lib/src/layout/text_input_focus.dart
 tab-pager @@ \bPageView(\.[a-z]+)?\( @@ swipeable tabs by hand: use KTabPager (hilody_ui) @@ lib/
 raw-text-field @@ \b(TextField|TextFormField)\( @@ raw text field: use KTextFieldRow or KFilterField (hilody_ui) @@ lib/
 material-import @@ package:flutter/(material|cupertino)\.dart @@ direct Material import: use package:material_ui/material_ui.dart @@ lib/

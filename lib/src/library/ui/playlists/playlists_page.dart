@@ -10,6 +10,7 @@ import '../../domain/playlists/playlist_sort.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/page_shortcut.dart';
 import '../browse/page_ticker_listener.dart';
 import '../browse/list_filter.dart';
 import '../browse/page_layer_scope.dart';
@@ -19,7 +20,6 @@ import '../detail/filter_field_focus.dart';
 import '../m3u/m3u_entry_points.dart';
 import '../selection/selection_inset.dart';
 import 'dialogs/create_playlist_dialog.dart';
-import 'list/new_playlist_shortcut.dart';
 import 'list/playlists_hub.dart';
 import 'list/playlists_list_bar.dart';
 import 'list/playlists_list_slivers.dart';
@@ -59,9 +59,13 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
     canRequestFocus: false,
     skipTraversal: true,
   );
-  late final NewPlaylistShortcut _shortcut = NewPlaylistShortcut(
+  late final PageShortcut _shortcut = PageShortcut(
     context,
-    _newPlaylist,
+    LogicalKeyboardKey.keyN,
+    () {
+      _newPlaylist();
+      return true;
+    },
   );
 
   /// Set the first time the page is on screen. A tab built but never shown

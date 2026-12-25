@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
+import '../layout/text_input_focus.dart';
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
@@ -224,10 +225,7 @@ class _KFabMenuState extends State<KFabMenu>
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
-      return false;
-    }
+    if (textInputFocused()) return false;
     if (!_ownsDismissal || !KEscClaim.take(event)) return false;
     return _dismiss();
   }

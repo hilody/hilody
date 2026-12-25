@@ -5,6 +5,7 @@ export 'src/icons/k_icons.dart';
 export 'src/layout/form_factor.dart';
 export 'src/layout/k_page_bleed.dart';
 export 'src/layout/large_text.dart';
+export 'src/layout/text_input_focus.dart';
 export 'src/selection/song_click.dart';
 export 'src/theme/k_button_style_scope.dart';
 export 'src/theme/k_row_colors.dart';
