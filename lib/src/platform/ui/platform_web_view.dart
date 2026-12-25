@@ -337,6 +337,7 @@ class WebViewSession extends ChangeNotifier {
       if (mainFrame) {
         _target = url;
         _committed = false;
+        _stopped = false;
       }
       return NavigationActionPolicy.ALLOW;
     } catch (e) {
@@ -411,13 +412,20 @@ class WebViewSession extends ChangeNotifier {
           }
           _emit(_state.copyWith(loading: false));
         },
+        // A link tapped in the page reports only progress until it commits.
         // 100 also ends the loads that stop without any other call.
-        onProgressChanged: (_, progress) => _emit(
-          _state.copyWith(
-            progress: progress,
-            loading: progress >= 100 ? false : null,
-          ),
-        ),
+        onProgressChanged: (_, progress) {
+          final done = progress >= 100;
+          // What was stopped has ended: later progress is a new load.
+          if (done) _stopped = false;
+          final busy = !_stopped && _state.error == null;
+          _emit(
+            _state.copyWith(
+              progress: progress,
+              loading: done ? false : (busy ? true : null),
+            ),
+          );
+        },
         onPageCommitVisible: (_, value) {
           final url = _uri(value);
           if (url != null) unawaited(_history(url, committed: true));

@@ -418,6 +418,28 @@ void main() {
     expect(session.state.error, WebErrorKind.certificate);
   });
 
+  testWidgets('a link that is slow to answer shows as loading', (tester) async {
+    final session = await open(tester);
+    void progress(int value) =>
+        params().onProgressChanged!(controller(), value);
+    commit(_home);
+    await tester.pump();
+    progress(100);
+    progress(10);
+    expect(session.state.loading, isTrue);
+
+    await session.stop();
+    progress(50);
+    expect(session.state.loading, isFalse);
+    progress(100);
+    progress(10);
+    expect(session.state.loading, isTrue);
+
+    fail(_home);
+    progress(80);
+    expect(session.state.loading, isFalse);
+  });
+
   testWidgets('no load is waited for after it ended without a page', (
     tester,
   ) async {
