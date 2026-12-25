@@ -39,7 +39,7 @@ final class WebDavSidecars {
         final path = row.read<String>('locator');
         final lyric = _files[folderKeyOf(path)]?['${_stem(path)}.lrc'];
         final revision = lyric == null ? null : remoteRevision(lyric);
-        final image = cover(path, maxWebDavSidecarCoverBytes);
+        final image = cover(path, maxSidecarCoverBytes);
         final art = image == null
             ? null
             : jsonEncode([image.locator, remoteRevision(image)]);
@@ -96,6 +96,6 @@ final class WebDavSidecars {
   RemoteEntry? cover(String locator, int limit) {
     final files = _files[folderKeyOf(locator)];
     if (files == null) return null;
-    return matchWebDavSidecarCover(files, _stem(locator), maxBytes: limit);
+    return matchSidecarCover(files, _stem(locator), maxBytes: limit);
   }
 }

@@ -457,7 +457,7 @@ class BrowseTrackWriter {
       if (lrc != null && lrc.isNotEmpty) {
         updatedWebDavLrc.add(lrc);
       } else if (item.sidecarsListed) {
-        final derived = derivedWebDavLrcLocator(item.locator);
+        final derived = derivedLrcLocator(item.locator);
         if (derived != null) {
           noWebDavLrc.add((locator: derived, revision: trackRevision));
         }
