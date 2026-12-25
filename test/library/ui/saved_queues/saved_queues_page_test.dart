@@ -1,10 +1,18 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/saved_queues/saved_queue_tile.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/queue_state.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/queue_view_provider.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';
@@ -34,6 +42,98 @@ PlaylistDetail _q(
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('vi');
+  });
+
+  group('live queue row', () {
+    List<Override> live({
+      bool playing = true,
+      bool hasTrack = true,
+      String title = 'Shape of You',
+    }) => [
+      hasCurrentTrackProvider.overrideWithValue(hasTrack),
+      isPlayingProvider.overrideWithValue(playing),
+      queueViewProvider.overrideWith(
+        (ref) => Stream.value(
+          const QueueView(
+            items: [
+              QueueItem(entryId: 1, trackId: TrackId(1), sortKey: 'a'),
+              QueueItem(entryId: 2, trackId: TrackId(2), sortKey: 'b'),
+            ],
+            current: 0,
+          ),
+        ),
+      ),
+      trackInfoProvider.overrideWith(
+        (ref, id) => Stream.value(song(id.value, title: title)),
+      ),
+    ];
+
+    testWidgets('playing: above the note, tap opens the queue', (t) async {
+      var opened = 0;
+      await pumpSavedQueues(
+        t,
+        store: FakeSavedQueueStore([_q('a', _at(21))]),
+        overrides: live(),
+        onLiveQueue: () => opened++,
+      );
+      final l10n = l10nOf(t);
+      final row = find.text('Đang phát · 2 bài');
+      expect(find.text('Shape of You · Artist'), findsOneWidget);
+      expect(
+        t.getTopLeft(row).dy,
+        lessThan(t.getTopLeft(find.text(l10n.savedQueueExplain)).dy),
+      );
+      await t.tap(row);
+      expect(opened, 1);
+    });
+
+    testWidgets('paused, above the empty message', (t) async {
+      await pumpSavedQueues(t, overrides: live(playing: false));
+      expect(find.text('Tạm dừng · 2 bài'), findsOneWidget);
+      expect(find.text(l10nOf(t).savedQueueEmpty), findsOneWidget);
+    });
+
+    testWidgets('no queue: no row', (t) async {
+      await pumpSavedQueues(t, overrides: live(hasTrack: false));
+      expect(find.textContaining('· 2 bài'), findsNothing);
+    });
+
+    testWidgets('long name at 200 % fits', (t) async {
+      await pumpSavedQueues(
+        t,
+        overrides: live(title: 'Supercalifragilisticexpialidocious ' * 4),
+        width: 360,
+        textScale: 2,
+      );
+      expect(find.text('Đang phát · 2 bài'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    // The test font is 1 em per glyph: 510 dp of title at 200 %.
+    for (final (scale, width, lines) in [
+      (1.3, 360.0, 1),
+      (2.0, 450.0, 2),
+      (2.0, 900.0, 1),
+    ]) {
+      testWidgets('the title at $scale on $width takes $lines line(s)', (
+        t,
+      ) async {
+        await pumpSavedQueues(
+          t,
+          overrides: live(),
+          width: width,
+          textScale: scale,
+        );
+        final title = find.text('Đang phát · 2 bài');
+        expect(t.widget<Text>(title).maxLines, lines);
+        if (scale >= 1.5) {
+          final paragraph = t.renderObject<RenderParagraph>(title);
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
+        expect(find.textContaining('Shape of You'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 
   group('states', () {

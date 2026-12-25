@@ -159,6 +159,15 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   bool _polling = false;
   bool _pollAgain = false;
 
+  /// The append of the next entry, held until the current one has opened: mpv
+  /// would go on to the next by itself when the current cannot open, and the
+  /// next would be heard while the failure is still being looked at.
+  Future<void> Function()? _heldAppend;
+
+  /// True while the current entry may still fail to open.
+  bool _mustHold(MpvSnapshot s) =>
+      _tracker.currentToken != null && !_tracker.currentLoaded && !s.eofReached;
+
   static const _observed = [
     'playlist-playing-pos',
     'playlist-count',
@@ -314,6 +323,13 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       await command(['playlist-remove', '0']);
     }
     _emit(events);
+    if (_tracker.currentToken == null) _heldAppend = null;
+    final held = _heldAppend;
+    // A file that reports no length has opened once it reaches its end.
+    if (held != null && (_tracker.currentLoaded || s.eofReached)) {
+      _heldAppend = null;
+      await held();
+    }
   }
 
   /// Bookkeeping that follows an event: a promoted entry drops the slots of
@@ -350,6 +366,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // A new load starts from "unknown": the controller forgets the sound too,
     // so the first value after it must not be filtered as a repeat.
     _lastSounding = null;
+    _heldAppend = null;
     _speeds.load(current, next, _open.next);
     _noteFormat(current);
     _noteFormat(next);
@@ -372,6 +389,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
         body: () async {
           await _start();
           _tracker.reset();
+          _heldAppend = null;
           _afterEnd = false;
           _rawCurrent = false;
           _wantPlay = play;
@@ -402,6 +420,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   @override
   Future<void> setNext(EngineMedia? next) {
+    _heldAppend = null;
     _speeds.replaceNext(next, _open.next);
     _noteFormat(next);
     // A replaced or cleared next is given up at the call, not when the chain
@@ -427,6 +446,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       _formats[path] ?? _formats[_plainPath(path)];
 
   Future<void> _setNext(EngineMedia? next) async {
+    _heldAppend = null;
     // mpv may already have moved to the old next: promote first.
     final s = await _snapshotAndPromote();
     if (next != null && next.remote) {
@@ -440,6 +460,15 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     }
     // No remote next any more: a still-pending one must not be appended.
     _open.abandonNextExcept(null);
+    if (next != null && _mustHold(s)) {
+      await _dropNext(s);
+      _keepOnlyCurrentSlot();
+      _heldAppend = () async {
+        await _applyNext(next, await _snapshotAndPromote());
+        _keepOnlyCurrentSlot();
+      };
+      return;
+    }
     await _applyNext(next, s);
     _keepOnlyCurrentSlot();
   }
@@ -578,6 +607,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     return _run(() async {
       _wantPlay = false;
       _tracker.reset();
+      _heldAppend = null;
       _rawCurrent = false;
       await _stopMpv();
     });
@@ -595,6 +625,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   /// (never queued behind a command that may be blocked).
   void _abandonRemote() {
     _loadGen++;
+    _heldAppend = null;
     _open.abandonAll();
     _speeds.clear();
     _slots.clear();

@@ -220,22 +220,83 @@ void main() {
     expect(mpv.commands.where((c) => c.first == 'playlist-next'), isEmpty);
   });
 
-  test('idle during append in load clears playlist, drops next, and fails unopened current', () async {
+  test('a current that never opened fails and no next is appended', () async {
     mpv.durationSeconds = null;
-    mpv.goIdleOnAppend = true;
 
     await engine.load(
       _media(1, 'a.flac'),
       next: _media(2, 'b.flac', handoff: 2),
       play: true,
     );
+    expect(mpv.ids, [10], reason: 'the next waits for the current to open');
+    mpv.idle = true;
+    mpv.playingPos = -1;
+    mpv.ids.clear();
+    await engine.poll();
     await pumpEventQueue();
 
-    expect(mpv.commands, contains(equals(['playlist-clear'])));
-    expect(mpv.ids, isEmpty);
+    expect(mpv.commands.where((c) => c.last == 'append'), isEmpty);
     expect(events, [
       isA<EngineFailed>().having((e) => e.token.entryId, 'entryId', 1),
     ]);
+  });
+
+  test('the held next is appended once the current has a length', () async {
+    mpv.durationSeconds = null;
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    expect(mpv.ids, [10]);
+
+    mpv.durationSeconds = 180;
+    await engine.poll();
+    await pumpEventQueue();
+
+    expect(mpv.ids, [10, 11]);
+  });
+
+  test('a current without a length gets its next at its end', () async {
+    mpv.durationSeconds = null;
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+
+    mpv.eofReached = true;
+    await engine.poll();
+    await pumpEventQueue();
+
+    expect(mpv.commands.where((c) => c.last == 'append'), hasLength(1));
+  });
+
+  test('a next replaced or stopped while held is never appended', () async {
+    mpv.durationSeconds = null;
+    await engine.load(
+      _media(1, 'a.flac'),
+      next: _media(2, 'b.flac', handoff: 2),
+      play: true,
+    );
+    await engine.setNext(_media(3, 'c.flac', handoff: 3));
+    mpv.durationSeconds = 180;
+    await engine.poll();
+    final appended = mpv.commands.where((c) => c.last == 'append');
+    expect(appended.single[1], endsWith('c.flac'));
+
+    mpv.durationSeconds = null;
+    mpv.commands.clear();
+    await engine.load(
+      _media(4, 'd.flac'),
+      next: _media(5, 'e.flac', handoff: 2),
+      play: true,
+    );
+    await engine.stop();
+    mpv.durationSeconds = 180;
+    await engine.poll();
+
+    expect(mpv.commands.where((c) => c.last == 'append'), isEmpty);
   });
 
   test('idle during setNext after current loaded clears playlist and does not fail next', () async {

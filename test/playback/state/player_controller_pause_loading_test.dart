@@ -335,8 +335,9 @@ void main() {
       }
       await h.c.play();
       await pump();
-      expect(h.notices.whereType<QueueEnd>(), hasLength(1));
-      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.notices.whereType<TrackSkipped>().single.count, 2);
+      expect(h.notices.whereType<QueueEnd>(), isEmpty);
+      expect(h.c.intent, PlayIntent.paused);
       expect(h.focus.deactivations, 1);
     });
   });

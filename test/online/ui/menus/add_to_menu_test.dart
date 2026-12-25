@@ -10,6 +10,7 @@ import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/detail/detail_state.dart';
 import 'package:hilody/src/online/ui/menus/online_add_to_menu.dart';
+import 'package:hilody/src/online/ui/menus/online_page_menu.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:material_ui/material_ui.dart' show TextButton;
 
@@ -46,7 +47,7 @@ Future<void> _open(
     Builder(
       builder: (context) => TextButton(
         onPressed: () => unawaited(
-          openOnlineAddToMenu(
+          openOnlinePageMenu(
             context,
             detailKey: artist ? artistKey : albumKey,
             loaded: loaded,
@@ -63,24 +64,24 @@ Future<void> _open(
 }
 
 void main() {
-  testWidgets('the menu has a tile header and the five rows', (tester) async {
+  testWidgets('the menu is headed by the page and has every row', (
+    tester,
+  ) async {
     await _open(tester, MenuRig(), FakeSavePlaylist(), _loaded(3));
-    expect(find.text(_en.onlineAddTo), findsOneWidget);
+    expect(find.text(_en.onlineAddTo), findsNothing);
     expect(find.text('After Hours'), findsOneWidget);
     for (final t in [
-      _en.onlineAddToQueue,
-      _en.libraryMenuPlayNext,
-      _en.onlineAddToLibrary,
-      _en.onlineAddToPlaylist,
+      _en.libraryMenuAddToLibrary,
+      _en.libraryMenuAddToPlaylist,
       _en.onlineSaveAsNewPlaylist,
       _en.onlineSaveHint,
+      _en.libraryMenuPlayNext,
+      _en.libraryMenuAddToQueue,
     ]) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
-    expect(
-      tester.getTopLeft(find.text(_en.onlineAddToLibrary)).dy,
-      lessThan(tester.getTopLeft(find.text(_en.onlineAddToPlaylist)).dy),
-    );
+    // Play and shuffle are the buttons beside the ⋮.
+    expect(find.text(_en.libraryShuffle), findsNothing);
   });
 
   testWidgets('opening it writes nothing; queue writes 500 cards in chunks '
@@ -88,7 +89,7 @@ void main() {
     final rig = MenuRig();
     await _open(tester, rig, FakeSavePlaylist(), _loaded(500));
     expect(rig.writer.written, isEmpty);
-    await tester.tap(find.text(_en.onlineAddToQueue));
+    await tester.tap(find.text(_en.libraryMenuAddToQueue));
     await settleMenu(tester);
     expect(rig.writer.written.map((w) => w.length), [200, 200, 100]);
     expect(rig.commands.calls.whereType<EnqueueCall>(), hasLength(1));
@@ -121,7 +122,7 @@ void main() {
       FakeSavePlaylist(),
       _loaded(2, sections: sections),
     );
-    await tester.tap(find.text(_en.onlineAddToQueue));
+    await tester.tap(find.text(_en.libraryMenuAddToQueue));
     await settleMenu(tester);
     expect(album.writer.written.single, ['t0', 't1']);
 
@@ -133,7 +134,7 @@ void main() {
       _loaded(2, sections: sections),
       artist: true,
     );
-    await tester.tap(find.text(_en.onlineAddToQueue));
+    await tester.tap(find.text(_en.libraryMenuAddToQueue));
     await settleMenu(tester);
     expect(artist.writer.written.single, ['t0', 't1', 's1']);
   });
@@ -226,8 +227,8 @@ void main() {
     expect(albumKey.browse, browseKey);
   });
 
-  group('Thư viện row in Thêm vào…', () {
-    testWidgets('artist page Add to… has no Library row', (tester) async {
+  group('Library row', () {
+    testWidgets('an artist page has no Library row', (tester) async {
       await _open(
         tester,
         MenuRig(),
@@ -235,32 +236,28 @@ void main() {
         _loaded(3),
         artist: true,
       );
-      expect(find.text(_en.onlineAddToLibrary), findsNothing);
-      expect(find.text(_en.onlineAddToPlaylist), findsOneWidget);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+      expect(find.text(_en.libraryMenuAddToPlaylist), findsOneWidget);
     });
 
-    testWidgets(
-      'saved album keeps Library title with saved subtitle and un-saves on tap',
-      (tester) async {
-        final rig = MenuRig();
-        rig.savedItems.saved.add((SavedItemKind.album, albumKey.id));
-        await _open(tester, rig, FakeSavePlaylist(), _loaded(3));
+    testWidgets('a saved album offers to remove itself', (tester) async {
+      final rig = MenuRig();
+      rig.savedItems.saved.add((SavedItemKind.album, albumKey.id));
+      await _open(tester, rig, FakeSavePlaylist(), _loaded(3));
 
-        expect(find.text(_en.onlineAddToLibrary), findsOneWidget);
-        expect(find.text(_en.onlineAddToLibrarySavedHint), findsOneWidget);
-        expect(find.byIcon(KIcons.removeFromLibrary), findsOneWidget);
-        expect(
-          tester.getTopLeft(find.text(_en.onlineAddToLibrary)).dy,
-          lessThan(tester.getTopLeft(find.text(_en.onlineAddToPlaylist)).dy),
-        );
+      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+      expect(find.byIcon(KIcons.removeFromLibrary), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(_en.libraryMenuRemoveFromLibrary)).dy,
+        lessThan(tester.getTopLeft(find.text(_en.libraryMenuAddToPlaylist)).dy),
+      );
 
-        await tester.tap(find.text(_en.onlineAddToLibrary));
-        await settleMenu(tester);
-        expect(rig.savedItems.unsaved, hasLength(1));
-        expect(rig.savedItems.unsaved.single.remoteId, albumKey.id);
-        expect(find.text(_en.libraryRemovedOne('After Hours')), findsOneWidget);
-      },
-    );
+      await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
+      await settleMenu(tester);
+      expect(rig.savedItems.unsaved, hasLength(1));
+      expect(rig.savedItems.unsaved.single.remoteId, albumKey.id);
+      expect(find.text(_en.libraryRemovedOne('After Hours')), findsOneWidget);
+    });
 
     testWidgets(
       'unsaved album saves page rows and blocks a second tap while in flight',
@@ -269,14 +266,13 @@ void main() {
         rig.writer.gate = Completer<void>();
         await _open(tester, rig, FakeSavePlaylist(), _loaded(3));
         expect(find.byIcon(KIcons.addToLibrary), findsOneWidget);
-        expect(find.text(_en.onlineAddToLibrarySavedHint), findsNothing);
 
-        await tester.tap(find.text(_en.onlineAddToLibrary));
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
         await settleMenu(tester);
 
         await tester.tap(find.text('open'));
         await settleMenu(tester);
-        await tester.tap(find.text(_en.onlineAddToLibrary));
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
         await settleMenu(tester);
 
         rig.writer.gate!.complete();

@@ -744,6 +744,45 @@
       }
     }
   },
+  "playbackNoticeSkippedUnreadable": "Skipped “{title}”: Hilody can’t read the file yet",
+  "@playbackNoticeSkippedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedUnreadableMany": "Skipped “{title}” and {others} more: Hilody can’t read the files yet",
+  "@playbackNoticeSkippedUnreadableMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeNextSong": "Next song",
+  "playbackNoticeRescan": "Scan again",
+  "playbackNoticeStoppedMissing": "Can’t find the file of “{title}”.",
+  "@playbackNoticeStoppedMissing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedUnreadable": "Hilody can’t read the file of “{title}” yet.",
+  "@playbackNoticeStoppedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
+  "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {
@@ -1026,6 +1065,8 @@
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
   "playbackEqHeadphonesRetry": "Retry",
+  "playbackNoticePausedSilence": "Paused because the sound is off",
+  "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",
@@ -6105,6 +6146,22 @@
     }
   },
   "savedQueueRemoveFailed": "Couldn't remove the missing songs",
+  "savedQueueLivePlaying": "Playing · {songs}",
+  "@savedQueueLivePlaying": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueueLivePaused": "Paused · {songs}",
+  "@savedQueueLivePaused": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsLabelTagSynced": "Lyrics in tag · Synced",
   "lyricsLabelTagPlain": "Lyrics in tag · Plain",
   "lyricsLabelLrcSynced": "LRC file · Synced",
@@ -12355,10 +12412,20 @@
   "onlineTabsForwardTooltip": "Next tab",
   "onlineTabsScrollBack": "Scroll tabs back",
   "onlineTabsScrollForward": "Scroll tabs forward",
-  "onlineKindRadio": "Radio",
   "onlineAddTo": "Add to…",
-  "onlineCopyLink": "Copy link",
-  "onlineLinkCopied": "Link copied",
+  "onlinePageRadio": "Start radio",
+  "onlinePageRadioHint": "Songs like “{title}” on {source}",
+  "@onlinePageRadioHint": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineArtistShuffle": "Shuffle",
   "onlineMenuCopyLink": "Copy link",
   "onlineMenuLinkCopied": "Link copied",
   "onlineSourceLine": "From {source} · {source} plugin",

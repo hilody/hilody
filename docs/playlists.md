@@ -98,6 +98,11 @@ non-empty queue is replaced or cleared ([playback.md](playback.md)), mounted at
   cannot evict it. `deleteSavedQueueRow` and `removeMissingSavedQueueEntries`
   hard-delete (`kind = 'queue'`, no tombstones; not synced). Deleting navigates
   to `/playlists/queues` first.
+- **Live queue row (`live_queue_row.dart`):** above the list and the empty
+  message while a track is loaded; a tap calls `LiveQueueScope`, which
+  `AppShell` provides (desktop: right panel; mobile: the player's queue stage).
+  From 150 % text a title that does not fit takes two lines and the song moves
+  to the third (`KMediaCard.titleWraps`).
 
 ## M3U import and export
 
