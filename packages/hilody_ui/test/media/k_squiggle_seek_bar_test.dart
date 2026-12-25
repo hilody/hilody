@@ -136,6 +136,20 @@ void main() {
       await still(dot(tester));
     });
 
+    testWidgets('while dragged the dot beats with the part under the finger', (
+      tester,
+    ) async {
+      // Playing in the loud half, the finger on the quiet one.
+      expect(await dot(tester, levels: levels), hasLength(3));
+      final box = tester.getRect(find.byType(KSquiggleSeekBar));
+      final gesture = await tester.startGesture(box.center);
+      await gesture.moveTo(Offset(box.left + 6 + 200 * 0.25, box.center.dy));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_painter(tester).progress, closeTo(0.25, 0.01));
+      expect(_circles(_painter(tester)).map((c) => c.$1), [8.0, 6.5]);
+      await gesture.up();
+    });
+
     testWidgets('the strands dot keeps its own size, ring and halo', (
       tester,
     ) async {
