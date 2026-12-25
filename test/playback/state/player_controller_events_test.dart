@@ -248,12 +248,10 @@ void main() {
     h.engine.loadError = StateError('open failed');
     await h.play();
     await h.settle();
-    expect(h.c.intent, PlayIntent.stopped);
-    expect(h.engine.loads, hasLength(h.c.queueState.length));
-    expect(
-      h.notices.whereType<TrackFailed>(),
-      hasLength(h.c.queueState.length),
-    );
+    expect(h.c.intent, PlayIntent.paused);
+    expect(h.engine.loads, hasLength(3));
+    expect(h.notices.whereType<TrackFailed>(), hasLength(2));
+    expect(h.notices.whereType<StoppedAtFailure>().single.inRow, 3);
   });
 
   test('a failed entry posts a notice and the queue moves on', () async {
@@ -300,8 +298,9 @@ void main() {
       small.engine.emit(EngineFailed(small.loadedToken, 'bad'));
       await small.settle();
     }
-    expect(small.c.intent, PlayIntent.stopped);
-    expect(small.notices.whereType<TrackFailed>(), hasLength(3));
+    expect(small.c.intent, PlayIntent.paused);
+    expect(small.notices.whereType<TrackFailed>(), hasLength(2));
+    expect(small.notices.whereType<StoppedAtFailure>(), hasLength(1));
     final loads = small.engine.loads.length;
     await small.settle();
     expect(small.engine.loads, hasLength(loads), reason: 'no endless loop');

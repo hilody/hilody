@@ -1,4 +1,5 @@
 import 'lrc_word_tags.dart';
+import 'lyric_words.dart';
 import 'lyrics.dart';
 
 /// Most lines kept from one lyrics text; the rest is dropped. Matches the
@@ -39,6 +40,13 @@ final _metaTag = RegExp(
   caseSensitive: false,
 );
 
+/// A timed line before its words are built.
+typedef _TimedRow = ({
+  Duration time,
+  String text,
+  List<(Duration, String)>? pieces,
+});
+
 /// Parses lyrics [text]: LRC when at least one timed line has words, plain
 /// lyrics otherwise (timed lines that are all blank are ignored, so only the
 /// untimed text is left). `null` when nothing is left to show.
@@ -48,16 +56,16 @@ final _metaTag = RegExp(
 /// (positive means earlier) applies to every line and word wherever it
 /// stands; times below zero become zero. Lines without a time tag are
 /// dropped, timed blank lines kept. Lines are sorted by time, keeping the
-/// file's order for equal times. Enhanced-LRC word times (`<mm:ss.xx>`) fill
-/// [LyricLine.words] (of the first tag's line only) and are stripped from the
-/// text.
+/// file's order for equal times. Enhanced-LRC word times (`<mm:ss.xx>`) are
+/// stripped from the text and fill [LyricLine.words] (of the first tag's line
+/// only, see [lyricWordsOf]).
 ///
 /// Plain: meta tag lines are dropped and blank lines around the text
 /// trimmed. Either way at most [maxLyricLines] lines and
 /// [maxLyricsTextChars] characters are kept.
 Lyrics? parseLyricsText(String text, LyricsOrigin origin) {
   final rows = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
-  final timed = <LyricLine>[];
+  final timed = <_TimedRow>[];
   final plain = <String>[];
   var offsetMs = 0;
   var timedChars = 0;
@@ -88,16 +96,14 @@ Lyrics? parseLyricsText(String text, LyricsOrigin origin) {
           break;
         }
         timedChars += words.length;
-        timed.add(
-          LyricLine(
-            times[i],
-            words,
-            // Word times belong to the first copy of the line only.
-            words: i == 0 && withWords
-                ? splitWordTags(rest, lineTime: times[0])
-                : const [],
-          ),
-        );
+        timed.add((
+          time: times[i],
+          text: words,
+          // Word times belong to the first copy of the line only.
+          pieces: i == 0 && withWords
+              ? splitWordTags(rest, lineTime: times[0])
+              : null,
+        ));
       }
       continue;
     }
@@ -122,9 +128,32 @@ Lyrics? parseLyricsText(String text, LyricsOrigin origin) {
   // Timed lines that are all blank leave nothing to show.
   if (timed.any((line) => line.text.isNotEmpty)) {
     final shift = Duration(milliseconds: offsetMs);
-    final lines = [for (final line in timed) _shifted(line, shift)];
-    _stableSortByTime(lines);
-    return Lyrics(lines: lines, synced: true, origin: origin);
+    final rows = [for (final row in timed) _shifted(row, shift)];
+    _stableSortByTime(rows);
+    // Words need the next later line, so they are built from the end.
+    final lines = <LyricLine>[];
+    Duration? nextTime;
+    for (var i = rows.length - 1; i >= 0; i--) {
+      final (:time, :text, :pieces) = rows[i];
+      if (i + 1 < rows.length && rows[i + 1].time > time) {
+        nextTime = rows[i + 1].time;
+      }
+      lines.add(
+        LyricLine(
+          time,
+          text,
+          words: pieces == null
+              ? const []
+              : lyricWordsOf(
+                  pieces,
+                  text: text,
+                  lineTime: time,
+                  nextTime: nextTime,
+                ),
+        ),
+      );
+    }
+    return Lyrics(lines: lines.reversed.toList(), synced: true, origin: origin);
   }
 
   var start = 0;
@@ -146,14 +175,17 @@ Lyrics? parseLyricsText(String text, LyricsOrigin origin) {
   );
 }
 
-LyricLine _shifted(LyricLine line, Duration shift) {
-  if (shift == Duration.zero) return line;
-  return LyricLine(
-    _clamped(line.time - shift),
-    line.text,
-    words: [
-      for (final w in line.words) LyricWord(_clamped(w.start - shift), w.text),
-    ],
+_TimedRow _shifted(_TimedRow row, Duration shift) {
+  if (shift == Duration.zero) return row;
+  return (
+    time: _clamped(row.time - shift),
+    text: row.text,
+    pieces: row.pieces == null
+        ? null
+        : [
+            for (final (time, text) in row.pieces!)
+              (_clamped(time - shift), text),
+          ],
   );
 }
 
@@ -183,14 +215,14 @@ bool _isSpace(int c) =>
     c == 0x3000 ||
     c == 0xFEFF;
 
-/// `List.sort` is not stable; lines with the same time keep their order.
-void _stableSortByTime(List<LyricLine> lines) {
-  final indexed = [for (var i = 0; i < lines.length; i++) (i, lines[i])];
+/// `List.sort` is not stable; rows with the same time keep their order.
+void _stableSortByTime(List<_TimedRow> rows) {
+  final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
   indexed.sort((a, b) {
     final byTime = a.$2.time.compareTo(b.$2.time);
     return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
   });
-  for (var i = 0; i < lines.length; i++) {
-    lines[i] = indexed[i].$2;
+  for (var i = 0; i < rows.length; i++) {
+    rows[i] = indexed[i].$2;
   }
 }
