@@ -54,6 +54,8 @@ Future<(LibraryHarness, FakePlaybackCommands)> _pump(
             kind: 'webdav',
             name: 'NAS',
             availability: availability,
+            block: null,
+            refreshesSongs: false,
           ),
         ),
         openCloudAccountReAddProvider.overrideWithValue((_, uid) => reAdd(uid)),

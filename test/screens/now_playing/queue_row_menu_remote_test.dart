@@ -13,6 +13,7 @@ import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_host.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
@@ -111,7 +112,9 @@ void main() {
         const QueuePanel(host: QueueHost.panel),
         play: false,
         overrides: <Override>[
-          extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           cloudAccountStatesAppOverride,
           cloudStatusProvider.overrideWith((_, _) => Stream.value(syncStatus)),
         ],

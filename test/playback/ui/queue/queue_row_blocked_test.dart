@@ -75,6 +75,8 @@ void main() {
               kind: 'webdav',
               name: 'NAS',
               availability: availability,
+              block: null,
+              refreshesSongs: false,
             ),
           ),
           openCloudAccountReAddProvider.overrideWithValue(

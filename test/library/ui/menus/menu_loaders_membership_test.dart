@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart' show cloudAccountStatesAppOverride;
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
@@ -25,6 +27,7 @@ import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/domain/file_manager.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -360,6 +363,9 @@ void main() {
       Future<MenuSpec> loadWithStatus(CloudSyncStatus syncStatus) async {
         final c = ProviderContainer(
           overrides: [
+            extensionRegistryProvider.overrideWithValue(
+              ExtensionRegistry()..install(const [OnlineExtension()]),
+            ),
             appDatabaseProvider.overrideWithValue(db),
             favoriteTrackIdsProvider.overrideWith(
               (ref) => Stream.value(const <TrackId>{}),

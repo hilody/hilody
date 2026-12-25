@@ -4,9 +4,11 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../../state/playlists/playlist_page_controller.dart';
 import '../../../state/playlists/playlist_providers.dart';
+import '../../menus/keep_rows.dart';
 import '../../menus/menu_loaders.dart' show ItemGoneException;
 import '../../menus/menu_model.dart';
 import '../../menus/open_menu.dart';
+import '../../playlist_common/playlist_labels.dart';
 import 'favorites_menu_spec.dart';
 import 'playlist_menu_spec.dart';
 
@@ -37,9 +39,20 @@ Future<void> openPlaylistMenu(
         .read(playlistStoreProvider)
         .loadPlaylist(uid);
     if (detail == null) throw ItemGoneException('playlist $uid');
+    final infos = [for (final e in detail.entries) e.info];
+    final keep = await loadKeepRows(
+      container,
+      env,
+      [for (final info in infos) info.id],
+      hasCloud: infos.any(isCloudTrack),
+      kind: 'playlist',
+      key: uid,
+      title: playlistDisplayName(env.l10n, detail.summary),
+    );
     return _buildSpec(
       detail,
       env,
+      keep: keep,
       onOwnPage: onOwnPage,
       desktop: desktop,
       pageRoute: pageRoute,
@@ -53,6 +66,7 @@ MenuSpec _buildSpec(
   required bool onOwnPage,
   required bool desktop,
   required ModalRoute<Object?>? pageRoute,
+  required List<MenuItemSpec> keep,
 }) => detail.summary.isFavorites
     ? buildFavoritesMenu(
         detail,
@@ -60,6 +74,7 @@ MenuSpec _buildSpec(
         onOwnPage: onOwnPage,
         desktop: desktop,
         today: DateTime.now(),
+        keep: keep,
       )
     : buildPlaylistMenu(
         detail,
@@ -67,4 +82,5 @@ MenuSpec _buildSpec(
         onOwnPage: onOwnPage,
         desktop: desktop,
         pageRoute: pageRoute,
+        keep: keep,
       );
