@@ -55,6 +55,10 @@ class WebViewSession extends ChangeNotifier {
   /// [WebViewState.errorPage]; unlike [_errorCommitted] it outlives a retry.
   var _errorPage = false;
 
+  /// Whether the load last asked for has failed. An error that only came back
+  /// ([_endWithoutPage]) does not count: a page of that address is then real.
+  var _loadFailed = false;
+
   /// The last failure no real page has replaced yet.
   ({WebErrorKind kind, Uri url})? _failure;
 
@@ -145,7 +149,9 @@ class WebViewSession extends ChangeNotifier {
       _emit(_state.copyWith(loading: false));
       return;
     }
-    _errorCommitted = _errorPage;
+    // The error page on screen may be the one of an older address.
+    _errorCommitted =
+        _errorPage && (_state.url == null || _state.url == failure.url);
     _emit(_state.copyWith(loading: false, failure: () => failure));
   }
 
@@ -263,11 +269,13 @@ class WebViewSession extends ChangeNotifier {
     _committed = false;
     _stopped = false;
     _rejected = null;
+    _loadFailed = false;
     _emit(_state.copyWith(loading: true, progress: 0, failure: () => null));
   }
 
   void _fail(Uri url, WebErrorKind kind) {
     _errorCommitted = false;
+    _loadFailed = true;
     final failure = _failure = (kind: kind, url: url);
     _emit(_state.copyWith(loading: false, failure: () => failure));
   }
@@ -291,7 +299,7 @@ class WebViewSession extends ChangeNotifier {
       _committed = true;
       _target = url;
       _rejected = null;
-      _errorCommitted = url == _state.errorUrl;
+      _errorCommitted = _loadFailed && url == _state.errorUrl;
       _errorPage = _errorCommitted;
       if (!_errorPage) _failure = null;
       next = next.copyWith(

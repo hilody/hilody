@@ -292,6 +292,59 @@ void main() {
     expect(session.state.canGoBack, isFalse);
   });
 
+  for (final (what, end) in <(String, Future<void> Function(WebViewSession))>[
+    ('is stopped', (session) => session.stop()),
+    (
+      'opens another app',
+      (_) async =>
+          params().shouldOverrideUrlLoading!(controller(), _action('intent:x')),
+    ),
+    (
+      'starts a download',
+      (_) async => params().onDownloadStarting!(
+        controller(),
+        DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+      ),
+    ),
+  ]) {
+    testWidgets('a retried page that $what before it is drawn is shown', (
+      tester,
+    ) async {
+      final session = await open(tester);
+      fail(_home);
+      commit(_home);
+      await tester.pump();
+      await session.reload();
+      await end(session);
+      // Nothing new on screen yet.
+      expect(session.state.error, WebErrorKind.hostLookup);
+
+      commit(_home);
+      await tester.pump();
+      expect(session.state.error, isNull);
+      expect(session.state.errorPage, isFalse);
+    });
+  }
+
+  testWidgets('a retry given up twice still loads its own address', (
+    tester,
+  ) async {
+    const other = 'https://b.test/';
+    final session = await open(tester);
+    fail(_home);
+    commit(_home);
+    await tester.pump();
+    await session.load(Uri.parse(other));
+    fail(other, type: WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    await session.reload();
+    await session.stop();
+    expect(session.state.error, WebErrorKind.certificate);
+
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['load $other']);
+  });
+
   testWidgets('a committed page that is not https is an error', (tester) async {
     final session = await open(tester);
     commit(_home);
