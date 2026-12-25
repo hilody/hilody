@@ -307,4 +307,90 @@ void main() {
       expect(runner.callsOf(_id, 'search'), 1);
     });
   });
+
+  test('accept picks a later candidate and spends no lyrics call on one it '
+      'refuses before the fetch', () async {
+    runner.answer(
+      _id,
+      'search',
+      searchAnswer([
+        searchItem(id: '1', durationMs: 201500),
+        searchItem(id: '2', durationMs: 200000),
+        searchItem(id: '3', durationMs: 200000),
+      ]),
+    );
+    runner.on(
+      _id,
+      'lyrics',
+      (request, _) => lyricsAnswer(
+        synced: request.input == '2' ? '[00:01.00] no' : '[00:01.00] yes',
+      ),
+    );
+    final asked = <String>[];
+    final found = await runOnlineLookup(
+      client: client,
+      installId: _id,
+      target: songTarget(),
+      rejected: const RejectedResults(),
+      accept: (c) {
+        asked.add('${c.remoteId}:${c.hasBody}');
+        if (c.duration != const Duration(seconds: 200)) return false;
+        return !c.hasBody || c.body!.syncedLrc!.endsWith('yes');
+      },
+    );
+    expect((found as LookupFound).chosen.remoteId, '3');
+    expect(runner.calls.map((c) => c.input).skip(1), ['2', '3']);
+    expect(asked, ['2:false', '2:true', '3:false', '3:true']);
+  });
+
+  test(
+    'a partial search stays partial when the fallback search is clean',
+    () async {
+      runner.answerInOrder(_id, 'search', [
+        RunOk(
+          searchAnswer([searchItem(title: 'Nothing')]).outputJson,
+          fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
+        ),
+        searchAnswer([]),
+      ]);
+      final target = LookupTarget(
+        trackId: const TrackId(1),
+        query: const LyricsQuery(
+          title: 'Other - Song',
+          artist: 'Channel',
+          duration: Duration(seconds: 200),
+        ),
+        videoTitle: true,
+      );
+      Future<SourceLookup> run() => runOnlineLookup(
+        client: client,
+        installId: _id,
+        target: target,
+        rejected: const RejectedResults(),
+      );
+      expect(((await run()) as LookupMiss).partial, isTrue);
+      expect(runner.callsOf(_id, 'search'), 2);
+      expect(((await run()) as LookupMiss).partial, isFalse);
+    },
+  );
+
+  test('a partial lyrics call makes the miss partial', () async {
+    runner.answer(_id, 'search', searchAnswer([searchItem()]));
+    runner.answer(
+      _id,
+      'lyrics',
+      RunOk(
+        lyricsAnswer(synced: inlineLyrics).outputJson,
+        fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
+      ),
+    );
+    final miss = await runOnlineLookup(
+      client: client,
+      installId: _id,
+      target: songTarget(),
+      rejected: const RejectedResults(),
+      accept: (c) => !c.hasBody,
+    );
+    expect((miss as LookupMiss).partial, isTrue);
+  });
 }

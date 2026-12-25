@@ -161,7 +161,7 @@ class LyricsRunClient {
         if (sticky != null && isEmpty(value)) {
           return SourceFailed(sticky.kind, retryAfter: sticky.retryAfter);
         }
-        return SourceOk(value);
+        return SourceOk(value, partial: sticky != null);
     }
   }
 }

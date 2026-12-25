@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../library/domain/scan/artist_split.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/online/lookup_target.dart';
@@ -35,7 +37,11 @@ final class LookupOwnBody extends SourceLookup {
 
 /// The source answered and has nothing for the song.
 final class LookupMiss extends SourceLookup {
-  const LookupMiss();
+  const LookupMiss({this.partial = false});
+
+  /// A run of the lookup had a failed request inside: the miss is not the
+  /// source's last word.
+  final bool partial;
 }
 
 final class LookupSourceFailed extends SourceLookup {
@@ -66,6 +72,10 @@ final class LookupAbandoned extends SourceLookup {
 /// calls; a failure, skip or cancel ends it at once. A result the
 /// user [rejected] (by id or text) never wins. A failure is returned, never
 /// turned into a miss; nothing is written here.
+///
+/// [accept] adds the caller's own condition to a good match. It is asked
+/// before the lyrics are fetched (the candidate has no body yet) and again
+/// with the fetched body; a refused candidate is passed over.
 Future<SourceLookup> runOnlineLookup({
   required LyricsRunClient client,
   required String installId,
@@ -73,6 +83,7 @@ Future<SourceLookup> runOnlineLookup({
   required RejectedResults rejected,
   RunCancel? cancel,
   ArtistSplitRules? artistRules,
+  FutureOr<bool> Function(LyricsCandidate)? accept,
 }) async {
   Future<SourceLookup> once(LyricsQuery query) => _lookupOnce(
     client: client,
@@ -82,11 +93,15 @@ Future<SourceLookup> runOnlineLookup({
     rejected: rejected,
     cancel: cancel,
     artistRules: artistRules,
+    accept: accept,
   );
   final first = await once(target.searchQuery);
   final fallback = target.fallbackQuery;
   if (first is! LookupMiss || fallback == null) return first;
-  return once(fallback);
+  final second = await once(fallback);
+  return second is LookupMiss && first.partial
+      ? const LookupMiss(partial: true)
+      : second;
 }
 
 Future<SourceLookup> _lookupOnce({
@@ -97,6 +112,7 @@ Future<SourceLookup> _lookupOnce({
   required RejectedResults rejected,
   RunCancel? cancel,
   ArtistSplitRules? artistRules,
+  FutureOr<bool> Function(LyricsCandidate)? accept,
 }) async {
   final searched = await client.searchByTags(
     installId,
@@ -108,9 +124,11 @@ Future<SourceLookup> _lookupOnce({
     cancel: cancel,
   );
   final SearchRead read;
+  var partial = false;
   switch (searched) {
-    case SourceOk(:final value):
+    case SourceOk(:final value, partial: final cut):
       read = value;
+      partial = cut;
     case SourceFailed(:final kind, :final retryAfter):
       return LookupSourceFailed(kind, retryAfter: retryAfter);
     case SourceSkipped(:final reason, :final until):
@@ -129,6 +147,7 @@ Future<SourceLookup> _lookupOnce({
   for (final match in ranked) {
     if (!match.goodMatch) continue;
     var candidate = match.candidate;
+    if (accept != null && !await accept(candidate)) continue;
     if (!candidate.hasBody) {
       if (fetches >= maxLookupFetches) break;
       fetches++;
@@ -138,7 +157,8 @@ Future<SourceLookup> _lookupOnce({
         cancel: cancel,
       );
       switch (fetched) {
-        case SourceOk(:final value):
+        case SourceOk(:final value, partial: final cut):
+          partial = partial || cut;
           if (value == null) continue;
           candidate = candidate.withBody(value);
           // The fetched text is judged again: it may be a refused one.
@@ -150,6 +170,7 @@ Future<SourceLookup> _lookupOnce({
             rules: artistRules,
           );
           if (!judged.goodMatch) continue;
+          if (accept != null && !await accept(candidate)) continue;
         case SourceFailed(:final kind, :final retryAfter):
           return LookupSourceFailed(kind, retryAfter: retryAfter);
         case SourceSkipped(:final reason, :final until):
@@ -160,5 +181,5 @@ Future<SourceLookup> _lookupOnce({
     }
     return LookupFound(candidate);
   }
-  return const LookupMiss();
+  return LookupMiss(partial: partial);
 }
