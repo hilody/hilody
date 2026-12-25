@@ -1,7 +1,8 @@
 part of 'media_kit_engine.dart';
 
-/// Longest a finished file is waited for before [EngineEnded].
-const _tailLimit = Duration(seconds: 1);
+/// Longest a finished file is waited for before [EngineEnded]: about 0.6 s of
+/// buffers, more with Bluetooth. mpv trusts no longer output delay either.
+const _tailLimit = Duration(seconds: 2);
 
 /// What is needed to know when a finished file has also been heard. At the end
 /// mpv's `time-pos` jumps to the last sample queued and stays there, so the
@@ -90,6 +91,8 @@ extension _ReportEnd on MediaKitEngine {
   /// stream silence until the next load. A seek resets the output whatever its
   /// state; the pause keeps it from starting again.
   Future<void> _stopEndedOutput() async {
+    // The end may not have been seen yet, and must be before it is flushed.
+    await _poll();
     final token = _tracker.currentToken;
     if (token == null ||
         _tracker.nextToken != null ||

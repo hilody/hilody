@@ -171,7 +171,7 @@ via `audioEngineFactoryProvider`.
   means the last data is queued, not heard, and `time-pos` jumps to the end with
   it. `keep-open-pause=no` keeps mpv from pausing (a pause flushes the output),
   and the engine sends `EngineEnded` only after the step from the last heard
-  position to the end has passed (1 s at most), staying `sounding` meanwhile.
+  position to the end has passed (2 s at most), staying `sounding` meanwhile.
   The controller then pauses or loads as before. A load, seek, stop, dispose or
   handed-over next in that time drops the report. A song added during the tail
   cuts what is left of it: the user's command wins.

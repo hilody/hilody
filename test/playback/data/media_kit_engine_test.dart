@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
-import 'package:hilody/src/playback/data/mpv_options.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:logging/logging.dart';
 
@@ -467,7 +466,7 @@ void main() {
 
     tail('is not waited for longer than the limit', (tester) async {
       await endWith(heardMs: 100000);
-      await wait(tester, 700);
+      await wait(tester, 1700);
       expect(ended(), isEmpty);
       await wait(tester, 500);
       expect(ended(), hasLength(1));
@@ -502,7 +501,7 @@ void main() {
       await engine.seek(Duration.zero);
       await engine.poll();
       mpv.eofReached = false;
-      await wait(tester, 1500);
+      await wait(tester, 2500);
       expect(ended(), isEmpty);
     });
 
@@ -523,7 +522,7 @@ void main() {
       await engine.pause();
       expect(mpv.commands.last, flush);
       await endAgain();
-      await wait(tester, 1500);
+      await wait(tester, 2500);
       expect(ended(), hasLength(1));
     });
 
@@ -535,7 +534,7 @@ void main() {
       expect(mpv.commands.last, flush);
       expect(ended(), hasLength(1));
       await endAgain();
-      await wait(tester, 1500);
+      await wait(tester, 2500);
       expect(ended(), hasLength(1));
     });
 
@@ -553,7 +552,22 @@ void main() {
       // At once, not by a timer that would find mpv in the middle of the seek.
       expect(ended(), hasLength(1));
       await endAgain();
-      await wait(tester, 1500);
+      await wait(tester, 2500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause before the end is seen still reports it, once', (
+      tester,
+    ) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      final pause = engine.pause();
+      final poll = engine.poll();
+      await pause;
+      await poll;
+      await wait(tester, 2500);
       expect(ended(), hasLength(1));
     });
 
@@ -568,7 +582,7 @@ void main() {
       await engine.pause();
       await engine.seek(const Duration(seconds: 100));
       await endAgain();
-      await wait(tester, 1500);
+      await wait(tester, 2500);
       expect(ended(), hasLength(2));
     });
 
@@ -585,7 +599,7 @@ void main() {
     tail('a seek that lands on the end reports it again', (tester) async {
       await endWith(heardMs: 179700);
       await engine.seek(const Duration(seconds: 180));
-      await wait(tester, 1200);
+      await wait(tester, 2200);
       expect(ended(), hasLength(1));
     });
   });

@@ -46,7 +46,7 @@ void main() {
       await until(() => opened().isNotEmpty);
       await h.settle();
 
-      expect(clock.elapsed, greaterThan(const Duration(milliseconds: 900)));
+      expect(clock.elapsed, greaterThan(const Duration(milliseconds: 1900)));
       expect(h.c.queueState.current, 1);
       expect(h.c.intent, PlayIntent.paused);
     });
