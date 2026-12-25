@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
@@ -194,6 +195,10 @@ class SongTile extends ConsumerWidget {
     );
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final plain = edit == null && !unavailable;
+    // A row that says why it cannot play shows that, not the mark.
+    final rowMark = block != null || unavailable
+        ? null
+        : ref.watch(localCopiesUiProvider)?.rowMark;
     final removeLabel =
         origin is PlaylistOrigin &&
             (origin as PlaylistOrigin).uid == PlaylistUids.favorites
@@ -279,6 +284,12 @@ class SongTile extends ConsumerWidget {
                             : showAlbum
                             ? trackAlbumLine(info)
                             : null),
+              line3Leading: rowMark == null
+                  ? null
+                  : drawLocalCopies(
+                      'rowMark',
+                      () => rowMark(context, info.id.value),
+                    ),
               dimmed: block != null,
               broken: block?.broken ?? false,
               semanticsNote: sourceNoteOf(l10n, info, source),
