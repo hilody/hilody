@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: only the type CloudAccountView
 import '../../../../library/data/cloud/cloud_accounts_query.dart';
 import '../../../../library/state/cloud/browse/cloud_search_controller.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';

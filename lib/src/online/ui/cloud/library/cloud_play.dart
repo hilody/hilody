@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' show ScaffoldMessenger, Widget;
 import 'package:flutter/widgets.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: appDatabaseProvider, to build OnlineFavoriteLocators
 import '../../../../database/state/database_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/play/play_requests.dart';
@@ -16,6 +17,7 @@ import '../../../../library/ui/membership/favorite_flows.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_providers.dart';
+// reuse-ok: ui-no-data: builds OnlineFavoriteLocators, a database lookup
 import '../../../data/lookup/online_favorite_locators.dart';
 import '../../../state/actions/online_favorite_locators_provider.dart'
     show favoriteMemberOf;

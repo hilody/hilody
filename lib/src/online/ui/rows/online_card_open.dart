@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/state/playback_providers.dart';
+// reuse-ok: ui-no-data: calls idProblem: no page for a bad card id
 import '../../data/contract/card_reader.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';

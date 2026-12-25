@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
+// reuse-ok: ui-no-data: type OnlineLyricsCommands, in a callback signature
 import '../data/online/online_lyrics_commands.dart';
+// reuse-ok: ui-no-data: enum StoreResult, to report a failed store
 import '../data/online/store_result.dart';
 import '../state/online/online_commands_provider.dart';
 import 'lyrics_keep_notice.dart';
