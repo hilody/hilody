@@ -387,6 +387,38 @@ void main() {
       },
     );
 
+    for (final (name, files, said) in [
+      ('with kept music the dialog says it goes too', ['1.flac'], true),
+      (
+        'with an empty copies folder the dialog is as before',
+        <String>[],
+        false,
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final offline = Directory('${paths.dataDir.path}/offline')
+          ..createSync(recursive: true);
+        for (final file in files) {
+          File('${offline.path}/$file').createSync();
+        }
+        await tester.pumpWidget(
+          buildStartupErrorApp(
+            error: StateError('$newerSchemaMessage (v5, supports v4)'),
+            paths: paths,
+            settings: null,
+            onRestart: () async {},
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete data and start over'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('offline listening will also be deleted'),
+          said ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
     test(
       'reset removes the local copies, and only the link to a moved folder',
       () async {

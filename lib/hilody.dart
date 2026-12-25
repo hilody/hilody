@@ -467,6 +467,19 @@ Future<void> resetRefusedDatabaseData(AppPaths paths) async {
   }
 }
 
+/// Whether [resetRefusedDatabaseData] would delete a local copy. A linked
+/// folder keeps its files.
+bool _hasLocalCopies(AppPaths paths) {
+  final copies = Directory('${paths.dataDir.path}/$localCopiesDirName');
+  try {
+    return FileSystemEntity.typeSync(copies.path, followLinks: false) ==
+            FileSystemEntityType.directory &&
+        copies.listSync().any((entry) => entry is File);
+  } on FileSystemException {
+    return false;
+  }
+}
+
 /// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
 /// schema guard or migration preflight refused the database and [paths] are
 /// known, else [HilodyErrorApp].
@@ -486,6 +499,7 @@ Widget buildStartupErrorApp({
       reason: refusedReason,
       technicalDetail: '$error',
       locale: locale,
+      hasLocalCopies: _hasLocalCopies(paths),
       onDeleteAndRestart: () async {
         await resetRefusedDatabaseData(paths);
         await onRestart();
