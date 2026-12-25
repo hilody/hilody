@@ -147,8 +147,8 @@ class SkillToolsBlock extends ConsumerWidget {
   );
 }
 
-/// "Dữ liệu gửi kèm": what the variables of [instructions] send. Nothing
-/// without a variable.
+/// "Dữ liệu gửi kèm": what the variables of [instructions] send. Only for
+/// instructions with a variable.
 class SkillDataBlock extends StatelessWidget {
   const SkillDataBlock({super.key, required this.instructions});
 
@@ -158,7 +158,6 @@ class SkillDataBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final variables = skillVariables(instructions);
-    if (variables.isEmpty) return const SizedBox.shrink();
     return SetupSection(
       title: Text(l10n.aiSetStoreDataTitle),
       children: [

@@ -278,7 +278,8 @@ class _SkillPageState extends ConsumerState<SkillPage> {
     final tools = shown.tools;
     final toolBlocks = [
       if (tools != null) SkillToolsBlock(tools: tools),
-      if (instructions != null) SkillDataBlock(instructions: instructions),
+      if (instructions != null && skillVariables(instructions).isNotEmpty)
+        SkillDataBlock(instructions: instructions),
     ];
     final doc = instructions == null
         ? <Widget>[
