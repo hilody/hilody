@@ -261,16 +261,30 @@ void main() {
     expect(clock.value, _ms(2100));
   });
 
-  testWidgets('it moves 31 times a second at most by itself', (tester) async {
+  testWidgets('it moves 31 times a second at most', (tester) async {
     await open(tester);
     var moves = 0;
     clock.addListener(() => moves++);
-    // Almost a second of 60 Hz frames: it stands still after one without a
-    // report.
+    // A second of 60 Hz frames; a report brings no move of its own.
     for (var i = 1; i <= 60; i++) {
+      if (i % 12 == 0) playback.report(2000 + i * 16);
       await tester.pump(_ms(16));
     }
     expect(moves, inInclusiveRange(20, 31));
+  });
+
+  testWidgets('it keeps up with the song when reports fall between its ticks', (
+    tester,
+  ) async {
+    await open(tester);
+    var behind = 0;
+    for (var ms = 5; ms <= 4000; ms += 5) {
+      await tester.pump(_ms(5));
+      if (ms % 205 == 0) playback.report(2000 + ms);
+      if (ms > 2000) behind += 2000 + ms - clock.value.inMilliseconds;
+    }
+    // Half a tick on average, as it moves once a tick.
+    expect(behind / 400, inInclusiveRange(0, 33));
   });
 
   testWidgets('it stops while the app is hidden', (tester) async {

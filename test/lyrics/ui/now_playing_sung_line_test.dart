@@ -289,6 +289,11 @@ void main() {
     });
   }
 
+  testWidgets('a covered page has a still sweep', (tester) async {
+    await open(tester, TickerMode(enabled: false, child: sungLine()));
+    expect(await moves(tester, 'one two'), isFalse);
+  });
+
   testWidgets('another song gets a clock of its own', (tester) async {
     final host = await open(tester, sungLine());
     host.setLyrics(const LyricsShown(_words), entryId: 2);

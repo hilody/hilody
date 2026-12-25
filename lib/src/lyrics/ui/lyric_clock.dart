@@ -17,10 +17,11 @@ typedef LyricRange = ({Duration from, Duration to});
 /// The position of the queue entry [entryId], run on between the player's
 /// reports so words can be swept between them.
 ///
-/// While playing it never goes back for a difference within 300 ms, and after a jump, a press of
-/// play or a wait for sound it stands still until the next report shows the
-/// song moving. Its timer runs only while [watch]'s range is being played and the
-/// app is shown; a place whose tickers are off watches nothing.
+/// While playing it never goes back for a difference within 300 ms, and after a
+/// jump, a press of play or a wait for sound it stands still until the next
+/// report shows the song moving. Its timer runs only while [watch]'s range is
+/// being played and the app is shown; a place whose tickers are off watches
+/// nothing.
 class LyricClock extends ValueNotifier<Duration> {
   LyricClock(WidgetRef ref, {required this.entryId}) : super(Duration.zero) {
     // A hidden or paused app draws no frames; a timer would run on.
@@ -95,15 +96,10 @@ class LyricClock extends ValueNotifier<Duration> {
     _run();
   }
 
-  /// Starts the time run since [at] over.
-  void _rebase(Duration at) {
+  void _set(Duration at) {
     _base = at;
     _ahead = Duration.zero;
     _last = _watch.elapsed;
-  }
-
-  void _set(Duration at) {
-    _rebase(at);
     value = at;
   }
 
@@ -129,8 +125,9 @@ class LyricClock extends ValueNotifier<Duration> {
       _held = at < before || at - before > _longestAhead;
       _follow(at);
     } else if (running && (at - value).abs() <= _jump) {
-      _rebase(value + (at - value) * _correction);
-      if (_base > value) value = _base;
+      // Shown by the next tick, which also adds the time since the last one.
+      _base = value + (at - value) * _correction;
+      _ahead = Duration.zero;
     } else {
       _held = running
           ? true
