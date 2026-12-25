@@ -611,6 +611,13 @@ void main() {
       expect((t.revision, t.tagsVersion), (null, tagsPassVersion));
     });
 
+    test('a plugin song is not marked: nothing reads it again', () async {
+      final id = await edited(SourceKind.plugin);
+      await takeBack(id, F.comment);
+      final t = await row(id);
+      expect((t.revision, t.tagsVersion), ('10:100', tagsPassVersion));
+    });
+
     for (final (kind, stored) in [
       (SourceKind.webdav, 'file'),
       ('x-refresh', 'subsonic'),

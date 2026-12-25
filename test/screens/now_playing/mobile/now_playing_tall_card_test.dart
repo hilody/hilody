@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/info/song_details_query.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
@@ -23,6 +24,7 @@ import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
@@ -49,6 +51,7 @@ Future<(UiHost, ProviderContainer)> _open(
   double bottom = 0,
   List<Override> extra = const [],
   TrackLyrics? state,
+  ExtensionRegistry? registry,
 }) async {
   final lyrics =
       state ?? LyricsShown(syncedLyrics(9, text: (i) => _lines[i % 3]));
@@ -61,6 +64,7 @@ Future<(UiHost, ProviderContainer)> _open(
     size: size,
     textScale: textScale,
     shellBody: const SizedBox(),
+    registry: registry,
     overrides: [
       playingLyricsProvider.overrideWith(
         (ref) => PlayingLyrics(
@@ -263,6 +267,7 @@ void main() {
     final (host, container) = await _open(
       tester,
       extra: [cloudSubsonicSongRefreshProvider.overrideWithValue(asked.add)],
+      registry: ExtensionRegistry()..install(const [OnlineExtension()]),
     );
     await host.run(
       tester,
