@@ -4,6 +4,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
 import 'account_browse_runner.dart';
+import 'browse_page_generations.dart';
 import 'browse_session_cache.dart';
 
 typedef _LibraryPageKey = ({String listKind, String? pageToken});
@@ -40,23 +41,24 @@ final class LibraryBrowseService {
   final FutureOr<void> Function(String uid) _touch;
   final DateTime Function() _now;
   final Duration backgroundRefreshCooldown;
-  final _pageGenerations = <(String, String), int>{};
-  final _pendingFirstPageGen = <(String, String), int>{};
-  final _pendingPageOps = <(String, String), int>{};
+  late final _pages = BrowsePageGenerations<(String, String)>(
+    hasCachedPage: (list) => _cache.hasEntryWhere(
+      cacheKind,
+      list.$1,
+      (key) => key is _LibraryPageKey && key.listKind == list.$2,
+    ),
+  );
   final _detailFetchedAt = <(String, _LibraryDetailKey), DateTime>{};
   final _detailBgAttemptAt = <(String, _LibraryDetailKey), DateTime>{};
-  int _nextPageGen = 0;
   late final void Function() _removeCacheListener;
 
   /// Number of live `(uid, listKind)` page generations currently tracked.
-  int get trackedGenerationCount => _pageGenerations.length;
+  int get trackedGenerationCount => _pages.length;
 
   /// Releases cache removal listeners and tracked generation metadata.
   void dispose() {
     _removeCacheListener();
-    _pageGenerations.clear();
-    _pendingFirstPageGen.clear();
-    _pendingPageOps.clear();
+    _pages.clear();
     _detailFetchedAt.clear();
     _detailBgAttemptAt.clear();
   }
@@ -255,7 +257,7 @@ final class LibraryBrowseService {
 
   void _onCacheEntryRemoved(String uid, Object call) {
     if (call is _LibraryPageKey) {
-      _pruneGenerationIfUnused((uid, call.listKind));
+      _pages.prune((uid, call.listKind));
     } else if (call is _LibraryDetailKey) {
       _detailFetchedAt.remove((uid, call));
       _detailBgAttemptAt.remove((uid, call));
@@ -280,32 +282,6 @@ final class LibraryBrowseService {
     };
     if (last == null) return true;
     return _now().difference(last) >= backgroundRefreshCooldown;
-  }
-
-  void _beginPageOp((String, String) genKey) {
-    _pendingPageOps[genKey] = (_pendingPageOps[genKey] ?? 0) + 1;
-  }
-
-  void _endPageOp((String, String) genKey) {
-    final remaining = (_pendingPageOps[genKey] ?? 0) - 1;
-    if (remaining <= 0) {
-      _pendingPageOps.remove(genKey);
-    } else {
-      _pendingPageOps[genKey] = remaining;
-    }
-    _pruneGenerationIfUnused(genKey);
-  }
-
-  void _pruneGenerationIfUnused((String, String) genKey) {
-    if ((_pendingPageOps[genKey] ?? 0) > 0) return;
-    final hasCached = _cache.hasEntryWhere(
-      cacheKind,
-      genKey.$1,
-      (key) => key is _LibraryPageKey && key.listKind == genKey.$2,
-    );
-    if (!hasCached) {
-      _pageGenerations.remove(genKey);
-    }
   }
 
   Future<BrowseResult<BrowsePage<T>>> _listPage<T>({
@@ -335,11 +311,11 @@ final class LibraryBrowseService {
 
     final _LibraryPageKey cacheKey = (listKind: listKind, pageToken: pageToken);
     final listGenKey = (uid, listKind);
-    if (pageToken != null && _pendingFirstPageGen.containsKey(listGenKey)) {
+    if (pageToken != null && _pages.isFirstPagePending(listGenKey)) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
     int? reservedFirstPageGen;
-    _beginPageOp(listGenKey);
+    _pages.begin(listGenKey);
     try {
       if (refresh) {
         if (pageToken == null) {
@@ -352,7 +328,7 @@ final class LibraryBrowseService {
           _cache.invalidate(cacheKind, uid, cacheKey);
         }
       } else {
-        final currentGen = _pageGenerations[listGenKey];
+        final currentGen = _pages[listGenKey];
         final cached = _cache.get<_CachedLibraryPage<T>>(
           cacheKind,
           uid,
@@ -367,18 +343,8 @@ final class LibraryBrowseService {
         }
       }
 
-      final int startGen;
-      if (pageToken == null) {
-        startGen = ++_nextPageGen;
-        _pageGenerations[listGenKey] = startGen;
-        _pendingFirstPageGen[listGenKey] = startGen;
-        reservedFirstPageGen = startGen;
-      } else {
-        startGen = _pageGenerations.putIfAbsent(
-          listGenKey,
-          () => ++_nextPageGen,
-        );
-      }
+      final startGen = _pages.start(listGenKey, firstPage: pageToken == null);
+      if (pageToken == null) reservedFirstPageGen = startGen;
 
       final result = await _runner.run<BrowsePage<T>>(
         uid,
@@ -397,8 +363,7 @@ final class LibraryBrowseService {
 
       switch (result) {
         case BrowseItems(:final value):
-          if (_isStale(uid, gen, cancel) ||
-              _pageGenerations[listGenKey] != startGen) {
+          if (_isStale(uid, gen, cancel) || _pages[listGenKey] != startGen) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
           if (pageToken == null) {
@@ -417,11 +382,7 @@ final class LibraryBrowseService {
           return result;
       }
     } finally {
-      if (reservedFirstPageGen != null &&
-          _pendingFirstPageGen[listGenKey] == reservedFirstPageGen) {
-        _pendingFirstPageGen.remove(listGenKey);
-      }
-      _endPageOp(listGenKey);
+      _pages.end(listGenKey, firstPageGeneration: reservedFirstPageGen);
     }
   }
 
