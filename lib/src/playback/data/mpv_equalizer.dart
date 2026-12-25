@@ -35,7 +35,7 @@ class MpvEqualizer {
   String _sent = '';
 
   /// The newest state not looked at yet. Its filter is worked out only when it
-  /// is sent: a drag brings many more states than sends.
+  /// is sent.
   EqualizerState? _next;
   Future<void>? _sending;
   Timer? _gapTimer;
