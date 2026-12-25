@@ -36,6 +36,7 @@ class SkinParticles {
   double? _warmedX;
   double? _warmedY;
   KSkinEmitter? _warmedEmitter;
+  double? _warmedRate;
 
   /// A number in [0, 1).
   double nextDouble() {
@@ -60,6 +61,7 @@ class SkinParticles {
     _warmedX = null;
     _warmedY = null;
     _warmedEmitter = null;
+    _warmedRate = null;
   }
 
   /// Clears live particles and restores the PRNG seed and clock time to zero.
@@ -83,6 +85,7 @@ class SkinParticles {
     required double x,
     required double y,
     double stepSize = skinMaxStep,
+    double rateScale = 1,
   }) {
     final end = validateSeekFrozenTime(targetTime);
     if (!stepSize.isFinite || stepSize <= 0) {
@@ -95,17 +98,31 @@ class SkinParticles {
       if (fullSteps < kSeekMaxWarmUpSteps) {
         var elapsed = 0.0;
         for (var i = 0; i < fullSteps; i++) {
-          step(dt, emitter, spawn: true, x: x, y: y);
+          step(dt, emitter, spawn: true, x: x, y: y, rateScale: rateScale);
           elapsed += dt;
         }
         final remaining = end - elapsed;
         if (remaining > 1e-9) {
-          step(remaining, emitter, spawn: true, x: x, y: y);
+          step(
+            remaining,
+            emitter,
+            spawn: true,
+            x: x,
+            y: y,
+            rateScale: rateScale,
+          );
         }
       } else {
         final cappedDt = end / kSeekMaxWarmUpSteps;
         for (var i = 0; i < kSeekMaxWarmUpSteps; i++) {
-          step(cappedDt, emitter, spawn: true, x: x, y: y);
+          step(
+            cappedDt,
+            emitter,
+            spawn: true,
+            x: x,
+            y: y,
+            rateScale: rateScale,
+          );
         }
       }
     }
@@ -114,6 +131,7 @@ class SkinParticles {
     _warmedX = x;
     _warmedY = y;
     _warmedEmitter = emitter;
+    _warmedRate = rateScale;
   }
 
   /// Runs [warmUpTo] unless already warmed up for the exact same frozen inputs.
@@ -123,26 +141,37 @@ class SkinParticles {
     required double x,
     required double y,
     double stepSize = skinMaxStep,
+    double rateScale = 1,
   }) {
     final end = validateSeekFrozenTime(targetTime);
-    if (_warmedTime == end &&
+    if (_warmedRate == rateScale &&
+        _warmedTime == end &&
         _warmedX == x &&
         _warmedY == y &&
         identical(_warmedEmitter, emitter)) {
       return;
     }
-    warmUpTo(end, emitter, x: x, y: y, stepSize: stepSize);
+    warmUpTo(
+      end,
+      emitter,
+      x: x,
+      y: y,
+      stepSize: stepSize,
+      rateScale: rateScale,
+    );
   }
 
   /// Moves every particle by [dt] seconds (at most [skinMaxStep]), drops the
   /// dead, and, when [spawn], may drop one at ([x], [y]): with probability
-  /// `dt * rate` per frame (rate capped at [skinMaxRate]).
+  /// `dt * rate` per frame (the emitter's rate times [rateScale], capped at
+  /// [skinMaxRate]).
   void step(
     double dt,
     KSkinEmitter emitter, {
     required bool spawn,
     required double x,
     required double y,
+    double rateScale = 1,
   }) {
     final step = dt.clamp(0.0, skinMaxStep);
     var i = 0;
@@ -165,7 +194,7 @@ class SkinParticles {
       data[o + 6] += data[o + 7] * step;
       i++;
     }
-    final rate = math.min(emitter.rate, skinMaxRate);
+    final rate = math.min(emitter.rate * rateScale, skinMaxRate);
     if (spawn &&
         count < skinMaxParticles &&
         step > 0 &&

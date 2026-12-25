@@ -107,7 +107,18 @@ class SkinOverlayPainter extends CustomPainter {
     final music = (this.music ?? SkinLoudness())
       ..advance(time, loudness, snap: clock?.isFrozen ?? false);
     final emitter = skin.emitter;
-    if (emitter != null) _particles(canvas, size, emitter, time, energy);
+    if (emitter != null) {
+      final follow =
+          skinFollowQuiet + (skinFollowLoud - skinFollowQuiet) * music.level;
+      _particles(
+        canvas,
+        size,
+        emitter,
+        time,
+        energy,
+        rateScale: emitter.followMusic ? 1 + music.weight * (follow - 1) : 1,
+      );
+    }
     final thumb = skin.thumb;
     final rect = thumbRect(size);
     if (thumb != null && rect != null && showThumb) {
@@ -173,8 +184,9 @@ class SkinOverlayPainter extends CustomPainter {
     Size size,
     KSkinEmitter emitter,
     double time,
-    double energy,
-  ) {
+    double energy, {
+    required double rateScale,
+  }) {
     final Offset(dx: x, dy: y) = _head(size);
     final spawn = playing && motion && showThumb;
     if (!motion || (energy <= 0 && !spawn)) {
@@ -184,7 +196,13 @@ class SkinOverlayPainter extends CustomPainter {
     }
     if (clock?.isFrozen ?? false) {
       if (spawn) {
-        particles.warmUpIfNeeded(time, emitter, x: x, y: y);
+        particles.warmUpIfNeeded(
+          time,
+          emitter,
+          x: x,
+          y: y,
+          rateScale: rateScale,
+        );
       } else {
         particles.clear();
         particles.lastTime = time;
@@ -192,7 +210,14 @@ class SkinOverlayPainter extends CustomPainter {
     } else {
       final dt = math.max(0.0, time - particles.lastTime);
       particles.lastTime = time;
-      particles.step(dt, emitter, spawn: spawn, x: x, y: y);
+      particles.step(
+        dt,
+        emitter,
+        spawn: spawn,
+        x: x,
+        y: y,
+        rateScale: rateScale,
+      );
     }
     final capped = capSkinSize(emitter.size);
     final tint = emitterTint;

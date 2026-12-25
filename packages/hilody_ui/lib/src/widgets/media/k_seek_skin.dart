@@ -69,6 +69,11 @@ const double skinSizeMin = 4;
 const double skinThumbMaxSize = 32;
 const int skinMaxParticles = 60;
 const double skinMaxRate = 20;
+
+/// What the rate of a following emitter is multiplied by in the quietest and
+/// the loudest part.
+const double skinFollowQuiet = 0.4;
+const double skinFollowLoud = 2;
 const double skinMaxLife = 3;
 const double skinMinLife = 0.05;
 const int skinMaxFrames = 64;

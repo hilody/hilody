@@ -426,6 +426,60 @@ void main() {
     },
   );
 
+  testWidgets('following particles come 0.4 to 2 times as often, still at most '
+      '20 a second', (tester) async {
+    List<double> dropped(
+      double rate, {
+      bool follow = false,
+      double? loudness,
+      required bool frozen,
+    }) {
+      final pool = SkinParticles();
+      final skin = KSeekSkin(
+        emitter: KSkinEmitter(
+          image: image,
+          size: const Size(6, 6),
+          rate: rate,
+          followMusic: follow,
+        ),
+      );
+      final clock = frozen
+          ? SeekClock.frozen(3)
+          : (SeekClock(tester)..energy = 1);
+      addTearDown(clock.dispose);
+      for (var i = 0; i < (frozen ? 1 : 80); i++) {
+        if (!frozen) clock.time += 0.05;
+        SkinOverlayPainter(
+          skin: skin,
+          thumbTint: null,
+          emitterTint: null,
+          progress: 0.5,
+          inset: 0,
+          playing: true,
+          motion: true,
+          showThumb: true,
+          particles: pool,
+          clock: clock,
+          loudness: loudness,
+        ).paint(_Canvas(), _band);
+      }
+      return pool.data.toList();
+    }
+
+    for (final frozen in [true, false]) {
+      List<double> plain(double rate) => dropped(rate, frozen: frozen);
+      List<double> following(double rate, double? loudness) =>
+          dropped(rate, follow: true, loudness: loudness, frozen: frozen);
+      expect(following(5, 0), plain(2), reason: 'frozen $frozen');
+      expect(following(5, 1), plain(10), reason: 'frozen $frozen');
+      expect(following(5, null), plain(5), reason: 'frozen $frozen');
+      expect(following(19, 1), plain(20), reason: 'frozen $frozen');
+      expect(plain(10), isNot(plain(5)));
+    }
+    // Without the key the loudness changes nothing.
+    expect(dropped(5, loudness: 1, frozen: true), dropped(5, frozen: true));
+  });
+
   testWidgets('particles: capped at 60, inside the box at max size, stopped '
       'by reduced motion', (tester) async {
     final skin = KSeekSkin(
