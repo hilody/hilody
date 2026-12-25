@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:hilody_ui/src/widgets/collections/k_media_card_frame.dart';
 import 'package:hilody_ui/src/widgets/collections/k_media_card_right_column.dart';
+import 'package:hilody_ui/src/widgets/collections/k_media_card_text.dart';
 
 import '../support/finders.dart';
 import '../support/host.dart';
@@ -75,6 +76,29 @@ Widget _card({
 Finder dashed() => find.byKey(KMediaCardFrame.dashedKey);
 
 void main() {
+  testWidgets('line3Error reddens the third line only', (tester) async {
+    for (final error in [false, true]) {
+      await tester.pumpWidget(
+        host(
+          KMediaCard(
+            title: 'Title',
+            line3: 'Reason',
+            line3Error: error,
+            trailing: const Icon(KIcons.moreVert),
+          ),
+        ),
+      );
+      final text = tester.widget<KMediaCardText>(find.byType(KMediaCardText));
+      final scheme = Theme.of(tester.element(find.byType(KMediaCardText)))
+          .colorScheme;
+      expect(text.line3Color, error ? scheme.error : null);
+      expect(
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+        1,
+      );
+    }
+  });
+
   group('text styles', () {
     testWidgets('metrics styles are what the card text uses', (tester) async {
       useWindow(tester, const Size(400, 800));
