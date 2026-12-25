@@ -12359,8 +12359,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebOpenBrowserFailed => 'Couldn’t open the browser';
 
   @override
-  String get pluginsWebPageGone =>
-      'The system stopped the web page, so it was closed.';
+  String get pluginsWebPageGone => 'The web page hit an error and was closed';
 
   @override
   String get pluginsWebDialogBlock => 'Block dialogs';

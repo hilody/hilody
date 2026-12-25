@@ -11433,7 +11433,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebOpenBrowserFailed => 'Không mở được trình duyệt';
 
   @override
-  String get pluginsWebPageGone => 'Trang web bị hệ thống dừng nên đã đóng.';
+  String get pluginsWebPageGone => 'Trang web gặp lỗi nên đã đóng';
 
   @override
   String get pluginsWebDialogBlock => 'Chặn hộp thoại';

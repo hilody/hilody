@@ -80,7 +80,7 @@ void main() {
 
     expect(rig.screenOpen, isFalse);
     expect(
-      find.text('The system stopped the web page, so it was closed.'),
+      find.text('The web page hit an error and was closed'),
       findsOneWidget,
     );
   });
@@ -256,6 +256,19 @@ void main() {
     await rig.settle();
 
     expect(find.text('Connection is not secure'), findsNothing);
+  });
+
+  testWidgets('Retry asks the device for a WebView again', (tester) async {
+    final rig = WebRig(tester);
+    rig.web.hasWebView = false;
+    await rig.openWithoutView();
+
+    rig.web.hasWebView = true;
+    await tester.tap(find.text('Retry'));
+    await rig.settle();
+
+    expect(rig.web.views, hasLength(1));
+    expect(find.textContaining('Android System WebView'), findsNothing);
   });
 
   testWidgets('■ and a blocked intent link show no error page', (tester) async {

@@ -1392,7 +1392,7 @@
   "pluginsWebUnavailableBody": "Android System WebView is missing or turned off on this device.",
   "pluginsWebOpenBrowser": "Open in browser",
   "pluginsWebOpenBrowserFailed": "Couldn’t open the browser",
-  "pluginsWebPageGone": "The system stopped the web page, so it was closed.",
+  "pluginsWebPageGone": "The web page hit an error and was closed",
   "pluginsWebDialogBlock": "Block dialogs",
   "pluginsWebDialogClose": "Close",
   "pluginsWebDialogAccept": "Accept",

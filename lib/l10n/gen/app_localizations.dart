@@ -17035,7 +17035,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsWebPageGone.
   ///
   /// In en, this message translates to:
-  /// **'The system stopped the web page, so it was closed.'**
+  /// **'The web page hit an error and was closed'**
   String get pluginsWebPageGone;
 
   /// No description provided for @pluginsWebDialogBlock.

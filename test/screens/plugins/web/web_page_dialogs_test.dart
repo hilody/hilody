@@ -45,6 +45,10 @@ void main() {
       ),
     )!;
     await rig.settle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'a',
+    );
     await tester.enterText(find.byType(TextField), 'Ed');
     await tester.tap(find.text('Accept'));
     await rig.settle();
@@ -75,6 +79,26 @@ void main() {
     await rig.settle();
     expect(fourth!.action, JsConfirmResponseAction.CANCEL);
     expect(find.text('n4'), findsNothing);
+  });
+
+  testWidgets('a long host and text leave the buttons on screen', (
+    tester,
+  ) async {
+    final rig = await open(tester, textScale: 2);
+    for (var i = 0; i < 2; i++) {
+      final answer = confirm(rig, 'n$i');
+      await rig.settle();
+      await tester.tap(find.text('Cancel'));
+      await rig.settle();
+      await answer;
+    }
+    confirm(rig, 'very long sentence of the page ' * 60);
+    await rig.settle();
+
+    for (final button in ['Block dialogs', 'Cancel', 'Accept']) {
+      expect(find.text(button).hitTestable(), findsOneWidget, reason: button);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Back closes the dialog, not the screen', (tester) async {
