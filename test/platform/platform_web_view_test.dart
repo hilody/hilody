@@ -385,6 +385,18 @@ void main() {
     expect(platform.log, ['reload']);
   });
 
+  testWidgets('reload keeps to the page on screen', (tester) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    // Given up, or a download: the address never gets on screen.
+    await session.load(Uri.parse('https://b.test/f.zip'));
+    await session.stop();
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['reload']);
+  });
+
   testWidgets('no load is waited for after it ended without a page', (
     tester,
   ) async {

@@ -111,11 +111,12 @@ class WebViewSession extends ChangeNotifier {
   Future<void> reload() async {
     if (closed) return;
     // The engine reloads the page on screen only.
+    final shown = _state.url;
     final pending = _errorPending
         ? _state.errorUrl
-        : (_committed ? null : _target);
+        : (shown == null ? _target : null);
     if (pending != null) return load(pending);
-    _newLoad(_target);
+    _newLoad(shown ?? _target);
     await _quiet(() async => _controller?.reload());
   }
 
