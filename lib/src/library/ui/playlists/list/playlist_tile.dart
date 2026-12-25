@@ -21,6 +21,7 @@ class PlaylistTile extends ConsumerWidget {
     this.showPlay = true,
     this.detailLine,
     this.detailAction,
+    this.dimmed = false,
   });
 
   final PlaylistSummary playlist;
@@ -36,6 +37,9 @@ class PlaylistTile extends ConsumerWidget {
 
   /// A button before the ⋮.
   final Widget? detailAction;
+
+  /// Dims the row, which still answers a tap.
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,6 +59,7 @@ class PlaylistTile extends ConsumerWidget {
       onOpen: (at) =>
           openPlaylistListMenu(context, playlist, viaKeyboard: at == null),
       child: KMediaCard(
+        dimmed: dimmed,
         title: playlist.name,
         line2: subtitle ?? playlistStatsLine(l10n, playlist),
         line3: detailLine ?? line3,
