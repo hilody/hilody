@@ -20,6 +20,7 @@ const _libraryLists = {
   '/library/genres',
   '/library/languages',
   '/library/folders',
+  '/library/offline',
 };
 
 /// A top-level route pushed above the shell that does not produce a

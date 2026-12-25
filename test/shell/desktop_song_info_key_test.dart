@@ -6,8 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
-import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
