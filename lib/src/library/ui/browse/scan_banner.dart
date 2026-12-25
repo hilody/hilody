@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../platform/domain/media_permissions.dart';
+import '../../../platform/state/media_permissions_provider.dart';
 import '../../domain/scan_status.dart';
 import '../../state/music_folders_providers.dart';
 import '../../state/scan_providers.dart';
+
+final _log = Logger('library.ui');
 
 /// Thin line under the sub-tabs while a scan runs: what it is doing and, once
 /// known, how far it is. Nothing is drawn otherwise. The progress bar is
@@ -65,15 +72,74 @@ class ScanBanner extends ConsumerWidget {
 }
 
 /// Music permission is missing (Android): a thin error line above the list,
-/// which keeps showing the songs already known. The grant button is dimmed
-/// until the app can ask for the permission from here.
-class _PermissionBanner extends StatelessWidget {
+/// which keeps showing the songs already known. The button asks for the
+/// permission, or opens the system settings once Android stops asking.
+class _PermissionBanner extends ConsumerStatefulWidget {
   const _PermissionBanner({required this.l10n});
 
   final AppLocalizations l10n;
 
   @override
+  ConsumerState<_PermissionBanner> createState() => _PermissionBannerState();
+}
+
+class _PermissionBannerState extends ConsumerState<_PermissionBanner> {
+  late final AppLifecycleListener _lifecycle;
+  bool _busy = false;
+  bool _rescanned = false;
+  bool _blocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _recheck);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ask() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final notifier = ref.read(mediaPermissionStateProvider.notifier);
+      if (_blocked) {
+        // The answer comes back through [_recheck].
+        await notifier.openSettings();
+      } else {
+        _rescanWhenGranted(await notifier.request());
+      }
+    } on Object catch (e) {
+      // The type only: the message may name paths or the device.
+      _log.warning('permission request failed: ${e.runtimeType}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _recheck() async {
+    if (!mounted || _busy) return;
+    _rescanWhenGranted(
+      await ref.read(mediaPermissionStateProvider.notifier).refresh(),
+    );
+  }
+
+  /// The strip is drawn from the last scan, so only a new one takes it away.
+  void _rescanWhenGranted(MediaPermissionState? now) {
+    if (!mounted || _rescanned || now == null || now.audioBlocked) return;
+    _rescanned = true;
+    unawaited(ref.read(libraryScanCommandsProvider).rescan());
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    _blocked =
+        ref.watch(mediaPermissionStateProvider).value?.audio ==
+        MediaPermissionStatus.permanentlyDenied;
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
@@ -102,11 +168,12 @@ class _PermissionBanner extends StatelessWidget {
                       ?.copyWith(color: scheme.onErrorContainer),
                 ),
               ),
-              Tooltip(
-                message: l10n.appComingSoon,
-                child: TextButton(
-                  onPressed: null,
-                  child: Text(l10n.libraryGrantPermission),
+              TextButton(
+                onPressed: _busy ? null : _ask,
+                child: Text(
+                  _blocked
+                      ? l10n.homePermissionOpenSettings
+                      : l10n.libraryGrantPermission,
                 ),
               ),
             ],
