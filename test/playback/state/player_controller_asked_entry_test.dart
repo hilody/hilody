@@ -268,6 +268,126 @@ void main() {
     });
   });
 
+  group('playNext and enqueue into an empty queue ask for the first song', () {
+    for (final (name, add) in [
+      ('playNext', (Harness h) => h.c.playNext(h.tracks)),
+      ('enqueue', (Harness h) => h.c.enqueue(h.tracks)),
+    ]) {
+      test(name, () async {
+        final h = await make();
+        await add(h);
+        await h.settle();
+        await fail(h);
+        expectStopped(h, 0);
+      });
+    }
+  });
+
+  group('the ask does not outlive its entry', () {
+    test('100 songs, repeat all, handed over without a gap', () async {
+      final h = await make(tracks: 100);
+      await h.play();
+      await h.settle();
+      await opens(h);
+      await h.c.setRepeat(RepeatMode.all);
+      await h.settle();
+      late EngineToken next;
+      for (var i = 0; i < 100; i++) {
+        next = h.engine.nexts.last!.token;
+        h.engine.emit(EngineAdvanced(next));
+        // The first song comes round again and has not opened when it fails.
+        if (i < 99) {
+          h.engine.emit(EngineLoaded(next, const Duration(seconds: 200)));
+        }
+        await h.settle();
+      }
+      expect(h.c.queueState.current, 0);
+      h.engine.emit(EngineFailed(next, 'could not open the file'));
+      await h.settle();
+      expect(stops(h), isEmpty);
+    });
+
+    test('the engine moved on before the asked song opened', () async {
+      final h = await make(tracks: 2);
+      await h.play();
+      await h.settle();
+      await h.c.setRepeat(RepeatMode.all);
+      await h.settle();
+      h.engine.emit(EngineAdvanced(h.engine.nexts.last!.token));
+      await h.settle();
+      // Back to the first song without a jump: the second one is gone.
+      answers[h.tracks[1]] = const Unplayable(UnplayableReason.missing);
+      await h.c.setRepeat(RepeatMode.all);
+      await h.settle();
+      answers.clear();
+      expect(h.c.queueState.current, 0);
+      await fail(h);
+      expect(stops(h), isEmpty);
+    });
+
+    test('the asked song is removed: its successor is skipped', () async {
+      final h = await make();
+      await h.play();
+      await h.settle();
+      await h.c.remove({h.c.queueState.items[0].entryId});
+      await h.settle();
+      await fail(h);
+      expect(stops(h), isEmpty);
+    });
+
+    test('the removal is undone: the song is not asked any more', () async {
+      final h = await make();
+      await h.play();
+      await h.settle();
+      final undo = await h.c.remove({h.c.queueState.items[0].entryId});
+      await h.settle();
+      await h.c.undo(undo!);
+      await h.settle();
+      expect(h.c.queueState.current, 0);
+      await fail(h);
+      expect(stops(h), isEmpty);
+    });
+  });
+
+  group('offline, then the next song of the notice', () {
+    Future<Harness> offline({required int remote, required int locals}) async {
+      final port = FakeRemotePlayback()
+        ..fallback = const RemoteFailure(
+          RemoteFailureKind.offline,
+          installId: 'inst-1',
+          sourceName: 'Zing',
+        );
+      final h = await Harness.create(
+        tracks: locals,
+        remoteTracks: remote,
+        remote: port,
+      );
+      addTearDown(h.close);
+      await h.play();
+      await h.settle();
+      await fail(h);
+      await h.settle();
+      h.notices.whereType<PausedOffline>().single.next!();
+      await h.settle();
+      return h;
+    }
+
+    test('a local song plays', () async {
+      final h = await offline(remote: 1, locals: 1);
+      expect(h.engine.loads.last.path, '/music/t0.mp3');
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    test('an online song pauses again with the same notice', () async {
+      final h = await offline(remote: 2, locals: 0);
+      expect(h.c.queueState.current, 1);
+      await fail(h);
+      await h.settle();
+      expect(h.notices.whereType<PausedOffline>(), hasLength(2));
+      expect(h.c.intent, PlayIntent.paused);
+    });
+  });
+
   test('without the permission even an unasked song stops', () async {
     final h = await make();
     fileState = LocalFileState.noPermission;
