@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -127,6 +128,27 @@ void main() {
     host.setLine(5);
     await settleScroll(tester);
     expectStates(5);
+  });
+
+  testWidgets('pressing a bubble seeks to its line', (tester) async {
+    await open(tester);
+    await tester.tap(_bubble(_row(3)));
+    await tester.pump();
+    expect(host.player.seekTargets, [const Duration(seconds: 9)]);
+    await settleScroll(tester);
+  });
+
+  testWidgets('the keyboard puts a ring around the focused bubble', (
+    tester,
+  ) async {
+    await open(tester);
+    Iterable<KFocusRing> ringed() => tester
+        .widgetList<KFocusRing>(find.byType(KFocusRing))
+        .where((ring) => ring.focused);
+    expect(ringed(), isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ringed(), hasLength(1));
   });
 
   testWidgets('stanzas take sides, with a colour each', (tester) async {
