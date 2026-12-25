@@ -246,6 +246,17 @@ void main() {
         const Unplayable(UnplayableReason.proLocked),
         PlayFailureKind.sourceLocked,
       ),
+      (
+        const Unplayable(UnplayableReason.sourceLocked, sourceName: 'Drive'),
+        PlayFailureKind.accountLocked,
+      ),
+      (
+        const Unplayable(
+          UnplayableReason.sourceNotRegistered,
+          sourceName: 'Drive',
+        ),
+        PlayFailureKind.accountUnsupported,
+      ),
     ]) {
       test('${answer.reason.name} ${answer.origin ?? ''}', () async {
         final h = await make();

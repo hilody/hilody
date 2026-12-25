@@ -81,7 +81,7 @@ Playable decidePlayable(PlayableRow? row) {
     return Unplayable(switch (block) {
       CloudSourceBlock.notRegistered => UnplayableReason.sourceNotRegistered,
       CloudSourceBlock.locked => UnplayableReason.sourceLocked,
-    });
+    }, sourceName: row.sourceName);
   }
   if (cloud && row.scanError == 'cloud_gone') {
     final uid = row.sourceUid;

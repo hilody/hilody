@@ -19,6 +19,12 @@ enum PlayFailureKind {
   /// The free edition does not play this source.
   sourceLocked,
 
+  /// Its cloud account needs Hilody Pro.
+  accountLocked,
+
+  /// This build cannot use its kind of cloud account.
+  accountUnsupported,
+
   /// The system took the permission to read music files.
   noPermission,
 }

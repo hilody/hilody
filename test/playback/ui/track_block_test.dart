@@ -297,6 +297,12 @@ void main() {
       (PlayFailureKind.sourceRemoved, l.libraryRowPluginGone, true),
       (PlayFailureKind.sourceLocked, 'Audius', false),
       (PlayFailureKind.noPermission, 'No permission to read music', true),
+      (
+        PlayFailureKind.accountLocked,
+        '${l.onlineSourcesLockedHint} · Audius',
+        false,
+      ),
+      (PlayFailureKind.accountUnsupported, l.cloudUnsupported('Audius'), false),
     ]) {
       final block = failureBlock(l, PlayFailure(kind, sourceName: 'Audius'));
       expect((block.line, block.broken), (line, broken), reason: kind.name);

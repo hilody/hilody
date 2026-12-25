@@ -612,9 +612,17 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
     PlayFailureKind.sourceLocked => l10n.onlineSourcesFreeLine(
       freeStreamingLimit,
     ),
+    PlayFailureKind.accountLocked when f.sourceName != null =>
+      l10n.cloudNeedsProTap(f.sourceName!),
+    PlayFailureKind.accountUnsupported when f.sourceName != null =>
+      l10n.cloudUnsupportedTap(f.sourceName!),
     PlayFailureKind.noPermission => l10n.playbackNoticeStoppedNoPermission,
-    // A gone song with no name to give has no words of its own.
-    PlayFailureKind.gone => l10n.playbackNoticeFailed(_short(n.title)),
+    // These have no words of their own without a name to give.
+    PlayFailureKind.gone ||
+    PlayFailureKind.accountLocked ||
+    PlayFailureKind.accountUnsupported => l10n.playbackNoticeFailed(
+      _short(n.title),
+    ),
     PlayFailureKind.format ||
     PlayFailureKind.refused ||
     PlayFailureKind.busy ||

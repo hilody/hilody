@@ -101,6 +101,12 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     PlayFailureKind.sourceRemoved => l.libraryRowPluginGone,
     // Only the source, as on a locked row: a tap names Pro.
     PlayFailureKind.sourceLocked => named ? name : l.libraryRowCannotPlay,
+    // The words of the account's own block.
+    PlayFailureKind.accountLocked when named =>
+      '${l.onlineSourcesLockedHint} · $name',
+    PlayFailureKind.accountUnsupported when named => l.cloudUnsupported(name),
+    PlayFailureKind.accountLocked ||
+    PlayFailureKind.accountUnsupported ||
     PlayFailureKind.gone ||
     PlayFailureKind.busy ||
     PlayFailureKind.format ||
@@ -112,7 +118,9 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     broken:
         failure.kind != PlayFailureKind.busy &&
         failure.kind != PlayFailureKind.offline &&
-        failure.kind != PlayFailureKind.sourceLocked,
+        failure.kind != PlayFailureKind.sourceLocked &&
+        failure.kind != PlayFailureKind.accountLocked &&
+        failure.kind != PlayFailureKind.accountUnsupported,
     message: line,
     blocksPlayback: false,
     fromFailure: true,

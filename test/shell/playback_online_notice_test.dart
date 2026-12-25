@@ -334,6 +334,11 @@ void main() {
           PlayFailureKind.sourceLocked,
           'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.',
         ),
+        (PlayFailureKind.accountLocked, 'Tài khoản “Drive” cần Hilody Pro.'),
+        (
+          PlayFailureKind.accountUnsupported,
+          'Bản Hilody này không hỗ trợ tài khoản “Drive”.',
+        ),
         (PlayFailureKind.noPermission, 'Hilody không còn quyền đọc nhạc.'),
       ]) {
         expect(noticeText(vi, stop(kind, sourceName: 'Drive')), words);
