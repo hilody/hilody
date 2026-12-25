@@ -22,15 +22,25 @@ const double _headerHeight = 56;
 /// Height from 200 % text on, so the title and artist lines fit.
 const double _headerTallHeight = 72;
 
+/// Height on a phone held sideways: one line, no cover.
+const double _headerLowHeight = 48;
+
 /// Header of the lyrics screen: `[⌄] · cover 40 · title / artist · [source]
 /// [Dịch] · [♥]`. The source button opens "Lời cho bài này" for the playing
 /// song; the translate button opens "Dịch lời" (dimmed and inert without
 /// lyrics).
 /// The three action buttons sit together, with no gap but their own padding.
 class LyricsScreenHeader extends ConsumerWidget {
-  const LyricsScreenHeader({super.key, required this.onClose});
+  const LyricsScreenHeader({
+    super.key,
+    required this.onClose,
+    this.low = false,
+  });
 
   final VoidCallback onClose;
+
+  /// A phone held sideways: `[⌄] · title · artist · buttons`.
+  final bool low;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +51,11 @@ class LyricsScreenHeader extends ConsumerWidget {
     final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
     final tall = MediaQuery.textScalerOf(context).scale(1) >= 2;
     return SizedBox(
-      height: tall ? _headerTallHeight : _headerHeight,
+      height: low
+          ? _headerLowHeight
+          : tall
+          ? _headerTallHeight
+          : _headerHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: KLayout.mobileHeaderEdge,
@@ -54,36 +68,57 @@ class LyricsScreenHeader extends ConsumerWidget {
               tooltip: l10n.playbackMinimize,
               onPressed: onClose,
             ),
-            TrackCover(
-              art: TrackArt.ofOrNone(info),
-              size: CoverSize.thumb,
-              dimension: KSpace.x8,
-              radius: KRadius.xs,
-            ),
+            if (!low)
+              TrackCover(
+                art: TrackArt.ofOrNone(info),
+                size: CoverSize.thumb,
+                dimension: KSpace.x8,
+                radius: KRadius.xs,
+              ),
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    info?.title ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (info?.artist != null)
-                    Text(
-                      info!.artist!,
+              child: low
+                  ? Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: info?.title ?? '',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          if (info?.artist case final artist?
+                              when artist.isNotEmpty)
+                            TextSpan(
+                              text: ' · $artist',
+                              style: TextStyle(color: scheme.onSurfaceVariant),
+                            ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: text.bodyMedium,
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          info?.title ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (info?.artist != null)
+                          Text(
+                            info!.artist!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
             ),
             Row(
               mainAxisSize: MainAxisSize.min,

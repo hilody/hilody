@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Flat 2 dp progress line for the mini player's bottom edge. [value] is
+/// Flat 3 dp progress line, shown only: at the foot of the lyrics screen of a
+/// phone held sideways. [value] is
 /// 0..1 (clamped); it has no animation of its own because the position
 /// stream already ticks.
 class KProgressLine extends StatelessWidget {
   const KProgressLine({super.key, required this.value});
 
-  static const double height = 2;
+  static const double height = 3;
 
   final double value;
 
@@ -18,7 +19,7 @@ class KProgressLine extends StatelessWidget {
       child: SizedBox(
         height: height,
         child: ColoredBox(
-          color: scheme.primary.withValues(alpha: 0.24),
+          color: scheme.surfaceContainerHighest,
           child: Align(
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(

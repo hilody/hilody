@@ -65,6 +65,36 @@ void main() {
     );
   });
 
+  for (final (size, expected, scale) in [
+    (const Size(873, 393), (22.0, 24.0), 1.5),
+    (const Size(800, 1280), (34.0, 56.0), 2.0),
+  ]) {
+    testWidgets('the screen at $size with 200 % text', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      (double, double)? metrics;
+      double? seen;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: KLyricsMetricsBuilder(
+            surface: KLyricsSurface.screen,
+            builder: (context, m) {
+              metrics = (m.lineSize, m.sidePadding);
+              seen = MediaQuery.textScalerOf(context).scale(10) / 10;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(metrics, expected);
+      expect(seen, scale);
+    });
+  }
+
   testWidgets('the builder measures its own box, not the window', (
     tester,
   ) async {

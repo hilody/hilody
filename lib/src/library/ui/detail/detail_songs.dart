@@ -162,13 +162,10 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     final sort = ref.watch(detailSortProvider(page));
     // The songs went away: the filter has nothing to narrow and goes too.
     _filter.closeWhenEmpty(empty: !widget.hasSongs, alive: () => mounted);
-    final barHeight = KListSortFilterBar.heightFor(
-      MediaQuery.textScalerOf(context),
-    );
     SongListKey key() =>
         (scope: widget.scope, sort: sort, filter: _filter.text);
     _feed.read(ref, key());
-    final target = _fast.targets.single..pinnedExtent = barHeight;
+    final target = _fast.targets.single;
     final fastScroll = _fast.config(
       context,
       ref,
@@ -195,7 +192,11 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     final slivers = <Widget>[
       if (widget.hasSongs) ...[
         KStickyBarSliver(
-          height: barHeight,
+          target: target,
+          grow: isBigText(MediaQuery.textScalerOf(context)),
+          height: KListSortFilterBar.heightFor(
+            MediaQuery.textScalerOf(context),
+          ),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
             child: KListSortFilterBar(

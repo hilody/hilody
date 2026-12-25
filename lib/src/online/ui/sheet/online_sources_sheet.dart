@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/text/text_fold.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
@@ -71,7 +72,7 @@ class _SheetBody extends ConsumerStatefulWidget {
 
 class _SheetBodyState extends ConsumerState<_SheetBody> {
   // Both reset on each open: the sheet is built fresh.
-  late _Chip _chip = ref.read(cloudKindSettingProvider) != null
+  late _Chip _chip = ref.read(activeCloudSourceProvider) != null
       ? _Chip.cloud
       : _Chip.music;
   final _query = TextEditingController();
@@ -92,7 +93,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     final view = ref.watch(onlineSourcesProvider).value;
     final rows = view?.rows ?? const <SourceRowData>[];
     final count = _chip == _Chip.cloud
-        ? cloudRowCount
+        ? cloudRowCount(ref.read(extensionRegistryProvider))
         : (view == null ? null : rows.length);
     final empty = view != null && rows.isEmpty;
     return Column(
@@ -168,7 +169,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
       );
     }
     if (view == null) return const SizedBox.shrink();
-    final cloudActive = ref.watch(cloudKindSettingProvider) != null;
+    final cloudActive = ref.watch(activeCloudSourceProvider) != null;
     final now = ref.watch(onlineClockProvider)();
     final shown = [
       for (final r in view.rows)

@@ -25,10 +25,14 @@ class NowPlayingControls extends StatelessWidget {
     this.flight,
     this.compact = false,
     this.onSkip,
+    this.discSize = nowPlayingControlsHeight,
   });
 
   /// The pieces that fly to the queue sheet; null for none.
   final FlightSource? flight;
+
+  /// The play disc where not [compact].
+  final double discSize;
 
   /// The smaller footer layout.
   final bool compact;
@@ -52,7 +56,7 @@ class NowPlayingControls extends StatelessWidget {
             filled: true,
             iconSize: compact ? KIconSize.lg : KIconSize.xl,
             // The filled disc is a size of its own, not an icon size.
-            size: compact ? lyricsFooterPlaySize : nowPlayingControlsHeight,
+            size: compact ? lyricsFooterPlaySize : discSize,
           ),
         ),
         _fly(

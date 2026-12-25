@@ -20,6 +20,7 @@ const _libraryLists = {
   '/library/genres',
   '/library/languages',
   '/library/folders',
+  '/library/offline',
 };
 
 /// A top-level route pushed above the shell that does not produce a
@@ -118,8 +119,10 @@ void main() {
   });
 
   Page<void>? pageOf(GoRoute route, String full) {
+    // A cloud page is only built for a registered kind, others are redirected.
     final params = {
-      for (final m in RegExp(r':(\w+)').allMatches(full)) m[1]!: 'x',
+      for (final m in RegExp(r':(\w+)').allMatches(full))
+        m[1]!: m[1] == 'kind' ? 'webdav' : 'x',
     };
     final state = GoRouterState(
       config,

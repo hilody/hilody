@@ -47,7 +47,7 @@ class CloudAccountFormPage extends ConsumerWidget {
     if (account == null) {
       return CloudAccountPage(
         title: l.cloudEdit,
-        subtitle: kind.shortTitle,
+        subtitle: kind.shortTitle(context),
         children: [
           if (rows.isLoading)
             KProgressBar(semanticLabel: l.cloudLoading)
@@ -104,9 +104,8 @@ class _FormState extends ConsumerState<_AccountForm> {
   ({SourceErrorKind? kind})? failure;
   AccountPrefill? different;
   bool get busy => checking != null;
-  bool get dav => widget.kind == CloudKind.webdav;
-  bool get hasLibraryFolders =>
-      widget.kind.primaryBrowseView == CloudBrowseView.folder;
+  // This form serves Subsonic and WebDAV; only WebDAV scans.
+  bool get dav => widget.kind.traits.scansIntoLibrary;
   bool get editing => widget.account != null;
   bool _originChanged(SourceAddress? url) {
     final root = widget.account?.root;
@@ -503,7 +502,9 @@ class _FormState extends ConsumerState<_AccountForm> {
       },
       child: CloudAccountPage(
         title: editing ? l.cloudEdit : l.cloudAdd,
-        subtitle: editing ? widget.kind.shortTitle : widget.kind.title,
+        subtitle: editing
+            ? widget.kind.shortTitle(context)
+            : widget.kind.title(context),
         children: [
           if (a == null)
             Text(
@@ -617,7 +618,7 @@ class _FormState extends ConsumerState<_AccountForm> {
           else
             button,
           if (a != null) ...[
-            if (hasLibraryFolders) ...[
+            if (dav) ...[
               const KGap(KSpace.x5),
               CloudLibrarySection(
                 account: a,

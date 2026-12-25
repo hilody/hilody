@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
+import '../../layout/large_text.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
+import '../k_end_wrap.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
 import '../k_tonal_toggle_button.dart';
@@ -16,6 +18,9 @@ import 'k_list_sort_chip.dart';
 /// ([sortLabel] only), the reverse button and the filter toggle (small icon
 /// buttons, the same on every shell). [height] tall on both shells. No
 /// scrolling of its own; the page makes it sticky if it wants.
+///
+/// From `kBigTextScale` the right group takes a second line when both do not
+/// fit, so [height] is then a minimum and [leading] must not expand.
 class KListSortFilterBar extends StatefulWidget {
   const KListSortFilterBar({
     super.key,
@@ -65,8 +70,9 @@ class KListSortFilterBar extends StatefulWidget {
   /// Bar height on both shells, at 100 % text.
   static const double height = 40;
 
-  /// Bar height at [scaler], for a caller that reserves the room itself: its
-  /// tallest text is one `labelLarge` line (14 / 20), the buttons do not scale.
+  /// Smallest bar height at [scaler]: one `labelLarge` line (14 / 20), the
+  /// buttons do not scale. From `kBigTextScale` the bar can be taller (a
+  /// second line, a wrapped count): measure it, do not reserve this.
   static double heightFor(TextScaler scaler) =>
       math.max(height, (scaler.scale(14) * 20 / 14).ceilToDouble());
 
@@ -95,47 +101,57 @@ class _KListSortFilterBarState extends State<KListSortFilterBar> {
               1 +
               (widget.view == null ? 0 : 1) +
               (widget.onReverse == null ? 0 : 1);
+          final big = isBigText(MediaQuery.textScalerOf(context));
+          final room = bar.maxWidth - KListSortFilterBar.buttonSize * buttons;
+          // At big text the controls can take a line of their own, so only
+          // their own buttons come off the chip's width.
           final maxChipWidth = math.max(
             48.0,
-            math.min(
-              bar.maxWidth / 2,
-              bar.maxWidth -
-                  leadingMin -
-                  KListSortFilterBar.buttonSize * buttons -
-                  KSpace.x3,
-            ),
+            big
+                ? room
+                : math.min(bar.maxWidth / 2, room - leadingMin - KSpace.x3),
           );
+          final controls = <Widget>[
+            ?widget.view,
+            ListSortChip(
+              chipKey: _chipKey,
+              label: label,
+              semanticLabel: widget.sortTooltip == null
+                  ? label
+                  : '${widget.sortTooltip}: $label',
+              tooltip: widget.sortTooltip ?? '',
+              maxWidth: maxChipWidth,
+              minHeight: KListSortFilterBar.chipHeight,
+              onTap: () => widget.onSortPressed(_chipKey),
+            ),
+            if (widget.onReverse != null)
+              KIconButton(
+                tooltip: widget.reverseTooltip!,
+                onPressed: widget.onReverse,
+                icon: widget.ascending ? KIcons.sortAsc : KIcons.sortDesc,
+                size: KIconSize.sm,
+                padding: const EdgeInsets.all(KSpace.x2),
+              ),
+            KTonalToggleButton(
+              tooltip: widget.filterTooltip,
+              selected: widget.filterOpen,
+              onPressed: widget.onFilterToggle,
+              icon: KIcons.filter,
+              disc: KListSortFilterBar.buttonSize,
+            ),
+          ];
+          if (big) {
+            return KEndWrap(
+              spacing: KSpace.x3,
+              start: widget.leading,
+              end: Row(mainAxisSize: MainAxisSize.min, children: controls),
+            );
+          }
           return Row(
             children: [
               Expanded(child: widget.leading),
               const KGap(KSpace.x3),
-              ?widget.view,
-              ListSortChip(
-                chipKey: _chipKey,
-                label: label,
-                semanticLabel: widget.sortTooltip == null
-                    ? label
-                    : '${widget.sortTooltip}: $label',
-                tooltip: widget.sortTooltip ?? '',
-                maxWidth: maxChipWidth,
-                minHeight: KListSortFilterBar.chipHeight,
-                onTap: () => widget.onSortPressed(_chipKey),
-              ),
-              if (widget.onReverse != null)
-                KIconButton(
-                  tooltip: widget.reverseTooltip!,
-                  onPressed: widget.onReverse,
-                  icon: widget.ascending ? KIcons.sortAsc : KIcons.sortDesc,
-                  size: KIconSize.sm,
-                  padding: const EdgeInsets.all(KSpace.x2),
-                ),
-              KTonalToggleButton(
-                tooltip: widget.filterTooltip,
-                selected: widget.filterOpen,
-                onPressed: widget.onFilterToggle,
-                icon: KIcons.filter,
-                disc: KListSortFilterBar.buttonSize,
-              ),
+              ...controls,
             ],
           );
         },

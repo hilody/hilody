@@ -51,8 +51,10 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
     if (seen.add(e.info.id.value)) firstRow.add(i);
   }
   final gutter = libraryRowGutter(context);
+  final big = isBigText(MediaQuery.textScalerOf(context));
   return [
     KStickyBarSliver(
+      grow: isBigText(MediaQuery.textScalerOf(context)),
       height: KListSortFilterBar.heightFor(MediaQuery.textScalerOf(context)),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: libraryBarGutter(context)),
@@ -60,8 +62,8 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
           alignment: AlignmentDirectional.centerStart,
           child: Text(
             l10n.savedQueueBar(detail.summary.trackCount),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: big ? null : 1,
+            overflow: big ? null : TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
