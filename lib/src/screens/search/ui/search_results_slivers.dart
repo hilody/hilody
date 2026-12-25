@@ -93,7 +93,9 @@ class SearchResults {
       // An error over values already read keeps them.
       failed:
           (!matches.hasValue && matches.hasError) ||
-          (rows == null && shelf.hasError),
+          (rows == null && shelf.hasError) ||
+          // Not the 20 of the shelf passed off as the whole grid.
+          (full != null && !full.hasValue && full.hasError),
     );
   }
 

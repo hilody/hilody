@@ -229,4 +229,20 @@ void main() {
     );
     await h.end();
   });
+
+  testWidgets('a failed read of the whole grid says so', (tester) async {
+    final h = await pumpSearch(tester);
+    h.search.albumCount = 30;
+    h.search.failFullCards = true;
+    await h.type('song');
+    await tester.tap(find.widgetWithText(KChip, 'Album 30'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tìm được album'), findsOneWidget);
+    h.search.failFullCards = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tìm được album'), findsNothing);
+    expect(find.text('Album song'), findsOneWidget);
+    await h.end();
+  });
 }

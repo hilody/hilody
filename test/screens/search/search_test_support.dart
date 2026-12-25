@@ -27,6 +27,7 @@ class FakeSearch implements LibrarySearch {
   Completer<LibraryKeyMatches>? heldAlbums;
   bool failSongs = false;
   bool failAlbums = false;
+  bool failFullCards = false;
   int albumCount = 1;
   int artistCount = 0;
 
@@ -64,6 +65,8 @@ class FakeSearch implements LibrarySearch {
 
   @override
   Future<List<AlbumSummary>> albumCards(List<String> keys) async => [
+    if (failFullCards && keys.length > librarySearchShelfLimit)
+      throw StateError('cards'),
     for (final key in keys)
       AlbumSummary(
         key: key,
