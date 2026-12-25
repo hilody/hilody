@@ -21532,7 +21532,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillImpIgnored.
   ///
   /// In en, this message translates to:
-  /// **'The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else was imported.'**
+  /// **'The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else is imported.'**
   String aiSetSkillImpIgnored(int count);
 
   /// No description provided for @aiSetSkillImpErrCode.

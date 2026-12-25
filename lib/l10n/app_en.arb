@@ -12152,7 +12152,7 @@
       }
     }
   },
-  "aiSetSkillImpIgnored": "The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else was imported.",
+  "aiSetSkillImpIgnored": "The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else is imported.",
   "@aiSetSkillImpIgnored": {
     "placeholders": {
       "count": {

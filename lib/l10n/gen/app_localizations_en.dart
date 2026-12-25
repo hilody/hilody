@@ -15587,7 +15587,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count other files',
       one: '$count other file',
     );
-    return 'The zip holds $_temp0. Hilody reads only SKILL.md, so nothing else was imported.';
+    return 'The zip holds $_temp0. Hilody reads only SKILL.md, so nothing else is imported.';
   }
 
   @override
