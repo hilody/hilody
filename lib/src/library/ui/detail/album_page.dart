@@ -164,15 +164,20 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
               l10n.librarySongCount(album.trackCount),
               formatTotalDuration(l10n, album.durationMs),
             ].join(' · '),
-            status: headerLine?.call(
-              context,
-              KeepTarget(
-                trackIds: [for (final id in _songIds) id.value],
-                kind: 'album',
-                key: albumId,
-                title: album.title,
-              ),
-            ),
+            status: headerLine == null
+                ? null
+                : drawLocalCopies(
+                    'headerLine',
+                    () => headerLine(
+                      context,
+                      KeepTarget(
+                        trackIds: [for (final id in _songIds) id.value],
+                        kind: 'album',
+                        key: albumId,
+                        title: album.title,
+                      ),
+                    ),
+                  ),
             actions: DetailActions(
               scope: scope,
               list: BrowseList.albumTracks,

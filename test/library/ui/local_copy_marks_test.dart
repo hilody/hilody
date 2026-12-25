@@ -203,4 +203,60 @@ void main() {
     expect(find.text('Offline'), findsOneWidget);
     expect(find.text(' · '), findsNothing);
   });
+
+  for (final (page, width) in [
+    ('songs', 390.0),
+    ('album', 390.0),
+    ('playlist', 1200.0),
+  ]) {
+    testWidgets('an extension that throws leaves the $page page whole', (
+      tester,
+    ) async {
+      final key = albumKeyFor(
+        album: 'Divide',
+        albumArtist: null,
+        artists: const ['Ed Sheeran'],
+      )!;
+      final h = await pumpLibrary(
+        tester,
+        width: width,
+        overrides: [
+          localCopiesUiProvider.overrideWithValue(
+            LocalCopiesUi(
+              rowMark: (context, id) => throw StateError('mark'),
+              headerLine: (context, target) => throw StateError('line'),
+            ),
+          ),
+        ],
+        extraRoutes: [
+          GoRoute(
+            path: '/playlist/:uid',
+            builder: (context, state) =>
+                PlaylistPage(uid: state.pathParameters['uid']!),
+          ),
+        ],
+      );
+      late String uid;
+      await tester.runAsync(() async {
+        final id = await addLibraryTrack(
+          h.db,
+          source: h.sourceId,
+          locator: 'perfect',
+          album: 'Divide',
+          artists: const ['Ed Sheeran'],
+        );
+        uid = await PlaylistRepository(h.db)
+            .createPlaylist(name: 'Road Trip', tracks: [TrackId(id)]);
+      });
+      if (page != 'songs') {
+        h.router.go(
+          page == 'album' ? LibraryLocations.album(key) : '/playlist/$uid',
+        );
+      }
+      await h.settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('perfect'), findsOneWidget);
+      if (page != 'songs') expect(find.text('Play'), findsOneWidget);
+    });
+  }
 }

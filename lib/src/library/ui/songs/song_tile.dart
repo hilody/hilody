@@ -284,7 +284,12 @@ class SongTile extends ConsumerWidget {
                             : showAlbum
                             ? trackAlbumLine(info)
                             : null),
-              line3Leading: rowMark?.call(context, info.id.value),
+              line3Leading: rowMark == null
+                  ? null
+                  : drawLocalCopies(
+                      'rowMark',
+                      () => rowMark(context, info.id.value),
+                    ),
               dimmed: block != null,
               broken: block?.broken ?? false,
               semanticsNote: sourceNoteOf(l10n, info, source),

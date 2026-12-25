@@ -52,7 +52,14 @@ Future<void> deleteAccount(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l.cloudSafe),
-              Builder(builder: (context) => note(context, account.uid)),
+              Builder(
+                builder: (context) =>
+                    drawLocalCopies(
+                      'removalNote',
+                      () => note(context, account.uid),
+                    ) ??
+                    const SizedBox.shrink(),
+              ),
             ],
           ),
         },

@@ -114,18 +114,25 @@ class PlaylistHero extends ConsumerWidget {
             ),
         ],
       ),
-      status: headerLine?.call(
-        context,
-        KeepTarget(
-          trackIds: [
-            for (final id in {for (final e in detail.entries) e.info.id})
-              id.value,
-          ],
-          kind: 'playlist',
-          key: uid,
-          title: playlistDisplayName(l10n, summary),
-        ),
-      ),
+      status: headerLine == null
+          ? null
+          : drawLocalCopies(
+              'headerLine',
+              () => headerLine(
+                context,
+                KeepTarget(
+                  trackIds: [
+                    for (final id in {
+                      for (final e in detail.entries) e.info.id,
+                    })
+                      id.value,
+                  ],
+                  kind: 'playlist',
+                  key: uid,
+                  title: playlistDisplayName(l10n, summary),
+                ),
+              ),
+            ),
       description: summary.isFavorites || description.trim().isEmpty
           ? null
           : KDetailDescription(
