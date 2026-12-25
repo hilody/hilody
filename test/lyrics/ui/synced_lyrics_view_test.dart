@@ -556,6 +556,27 @@ void main() {
       expect(rect.bottom, closeTo(foot, 1));
     });
 
+    testWidgets('a hidden empty line takes no room before it is built', (
+      tester,
+    ) async {
+      // One line and three empty ones too short to show, 100 times over.
+      final lyrics = Lyrics(
+        lines: [
+          for (var i = 0; i < 400; i++)
+            LyricLine(Duration(seconds: i), i % 4 == 0 ? 'Line $i' : ''),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      );
+      host = LyricsUiHost(line: 0);
+      await chat(tester, lyrics, line: 0);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      // A shown row with its time above is under 110.
+      expect(position.maxScrollExtent, lessThan(100 * 110 + 800));
+    });
+
     testWidgets('a line taller than the room keeps its top at 12 %', (
       tester,
     ) async {

@@ -165,8 +165,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   /// Height of the credit line after the lyrics before it is measured.
   static const double _estimatedCredit = KSpace.x4 + 16;
 
-  double _estimateExtent(int? index, double crossAxisExtent) =>
-      index == lineCount ? _estimatedCredit : _estimatedLine;
+  double _estimateExtent(int? index, double crossAxisExtent) {
+    if (index == lineCount) return _estimatedCredit;
+    if (!_chat || index == null) return _estimatedLine;
+    // What a chat row has around its bubble, or nothing for a hidden one.
+    final row = _chatLines[index];
+    if (row.hidden) return 0;
+    final note = MediaQuery.textScalerOf(context).scale(12) * 1.33;
+    final opens = row.first || widget.lyrics.lines[index].isGap;
+    return _estimatedLine +
+        (index > 0 && opens ? 14 - KSpace.x1 : 0) +
+        (row.header ? note + 10 : 0) +
+        (row.again != null ? note + 3 : 0);
+  }
 
   Widget _line(
     int i,
@@ -257,7 +268,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             : 0) +
         (layout == null
             ? 0
-            : scaler.scale(widget.lineSize * trSize.translation) * 1.3);
+            : scaler.scale(widget.lineSize * trSize.translation) * 1.3 +
+                  // The thin rule above a translation in a bubble.
+                  (_chat ? 12 : 0));
     final side = _chat
         ? widget.sidePadding
         : (widget.sidePadding - lyricsLineInset).clamp(0.0, double.infinity);
