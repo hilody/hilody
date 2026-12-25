@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -42,6 +43,76 @@ Widget _wrap(Widget bar) => host(
 );
 
 void main() {
+  testWidgets('every bar hands the loudness at the position, or at the finger, '
+      'to a skin that follows the music', (tester) async {
+    final image = (await tester.runAsync(() => skinTestImage(4, 4)))!;
+    final follows = KSeekSkinStyle(
+      skin: KSeekSkin(
+        emitter: KSkinEmitter(
+          image: image,
+          size: const Size(4, 4),
+          followMusic: true,
+        ),
+      ),
+      colours: _style.colours,
+    );
+    // A quiet first half and a loud second one.
+    final levels = Uint8List.fromList([
+      for (var i = 0; i < 100; i++) i < 50 ? 40 : 220,
+    ]);
+    const at = Duration(seconds: 20);
+    const length = Duration(seconds: 100);
+    final bars = <Widget Function(KSeekSkinStyle, Uint8List?)>[
+      (skin, levels) => KSquiggleSeekBar(
+        position: at,
+        duration: length,
+        onSeek: (_) {},
+        skin: skin,
+        levels: levels,
+      ),
+      (skin, levels) => KStrandsSeekBar(
+        position: at,
+        duration: length,
+        onSeek: (_) {},
+        skin: skin,
+        levels: levels,
+      ),
+      (skin, levels) => KFlatStyledSeekBar(
+        position: at,
+        duration: length,
+        onSeek: (_) {},
+        skin: skin,
+        levels: levels,
+      ),
+      (skin, levels) => KWaveformSeekBar(
+        position: at,
+        duration: length,
+        onSeek: (_) {},
+        skin: skin,
+        levels: levels,
+        status: KWaveformStatus.ready,
+      ),
+    ];
+    double? loudness() =>
+        tester.widget<KSeekSkinLayer>(find.byType(KSeekSkinLayer)).loudness;
+    for (final bar in bars) {
+      final reason = '${bar(follows, levels).runtimeType}';
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_wrap(bar(follows, levels)));
+      expect(loudness(), closeTo(0, 0.01), reason: reason);
+      final finger = await tester.startGesture(const Offset(60, 36));
+      await finger.moveBy(const Offset(40, 0));
+      await finger.moveTo(const Offset(280, 36));
+      await tester.pump();
+      expect(loudness(), closeTo(1, 0.01), reason: reason);
+      await finger.cancel();
+      await tester.pumpWidget(_wrap(bar(follows, null)));
+      expect(loudness(), isNull, reason: reason);
+      await tester.pumpWidget(_wrap(bar(_style, levels)));
+      expect(loudness(), isNull, reason: reason);
+    }
+  });
+
   testWidgets('squiggle and flat bars draw no layer without a skin', (
     tester,
   ) async {

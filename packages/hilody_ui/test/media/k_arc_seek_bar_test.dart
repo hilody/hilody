@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/media/skin_overlay_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
@@ -32,6 +33,16 @@ class _RoundThumb implements KSkinThumb {
   Offset get anchor => const Offset(0.5, 0.5);
   @override
   bool get animated => false;
+  @override
+  KSkinMotion? get bob => null;
+  @override
+  KSkinMotion? get sway => null;
+  @override
+  KSkinMotion? get bounce => null;
+  @override
+  double get pulse => 0;
+  @override
+  (double, double) get grow => (1, 1);
   @override
   KSkinColor? get tint => null;
   @override
@@ -64,6 +75,7 @@ Widget _page(
   Duration? length,
   double textScale = 1,
   String Function(Duration at)? timeLabel,
+  Uint8List? levels,
 }) => host(
   reduceMotion: reduceMotion,
   _slop(
@@ -97,6 +109,7 @@ Widget _page(
                 enabled: enabled,
                 playing: playing,
                 skin: skin,
+                levels: levels,
                 onSeek: log.seeks.add,
                 onSeekStart: () => log.events.add('start'),
                 onSeekEnd: () => log.events.add('end'),
@@ -848,6 +861,42 @@ void main() {
     expect(log.out, [1, 0]);
   });
 
+  testWidgets('the bent bar hands the loudness to a skin that follows it', (
+    tester,
+  ) async {
+    final image = (await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    ))!;
+    addTearDown(image.dispose);
+    final log = _Log();
+    await tester.pumpWidget(
+      _page(
+        log,
+        levels: Uint8List.fromList([
+          for (var i = 0; i < 100; i++) i < 50 ? 40 : 220,
+        ]),
+        skin: KSeekSkinStyle(
+          skin: KSeekSkin(
+            thumb: KSpriteThumb(
+              image: image,
+              size: const Size(16, 16),
+              pulse: 0.3,
+            ),
+          ),
+          colours: const KResolvedSkinColours(
+            track: KSeekColors(a: Color(0xFFFF0000), b: Color(0xFFFF0000)),
+          ),
+        ),
+      ),
+    );
+    await tester.tapAt(_rest.point(0.5));
+    await _travel(tester);
+    final layer = tester.widget<KSeekSkinLayer>(find.byType(KSeekSkinLayer));
+    // The position is in the quiet part.
+    expect(layer.loudness, closeTo(0, 0.01));
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('a sprite thumb lies along the track, a round one stays up', (
     tester,
   ) async {
@@ -880,6 +929,14 @@ void main() {
       expect(layer.head, _out.point(0.9));
       expect(layer.turn, turned ? _out.slope(0.9) : 0);
       expect(layer.turn.abs(), turned ? greaterThan(math.pi / 36) : 0);
+      // A bob moves across the track, also under a thumb that stays up.
+      expect(layer.slope, _out.slope(0.9));
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.painter)
+          .whereType<SkinOverlayPainter>()
+          .single;
+      expect(painter.slope, _out.slope(0.9));
       await tester.pump(const Duration(seconds: 2));
     }
   });

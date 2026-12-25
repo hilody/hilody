@@ -5,6 +5,7 @@ import 'package:hilody/src/playback/domain/now_playing_cover.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
@@ -101,6 +102,16 @@ void main() {
       }
     }
   }
+
+  testWidgets('the times stand under the seek band, not on it', (tester) async {
+    await _open(tester);
+    expect(
+      tester.getRect(find.byType(KTimeRow)).top,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byType(NowPlayingSeekSlot)).bottom,
+      ),
+    );
+  });
 
   testWidgets('the full bleed is the left half, from the corner', (
     tester,
