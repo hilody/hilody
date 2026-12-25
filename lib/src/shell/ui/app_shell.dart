@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
-import '../../library/domain/library_tabs.dart';
-import '../../library/state/library_tabs_providers.dart';
-import '../../library/ui/library_browse_registration.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
+import '../../library/domain/library_tabs.dart';
+import '../../library/state/library_tabs_providers.dart';
+import '../../library/ui/library_browse_registration.dart';
 import '../../platform/domain/system_accent.dart';
 import '../../platform/state/app_wallpaper_seed.dart';
 import '../../platform/state/system_accent_provider.dart';
