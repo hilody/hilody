@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/playback/data/queue_repository.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/queue_logic.dart';
@@ -60,24 +61,26 @@ void main() {
       expect(h.focus.activations, 1, reason: 'only the first run played');
     });
 
-    test('a play next after a restart still goes behind the earlier ones',
-        () async {
-      final h = await Harness.create();
-      addTearDown(h.close);
-      await h.c.playTracks(h.tracks.sublist(0, 3), context: _album);
-      await h.c.playNext(h.tracks.sublist(3, 5));
-      await h.settle();
-      await h.c.pause();
-      await h.settle();
+    test(
+      'a play next after a restart still goes behind the earlier ones',
+      () async {
+        final h = await Harness.create();
+        addTearDown(h.close);
+        await h.c.playTracks(h.tracks.sublist(0, 3), context: _album);
+        await h.c.playNext(h.tracks.sublist(3, 5));
+        await h.settle();
+        await h.c.pause();
+        await h.settle();
 
-      await h.restart();
-      await h.settle();
-      expect(h.c.queueState.playNextRun, 2);
-      await h.c.playNext([h.tracks[5]]);
-      await h.settle();
-      expect(h.order(), [0, 3, 4, 5, 1, 2]);
-      expect(h.c.queueState.playNextRun, 3);
-    });
+        await h.restart();
+        await h.settle();
+        expect(h.c.queueState.playNextRun, 2);
+        await h.c.playNext([h.tracks[5]]);
+        await h.settle();
+        expect(h.order(), [0, 3, 4, 5, 1, 2]);
+        expect(h.c.queueState.playNextRun, 3);
+      },
+    );
 
     test('a play next that already played is not restored as a run', () async {
       final h = await Harness.create();
@@ -97,22 +100,24 @@ void main() {
       expect(h.order(), [0, 3, 4, 5, 1, 2]);
     });
 
-    test('a stored run that no longer follows the current entry is dropped',
-        () async {
-      final h = await Harness.create(
-        prepare: (h) async {
-          await saveSession(h, current: 1);
-          await h.settings.write('playback.queue.play_next_run', [
-            // Not after entry 1: the run must be contiguous behind it.
-            (await QueueRepository(h.db).load(shuffled: false))[4].entryId,
-            'bad',
-          ]);
-        },
-      );
-      addTearDown(h.close);
-      await h.settle();
-      expect(h.c.queueState.playNextRun, 0);
-    });
+    test(
+      'a stored run that no longer follows the current entry is dropped',
+      () async {
+        final h = await Harness.create(
+          prepare: (h) async {
+            await saveSession(h, current: 1);
+            await h.settings.write('playback.queue.play_next_run', [
+              // Not after entry 1: the run must be contiguous behind it.
+              (await QueueRepository(h.db).load(shuffled: false))[4].entryId,
+              'bad',
+            ]);
+          },
+        );
+        addTearDown(h.close);
+        await h.settle();
+        expect(h.c.queueState.playNextRun, 0);
+      },
+    );
 
     test('shuffle and repeat come back although the queue is empty', () async {
       final h = await Harness.create(
@@ -178,7 +183,7 @@ void main() {
       expect(await QueueRepository(h.db).load(shuffled: false), hasLength(6));
     });
 
-    test('a user Play then skips forward with a notice', () async {
+    test('a user Play then stops on the song and next goes on', () async {
       final h = await Harness.create(prepare: saveSession);
       addTearDown(h.close);
       await h.markMissing(h.tracks[2]);
@@ -189,10 +194,16 @@ void main() {
 
       await h.c.play();
       await h.settle();
-      expect(h.c.queueState.current, 3);
-      expect(h.engine.loads.single.path, '/music/t3.mp3');
-      expect(h.notices.whereType<TrackSkipped>(), hasLength(1));
+      expect(h.c.queueState.current, 2);
+      expect(h.engine.loads, isEmpty);
+      expect(
+        h.notices.whereType<StoppedAtFailure>().single.failure.kind,
+        PlayFailureKind.fileMissing,
+      );
       expect(h.c.restoring, isFalse);
+      await h.c.next();
+      await h.settle();
+      expect(h.engine.loads.single.path, '/music/t3.mp3');
     });
 
     test('a listed file that fails to open keeps the session', () async {
@@ -221,12 +232,12 @@ void main() {
       await h.settle();
       expect(h.engine.loads, hasLength(2));
       expect(h.c.queueState.current, 2);
-      // ... and when it fails again, skips with a notice.
+      // ... and when it fails again, stops on it.
       h.engine.emit(EngineFailed(h.loadedToken, 'cannot open'));
       await h.settle();
-      expect(h.notices.whereType<TrackFailed>(), hasLength(1));
-      expect(h.c.queueState.current, 3);
-      expect(h.engine.loads, hasLength(3));
+      expect(h.notices.whereType<StoppedAtFailure>(), hasLength(1));
+      expect(h.c.queueState.current, 2);
+      expect(h.engine.loads, hasLength(2));
     });
 
     test('a missing drive does not burst through the queue', () async {

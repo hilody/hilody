@@ -59,7 +59,7 @@ void main() {
 
   Future<Harness> stopped() async {
     final h = await make();
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     for (var i = 0; i < 3; i++) {
       await fail(h);
@@ -193,7 +193,7 @@ void main() {
 
   test('two failures and fifty gone under repeat all end at once', () async {
     final h = await make(tracks: 52, missing: [for (var i = 2; i < 52; i++) i]);
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     await h.c.setRepeat(RepeatMode.all);
     await h.settle();
@@ -228,7 +228,7 @@ void main() {
   test('gone files join; a different reason turns the words neutral', () async {
     gone.addAll(['/music/t0.mp3', '/music/t1.mp3']);
     final h = await make();
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     await fail(h);
     await fail(h);
@@ -238,7 +238,7 @@ void main() {
       ('T0', UnplayableReason.missing, 2),
     );
 
-    await h.play(start: 1);
+    await h.playUnasked(start: 1);
     await h.settle();
     await fail(h);
     await fail(h);
@@ -248,7 +248,7 @@ void main() {
 
   test('a file that is there but does not open is unreadable', () async {
     final h = await make();
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     await fail(h);
     final notice = h.notices.single as TrackFailed;
@@ -264,7 +264,7 @@ void main() {
 
   test('a song that opens in between starts the count over', () async {
     final h = await make();
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     await fail(h);
     await opens(h);
@@ -279,7 +279,7 @@ void main() {
 
   test('songs known to be gone are not counted', () async {
     final h = await make(tracks: 55, missing: [for (var i = 1; i < 51; i++) i]);
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     await fail(h);
     await fail(h);
@@ -315,7 +315,7 @@ void main() {
 
   test('two broken songs under repeat all stop with no next', () async {
     final h = await make(tracks: 2);
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     await h.c.setRepeat(RepeatMode.all);
     await h.settle();
@@ -368,7 +368,7 @@ void main() {
       final reasons = <TrackId, UnplayableReason>{};
       final h = await make(tracks: 2, reasons: reasons);
       reasons[h.tracks[0]] = reason;
-      await h.play();
+      await h.playUnasked();
       await h.settle();
       if (unreadable) {
         expect((h.notices.single as TrackFailed).cause, isNull);
