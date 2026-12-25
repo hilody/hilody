@@ -34,13 +34,23 @@ bool onlinePageCanLeave(BuildContext context) {
   return true;
 }
 
-/// A page with nothing to show (its plugin is gone, or its link is not
-/// usable): leaves once, as soon as it is the page on screen. While something
+/// A page with nothing of its own to show (its plugin is gone, its link is
+/// not usable, or it only passes on to another page): leaves once, as soon as it is the page on screen. While something
 /// covers it or its tab is hidden it waits, and checks again after each frame
 /// (a closing dialog or a tab shown again always brings one). A lower page of
 /// a stack becomes the current one when the page above it has left.
 class OnlineLeaveAfterFrame extends StatefulWidget {
-  const OnlineLeaveAfterFrame({super.key});
+  const OnlineLeaveAfterFrame({
+    super.key,
+    this.leave = leaveOnlinePage,
+    this.child = const SizedBox.shrink(),
+  });
+
+  /// How it leaves; called once, with the page on screen.
+  final void Function(BuildContext context) leave;
+
+  /// Shown while it waits.
+  final Widget child;
 
   @override
   State<OnlineLeaveAfterFrame> createState() => _OnlineLeaveAfterFrameState();
@@ -67,10 +77,10 @@ class _OnlineLeaveAfterFrameState extends State<OnlineLeaveAfterFrame> {
         return;
       }
       _left = true;
-      leaveOnlinePage(context);
+      widget.leave(context);
     });
   }
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) => widget.child;
 }

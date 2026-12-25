@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,9 +15,11 @@ import '../../domain/contract/online_card.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../state/link/link_open_controller.dart';
 import '../../state/link/link_open_state.dart';
+import '../../state/online_data_providers.dart';
 import '../../state/search/online_play.dart'
     show SearchListKey, playedIdsProvider;
 import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
+import '../rows/online_card_open.dart';
 import '../rows/online_card_tile.dart';
 import '../rows/online_section.dart' show sectionTitleSliver;
 import '../rows/online_card_row.dart';
@@ -36,10 +41,16 @@ class OnlineLinkPage extends StatelessWidget {
     super.key,
     required this.installId,
     required this.link,
+    this.open = false,
   });
 
   final String installId;
   final String link;
+
+  /// Go on to what the link stands for instead of showing its card: the
+  /// card's page takes this one's place, a track plays and the page leaves.
+  /// A card with no page of its own stays.
+  final bool open;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +86,7 @@ class OnlineLinkPage extends StatelessWidget {
                       child: _LinkBody(
                         linkKey: (installId: installId, text: link.trim()),
                         sourceName: source,
+                        open: open,
                       ),
                     ),
                   ),
@@ -89,10 +101,15 @@ class OnlineLinkPage extends StatelessWidget {
 }
 
 class _LinkBody extends ConsumerStatefulWidget {
-  const _LinkBody({required this.linkKey, required this.sourceName});
+  const _LinkBody({
+    required this.linkKey,
+    required this.sourceName,
+    required this.open,
+  });
 
   final LinkKey linkKey;
   final String sourceName;
+  final bool open;
 
   @override
   ConsumerState<_LinkBody> createState() => _LinkBodyState();
@@ -104,7 +121,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     query: widget.linkKey.text,
   ));
 
-  void _play(OnlineCard card) => playOnlineCard(
+  Future<void> _play(OnlineCard card) => playOnlineCard(
     context,
     ref,
     installId: widget.linkKey.installId,
@@ -114,6 +131,27 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     index: 0,
     mounted: () => mounted,
   );
+
+  /// Where an opened link goes from here; null = the card is shown.
+  void Function(BuildContext)? _goOn(LinkOpenState state) {
+    if (!widget.open || state is! LinkResolved) return null;
+    final card = state.card;
+    final id = widget.linkKey.installId;
+    if (card.kind == OnlineCardKind.track) {
+      return (context) {
+        unawaited(_play(card));
+        leaveOnlinePage(context);
+      };
+    }
+    final page = onlineCardPage(
+      card,
+      id,
+      ref.watch(onlineCapabilitiesProvider(id)),
+    );
+    if (page == null) return null;
+    return (context) =>
+        context.pushReplacement(page, extra: onlineCardHint(card));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,44 +164,49 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     }
     // Keeps the "playing" mark alive for the one row.
     ref.watch(playedIdsProvider(_listKey));
+    const skeleton = ResultsSkeleton(narrowColumn: true);
+    final goOn = _goOn(state);
     return CustomScrollView(
       slivers: [
-        ...switch (state) {
-          LinkChecking() => const [
-            SliverToBoxAdapter(child: ResultsSkeleton(narrowColumn: true)),
-          ],
-          LinkNoMatch() => [fillSliver(context, const LinkNoMatchView())],
-          LinkFailed(:final failure)
-              when failure.kind == OnlineFailureKind.gone =>
-            [
-              fillSliver(
-                context,
-                GoneView(
-                  title: AppLocalizations.of(context)
-                      .onlineLinkGone(widget.sourceName),
-                  onRetry: () => ref
-                      .read(linkOpenProvider(widget.linkKey).notifier)
-                      .retry(),
+        if (goOn != null)
+          SliverToBoxAdapter(
+            child: OnlineLeaveAfterFrame(leave: goOn, child: skeleton),
+          )
+        else
+          ...switch (state) {
+            LinkChecking() => const [SliverToBoxAdapter(child: skeleton)],
+            LinkNoMatch() => [fillSliver(context, const LinkNoMatchView())],
+            LinkFailed(:final failure)
+                when failure.kind == OnlineFailureKind.gone =>
+              [
+                fillSliver(
+                  context,
+                  GoneView(
+                    title: AppLocalizations.of(context)
+                        .onlineLinkGone(widget.sourceName),
+                    onRetry: () => ref
+                        .read(linkOpenProvider(widget.linkKey).notifier)
+                        .retry(),
+                  ),
                 ),
+              ],
+            LinkFailed(:final failure, :final retryAt, :final span) =>
+              failureSlivers(
+                context,
+                failure,
+                installId: widget.linkKey.installId,
+                sourceName: widget.sourceName,
+                retryAt: retryAt,
+                span: span,
+                onRetry: () =>
+                    ref.read(linkOpenProvider(widget.linkKey).notifier).retry(),
               ),
-            ],
-          LinkFailed(:final failure, :final retryAt, :final span) =>
-            failureSlivers(
+            LinkResolved(:final card, :final displayLink) => _resolved(
               context,
-              failure,
-              installId: widget.linkKey.installId,
-              sourceName: widget.sourceName,
-              retryAt: retryAt,
-              span: span,
-              onRetry: () =>
-                  ref.read(linkOpenProvider(widget.linkKey).notifier).retry(),
+              card,
+              displayLink,
             ),
-          LinkResolved(:final card, :final displayLink) => _resolved(
-            context,
-            card,
-            displayLink,
-          ),
-        },
+          },
       ],
     );
   }
