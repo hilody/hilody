@@ -38,14 +38,7 @@ Future<void> _pump(
             canPlay: true,
             onPlay: () {},
             onShuffle: () {},
-            trailing: [
-              for (var i = 0; i < 1; i++)
-                KIconButton(
-                  tooltip: 'more $i',
-                  icon: KIcons.installLink,
-                  onPressed: () {},
-                ),
-            ],
+            onMenu: (_, {required viaKeyboard}) {},
           ),
         ),
       ),
@@ -71,11 +64,14 @@ void main() {
       final tops = {
         // ▶ is a filled button with its word, or a round one without room.
         tester.getRect(find.byIcon(KIcons.play)).center.dy,
-        for (final t in ['Phát ngẫu nhiên', 'more 0'])
-          tester.getRect(_button(t)).center.dy,
+        tester.getRect(_button('Phát ngẫu nhiên')).center.dy,
+        tester.getRect(find.byIcon(KIcons.moreVert)).center.dy,
       };
       expect(tops, hasLength(1));
-      expect(tester.getRect(_button('more 0')).right, lessThanOrEqualTo(width));
+      expect(
+        tester.getRect(find.byIcon(KIcons.moreVert)).right,
+        lessThanOrEqualTo(width),
+      );
     });
   }
 

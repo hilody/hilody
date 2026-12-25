@@ -15766,19 +15766,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineTabsScrollForward => 'Scroll tabs forward';
 
   @override
-  String get onlineKindRadio => 'Radio';
-
-  @override
   String get onlineAddTo => 'Add to…';
 
   @override
-  String get onlineCopyLink => 'Copy link';
+  String get onlinePageRadio => 'Start radio';
+
+  @override
+  String onlinePageRadioHint(String title, String source) {
+    return 'Songs like “$title” on $source';
+  }
 
   @override
   String get onlineArtistShuffle => 'Shuffle';
-
-  @override
-  String get onlineLinkCopied => 'Link copied';
 
   @override
   String get onlineMenuCopyLink => 'Copy link';

@@ -474,10 +474,21 @@ void main() {
       expect(find.text('The Weeknd'), findsWidgets);
       expect(find.text('Blinding Lights'), findsOneWidget);
       expect(find.text('Save Your Tears'), findsNothing);
-      // No Radio or Copy link buttons on cloud detail hero.
-      expect(byIconButton('Sao chép liên kết'), findsNothing);
-      expect(byIconButton('Radio'), findsNothing);
-      expect(byIconButton('Thêm vào…'), findsOneWidget);
+      // The ⋮ of a cloud page has no radio and no link rows.
+      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.pumpAndSettle();
+      for (final row in [
+        'Thêm vào playlist…',
+        'Lưu thành playlist mới',
+        'Phát tiếp theo',
+        'Thêm vào hàng đợi',
+      ]) {
+        expect(find.text(row), findsOneWidget, reason: row);
+      }
+      expect(find.text('Phát radio'), findsNothing);
+      expect(find.text('Sao chép link'), findsNothing);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
 
       // Local cover hints passed on album hero including trackLocators.
       expect(
@@ -501,7 +512,7 @@ void main() {
       expect(find.text('Save Your Tears'), findsOneWidget);
 
       // Tapping Play ensures both tracks and plays them.
-      await tester.tap(find.byTooltip('Phát'));
+      await tester.tap(find.byIcon(KIcons.play));
       await tester.pumpAndSettle();
       final rows = await env.db.select(env.db.tracks).get();
       expect(rows.map((r) => r.locator), containsAll(['t-1', 't-2']));
@@ -562,16 +573,16 @@ void main() {
       expect(find.text('Ed Sheeran'), findsWidgets);
       expect(find.text('÷ (Divide)'), findsOneWidget);
       expect(find.text('Bài nổi bật'), findsNothing);
-      expect(find.byTooltip('Phát'), findsOneWidget);
+      expect(find.byTooltip('Phát'), findsNothing);
       expect(find.byTooltip('Phát ngẫu nhiên'), findsOneWidget);
 
-      // Tapping Play falls back to fetching the artist's album songs.
-      await tester.tap(find.byTooltip('Phát'));
+      // Tapping shuffle falls back to fetching the artist's album songs.
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
       await tester.pumpAndSettle();
       expect(env.commands.calls, hasLength(1));
       final playCall = env.commands.calls.single as PlayTracksCall;
       expect(playCall.tracks, hasLength(1));
-      expect(playCall.shuffle, isFalse);
+      expect(playCall.shuffle, isTrue);
 
       // Pull-to-refresh calls artist refresh.
       await tester.fling(
@@ -914,7 +925,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Song with albumId/artistId consolidates both into "Đi tới"; Album opens album page.
-      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.tap(byIconButton('Tùy chọn khác').at(1));
       await tester.pumpAndSettle();
       expect(find.text('Đi tới'), findsOneWidget);
       expect(find.text('Album · Nghệ sĩ'), findsOneWidget);
@@ -1304,7 +1315,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(find.byTooltip('Phát'));
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
       await tester.pump();
       expect(tokens, hasLength(1));
       expect(tokens.first.isCancelled, isFalse);
@@ -1361,7 +1372,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.tap(byIconButton('Tùy chọn khác').at(1));
       await tester.pumpAndSettle();
 
       expect(find.text('3:53 · Navidrome Home'), findsOneWidget);
@@ -1479,7 +1490,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -1636,7 +1647,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -1712,7 +1723,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(find.byTooltip('Phát'));
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
       await tester.pumpAndSettle();
       // Stopped after 2 albums (600 + 400 = 1000), never fetched al-3.
       expect(albumFetches, 2);
@@ -1760,10 +1771,12 @@ void main() {
       expect(find.text('Blinding Lights'), findsOneWidget);
       expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
 
-      // Save the playlist to the Library via the page's "Thêm vào…" menu.
-      await tester.tap(byIconButton('Thêm vào…'));
+      // Save the playlist to the Library via the page's ⋮ menu.
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       final initialTracks = await env.db.select(env.db.tracks).get();
@@ -1907,9 +1920,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       // Reopen 1 (past cooldown): background refresh fails, cache stays visible.
@@ -1982,9 +1997,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       // Reopen past cooldown: background refresh starts and stays in flight.
@@ -2051,9 +2068,11 @@ void main() {
       );
       expect(loads, 1);
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       // Reopen twice within 30s: zero background requests.
@@ -2138,9 +2157,11 @@ void main() {
           ),
         ],
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       env.router.go('/online/other');
@@ -2255,9 +2276,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       env.router.go('/online/other');
@@ -2341,9 +2364,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       env.router.go('/online/other');

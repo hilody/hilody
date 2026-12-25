@@ -10,7 +10,6 @@ import '../../../library/ui/browse/library_list_scaffold.dart'
     show libraryGutter;
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
-import '../../state/actions/online_copy_link.dart';
 import '../../state/browse/browse_queue.dart' show browseListRows;
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
@@ -19,7 +18,7 @@ import '../../state/detail/online_detail_controller.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_play.dart'
     show DetailListKey, playedIdsProvider;
-import '../menus/online_add_to_menu.dart';
+import '../menus/online_page_menu.dart';
 import '../rows/online_section.dart';
 import 'album_track_rows.dart';
 import 'detail_body_play.dart';
@@ -76,9 +75,6 @@ class _DetailBodyState extends ConsumerState<DetailBody>
         ref.watch(onlineCapabilitiesProvider(installId))?.artist ?? false;
     final cards = detailPlayAll(detailKey, loaded);
     final webUrl = loaded.header.webUrl;
-    final canCopy =
-        webUrl != null &&
-        (ref.watch(copyableLinkProvider((installId, webUrl))).value ?? false);
     // A live station (no duration) has no songs like it: seed from the first
     // track that has one, as the song menu does.
     final radioSeed = cards.where((c) => c.duration != null).firstOrNull;
@@ -97,26 +93,19 @@ class _DetailBodyState extends ConsumerState<DetailBody>
           canPlay: cards.isNotEmpty,
           onPlay: () => playAll(shuffle: false),
           onShuffle: () => playAll(shuffle: true),
-          trailing: detailHeroTrailing(
-            context,
-            onRadio: canRadio ? () => startRadio(radioSeed) : null,
-            onAddTo: cards.isEmpty
-                ? null
-                : () => unawaited(
-                    openOnlineAddToMenu(
-                      context,
-                      detailKey: detailKey,
-                      loaded: loaded,
-                      sourceName: widget.sourceName,
-                      ownerHint: widget.ownerHint,
-                    ),
+          onMenu: cards.isEmpty && webUrl == null
+              ? null
+              : (context, {required viaKeyboard}) => unawaited(
+                  openOnlinePageMenu(
+                    context,
+                    detailKey: detailKey,
+                    loaded: loaded,
+                    sourceName: widget.sourceName,
+                    ownerHint: widget.ownerHint,
+                    onRadio: canRadio ? () => startRadio(radioSeed) : null,
+                    viaKeyboard: viaKeyboard,
                   ),
-            onCopyLink: canCopy
-                ? () => unawaited(
-                    menuActions.copyLink(context, webUrl, fromPage: true),
-                  )
-                : null,
-          ),
+                ),
         ),
       ),
       slivers: [

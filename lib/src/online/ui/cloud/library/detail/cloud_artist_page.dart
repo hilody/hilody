@@ -132,7 +132,10 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
     );
   }
 
-  Future<void> _openAddTo(CloudArtistDetail detail) async {
+  Future<void> _openMenu(
+    CloudArtistDetail detail, {
+    required bool viaKeyboard,
+  }) async {
     final cancel = _nextActionCancel();
     final container = ProviderScope.containerOf(context, listen: false);
     final songs = await loadCloudArtistSongs(
@@ -146,8 +149,12 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
       cancel: cancel,
     );
     if (songs == null || cancel.isCancelled || !mounted) return;
-    await openCloudAddToMenu(
+    await openCloudPageMenu(
       context,
+      kind: widget.kind,
+      isArtist: true,
+      coverRef: detail.artist.coverRef,
+      viaKeyboard: viaKeyboard,
       accountUid: widget.account.uid,
       accountName: widget.account.name,
       title: detail.artist.name,
@@ -248,10 +255,10 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
                     shuffle: true,
                   ),
                 ),
-                trailing: detailHeroTrailing(
-                  context,
-                  onAddTo: canPlay ? () => unawaited(_openAddTo(detail)) : null,
-                ),
+                onMenu: canPlay
+                    ? (_, {required viaKeyboard}) =>
+                          unawaited(_openMenu(detail, viaKeyboard: viaKeyboard))
+                    : null,
               ),
             ),
             slivers: [
