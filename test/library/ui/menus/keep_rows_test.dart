@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
@@ -21,6 +22,7 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:intl/date_symbol_data_local.dart';
@@ -77,6 +79,9 @@ Future<_Lib> _library(
   addTearDown(db.close);
   final container = ProviderContainer(
     overrides: [
+      extensionRegistryProvider.overrideWithValue(
+        ExtensionRegistry()..install(const [OnlineExtension()]),
+      ),
       appDatabaseProvider.overrideWithValue(db),
       favoriteTrackIdsProvider.overrideWith((ref) => Stream.value(<TrackId>{})),
       cloudAccountStatesOverride((_) => null),
@@ -311,7 +316,9 @@ void main() {
   test('reading the songs and asking the port share one limit', () async {
     const step = Duration(milliseconds: 300);
     final lib = await _library(
+      // reuse-ok: test-real-sleep: simulated-latency: a slow port, beside the slow read below
       _Port(answer: () => Future.delayed(step, () => [_row()])),
+      // reuse-ok: test-real-sleep: simulated-latency: a slow read; both together pass the limit
       loader: (ids) => Future.delayed(
         step,
         () => [

@@ -148,6 +148,8 @@ void main() {
                 kind: SourceKind.subsonic,
                 name: 'NAS',
                 availability: cloud,
+                block: null,
+                refreshesSongs: false,
               ),
             ),
             localCopiesUiProvider.overrideWithValue(
