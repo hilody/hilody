@@ -195,6 +195,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
       actionLabel: undo,
       onAction: onUndo,
     );
+    if (bar == null) return;
     _filledBar = bar;
     unawaited(
       bar.closed.then((_) {

@@ -385,7 +385,7 @@ void main() {
         onSecondAction: () => calls.add('Bài kế'),
         onClosedWithoutAction: () => calls.add('Close'),
         persistent: true,
-      );
+      )!;
       SnackBarClosedReason? reason;
       unawaited(shown.closed.then((r) => reason = r));
       await tester.pumpAndSettle();
@@ -470,6 +470,37 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('a closed messenger skips the toast and runs its close', (
+    tester,
+  ) async {
+    final messenger = await _pumpMessenger(tester);
+    await tester.pumpWidget(const SizedBox());
+    expect(messenger.mounted, isFalse);
+    var closed = 0;
+
+    final shown = showAppSnackBarOn(
+      messenger,
+      'Removed',
+      onClosedWithoutAction: () => closed++,
+    );
+
+    expect(shown, isNull);
+    expect(closed, 1);
+  });
+
+  testWidgets('no messenger is the same as a closed one', (tester) async {
+    var closed = 0;
+
+    final shown = showAppSnackBarOn(
+      null,
+      'Removed',
+      onClosedWithoutAction: () => closed++,
+    );
+
+    expect(shown, isNull);
+    expect(closed, 1);
+  });
 
   testWidgets('closePersistentSnackBar takes only a persistent bar on screen', (
     tester,
