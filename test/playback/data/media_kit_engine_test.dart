@@ -537,6 +537,29 @@ void main() {
       expect(ended(), hasLength(1));
     });
 
+    tail('counts as sounding until the end is reported', (tester) async {
+      final sounding = <bool>[];
+      engine.sounding.listen(sounding.add);
+      await engine.load(_media(1, 'a.flac'), play: true);
+      engine
+        ..coreIdleForTest('no')
+        ..heardForTest(const Duration(milliseconds: 179100));
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      // mpv says it is idle before the engine has seen the end.
+      engine.coreIdleForTest('yes');
+      await engine.poll();
+      await engine.poll();
+      engine.coreIdleForTest('yes');
+      await wait(tester, 800);
+      expect(sounding.last, isTrue);
+      expect(ended(), isEmpty);
+      await wait(tester, 200);
+      expect(ended(), hasLength(1));
+      expect(sounding.last, isFalse);
+    });
+
     tail('takes longer at a slower speed', (tester) async {
       mpv.props['speed'] = '0.5';
       await endWith(heardMs: 179700);

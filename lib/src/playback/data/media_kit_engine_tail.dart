@@ -43,6 +43,7 @@ extension _ReportEnd on MediaKitEngine {
   /// or a next handed over meanwhile wins: nothing is sent.
   Future<void> _reportEnd(EngineEnded e) async {
     _tail.pending = e;
+    _publishSounding();
     final end = await tryDouble('time-pos');
     final left = end == null
         ? Duration.zero
@@ -59,7 +60,11 @@ extension _ReportEnd on MediaKitEngine {
         _run(() async {
           // mpv may have left the end since (an `eof-reached` read just before
           // a seek took effect).
-          if (await tryGet('eof-reached') == 'yes') _sendEnd(e);
+          if (await tryGet('eof-reached') == 'yes') {
+            _sendEnd(e);
+          } else if (identical(_tail.pending, e)) {
+            _dropTail();
+          }
         }),
       ),
     );
@@ -70,9 +75,15 @@ extension _ReportEnd on MediaKitEngine {
     _tail.pending = null;
     // No current at all is the end of a file mpv went idle on, not a new one.
     final current = _tracker.currentToken;
-    if ((current != null && current != e.token) || _tracker.nextToken != null) {
-      return;
+    if ((current == null || current == e.token) && _tracker.nextToken == null) {
+      if (!_events.isClosed) _events.add(e);
     }
-    if (!_events.isClosed) _events.add(e);
+    _publishSounding();
+  }
+
+  void _dropTail() {
+    final waiting = _tail.pending != null;
+    _tail.reset();
+    if (waiting) _publishSounding();
   }
 }

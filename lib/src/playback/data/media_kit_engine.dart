@@ -151,6 +151,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final _playing = StreamController<bool>.broadcast();
   final _sounding = StreamController<bool>.broadcast();
   bool? _lastSounding;
+  bool _coreIsIdle = false;
   final _subs = <StreamSubscription<Object?>>[];
   // reuse-ok: serial-chain: engine command chain, kept apart from SerialChain
   Future<void> _chain = Future.value();
@@ -193,7 +194,13 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   void coreIdleForTest(String value) => _onCoreIdle(value);
 
   void _onCoreIdle(String value) {
-    final now = value != 'yes';
+    _coreIsIdle = value == 'yes';
+    _publishSounding();
+  }
+
+  void _publishSounding() {
+    // At the end mpv calls itself idle while the tail is still being heard.
+    final now = !_coreIsIdle || _tail.pending != null;
     if (_disposed || now == _lastSounding) return;
     _lastSounding = now;
     if (now) _tracker.markPlayed();
@@ -384,7 +391,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // so the first value after it must not be filtered as a repeat.
     _lastSounding = null;
     _heldAppend = null;
-    _tail.reset();
+    _dropTail();
     _speeds.load(current, next, _open.next);
     _noteFormat(current);
     _noteFormat(next);
@@ -648,7 +655,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   void _abandonRemote() {
     _loadGen++;
     _heldAppend = null;
-    _tail.reset();
+    _dropTail();
     _open.abandonAll();
     _speeds.clear();
     _slots.clear();
@@ -662,7 +669,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       if (!_events.isClosed) _events.add(EngineSeeked(position));
       return Future.value();
     }
-    _tail.reset();
+    _dropTail();
     return _seekNow(position);
   }
 
@@ -686,7 +693,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     }
     _eof = false;
     // A seek that lands on the end again must still report it.
-    _tail.reset();
+    _dropTail();
     _tracker.rearmEnd();
     _poke();
   }
