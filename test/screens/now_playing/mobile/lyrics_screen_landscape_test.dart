@@ -225,7 +225,7 @@ void main() {
     });
   }
 
-  for (final (height, scrolls) in [(260.0, false), (220.0, true)]) {
+  for (final height in [260.0, 220.0]) {
     testWidgets('a window $height high keeps every button in reach', (
       tester,
     ) async {
@@ -233,13 +233,6 @@ void main() {
       tester.view.physicalSize = Size(393, height);
       await _wait(tester);
       expect(tester.takeException(), isNull);
-      expect(
-        find.ancestor(
-          of: _within(NextButton),
-          matching: find.byType(SingleChildScrollView),
-        ),
-        scrolls ? findsOneWidget : findsNothing,
-      );
       await tester.ensureVisible(_within(NextButton));
       await tester.pump();
       expect(_within(NextButton).hitTestable(), findsOneWidget);
