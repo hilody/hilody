@@ -29,26 +29,30 @@ class WebPageFooter extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: _height,
-          child: Row(
-            children: [
-              KIconButton(
-                icon: KIcons.back,
-                tooltip: l10n.pluginsWebBack,
-                onPressed: onBack,
-              ),
-              KIconButton(
-                icon: KIcons.home,
-                tooltip: l10n.pluginsWebHome,
-                onPressed: null,
-              ),
-              const Spacer(),
-              openInApp,
-              KIconButton(
-                icon: KIcons.moreVert,
-                tooltip: l10n.pluginsWebMenu,
-                onPressed: onMenu,
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+            child: Row(
+              spacing: KSpace.x1,
+              children: [
+                KIconButton(
+                  icon: KIcons.back,
+                  tooltip: l10n.pluginsWebBack,
+                  onPressed: onBack,
+                ),
+                KIconButton(
+                  icon: KIcons.home,
+                  tooltip: l10n.pluginsWebHome,
+                  onPressed: null,
+                ),
+                const Spacer(),
+                openInApp,
+                KIconButton(
+                  icon: KIcons.moreVert,
+                  tooltip: l10n.pluginsWebMenu,
+                  onPressed: onMenu,
+                ),
+              ],
+            ),
           ),
         ),
       ),

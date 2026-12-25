@@ -424,6 +424,23 @@ void main() {
     });
   }
 
+  testWidgets('the footer and the lock are spaced as drawn', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    Rect button(String name) => tester.getRect(byIconButton(name));
+
+    expect(button('Back').left, 4);
+    expect(button('Home · Coming soon').left - button('Back').right, 4);
+    expect(button('Options').right, 356);
+    final lock = tester.getRect(find.byIcon(KIcons.lockClosed));
+    expect(lock.width, 16);
+    expect(
+      tester.getRect(find.textContaining('example.com')).left - lock.right,
+      6,
+    );
+  });
+
   testWidgets('every icon button has a name', (tester) async {
     final rig = WebRig(tester);
     await rig.open();

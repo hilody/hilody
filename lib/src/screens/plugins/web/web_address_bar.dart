@@ -32,6 +32,7 @@ class WebAddressBar extends StatelessWidget {
   final VoidCallback onDone;
 
   static const double _height = 40;
+  static const double _lockGap = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +41,7 @@ class WebAddressBar extends StatelessWidget {
     final text = Theme.of(context).textTheme.bodyMedium;
     final lock = Icon(
       secure ? KIcons.lockClosed : KIcons.insecure,
-      size: KIconSize.sm,
+      size: KIconSize.xs,
       color: secure ? scheme.onSurfaceVariant : scheme.error,
     );
     final controller = editing;
@@ -79,7 +80,7 @@ class WebAddressBar extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             lock,
-                            const KGap(KSpace.x2),
+                            const KGap(_lockGap),
                             Flexible(
                               child: KTailText(webHostLabel(url), style: text),
                             ),
@@ -113,7 +114,7 @@ class WebAddressBar extends StatelessWidget {
           child: Row(
             children: [
               lock,
-              const KGap(KSpace.x2),
+              const KGap(_lockGap),
               Expanded(
                 child: Semantics(
                   label: l10n.pluginsWebAddress,
