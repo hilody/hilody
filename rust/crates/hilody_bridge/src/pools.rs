@@ -3,6 +3,8 @@
 //! - `background`: scans (tags, covers); low priority so the UI stays smooth.
 //! - `interactive`: work the user waits for (one cover, one track's tags).
 //! - `waveform`: one thread; a waveform job decodes a whole track.
+//! - `spectrum`: one thread of its own, so a spectrum job never makes a
+//!   waveform wait (two waveform timeouts mark a file as having none).
 
 use std::sync::OnceLock;
 
@@ -17,6 +19,7 @@ pub mod config {
     pub const STACK_BYTES: usize = 8 * 1024 * 1024;
     pub const INTERACTIVE_THREADS: usize = 2;
     pub const WAVEFORM_THREADS: usize = 1;
+    pub const SPECTRUM_THREADS: usize = 1;
     /// Plugin runtime: JS workers, jobs that may queue, streaming workers.
     pub const PLUGIN_WORKERS: usize = 12;
     pub const PLUGIN_QUEUE: usize = 16;
@@ -95,6 +98,11 @@ pub fn waveform() -> &'static ThreadPool {
     POOL.get_or_init(|| build("waveform", config::WAVEFORM_THREADS, false))
 }
 
+pub fn spectrum() -> &'static ThreadPool {
+    static POOL: OnceLock<ThreadPool> = OnceLock::new();
+    POOL.get_or_init(|| build("spectrum", config::SPECTRUM_THREADS, false))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +136,7 @@ mod tests {
             config::INTERACTIVE_THREADS
         );
         assert_eq!(waveform().current_num_threads(), config::WAVEFORM_THREADS);
+        assert_eq!(spectrum().current_num_threads(), config::SPECTRUM_THREADS);
         assert_eq!(
             background().current_num_threads(),
             config::background_threads(cores(), PHONE)

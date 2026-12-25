@@ -299,7 +299,7 @@ never mix two database objects in one transaction. Full schema and table rules:
 
 One Cargo workspace (`rust/Cargo.toml`) with four crates:
 
-- `rust/crates/hilody_media`: pure Rust tags, covers, and waveform decoding (no FFI).
+- `rust/crates/hilody_media`: pure Rust tags, covers, waveform and spectrum decoding (no FFI).
 - `rust/crates/hilody_plugin_runtime`: QuickJS sandbox for untrusted plugin scripts (no FFI).
 - `rust/crates/hilody_text`: pure Rust lyrics transliteration (Japanese Hepburn and
   IPADIC ruby, Chinese pinyin with traditional-to-simplified lookup, Korean
@@ -319,6 +319,7 @@ threads (all use an 8 MiB stack `STACK_BYTES` to handle deep container parsing):
 | `hilody-background-N` | Desktop: `max(1, cores - 1)`; Android/iOS: `clamp(cores / 2, 1, 4)` | Low (`nice 10` on Linux/Android, `QOS_CLASS_UTILITY` on iOS) | Library scans (tags, covers) |
 | `hilody-interactive-N` | 2 (`INTERACTIVE_THREADS`) | Normal | User-waited work (single cover, track tags, lyrics transliteration) |
 | `hilody-waveform-N` | 1 (`WAVEFORM_THREADS`) | Normal | Whole-track waveform decoding |
+| `hilody-spectrum-N` | 1 (`SPECTRUM_THREADS`) | Normal | Whole-track spectrum decoding, while the bars are watched |
 | `hilody-lyrics` | 1 thread per call (`rust/crates/hilody_bridge/src/api/lyrics.rs`) | Normal | Embedded lyrics read (10 s timeout; fails fast with transient `Timeout` while 2 threads are stuck on dead mounts) |
 
 Plugin runtime threads (`plugin-js-N` 12 workers / queue 16, `plugin-js-stream-N`
