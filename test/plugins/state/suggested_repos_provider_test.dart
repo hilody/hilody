@@ -149,6 +149,20 @@ void main() {
       expect(await left(added: [_added(_plugins)]), ['Hilody skin']);
     });
 
+    test('the address GitHub gives for Raw hides it too', () async {
+      const repos = 'https://raw.githubusercontent.com/hilody/';
+      expect(
+        await left(
+          added: [_added('${repos}hilody-skins/refs/heads/main/skins.json')],
+        ),
+        ['Hilody Plugins'],
+      );
+      for (final file in ['plugins-basic.json', 'plugins.json']) {
+        final url = '${repos}hilody-plugins/refs/heads/main/$file';
+        expect(await left(added: [_added(url)]), ['Hilody skin'], reason: file);
+      }
+    });
+
     test('a plugin left from the covering repository hides it', () async {
       expect(await left(live: [_from(_plugins)]), ['Hilody skin']);
       expect(await left(live: [_from(_basic)]), builtIn);

@@ -24,6 +24,9 @@ const List<SuggestedRepo> builtInSuggestedRepos = [
       'vi': 'Kiểu thanh tua do Hilody làm.',
       'en': 'Seek bar styles made by Hilody.',
     },
+    coveredBy: {
+      'https://raw.githubusercontent.com/hilody/hilody-skins/refs/heads/main/skins.json',
+    },
   ),
   SuggestedRepo(
     name: 'Hilody Plugins',
@@ -35,6 +38,8 @@ const List<SuggestedRepo> builtInSuggestedRepos = [
     },
     coveredBy: {
       'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json',
+      'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins-basic.json',
+      'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins.json',
     },
   ),
 ];
