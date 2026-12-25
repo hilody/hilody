@@ -51,6 +51,7 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
   Map<ClearScope, int>? _counts;
   bool _countFailed = false;
   ClearScope? _picked;
+  bool _failed = false;
 
   /// Locks the route in the very frame a clear starts ([KBusyModalScope]).
   final _busy = ValueNotifier(false);
@@ -90,7 +91,10 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
     );
     final l10n = AppLocalizations.of(context);
     final actions = ref.read(historyActionsProvider);
-    setState(() => _busy.value = true);
+    setState(() {
+      _busy.value = true;
+      _failed = false;
+    });
     int? removed;
     try {
       removed = await actions.clear(scope, widget.now);
@@ -98,6 +102,11 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
       _log.warning('Clearing the history threw: ${e.runtimeType}');
     } finally {
       if (mounted) setState(() => _busy.value = false);
+    }
+    // A dialog removed meanwhile cannot show the line: the toast says it.
+    if (removed == null && mounted) {
+      setState(() => _failed = true);
+      return;
     }
     showHistoryClearedToast(messenger, l10n, removed);
     requestModalClose();
@@ -144,7 +153,10 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
                         : Text(l10n.historyHeroPlays(counts[scope] ?? 0)),
                     selected: picked == scope,
                     enabled: !busy,
-                    onTap: () => setState(() => _picked = scope),
+                    onTap: () => setState(() {
+                      _picked = scope;
+                      _failed = false;
+                    }),
                   ),
                 if (_countFailed) ...[
                   const SizedBox(height: KSpace.x2),
@@ -160,6 +172,11 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
                     ),
                   ),
                 ],
+                if (_failed)
+                  KErrorLine(
+                    l10n.historyClearFailed,
+                    padding: const EdgeInsets.only(top: KSpace.x2),
+                  ),
               ],
             ),
           ),

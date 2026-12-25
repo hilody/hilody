@@ -11,11 +11,18 @@ import 'sound_heading.dart';
 
 /// Where the sound goes now (Android only): one row with the device, which
 /// opens the system's own output picker. Nowhere else has this section.
-class SoundOutputSection extends ConsumerWidget {
+class SoundOutputSection extends ConsumerStatefulWidget {
   const SoundOutputSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SoundOutputSection> createState() => _SoundOutputSectionState();
+}
+
+class _SoundOutputSectionState extends ConsumerState<SoundOutputSection> {
+  bool _failed = false;
+
+  @override
+  Widget build(BuildContext context) {
     final audio = ref.watch(systemAudioProvider);
     final state = audio.available
         ? ref.watch(systemAudioStateProvider).value
@@ -43,7 +50,7 @@ class SoundOutputSection extends ConsumerWidget {
           button: true,
           label: l10n.playbackOutputSemantic(shape.title),
           excludeSemantics: true,
-          onTap: () => _open(context, audio),
+          onTap: () => _open(audio),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: density.rowMinHeight),
             child: KListRow(
@@ -52,19 +59,23 @@ class SoundOutputSection extends ConsumerWidget {
               title: Text(shape.title),
               subtitle: shape.subtitle == null ? null : Text(shape.subtitle!),
               trailing: const Icon(KIcons.openInNew),
-              onTap: () => _open(context, audio),
+              onTap: () => _open(audio),
             ),
           ),
         ),
+        if (_failed)
+          KErrorLine(
+            l10n.playbackOutputOpenFailed,
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
+          ),
       ],
     );
   }
 
-  Future<void> _open(BuildContext context, SystemAudio audio) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final failed = AppLocalizations.of(context).playbackOutputOpenFailed;
-    if (await audio.openOutputSwitcher()) return;
-    showAppSnackBarOn(messenger, failed);
+  Future<void> _open(SystemAudio audio) async {
+    if (_failed) setState(() => _failed = false);
+    if (await audio.openOutputSwitcher() || !mounted) return;
+    setState(() => _failed = true);
   }
 }
 

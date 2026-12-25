@@ -17,7 +17,7 @@ final _log = Logger('library.playlists');
 ///
 /// [submit] gets the cleaned name. Returning normally closes the dialog (the
 /// caller keeps what it needs from the call); throwing keeps it open with a
-/// "could not save" toast, so the user can retry. Esc, Back and the scrim
+/// "could not save" line under the field, so the user can retry. Esc, Back and the scrim
 /// close it without submitting, except while a submit runs.
 class PlaylistNameDialog extends StatefulWidget {
   const PlaylistNameDialog({
@@ -50,6 +50,8 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog>
   /// Locks the route in the very frame a submit starts ([KBusyModalScope]).
   final _busy = ValueNotifier(false);
 
+  bool _failed = false;
+
   @override
   void dispose() {
     _busy.dispose();
@@ -59,15 +61,20 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog>
 
   Future<void> _submit() async {
     if (_busy.value || !_form.valid.value) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final failed = AppLocalizations.of(context).playlistSaveFailed;
-    setState(() => _busy.value = true);
+    setState(() {
+      _busy.value = true;
+      _failed = false;
+    });
     try {
       await widget.submit(_form.cleanName);
     } on Object catch (error, stack) {
       _log.warning('Saving the "${widget.title}" dialog failed', error, stack);
-      if (messenger.mounted) showAppSnackBarOn(messenger, failed);
-      if (mounted) setState(() => _busy.value = false);
+      if (mounted) {
+        setState(() {
+          _busy.value = false;
+          _failed = true;
+        });
+      }
       return;
     }
     requestModalClose();
@@ -96,6 +103,8 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog>
                 enabled: !busy,
                 onSubmitted: () => unawaited(_submit()),
               ),
+              if (_failed)
+                KErrorLine(AppLocalizations.of(context).playlistSaveFailed),
               ?widget.extra,
             ],
           ),
