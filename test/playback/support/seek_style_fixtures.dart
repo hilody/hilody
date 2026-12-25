@@ -14,6 +14,8 @@ import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart'
+    show SceneTrack;
 import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 
@@ -110,9 +112,12 @@ class SkinSpy {
     built.add(key);
     ref.onDispose(() => disposed.add(key));
     final spec = key.style.spec!;
+    final scene = spec.track is SceneTrack;
     return DecodedSkin(
       thumb: spec.thumb == null ? null : thumb,
       emitter: spec.emitter == null ? null : emitter,
+      sceneRest: scene ? thumb : null,
+      scenePlayed: scene ? emitter : null,
     );
   });
 }
