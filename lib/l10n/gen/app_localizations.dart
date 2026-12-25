@@ -5540,6 +5540,12 @@ abstract class AppLocalizations {
   /// **'Created when you press Add'**
   String get playlistPickerNewHint;
 
+  /// No description provided for @playlistPickerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet. Press “{button}” above to create one.'**
+  String playlistPickerEmpty(String button);
+
   /// No description provided for @playlistPickerHasThis.
   ///
   /// In en, this message translates to:

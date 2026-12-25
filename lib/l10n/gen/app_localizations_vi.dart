@@ -3974,6 +3974,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playlistPickerNewHint => 'Tạo khi bấm Thêm';
 
   @override
+  String playlistPickerEmpty(String button) {
+    return 'Chưa có playlist nào. Bấm “$button” ở trên để tạo.';
+  }
+
+  @override
   String get playlistPickerHasThis => 'đã có bài này';
 
   @override
