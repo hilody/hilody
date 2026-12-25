@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'k_icon_button.dart';
@@ -19,6 +21,8 @@ class KFitLabelButton extends StatelessWidget {
   /// Shown on the worded button only when it says more than [label].
   final String tooltip;
   final VoidCallback? onPressed;
+
+  static const double _trailing = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +47,9 @@ class KFitLabelButton extends StatelessWidget {
             ),
           );
         }
+        // Up to 6 dp more after the word, only out of room left over: with
+        // the row's 2 dp gap that is 8 to the next button.
+        final spare = math.min(_trailing, constraints.maxWidth - needed);
         final button = FilledButton.icon(
           onPressed: onPressed,
           // Tighter than M3's 16 / 24: a 360 dp phone leaves 180 dp beside
@@ -53,9 +60,12 @@ class KFitLabelButton extends StatelessWidget {
           icon: Icon(icon),
           label: Text(label, maxLines: 1, softWrap: false),
         );
-        return tooltip == label
-            ? button
-            : Tooltip(message: tooltip, child: button);
+        return Padding(
+          padding: EdgeInsetsDirectional.only(end: spare),
+          child: tooltip == label
+              ? button
+              : Tooltip(message: tooltip, child: button),
+        );
       },
     );
   }

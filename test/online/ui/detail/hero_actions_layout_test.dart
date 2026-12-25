@@ -82,6 +82,14 @@ void main() {
     expect(find.text('Phát'), findsOneWidget);
   });
 
+  testWidgets('the worded button keeps 8 dp to the next one when there is '
+      'room', (tester) async {
+    await _pump(tester, width: 412, scale: 1, artist: false);
+    final play = tester.getRect(find.byType(FilledButton));
+    final shuffle = tester.getRect(_button('Phát ngẫu nhiên'));
+    expect(shuffle.left - play.right, 8);
+  });
+
   for (final language in ['vi', 'en']) {
     for (final artist in [false, true]) {
       testWidgets('no room: the word goes, one row ($language, '
