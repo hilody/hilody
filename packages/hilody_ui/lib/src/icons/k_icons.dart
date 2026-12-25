@@ -154,6 +154,11 @@ abstract final class KIcons {
   static const IconData phone = FluentIcons.phone_24_regular;
   static const IconData help = FluentIcons.question_circle_24_regular;
   static const IconData openInNew = FluentIcons.open_24_regular;
+  static const IconData openInApp = FluentIcons.window_new_24_regular;
+  static const IconData stopLoading = FluentIcons.stop_24_regular;
+  static const IconData pageFailed = FluentIcons.globe_error_24_regular;
+  static const IconData insecure = FluentIcons.shield_error_24_regular;
+  static const IconData share = FluentIcons.share_24_regular;
   static const IconData select = FluentIcons.checkmark_circle_24_regular;
   static const IconData selectAll = FluentIcons.select_all_on_24_regular;
   static const IconData cancel = FluentIcons.dismiss_circle_24_regular;

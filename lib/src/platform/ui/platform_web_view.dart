@@ -38,6 +38,9 @@ class WebViewSession extends ChangeNotifier {
 
   static const _noAnswer = (confirmed: false, value: null);
 
+  /// How the iOS package words WebKit's "frame load interrupted".
+  static const _becameDownload = 'domain=WebKitErrorDomain, code=102,';
+
   /// Longest wait for the empty page when closing, and again for the render
   /// process of a stuck page to end.
   static const _blankLimit = Duration(seconds: 1);
@@ -51,6 +54,16 @@ class WebViewSession extends ChangeNotifier {
   /// Whether the failed address has its error page on screen, and so in
   /// history.
   var _errorCommitted = false;
+
+  /// [WebViewState.errorPage]; unlike [_errorCommitted] it outlives a retry.
+  var _errorPage = false;
+
+  /// Whether the load last asked for has failed. An error that only came back
+  /// ([_endWithoutPage]) does not count: a page of that address is then real.
+  var _loadFailed = false;
+
+  /// The last failure no real page has replaced yet.
+  ({WebErrorKind kind, Uri url})? _failure;
 
   /// Whether the engine has a page to go back to.
   var _historyBack = false;
@@ -97,13 +110,15 @@ class WebViewSession extends ChangeNotifier {
   /// a load.
   Future<void> goBack() async {
     if (closed || _state.error == WebErrorKind.unavailable) return;
-    // A load that never got on screen is left by dropping its error.
-    final pending = _errorPending;
+    // A load that never got on screen is left by dropping its error. Over an
+    // error page of the engine there is nothing to drop back to.
+    final pending = _errorPending && !_errorPage;
     final shown = _state.url;
     if (pending && shown != null) {
       _target = shown;
       _committed = true;
     }
+    _loadFailed = false;
     _emit(_state.copyWith(failure: () => null));
     if (pending) return;
     await _quiet(() async => _controller?.goBack());
@@ -124,8 +139,24 @@ class WebViewSession extends ChangeNotifier {
   Future<void> stop() async {
     if (closed) return;
     _stopped = true;
-    _emit(_state.copyWith(loading: false));
+    _endWithoutPage();
     await _quiet(() async => _controller?.stopLoading());
+  }
+
+  /// A load ended without a page. When that leaves no real page on screen, the
+  /// error it was to replace comes back.
+  void _endWithoutPage() {
+    final failure = _failure;
+    if (_state.error != null ||
+        failure == null ||
+        !(_errorPage || _state.url == null)) {
+      _emit(_state.copyWith(loading: false));
+      return;
+    }
+    // The error page on screen may be the one of an older address.
+    _errorCommitted =
+        _errorPage && (_state.url == null || _state.url == failure.url);
+    _emit(_state.copyWith(loading: false, failure: () => failure));
   }
 
   /// Stops the page, leaves it for an empty one and destroys the view. A
@@ -174,12 +205,23 @@ class WebViewSession extends ChangeNotifier {
 
   void _viewRemoved() => _closing ??= _close(viewGone: true);
 
-  Future<void> _pause() async {
-    if (!closed) await _quiet(() async => _controller?.pause());
-  }
+  Future<void> _pause() => _setPaused(true);
+  Future<void> _resume() => _setPaused(false);
 
-  Future<void> _resume() async {
-    if (!closed) await _quiet(() async => _controller?.resume());
+  /// iOS has no pause for a page and stops it with the app, except while the
+  /// app plays in the background: then the page's sound must be held.
+  Future<void> _setPaused(bool paused) async {
+    if (closed) return;
+    await _quiet(() async {
+      final controller = _controller;
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await controller?.setAllMediaPlaybackSuspended(suspended: paused);
+      } else if (paused) {
+        await controller?.pause();
+      } else {
+        await controller?.resume();
+      }
+    });
   }
 
   Widget _build(BuildContext context) {
@@ -226,9 +268,13 @@ class WebViewSession extends ChangeNotifier {
   void _emit(WebViewState next) {
     if (closed) return;
     _state = next.copyWith(
+      errorPage: _errorPage,
       canGoBack:
           _historyBack ||
-          (next.errorUrl != null && !_errorCommitted && next.url != null),
+          (next.errorUrl != null &&
+              !_errorCommitted &&
+              !_errorPage &&
+              next.url != null),
     );
     notifyListeners();
   }
@@ -238,14 +284,15 @@ class WebViewSession extends ChangeNotifier {
     _committed = false;
     _stopped = false;
     _rejected = null;
+    _loadFailed = false;
     _emit(_state.copyWith(loading: true, progress: 0, failure: () => null));
   }
 
   void _fail(Uri url, WebErrorKind kind) {
     _errorCommitted = false;
-    _emit(
-      _state.copyWith(loading: false, failure: () => (kind: kind, url: url)),
-    );
+    _loadFailed = true;
+    final failure = _failure = (kind: kind, url: url);
+    _emit(_state.copyWith(loading: false, failure: () => failure));
   }
 
   Future<void> _history(Uri url, {required bool committed}) async {
@@ -260,12 +307,16 @@ class WebViewSession extends ChangeNotifier {
       // the old page, so its address must go.
       _committed = true;
       _errorCommitted = true;
+      _errorPage = true;
+      _failure = (kind: WebErrorKind.other, url: url);
       next = WebViewState(error: WebErrorKind.other, errorUrl: url);
     } else if (committed) {
       _committed = true;
       _target = url;
       _rejected = null;
-      _errorCommitted = url == _state.errorUrl;
+      _errorCommitted = _loadFailed && url == _state.errorUrl;
+      _errorPage = _errorCommitted;
+      if (!_errorPage) _failure = null;
       next = next.copyWith(
         url: url,
         failure: _errorCommitted ? null : () => null,
@@ -290,10 +341,11 @@ class WebViewSession extends ChangeNotifier {
     final ask = onDialog;
     if (closed || ask == null) return _noAnswer;
     // A `data:` or `srcdoc` frame has no host: name the page's.
-    final host = url?.host ?? '';
+    var from = _uri(url);
+    if (from == null || from.host.isEmpty) from = _state.url;
     final dialog = WebDialog(
       kind: kind,
-      host: host.isEmpty ? _state.url?.host ?? '' : host,
+      host: from == null ? '' : webHostLabel(from),
       message: message ?? '',
       defaultValue: defaultValue,
     );
@@ -341,7 +393,7 @@ class WebViewSession extends ChangeNotifier {
       final mainFrame = action.isForMainFrame;
       if (!isAllowedWebNavigation(url, mainFrame: mainFrame)) {
         // A load sent to another scheme never commits: stop waiting for it.
-        if (mainFrame && !_committed) _emit(_state.copyWith(loading: false));
+        if (mainFrame && !_committed) _endWithoutPage();
         return NavigationActionPolicy.CANCEL;
       }
       if (mainFrame) {
@@ -453,14 +505,23 @@ class WebViewSession extends ChangeNotifier {
               !url.isScheme('https')) {
             return;
           }
-          final kind = _errorKind(error.type);
+          // iOS: the load became a download, which is asked about by itself.
+          if (error.description.contains(_becameDownload)) {
+            _endWithoutPage();
+            return;
+          }
+          // Android calls it a failed host lookup.
+          final offline = error.description.contains(
+            'ERR_INTERNET_DISCONNECTED',
+          );
+          final kind = offline ? WebErrorKind.offline : _errorKind(error.type);
           if (kind != null) _fail(url, kind);
         },
         // Asked instead of loading when ⟳ would send a form again. It is not
         // sent, and no other call ends the wait.
         onFormResubmission: (_, _) async {
           _committed = true;
-          _emit(_state.copyWith(loading: false));
+          _endWithoutPage();
           return FormResubmissionAction.DONT_RESEND;
         },
         onReceivedServerTrustAuthRequest: !android
@@ -487,7 +548,7 @@ class WebViewSession extends ChangeNotifier {
           if (!closed && url != null && url.isScheme('https')) {
             onDownload?.call(url);
           }
-          _emit(_state.copyWith(loading: false));
+          _endWithoutPage();
           return DownloadStartResponse(
             handled: true,
             action: DownloadStartResponseAction.CANCEL,

@@ -131,6 +131,62 @@ KMediaCard _cardOf(WidgetTester tester, String title) => tester
     .firstWhere((c) => c.title == title);
 
 void main() {
+  testWidgets('an extension dims a row or reddens its third line', (t) async {
+    final songs = [
+      localSong(title: 'Plain'),
+      localSong(id: 3, title: 'Failed'),
+      localSong(id: 4, title: 'Faded'),
+    ];
+    final host = await _pump(
+      t,
+      songs,
+      tile: (info, i, all) => SongTile(
+        info: info,
+        index: i,
+        ids: [for (final s in all) s.id],
+        playContext: _context,
+        detailLine: i == 1 ? 'No space left' : null,
+        detailError: i == 1,
+        dimmed: i == 2,
+      ),
+    );
+    final (plain, failed, faded) = (
+      _cardOf(t, 'Plain'),
+      _cardOf(t, 'Failed'),
+      _cardOf(t, 'Faded'),
+    );
+    expect((plain.dimmed, plain.line3Error), (false, false));
+    expect((failed.dimmed, failed.line3Error), (false, true));
+    expect((faded.dimmed, faded.line3Error), (true, false));
+    await t.tap(find.text('Failed'));
+    await t.tap(find.text('Faded'));
+    await t.pump();
+    expect(host.playback.calls.whereType<PlayTracksCall>(), hasLength(2));
+  });
+
+  testWidgets('a row that says why it cannot play keeps its own look', (
+    t,
+  ) async {
+    final song = localSong();
+    await _pump(
+      t,
+      [song],
+      availability: CloudAvailability.offline,
+      reAdd: (_) {},
+      tile: (info, i, all) => SongTile(
+        info: info,
+        index: i,
+        ids: [info.id],
+        playContext: _context,
+        detailLine: 'No space left',
+        detailError: true,
+      ),
+    );
+    final card = _cardOf(t, song.title);
+    expect((card.line3, card.line3Error), ('Cần mạng · NAS', false));
+    expect(card.dimmed, isTrue);
+  });
+
   testWidgets('a dimmed unreachable account still tries playback', (t) async {
     final song = localSong();
     final host = await _pump(

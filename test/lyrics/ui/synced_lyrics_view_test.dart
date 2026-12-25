@@ -150,6 +150,9 @@ void main() {
       await openWords(tester);
       host.setLine(0);
       await settleScroll(tester);
+      // Settling took more than the second the clock runs on unreported.
+      playback.report(1500);
+      await tester.pump();
       final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
       final from = position.value;
       var rebuilds = 0;
@@ -169,6 +172,9 @@ void main() {
       await openWords(tester);
       host.setLine(0);
       await settleScroll(tester);
+      // Settling took more than the second the clock runs on unreported.
+      playback.report(1500);
+      await tester.pump();
       final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
       var from = position.value;
       await tester.pump(const Duration(milliseconds: 100));
