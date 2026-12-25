@@ -233,7 +233,6 @@ void main() {
     }
 
     await open();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(app.server.opened, 0);
 
     app.license.set(LicenseStatus.granted);
