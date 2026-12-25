@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 
 final _log = Logger('cloud.delete_account');
@@ -44,7 +45,24 @@ Future<void> deleteAccount(
         context,
         title: l.cloudDeleteTitle(account.name),
         message: body,
-        details: Text(l.cloudSafe),
+        details: switch (ref.read(localCopiesUiProvider)?.removalNote) {
+          null => Text(l.cloudSafe),
+          final note => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.cloudSafe),
+              Builder(
+                builder: (context) =>
+                    drawLocalCopies(
+                      'removalNote',
+                      () => note(context, account.uid),
+                    ) ??
+                    const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        },
         destructive: true,
         cancelLabel: l.scanSetupSheetCancel,
         confirmLabel: l.cloudDelete,

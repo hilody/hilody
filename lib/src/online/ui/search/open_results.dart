@@ -45,3 +45,11 @@ Future<void> openResults(
   if (viaInput) unawaited(context.push(OnlineLocations.input(installId, q: q)));
   await context.push(OnlineLocations.results(installId, q));
 }
+
+/// Opens the web address [url] with the install [installId] and goes straight
+/// to what it stands for: the album, playlist or artist page, or the song
+/// played. Returns nothing to await: the pushed page is replaced, and the
+/// future of a replaced push never completes.
+void openOnlineLink(BuildContext context, String installId, String url) {
+  unawaited(context.push(OnlineLocations.results(installId, url, open: true)));
+}

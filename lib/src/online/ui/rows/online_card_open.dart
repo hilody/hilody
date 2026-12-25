@@ -61,6 +61,10 @@ String? onlineCardPage(
   };
 }
 
+/// What [card] tells the page it opens.
+DetailHint onlineCardHint(OnlineCard card) =>
+    DetailHint(title: card.title, owner: onlineCardArtist(card));
+
 /// The one place that decides what a tap, a long press, a right click, the
 /// menu key and the screen-reader menu action do on an online card, on every
 /// layout (list row, shelf card, top result, grid) of every page. [builder]
@@ -115,13 +119,7 @@ class OnlineCardActions extends ConsumerWidget {
       );
       onTap = page == null
           ? null
-          : () => context.push<void>(
-              page,
-              extra: DetailHint(
-                title: card.title,
-                owner: onlineCardArtist(card),
-              ),
-            );
+          : () => context.push<void>(page, extra: onlineCardHint(card));
       open = page == null
           ? null
           : ({required viaKeyboard}) => unawaited(

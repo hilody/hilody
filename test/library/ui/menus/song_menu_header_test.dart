@@ -167,6 +167,8 @@ void main() {
           kind: 'subsonic',
           name: name,
           availability: availability,
+          block: null,
+          refreshesSongs: false,
         ));
         final h = songMenuHeader(
           l10n,

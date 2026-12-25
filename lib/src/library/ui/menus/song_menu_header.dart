@@ -29,6 +29,8 @@ CloudAccountState? effectiveCloudState(
       kind: kind,
       name: name,
       availability: CloudAvailability.removed,
+      block: null,
+      refreshesSongs: false,
     );
   }
   if (info.cloudGone) {
@@ -37,6 +39,8 @@ CloudAccountState? effectiveCloudState(
       kind: kind,
       name: name,
       availability: CloudAvailability.gone,
+      block: null,
+      refreshesSongs: false,
     );
   }
   return null;

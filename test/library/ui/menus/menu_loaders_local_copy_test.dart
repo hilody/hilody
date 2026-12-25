@@ -3,12 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 
 import '../../../database/support/test_db.dart';
@@ -31,6 +34,9 @@ void main() {
         final copies = FakeLocalCopies();
         final container = ProviderContainer(
           overrides: [
+            extensionRegistryProvider.overrideWithValue(
+              ExtensionRegistry()..install(const [OnlineExtension()]),
+            ),
             appDatabaseProvider.overrideWithValue(db),
             favoriteTrackIdsProvider.overrideWith(
               (ref) => Stream.value(<TrackId>{}),
