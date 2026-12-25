@@ -318,8 +318,13 @@ class _PersistentSnackBarContent extends StatelessWidget {
     const vertical = EdgeInsets.symmetric(vertical: _verticalPadding);
     final maxHeight = _maxHeight(context);
     // A message too tall for the window scrolls; the buttons stay in view.
-    Widget scrolling(EdgeInsetsGeometry padding) =>
-        SingleChildScrollView(primary: false, padding: padding, child: content);
+    Widget scrolling(EdgeInsetsGeometry padding) => SingleChildScrollView(
+      primary: false,
+      padding: padding,
+      // The scroll view cuts the message off Material's live region node,
+      // which screen readers then find without a label to read.
+      child: Semantics(container: true, liveRegion: true, child: content),
+    );
     final beside = Expanded(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),

@@ -443,6 +443,34 @@ void main() {
     });
   }
 
+  for (final actions in [0, 1, 2]) {
+    testWidgets('screen readers read a bar that stays, $actions actions', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final messenger = await _pumpMessenger(tester);
+      showAppSnackBarOn(
+        messenger,
+        'Paused message',
+        actionLabel: actions > 0 ? 'Retry' : null,
+        onAction: actions > 0 ? () {} : null,
+        secondActionLabel: actions > 1 ? 'Next' : null,
+        onSecondAction: actions > 1 ? () {} : null,
+        persistent: true,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.semantics.byPredicate(
+          (node) =>
+              node.flagsCollection.isLiveRegion &&
+              node.label == 'Paused message',
+        ),
+        findsOne,
+      );
+      semantics.dispose();
+    });
+  }
+
   testWidgets('closePersistentSnackBar takes only a persistent bar on screen', (
     tester,
   ) async {
