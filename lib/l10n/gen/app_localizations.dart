@@ -17062,6 +17062,252 @@ abstract class AppLocalizations {
   /// **'None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics'**
   String pluginsDataSavedLyricsMisses(int count);
 
+  /// No description provided for @pluginsWebClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get pluginsWebClose;
+
+  /// No description provided for @pluginsWebReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get pluginsWebReload;
+
+  /// No description provided for @pluginsWebStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop loading'**
+  String get pluginsWebStop;
+
+  /// No description provided for @pluginsWebAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Page address'**
+  String get pluginsWebAddress;
+
+  /// No description provided for @pluginsWebAddressTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Page address: {url}, tap to edit'**
+  String pluginsWebAddressTap(String url);
+
+  /// No description provided for @pluginsWebLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the page'**
+  String get pluginsWebLoading;
+
+  /// No description provided for @pluginsWebBadAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a valid address'**
+  String get pluginsWebBadAddress;
+
+  /// No description provided for @pluginsWebHttpsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody opens https pages only'**
+  String get pluginsWebHttpsOnly;
+
+  /// No description provided for @pluginsWebBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get pluginsWebBack;
+
+  /// No description provided for @pluginsWebHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home · Coming soon'**
+  String get pluginsWebHome;
+
+  /// No description provided for @pluginsWebFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open the page'**
+  String get pluginsWebFailedTitle;
+
+  /// No description provided for @pluginsWebFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is not answering. Try again later, or open it in the browser.'**
+  String pluginsWebFailedBody(String host);
+
+  /// No description provided for @pluginsWebOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No network.'**
+  String get pluginsWebOfflineTitle;
+
+  /// No description provided for @pluginsWebOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Web pages need a network. Music on this device still plays from the Library.'**
+  String get pluginsWebOfflineBody;
+
+  /// No description provided for @pluginsWebUnsafeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection is not secure'**
+  String get pluginsWebUnsafeTitle;
+
+  /// No description provided for @pluginsWebUnsafeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate of {host} is not valid, so Hilody does not open this page.'**
+  String pluginsWebUnsafeBody(String host);
+
+  /// No description provided for @pluginsWebUnavailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android System WebView is missing or turned off on this device.'**
+  String get pluginsWebUnavailableBody;
+
+  /// No description provided for @pluginsWebOpenBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get pluginsWebOpenBrowser;
+
+  /// No description provided for @pluginsWebOpenBrowserFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the browser'**
+  String get pluginsWebOpenBrowserFailed;
+
+  /// No description provided for @pluginsWebPageGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The web page hit an error and was closed'**
+  String get pluginsWebPageGone;
+
+  /// No description provided for @pluginsWebDialogBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block dialogs'**
+  String get pluginsWebDialogBlock;
+
+  /// No description provided for @pluginsWebDialogClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get pluginsWebDialogClose;
+
+  /// No description provided for @pluginsWebDialogAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get pluginsWebDialogAccept;
+
+  /// No description provided for @pluginsWebDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser?'**
+  String get pluginsWebDownloadTitle;
+
+  /// No description provided for @pluginsWebDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody does not download files in the app. Open the download link from {host} in the browser.'**
+  String pluginsWebDownloadBody(String host);
+
+  /// No description provided for @pluginsWebMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get pluginsWebMenu;
+
+  /// No description provided for @pluginsWebCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get pluginsWebCopyLink;
+
+  /// No description provided for @pluginsWebLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get pluginsWebLinkCopied;
+
+  /// No description provided for @pluginsWebShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link…'**
+  String get pluginsWebShare;
+
+  /// No description provided for @pluginsWebClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear website data'**
+  String get pluginsWebClear;
+
+  /// No description provided for @pluginsWebClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear website data?'**
+  String get pluginsWebClearTitle;
+
+  /// No description provided for @pluginsWebClearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.'**
+  String get pluginsWebClearBody;
+
+  /// No description provided for @pluginsWebClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get pluginsWebClearConfirm;
+
+  /// No description provided for @pluginsWebCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Website data cleared'**
+  String get pluginsWebCleared;
+
+  /// No description provided for @pluginsWebClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t clear website data'**
+  String get pluginsWebClearFailed;
+
+  /// No description provided for @pluginsWebOpenInHilody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Hilody'**
+  String get pluginsWebOpenInHilody;
+
+  /// No description provided for @pluginsWebCannotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody cannot open this page'**
+  String get pluginsWebCannotOpen;
+
+  /// No description provided for @pluginsWebSourceLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This source is locked in the Free version'**
+  String get pluginsWebSourceLocked;
+
+  /// No description provided for @pluginsWebPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with which plugin?'**
+  String get pluginsWebPickTitle;
+
+  /// No description provided for @pluginsWebPickCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} installed plugin takes this link} other{{count} installed plugins take this link}}'**
+  String pluginsWebPickCaption(int count);
+
+  /// No description provided for @pluginsWebOpenInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in app'**
+  String get pluginsWebOpenInApp;
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

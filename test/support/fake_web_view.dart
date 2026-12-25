@@ -130,6 +130,10 @@ class FakeWebController extends PlatformInAppWebViewController {
   Future<void> resume() async => platform.log.add('resume');
 
   @override
+  Future<void> setAllMediaPlaybackSuspended({required bool suspended}) async =>
+      platform.log.add('media suspended $suspended');
+
+  @override
   Future<WebViewPackageInfo?> getCurrentWebViewPackage() async =>
       platform.hasWebView ? WebViewPackageInfo() : null;
 

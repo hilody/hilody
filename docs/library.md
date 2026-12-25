@@ -444,6 +444,10 @@ trio). Readers always use stored columns and never recompute keys. Changing
     `libraryPage` (Offline tab), `homeShelf` (after Recently played) and
     `settingsBlock` (Settings › Library, under the cloud block, section
     `offline`).
+  - Rows an extension draws itself: `SongTile.detailError` (third line in the
+    error colour, still plays) and `dimmed` on `SongTile`, `PlaylistTile` and
+    `AlbumTile` (still tappable); a `SongTile` that says why it cannot play
+    keeps its own look.
   - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
     `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
   - `removeRows` (`menu_items.dart`): single builder shared by song, album,

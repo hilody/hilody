@@ -9,6 +9,14 @@ const _frameSchemes = {'https', 'data', 'blob', 'about'};
 bool isAllowedWebNavigation(Uri url, {required bool mainFrame}) =>
     mainFrame ? url.scheme == 'https' : _frameSchemes.contains(url.scheme);
 
+/// The host of [url] as shown to the user, with the port when it is not the
+/// scheme's own.
+String webHostLabel(Uri url) {
+  if (!url.hasPort) return url.host;
+  final host = url.host.contains(':') ? '[${url.host}]' : url.host;
+  return '$host:${url.port}';
+}
+
 /// What the user typed in the address field.
 sealed class TypedAddress {
   const TypedAddress();
@@ -98,6 +106,7 @@ class WebViewState {
     this.progress = 0,
     this.error,
     this.errorUrl,
+    this.errorPage = false,
     this.processGone = false,
   });
 
@@ -116,6 +125,10 @@ class WebViewState {
   /// The address [error] is about; it can differ from [url].
   final Uri? errorUrl;
 
+  /// What the engine draws is its own error page. It stays so after [error] is
+  /// gone, until a real page is on screen: keep the view covered.
+  final bool errorPage;
+
   /// The render process died: the view is unusable, the screen must leave.
   final bool processGone;
 
@@ -125,6 +138,7 @@ class WebViewState {
     bool? loading,
     int? progress,
     ({WebErrorKind kind, Uri url})? Function()? failure,
+    bool? errorPage,
     bool? processGone,
   }) {
     final failed = failure?.call();
@@ -135,6 +149,7 @@ class WebViewState {
       progress: progress ?? this.progress,
       error: failure == null ? error : failed?.kind,
       errorUrl: failure == null ? errorUrl : failed?.url,
+      errorPage: errorPage ?? this.errorPage,
       processGone: processGone ?? this.processGone,
     );
   }
@@ -153,7 +168,7 @@ class WebDialog {
 
   final WebDialogKind kind;
 
-  /// Host of the frame that asks, for the title of the dialog.
+  /// [webHostLabel] of the frame that asks, for the title of the dialog.
   final String host;
   final String message;
   final String? defaultValue;
