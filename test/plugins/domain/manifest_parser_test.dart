@@ -444,6 +444,20 @@ void main() {
       expect(parseOk(json).lyrics?.romanized, isTrue);
     });
 
+    test(
+      'parses the wordTimed flag; missing is false; a number is refused',
+      () {
+        bool? flag(Object block) =>
+            parseOk(validManifest()..['lyrics'] = block).lyrics?.wordTimed;
+        expect(flag({'wordTimed': true}), isTrue);
+        expect(flag({'romanized': true}), isFalse);
+        expectInvalid(
+          validManifest()..['lyrics'] = {'wordTimed': 1},
+          'lyrics.wordTimed',
+        );
+      },
+    );
+
     test('refuses lyrics block on streaming without script.lyrics', () {
       final json = streamingManifest()..['lyrics'] = {'romanized': true};
       expectInvalid(json, 'lyrics');
