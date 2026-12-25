@@ -46,16 +46,37 @@ void main() {
       );
     });
 
-    test('tag of exactly 1 MiB passes the cap, one more is refused', () {
-      const limit = 1024 * 1024;
+    test('large covers: 1.5 MiB and 15 MiB tags are mp3', () {
+      for (final size in [3 * 512 * 1024, 15 * 1024 * 1024]) {
+        final song = concat([id3Tag(size), mp3Stream(_window)]);
+        expect(_sniff(song, total: song.length), _format('mp3'));
+      }
+    });
+
+    test('tag of exactly 16 MiB passes the cap, one more is refused', () {
+      const limit = 16 * 1024 * 1024;
+      const total = limit + _window * 2;
       final ok = id3Tag(limit - 10);
-      expect(_sniff(concat([ok, mp3Stream(_window)])), _format('mp3'));
       expect(
-        _sniff(ok),
+        _sniff(concat([ok, mp3Stream(_window)]), total: total),
+        _format('mp3'),
+      );
+      expect(
+        _sniff(ok, total: total),
         isA<SniffNeedMore>().having((r) => r.atLeast, 'atLeast', limit + 4),
       );
       final over = id3Tag(limit - 9);
-      expect(_sniff(concat([over, mp3Stream(_window)])), isA<SniffRefused>());
+      expect(
+        _sniff(concat([over, mp3Stream(_window)]), total: total),
+        isA<SniffRefused>(),
+      );
+    });
+
+    test('a playlist marker deep in a large tag is refused', () {
+      final tag = id3Tag(3 * 1024 * 1024);
+      tag.setRange(2 * 1024 * 1024, 2 * 1024 * 1024 + 7, text('#EXTM3U'));
+      final song = concat([tag, mp3Stream(_window)]);
+      expect(_sniff(song, total: song.length), isA<SniffRefused>());
     });
 
     test('a head that ends inside a large tag asks for the frame', () {

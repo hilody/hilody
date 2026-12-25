@@ -43,6 +43,22 @@ void main() {
       expectRefused(u, 'format-unsupported');
     });
 
+    test('an ID3 tag longer than the first chunks still opens', () async {
+      w = await ProxyWorld.start(
+        body: concat([id3Tag(10000), mp3Stream(8000)]),
+        limits: const ProxyLimits(
+          chunkBytes: 4096,
+          readBytes: 1024,
+          markerScan: 1024,
+          maxTagBytes: 16384,
+          minChunkProgress: 100,
+        ),
+      );
+      final u = w.url();
+      expect(await w.open(u), isNotNull);
+      expect(w.failureOf(u), isNull);
+    });
+
     test('an ID3 tag over the cap is refused', () async {
       w = await ProxyWorld.start(body: concat([id3Tag(3000), mp3Stream(8000)]));
       final u = w.url();
