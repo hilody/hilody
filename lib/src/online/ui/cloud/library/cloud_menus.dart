@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart'
     show ScaffoldMessenger, ScaffoldMessengerState;
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../library/domain/membership/saved_items.dart' show SavedRef;
 import '../../../../library/domain/playlists/playlist_models.dart';
@@ -325,19 +326,23 @@ Future<void> openCloudSongMenu(
               tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
         ),
       );
-      final cloudStatus = await readCloudSyncStatus(container, accountUid);
+      final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
+      // A source this build cannot use has no status worth waiting for.
+      final cloudStatus = sourceBlock != null
+          ? null
+          : await readCloudSyncStatus(container, accountUid);
       final block = cloudTrackBlock(l10n, (
         uid: accountUid,
         kind: kind.name,
         name: accountName,
         availability: cloudAvailabilityOf(
           removed: false,
-          block: null,
+          block: sourceBlock,
           gone: false,
           status: cloudStatus,
         ),
-        block: null,
-        refreshesSongs: false,
+        block: sourceBlock,
+        refreshesSongs: kind.traits.refreshesSongs,
       ));
       final spec = buildCloudSongMenu(
         l10n: l10n,

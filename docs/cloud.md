@@ -510,7 +510,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
   cancelled). While the favourite state cannot be read, the row heart and the
-  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`.
+  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`. The
+  header of a song menu says when the source is blocked (`cloudSourceBlockProvider`).
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (the source's `accountPage`,
