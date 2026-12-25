@@ -90,7 +90,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   be removed; nothing opens or writes to them before that. Every other screen
   shows none of them (`cloudKindOf`).
   A source is registered in `online_extension.dart` for the built-in ones and
-  through `ExtensionRegistry.addCloudSource` for others.
+  through `ExtensionRegistry.addCloudSource` for others. Adding a source is one
+  registered entry, with no change in `lib/src/`: the pages, menus and scans
+  follow its traits and take its name from the entry.
+  `test/online/cloud/cloud_source_names_test.dart` fails when a file of the app
+  names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
