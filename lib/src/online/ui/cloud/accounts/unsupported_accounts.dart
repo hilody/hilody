@@ -164,15 +164,7 @@ class _AccountState extends ConsumerState<UnsupportedAccountPage> {
             children: [
               SetupRowFrame(
                 leading: _deleting
-                    ? SizedBox.square(
-                        dimension: KIconSize.md,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? 0.25
-                              : null,
-                        ),
-                      )
+                    ? const KSpinner(size: KIconSize.md)
                     : Icon(KIcons.delete, color: theme.colorScheme.error),
                 title: Text(
                   _deleting ? l.cloudDeleting : l.cloudDelete,

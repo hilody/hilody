@@ -295,6 +295,27 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Back while the last one is removed: the list closes itself', (
+    t,
+  ) async {
+    await start(t, two: false);
+    await t.tap(find.text('Chats'));
+    await settle(t);
+    sync.gate = Completer();
+    await askDelete(t);
+    await t.tap(confirm());
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(router.state.uri.path, cloudUnsupportedAccountsPath);
+    sync.gate!.complete();
+    await settle(t);
+    expect(router.state.uri.path, '/online');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a removal that fails says so and can be tried again', (t) async {
     await start(
       t,
