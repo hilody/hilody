@@ -500,7 +500,11 @@ void main() {
       // The header cover asks for the local copy first, as a card menu does.
       expect(
         menuCovers.any(
-          (r) => r.albumTitle == 'After Hours' && r.albumArtist == 'The Weeknd',
+          (r) =>
+              r.albumTitle == 'After Hours' &&
+              r.albumArtist == 'The Weeknd' &&
+              // Only the menu asks for this size, the page header does not.
+              r.cardPx == 0,
         ),
         isTrue,
       );
@@ -1792,6 +1796,58 @@ void main() {
     expect(albumFetches, 1);
 
     album.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('shuffle does not cancel a save picked in the artist ⋮', (
+    tester,
+  ) async {
+    final loads =
+        <(CancelToken, Completer<Result<CloudAlbumDetail, SourceError>>)>[];
+    final browse = _FakeDetailBrowse(
+      onArtist: (id) async => const Ok(
+        CloudArtistDetail(
+          artist: CloudArtistCard(
+            accountUid: 'sub-1',
+            id: 'ar-slow',
+            name: 'Slow Artist',
+            albumCount: 1,
+          ),
+          albums: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'Album 1',
+              artist: 'Slow Artist',
+            ),
+          ],
+        ),
+      ),
+      onAlbumWithCancel: (id, cancel) {
+        final load = Completer<Result<CloudAlbumDetail, SourceError>>();
+        loads.add((cancel, load));
+        return load.future;
+      },
+    );
+    await _pumpDetailRoute(
+      tester,
+      initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-slow'),
+      browse: browse,
+    );
+
+    await tester.tap(byIconButton('Tùy chọn khác').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lưu thành playlist mới'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
+    await tester.pump();
+
+    expect(loads, isNotEmpty);
+    expect(loads.first.$1.isCancelled, isFalse);
+
+    for (final (_, load) in loads) {
+      load.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+    }
     await tester.pumpAndSettle();
   });
 
