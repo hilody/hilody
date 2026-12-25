@@ -50,6 +50,10 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
 - **Untrusted `metadata.regexp`.** Compiles as a Dart `RegExp` (max 500 code
   points), but must never run unbounded on the UI isolate (see
   [online-sources.md](online-sources.md#ui-architecture-and-state-invariants)).
+- **`metadata.webPage`.** Only meant to be opened in a WebView; the app never
+  fetches this URL itself. `parseManifest` refuses a bad value on install and
+  update; readers of a stored manifest pass `stored: true`, which drops it and
+  keeps the plugin working.
 - **No secret config format.** Every config value is plain text; `secret` or
   any unknown format fails install with `UnknownConfigFormat`.
 - **Host allowlist and wildcard denylist (`host_rules.dart`, `wildcard_denylist.dart`).**

@@ -268,7 +268,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A turning record, and a record behind an album cover | `KRecord` under a `KRecordTurner` (one ticker; `turning` / `seen`), `KDiscCover`, `KDiscSteps` |
 | The turntable of the phone player page | `NowPlayingScrollPage(turntable: NowPlayingTurntableParts(...))` over `nowPlayingTurntable` and `TurntableGeometry`; `KTurntableSlab`, `KTonearm` (the seek control) |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
-| Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
+| Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message), `showCountdownSnackBar` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
 

@@ -69,6 +69,11 @@ void showAppSnackBar(
 /// needs to know when the toast is built). [hideCurrent] false leaves the toast
 /// on screen alone, for a caller that already removed its own. [persistent]
 /// true keeps the bar open with a close icon until dismissed or replaced.
+///
+/// A persistent bar with an action may take a second one ([secondActionLabel],
+/// [onSecondAction]). Both then sit, in that order, with the close icon on
+/// their own row under the message, and either one closes the bar with
+/// [SnackBarClosedReason.action].
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   ScaffoldMessengerState messenger,
   String message, {
@@ -79,8 +84,12 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   Widget Function(Widget text)? wrapContent,
   bool hideCurrent = true,
   bool persistent = false,
+  String? secondActionLabel,
+  VoidCallback? onSecondAction,
 }) {
   final hasAction = actionLabel != null && onAction != null;
+  assert((secondActionLabel == null) == (onSecondAction == null));
+  assert(secondActionLabel == null || (persistent && hasAction));
   obsoleteQueuedPersistentSnackBars(messenger);
   if (hideCurrent) messenger.hideCurrentSnackBar();
   final text = Text(message);
@@ -98,6 +107,8 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
           content: wrapContent == null ? text : wrapContent(text),
           actionLabel: hasAction ? actionLabel : null,
           onAction: hasAction ? onAction : null,
+          secondActionLabel: secondActionLabel,
+          onSecondAction: onSecondAction,
           messenger: messenger,
         ),
       ),
@@ -180,7 +191,7 @@ class _OnPersistentShownState extends State<_OnPersistentShown> {
       widget.waiting.obsolete ? const SizedBox.shrink() : widget.child;
 }
 
-/// Content of a persistent snack bar: message, optional action, and a Fluent
+/// Content of a persistent snack bar: message, up to two actions, and a Fluent
 /// close button ([KIcons.close]) matching Material's floating snack bar
 /// metrics and 48 / 40 dp tap target.
 class _PersistentSnackBarContent extends StatelessWidget {
@@ -188,6 +199,8 @@ class _PersistentSnackBarContent extends StatelessWidget {
     required this.content,
     required this.actionLabel,
     required this.onAction,
+    required this.secondActionLabel,
+    required this.onSecondAction,
     required this.messenger,
   });
 
@@ -199,6 +212,8 @@ class _PersistentSnackBarContent extends StatelessWidget {
   final Widget content;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondActionLabel;
+  final VoidCallback? onSecondAction;
   final ScaffoldMessengerState messenger;
 
   @override
@@ -234,17 +249,55 @@ class _PersistentSnackBarContent extends StatelessWidget {
         ],
       );
     }
-    final actionButton = Padding(
+    // Only the two-action bar grows its buttons to the tap target: the one
+    // action bar keeps Material's size.
+    final minimumSize = secondActionLabel == null ? null : Size(64, target);
+    final density = secondActionLabel == null ? null : VisualDensity.standard;
+    Widget actionButton(String label, VoidCallback onPressed) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: _actionMargin),
       child: TextButtonTheme(
         data: TextButtonThemeData(
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: _barPadding),
+            minimumSize: minimumSize,
+            visualDensity: density,
           ),
         ),
-        child: SnackBarAction(label: actionLabel!, onPressed: onAction!),
+        child: SnackBarAction(label: label, onPressed: onPressed),
       ),
     );
+    final firstButton = actionButton(actionLabel!, onAction!);
+    Widget below(Widget actions) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            top: _verticalPadding,
+            end: _barPadding,
+          ),
+          child: content,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: _verticalPadding),
+          child: actions,
+        ),
+      ],
+    );
+    if (secondActionLabel case final secondLabel?) {
+      // A Wrap, not a Row: large text moves a button to the next line.
+      return below(
+        Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            firstButton,
+            actionButton(secondLabel, onSecondAction!),
+            closeButton,
+          ],
+        ),
+      );
+    }
     final threshold =
         snackBarTheme.actionOverflowThreshold ?? _defaultThreshold;
     return LayoutBuilder(
@@ -258,37 +311,22 @@ class _PersistentSnackBarContent extends StatelessWidget {
         final actionAndIconWidth = label.width + _actionMargin + KIconSize.md;
         label.dispose();
         final barWidth = box.maxWidth + _barPadding;
-        final below = actionAndIconWidth / barWidth > threshold;
-        if (!below) {
+        if (actionAndIconWidth / barWidth <= threshold) {
           return Row(
             children: [
               Expanded(
                 child: Padding(padding: vertical, child: content),
               ),
-              actionButton,
+              firstButton,
               closeButton,
             ],
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                top: _verticalPadding,
-                end: _barPadding,
-              ),
-              child: content,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: _verticalPadding),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [actionButton, closeButton],
-              ),
-            ),
-          ],
+        return below(
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [firstButton, closeButton],
+          ),
         );
       },
     );
