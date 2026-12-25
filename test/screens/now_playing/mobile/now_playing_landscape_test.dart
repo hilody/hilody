@@ -3,7 +3,6 @@ import 'package:hilody/src/playback/domain/now_playing_cover.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swipe.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
