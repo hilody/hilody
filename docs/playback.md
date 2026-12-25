@@ -263,7 +263,8 @@ stale events and repeat-one loops.
 - **Ticks after a seek (`_staleAfterSeek`):** ticks far from the target are
   dropped until one comes within 1 s of it; from then on nothing behind the
   target is shown (an output with latency reports the target, then slightly
-  less) until a tick passes it, another file loads or 3 s run out.
+  less) until a tick passes it, another file loads or 3 s run out. The 3 s
+  start again at the first tick near the target (paused seek, slow source).
 - **Loading:** `opening` locks seeks (`seekable == false`); `stalled` allows
   seeks. `shown` waits 0.5 s; `SourceSlow` emits once per remote load at 10 s.
   Pausing a published remote load bumps generation, halts keeping audio focus,

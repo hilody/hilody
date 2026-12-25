@@ -416,6 +416,27 @@ void main() {
         expect(await tickAt(119999), const Duration(milliseconds: 119999));
       });
 
+      test('a seek while paused still guards after a late Play', () async {
+        await startSeek(const Duration(seconds: 1));
+        await finishSeek();
+        await tickAt(1000);
+        await tickAt(1100);
+        await h.c.pause();
+        await h.c.seek(const Duration(seconds: 60));
+        h.now += 10000;
+        await h.c.play();
+        await h.settle();
+        expect(await tickAt(59800), const Duration(seconds: 60));
+      });
+
+      test('a seek that lands late is still guarded', () async {
+        await startSeek(const Duration(seconds: 120));
+        await finishSeek();
+        h.now += 3500;
+        expect(await tickAt(120000), const Duration(seconds: 120));
+        expect(await tickAt(119800), const Duration(seconds: 120));
+      });
+
       test('the next song is not held to the old target', () async {
         await startSeek(const Duration(seconds: 120));
         await finishSeek();

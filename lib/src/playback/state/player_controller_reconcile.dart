@@ -139,13 +139,16 @@ extension _Reconcile on PlayerController {
   bool _staleAfterSeek(Duration tick) {
     final target = _seekTarget;
     if (target == null) return false;
+    // The guard's time counts again from the arrival: a paused seek sends no
+    // tick until Play, and a slow source lands late.
+    if (!_seekArrived &&
+        (tick - target).abs() <= PlayerController._seekLanded) {
+      _seekArrived = true;
+      _seekDeadlineMs = _nowMs() + PlayerController._seekGuard.inMilliseconds;
+    }
     var over = _seekFile != _loaded || _nowMs() > _seekDeadlineMs;
     if (!over) {
-      if (!_seekArrived) {
-        if ((tick - target).abs() > PlayerController._seekLanded) return true;
-        _seekArrived = true;
-      }
-      if (tick < target) return true;
+      if (!_seekArrived || tick < target) return true;
       // After a short seek back, a tick at or past the old position may be
       // a leftover from before it: shown, but it does not end the guard.
       over = tick > target && !(_seekFrom > target && tick >= _seekFrom);
