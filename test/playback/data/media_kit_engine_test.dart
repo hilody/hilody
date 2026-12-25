@@ -610,6 +610,80 @@ void main() {
       expect(ended(), isEmpty);
     });
 
+    final flush = equals(['seek', '100', 'absolute-percent+exact']);
+
+    /// What mpv does on the flushing seek: it leaves the end and reaches it
+    /// again.
+    Future<void> endAgain() async {
+      mpv.eofReached = false;
+      await engine.poll();
+      mpv.eofReached = true;
+      await engine.poll();
+    }
+
+    tail('a pause after the report stops the output, silently', (tester) async {
+      await endWith(heardMs: 179700);
+      await wait(tester, 400);
+      await engine.pause();
+      expect(mpv.commands.last, flush);
+      await endAgain();
+      await wait(tester, 1500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause during the tail stops the output and reports', (
+      tester,
+    ) async {
+      await endWith(heardMs: 179700);
+      await engine.pause();
+      expect(mpv.commands.last, flush);
+      expect(ended(), hasLength(1));
+      await endAgain();
+      await wait(tester, 1500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause already queued when the end is seen reports it', (
+      tester,
+    ) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      final poll = engine.poll();
+      final pause = engine.pause();
+      await poll;
+      await pause;
+      await endAgain();
+      await wait(tester, 1500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause in the middle of a file seeks nowhere', (tester) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      await engine.pause();
+      expect(mpv.commands, isNot(contains(flush)));
+    });
+
+    tail('a seek back after the flush reports the next end', (tester) async {
+      await endWith(heardMs: 179700);
+      await engine.pause();
+      await engine.seek(const Duration(seconds: 100));
+      await endAgain();
+      await wait(tester, 1500);
+      expect(ended(), hasLength(2));
+    });
+
+    tail('a song added after the flush is moved on to', (tester) async {
+      await endWith(heardMs: 179700);
+      await engine.pause();
+      await engine.setNext(_media(2, 'b.flac', handoff: 2));
+      await engine.poll();
+      expect(mpv.commands, contains(equals(['playlist-next'])));
+      expect(events.whereType<EngineAdvanced>(), hasLength(1));
+      expect(mpv.props['pause'], 'yes');
+    });
+
     tail('a seek that lands on the end reports it again', (tester) async {
       await endWith(heardMs: 179700);
       await engine.seek(const Duration(seconds: 180));

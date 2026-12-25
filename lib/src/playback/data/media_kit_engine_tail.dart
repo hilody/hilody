@@ -14,6 +14,9 @@ class _Tail {
   /// The end report being held back; null once sent or dropped.
   EngineEnded? pending;
 
+  /// The entry whose output was flushed at its end: that end is not news.
+  EngineToken? flushed;
+
   void heard(Duration position) {
     if (_heard.isNotEmpty && _heard.last.$1 == position) return;
     _heard.add((position, _clock.elapsed));
@@ -22,6 +25,7 @@ class _Tail {
 
   void reset() {
     pending = null;
+    flushed = null;
     timer?.cancel();
     _heard.clear();
   }
@@ -42,8 +46,6 @@ extension _ReportEnd on MediaKitEngine {
   /// either one flushes what the device has not played yet. A load, seek, stop
   /// or a next handed over meanwhile wins: nothing is sent.
   Future<void> _reportEnd(EngineEnded e) async {
-    _tail.pending = e;
-    _publishSounding();
     final end = await tryDouble('time-pos');
     final left = end == null
         ? Duration.zero
@@ -73,12 +75,31 @@ extension _ReportEnd on MediaKitEngine {
   void _sendEnd(EngineEnded e) {
     if (!identical(_tail.pending, e)) return;
     _tail.pending = null;
+    _tail.timer?.cancel();
     // No current at all is the end of a file mpv went idle on, not a new one.
     final current = _tracker.currentToken;
     if ((current == null || current == e.token) && _tracker.nextToken == null) {
       if (!_events.isClosed) _events.add(e);
     }
     _publishSounding();
+  }
+
+  /// Stops the output of a finished file for good, once it was paused. mpv no
+  /// longer counts a pull output as playing when its queue ran dry, so its
+  /// pause does not reach the device (mpv 0.35, Android): AudioTrack would
+  /// stream silence until the next load. A seek resets the output whatever its
+  /// state; the pause keeps it from starting again.
+  Future<void> _stopEndedOutput() async {
+    final token = _tracker.currentToken;
+    if (token == null ||
+        _tracker.nextToken != null ||
+        await tryGet('eof-reached') != 'yes') {
+      return;
+    }
+    // The pause cuts what is left of the tail: nothing more to wait for.
+    if (_tail.pending case final e?) _sendEnd(e);
+    _tail.flushed = token;
+    await command(['seek', '100', 'absolute-percent+exact']);
   }
 
   void _dropTail() {

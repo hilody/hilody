@@ -589,6 +589,11 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     for (final e in events) {
       if (e is EngineEnded) {
         _afterEnd = true;
+        // The end [_stopEndedOutput] seeked back to: already reported.
+        if (e.token == _tail.flushed) continue;
+        // Waiting from here on: a pause already queued must see it.
+        _tail.pending = e;
+        _publishSounding();
         unawaited(_run(() => _reportEnd(e)));
       } else if (!_events.isClosed) {
         _events.add(_mapEvent(e));
@@ -626,6 +631,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       } else {
         await set('pause', 'yes');
       }
+      await _stopEndedOutput();
     }, rethrows: true);
   }
 
