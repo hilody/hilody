@@ -338,6 +338,51 @@ void main() {
     expect(render.debugNeedsLayout, isFalse);
   });
 
+  testWidgets('asks for a frame only when the edge moves', (tester) async {
+    final position = ValueNotifier(Duration.zero);
+    // 80 px and a 10 px edge a word, so a millisecond is under a tenth of one.
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text(_twoRows, style: _style), [
+          _span(0, 4, 1000, 2000),
+          _span(5, 9, 3000, 4000),
+        ], position),
+      ),
+    );
+    final render = tester.renderObject(find.byType(KTextSweep));
+
+    /// Whether moving to [ms] asks for a frame.
+    Future<bool> asks(int ms) async {
+      position.value = _ms(ms);
+      final asked = render.debugNeedsPaint;
+      await tester.pump();
+      return asked;
+    }
+
+    // Before the first word.
+    for (var ms = 0; ms <= 1000; ms += 33) {
+      expect(await asks(ms), isFalse, reason: '$ms ms');
+    }
+    expect(await asks(1500), isTrue);
+    // Under a pixel, then a pixel since the last frame.
+    expect(await asks(1505), isFalse);
+    expect(await asks(1520), isTrue);
+    // The end of a word is painted, however little is left of it.
+    expect(await asks(1999), isTrue);
+    expect(await asks(2000), isTrue);
+    // Between the two words.
+    for (var ms = 2000; ms <= 3000; ms += 33) {
+      expect(await asks(ms), isFalse, reason: '$ms ms');
+    }
+    expect(await asks(3100), isTrue);
+    expect(await asks(4000), isTrue);
+    // After the last word, and back into it.
+    for (var ms = 4000; ms <= 5000; ms += 33) {
+      expect(await asks(ms), isFalse, reason: '$ms ms');
+    }
+    expect(await asks(3500), isTrue);
+  });
+
   testWidgets('dimming fades in when the position arrives', (tester) async {
     Widget built(ValueListenable<Duration>? position) => _host(
       _sweep(const Text('aaaa', style: _style), [
