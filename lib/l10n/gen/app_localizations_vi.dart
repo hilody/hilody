@@ -1411,6 +1411,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackEqHeadphonesRetry => 'Thử lại';
 
   @override
+  String get playbackNoticePausedSilence => 'Đã tạm dừng vì tắt tiếng';
+
+  @override
+  String get playbackNoticeSettings => 'Cài đặt';
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override

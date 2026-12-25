@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +120,64 @@ void main() {
       'Zing trả lời chậm, vẫn đang tải…',
     );
     expect(noticeAction(slow), isNull);
+  });
+
+  group('pause at volume 0', () {
+    const text = 'Paused because the sound is off';
+
+    Future<UiHost> start(WidgetTester tester) => pumpWithPlayer(
+      tester,
+      const PlaybackNoticeListener(child: Text('page')),
+      routes: [
+        GoRoute(
+          path: '/settings/playback',
+          builder: (_, state) => Text('section ${state.uri.query}'),
+        ),
+      ],
+    );
+
+    Future<void> silence(WidgetTester tester, UiHost host) async {
+      await host.run(tester, () => host.h.c.pauseForSilence(hold: true));
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Settings leads to the row', (tester) async {
+      final host = await start(tester);
+      await silence(tester, host);
+      expect(find.text(text), findsOneWidget);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('section section=silence'), findsOneWidget);
+    });
+
+    testWidgets('closes on Play', (tester) async {
+      final host = await start(tester);
+      await silence(tester, host);
+      expect(find.text(text), findsOneWidget);
+      await host.run(tester, host.h.play);
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+    });
+
+    testWidgets('gone after 4 seconds', (tester) async {
+      final host = await start(tester);
+      await silence(tester, host);
+      expect(find.text(text), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+    });
+
+    testWidgets('nothing while the app is away, nor on return', (tester) async {
+      final host = await start(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await silence(tester, host);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+    });
   });
 
   group('slow-source notice gate', () {

@@ -987,6 +987,8 @@
   "playbackEqHeadphonesFetching": "Đang tải số…",
   "playbackEqHeadphonesFailed": "Không tải được số của tai nghe này.",
   "playbackEqHeadphonesRetry": "Thử lại",
+  "playbackNoticePausedSilence": "Đã tạm dừng vì tắt tiếng",
+  "playbackNoticeSettings": "Cài đặt",
   "libraryTabSongs": "Bài hát",
   "libraryTabAlbums": "Album",
   "libraryShelfSeeAll": "Xem tất cả",

@@ -1,3 +1,4 @@
+import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
@@ -67,6 +68,20 @@ void main() {
         expect(paused.every((t) => t.silenceHeld), isTrue);
       },
     );
+
+    test('tells once, and only for a pause it made itself', () async {
+      final notices = <PlaybackNotice>[];
+      h.c.notices.listen(notices.add);
+      await playing();
+      await h.c.pause();
+      await h.c.pauseForSilence(hold: true);
+      await h.settle();
+      expect(notices.whereType<PausedForSilence>(), isEmpty);
+      await playing();
+      await h.c.pauseForSilence(hold: false);
+      await h.settle();
+      expect(notices.whereType<PausedForSilence>(), hasLength(1));
+    });
 
     test('without a hold it only pauses', () async {
       await playing();

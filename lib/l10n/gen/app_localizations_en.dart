@@ -1506,6 +1506,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackEqHeadphonesRetry => 'Retry';
 
   @override
+  String get playbackNoticePausedSilence => 'Paused because the sound is off';
+
+  @override
+  String get playbackNoticeSettings => 'Settings';
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override

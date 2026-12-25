@@ -128,6 +128,12 @@ class QueueEmpty extends PlaybackNotice {
   const QueueEmpty();
 }
 
+/// The player paused by itself because nothing could be heard any more (a
+/// volume of 0 or a mute).
+class PausedForSilence extends PlaybackNotice {
+  const PausedForSilence();
+}
+
 /// The system refused audio focus; playback stays paused.
 class FocusDenied extends PlaybackNotice {
   const FocusDenied();

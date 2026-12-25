@@ -1025,6 +1025,8 @@
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
   "playbackEqHeadphonesRetry": "Retry",
+  "playbackNoticePausedSilence": "Paused because the sound is off",
+  "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",

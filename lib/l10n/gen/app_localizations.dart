@@ -2314,6 +2314,18 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get playbackEqHeadphonesRetry;
 
+  /// No description provided for @playbackNoticePausedSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused because the sound is off'**
+  String get playbackNoticePausedSilence;
+
+  /// No description provided for @playbackNoticeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get playbackNoticeSettings;
+
   /// No description provided for @libraryTabSongs.
   ///
   /// In en, this message translates to:

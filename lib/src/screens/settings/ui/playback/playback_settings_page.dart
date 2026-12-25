@@ -14,7 +14,8 @@ import 'listen_rule_sheet.dart';
 import 'playback_audio_section.dart';
 import 'silence_rows.dart';
 
-/// Playback: `?section=sound` scrolls to the sound block and pulses it once.
+/// Playback: `?section=sound` scrolls to the sound block and pulses it once,
+/// `?section=silence` to the "pause at volume 0" row.
 /// The fades, the previous button, the ReplayGain rows and the
 /// listening history are live; gapless, crossfade and the output device are
 /// "coming soon".
