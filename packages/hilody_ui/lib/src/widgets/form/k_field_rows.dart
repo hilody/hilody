@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
+import 'k_error_line.dart';
 import 'k_field_row_view.dart';
 import 'k_latin_input.dart';
 
@@ -254,7 +255,15 @@ class _KFieldRowsState extends State<KFieldRows> {
             label: Text(widget.addLabel),
           ),
         ),
-        if (error != null && error.isNotEmpty) FieldRowsError(error),
+        if (error != null && error.isNotEmpty)
+          KErrorLine(
+            error,
+            padding: const EdgeInsets.only(
+              left: KSpace.x4,
+              right: KSpace.x4,
+              top: KSpace.x1,
+            ),
+          ),
       ],
     );
   }

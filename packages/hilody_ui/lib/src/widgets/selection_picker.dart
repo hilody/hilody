@@ -9,6 +9,7 @@ import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
+import 'form/k_error_line.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
 import 'k_icon_button_scope.dart';
@@ -500,7 +501,16 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
                   itemBuilder: (context, i) => _row(_options[i]),
                 ),
         ),
-        if (_error != null) _errorLine(context, _error!),
+        if (_error != null)
+          KErrorLine(
+            _error!,
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x6,
+              KSpace.x1,
+              KSpace.x6,
+              KSpace.x2,
+            ),
+          ),
         if (widget.footer) _footer(context),
         if (widget.footerAction != null) _actionFooter(),
       ],
@@ -543,24 +553,6 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
         ? () => setState(() => _pending = o.value)
         : () => _pick(o.value),
   );
-
-  Widget _errorLine(BuildContext context, String message) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x6,
-        KSpace.x1,
-        KSpace.x6,
-        KSpace.x2,
-      ),
-      child: Text(
-        message,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
-        ),
-      ),
-    );
-  }
 
   Widget _actionFooter() {
     final action = widget.footerAction!;

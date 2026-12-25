@@ -29,6 +29,7 @@ export 'src/widgets/app_snack_bar_countdown.dart' show showCountdownSnackBar;
 export 'src/widgets/collections/collection_widgets.dart';
 export 'src/widgets/fast_scroll/fast_scroll.dart';
 export 'src/widgets/form/k_field_escape.dart';
+export 'src/widgets/form/k_error_line.dart';
 export 'src/widgets/form/k_field_rows.dart';
 export 'src/widgets/form/k_latin_input.dart';
 export 'src/widgets/form/k_number_spec.dart';

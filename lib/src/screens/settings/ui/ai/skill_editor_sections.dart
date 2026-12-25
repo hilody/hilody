@@ -351,14 +351,11 @@ class _Tools extends ConsumerWidget {
           onTap: () => scope(all: false),
         ),
         if (tooMany)
-          Padding(
+          KErrorLine(
+            l10n.aiSetSkillToolsTooMany(skillToolsMax),
             padding: const EdgeInsets.symmetric(
               horizontal: KSpace.x4,
               vertical: KSpace.x1,
-            ),
-            child: Text(
-              l10n.aiSetSkillToolsTooMany(skillToolsMax),
-              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
             ),
           ),
         if (!state.allTools)
