@@ -34,15 +34,12 @@ Future<List<MenuItemSpec>> loadKeepRows(
 }) async {
   final menuRows = container.read(localCopiesUiProvider)?.menuRows;
   if (menuRows == null || ids.isEmpty || hasCloud == false) return const [];
-  final limit = env.optionalLimit ?? _keepWait;
-  try {
+  Future<List<KeepRow>> ask() async {
     if (hasCloud == null) {
-      final infos = await container
-          .read(trackRowLoaderProvider)(ids)
-          .timeout(limit);
+      final infos = await container.read(trackRowLoaderProvider)(ids);
       if (!infos.any(isCloudTrack)) return const [];
     }
-    final rows = await menuRows(
+    return menuRows(
       KeepTarget(
         trackIds: [
           for (final id in {...ids}) id.value,
@@ -52,7 +49,12 @@ Future<List<MenuItemSpec>> loadKeepRows(
         title: title,
       ),
       Locale(env.l10n.localeName),
-    ).timeout(limit);
+    );
+  }
+
+  try {
+    // One limit for both reads: the menu waits this long at most.
+    final rows = await ask().timeout(env.optionalLimit ?? _keepWait);
     return [
       for (final row in rows)
         MenuItemSpec(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart' show BuildContext, Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -10,6 +11,7 @@ import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
@@ -46,15 +48,7 @@ class _Port {
     menuRows: (target, locale) {
       targets.add(target);
       locales.add(locale);
-      return answer?.call() ??
-          Future.value([
-            KeepRow(
-              icon: KIcons.download,
-              title: 'Keep',
-              locked: locked,
-              run: (BuildContext _) async {},
-            ),
-          ]);
+      return answer?.call() ?? Future.value([_row(locked: locked)]);
     },
   );
 }
@@ -68,7 +62,18 @@ typedef _Lib = ({
   TrackInfo local,
 });
 
-Future<_Lib> _library(_Port? port, {TrackRowLoader? loader}) async {
+KeepRow _row({bool locked = false}) => KeepRow(
+  icon: KIcons.download,
+  title: 'Keep',
+  locked: locked,
+  run: (BuildContext _) async {},
+);
+
+Future<_Lib> _library(
+  _Port? port, {
+  TrackRowLoader? loader,
+  List<Override> extra = const [],
+}) async {
   final db = openTestDb();
   addTearDown(db.close);
   final container = ProviderContainer(
@@ -79,6 +84,7 @@ Future<_Lib> _library(_Port? port, {TrackRowLoader? loader}) async {
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       if (port != null) localCopiesUiProvider.overrideWithValue(port.ui),
       if (loader != null) trackRowLoaderProvider.overrideWithValue(loader),
+      ...extra,
     ],
   );
   addTearDown(container.dispose);
@@ -301,6 +307,57 @@ void main() {
     await selectionMenuSpec(lib.container, env());
     // Its own read, for the header's titles and covers.
     expect(reads, 1);
+  });
+
+  test('reading the songs and asking the port share one limit', () async {
+    const step = Duration(milliseconds: 300);
+    final lib = await _library(
+      _Port(answer: () => Future.delayed(step, () => [_row()])),
+      loader: (ids) => Future.delayed(
+        step,
+        () => [
+          TrackInfo(
+            id: ids.first,
+            title: 'Perfect',
+            status: TrackAvailability.present,
+            relPath: 'perfect',
+            cloudSourceUid: 'uid-nha',
+          ),
+        ],
+      ),
+    );
+    final spec = await albumMenuSpec(
+      lib.container,
+      env(optionalLimit: const Duration(milliseconds: 450)),
+      _albumKey,
+      const MenuOrigin.list(),
+    );
+    expect(_keep(spec), isEmpty);
+  });
+
+  test('a song menu asks the port while the account is still read', () async {
+    final asked = Completer<void>();
+    final status = StreamController<CloudSyncStatus>();
+    addTearDown(status.close);
+    final port = _Port(
+      answer: () async {
+        asked.complete();
+        return const [];
+      },
+    );
+    final lib = await _library(
+      port,
+      extra: [cloudStatusProvider.overrideWith((ref, uid) => status.stream)],
+    );
+    final menu = songMenuSpec(
+      lib.container,
+      env(optionalLimit: const Duration(minutes: 1)),
+      lib.cloud,
+      const MenuOrigin.list(),
+    );
+    await asked.future.timeout(const Duration(seconds: 10));
+    status.add(const CloudSyncStatus(SyncPhase.idle));
+    await menu;
   });
 
   for (final (name, favorites) in [('playlist', false), ('Favorites', true)]) {

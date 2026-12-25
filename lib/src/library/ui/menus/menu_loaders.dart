@@ -176,6 +176,15 @@ Future<MenuSpec> songMenuSpec(
       );
     }
   }
+  // Started beside the account state read, so two slow reads do not add up.
+  // It never fails.
+  final keepRows = loadKeepRows(
+    container,
+    env,
+    [info.id],
+    hasCloud: isCloudTrack(info),
+    title: info.title,
+  );
   final cloud = await readCloudAccountState(
     container,
     info,
@@ -183,13 +192,7 @@ Future<MenuSpec> songMenuSpec(
     sourceRemoved: links.sourceRemoved,
     limit: env.optionalLimit ?? const Duration(milliseconds: 500),
   );
-  final keep = await loadKeepRows(
-    container,
-    env,
-    [info.id],
-    hasCloud: isCloudTrack(info),
-    title: info.title,
-  );
+  final keep = await keepRows;
   return buildSongMenu(
     SongMenuData(
       info: info,
