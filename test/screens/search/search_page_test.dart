@@ -290,4 +290,36 @@ void main() {
     );
     await h.end();
   });
+
+  testWidgets('over 200 cards: the grid says how many match', (tester) async {
+    final h = await pumpSearch(tester);
+    h.search.albumCount = 250;
+    h.search.artistCount = 200;
+    await h.type('song');
+    Future<void> toEnd(String chip) async {
+      await tester.tap(find.widgetWithText(KChip, chip));
+      await tester.pumpAndSettle();
+      final position = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .position;
+      // Twice: a lazy grid only estimates its end at first.
+      for (var i = 0; i < 2; i++) {
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    await toEnd('Album 250');
+    expect(
+      find.text(
+        'Đang hiện 200 album đầu trong 250 album. '
+        'Thêm từ để thu hẹp kết quả.',
+      ),
+      findsOneWidget,
+    );
+    await toEnd('Nghệ sĩ 200');
+    expect(find.textContaining('Đang hiện'), findsNothing);
+    await h.end();
+  });
 }
