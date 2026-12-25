@@ -131,20 +131,30 @@ extension _Reconcile on PlayerController {
     return engine;
   }
 
-  /// True for a tick that predates the last seek: the seek is still in
-  /// flight, the tick is far from its target and the guard has not run out.
-  /// A tick near the target, a new file or the deadline ends the guard.
+  /// True for a tick the last seek makes worthless: one from before the
+  /// seek arrived (far from its target), or one behind the target. An output
+  /// with latency (AudioUnit, AudioTrack, Bluetooth) makes mpv report the
+  /// target and then slightly less, so the guard holds until a tick passes
+  /// the target, a new file or the deadline.
   bool _staleAfterSeek(Duration tick) {
     final target = _seekTarget;
     if (target == null) return false;
-    if (_seekFile != _loaded ||
-        _nowMs() > _seekDeadlineMs ||
-        (tick - target).abs() <= PlayerController._seekLanded) {
+    var over = _seekFile != _loaded || _nowMs() > _seekDeadlineMs;
+    if (!over) {
+      if (!_seekArrived) {
+        if ((tick - target).abs() > PlayerController._seekLanded) return true;
+        _seekArrived = true;
+      }
+      if (tick < target) return true;
+      // After a short seek back, a tick at or past the old position may be
+      // a leftover from before it: shown, but it does not end the guard.
+      over = tick > target && !(_seekFrom > target && tick >= _seekFrom);
+    }
+    if (over) {
       _seekTarget = null;
       _seekFile = null;
-      return false;
     }
-    return true;
+    return false;
   }
 
   Future<void> _reconcile() async {
