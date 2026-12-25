@@ -439,6 +439,14 @@ String rateLimitedSentence(
       )
     : l10n.playbackNoticePauseEnded(notice.sourceName);
 
+/// Longest song title a notice shows.
+const _titleLimit = 40;
+
+/// [title] cut by whole characters, so an emoji or an accent is never split.
+String _short(String title) => title.characters.length > _titleLimit
+    ? '${title.characters.take(_titleLimit)}…'
+    : title;
+
 /// Words for [notice].
 String noticeText(
   AppLocalizations l10n,
@@ -450,30 +458,33 @@ String noticeText(
     reason: UnplayableReason.sourceRemoved,
   )
       when count > 1 =>
-    l10n.playbackNoticeSkippedRemovedMany(title, '${count - 1}'),
+    l10n.playbackNoticeSkippedRemovedMany(_short(title), '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.sourceRemoved) =>
-    l10n.playbackNoticeSkippedRemoved(title),
+    l10n.playbackNoticeSkippedRemoved(_short(title)),
   TrackSkipped(:final title, :final count, reason: UnplayableReason.proLocked)
       when count > 1 =>
-    l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}'),
+    l10n.playbackNoticeSkippedLockedMany(_short(title), '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.proLocked) =>
-    l10n.playbackNoticeSkippedLocked(title),
+    l10n.playbackNoticeSkippedLocked(_short(title)),
   TrackSkipped(:final title, :final count, :final reason) => switch (reason) {
     UnplayableReason.missing ||
     UnplayableReason.noMount ||
     UnplayableReason.unknownTrack =>
       count > 1
-          ? l10n.playbackNoticeSkippedMany(title, '${count - 1}')
-          : l10n.playbackNoticeSkipped(title),
+          ? l10n.playbackNoticeSkippedMany(_short(title), '${count - 1}')
+          : l10n.playbackNoticeSkipped(_short(title)),
     UnplayableReason.cue =>
       count > 1
-          ? l10n.playbackNoticeSkippedUnreadableMany(title, '${count - 1}')
-          : l10n.playbackNoticeSkippedUnreadable(title),
+          ? l10n.playbackNoticeSkippedUnreadableMany(
+              _short(title),
+              '${count - 1}',
+            )
+          : l10n.playbackNoticeSkippedUnreadable(_short(title)),
     // Different reasons, or one with no words of its own.
     _ =>
       count > 1
-          ? l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}')
-          : l10n.playbackNoticeSkippedLocked(title),
+          ? l10n.playbackNoticeSkippedLockedMany(_short(title), '${count - 1}')
+          : l10n.playbackNoticeSkippedLocked(_short(title)),
   },
   TrackFailed() => _failedText(l10n, notice),
   FirstTrack() => l10n.playbackNoticeFirstTrack,
@@ -506,9 +517,11 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
   }
   final f = n.failure;
   return switch (f.kind) {
-    PlayFailureKind.fileMissing => l10n.playbackNoticeStoppedMissing(n.title),
+    PlayFailureKind.fileMissing => l10n.playbackNoticeStoppedMissing(
+      _short(n.title),
+    ),
     PlayFailureKind.fileUnreadable => l10n.playbackNoticeStoppedUnreadable(
-      n.title,
+      _short(n.title),
     ),
     _ => _failedText(
       l10n,
@@ -525,28 +538,29 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
 String _failedText(AppLocalizations l10n, TrackFailed n) {
   final source = n.sourceName;
   final code = n.code;
+  final title = _short(n.title);
   return switch (n.cause) {
     null when n.count > 1 => l10n.playbackNoticeSkippedUnreadableMany(
-      n.title,
+      title,
       '${n.count - 1}',
     ),
-    null => l10n.playbackNoticeSkippedUnreadable(n.title),
+    null => l10n.playbackNoticeSkippedUnreadable(title),
     RemoteFailureCause.linkRefused ||
     RemoteFailureCause.formatUnsupported ||
     RemoteFailureCause.other when n.count > 1 =>
-      l10n.playbackNoticeSkippedLockedMany(n.title, '${n.count - 1}'),
+      l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
     RemoteFailureCause.linkRefused when source != null && code != null =>
-      l10n.playbackNoticeFailedLink(n.title, source, code),
+      l10n.playbackNoticeFailedLink(title, source, code),
     RemoteFailureCause.formatUnsupported when source != null =>
-      l10n.playbackNoticeFailedFormat(n.title, source),
+      l10n.playbackNoticeFailedFormat(title, source),
     RemoteFailureCause.gone when source != null && n.count > 1 =>
-      l10n.playbackNoticeFailedGoneMany(n.title, '${n.count - 1}', source),
+      l10n.playbackNoticeFailedGoneMany(title, '${n.count - 1}', source),
     RemoteFailureCause.gone when source != null =>
-      l10n.playbackNoticeFailedGone(n.title, source),
+      l10n.playbackNoticeFailedGone(title, source),
     RemoteFailureCause.linkRefused || RemoteFailureCause.other
         when code != null =>
-      l10n.playbackNoticeFailedCode(n.title, code),
-    _ => l10n.playbackNoticeFailed(n.title),
+      l10n.playbackNoticeFailedCode(title, code),
+    _ => l10n.playbackNoticeFailed(title),
   };
 }
 

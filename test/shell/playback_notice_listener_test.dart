@@ -144,6 +144,31 @@ void main() {
     );
   });
 
+  test('a long title is cut at 40 whole characters', () {
+    final vi = AppLocalizationsVi();
+    final title = '${'a' * 39}👨‍👩‍👧 tail';
+    final cut = '${'a' * 39}👨‍👩‍👧…';
+    for (final notice in <PlaybackNotice>[
+      TrackSkipped(title, UnplayableReason.missing, 1),
+      TrackSkipped(title, UnplayableReason.sourceRemoved, 1),
+      TrackSkipped(title, null, 2),
+      TrackFailed(title),
+      TrackFailed(
+        title,
+        sourceName: 'Audius',
+        cause: RemoteFailureCause.other,
+        code: '500',
+      ),
+      StoppedAtFailure(
+        title,
+        const PlayFailure(PlayFailureKind.fileMissing),
+        inRow: 1,
+      ),
+    ]) {
+      expect(noticeText(vi, notice), contains('“$cut”'));
+    }
+  });
+
   test('the repeat notices name the mode in both languages', () {
     final en = AppLocalizationsEn();
     final vi = AppLocalizationsVi();
@@ -976,11 +1001,19 @@ void main() {
       const PlaybackNoticeListener(child: Text('page')),
     );
     await tester.pump();
+    Future<void> fail() async {
+      host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));
+      await host.h.settle();
+    }
+
+    await host.run(tester, fail);
+    await settleIo(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Skipped'), findsOneWidget);
+    // Two more while the first bar is on screen, with no frame between them.
     await host.run(tester, () async {
-      for (var i = 0; i < 3; i++) {
-        host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));
-        await host.h.settle();
-      }
+      await fail();
+      await fail();
     });
     await settleIo(tester);
     // Past the slide of the bars, well before a skip bar's 4 s.
