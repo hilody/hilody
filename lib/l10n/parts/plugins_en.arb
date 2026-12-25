@@ -1392,5 +1392,17 @@
   "pluginsWebUnavailableBody": "Android System WebView is missing or turned off on this device.",
   "pluginsWebOpenBrowser": "Open in browser",
   "pluginsWebOpenBrowserFailed": "Couldn’t open the browser",
-  "pluginsWebPageGone": "The system stopped the web page, so it was closed."
+  "pluginsWebPageGone": "The system stopped the web page, so it was closed.",
+  "pluginsWebDialogBlock": "Block dialogs",
+  "pluginsWebDialogClose": "Close",
+  "pluginsWebDialogAccept": "Accept",
+  "pluginsWebDownloadTitle": "Open in browser?",
+  "pluginsWebDownloadBody": "Hilody does not download files in the app. Open the download link from {host} in the browser.",
+  "@pluginsWebDownloadBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  }
 }

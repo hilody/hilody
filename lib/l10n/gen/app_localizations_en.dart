@@ -12363,6 +12363,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'The system stopped the web page, so it was closed.';
 
   @override
+  String get pluginsWebDialogBlock => 'Block dialogs';
+
+  @override
+  String get pluginsWebDialogClose => 'Close';
+
+  @override
+  String get pluginsWebDialogAccept => 'Accept';
+
+  @override
+  String get pluginsWebDownloadTitle => 'Open in browser?';
+
+  @override
+  String pluginsWebDownloadBody(String host) {
+    return 'Hilody does not download files in the app. Open the download link from $host in the browser.';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override

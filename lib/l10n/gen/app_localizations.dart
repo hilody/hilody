@@ -17038,6 +17038,36 @@ abstract class AppLocalizations {
   /// **'The system stopped the web page, so it was closed.'**
   String get pluginsWebPageGone;
 
+  /// No description provided for @pluginsWebDialogBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block dialogs'**
+  String get pluginsWebDialogBlock;
+
+  /// No description provided for @pluginsWebDialogClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get pluginsWebDialogClose;
+
+  /// No description provided for @pluginsWebDialogAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get pluginsWebDialogAccept;
+
+  /// No description provided for @pluginsWebDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser?'**
+  String get pluginsWebDownloadTitle;
+
+  /// No description provided for @pluginsWebDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody does not download files in the app. Open the download link from {host} in the browser.'**
+  String pluginsWebDownloadBody(String host);
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

@@ -11436,6 +11436,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebPageGone => 'Trang web bị hệ thống dừng nên đã đóng.';
 
   @override
+  String get pluginsWebDialogBlock => 'Chặn hộp thoại';
+
+  @override
+  String get pluginsWebDialogClose => 'Đóng';
+
+  @override
+  String get pluginsWebDialogAccept => 'Đồng ý';
+
+  @override
+  String get pluginsWebDownloadTitle => 'Mở trong trình duyệt?';
+
+  @override
+  String pluginsWebDownloadBody(String host) {
+    return 'Hilody không tải tệp trong app. Mở link tải của $host bằng trình duyệt.';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

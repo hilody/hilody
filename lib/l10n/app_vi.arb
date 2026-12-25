@@ -8806,6 +8806,18 @@
   "pluginsWebOpenBrowser": "Mở trong trình duyệt",
   "pluginsWebOpenBrowserFailed": "Không mở được trình duyệt",
   "pluginsWebPageGone": "Trang web bị hệ thống dừng nên đã đóng.",
+  "pluginsWebDialogBlock": "Chặn hộp thoại",
+  "pluginsWebDialogClose": "Đóng",
+  "pluginsWebDialogAccept": "Đồng ý",
+  "pluginsWebDownloadTitle": "Mở trong trình duyệt?",
+  "pluginsWebDownloadBody": "Hilody không tải tệp trong app. Mở link tải của {host} bằng trình duyệt.",
+  "@pluginsWebDownloadBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

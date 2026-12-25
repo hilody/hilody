@@ -14,6 +14,7 @@ import '../../../platform/ui/platform_web_view.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
+import 'web_page_dialog.dart';
 
 /// Opens the web page [url] of the plugin [installId] over the whole app.
 Future<void> openPluginWebPage(
@@ -60,6 +61,13 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   /// own error page must not show through.
   var _covered = false;
 
+  /// Dialogs the page has opened since the screen did.
+  var _dialogs = 0;
+  var _dialogsBlocked = false;
+
+  /// A download is being asked about: a page firing many asks once.
+  var _askingDownload = false;
+
   @override
   void initState() {
     super.initState();
@@ -76,7 +84,36 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   }
 
   WebViewSession _newSession(Uri url) =>
-      WebViewSession(url: url)..addListener(_onSession);
+      WebViewSession(url: url, onDialog: _ask, onDownload: _offerDownload)
+        ..addListener(_onSession);
+
+  Future<WebDialogAnswer> _ask(WebDialog dialog) async {
+    const refused = (confirmed: false, value: null);
+    if (!mounted || _leaving || _dialogsBlocked) return refused;
+    _dialogs++;
+    final result = await showKDialog<WebPageDialogResult>(
+      context,
+      // The third one on: the first two are ordinary use.
+      builder: (_) => WebPageDialog(dialog: dialog, canBlock: _dialogs > 2),
+    );
+    if (result == null) return refused;
+    if (result.block) _dialogsBlocked = true;
+    return result.answer;
+  }
+
+  Future<void> _offerDownload(Uri url) async {
+    if (!mounted || _leaving || _askingDownload) return;
+    _askingDownload = true;
+    final l10n = AppLocalizations.of(context);
+    final open = await confirmAction(
+      context,
+      title: l10n.pluginsWebDownloadTitle,
+      message: l10n.pluginsWebDownloadBody(url.host),
+      confirmLabel: l10n.pluginsWebOpenBrowser,
+    );
+    _askingDownload = false;
+    if (open && mounted) await _openBrowser(url);
+  }
 
   void _onSession() {
     if (!mounted) return;
