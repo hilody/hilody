@@ -52,6 +52,8 @@ export 'src/widgets/k_destructive_button.dart';
 export 'src/widgets/k_download_button.dart';
 export 'src/widgets/k_dialog.dart';
 export 'src/widgets/k_input_dialog.dart';
+export 'src/widgets/k_drag_area.dart';
+export 'src/widgets/k_focus_ink_well.dart';
 export 'src/widgets/k_drag_handle.dart';
 export 'src/widgets/k_compact_state.dart';
 export 'src/widgets/k_empty.dart';
@@ -73,6 +75,7 @@ export 'src/widgets/k_icon_button_colors.dart'
 export 'src/widgets/k_hint_card.dart';
 export 'src/widgets/k_image_tile.dart';
 export 'src/widgets/k_inline_notice.dart';
+export 'src/widgets/k_knob.dart';
 export 'src/widgets/k_locate_button.dart';
 export 'src/widgets/k_list_action_button.dart';
 export 'src/widgets/k_prompt_button.dart';

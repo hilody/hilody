@@ -7,9 +7,9 @@ import 'output_json.dart';
 
 /// Reads the output of `stream`: `{url, headers?, mimeType, bitrate?,
 /// expiresAtMs?}`. The url and headers are checked first, so a bad url is
-/// invalid whatever the type. A well-formed type this app cannot play (ogg,
-/// flac, `video/mp2t`) reads as [StreamUnsupported]. Throws [OnlineOutputException]
-/// for a bad `url`, `headers` or `mimeType`.
+/// invalid whatever the type. A well-formed type this app cannot play (wav,
+/// aac, `video/mp2t`) reads as [StreamUnsupported]. Throws
+/// [OnlineOutputException] for a bad `url`, `headers` or `mimeType`.
 StreamRead readStreamOutput(String json) {
   final data = decodeOutput(json);
   if (data is! Map) {
@@ -69,6 +69,12 @@ const _containers = {
   'audio/webm': StreamContainer.webm,
   'video/webm': StreamContainer.webm,
   'audio/x-matroska': StreamContainer.webm,
+  'audio/flac': StreamContainer.flac,
+  'audio/x-flac': StreamContainer.flac,
+  'audio/ogg': StreamContainer.ogg,
+  'application/ogg': StreamContainer.ogg,
+  'audio/opus': StreamContainer.ogg,
+  'audio/vorbis': StreamContainer.ogg,
   'application/vnd.apple.mpegurl': StreamContainer.hls,
   'application/x-mpegurl': StreamContainer.hls,
   'audio/mpegurl': StreamContainer.hls,

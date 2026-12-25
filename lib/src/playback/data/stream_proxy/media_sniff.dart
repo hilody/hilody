@@ -16,7 +16,7 @@ final class SniffNeedMore extends SniffResult {
 }
 
 /// Formats allowed on the plugin stream route.
-const pluginSniffFormats = {'mp3', 'mov', 'matroska'};
+const pluginSniffFormats = {'mp3', 'mov', 'matroska', 'flac', 'ogg'};
 
 /// Extended formats allowed on the cloud stream route.
 const cloudSniffFormats = {
@@ -66,7 +66,7 @@ String contentTypeOf(String format) => switch (format) {
 /// Decides what [head] (the first bytes of a body of [total] bytes) is.
 ///
 /// It answers only on a full window: `min(markerScan, total)` bytes, more when
-/// an ID3 tag (and the zero padding after it) needs it. A head that already
+/// an ID3 tag (the zero padding or the junk after it too) needs it. A head that already
 /// holds the whole body (`head.length >= total`) is final. The playlist
 /// marker scan covers every byte of [head], tag bytes included, so a
 /// playlist cannot hide behind a valid first frame. Only formats present in
@@ -106,6 +106,12 @@ SniffResult sniffMedia(
     if (_validFrame(head, offset)) return accept('mp3');
     if (_startsAt(head, offset, 0x66, 0x4C, 0x61, 0x43)) return accept('flac');
     if (_validAdts(head, offset)) return accept('aac');
+    // A tag written over the start of the file can state too small a size.
+    want = tagEnd + _maxTagJunk + 3 * _maxFrame;
+    if (head.length < want && !complete) return SniffNeedMore(want);
+    for (var at = tagEnd; at < tagEnd + _maxTagJunk; at++) {
+      if (_threeFrames(head, at)) return accept('mp3');
+    }
     return _refused;
   }
 
@@ -129,6 +135,45 @@ String? _detectMagic(Uint8List head, int total) {
 }
 
 const _maxPadding = 64 * 1024;
+
+/// Junk accepted between a tag and the first frame, and the longest layer III
+/// frame (320 kbps at 32 kHz, padded).
+const _maxTagJunk = 4096;
+const _maxFrame = 1441;
+
+const _kbps1 = [
+  0,
+  32,
+  40,
+  48,
+  56,
+  64,
+  80,
+  96,
+  112,
+  128,
+  160,
+  192,
+  224,
+  256,
+  320,
+];
+const _kbps2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+
+/// Three layer III frames in a row at [at]: chance bytes do not chain.
+bool _threeFrames(Uint8List b, int at) {
+  for (var n = 0; n < 3; n++) {
+    if (!_validFrame(b, at) || (b[at + 1] & 0x06) != 0x02) return false;
+    final version = (b[at + 1] >> 3) & 3;
+    final b2 = b[at + 2];
+    final rate =
+        const [44100, 48000, 32000][(b2 >> 2) & 3] ~/
+        (version == 3 ? 1 : (version == 2 ? 2 : 4));
+    final kbps = (version == 3 ? _kbps1 : _kbps2)[b2 >> 4];
+    at += (version == 3 ? 144000 : 72000) * kbps ~/ rate + ((b2 >> 1) & 1);
+  }
+  return true;
+}
 
 bool _startsWith(Uint8List b, int a0, int a1, int a2, [int? a3]) =>
     _startsAt(b, 0, a0, a1, a2, a3);

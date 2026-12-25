@@ -5,13 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/replay_gain.dart';
 import '../../../../platform/state/system_audio_provider.dart';
+import '../../../../playback/state/equalizer_editor.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
+import '../../../../playback/ui/equalizer/equalizer_labels.dart';
+import '../../../../playback/ui/equalizer/equalizer_page.dart';
 import '../../../../playback/ui/sound/replay_gain_label.dart';
 import '../soon_row.dart';
 
 /// The sound block: the own-volume switch (where the system has a volume of
-/// its own), output device (desktop, soon) and the ReplayGain rows.
+/// its own), output device (desktop, soon), the equalizer and the ReplayGain
+/// rows.
 /// Preamp and clipping are dimmed while ReplayGain is off. Every change is
 /// written at once.
 class PlaybackAudioSection extends ConsumerStatefulWidget {
@@ -109,6 +113,18 @@ class _PlaybackAudioSectionState extends ConsumerState<PlaybackAudioSection> {
             title: Text(l10n.settingsPlaybackOutputDevice),
             desc: l10n.settingsPlaybackAuto,
           ),
+        SetupValueRow(
+          icon: KIcons.equalizer,
+          title: Text(l10n.playbackEqTitle),
+          value: Text(
+            equalizerEntryValue(
+              l10n,
+              ref.watch(equalizerProvider),
+              ref.watch(equalizerPresetsProvider),
+            ),
+          ),
+          onTap: () => showEqualizer(context),
+        ),
         SetupValueRow(
           anchorKey: _modeKey,
           icon: KIcons.replayGain,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../domain/audio_engine.dart';
+import '../domain/equalizer.dart';
 import '../domain/replay_gain.dart';
 
 /// An [AudioEngine] that makes no sound and loads no native library: it is
@@ -95,6 +96,14 @@ class SilentAudioEngine implements AudioEngine {
   @override
   Future<void> setReplayGain(ReplayGainOptions options) async {
     if (!_disposed) replayGain = options;
+  }
+
+  /// The state last given; nothing plays, so nothing is applied.
+  EqualizerState equalizer = EqualizerState();
+
+  @override
+  Future<void> setEqualizer(EqualizerState state) async {
+    if (!_disposed) equalizer = state;
   }
 
   @override
