@@ -98,6 +98,7 @@ class WebViewState {
     this.progress = 0,
     this.error,
     this.errorUrl,
+    this.errorPage = false,
     this.processGone = false,
   });
 
@@ -116,6 +117,10 @@ class WebViewState {
   /// The address [error] is about; it can differ from [url].
   final Uri? errorUrl;
 
+  /// What the engine draws is its own error page. It stays so after [error] is
+  /// gone, until a real page is on screen: keep the view covered.
+  final bool errorPage;
+
   /// The render process died: the view is unusable, the screen must leave.
   final bool processGone;
 
@@ -125,6 +130,7 @@ class WebViewState {
     bool? loading,
     int? progress,
     ({WebErrorKind kind, Uri url})? Function()? failure,
+    bool? errorPage,
     bool? processGone,
   }) {
     final failed = failure?.call();
@@ -135,6 +141,7 @@ class WebViewState {
       progress: progress ?? this.progress,
       error: failure == null ? error : failed?.kind,
       errorUrl: failure == null ? errorUrl : failed?.url,
+      errorPage: errorPage ?? this.errorPage,
       processGone: processGone ?? this.processGone,
     );
   }

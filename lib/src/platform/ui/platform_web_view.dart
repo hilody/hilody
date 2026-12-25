@@ -52,6 +52,12 @@ class WebViewSession extends ChangeNotifier {
   /// history.
   var _errorCommitted = false;
 
+  /// [WebViewState.errorPage]; unlike [_errorCommitted] it outlives a retry.
+  var _errorPage = false;
+
+  /// The last failure no real page has replaced yet.
+  ({WebErrorKind kind, Uri url})? _failure;
+
   /// Whether the engine has a page to go back to.
   var _historyBack = false;
 
@@ -97,8 +103,9 @@ class WebViewSession extends ChangeNotifier {
   /// a load.
   Future<void> goBack() async {
     if (closed || _state.error == WebErrorKind.unavailable) return;
-    // A load that never got on screen is left by dropping its error.
-    final pending = _errorPending;
+    // A load that never got on screen is left by dropping its error. Over an
+    // error page of the engine there is nothing to drop back to.
+    final pending = _errorPending && !_errorPage;
     final shown = _state.url;
     if (pending && shown != null) {
       _target = shown;
@@ -124,8 +131,22 @@ class WebViewSession extends ChangeNotifier {
   Future<void> stop() async {
     if (closed) return;
     _stopped = true;
-    _emit(_state.copyWith(loading: false));
+    _endWithoutPage();
     await _quiet(() async => _controller?.stopLoading());
+  }
+
+  /// A load ended without a page. When that leaves no real page on screen, the
+  /// error it was to replace comes back.
+  void _endWithoutPage() {
+    final failure = _failure;
+    if (_state.error != null ||
+        failure == null ||
+        !(_errorPage || _state.url == null)) {
+      _emit(_state.copyWith(loading: false));
+      return;
+    }
+    _errorCommitted = _errorPage;
+    _emit(_state.copyWith(loading: false, failure: () => failure));
   }
 
   /// Stops the page, leaves it for an empty one and destroys the view. A
@@ -226,9 +247,13 @@ class WebViewSession extends ChangeNotifier {
   void _emit(WebViewState next) {
     if (closed) return;
     _state = next.copyWith(
+      errorPage: _errorPage,
       canGoBack:
           _historyBack ||
-          (next.errorUrl != null && !_errorCommitted && next.url != null),
+          (next.errorUrl != null &&
+              !_errorCommitted &&
+              !_errorPage &&
+              next.url != null),
     );
     notifyListeners();
   }
@@ -243,9 +268,8 @@ class WebViewSession extends ChangeNotifier {
 
   void _fail(Uri url, WebErrorKind kind) {
     _errorCommitted = false;
-    _emit(
-      _state.copyWith(loading: false, failure: () => (kind: kind, url: url)),
-    );
+    final failure = _failure = (kind: kind, url: url);
+    _emit(_state.copyWith(loading: false, failure: () => failure));
   }
 
   Future<void> _history(Uri url, {required bool committed}) async {
@@ -260,12 +284,16 @@ class WebViewSession extends ChangeNotifier {
       // the old page, so its address must go.
       _committed = true;
       _errorCommitted = true;
+      _errorPage = true;
+      _failure = (kind: WebErrorKind.other, url: url);
       next = WebViewState(error: WebErrorKind.other, errorUrl: url);
     } else if (committed) {
       _committed = true;
       _target = url;
       _rejected = null;
       _errorCommitted = url == _state.errorUrl;
+      _errorPage = _errorCommitted;
+      if (!_errorPage) _failure = null;
       next = next.copyWith(
         url: url,
         failure: _errorCommitted ? null : () => null,
@@ -341,7 +369,7 @@ class WebViewSession extends ChangeNotifier {
       final mainFrame = action.isForMainFrame;
       if (!isAllowedWebNavigation(url, mainFrame: mainFrame)) {
         // A load sent to another scheme never commits: stop waiting for it.
-        if (mainFrame && !_committed) _emit(_state.copyWith(loading: false));
+        if (mainFrame && !_committed) _endWithoutPage();
         return NavigationActionPolicy.CANCEL;
       }
       if (mainFrame) {
@@ -460,7 +488,7 @@ class WebViewSession extends ChangeNotifier {
         // sent, and no other call ends the wait.
         onFormResubmission: (_, _) async {
           _committed = true;
-          _emit(_state.copyWith(loading: false));
+          _endWithoutPage();
           return FormResubmissionAction.DONT_RESEND;
         },
         onReceivedServerTrustAuthRequest: !android
@@ -487,7 +515,7 @@ class WebViewSession extends ChangeNotifier {
           if (!closed && url != null && url.isScheme('https')) {
             onDownload?.call(url);
           }
-          _emit(_state.copyWith(loading: false));
+          _endWithoutPage();
           return DownloadStartResponse(
             handled: true,
             action: DownloadStartResponseAction.CANCEL,

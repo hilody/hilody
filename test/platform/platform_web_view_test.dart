@@ -254,6 +254,44 @@ void main() {
     expect(platform.log, contains('reload'));
   });
 
+  testWidgets('the engine error page stays flagged until a real page', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    fail('https://a.test/x');
+    expect(session.state.errorPage, isFalse);
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.errorPage, isTrue);
+
+    await session.reload();
+    expect(session.state.error, isNull);
+    expect(session.state.errorPage, isTrue);
+    params().onProgressChanged!(controller(), 50);
+    await session.stop();
+    expect(session.state.error, WebErrorKind.hostLookup);
+    expect('${session.state.errorUrl}', 'https://a.test/x');
+
+    await session.reload();
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.errorPage, isFalse);
+    expect(session.state.error, isNull);
+  });
+
+  testWidgets('a retry given up with nothing on screen keeps its error', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    fail(_home, type: WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    await session.reload();
+    await session.stop();
+    expect(session.state.error, WebErrorKind.certificate);
+    expect(session.state.canGoBack, isFalse);
+  });
+
   testWidgets('a committed page that is not https is an error', (tester) async {
     final session = await open(tester);
     commit(_home);

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 import 'web_page_support.dart';
@@ -211,6 +212,77 @@ void main() {
 
     expect(find.text('No network.'), findsOneWidget);
     expect(find.text('Open in browser'), findsOneWidget);
+  });
+
+  Finder cover() => find.byWidgetPredicate(
+    (w) => w is ColoredBox && w.color == Colors.white && w.child == null,
+  );
+
+  testWidgets('■ on a retry brings the error page back', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
+    await rig.commit(homeUrl);
+    await tester.tap(find.text('Retry'));
+    await rig.settle();
+    // The page ground and the cover over the engine's error page.
+    expect(cover(), findsNWidgets(2));
+
+    await rig.tap('Stop loading');
+
+    expect(find.text('Can’t open the page'), findsOneWidget);
+  });
+
+  testWidgets('■ on a retry brings the unsafe lock back', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    // Once on the error view.
+    expect(find.byIcon(KIcons.insecure), findsNWidgets(2));
+    expect(find.byIcon(KIcons.lockClosed), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await rig.settle();
+
+    await rig.tap('Stop loading');
+
+    expect(find.text('Connection is not secure'), findsOneWidget);
+    expect(find.byIcon(KIcons.insecure), findsNWidgets(2));
+  });
+
+  testWidgets('the cover goes when the new page is drawn, still loading', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
+    await rig.commit(homeUrl);
+    await tester.tap(find.text('Retry'));
+    await rig.settle();
+    final view = rig.view;
+
+    view.params.onLoadStart!(view.controller, WebUri(homeUrl));
+    view.params.onPageCommitVisible!(view.controller, WebUri(homeUrl));
+    await rig.settle();
+
+    expect(cover(), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('Back from an error page stays covered until the page', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    await rig.fail('${homeUrl}x', WebResourceErrorType.HOST_LOOKUP);
+    await rig.commit('${homeUrl}x', back: true);
+
+    await rig.tap('Back');
+    expect(rig.web.log, contains('goBack'));
+    expect(cover(), findsNWidgets(2));
+
+    await rig.commit(homeUrl);
+    expect(cover(), findsOneWidget);
   });
 
   testWidgets('a bad certificate offers no way past it', (tester) async {

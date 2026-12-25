@@ -70,10 +70,6 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   /// The page is closing: a second exit does nothing.
   var _leaving = false;
 
-  /// An error was on screen and the next page is not there yet: the engine's
-  /// own error page must not show through.
-  var _covered = false;
-
   late final _questions = WebPageQuestions(
     context,
     closing: () => !mounted || _leaving,
@@ -113,13 +109,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     if (state.processGone) {
       unawaited(_leave(toast: AppLocalizations.of(context).pluginsWebPageGone));
     }
-    setState(() {
-      if (state.error != null) {
-        _covered = true;
-      } else if (!state.loading) {
-        _covered = false;
-      }
-    });
+    setState(() {});
   }
 
   /// The only way out. The page is closed first; then this screen and whatever
@@ -242,7 +232,6 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     if (!mounted || _leaving) return;
     setState(() {
       _clearing = false;
-      _covered = false;
       _session = _newSession(url ?? widget.url);
     });
   }
@@ -321,7 +310,11 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
           onBack: state.canGoBack ? () => unawaited(_session.goBack()) : null,
           openInApp: OpenInAppButton(
             openerId: widget.installId,
-            url: state.loading || state.error != null || state.processGone
+            url:
+                state.loading ||
+                    state.error != null ||
+                    state.errorPage ||
+                    state.processGone
                 ? null
                 : state.url,
             onPick: (exit) => unawaited(_leave(exit: exit)),
@@ -340,7 +333,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
         // A page that has drawn nothing yet is white, as a browser's.
         const ColoredBox(color: Colors.white),
         ExcludeSemantics(
-          excluding: error != null,
+          excluding: error != null || state.errorPage,
           child: PlatformWebView(session: _session),
         ),
         if (_clearing) const ColoredBox(color: Colors.white),
@@ -354,7 +347,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
             onRetry: () => unawaited(_session.reload()),
             onOpenBrowser: () => unawaited(_openBrowser(url)),
           )
-        else if (_covered)
+        else if (state.errorPage)
           const ColoredBox(color: Colors.white),
         if (state.loading)
           Positioned(
