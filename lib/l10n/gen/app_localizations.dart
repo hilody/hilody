@@ -17083,20 +17083,20 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSuggestPlugins.
   ///
   /// In en, this message translates to:
-  /// **'Plugins'**
+  /// **'plugins'**
   String get pluginsSuggestPlugins;
 
   /// No description provided for @pluginsSuggestSkins.
   ///
   /// In en, this message translates to:
-  /// **'Skins'**
+  /// **'skins'**
   String get pluginsSuggestSkins;
 
-  /// No description provided for @pluginsSuggestPluginsAndSkins.
+  /// No description provided for @pluginsSuggestSkills.
   ///
   /// In en, this message translates to:
-  /// **'Plugins, skins'**
-  String get pluginsSuggestPluginsAndSkins;
+  /// **'skills'**
+  String get pluginsSuggestSkills;
 
   /// No description provided for @pluginsSuggestAdd.
   ///
@@ -21912,6 +21912,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.'**
   String get aiSetStoreNoRepoBody;
+
+  /// No description provided for @aiSetStoreNoRepoBodySuggest.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.'**
+  String get aiSetStoreNoRepoBodySuggest;
 
   /// No description provided for @aiSetStoreReposFooter.
   ///

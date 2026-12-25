@@ -11472,13 +11472,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsSuggestThirdParty => 'Bên thứ ba';
 
   @override
-  String get pluginsSuggestPlugins => 'Plugin';
+  String get pluginsSuggestPlugins => 'plugin';
 
   @override
-  String get pluginsSuggestSkins => 'Skin';
+  String get pluginsSuggestSkins => 'skin';
 
   @override
-  String get pluginsSuggestPluginsAndSkins => 'Plugin, skin';
+  String get pluginsSuggestSkills => 'skill';
 
   @override
   String pluginsSuggestAdd(String name) {
@@ -14639,6 +14639,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiSetStoreNoRepoBody =>
       'Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin.';
+
+  @override
+  String get aiSetStoreNoRepoBodySuggest =>
+      'Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.';
 
   @override
   String get aiSetStoreReposFooter =>

@@ -1354,9 +1354,9 @@
   "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
   "pluginsSuggestByHilody": "By Hilody",
   "pluginsSuggestThirdParty": "Third party",
-  "pluginsSuggestPlugins": "Plugins",
-  "pluginsSuggestSkins": "Skins",
-  "pluginsSuggestPluginsAndSkins": "Plugins, skins",
+  "pluginsSuggestPlugins": "plugins",
+  "pluginsSuggestSkins": "skins",
+  "pluginsSuggestSkills": "skills",
   "pluginsSuggestAdd": "Add repository {name}",
   "@pluginsSuggestAdd": {
     "placeholders": {

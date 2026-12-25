@@ -1354,9 +1354,9 @@
   "pluginsSuggestCaption": "Hilody chỉ giới thiệu, không tự thêm repository nào.",
   "pluginsSuggestByHilody": "Của Hilody",
   "pluginsSuggestThirdParty": "Bên thứ ba",
-  "pluginsSuggestPlugins": "Plugin",
-  "pluginsSuggestSkins": "Skin",
-  "pluginsSuggestPluginsAndSkins": "Plugin, skin",
+  "pluginsSuggestPlugins": "plugin",
+  "pluginsSuggestSkins": "skin",
+  "pluginsSuggestSkills": "skill",
   "pluginsSuggestAdd": "Thêm repository {name}",
   "@pluginsSuggestAdd": {
     "placeholders": {

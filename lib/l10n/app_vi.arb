@@ -8823,9 +8823,9 @@
   "pluginsSuggestCaption": "Hilody chỉ giới thiệu, không tự thêm repository nào.",
   "pluginsSuggestByHilody": "Của Hilody",
   "pluginsSuggestThirdParty": "Bên thứ ba",
-  "pluginsSuggestPlugins": "Plugin",
-  "pluginsSuggestSkins": "Skin",
-  "pluginsSuggestPluginsAndSkins": "Plugin, skin",
+  "pluginsSuggestPlugins": "plugin",
+  "pluginsSuggestSkins": "skin",
+  "pluginsSuggestSkills": "skill",
   "pluginsSuggestAdd": "Thêm repository {name}",
   "@pluginsSuggestAdd": {
     "placeholders": {
@@ -12075,6 +12075,7 @@
   },
   "aiSetStoreNoRepoWithSkills": "Chưa có repository nào có skill",
   "aiSetStoreNoRepoBody": "Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin.",
+  "aiSetStoreNoRepoBodySuggest": "Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
   "aiSetStoreReposFooter": "Trang dùng chung với Kho plugin và Cửa hàng skin. Gỡ một repository thì những gì đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.",
   "aiSetStoreAllDone": "Đã cập nhật {count} skill",
   "@aiSetStoreAllDone": {

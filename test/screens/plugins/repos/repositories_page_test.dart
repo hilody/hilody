@@ -623,7 +623,7 @@ void main() {
           location: location,
         );
         final rows = find.byType(RepoSuggestionRow);
-        expect(rows, findsNWidgets(2));
+        expect(rows, findsNWidgets(3));
         expect(
           tester.getTopLeft(rows.first).dy,
           greaterThan(tester.getBottomLeft(find.text('No repository yet.')).dy),
@@ -643,7 +643,7 @@ void main() {
         StoreFixture(repos: _repos, suggestions: builtInSuggestedRepos),
         location: _path,
       );
-      expect(find.byType(RepoSuggestionRow), findsNWidgets(2));
+      expect(find.byType(RepoSuggestionRow), findsNWidgets(3));
       expect(
         tester.getTopLeft(find.text('Suggested')).dy,
         greaterThan(tester.getBottomLeft(find.text('Broken')).dy),

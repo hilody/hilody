@@ -108,10 +108,16 @@ void main() {
 
   test('unknown kinds are skipped; without a known one the entry goes', () {
     final repos = _parse([
-      _entry('one', contains: ['skill', 'skin']),
+      _entry('one', contains: ['theme', 'skin']),
     ])!;
     expect(repos.single.kinds, {SuggestedRepoKind.skin});
-    expect(_around(_entry('x', contains: ['skill'])), ['before', 'after']);
+    expect(_around(_entry('x', contains: ['theme'])), ['before', 'after']);
+    expect(
+      _parse([
+        _entry('one', contains: ['skill']),
+      ])!.single.kinds,
+      {SuggestedRepoKind.skill},
+    );
     expect(_around(_entry('x', contains: 'skin')), ['before', 'after']);
   });
 

@@ -915,6 +915,7 @@
   },
   "aiSetStoreNoRepoWithSkills": "Chưa có repository nào có skill",
   "aiSetStoreNoRepoBody": "Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin.",
+  "aiSetStoreNoRepoBodySuggest": "Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
   "aiSetStoreReposFooter": "Trang dùng chung với Kho plugin và Cửa hàng skin. Gỡ một repository thì những gì đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.",
   "aiSetStoreAllDone": "Đã cập nhật {count} skill",
   "@aiSetStoreAllDone": {
