@@ -4360,6 +4360,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistPickerNewHint => 'Created when you press Add';
 
   @override
+  String playlistPickerEmpty(String button) {
+    return 'No playlists yet. Press “$button” above to create one.';
+  }
+
+  @override
   String get playlistPickerHasThis => 'has this song';
 
   @override
@@ -15820,16 +15825,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineTabsScrollForward => 'Scroll tabs forward';
 
   @override
-  String get onlineKindRadio => 'Radio';
-
-  @override
   String get onlineAddTo => 'Add to…';
 
   @override
-  String get onlineCopyLink => 'Copy link';
+  String get onlinePageRadio => 'Start radio';
 
   @override
-  String get onlineLinkCopied => 'Link copied';
+  String onlinePageRadioHint(String title, String source) {
+    return 'Songs like “$title” on $source';
+  }
+
+  @override
+  String get onlineArtistShuffle => 'Shuffle';
 
   @override
   String get onlineMenuCopyLink => 'Copy link';

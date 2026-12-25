@@ -206,14 +206,7 @@ class OnlineMenuActions {
   }
 
   /// Puts [url] on the clipboard and says so.
-  ///
-  /// [fromPage]: the page hero's button, which says "Đã chép liên kết"; the
-  /// menus say the short "Đã chép link".
-  Future<void> copyLink(
-    BuildContext context,
-    String url, {
-    bool fromPage = false,
-  }) async {
+  Future<void> copyLink(BuildContext context, String url) async {
     final l10n = AppLocalizations.of(context);
     try {
       await Clipboard.setData(ClipboardData(text: url));
@@ -223,10 +216,7 @@ class OnlineMenuActions {
       return;
     }
     if (!context.mounted) return;
-    showAppSnackBar(
-      context,
-      fromPage ? l10n.onlineLinkCopied : l10n.onlineMenuLinkCopied,
-    );
+    showAppSnackBar(context, l10n.onlineMenuLinkCopied);
   }
 
   /// Hands [url] to the system browser; says so when it cannot.

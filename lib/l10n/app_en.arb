@@ -2815,6 +2815,14 @@
   "playlistPickerNewConfirm": "Add to list",
   "playlistPickerNewBadge": "New",
   "playlistPickerNewHint": "Created when you press Add",
+  "playlistPickerEmpty": "No playlists yet. Press “{button}” above to create one.",
+  "@playlistPickerEmpty": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPickerHasThis": "has this song",
   "playlistPickerHasSome": "has {have} / {total}",
   "@playlistPickerHasSome": {
@@ -12404,10 +12412,20 @@
   "onlineTabsForwardTooltip": "Next tab",
   "onlineTabsScrollBack": "Scroll tabs back",
   "onlineTabsScrollForward": "Scroll tabs forward",
-  "onlineKindRadio": "Radio",
   "onlineAddTo": "Add to…",
-  "onlineCopyLink": "Copy link",
-  "onlineLinkCopied": "Link copied",
+  "onlinePageRadio": "Start radio",
+  "onlinePageRadioHint": "Songs like “{title}” on {source}",
+  "@onlinePageRadioHint": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineArtistShuffle": "Shuffle",
   "onlineMenuCopyLink": "Copy link",
   "onlineMenuLinkCopied": "Link copied",
   "onlineSourceLine": "From {source} · {source} plugin",

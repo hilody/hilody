@@ -124,7 +124,7 @@ MenuSpec buildOnlineSongMenu({
     if (radio != null)
       MenuItemSpec(
         MenuItemId.radio,
-        icon: KIcons.trend,
+        icon: KIcons.startRadio,
         title: l10n.onlineStartRadio,
         subtitle: l10n.onlineStartRadioHint(sourceName),
         action: MenuAction.run(radio),
