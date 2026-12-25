@@ -147,6 +147,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await h.type('none ${'w' * 500}');
     expect(tester.takeException(), isNull);
+    expect(find.text('Không tìm thấy “none ${'w' * 75}…”.'), findsOneWidget);
     await h.end();
   });
 
