@@ -7887,6 +7887,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mỗi câu một bong bóng, đổi phía theo từng khổ.';
 
   @override
+  String get lyricsStyleReply => 'Câu dịch là tin trả lời';
+
+  @override
+  String get lyricsStyleReplyDesc =>
+      'Không áp dụng khi bản dịch đang ở kiểu Thay dòng.';
+
+  @override
   String lyricsStyleUsing(String name) {
     return 'Đang dùng $name.';
   }

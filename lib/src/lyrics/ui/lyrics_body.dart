@@ -145,6 +145,7 @@ class LyricsBody extends ConsumerWidget {
         reply,
       )),
       style: style,
+      reply: reply,
       lyrics: lyrics,
       lineSize: size,
       art: art,

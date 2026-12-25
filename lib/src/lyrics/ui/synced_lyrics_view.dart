@@ -31,6 +31,9 @@ import 'translation/shown_translation.dart';
 /// Chat: the foot of the sung bubble stands this far down, and the list
 /// starts this close to the top.
 const double _chatAnchor = 0.72;
+
+/// The same with a reply bubble under every translated line.
+const double _replyAnchor = 0.84;
 const double _chatTopRoom = KSpace.x3;
 
 /// Synced lyrics that follow playback: the current line is highlighted and
@@ -55,6 +58,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.align,
     required this.autoReturn,
     this.style = LyricsStyle.list,
+    this.reply = false,
     this.art = TrackArt.none,
     this.bubbleMax = _anyWidth,
     this.trackId,
@@ -76,6 +80,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
 
   /// Fixed for the life of the view: the owner keys it by the style.
   final LyricsStyle style;
+
+  /// Chat style: the setting for a translation as a reply bubble.
+  final bool reply;
 
   /// Chat style: the cover of the playing song and the widest a bubble may be.
   /// Its [sidePadding] is the space beside the chat column.
@@ -120,8 +127,16 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   /// Worked out once: the view is built for one set of lyrics.
   late final List<ChatLine> _chatLines = chatLines(widget.lyrics.lines);
 
+  /// Replies show: the setting is on and a translation is shown under the
+  /// lines. Set by build.
+  bool _replies = false;
+
   @override
-  double get anchor => _chat ? _chatAnchor : super.anchor;
+  double get anchor => !_chat
+      ? super.anchor
+      : _replies
+      ? _replyAnchor
+      : _chatAnchor;
 
   @override
   bool get anchorsFoot => _chat;
@@ -215,7 +230,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       readingSize: readingSize,
       locale: lyricsLocale,
       chat: _chat
-          ? ChatStyle(art: widget.art, bubbleMax: widget.bubbleMax)
+          ? ChatStyle(
+              art: widget.art,
+              bubbleMax: widget.bubbleMax,
+              replies: _replies,
+            )
           : null,
       chatLine: _chat ? _chatLines[i] : null,
     );
@@ -245,6 +264,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       // Every translated line changes height with the size.
       ref.listen(translationSizeProvider, (_, _) => reanchor());
     }
+    _replies = _chat && widget.reply && layout != null && !layout.replace;
     // Re-anchor whenever readings arrive, toggle, change style, or change size.
     ref.listen(
       lyricsReadingProvider(readingKey).select((v) => v.asData?.value),
@@ -281,8 +301,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         (layout == null
             ? 0
             : scaler.scale(widget.lineSize * trSize.translation) * 1.3 +
-                  // The thin rule above a translation in a bubble.
-                  (_chat ? 12 : 0));
+                  // What a bubble adds: the rule above the translation, or a
+                  // reply's own padding and the wider space between lines.
+                  (_replies
+                      ? 28
+                      : _chat
+                      ? 12
+                      : 0));
     final side = _chat
         ? widget.sidePadding
         : (widget.sidePadding - lyricsLineInset).clamp(0.0, double.infinity);

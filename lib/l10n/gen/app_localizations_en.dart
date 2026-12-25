@@ -8695,6 +8695,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each line is a bubble, changing sides with every stanza.';
 
   @override
+  String get lyricsStyleReply => 'Translation as a reply';
+
+  @override
+  String get lyricsStyleReplyDesc =>
+      'Not used when the translation replaces the line.';
+
+  @override
   String lyricsStyleUsing(String name) {
     return 'Using $name.';
   }

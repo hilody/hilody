@@ -16,22 +16,51 @@ import 'chat_layout.dart';
 /// Finds the bubble of a row (tests read its decoration).
 const Key chatBubbleKey = ValueKey('chat-bubble');
 const Key chatAvatarKey = ValueKey('chat-avatar');
+const Key chatReplyKey = ValueKey('chat-reply');
 
 /// Where a line stands against the one being sung.
 enum LyricPhase { past, current, upcoming }
 
 /// What the rows of one chat view share.
 class ChatStyle {
-  const ChatStyle({required this.art, required this.bubbleMax});
+  const ChatStyle({
+    required this.art,
+    required this.bubbleMax,
+    this.replies = false,
+  });
 
   /// Cover of the playing song, cut into the two pictures.
   final TrackArt art;
 
   /// Widest a bubble may be, from `KLyricsMetrics`.
   final double Function({required bool big}) bubbleMax;
+
+  /// A translation is a bubble of its own that answers the line, and every
+  /// line is then on the first side.
+  final bool replies;
+}
+
+/// The translation of a line, as the answer to it.
+class ChatReply {
+  const ChatReply({
+    required this.text,
+    required this.original,
+    required this.size,
+    this.rtl = false,
+  });
+
+  final String text;
+
+  /// The line as it is shown, for the one label of the two bubbles.
+  final String original;
+
+  /// Font size of the reply.
+  final double size;
+  final bool rtl;
 }
 
 const double _radius = 22;
+const double _replyRadius = 18;
 const double _corner = 6;
 const double _avatar = 34;
 
@@ -54,6 +83,7 @@ class ChatRow extends StatefulWidget {
     required this.duration,
     required this.onTap,
     required this.words,
+    this.reply,
   });
 
   final ChatLine data;
@@ -67,6 +97,9 @@ class ChatRow extends StatefulWidget {
 
   /// The words, built under the bubble's theme.
   final WidgetBuilder words;
+
+  /// The second bubble, when the style answers with the translation.
+  final ChatReply? reply;
 
   @override
   State<ChatRow> createState() => _ChatRowState();
@@ -86,9 +119,12 @@ class _ChatRowState extends State<ChatRow> {
     final gap = widget.line.isGap;
     final big = MediaQuery.textScalerOf(context).scale(10) >= 10 * _bigText;
     final centered = widget.align == LyricsAlign.center;
-    final right = widget.align == LyricsAlign.style && data.second;
+    final replies = widget.style.replies;
+    final second = data.second && !replies;
+    final reply = widget.reply;
+    final right = widget.align == LyricsAlign.style && second;
 
-    final (Color fill, Color ink) = switch ((phase, data.second)) {
+    final (Color fill, Color ink) = switch ((phase, second)) {
       (LyricPhase.current, false) => (scheme.primary, scheme.onPrimary),
       (LyricPhase.current, true) => (scheme.tertiary, scheme.onTertiary),
       (LyricPhase.past, false) => (
@@ -123,7 +159,11 @@ class _ChatRowState extends State<ChatRow> {
     final bubble = Semantics(
       button: true,
       selected: current,
-      label: gap ? l10n.lyricsGapLabel : null,
+      label: gap
+          ? l10n.lyricsGapLabel
+          : reply == null
+          ? null
+          : '${reply.original}, ${reply.text}',
       onTapHint: l10n.lyricsSeekHint(formatClock(widget.line.time)),
       child: KFocusRing(
         focused: _focused,
@@ -176,7 +216,10 @@ class _ChatRowState extends State<ChatRow> {
                   ),
                   child: gap
                       ? _GapContent(data: data, line: widget.line, phase: phase)
-                      : Builder(builder: widget.words),
+                      : ExcludeSemantics(
+                          excluding: reply != null,
+                          child: Builder(builder: widget.words),
+                        ),
                 ),
               ),
             ),
@@ -196,6 +239,8 @@ class _ChatRowState extends State<ChatRow> {
             ? 0
             : tail
             ? 14
+            : replies
+            ? KSpace.x3
             : KSpace.x1,
       ),
       child: RepaintBoundary(
@@ -229,7 +274,7 @@ class _ChatRowState extends State<ChatRow> {
                         ? ExcludeSemantics(
                             child: _Avatar(
                               art: widget.style.art,
-                              second: data.second,
+                              second: second,
                             ),
                           )
                         : null,
@@ -264,7 +309,93 @@ class _ChatRowState extends State<ChatRow> {
                   ),
                 ),
               ),
+            if (reply != null) _reply(context, reply, big: big, alpha: added),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The translation's bubble: on the right when the sides show, indented
+  /// under its line when they do not, centred with it. The line's bubble
+  /// speaks and takes the focus for both.
+  Widget _reply(
+    BuildContext context,
+    ChatReply reply, {
+    required bool big,
+    required double alpha,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final upcoming = widget.phase == LyricPhase.upcoming;
+    final ink = upcoming ? scheme.onSurface : scheme.onTertiaryContainer;
+    const radius = BorderRadius.all(Radius.circular(_replyRadius));
+    return Padding(
+      padding: EdgeInsets.only(
+        top: KSpace.x1,
+        left: widget.align == LyricsAlign.start
+            ? 20 + (big ? 0 : _avatar + KSpace.x2)
+            : 0,
+      ),
+      child: Align(
+        alignment: switch (widget.align) {
+          LyricsAlign.style => Alignment.centerRight,
+          LyricsAlign.start => Alignment.centerLeft,
+          LyricsAlign.center => Alignment.center,
+        },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: widget.style.bubbleMax(big: big),
+          ),
+          child: ExcludeSemantics(
+            child: AnimatedContainer(
+              key: chatReplyKey,
+              duration: widget.duration,
+              curve: KMotion.lyricStepCurve,
+              decoration: BoxDecoration(
+                color: upcoming ? Colors.transparent : scheme.tertiaryContainer,
+                borderRadius: radius,
+                border: Border.all(
+                  color: upcoming
+                      ? scheme.onSurface.withValues(alpha: .38)
+                      : Colors.transparent,
+                  width: 1.5,
+                ),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  canRequestFocus: false,
+                  borderRadius: radius,
+                  hoverColor: ink.withValues(alpha: .08),
+                  highlightColor: ink.withValues(alpha: .16),
+                  splashFactory: NoSplash.splashFactory,
+                  child: Padding(
+                    // 14 by 8 with the border.
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14 - 1.5,
+                      vertical: 8 - 1.5,
+                    ),
+                    child: AnimatedDefaultTextStyle(
+                      duration: widget.duration,
+                      curve: KMotion.lyricStepCurve,
+                      style: theme.textTheme.bodyMedium!.copyWith(
+                        fontSize: reply.size,
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                        color: ink.withValues(alpha: alpha),
+                      ),
+                      child: Text(
+                        reply.text,
+                        textDirection: reply.rtl ? TextDirection.rtl : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

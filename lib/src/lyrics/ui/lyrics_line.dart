@@ -136,6 +136,24 @@ class _LyricsLineState extends State<LyricsLine> {
     if (phase != _phase) setState(() => _phase = phase);
   }
 
+  /// The translation that gets a bubble of its own.
+  ChatReply? get _reply {
+    final translation = widget.translation;
+    final text = translation?.text;
+    if (!(widget.chat?.replies ?? false) ||
+        text == null ||
+        translation!.replace ||
+        widget.line.isGap) {
+      return null;
+    }
+    return ChatReply(
+      text: text,
+      original: widget.reading?.shownText(widget.line.text) ?? widget.line.text,
+      size: widget.size * widget.translationSize.translation,
+      rtl: translation.rtl,
+    );
+  }
+
   /// The text of a line that is not a gap: original alone, with readings,
   /// and/or with its translation (under or replacing it).
   Widget _text(
@@ -148,7 +166,8 @@ class _LyricsLineState extends State<LyricsLine> {
     // In a bubble the line is set smaller; the rows added to it keep the
     // sizes they have in the list.
     final base = chat ? style.copyWith(fontSize: widget.size) : style;
-    final translation = widget.translation;
+    // A translation that answers is not inside the line's bubble.
+    final translation = _reply == null ? widget.translation : null;
     final reading = widget.reading;
     if (translation == null && reading == null) {
       return Text(
@@ -234,6 +253,7 @@ class _LyricsLineState extends State<LyricsLine> {
       duration: duration,
       onTap: widget.onTap,
       words: (context) => _words(context, duration: duration),
+      reply: _reply,
     );
   }
 

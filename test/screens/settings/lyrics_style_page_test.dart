@@ -56,6 +56,31 @@ void main() {
     expect(h.container.read(lyricsStyleProvider), LyricsStyle.list);
   });
 
+  testWidgets('the reply switch shows for the chat style and keeps its value', (
+    tester,
+  ) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+    );
+    const row = 'Translation as a reply';
+    expect(find.text(row), findsNothing);
+    await tester.tap(_card('Two-sided chat'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(row));
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsChatReplyProvider), isTrue);
+    await tester.ensureVisible(_card('List'));
+    await tester.tap(_card('List'));
+    await tester.pumpAndSettle();
+    expect(find.text(row), findsNothing);
+    await tester.tap(_card('Two-sided chat'));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsChatReplyProvider), isTrue);
+  });
+
   testWidgets('the arrow keys choose a card', (tester) async {
     final h = await pumpSettings(
       tester,

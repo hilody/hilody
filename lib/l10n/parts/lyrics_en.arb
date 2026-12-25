@@ -37,6 +37,8 @@
   "lyricsStyleListDesc": "The lines stack as a list and the line being sung lights up.",
   "lyricsStyleChat": "Two-sided chat",
   "lyricsStyleChatDesc": "Each line is a bubble, changing sides with every stanza.",
+  "lyricsStyleReply": "Translation as a reply",
+  "lyricsStyleReplyDesc": "Not used when the translation replaces the line.",
   "lyricsStyleUsing": "Using {name}.",
   "@lyricsStyleUsing": {"placeholders": {"name": {"type": "String"}}},
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",

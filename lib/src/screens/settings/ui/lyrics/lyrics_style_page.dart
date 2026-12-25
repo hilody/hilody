@@ -89,6 +89,19 @@ class LyricsStylePage extends ConsumerWidget {
             ),
           ],
         ),
+        if (selected == LyricsStyle.chat)
+          SetupSection(
+            children: [
+              KSwitchRow(
+                title: Text(l10n.lyricsStyleReply),
+                subtitle: Text(l10n.lyricsStyleReplyDesc),
+                value: ref.watch(lyricsChatReplyProvider),
+                onChanged: (on) => unawaited(
+                  _store(ref.read(lyricsChatReplyProvider.notifier).set(on)),
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }

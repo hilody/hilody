@@ -11436,6 +11436,18 @@ abstract class AppLocalizations {
   /// **'Each line is a bubble, changing sides with every stanza.'**
   String get lyricsStyleChatDesc;
 
+  /// No description provided for @lyricsStyleReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation as a reply'**
+  String get lyricsStyleReply;
+
+  /// No description provided for @lyricsStyleReplyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used when the translation replaces the line.'**
+  String get lyricsStyleReplyDesc;
+
   /// No description provided for @lyricsStyleUsing.
   ///
   /// In en, this message translates to:
