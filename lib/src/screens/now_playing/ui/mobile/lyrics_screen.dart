@@ -192,20 +192,29 @@ class _SideButtons extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => const SizedBox(
+  Widget build(BuildContext context) => SizedBox(
     width: _width,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: KSpace.x3,
-      children: [
-        PreviousButton(prominent: true, padding: _padding),
-        PlayPauseButton(
-          filled: true,
-          iconSize: KIconSize.md,
-          size: kMinInteractiveDimension,
-        ),
-        NextButton(prominent: true, padding: _padding),
-      ],
+    // A very low window: the gaps close up first, then the column scrolls.
+    child: LayoutBuilder(
+      builder: (context, box) {
+        const buttons = 3 * kMinInteractiveDimension;
+        final column = Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: ((box.maxHeight - buttons) / 2).clamp(0.0, KSpace.x3),
+          children: const [
+            PreviousButton(prominent: true, padding: _padding),
+            PlayPauseButton(
+              filled: true,
+              iconSize: KIconSize.md,
+              size: kMinInteractiveDimension,
+            ),
+            NextButton(prominent: true, padding: _padding),
+          ],
+        );
+        if (box.maxHeight >= buttons) return column;
+        // Not the primary scroller: that one is the lyrics'.
+        return SingleChildScrollView(primary: false, child: column);
+      },
     ),
   );
 }

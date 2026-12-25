@@ -225,6 +225,27 @@ void main() {
     });
   }
 
+  for (final (height, scrolls) in [(260.0, false), (220.0, true)]) {
+    testWidgets('a window $height high keeps every button in reach', (
+      tester,
+    ) async {
+      await _open(tester);
+      tester.view.physicalSize = Size(393, height);
+      await _wait(tester);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.ancestor(
+          of: _within(NextButton),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        scrolls ? findsOneWidget : findsNothing,
+      );
+      await tester.ensureVisible(_within(NextButton));
+      await tester.pump();
+      expect(_within(NextButton).hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('a computer keeps the footer', (tester) async {
     await _open(tester);
     expect(_within(NowPlayingSeekSlot), findsOneWidget);
