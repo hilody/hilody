@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../extension/state/extension_registry.dart';
 import '../../../library/state/cloud/cloud_account_states_impl.dart';
-import 'accounts/account_form_page.dart';
 import 'accounts/account_list_page.dart';
 import 'cloud_folder_picker_page.dart';
 import 'cloud_kinds.dart';
@@ -13,46 +13,46 @@ import 'library/detail/cloud_album_page.dart';
 import 'library/detail/cloud_artist_page.dart';
 import 'library/detail/cloud_playlist_page.dart';
 
-List<RouteBase> cloudRoutes() {
-  CloudKind kind(GoRouterState s) =>
-      CloudKind.values.asNameMap()[s.pathParameters['kind']] ??
-      CloudKind.subsonic;
-  GoRoute route(String suffix, Widget Function(GoRouterState) build) => GoRoute(
+List<RouteBase> cloudRoutes(ExtensionRegistry registry) {
+  // Looked up when a route is matched: a later extension may still add a source.
+  CloudKind? find(GoRouterState s) =>
+      cloudKindOf(registry, s.pathParameters['kind']!);
+  CloudKind kind(GoRouterState s) => find(s)!;
+  String? redirect(BuildContext _, GoRouterState s) =>
+      find(s) == null ? '/online' : null;
+  GoRoute route(
+    String suffix,
+    Widget Function(BuildContext, GoRouterState) build,
+  ) => GoRoute(
     path: 'cloud/:kind/accounts$suffix',
-    redirect: (_, s) =>
-        CloudKind.values.any((k) => k.name == s.pathParameters['kind'])
-        ? null
-        : '/online',
-    pageBuilder: (_, s) => KDetailPage(key: s.pageKey, child: build(s)),
+    redirect: redirect,
+    pageBuilder: (c, s) => KDetailPage(key: s.pageKey, child: build(c, s)),
   );
   GoRoute detailRoute(String segment, Widget Function(GoRouterState) build) =>
       GoRoute(
         path: 'cloud/:kind/$segment/:uid/:id',
-        redirect: (_, s) =>
-            CloudKind.values.any((k) => k.name == s.pathParameters['kind'])
-            ? null
-            : '/online',
+        redirect: redirect,
         pageBuilder: (_, s) => KDetailPage(key: s.pageKey, child: build(s)),
       );
   return [
-    route('', (s) => CloudAccountListPage(kind: kind(s))),
+    route('', (_, s) => CloudAccountListPage(kind: kind(s))),
     route(
       '/add',
-      (s) => CloudAccountFormPage(
-        kind: kind(s),
+      (c, s) => kind(s).entry.accountPage(
+        c,
         prefill: s.extra is AccountPrefill ? s.extra as AccountPrefill : null,
       ),
     ),
     route(
       '/:uid/folder',
-      (s) => CloudFolderPickerPage(
+      (_, s) => CloudFolderPickerPage(
         uid: s.pathParameters['uid']!,
         afterAdd: s.extra == true,
       ),
     ),
     route(
       '/:uid',
-      (s) => CloudAccountFormPage(kind: kind(s), uid: s.pathParameters['uid']!),
+      (c, s) => kind(s).entry.accountPage(c, uid: s.pathParameters['uid']!),
     ),
     detailRoute(
       'album',
@@ -76,10 +76,7 @@ List<RouteBase> cloudRoutes() {
     ),
     GoRoute(
       path: 'cloud/:kind/artist/:uid/:id/top-songs',
-      redirect: (_, s) =>
-          CloudKind.values.any((k) => k.name == s.pathParameters['kind'])
-          ? null
-          : '/online',
+      redirect: redirect,
       pageBuilder: (_, s) => KDetailPage(
         key: s.pageKey,
         child: CloudArtistTopSongsPage(

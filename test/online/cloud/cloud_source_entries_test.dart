@@ -3,21 +3,27 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show AccountPrefill;
-import 'package:hilody/src/online/online_extension.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_library_state.dart'
+    show savedItemKindOf;
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_saved_actions.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/cloud_kinds.dart';
+import '../../support/fake_cloud_source.dart';
+
 void main() {
-  final entries =
-      (ExtensionRegistry()..install(const [OnlineExtension()])).cloudSources;
+  final entries = testCloudRegistry.cloudSources;
 
   test('registers Subsonic, then WebDAV', () {
     expect(entries.map((e) => e.source.kind), ['subsonic', 'webdav']);
   });
 
   for (final locale in ['vi', 'en']) {
-    testWidgets('entries match the cloud kinds ($locale)', (tester) async {
+    testWidgets('each entry shows its source ($locale)', (tester) async {
       late BuildContext context;
       await tester.pumpWidget(
         MaterialApp(
@@ -35,12 +41,41 @@ void main() {
           ),
         ),
       );
-      for (final entry in entries) {
-        final kind = CloudKind.values.byName(entry.source.kind);
-        expect(entry.shortName(context), kind.shortTitle);
-        expect(entry.icon, kind.icon);
-        expect(entry.source.traits.browseView, kind.primaryBrowseView);
+      final l = lookupAppLocalizations(Locale(locale));
+      expect(
+        [
+          for (final e in entries)
+            (
+              e.shortName(context),
+              e.name(context),
+              e.icon,
+              e.hint(context),
+              e.emptyText(context),
+              e.source.traits.browseView,
+            ),
+        ],
+        [
+          (
+            'Subsonic',
+            'Subsonic / Navidrome',
+            KIcons.musicServer,
+            'Navidrome, Gonic, Airsonic…',
+            l.cloudEmptySubsonicDesc,
+            CloudBrowseView.library,
+          ),
+          (
+            'WebDAV',
+            'WebDAV',
+            KIcons.cloud,
+            'Nextcloud, Synology, rclone…',
+            l.cloudEmptyWebdavDesc,
+            CloudBrowseView.folder,
+          ),
+        ],
+      );
 
+      for (final entry in entries) {
+        final kind = CloudKind(entry);
         const prefill = AccountPrefill('kind', 'http://a.example', 'u');
         final add = entry.accountPage(
           context,
@@ -57,4 +92,21 @@ void main() {
       }
     });
   }
+
+  test('only a source that saves collections has saved item kinds', () {
+    final fake = cloudKindOf(
+      ExtensionRegistry()..addCloudSource(fakeCloudEntry(FakeCloudServer())),
+      'fake-cloud',
+    )!;
+    for (final isPlaylist in [false, true]) {
+      expect(
+        cloudSavedItemKind(subsonicKind, isPlaylist: isPlaylist),
+        savedItemKindOf(
+          isPlaylist ? OnlineCardKind.playlist : OnlineCardKind.album,
+        ),
+      );
+      expect(cloudSavedItemKind(fake, isPlaylist: isPlaylist), isNull);
+      expect(cloudSavedItemKind(webdavKind, isPlaylist: isPlaylist), isNull);
+    }
+  });
 }
