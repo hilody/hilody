@@ -690,5 +690,7 @@
   "playbackEqHeadphonesEarbud": "Nhét tai",
   "playbackEqHeadphonesFetching": "Đang tải số…",
   "playbackEqHeadphonesFailed": "Không tải được số của tai nghe này.",
-  "playbackEqHeadphonesRetry": "Thử lại"
+  "playbackEqHeadphonesRetry": "Thử lại",
+  "playbackNoticePausedSilence": "Đã tạm dừng vì tắt tiếng",
+  "playbackNoticeSettings": "Cài đặt"
 }

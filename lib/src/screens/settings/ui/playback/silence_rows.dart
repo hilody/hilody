@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/silence_resume_limits.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
+import '../../../../playback/ui/playback_settings_link.dart';
 
 /// Pause at zero and how long raising the volume can restart playback.
 class SilenceRows extends ConsumerStatefulWidget {
@@ -50,13 +51,24 @@ class _SilenceRowsState extends ConsumerState<SilenceRows> {
     final minutes = ref.watch(resumeAfterSilenceMinProvider);
     return Column(
       children: [
-        KSwitchRow(
-          leading: const Icon(KIcons.volumeOff),
-          title: Text(l10n.settingsPlaybackPauseAtSilence),
-          subtitle: Text(l10n.settingsPlaybackPauseAtSilenceDesc),
-          switchLabel: l10n.settingsPlaybackPauseAtSilence,
-          value: on,
-          onChanged: (v) => ref.read(pauseAtSilenceProvider.notifier).set(v),
+        // Its own reveal target: the pause notice leads to this row.
+        KRevealTarget(
+          id: playbackSettingsSilenceSection,
+          child: Builder(
+            builder: (context) => SetupCardPulse(
+              animation: SetupSectionPulse.maybeOf(context)!,
+              radius: KRadius.xs,
+              child: KSwitchRow(
+                leading: const Icon(KIcons.volumeOff),
+                title: Text(l10n.settingsPlaybackPauseAtSilence),
+                subtitle: Text(l10n.settingsPlaybackPauseAtSilenceDesc),
+                switchLabel: l10n.settingsPlaybackPauseAtSilence,
+                value: on,
+                onChanged: (v) =>
+                    ref.read(pauseAtSilenceProvider.notifier).set(v),
+              ),
+            ),
+          ),
         ),
         KDependentRows(
           visible: on,

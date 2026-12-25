@@ -292,7 +292,9 @@ stale events and repeat-one loops.
   settles system audio 600 ms (immediate for own volume); zero/mute pauses
   without fade (`silenceHeld`) and resumes on the same output within
   `playback.resume_after_silence_min` (output change or hidden-return audible
-  reading clears hold).
+  reading clears hold). The controller sends `PausedForSilence`;
+  `PlaybackNoticeListener` shows it with a Settings action
+  (`?section=silence`), closes it on Play and drops it while the app is hidden.
 - **ReplayGain (`replay_gain_sync.dart`, `mpv_replay_gain.dart`):** sends
   `replaygain-preamp`, `replaygain-clip`, `replaygain` on its **own serial
   queue** after mpv starts. Mode `off` matches `engineDefault` (no mpv calls).

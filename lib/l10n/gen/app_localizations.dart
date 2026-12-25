@@ -2368,6 +2368,18 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get playbackEqHeadphonesRetry;
 
+  /// No description provided for @playbackNoticePausedSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused because the sound is off'**
+  String get playbackNoticePausedSilence;
+
+  /// No description provided for @playbackNoticeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get playbackNoticeSettings;
+
   /// No description provided for @libraryTabSongs.
   ///
   /// In en, this message translates to:
@@ -5527,6 +5539,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Created when you press Add'**
   String get playlistPickerNewHint;
+
+  /// No description provided for @playlistPickerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet. Press “{button}” above to create one.'**
+  String playlistPickerEmpty(String button);
 
   /// No description provided for @playlistPickerHasThis.
   ///
@@ -11261,6 +11279,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t remove the missing songs'**
   String get savedQueueRemoveFailed;
+
+  /// No description provided for @savedQueueLivePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing · {songs}'**
+  String savedQueueLivePlaying(String songs);
+
+  /// No description provided for @savedQueueLivePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · {songs}'**
+  String savedQueueLivePaused(String songs);
 
   /// No description provided for @lyricsLabelTagSynced.
   ///
@@ -21811,29 +21841,29 @@ abstract class AppLocalizations {
   /// **'Scroll tabs forward'**
   String get onlineTabsScrollForward;
 
-  /// No description provided for @onlineKindRadio.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio'**
-  String get onlineKindRadio;
-
   /// No description provided for @onlineAddTo.
   ///
   /// In en, this message translates to:
   /// **'Add to…'**
   String get onlineAddTo;
 
-  /// No description provided for @onlineCopyLink.
+  /// No description provided for @onlinePageRadio.
   ///
   /// In en, this message translates to:
-  /// **'Copy link'**
-  String get onlineCopyLink;
+  /// **'Start radio'**
+  String get onlinePageRadio;
 
-  /// No description provided for @onlineLinkCopied.
+  /// No description provided for @onlinePageRadioHint.
   ///
   /// In en, this message translates to:
-  /// **'Link copied'**
-  String get onlineLinkCopied;
+  /// **'Songs like “{title}” on {source}'**
+  String onlinePageRadioHint(String title, String source);
+
+  /// No description provided for @onlineArtistShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get onlineArtistShuffle;
 
   /// No description provided for @onlineMenuCopyLink.
   ///

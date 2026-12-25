@@ -1449,6 +1449,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackEqHeadphonesRetry => 'Thử lại';
 
   @override
+  String get playbackNoticePausedSilence => 'Đã tạm dừng vì tắt tiếng';
+
+  @override
+  String get playbackNoticeSettings => 'Cài đặt';
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override
@@ -3966,6 +3972,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playlistPickerNewHint => 'Tạo khi bấm Thêm';
+
+  @override
+  String playlistPickerEmpty(String button) {
+    return 'Chưa có playlist nào. Bấm “$button” ở trên để tạo.';
+  }
 
   @override
   String get playlistPickerHasThis => 'đã có bài này';
@@ -7787,6 +7798,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get savedQueueRemoveFailed => 'Không bỏ được các bài không còn';
+
+  @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Đang phát · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Tạm dừng · $songs';
+  }
 
   @override
   String get lyricsLabelTagSynced => 'Lời trong tag · Đồng bộ';
@@ -14601,16 +14622,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineTabsScrollForward => 'Cuộn tab tới';
 
   @override
-  String get onlineKindRadio => 'Radio';
-
-  @override
   String get onlineAddTo => 'Thêm vào…';
 
   @override
-  String get onlineCopyLink => 'Sao chép liên kết';
+  String get onlinePageRadio => 'Phát radio';
 
   @override
-  String get onlineLinkCopied => 'Đã chép liên kết';
+  String onlinePageRadioHint(String title, String source) {
+    return 'Bài giống “$title” trên $source';
+  }
+
+  @override
+  String get onlineArtistShuffle => 'Ngẫu nhiên';
 
   @override
   String get onlineMenuCopyLink => 'Sao chép link';

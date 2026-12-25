@@ -11,15 +11,11 @@ import '../../../library/ui/router_top_location.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_library_state.dart'
-    show readOnlineSavedStateOrUnsaved, savedArtistLine, savedItemKindOf;
-import '../../state/detail/detail_key.dart';
-import '../../state/detail/detail_queue.dart';
-import '../../state/detail/detail_state.dart';
+    show readOnlineSavedStateOrUnsaved, savedItemKindOf;
 import 'online_card_fetch.dart';
 import 'online_card_save.dart';
 import 'online_menu_actions.dart';
 import 'online_menu_footer.dart' show onlineSourceName;
-import 'online_save_flow.dart';
 
 /// What the rows of the "Add to…" menu do once chosen.
 class OnlineAddToActions {
@@ -41,8 +37,8 @@ class OnlineAddToActions {
   final Future<void> Function(BuildContext context)? library;
 }
 
-/// The "Add to…" menu of an album, playlist or artist page as plain data: a
-/// tile header named after the page, the queue rows, then Library (for albums
+/// The "Add to…" menu of an album, playlist or artist card (the top result's
+/// button) as plain data: a tile header named after the card, the queue rows, then Library (for albums
 /// and playlists) and the playlist rows.
 MenuSpec buildOnlineAddToMenu({
   required AppLocalizations l10n,
@@ -98,90 +94,8 @@ MenuSpec buildOnlineAddToMenu({
   ],
 );
 
-/// Opens "Add to…" for the page [loaded] shows: the cards are the ones its
-/// play button plays, as loaded now. Nothing is written until a row is
-/// chosen.
-Future<void> openOnlineAddToMenu(
-  BuildContext context, {
-  required DetailKey detailKey,
-  required DetailLoaded loaded,
-  required String sourceName,
-  String? ownerHint,
-  bool viaKeyboard = false,
-}) {
-  final cards = detailPlayAll(detailKey, loaded);
-  final installId = detailKey.browse.installId;
-  final title = loaded.header.title;
-  final saveable = savedItemKindOf(detailKey.kind) != null;
-  return presentMenuPage(context, (container, root) async {
-    final runner = MenuActionRunner(container, root);
-    final l10n = AppLocalizations.of(root);
-    final acts = OnlineMenuActions(container, installId);
-    final savedState = saveable
-        ? await readOnlineSavedStateOrUnsaved(
-            container,
-            installId,
-            detailKey.kind,
-            detailKey.id,
-            timeout: menuLoadLimit,
-          )
-        : (ref: null, saved: false);
-    final savedRef = savedState.ref;
-    final rowCards = detailRowQueue(loaded);
-    final snapshot = SaveSnapshot(
-      key: detailKey,
-      title: title,
-      sourceName: sourceName,
-      // Paging follows the page's own rows; the sections come after.
-      cards: rowCards,
-      tail: detailSectionTracks(detailKey, loaded),
-      // The page's own tracks continue on the next page; an artist's
-      // list sections do not, they are saved as they are.
-      next: loaded.next,
-      seenNext: loaded.seenNext,
-      pages: loaded.pages,
-      total: loaded.header.trackCount,
-    );
-    final spec = buildOnlineAddToMenu(
-      l10n: l10n,
-      title: title,
-      saved: savedState.saved,
-      actions: OnlineAddToActions(
-        queue: (ctx) => acts.queue(ctx, runner, cards, next: false),
-        playNext: (ctx) => acts.queue(ctx, runner, cards, next: true),
-        library: saveable
-            ? (ctx) => savedState.saved && savedRef != null
-                  ? unsaveItemAndSay(
-                      ctx,
-                      savedRef,
-                      name: title,
-                      container: container,
-                    )
-                  : saveToLibrary(
-                      container,
-                      ctx,
-                      snapshot,
-                      artistLine: savedArtistLine(
-                        detailKey.kind,
-                        artists: loaded.header.artists,
-                        subtitle: loaded.header.subtitle,
-                        fallback: ownerHint,
-                      ),
-                      year: loaded.header.year,
-                      alreadyCapped: loaded.capped,
-                    )
-            : null,
-        playlist: (ctx) =>
-            acts.addCardsToPlaylist(ctx, cards, title, stacked: true),
-        save: (ctx) => saveAsNewPlaylist(container, ctx, snapshot),
-      ),
-    );
-    return (renderMenu(spec, l10n, runner), runner);
-  }, viaKeyboard: viaKeyboard);
-}
-
 /// Opens "Add to…" for an album, playlist or artist [card] that is not
-/// open: the same sheet as the page's, at once. The page is fetched when a
+/// open: the sheet, at once. The page is fetched when a
 /// row is chosen (the run is cancelled when the page the sheet was opened on
 /// is popped); a failed or empty fetch shows a toast. "Add to playlist"
 /// opens its picker after that fetch.

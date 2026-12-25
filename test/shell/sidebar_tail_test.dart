@@ -1,10 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
-import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/src/shell/ui/sidebar_bottom_fade.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +52,84 @@ class _HasSong extends Notifier<bool> {
 final _hasSong = NotifierProvider<_HasSong, bool>(_HasSong.new);
 
 void main() {
+  group('bottom fade', () {
+    SidebarBottomFadeState fade(WidgetTester t) =>
+        t.state(find.byType(SidebarBottomFade));
+
+    for (final expanded in [true, false]) {
+      testWidgets('while there is more below, expanded: $expanded', (t) async {
+        await pumpSidebar(t, expanded: expanded);
+        await t.pump();
+        expect(fade(t).fading, isTrue);
+        final list = t.state<ScrollableState>(find.byType(Scrollable).first);
+        list.position.jumpTo(list.position.maxScrollExtent);
+        await t.pump();
+        await t.pump();
+        expect(fade(t).fading, isFalse);
+      });
+    }
+
+    testWidgets('none when everything fits', (t) async {
+      await pumpSidebar(t, height: 1400);
+      await t.pump();
+      expect(fade(t).fading, isFalse);
+    });
+
+    // Without a screen reader: with one, Flutter asks for frames itself.
+    testWidgets('two scrolls in one frame: the last one counts', (t) async {
+      await pumpSidebar(t, height: 500);
+      await t.pump();
+      _jump(t, null);
+      await t.pump();
+      await t.pump();
+      final end = t
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .maxScrollExtent;
+      _jump(t, end - 4);
+      _jump(t, end);
+      await t.pump();
+      await t.pump();
+      expect(fade(t).fading, isFalse);
+    }, semanticsEnabled: false);
+
+    testWidgets('fades after the window gets short', (t) async {
+      await pumpSidebar(t, height: 1400);
+      await t.pumpAndSettle();
+      t.view.physicalSize = Size(t.view.physicalSize.width, 500);
+      await t.pump();
+      // Only draws if the sidebar asked for a frame.
+      await t.pump();
+      await t.pump();
+      expect(fade(t).fading, isTrue);
+    }, semanticsEnabled: false);
+
+    testWidgets('keyboard focus stays above the fade', (t) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await pumpSidebar(t);
+      final bottom = t.getRect(find.byType(SidebarBottomFade)).bottom;
+      var scrolled = false;
+      for (var i = 0; i < 14; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pumpAndSettle();
+        final box =
+            FocusManager.instance.primaryFocus!.context!.findRenderObject()!
+                as RenderBox;
+        final end = box.localToGlobal(Offset(0, box.size.height)).dy;
+        scrolled = scrolled || scrollOffset(t) > 0;
+        if (fade(t).fading) {
+          expect(end, lessThanOrEqualTo(bottom - SidebarBottomFade.height));
+        }
+      }
+      expect(scrolled, isTrue);
+    });
+  });
+
   group('layout', () {
     testWidgets('a tall window: the spare height goes before the tail', (
       tester,

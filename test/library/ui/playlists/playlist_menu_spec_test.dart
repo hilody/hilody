@@ -96,12 +96,12 @@ void main() {
         final spec = _playlist(await playlist());
         expect(idsOf(spec.groups), [
           [MenuItemId.play, MenuItemId.shuffle],
+          [MenuItemId.playlistEdit],
           [MenuItemId.goTo, MenuItemId.copy],
           [MenuItemId.advanced],
         ]);
         expect(idsOf(spec.advanced), [
           [
-            MenuItemId.playlistEdit,
             MenuItemId.playlistDuplicate,
             MenuItemId.playlistExportM3u,
             MenuItemId.playlistExportM3uRelative,
@@ -121,6 +121,7 @@ void main() {
     test('on its own page: no go to, Play or Shuffle', () async {
       final spec = _playlist(await playlist(), own: true);
       expect(idsOf(spec.groups), [
+        [MenuItemId.playlistEdit],
         [MenuItemId.copy],
         [MenuItemId.advanced],
       ]);
