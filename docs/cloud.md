@@ -225,7 +225,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   network errors stay on the metadata path without invalidating active playback,
   logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
   and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
-  throttle. For rows of a source that `hasFileNames`, missing `cover_key` with a
+  throttle. A blocked source (`cloudSourceBlockProvider`) is asked for no song
+  and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
@@ -293,8 +294,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   non-ReplayGain `extra_tags` keys inside the transaction, `SourceError.trackGone`
   (Subsonic code 70) -> `cloud_gone`,
   keeps membership/ratings/status, notifies `TrackNameTable` updates and
-  resolves affected album grouping on write). A `trackGone` stream error in
-  `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
+  resolves affected album grouping on write). A `trackGone` stream error of a
+  source that `refreshesSongs`, in `CloudRemotePlayback`, also marks the track `cloud_gone` before failing open
   or mid-stream so the row dims immediately while staying in the Library.
 
 ## WebDAV adapter and range tags

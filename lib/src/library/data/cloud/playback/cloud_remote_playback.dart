@@ -216,7 +216,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       _markCloudGone(uid, trackId, locator);
 
   Future<void> _markCloudGone(String uid, int trackId, String locator) async {
-    if (_closed) return;
+    if (_closed || sessions.traitsOf(uid)?.refreshesSongs != true) return;
     try {
       await db.customUpdate(
         "UPDATE tracks SET scan_error = 'cloud_gone', updated_at = ? "
@@ -224,7 +224,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         "AND status IN ('${TrackStatus.present}', '${TrackStatus.remote}') "
         "AND (scan_error IS NULL OR scan_error != 'cloud_gone') "
         'AND EXISTS (SELECT 1 FROM sources '
-        "WHERE id = tracks.source_id AND uid = ? AND kind = '${SourceKind.subsonic}' "
+        'WHERE id = tracks.source_id AND uid = ? '
         'AND deleted_at IS NULL)',
         variables: [
           Variable.withInt(clock.now().millisecondsSinceEpoch),

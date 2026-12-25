@@ -1977,6 +1977,12 @@ void main() {
         status: TrackStatus.remote,
       );
 
+      // The guard asks the sessions what each account can do.
+      await until(
+        () async =>
+            sessions.live(sub.uid) != null && sessions.live(dav.uid) != null,
+      );
+
       // WebDAV row must never be marked cloud_gone even when called directly.
       await cloud.markCloudGoneForTest(dav.uid, davId, 'dav-loc');
       expect(

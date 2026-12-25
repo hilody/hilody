@@ -6,7 +6,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart'
-    show cloudRemotePlaybackOverride, remotePlaybackOverride;
+    show
+        cloudRemotePlaybackOverride,
+        cloudSubsonicRefreshOverride,
+        remotePlaybackOverride;
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/license.dart';
@@ -15,7 +18,10 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
+import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -23,10 +29,12 @@ import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
-import 'package:hilody_source_api/hilody_source_api.dart' show CancelToken;
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CancelToken, CloudSongItem, CloudSongTags;
 import 'package:hilody_source_api/net.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_cloud_source.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
@@ -119,7 +127,9 @@ void _scoped(String name, Future<void> Function(_App app) body) {
             ),
           ),
           licenseServiceProvider.overrideWithValue(license),
+          currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
           cloudRemotePlaybackOverride,
+          cloudSubsonicRefreshOverride,
           remotePlaybackOverride,
           cloudServicesOverride(
             limiter: limiter,
@@ -179,6 +189,59 @@ void main() {
     );
     final open = chunk.fold((c) => c, (failure) => null) as ChunkOpen;
     await open.handle.close();
+  });
+
+  _scoped('a lost song of any refreshing source is marked', (app) async {
+    final id = await app.song('lost');
+    await app.db.customStatement('UPDATE tracks SET in_library = 1');
+    final uri = (await app.resolve(id) as RemoteStream).uri;
+    expect(
+      await app.container
+          .read(cloudPlaybackProvider)
+          .openOptionsFor(uri, abandoned: Completer<void>().future),
+      isNull,
+    );
+    final row = await (app.db.select(
+      app.db.tracks,
+    )..where((t) => t.id.equals(id))).getSingle();
+    expect((row.scanError, row.inLibrary), ('cloud_gone', 1));
+    final got = await app.resolve(id) as Unplayable;
+    expect(got.reason, UnplayableReason.missing);
+    expect(got.origin, isA<CloudOrigin>());
+  });
+
+  _scoped('Song info asks a locked source nothing', (app) async {
+    app.server.songs['s1'] = const CloudSongItem(
+      accountUid: 'uid',
+      locator: 's1',
+      relPath: '',
+      revision: 'r',
+      serverTags: CloudSongTags(title: 'Changed'),
+    );
+    final id = await app.song('s1');
+    await app.db.customStatement('UPDATE tracks SET in_library = 1');
+    app.license.set(LicenseStatus.locked);
+    Future<String?> open() async {
+      final watch = app.container.listen(
+        songDetailsProvider(TrackId(id)),
+        (_, _) {},
+      );
+      await app.container.read(songDetailsProvider(TrackId(id)).future);
+      await pumpEventQueue();
+      watch.close();
+      return (await app.db.select(app.db.tracks).getSingle()).title;
+    }
+
+    await open();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(app.server.opened, 0);
+
+    app.license.set(LicenseStatus.granted);
+    await open();
+    await until(
+      () async =>
+          (await app.db.select(app.db.tracks).getSingle()).title == 'Changed',
+    );
   });
 
   _scoped('a source locked and granted again, and one without a source', (
