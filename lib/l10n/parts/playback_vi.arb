@@ -556,5 +556,86 @@
         "type": "String"
       }
     }
-  }
+  },
+  "playbackEqTitle": "Bộ cân bằng",
+  "playbackEqEntry": "Bộ cân bằng · {value}",
+  "@playbackEqEntry": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqOff": "Tắt",
+  "playbackEqEdited": "Đã chỉnh",
+  "playbackEqInUse": "Đang dùng",
+  "playbackEqOriginal": "Đang nghe bản gốc",
+  "playbackEqCompare": "Giữ để nghe bản gốc",
+  "playbackEqReset": "Đặt lại",
+  "playbackEqResetDone": "Đã đặt lại về Phẳng",
+  "playbackEqUndo": "Hoàn tác",
+  "playbackEqZoneBass": "Âm trầm",
+  "playbackEqZoneMid": "Âm trung",
+  "playbackEqZoneTreble": "Âm cao",
+  "playbackEqBands": "10 dải tần",
+  "playbackEqDb": "{value} dB",
+  "@playbackEqDb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqStepDown": "Giảm 0,5 dB",
+  "playbackEqStepUp": "Tăng 0,5 dB",
+  "playbackEqQuick": "Chỉnh nhanh",
+  "playbackEqQuickHint": "Kéo núm sang phải để tăng, sang trái để giảm. Nhấn đúp để về 0.",
+  "playbackEqPresets": "Preset",
+  "playbackEqSaveShort": "Lưu…",
+  "playbackEqMore": "Thêm",
+  "playbackEqSaveAs": "Lưu thành preset…",
+  "playbackEqRename": "Đổi tên…",
+  "playbackEqDelete": "Xoá preset",
+  "playbackEqSaveTitle": "Lưu preset",
+  "playbackEqRenameTitle": "Đổi tên preset",
+  "playbackEqName": "Tên",
+  "playbackEqNameTaken": "Đã có preset tên này",
+  "playbackEqSave": "Lưu",
+  "playbackEqDeleted": "Đã xoá “{name}”",
+  "@playbackEqDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqAutoVolume": "Tự giảm âm lượng",
+  "playbackEqAutoVolumeDesc": "Để không vỡ tiếng khi tăng dải tần. {state}.",
+  "@playbackEqAutoVolumeDesc": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqReducing": "Đang giảm {db} dB",
+  "@playbackEqReducing": {
+    "placeholders": {
+      "db": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqNoReduction": "Chưa cần giảm",
+  "playbackEqAutoOff": "Đang tắt",
+  "playbackEqPresetFlat": "Phẳng",
+  "playbackEqPresetBass": "Tăng trầm",
+  "playbackEqPresetTreble": "Tăng cao",
+  "playbackEqPresetVocal": "Giọng hát",
+  "playbackEqPresetPop": "Pop",
+  "playbackEqPresetRock": "Rock",
+  "playbackEqPresetEdm": "Điện tử",
+  "playbackEqPresetJazz": "Jazz",
+  "playbackEqPresetClassic": "Cổ điển",
+  "playbackEqPresetNight": "Nghe đêm"
 }

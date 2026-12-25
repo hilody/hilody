@@ -194,8 +194,12 @@ void main() {
 
   testWidgets('rows are 40 tall', (tester) async {
     await pump(tester);
-    final row = tester.getRect(find.byType(KListRow));
-    expect(row.height, KLayout.dropdownRowHeight);
+    // The equalizer, then ReplayGain.
+    final rows = find.byType(KListRow);
+    expect(rows, findsNWidgets(2));
+    for (var i = 0; i < 2; i++) {
+      expect(tester.getSize(rows.at(i)).height, KLayout.dropdownRowHeight);
+    }
   });
 
   group('focus', () {

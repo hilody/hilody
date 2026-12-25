@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:media_kit/media_kit.dart';
 
 import '../domain/audio_engine.dart';
+import '../domain/equalizer.dart';
 import '../domain/playback_speed.dart';
 import '../domain/remote_playback.dart';
 import '../domain/replay_gain.dart';
 import 'handed_out_urls.dart';
 import 'load_failure_guard.dart';
 import 'mpv_append.dart';
+import 'mpv_equalizer.dart';
 import 'mpv_log_filter.dart';
 import 'mpv_options.dart';
 import 'mpv_playlist_tracker.dart';
@@ -653,6 +655,15 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Future<void> setReplayGain(ReplayGainOptions options) =>
       _replayGain.apply(options);
 
+  late final _equalizer = MpvEqualizer(
+    console: this,
+    ready: () => _started ?? _run(_start),
+    isDisposed: () => _disposed,
+  );
+
+  @override
+  Future<void> setEqualizer(EqualizerState state) => _equalizer.apply(state);
+
   @override
   Future<void> setVolume(double volume0to100) => _run(() async {
     final v = volume0to100.clamp(0, 100).toDouble();
@@ -697,6 +708,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _equalizer.dispose();
     _abandonRemote();
     // Everything that may wait on the player is bounded together: a hung init
     // must not hang teardown. One warning, then it goes on.
