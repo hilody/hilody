@@ -1762,6 +1762,18 @@ abstract class AppLocalizations {
   /// **'“{title}” was removed from the library.'**
   String playbackNoticeStoppedRemoved(String title);
 
+  /// No description provided for @playbackNoticeStoppedNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can no longer read your music.'**
+  String get playbackNoticeStoppedNoPermission;
+
+  /// No description provided for @playbackNoticeGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get playbackNoticeGrant;
+
   /// No description provided for @playbackNoticeStoppedRow.
   ///
   /// In en, this message translates to:

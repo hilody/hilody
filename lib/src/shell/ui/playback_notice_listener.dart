@@ -21,6 +21,8 @@ import '../../playback/ui/playback_settings_link.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
 import '../../library/state/scan_providers.dart';
+import '../../platform/domain/media_permissions.dart';
+import '../../platform/state/media_permissions_provider.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../playback/domain/play_failure.dart';
 import 'playback_loading_announcer.dart';
@@ -397,6 +399,12 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
             ),
           ),
         );
+      case NoticeAction.grant:
+        final container = ProviderScope.containerOf(context, listen: false);
+        return (
+          l10n.playbackNoticeGrant,
+          () => unawaited(_runUndo(() => _askForAudio(container))),
+        );
       case null:
         return null;
     }
@@ -426,8 +434,20 @@ Future<void> _runUndo(Future<void> Function() undo) async {
   }
 }
 
+/// Asks for the permission to read music; a system that no longer asks gets
+/// its settings page.
+Future<void> _askForAudio(ProviderContainer container) async {
+  final permissions = container.read(mediaPermissionStateProvider.notifier);
+  // The cached state may still say granted.
+  await permissions.refresh();
+  final state = await permissions.request();
+  if (state.audio == MediaPermissionStatus.permanentlyDenied) {
+    await permissions.openSettings();
+  }
+}
+
 /// What an action button of a snack bar does.
-enum NoticeAction { retry, openSettings, repeatCurrent, next, rescan }
+enum NoticeAction { retry, openSettings, repeatCurrent, next, rescan, grant }
 
 void Function()? _nextOf(PlaybackNotice notice) => switch (notice) {
   StoppedAtFailure(:final next) ||
@@ -454,6 +474,8 @@ NoticeAction? noticeSecondAction(PlaybackNotice notice) =>
 
 /// The first action [notice] offers, or null (local notices have none).
 NoticeAction? noticeAction(PlaybackNotice notice) => switch (notice) {
+  StoppedAtFailure(failure: PlayFailure(kind: PlayFailureKind.noPermission)) =>
+    NoticeAction.grant,
   StoppedAtFailure(:final retry) when retry != null => NoticeAction.retry,
   StoppedAtFailure(:final inRow, :final allMissing, :final failure)
       when inRow >= 3
@@ -584,6 +606,7 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
     PlayFailureKind.sourceLocked => l10n.onlineSourcesFreeLine(
       freeStreamingLimit,
     ),
+    PlayFailureKind.noPermission => l10n.playbackNoticeStoppedNoPermission,
     // A gone song with no name to give has no words of its own.
     PlayFailureKind.gone => l10n.playbackNoticeFailed(_short(n.title)),
     PlayFailureKind.format ||

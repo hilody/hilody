@@ -1182,6 +1182,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody can no longer read your music.';
+
+  @override
+  String get playbackNoticeGrant => 'Allow';
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 songs in a row couldn’t play: paused.';
 

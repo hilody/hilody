@@ -118,7 +118,9 @@ extension _Failure on PlayerController {
     final trackId = _trackOfEntry(entryId);
     final title = await _titleOf(trackId);
     if (_abandoned) return;
-    _failuresInRow++;
+    // Without the permission every song fails: it is not this song's count.
+    final noPermission = failure.kind == PlayFailureKind.noPermission;
+    if (!noPermission) _failuresInRow++;
     final asked = entryId == _askedEntry;
     _bad.add(entryId);
     if (trackId != null) _mark(trackId, failure);
@@ -128,6 +130,7 @@ extension _Failure on PlayerController {
     // mpv left the current and could not open the next: it is empty.
     if (handed) _makeHandedNextCurrent(token);
     if (asked ||
+        noPermission ||
         _failuresInRow >= _failuresBeforeStop ||
         !_hasUntried()) {
       return _stopAtFailure();
@@ -213,7 +216,7 @@ extension _Failure on PlayerController {
         last.failure,
         inRow: _failuresInRow,
         allMissing: !_otherThanMissing,
-        next: deadEnd
+        next: deadEnd || kind == PlayFailureKind.noPermission
             ? null
             : _nextAfter(entryId),
         // Only a refusal may go another way the second time.
@@ -325,6 +328,7 @@ extension _Failure on PlayerController {
       PlayFailureKind.removedFromLibrary => _SkipGroup.unavailable,
       PlayFailureKind.sourceRemoved => _SkipGroup.removed,
       PlayFailureKind.sourceLocked => _SkipGroup.locked,
+      PlayFailureKind.noPermission => _SkipGroup.unreadable,
     },
     reason: UnplayableReason.missing,
     cause: failure.cause,
@@ -374,10 +378,11 @@ extension _Failure on PlayerController {
   /// a failure, never before an open.
   Future<PlayFailure> _fileFailureOf(EngineToken token) async {
     final path = _localPath[token];
-    final gone =
-        path != null && await _fileCheck(path) == LocalFileState.missing;
-    return PlayFailure(
-      gone ? PlayFailureKind.fileMissing : PlayFailureKind.fileUnreadable,
-    );
+    final state = path == null ? LocalFileState.found : await _fileCheck(path);
+    return PlayFailure(switch (state) {
+      LocalFileState.found => PlayFailureKind.fileUnreadable,
+      LocalFileState.missing => PlayFailureKind.fileMissing,
+      LocalFileState.noPermission => PlayFailureKind.noPermission,
+    });
   }
 }

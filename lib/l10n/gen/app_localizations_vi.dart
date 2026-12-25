@@ -1093,6 +1093,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody không còn quyền đọc nhạc.';
+
+  @override
+  String get playbackNoticeGrant => 'Cấp quyền';
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 bài liền không phát được: đã tạm dừng.';
 

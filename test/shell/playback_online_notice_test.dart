@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -312,6 +313,10 @@ void main() {
       ]) {
         expect(noticeSecondAction(notice), isNull);
       }
+      expect(
+        noticeAction(stop(PlayFailureKind.noPermission)),
+        NoticeAction.grant,
+      );
     });
 
     test('words of a stop on the asked song', () {
@@ -326,9 +331,26 @@ void main() {
           PlayFailureKind.sourceLocked,
           'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.',
         ),
+        (PlayFailureKind.noPermission, 'Hilody không còn quyền đọc nhạc.'),
       ]) {
         expect(noticeText(vi, stop(kind, sourceName: 'Drive')), words);
       }
+    });
+
+    testWidgets('Allow asks for the permission again', (tester) async {
+      final port = FakeMediaPermissions(FakeMediaPermissions.missing);
+      final container = ProviderContainer(
+        overrides: [mediaPermissionsProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      await _show(
+        tester,
+        stop(PlayFailureKind.noPermission),
+        container: container,
+      );
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      expect(port.requests, 1);
     });
 
     testWidgets('both show, and the second one plays on', (tester) async {

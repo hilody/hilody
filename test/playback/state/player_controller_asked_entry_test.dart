@@ -268,6 +268,20 @@ void main() {
     });
   });
 
+  test('without the permission even an unasked song stops', () async {
+    final h = await make();
+    fileState = LocalFileState.noPermission;
+    await h.playUnasked();
+    await h.settle();
+    await fail(h);
+
+    expectStopped(h, 0);
+    final stop = stops(h).single;
+    expect(stop.failure.kind, PlayFailureKind.noPermission);
+    expect(stop.next, isNull);
+    expect(stop.inRow, 0);
+  });
+
   test('a source that does not answer offers the next song', () async {
     final port = FakeRemotePlayback()
       ..fallback = const RemoteFailure(

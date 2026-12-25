@@ -762,6 +762,8 @@
       }
     }
   },
+  "playbackNoticeStoppedNoPermission": "Hilody không còn quyền đọc nhạc.",
+  "playbackNoticeGrant": "Cấp quyền",
   "playbackNoticeStoppedRow": "3 bài liền không phát được: đã tạm dừng.",
   "playbackNoticeStoppedRowMissing": "3 bài liền không tìm thấy tệp: đã tạm dừng.",
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",
