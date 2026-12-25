@@ -82,7 +82,7 @@ void main() {
         LibraryTab.languages,
         LibraryTab.offline,
       ]);
-      expect(config.visible, [LibraryTab.albums]);
+      expect(config.visible, [LibraryTab.albums, LibraryTab.offline]);
     },
   );
 

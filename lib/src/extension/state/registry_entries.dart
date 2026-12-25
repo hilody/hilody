@@ -217,7 +217,8 @@ class LocalCopiesUi {
   /// and the tab row above it.
   final WidgetBuilder? libraryPage;
 
-  /// The shelf of Home, right after Recently played.
+  /// The shelf of Home, right after Recently played. It and [settingsBlock]
+  /// sit in a scrolling column, so both need a finite height.
   final WidgetBuilder? homeShelf;
 
   /// The block of Settings › Library, under the cloud block.
@@ -225,6 +226,7 @@ class LocalCopiesUi {
 
   /// Whether there is anything to show at the three places above. Read at any
   /// time, so it must never wait or throw; null or false draws none of them.
+  /// It must not change while widgets are being built.
   final ValueListenable<bool>? available;
 }
 

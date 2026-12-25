@@ -91,6 +91,8 @@ class LibraryTabsConfig {
     } else {
       // Older form: the enabled names.
       enabled = {for (final n in _names(json['enabled'])) ?_byName(n)};
+      // That form is older than Offline, which starts enabled.
+      if (enabled.isNotEmpty) enabled.add(LibraryTab.offline);
     }
     return LibraryTabsConfig(
       order,
