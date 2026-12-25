@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -114,7 +115,8 @@ void main() {
     await tester.tap(find.text('Clear'));
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.textContaining('example.com'));
+    // The pill, by its lock: the host is cut at large text.
+    await tester.tap(find.byIcon(KIcons.lockClosed));
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(TextField), findsNothing);
