@@ -5,10 +5,12 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/search_history/search_history_provider.dart';
 import 'package:hilody/src/library/ui/browse/play_count_bar.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/ui/rows/query_row.dart';
+import 'package:hilody/src/online/ui/states/online_icons.dart';
 import 'package:hilody/src/screens/home/ui/home_shelf.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -322,4 +324,29 @@ void main() {
     expect(find.textContaining('Đang hiện'), findsNothing);
     await h.end();
   });
+
+  for (final (shell, width, location) in [
+    ('desktop', 1280.0, '/search'),
+    ('mobile', 400.0, '/search'),
+  ]) {
+    testWidgets('$shell: ↖ fills the field and does not search', (
+      tester,
+    ) async {
+      final h = await pumpSearch(tester, width: width, location: location);
+      await h.container.read(searchHistoryProvider.notifier).record('abc');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(onlineFillQueryIcon));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(h.field);
+      expect(field.controller!.text, 'abc');
+      expect(
+        field.controller!.selection,
+        const TextSelection.collapsed(offset: 3),
+      );
+      expect(h.fieldFocus.hasFocus, isTrue);
+      expect(find.text('Enter để tìm'), findsOneWidget);
+      expect(h.search.calls, isEmpty);
+      await h.end();
+    });
+  }
 }
