@@ -1557,7 +1557,10 @@ class PlayerController implements PlaybackCommands {
     _undo = null;
     final now = _queue.currentItem?.entryId;
     if (now != null && now != before) {
+      // A stop the app made itself (failure, only gone songs) is undone too.
+      final wasFailedStop = _failedStop;
       _failedStop = false;
+      _atEnd = false;
       _pairedFailureToken = null;
       if (now != _loaded?.entryId) _forceReload = true;
       if (now == token.previousCurrentEntryId) {
@@ -1565,7 +1568,7 @@ class PlayerController implements PlaybackCommands {
         _startAt = _position;
         _saver.writeNow(_position);
       }
-      if (_intent == PlayIntent.stopped) {
+      if (_intent == PlayIntent.stopped || wasFailedStop) {
         _intent = token.wasPlaying ? PlayIntent.playing : PlayIntent.paused;
       }
       _syncRepeatOwner();

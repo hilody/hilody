@@ -137,6 +137,40 @@ void main() {
     expect(h.engine.loads.last.path, '/music/t0.mp3');
   });
 
+  test('undo after only gone songs are left plays the song again', () async {
+    final h = await make(tracks: 3, missing: [2]);
+    await h.play(start: 1);
+    await h.settle();
+    await opens(h);
+    final token = await h.c.remove({h.c.queueState.items[1].entryId});
+    await h.settle();
+
+    await h.c.undo(token!);
+    await h.settle();
+    expect(h.c.intent, PlayIntent.playing);
+    expect((await h.c.queueView.first).stopped, isFalse);
+    await h.c.play();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.trackId, h.tracks[1]);
+  });
+
+  test('undo after the next song failed plays the song again', () async {
+    final h = await make(tracks: 2);
+    await h.play();
+    await h.settle();
+    await opens(h);
+    final token = await h.c.remove({h.c.queueState.items[0].entryId});
+    await h.settle();
+    await fail(h);
+
+    await h.c.undo(token!);
+    await h.settle();
+    expect(h.c.intent, PlayIntent.playing);
+    await h.c.play();
+    await h.settle();
+    expect(h.c.queueState.currentItem?.trackId, h.tracks[0]);
+  });
+
   test('a failure before songs known to be gone rests on the failure', () async {
     final h = await make(tracks: 4, missing: [2, 3]);
     await h.play();
