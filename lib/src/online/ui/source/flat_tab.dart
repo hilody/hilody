@@ -11,6 +11,7 @@ import '../../state/browse/tab_state.dart';
 import '../../state/search/online_search_state.dart' show PagingFailed;
 import '../../state/search/online_play.dart' show OnlineListKey;
 import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
+import '../rows/online_card_open.dart' show onlineCardKey;
 import '../rows/online_card_tile.dart';
 import '../rows/online_card_row.dart';
 import '../states/failure_style.dart';
@@ -86,7 +87,7 @@ List<Widget> flatTabSlivers(
         itemExtent: KMediaCard.extentOf(scaler),
         delegate: SliverChildBuilderDelegate(
           (_, i) => OnlineCardRow(
-            key: ValueKey(cards[i].id),
+            key: onlineCardKey(cards[i]),
             card: cards[i],
             listKey: listKey,
             rank: flat.ranked ? i + 1 : null,

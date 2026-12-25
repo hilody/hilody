@@ -75,7 +75,8 @@ User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (pl
 Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 - **Root wiring (`lib/hilody.dart`):** `buildHilodyRoot` installs
-  `cloudServicesOverride` (factory, `CloudTagDecoder`, `SaveCloudCover`, metering;
+  `cloudServicesOverride` (`CloudConnections`, `CloudTagDecoder`,
+  `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
   `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
@@ -83,8 +84,21 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
+  Every kind but `local` and `plugin` is an account: one of a source this build
+  does not have is kept, can be removed, and shows on no screen (`cloudKindOf`).
+- **Connections (`CloudConnections`, `data/cloud/cloud_connections.dart`):**
+  the only place that opens a provider of a registered `CloudSource`; whoever
+  opens one gives it back, which closes a `ClosableProvider`. `openAccount`
+  opens a stored account, `openCheck` only checks a login (no account uid),
+  `usable` also refuses a locked kind. A provider whose `RemoteScanProvider`
+  does not match `traits.scansIntoLibrary`, or whose `SongRefreshProvider` does
+  not match `traits.refreshesSongs`, throws `CloudSourceMisconfigured`.
+  What is still open starts to close with the services, which does not wait for
+  it, and is closed by a before-exit hook, which does.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
-  normalized address/username, `sources`, and enabled `source_mounts` in one
+  the address the source normalizes (`CloudSource.normalizeRoot`; a `root` or
+  `account` the sign-in answers replaces the typed one), `sources`, and enabled
+  `source_mounts` in one
   transaction. Live duplicate -> `AlreadyAdded`; matching tombstone revives
   identity and library folders. Removal (`retireCloudAccount`) drops all
   `saved_items` of the account, retires every track from the Library (both
@@ -95,17 +109,17 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   prefs (`reAddPrefill` omits passwords). The delete dialog reads visible and
   leaving counts in one snapshot (`cloudAccountDeleteCounts`) sharing the same
   retention predicate.
-- **Credentials:** connect via `cloudAddressOf`; persist `ConnectionResult.auth`
+- **Credentials:** persist `ConnectionResult.auth`
   unchanged (`storedAuth` on restore, `password` on login). Only
   `lib/src/library/data/cloud/cloud_credentials.dart` touches top-level `auth`
   (`cloudOptions` for non-secrets). Empty password on edit keeps the saved secret
-  only for the same origin (scheme, host, effective port; path may change); an
-  origin change returns `NeedsPassword` before connecting. The "add as new
+  only for the same server (`CloudSource.sameServer`; for HTTP sources scheme,
+  host, effective port, path may change); a
+  server change returns `NeedsPassword` before connecting. The "add as new
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
-  prefills. `cloud_account_states_impl.dart` constructs
-  `SubsonicProvider`/`WebDavProvider` directly (`createSubsonicProvider`/
-  `createWebDavProvider` in `lib/src/storage/state/` have 0 production callers).
+  prefills. `SubsonicSource` and `WebDavSource`
+  (`lib/src/storage/data/`) build the providers and their browse adapters.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
   >= 1 hit or no samples -> address-only change; all not-found -> atomic rebase
@@ -115,8 +129,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account. Changing server or username cancels active browse requests,
   invalidates cached pages, details, covers and local search entries for that
   UID, and reissues an active search query once on the rebuilt runner.
-- **Subsonic scope:** connection + saved refs only; sync skips Subsonic and
-  folder/scan reject it (errors publish via `CloudSyncController`).
+- **Subsonic scope:** connection + saved refs only; its source does not scan
+  (`scansIntoLibrary` false), so sync skips it and folder/scan reject it (errors
+  publish via `CloudSyncController`).
 - **Selection prefs (`cloud.accounts`):** selected uid/kind + last-use
   (`cloudAccountPrefsProvider`). `select` on choice, `touch` on content/playback
   open; pass newest-first live uids to `viewing`/`sorted` (ties keep creation).
@@ -132,7 +147,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   tracks (saved songs stay `remote`); add/undo triggers full scan for affected
   keys keeping unrelated checkpoints.
 - **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
-  `startSchedule` checks WebDAV at startup and every 5 min (`every`) while
+  the traits of the registered source decide who is scanned. A kind without a
+  source, or one that does not scan, is left alone. A locked source is skipped in
+  the background and a manual scan throws `CloudSourceBlocked`; neither changes
+  the status, and a pass that already runs is not stopped.
+  `startSchedule` checks accounts that scan at startup and every 5 min (`every`) while
   `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
   checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
   reliable unchanged tree etag skips between full scans. Metered sync defaults off
@@ -150,12 +169,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   affected albums via `runLibraryPasses` (`albumResolvePass`); writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
-  `recoverEvictedCloudCovers` (resets `cover_scan_version = 0` for evicted
-  cloud rows, queues background WebDAV enrichment via
-  `CloudSyncController.requestEnrich` respecting user pause, per-account queue,
-  backoff, login, and Wi-Fi wait — regular syncs also count and recover both
-  `present` and saved `remote` WebDAV covers — and re-imports Subsonic covers
-  with a fresh child cancel token per job); post-pass runs
+  `recoverEvictedCloudCovers` (asks the traits of each account's source: resets
+  `cover_scan_version = 0` for evicted cloud rows; a source that scans gets
+  background enrichment via `CloudSyncController.requestEnrich` respecting user
+  pause, per-account queue, backoff, login, and Wi-Fi wait — regular syncs also
+  count and recover both `present` and saved `remote` covers; one that does not
+  has its stored `cover_src` imported again, with a fresh child cancel token per
+  job, unless it is locked; a kind without a source is untouched); post-pass runs
   `duplicateHidingProvider.apply()`, `repairLegacyMissingPolicyExcluded`, and
   `collectOrphanTracks`.
   `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until
@@ -165,7 +185,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and folder-removal reconciliation leave Resume available while paused pending
   work remains (with Wi-Fi waiting and login precedence). A full request during
   backoff runs on the next permitted listing. Edits retain a pending Wi-Fi wait.
-  Scheduler passes run serially, launching each idle WebDAV account without
+  Scheduler passes run serially, launching each idle scanning account without
   awaiting it (a per-account busy check stops duplicate queueing), and skip
   missing accounts. Unexpected scheduler, background scan, reconcile, paged list
   and search errors log operation and type only.
@@ -179,10 +199,12 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 ## Playback, play touch, and lyrics
 
 - **`CloudAccountSessions` (`lib/src/library/data/cloud/playback/cloud_account_sessions.dart`):**
-  watches live `sources` + `source_mounts`, caches one `StorageProvider`/uid,
+  watches live `sources` + `source_mounts`, caches one `StorageProvider`/uid
+  (`providerFor` answers it or a `CloudProviderFailure`),
   ignoring viewed-account prefs so any live account plays, serves lyrics, and
   refreshes metadata. Credential/address edits or removals drop the session and
-  notify listeners (stopping playthroughs + in-flight lyrics).
+  notify listeners (stopping playthroughs + in-flight lyrics), then give the
+  provider back. `providerFor` never asks for the licence.
 - **Loopback playback (`CloudRemotePlayback`, `CloudRouteHandler`, `CloudUpstreamOpener`):**
   `cloudPlaybackProvider` -> `cloudRemotePlaybackProvider`; serves
   `source-cloud/<uid>/<trackId>` on its own loopback listener over `stream_proxy/`
@@ -193,29 +215,46 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `playerCreatedProvider` flips true (never creates player during build). Fires
   only once loaded with play intent active, deduped by `(entryId, loadId)`,
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
-  for live signed-in Subsonic accounts schedules unawaited
+  for live signed-in accounts whose source `refreshesSongs` schedules unawaited
   `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
   logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
   and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
-  throttle. For WebDAV rows missing `cover_key` with a stored `cover_src`,
+  throttle. For rows of a source that `hasFileNames`, missing `cover_key` with a
+  stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
-  session LRU miss cache (`maxMissed`, skipped while Subsonic `extensionsPending`;
+  session LRU miss cache (`maxMissed`, skipped while the provider's
+  `LyricsCertainty.lyricsUncertain`, Subsonic `extensionsPending`;
   no transient caching), cancels in-flight + clears misses on drop
   (`clearAccount`), and reports auth errors via `reportAuthFailed` ([lyrics.md](lyrics.md)).
+
+- **Track bytes (`CloudTrackBytes`, `playback/cloud_track_bytes.dart`):** the
+  `TrackBytes` of cloud accounts, for work that is not playback. It serves the
+  kinds `cloudSourceBlockProvider` allows; removed sources are left out.
+  It waits for the account list, then calls `openRange` at
+  `SourcePriority.scan`, so it never takes a playback slot and it waits out a
+  host's backoff (the caller's cancel token ends the wait). 401 answers
+  `needsLogin`; 403, Subsonic code 50 and any other 4xx without its own meaning
+  answer `denied`; 404 and 410 answer `gone`; none of them changes the account.
+  The head read is bounded by `ProxyLimits.openDeadline`, so a silent server
+  answers `unreachable`. A 200 to
+  a request from the middle restarts at offset 0; a compressed body, or a body
+  from offset 0 that `sniffMedia` with `cloudSniffFormats` refuses, is
+  `notAudio`. `validator` is the ETag only (Navidrome 0.65 sends none).
 
 ## Subsonic adapter
 
 Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
-- **Passive adapter:** `StorageProvider` only (no scheduled job, scanner, folder
-  tree, or cursor; folder calls return protocol error). Browse uses
-  `SubsonicClient.api` and `SubsonicSong.fromJson`.
+- **Passive adapter:** `StorageProvider` and `SongRefreshProvider` (no scheduled
+  job, scanner, folder tree, or cursor; folder calls return protocol error).
+  Browse uses `SubsonicClient.api`; browse and `fetchSong` share
+  `subsonicSongItem`.
 - **Auth, protocol, lazy extensions:** ping sends `'1.16.1'` with 16-byte hex
   salt + `MD5(utf8(password) + salt)`; only code 41 retries LDAP `enc:` hex.
   Codes 40/50 and HTTP 401/403 -> `authFailed`. `getOpenSubsonicExtensions`
@@ -229,7 +268,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
 - **Song identity, covers, refresh:** `buildSubsonicTrackRow`
-  (`subsonic_row_builder.dart`, wrapped by `buildSubsonicRow`) sets opaque song ID
+  (`subsonic_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
+  item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
@@ -239,14 +279,17 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
   `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
-  `songDetailsProvider`, and `cloudGoneRetryProvider`) runs coalesced refresh
+  `songDetailsProvider`, and `cloudGoneRetryProvider`) asks the account's
+  `SongRefreshProvider.fetchSong`, fetches covers with `fetchCover`, and runs
+  coalesced refresh
   (10 s scan deadline with `deadlineIncludesQueue`, unchanged-revision skip
   while still importing a missing cover and reconciling the six ReplayGain keys
   in `track_details.extra_tags` in place via `updateExtraTagsReplayGain`,
   metadata-version CAS that merges concurrent artwork writes and preserves
-  non-ReplayGain `extra_tags` keys inside the transaction, code 70 -> `cloud_gone`,
+  non-ReplayGain `extra_tags` keys inside the transaction, `SourceError.trackGone`
+  (Subsonic code 70) -> `cloud_gone`,
   keeps membership/ratings/status, notifies `TrackNameTable` updates and
-  resolves affected album grouping on write). Subsonic stream error 70 in
+  resolves affected album grouping on write). A `trackGone` stream error in
   `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
   or mid-stream so the row dims immediately while staying in the Library.
 
@@ -276,7 +319,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   truncated XML, depth >= 64, values > 65 536 chars, and > 32 MiB decompressed
   when `!infinity` (infinity yields 256-entry partial upserts). Guards repeats,
   depth > 32, `maxDavChildren` (20 000). Walks run <= 4 concurrent (`HostLimiter`,
-  30 s body-idle cancel). `DavBranchState` (`retainPresentTree`) skips equal-etag
+  30 s body-idle cancel). `ScanBranchState` (`retainPresentTree`) skips equal-etag
   branches; `listedChildren` returns saved subdirs for resumed generations.
 - **Range tags, sidecars, folder covers:** enrichment skips servers without range
   support; requires HTTP 206 with exact `Content-Range`/length (identity), closing
@@ -325,8 +368,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `webDavDepth1`, `supportsServerSearch == false`). Both interactive browse
   adapters pass `cloudBrowseRequestDeadline` (9 s, under
   `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
-  `rateLimited`. `browseFor(provider, uid)`
-  maps adapters; callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+  `rateLimited`. `CloudConnections.browse`
+  asks the source for the adapter, also after the provider was given back
+  (Riverpod disposes the one-shot storage in a microtask under a
+  `ProviderScope`); callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
   `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
@@ -356,10 +401,14 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
   obsolete art on remote rows while preserving scanned `present` ownership;
-  Subsonic: `buildSubsonicTrackRow`, writing ReplayGain on insert and backfilling
-  missing ReplayGain only when the item revision matches the stored row revision
-  while preserving non-ReplayGain keys in `track_details.extra_tags`; WebDAV:
-  `present` in live folders else `remote`), caches known-absent WebDAV `.lrc`
+  the registered source's `CloudSourceTraits` pick the path, read when a song is
+  written: `scansIntoLibrary` -> `present` in live folders else `remote`;
+  `hasFileNames` -> a new row is named from the file name (`tagsVersion` 0), else
+  built from `serverTags` (`buildCloudItemRow`); `refreshesSongs` allows
+  relinking. Cover id, ReplayGain and sidecars follow what the item carries;
+  missing ReplayGain is backfilled only when the item revision matches the stored
+  row revision, preserving non-ReplayGain keys in `track_details.extra_tags`),
+  caches known-absent WebDAV `.lrc`
   sidecars in `CloudLyricsImpl` for the session, and imports up to
   `maxBrowseEnsureCoverImports` (16) missing Subsonic or WebDAV sidecar covers
   asynchronously off the playback path, prioritizing `priorityIndex` (the
@@ -453,7 +502,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   changed after server re-tagging keeps its songs in v1. Both `CloudFavoriteButton` and `openCloudSongMenu` route favorites
   through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
-  cancelled).
+  cancelled). While the favourite state cannot be read, the row heart and the
+  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/

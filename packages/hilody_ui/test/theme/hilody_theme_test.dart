@@ -23,6 +23,50 @@ ColorScheme _plain(Color seed, Brightness b) => ColorScheme.fromSeed(
 );
 
 void main() {
+  testWidgets('a plain field shows a ring while focused and on error', (
+    tester,
+  ) async {
+    for (final b in Brightness.values) {
+      final theme = buildHilodyTheme(brightness: b);
+      final scheme = theme.colorScheme;
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      Future<void> pump({String? error}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: TextField(
+                focusNode: focus,
+                decoration: InputDecoration(errorText: error),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // The first rrect is the field's fill.
+      PaintPattern ring(Color color) => paints
+        ..rrect()
+        ..rrect(color: color, strokeWidth: 2, style: PaintingStyle.stroke);
+      final field = find.byType(InputDecorator);
+
+      await pump();
+      expect(field, isNot(ring(scheme.primary)), reason: '$b at rest');
+      expect(field, isNot(ring(scheme.error)), reason: '$b at rest');
+      await pump(error: 'Required');
+      expect(field, ring(scheme.error), reason: '$b error at rest');
+      focus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(field, ring(scheme.error), reason: '$b error while focused');
+      await pump();
+      expect(field, ring(scheme.primary), reason: '$b focused');
+      // The next theme starts from an unfocused field.
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   test('buttons do not animate a theme change, light and dark', () {
     for (final b in Brightness.values) {
       final t = buildHilodyTheme(brightness: b);

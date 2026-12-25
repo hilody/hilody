@@ -17,7 +17,8 @@ import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
 import '../../state/detail/online_detail_controller.dart';
 import '../../state/online_data_providers.dart';
-import '../../state/search/online_play.dart' show DetailListKey;
+import '../../state/search/online_play.dart'
+    show DetailListKey, playedIdsProvider;
 import '../menus/online_add_to_menu.dart';
 import '../rows/online_section.dart';
 import 'album_track_rows.dart';
@@ -69,6 +70,8 @@ class _DetailBodyState extends ConsumerState<DetailBody>
   Widget build(BuildContext context) {
     final loaded = widget.loaded;
     final listKey = DetailListKey(detailKey);
+    // Keeps the "playing" mark alive while every song row is scrolled away.
+    ref.watch(playedIdsProvider(listKey));
     final canOpenArtist =
         ref.watch(onlineCapabilitiesProvider(installId))?.artist ?? false;
     final cards = detailPlayAll(detailKey, loaded);

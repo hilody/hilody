@@ -6,7 +6,6 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart' show SourceRetryAfter;
 import 'package:logging/logging.dart';
 
-import '../../../../database/tables.dart' show SourceKind;
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
@@ -50,9 +49,7 @@ RemoteFailure? failureOfCloudError(
         code: error.statusCode == null ? null : codeHttp(error.statusCode!),
       );
     case SourceErrorKind.notFound:
-      if (origin.kind == SourceKind.subsonic && error.statusCode == 70) {
-        onTrackGone?.call();
-      }
+      if (error.trackGone) onTrackGone?.call();
       return RemoteFailure(
         RemoteFailureKind.track,
         origin: origin,
@@ -337,7 +334,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     if (response.status == 416) {
       final size =
           _unsatisfiedTotal(rangeHeader) ??
-          _parseContentRange(rangeHeader)?.total;
+          parseContentRange(rangeHeader)?.total;
       return size == null || size > start
           ? Err(_refusal(ProxyRefusal.badAnswer))
           : Ok(ChunkPastEnd(size));
@@ -353,7 +350,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
   }
 }
 
-({int start, int end, int? total})? _parseContentRange(String? value) {
+({int start, int end, int? total})? parseContentRange(String? value) {
   if (value == null) return null;
   final match = _contentRange.firstMatch(value.trim());
   if (match == null) return null;
@@ -376,7 +373,7 @@ int? _unsatisfiedTotal(String? value) {
   int? to,
   ProxyLimits limits,
 ) {
-  final parsed = _parseContentRange(headers['content-range']);
+  final parsed = parseContentRange(headers['content-range']);
   final total = parsed?.total;
   if (parsed == null || total == null) return null;
   final length = int.tryParse(headers['content-length']?.trim() ?? '');

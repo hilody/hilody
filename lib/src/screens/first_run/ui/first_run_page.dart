@@ -13,6 +13,7 @@ import '../../../library/state/scan/music_folder_editor_provider.dart';
 import '../../../library/state/scan/setup_completion.dart';
 import '../../../library/state/scan/scan_settings.dart';
 import '../../../library/state/scan_providers.dart';
+import '../../../online/ui/cloud/cloud_kinds.dart';
 import '../../../platform/domain/media_permissions.dart';
 import '../../../platform/state/media_permissions_provider.dart';
 import '../../../platform/state/settings_providers.dart';
@@ -110,7 +111,11 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
     final hasFolder =
         (ref.watch(musicFoldersProvider).value ?? const []).isNotEmpty;
     final hasAccount =
-        ref.watch(cloudAccountsProvider).value?.isNotEmpty ?? false;
+        ref
+            .watch(cloudAccountsProvider)
+            .value
+            ?.any((a) => cloudKindOf(a.kind) != null) ??
+        false;
     final visible =
         hasAccount || !permission.applies || permission.allGranted && hasFolder;
     final inset = MediaQuery.viewPaddingOf(context);

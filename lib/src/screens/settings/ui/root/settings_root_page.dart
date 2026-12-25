@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/extension_providers.dart';
+import '../../../../extension/state/registry_entries.dart';
 import '../../../../platform/state/media_permissions_provider.dart';
 import '../../../../plugins/state/alerts_provider.dart';
 import '../../../../plugins/state/updates_provider.dart';
@@ -16,7 +17,7 @@ import '../settings_scaffold.dart';
 import '../soon_row.dart';
 
 /// Root of Settings: four untitled blocks of rows, each row a short summary
-/// of what its page holds, then one block per section that extensions add.
+/// of what its page holds, then one block per [SettingsSlot.end] section.
 class SettingsRootPage extends ConsumerWidget {
   const SettingsRootPage({super.key});
 
@@ -27,6 +28,10 @@ class SettingsRootPage extends ConsumerWidget {
     final permission = ref.watch(mediaPermissionStateProvider).value;
     final musicMissing = permission != null && permission.audioBlocked;
     final sections = ref.watch(extensionRegistryProvider).settingsSections;
+    final editionRows = [
+      for (final s in sections)
+        if (s.slot == SettingsSlot.edition) s,
+    ];
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     watchPluginRestore(ref);
     // A loading or failing database shows no dot: only a known problem does.
@@ -118,7 +123,10 @@ class SettingsRootPage extends ConsumerWidget {
         ),
         SetupCard(
           children: [
-            _proRow(l10n, edition),
+            if (editionRows.isEmpty)
+              _proRow(l10n, edition)
+            else
+              for (final row in editionRows) row.builder(context),
             SetupValueRow(
               icon: KIcons.info,
               title: Text(l10n.settingsAbout),
@@ -127,7 +135,8 @@ class SettingsRootPage extends ConsumerWidget {
             ),
           ],
         ),
-        for (final section in sections) section.builder(context),
+        for (final section in sections)
+          if (section.slot == SettingsSlot.end) section.builder(context),
       ],
     );
   }

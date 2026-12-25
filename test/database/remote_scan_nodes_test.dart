@@ -31,6 +31,7 @@ void main() {
     account: 'a',
     configJson: '{}',
     credentialRef: null,
+    scansIntoLibrary: true,
   );
   test('mount changes and source lifecycle invalidate device nodes', () async {
     await node();

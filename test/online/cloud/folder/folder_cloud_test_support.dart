@@ -28,6 +28,7 @@ import '../../../database/support/test_db.dart';
 import '../../../support/fake_favorites.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/test_cloud_connections.dart';
 
 CloudSongItem webDavFile(
   String accountUid,
@@ -348,8 +349,10 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
   final favorites = FakeFavorites();
   final repo = CloudAccountRepository(
     db,
-    (kind, address, username, {password, storedAuth}) =>
-        throw UnsupportedError('connect not used in folder browse tests'),
+    testCloudConnections(
+      (kind, request) =>
+          throw UnsupportedError('connect not used in folder browse tests'),
+    ),
     sync,
     _NoopAccountEvents(),
   );
@@ -367,7 +370,9 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
       cloudAccountRepositoryProvider.overrideWithValue(repo),
       playbackCommandsProvider.overrideWithValue(playback),
       favoritesControllerProvider.overrideWithValue(favorites),
-      browseTrackWriterProvider.overrideWithValue(BrowseTrackWriter(db)),
+      browseTrackWriterProvider.overrideWithValue(
+        BrowseTrackWriter(db, traitsOf: testTraitsOf),
+      ),
       cloudBrowseLookupProvider.overrideWithValue(
         (uid, cancel) async => adapters[uid],
       ),

@@ -160,6 +160,9 @@ from `package:hilody/`. General Dart rules live in
   the keyboard open, the card fills the safe area above the keyboard when the
   title, one field and the actions would no longer fit. The title and actions
   share the top row while the fields scroll. Desktop keeps the card.
+- **Text field ring:** the theme draws a 2 dp border while a field is focused
+  (`primary`) or in error (`error`). A `collapsed` field inside its own frame
+  sets `focusedBorder: InputBorder.none`.
 - **Modal scrims (`KModalScrim`) and surfaces (`KModal`):** every modal host
   draws its barrier from three alpha levels over `ColorScheme.scrim` (never
   hardcoded black or the Material 0.54 default):

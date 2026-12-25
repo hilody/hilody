@@ -6,11 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/hilody_bootstrap.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
@@ -32,6 +37,8 @@ import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
+
+class _NoSessions extends Fake implements CloudAccountSessions {}
 
 class _FakeNetworkCost implements NetworkCost {
   _FakeNetworkCost(this._current);
@@ -62,7 +69,7 @@ BootstrapResult _bootstrapResult(AppDatabase db, Directory dir) =>
       settings: MemorySettingsStore(),
       deviceId: 'test-device',
       database: db,
-      registry: ExtensionRegistry(),
+      registry: ExtensionRegistry()..install(const [OnlineExtension()]),
     );
 
 void main() {
@@ -119,6 +126,7 @@ void main() {
           capturedRef.read(pluginTrackRebuilderProvider),
           isA<PluginTrackRebuilder>(),
         );
+        expect(capturedRef.read(trackBytesProvider), isA<CloudTrackBytes>());
         expect(
           capturedRef.read(cloudRemotePlaybackProvider),
           isA<CloudRemotePlayback>(),
@@ -399,6 +407,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         networkCostProvider.overrideWithValue(cost),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudServicesOverride(
           decode: (p, _) async => TagRead(path: p),
           saveCover: (_) async => 'cover-key',
@@ -413,10 +424,10 @@ void main() {
     final address = (SourceAddress.parse(
       'http://127.0.0.1:${server.port}',
     ) as Ok<SourceAddress, Object>).value;
-    final provider = services.factory(
+    final provider = services.connections.openCheck(
       'webdav',
-      address,
-      'user',
+      root: address.toString(),
+      user: 'user',
       password: 'pw',
     );
 
@@ -460,5 +471,35 @@ void main() {
       what: 'network cost listener removed',
     );
     expect(cost.hasListener, isFalse);
+  });
+
+  test('track bytes serve the registered source kinds only', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
+        cloudAccountSessionsProvider.overrideWithValue(_NoSessions()),
+        cloudTrackBytesOverride,
+      ],
+    );
+    addTearDown(container.dispose);
+    final ids = {
+      for (final kind in [SourceKind.webdav, SourceKind.plugin, 'unknown'])
+        kind: await addTrack(
+          db,
+          await addSource(db, kind: kind, name: kind),
+          locator: kind,
+        ),
+    };
+
+    final supported = await container.read(trackBytesProvider).supported([
+      ...ids.values,
+    ]);
+
+    expect(supported, {ids[SourceKind.webdav]});
   });
 }

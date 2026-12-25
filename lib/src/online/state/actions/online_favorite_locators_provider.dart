@@ -32,3 +32,9 @@ final onlineFavoriteLocatorsProvider = StreamProvider.autoDispose
       return OnlineFavoriteLocators(ref.watch(appDatabaseProvider))
           .watch(sourceUid);
     });
+
+/// Whether [id] is in [state], null while that is unknown (loading or failed).
+bool? favoriteMemberOf(AsyncValue<Set<String>> state, String id) {
+  if (state.hasError || !state.hasValue) return null;
+  return state.requireValue.contains(id);
+}

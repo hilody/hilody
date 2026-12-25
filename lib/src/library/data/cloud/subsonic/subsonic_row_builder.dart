@@ -1,3 +1,5 @@
+import 'package:hilody_source_api/hilody_source_api.dart';
+
 import '../../../domain/cloud/cloud_versions.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/scan_diff.dart';
@@ -108,3 +110,66 @@ BuiltTrack buildSubsonicTrackRow({
     ),
   ),
 );
+
+/// Raw tags of an item a server described; null when it carries none.
+TagFields? cloudItemTagFields(CloudSongItem item) {
+  final tags = item.serverTags;
+  return tags == null
+      ? null
+      : subsonicTagFields(
+          title: tags.title,
+          artists: tags.artists,
+          album: tags.album,
+          albumArtists: tags.albumArtists,
+          genres: tags.genres,
+          composers: tags.composers,
+          year: tags.year,
+          trackNo: tags.trackNo,
+          discNo: tags.discNo,
+          durationMs: tags.durationMs,
+          bitrate: tags.bitrate,
+          codec: tags.codec,
+          rgTrackGain: tags.rgTrackGain,
+          rgTrackPeak: tags.rgTrackPeak,
+          rgAlbumGain: tags.rgAlbumGain,
+          rgAlbumPeak: tags.rgAlbumPeak,
+        );
+}
+
+/// A `tracks` row from the server tags of [item].
+BuiltTrack buildCloudItemRow(
+  CloudSongItem item, {
+  required int sourceId,
+  required String sourceUid,
+  required int now,
+  LibraryReadRules? readRules,
+  TagFields? overrideFields,
+}) {
+  final tags = item.serverTags;
+  return buildSubsonicTrackRow(
+    sourceId: sourceId,
+    sourceUid: sourceUid,
+    locator: item.locator,
+    sizeBytes: item.sizeBytes,
+    revision: item.revision,
+    now: now,
+    readRules: readRules,
+    overrideFields: overrideFields,
+    title: tags?.title,
+    artists: tags?.artists ?? const [],
+    album: tags?.album,
+    albumArtists: tags?.albumArtists ?? const [],
+    genres: tags?.genres ?? const [],
+    composers: tags?.composers ?? const [],
+    year: tags?.year,
+    trackNo: tags?.trackNo,
+    discNo: tags?.discNo,
+    durationMs: tags?.durationMs,
+    bitrate: tags?.bitrate,
+    codec: tags?.codec,
+    rgTrackGain: tags?.rgTrackGain,
+    rgTrackPeak: tags?.rgTrackPeak,
+    rgAlbumGain: tags?.rgAlbumGain,
+    rgAlbumPeak: tags?.rgAlbumPeak,
+  );
+}

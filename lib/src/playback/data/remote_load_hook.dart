@@ -8,7 +8,7 @@ import 'mpv_options.dart';
 final _log = Logger('RemoteLoadHook');
 
 /// Demuxer formats allowed for plugin streams.
-const pluginRemoteFormats = {'mp3', 'mov', 'matroska'};
+const pluginRemoteFormats = {'mp3', 'mov', 'matroska', 'flac', 'ogg'};
 
 /// Demuxer formats allowed for cloud streams.
 const cloudRemoteFormats = {

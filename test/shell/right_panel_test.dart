@@ -141,6 +141,55 @@ void main() {
     expect(find.text(_greeting), findsOneWidget);
   });
 
+  testWidgets('opening a panel moves nothing in the top bar', (tester) async {
+    final host = await pumpDesktopShell(tester, withChat: true);
+    host.container.read(rightPanelProvider.notifier).close();
+    await _settle(tester, host);
+    Finder inBar(Finder f) =>
+        find.descendant(of: find.byType(DesktopTopBar), matching: f);
+    for (final tip in [_queueTip, _chatTip]) {
+      final button = inBar(byAnyIconButton(tip));
+      final closed = tester.getRect(button);
+      final name = tester.getCenter(inBar(find.text('Hilody')));
+      expect(closed.size, const Size.square(36));
+      await tester.tap(button);
+      await _settle(tester, host);
+      expect(_tonal(tester, tip), isTrue);
+      expect(tester.getRect(button), closed);
+      expect(tester.getCenter(inBar(find.text('Hilody'))), name);
+      await tester.tap(button);
+      await _settle(tester, host);
+    }
+  });
+
+  testWidgets('the player bar Queue button keeps its box', (tester) async {
+    final host = await pumpDesktopShell(tester);
+    final button = find.descendant(
+      of: find.byType(PlayerBar),
+      matching: byAnyIconButton('Queue'),
+    );
+    expect(tester.getSize(button), const Size.square(40));
+    await tester.tap(button);
+    await _settle(tester, host);
+    expect(_kind(host), RightPanelKind.queue);
+    expect(tester.getSize(button), const Size.square(40));
+  });
+
+  testWidgets('a top bar button that toggles nothing stays light', (
+    tester,
+  ) async {
+    await pumpDesktopShell(tester);
+    expect(
+      tester.getSize(
+        find.descendant(
+          of: find.byType(DesktopTopBar),
+          matching: byIconButton('Home'),
+        ),
+      ),
+      const Size(36, 20),
+    );
+  });
+
   group('switching slides in top bar order', () {
     testWidgets('Queue to Chat moves the content left', (tester) async {
       final host = await pumpDesktopShell(tester, withChat: true);

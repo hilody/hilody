@@ -192,7 +192,7 @@ MenuSpec _onlineBrowseSong({
 
 MenuSpec _cloudBrowseSong({
   bool? inLibrary = true,
-  bool favorite = false,
+  bool? favorite = false,
   String? albumId = 'al-1',
   String? artistId = 'ar-1',
 }) => buildCloudSongMenu(
@@ -962,6 +962,9 @@ void main() {
         _cloudBrowseSong().actionBar!.selectDisabledReason,
         l10n.libraryMenuBarNoSelect,
       );
+      final unread = _cloudBrowseSong(favorite: null).actionBar!;
+      expect(unread.favoriteDisabledReason, l10n.libraryMenuBarStatusUnknown);
+      expect(unread.favoriteToggle, isNull);
       final folder = buildFolderMenu(
         FolderMenuData(
           folder: LocalFolderRoot(musicFolder),

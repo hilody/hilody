@@ -39,6 +39,7 @@ import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 import 'fixture.dart';
+import '../../support/test_cloud_connections.dart';
 
 class Covers extends Fixture {
   int requests = 0;
@@ -184,7 +185,9 @@ void main() {
     expect((await row()).coverKey, 'cover1');
     await runner.run(uid, CancelToken());
     expect(f.requests, 1);
-    await covers.evicted('cover1');
+    await f.db.customStatement(
+      "UPDATE tracks SET cover_scan_version=0 WHERE cover_key='cover1'",
+    );
     await runner.run(uid, CancelToken());
     expect((await row()).coverKey, 'cover2');
     expect(reads, 1);
@@ -286,6 +289,7 @@ void main() {
       f.db,
       [davPresentKey, davRemoteKey, subsonicKey, 'not-a-valid-key'],
       cancel: CancelToken(),
+      traitsOf: testTraitsOf,
       scheduleWebDav: scheduledWebDav.add,
       recoverSubsonicRemote: (sourceId, accountUid, ref, _) async {
         recoveredSubsonic.add((sourceId, accountUid, ref));
@@ -302,6 +306,77 @@ void main() {
     expect(updated[davRemoteTrack]!.coverScanVersion, 0);
     expect(updated[subTrack]!.coverScanVersion, 0);
   });
+  const lost = 'aa/0123456789abcdef0123456789abcdef';
+
+  /// An account of [kind] with a present and a saved song under the lost key.
+  Future<List<int>> lostCovers(String kind) async {
+    final source = await addSource(f.db, kind: kind, uid: kind);
+    final ids = [
+      for (final status in [TrackStatus.present, TrackStatus.remote])
+        await addTrack(f.db, source, locator: status, status: status),
+    ];
+    for (final id in ids) {
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1, cover_key=?, cover_scan_version=? '
+        'WHERE id=?',
+        [lost, cloudCoverVersion, id],
+      );
+      await upsertTrackDetails(
+        f.db,
+        TrackDetailsCompanion(trackId: Value(id), coverSrc: Value('$kind-ref')),
+      );
+    }
+    return ids;
+  }
+
+  Future<int> scanVersion(int id) async => (await (f.db.select(
+    f.db.tracks,
+  )..where((t) => t.id.equals(id))).getSingle()).coverScanVersion;
+
+  test('lost covers of a kind without a source stay as they are', () async {
+    final ids = await lostCovers('gone');
+    await f.db.customStatement('UPDATE sources SET deleted_at=1 WHERE uid=?', [
+      uid,
+    ]);
+    final calls = <String>[];
+    await recoverEvictedCloudCovers(
+      f.db,
+      [lost],
+      cancel: CancelToken(),
+      traitsOf: testTraitsOf,
+      scheduleWebDav: calls.add,
+      recoverSubsonicRemote: (_, uid, _, _) async => calls.add(uid),
+    );
+    expect(calls, isEmpty);
+    for (final id in ids) {
+      expect(await scanVersion(id), cloudCoverVersion);
+    }
+  });
+  test('lost covers follow what the source of a kind can do', () async {
+    final scanned = await lostCovers('third-scans');
+    final saved = (await lostCovers('third-asks')).last;
+    final scheduled = <String>[];
+    final asked = <(String, String)>[];
+    await recoverEvictedCloudCovers(
+      f.db,
+      [lost],
+      cancel: CancelToken(),
+      traitsOf: (kind) => CloudSourceTraits(
+        browseView: CloudBrowseView.folder,
+        savesCollections: false,
+        scansIntoLibrary: kind == 'third-scans',
+        hasFileNames: false,
+        refreshesSongs: false,
+      ),
+      scheduleWebDav: scheduled.add,
+      recoverSubsonicRemote: (_, uid, ref, _) async => asked.add((uid, ref)),
+    );
+    expect(scheduled, ['third-scans']);
+    expect(asked, [('third-asks', 'third-asks-ref')]);
+    for (final id in [...scanned, saved]) {
+      expect(await scanVersion(id), 0);
+    }
+  });
   test('cloudSyncProvider reacts to coverMissesProvider and recovers evicted WebDAV cover via controller', () async {
     const oldKey = 'dd/0123456789abcdef0123456789abcdef';
     const newKey = 'ee/0123456789abcdef0123456789abcdef';
@@ -316,7 +391,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => newKey,
           metered: () => false,
@@ -375,6 +450,7 @@ void main() {
       f.db,
       [keyA, keyB],
       cancel: disposeCancel,
+      traitsOf: testTraitsOf,
       recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
         seenTokens.add((accountUid, ref, jobCancel.isCancelled));
         if (accountUid == uidA) {
@@ -397,6 +473,7 @@ void main() {
       f.db,
       [keyC],
       cancel: disposeCancel,
+      traitsOf: testTraitsOf,
       recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
         secondBatch.add((accountUid, ref, jobCancel.isCancelled));
       },
@@ -416,6 +493,7 @@ void main() {
       f.db,
       [keyC],
       cancel: disposeCancel,
+      traitsOf: testTraitsOf,
       recoverSubsonicRemote: (_, _, _, jobCancel) async {
         inFlightToken = jobCancel;
         started.complete();
@@ -489,14 +567,14 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) {
+          connections: testCloudConnections((kind, request) {
             if (kind == SourceKind.subsonic) {
-              return address.host == 'sub-fail.example'
+              return Uri.parse(request.root!).host == 'sub-fail.example'
                   ? SubsonicProvider(failServer.client)
                   : SubsonicProvider(okServer.client);
             }
             return f;
-          },
+          }),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => keyOk,
           metered: () => false,
@@ -606,7 +684,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => newKey,
           metered: () => false,
@@ -672,7 +750,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async {
             remoteFetches++;
@@ -756,7 +834,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => newKey,
           metered: () => false,
@@ -899,8 +977,11 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) =>
-              kind == SourceKind.subsonic ? SubsonicProvider(server.client) : f,
+          connections: testCloudConnections(
+            (kind, request) => kind == SourceKind.subsonic
+                ? SubsonicProvider(server.client)
+                : f,
+          ),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => subKey,
           metered: () => false,
@@ -999,8 +1080,10 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) =>
-              kind == SourceKind.subsonic ? SubsonicProvider(subClient) : f,
+          connections: testCloudConnections(
+            (kind, request) =>
+                kind == SourceKind.subsonic ? SubsonicProvider(subClient) : f,
+          ),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => subKey1,
           metered: () => false,
@@ -1036,7 +1119,7 @@ void main() {
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => f,
+          connections: testCloudConnections((kind, request) => f),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => 'aa/0123456789abcdef0123456789abcdef',
           metered: () => false,

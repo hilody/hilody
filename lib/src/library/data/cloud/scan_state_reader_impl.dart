@@ -3,10 +3,9 @@ import 'package:drift/drift.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/database.dart';
-import '../../../storage/data/webdav/webdav_tree_listing.dart';
 import 'webdav/webdav_sidecars.dart';
 
-class ScanStateReaderImpl implements DavProbedState {
+class ScanStateReaderImpl implements ProbedScanState {
   ScanStateReaderImpl(this.db, this.id);
   final AppDatabase db;
   final int id;

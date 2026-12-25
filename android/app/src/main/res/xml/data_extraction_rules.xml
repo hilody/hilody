@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ backup and device transfer. The device id must be new on a restored phone. Custom cover images are left out of cloud backup only, where they could pass the 25 MB quota (rows restore, the automatic cover shows until the user picks again); device transfer has no such quota, so they move with the phone. Plugin packages, plugin logs and skin packages are left out of cloud backup only: the database restores the installed lists and each repository package installs again from its source, logs are not worth backing up; reading dictionaries (about 40 MB each) would pass the quota and download again; device transfer moves them with the phone. -->
+<!-- Android 12+ backup and device transfer. The device id must be new on a restored phone. Custom cover images are left out of cloud backup only, where they could pass the 25 MB quota (rows restore, the automatic cover shows until the user picks again); device transfer has no such quota, so they move with the phone. Plugin packages, plugin logs and skin packages are left out of cloud backup only: the database restores the installed lists and each repository package installs again from its source, logs are not worth backing up; reading dictionaries (about 40 MB each) would pass the quota and download again, as would local copies of remote songs; device transfer moves them with the phone. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device_id"/>
+        <!-- Sign-in files belong to one install. -->
+        <exclude domain="file" path="data/account"/>
         <exclude domain="file" path="data/custom_covers"/>
         <exclude domain="file" path="data/plugins"/>
         <exclude domain="file" path="data/plugin-logs"/>
         <exclude domain="file" path="data/skins"/>
         <exclude domain="file" path="data/dicts"/>
+        <exclude domain="file" path="data/offline"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="data/device_id"/>
+        <!-- Sign-in files belong to one install. -->
+        <exclude domain="file" path="data/account"/>
     </device-transfer>
 </data-extraction-rules>
