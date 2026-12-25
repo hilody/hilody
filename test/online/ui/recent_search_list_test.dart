@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart' show Size, TextButton;
-import 'package:flutter/widgets.dart' show ValueKey;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/domain/search_history/search_history.dart';
 import 'package:hilody/src/library/state/search_history/search_history_provider.dart';
+import 'package:hilody/src/online/ui/online_root/recent_search_list.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/online/ui/states/online_icons.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../support/memory_settings_store.dart';
 import '../search/search_test_support.dart' show captureLogs, flat;
 import 'online_ui_support.dart';
 
@@ -128,5 +132,55 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(flat(logs), contains('StateError'));
     });
+  });
+
+  testWidgets('Xoá tất cả still clears when the list left the tree', (
+    tester,
+  ) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    final store = MemorySettingsStore();
+    late ProviderContainer container;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [settingsStoreProvider.overrideWithValue(store)],
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          locale: const Locale('vi'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              builder: (context, visible, _) {
+                container = ProviderScope.containerOf(context);
+                return visible
+                    ? RecentSearchList(
+                        sourceName: 'x',
+                        onOpen: (_) {},
+                        onFill: (_) {},
+                      )
+                    : const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await container.read(searchHistoryProvider.notifier).record('Levitating');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xoá tất cả'));
+    await tester.pumpAndSettle();
+    expect(find.text('Xoá mọi tìm kiếm gần đây?'), findsOneWidget);
+    shown.value = false;
+    await tester.pump();
+    expect(find.text('Xoá mọi tìm kiếm gần đây?'), findsOneWidget);
+    await tester.tap(find.text('Xoá tất cả'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(container.read(searchHistoryProvider).entries, isEmpty);
   });
 }

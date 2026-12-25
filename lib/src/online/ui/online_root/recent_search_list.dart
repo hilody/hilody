@@ -85,6 +85,8 @@ class RecentSearchList extends ConsumerWidget {
 
   Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
+    // This list may be gone by the time the dialog answers.
+    final history = ref.read(searchHistoryProvider.notifier);
     final ok = await confirmAction(
       context,
       title: l10n.onlineClearAllTitle,
@@ -94,7 +96,7 @@ class RecentSearchList extends ConsumerWidget {
     );
     if (!ok) return;
     try {
-      await ref.read(searchHistoryProvider.notifier).clear();
+      await history.clear();
     } on Object catch (e) {
       _logWriteFailed(e);
     }
