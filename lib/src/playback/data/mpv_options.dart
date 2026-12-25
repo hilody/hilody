@@ -50,14 +50,6 @@ const Map<String, String> mpvExpected = {
   'audio-pitch-correction': 'yes',
 };
 
-/// Audio output on Android, over media_kit's `ao=opensles`: OpenSL ES does not
-/// report the delay after its queue, so the position ran ahead of the sound.
-/// AudioTrack reports it; float output keeps the bit depth (default 16 bit).
-const Map<String, String> androidAudioOutput = {
-  'ao': 'audiotrack,opensles',
-  'audiotrack-pcm-float': 'yes',
-};
-
 /// Reads/writes mpv properties; the media_kit player in production.
 abstract interface class MpvProperties {
   Future<void> set(String name, String value);
@@ -90,14 +82,10 @@ abstract interface class MpvConsole implements MpvProperties {
   Future<void> command(List<String> args);
 }
 
-/// Applies [mpvOptions] and [output] ([androidAudioOutput] or nothing) and
-/// warns about every [mpvExpected] or [output] value that did not stick.
-/// Returns the properties that differ (for tests and the smoke test).
-Future<Map<String, String>> applyMpvOptions(
-  MpvProperties mpv, {
-  Map<String, String> output = const {},
-}) async {
-  for (final e in {...mpvOptions, ...output}.entries) {
+/// Applies [mpvOptions] and warns about every [mpvExpected] value that did not
+/// stick. Returns the properties that differ (for tests and the smoke test).
+Future<Map<String, String>> applyMpvOptions(MpvProperties mpv) async {
+  for (final e in mpvOptions.entries) {
     try {
       await mpv.set(e.key, e.value);
     } on Object catch (err) {
@@ -105,7 +93,7 @@ Future<Map<String, String>> applyMpvOptions(
     }
   }
   final wrong = <String, String>{};
-  for (final e in {...mpvExpected, ...output}.entries) {
+  for (final e in mpvExpected.entries) {
     String actual;
     try {
       actual = await mpv.get(e.key);

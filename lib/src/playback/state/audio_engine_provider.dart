@@ -23,6 +23,5 @@ final audioEngineFactoryProvider = Provider<AudioEngine Function()>((ref) {
           remoteCache: Platform.isAndroid || Platform.isIOS
               ? androidRemoteCache
               : const {},
-          audioOutput: Platform.isAndroid ? androidAudioOutput : const {},
         );
 });

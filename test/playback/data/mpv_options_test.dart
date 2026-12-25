@@ -52,25 +52,6 @@ void main() {
     expect(wrong, {'demuxer': 'auto', 'prefetch-playlist': 'yes'});
   });
 
-  test('Android plays through AudioTrack and reports a refusal', () async {
-    final mpv = _Mpv({});
-    expect(await applyMpvOptions(mpv, output: androidAudioOutput), isEmpty);
-    expect(mpv.props['ao'], 'audiotrack,opensles');
-    expect(mpv.props['audiotrack-pcm-float'], 'yes');
-    final wrong = await applyMpvOptions(
-      _Mpv({'ao': 'opensles'}),
-      output: androidAudioOutput,
-    );
-    expect(wrong, {'ao': 'opensles'});
-  });
-
-  test('other platforms keep their audio output', () async {
-    final mpv = _Mpv({});
-    await applyMpvOptions(mpv);
-    expect(mpv.props.keys, isNot(contains('ao')));
-    expect(mpv.props.keys, isNot(contains('audiotrack-pcm-float')));
-  });
-
   group('MpvPropertyRead', () {
     final mpv = _Throwing({'a': '12', 'b': '1.5', 'c': 'yes'});
 
