@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/media/skin_overlay_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
@@ -886,6 +887,12 @@ void main() {
       expect(layer.turn.abs(), turned ? greaterThan(math.pi / 36) : 0);
       // A bob moves across the track, also under a thumb that stays up.
       expect(layer.slope, _out.slope(0.9));
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.painter)
+          .whereType<SkinOverlayPainter>()
+          .single;
+      expect(painter.slope, _out.slope(0.9));
       await tester.pump(const Duration(seconds: 2));
     }
   });
