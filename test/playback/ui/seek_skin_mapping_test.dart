@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart' show Offset, Rect, Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/seek_style_draw.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
@@ -14,6 +15,9 @@ import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/ui/seek_style_render.dart';
 import 'package:hilody/src/playback/ui/seek_skin_mapping.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_draw_views.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart'
+    show sampleSeekLevels;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ColorScheme;
 
@@ -21,6 +25,26 @@ import '../support/fake_skin_codec.dart';
 import '../support/seek_style_fixtures.dart';
 
 void main() {
+  test('a preview hands a flat bar the sample levels', () {
+    final draw = seekStyleDrawOf(
+      const DrawnBuiltin(SeekBarStyle.flat),
+      SeekStyleTuning.empty,
+    );
+    final bar = buildSeekDrawBar(
+      draw: draw,
+      render: renderSeekStyle(
+        draw,
+        paint: SeekPaint.defaults,
+        scheme: const ColorScheme.light(),
+        decoded: null,
+      ),
+      position: Duration.zero,
+      duration: const Duration(seconds: 100),
+      onSeek: (_) {},
+    );
+    expect((bar as KFlatStyledSeekBar).levels, sampleSeekLevels);
+  });
+
   late ui.Image image;
   late ui.Image other;
 
