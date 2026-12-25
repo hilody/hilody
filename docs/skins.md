@@ -109,6 +109,9 @@ theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
   `-200..200` px/s), `tint?`, `spin` (`-720..720` deg/s), `fade` (bool),
   `follow?` (`"music"`: `rate` x `0.4` in the quietest part to x `2` in the
   loudest, still at most 20 /s and 60 alive).
+  `area?` (`"bar"`: particles appear anywhere along the bar, at the top edge
+  when they fly down and at the bottom edge when they fly up; the bent bar
+  drops none of them).
 
 All motion stands still when paused (easing back in about 0.3 s), with reduced
 motion, on a bar that cannot seek and on a still preview card. Without a

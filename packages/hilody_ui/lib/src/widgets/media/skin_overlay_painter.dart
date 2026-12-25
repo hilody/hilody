@@ -107,7 +107,9 @@ class SkinOverlayPainter extends CustomPainter {
     final music = (this.music ?? SkinLoudness())
       ..advance(time, loudness, snap: clock?.isFrozen ?? false);
     final emitter = skin.emitter;
-    if (emitter != null) {
+    // Particles of the whole bar have no place on a bent one: their count would
+    // pile up at the thumb.
+    if (emitter != null && !(emitter.overBar && head != null)) {
       final follow =
           skinFollowQuiet + (skinFollowLoud - skinFollowQuiet) * music.level;
       _particles(
@@ -190,7 +192,15 @@ class SkinOverlayPainter extends CustomPainter {
     double energy, {
     required double rateScale,
   }) {
-    final Offset(dx: x, dy: y) = _head(size);
+    var Offset(dx: x, dy: y) = _head(size);
+    var spread = 0.0;
+    if (emitter.overBar) {
+      x = inset;
+      spread = size.width - 2 * inset;
+      // The edge the band shows: the layer shifts the overlay by the baseline.
+      final down = emitter.velocityY.$1 + emitter.velocityY.$2 >= 0;
+      y = (down ? 0 : size.height) - skin.baselineShift;
+    }
     final spawn = playing && motion && showThumb;
     if (!motion || (energy <= 0 && !spawn)) {
       particles.clear();
@@ -205,6 +215,7 @@ class SkinOverlayPainter extends CustomPainter {
           x: x,
           y: y,
           rateScale: rateScale,
+          spread: spread,
         );
       } else {
         particles.clear();
@@ -220,6 +231,7 @@ class SkinOverlayPainter extends CustomPainter {
         x: x,
         y: y,
         rateScale: rateScale,
+        spread: spread,
       );
     }
     final capped = capSkinSize(emitter.size);

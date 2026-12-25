@@ -531,6 +531,40 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
+    testWidgets('a bent bar starts no clock for particles along the bar', (
+      tester,
+    ) async {
+      for (final overBar in [true, false]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          host(
+            SizedBox(
+              width: 300,
+              height: seekBandHeight,
+              child: KSeekSkinLayer(
+                style: KSeekSkinStyle(
+                  skin: KSeekSkin(
+                    emitter: KSkinEmitter(
+                      image: emitter.image,
+                      size: const Size(6, 6),
+                      overBar: overBar,
+                    ),
+                  ),
+                  colours: _colours,
+                ),
+                state: _state,
+                head: const Offset(90, 40),
+                playing: true,
+                track: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.binding.hasScheduledFrame, !overBar);
+      }
+    });
+
     testWidgets('the ticker is disposed with the layer', (tester) async {
       await tester.pumpWidget(
         layer(KSeekSkin(thumb: thumb, emitter: emitter), playing: true),

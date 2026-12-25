@@ -34,6 +34,7 @@ const _emitterKeys = {
   'spin',
   'fade',
   'follow',
+  'area',
 };
 
 /// Reads `seekbar.thumb`. A Lottie thumb's file is checked against the
@@ -273,15 +274,17 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
     spinMin: spin[0],
     spinMax: spin[1],
     fade: f.flag(raw, 'fade', path),
-    followMusic: _followMusic(raw, f),
+    followMusic: _onlyWord(raw, 'follow', 'music', f),
+    overBar: _onlyWord(raw, 'area', 'bar', f),
   );
 }
 
-bool _followMusic(JsonObject raw, SeekbarFields f) {
-  const path = 'seekbar.emitter.follow';
-  if (!raw.containsKey('follow')) return false;
-  final v = raw['follow'];
-  if (v == 'music') return true;
+/// Whether `seekbar.emitter.<key>` is [word], the one value it takes.
+bool _onlyWord(JsonObject raw, String key, String word, SeekbarFields f) {
+  final path = 'seekbar.emitter.$key';
+  if (!raw.containsKey(key)) return false;
+  final v = raw[key];
+  if (v == word) return true;
   if (f.strict) invalid(path);
   f.warn(
     SkinWarning(

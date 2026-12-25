@@ -262,6 +262,7 @@ final class SeekbarEmitter {
     this.spinMax = 0,
     this.fade = false,
     this.followMusic = false,
+    this.overBar = false,
   });
 
   final String image;
@@ -289,6 +290,9 @@ final class SeekbarEmitter {
 
   /// `follow: "music"`: [rate] scales with the loudness.
   final bool followMusic;
+
+  /// `area: "bar"`: particles appear anywhere along the bar.
+  final bool overBar;
 }
 
 /// The whole block.

@@ -217,6 +217,9 @@ mutating settings, and clear on first write.
 - **Growth (`thumb.grow`):** the overlay scales the thumb about its anchor by
   the position (the finger while it drags), times `pulse`. It is not motion, so
   it needs no clock and no waveform.
+- **Particles along the bar (`emitter.area: "bar"`):** born at a random x
+  between the insets, on the band edge they fly in from (the baseline shift
+  taken off). The bent bar drops none of them, and they start no clock there.
 - **Squiggle dot:** with the dot thumb, `motion == music` and a waveform it
   beats like the strands dot (`strandsDotBeat`): up to 1.6 dp larger with a
   soft halo. Drift, still, pause and reduced motion leave it at rest.

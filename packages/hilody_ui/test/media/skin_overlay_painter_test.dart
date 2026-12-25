@@ -623,6 +623,117 @@ void main() {
     expect(at(1).shouldRepaint(at(0.5)), isTrue);
   });
 
+  group('particles along the bar', () {
+    /// Where each particle was born: they barely move and live 3 s.
+    List<Offset> born({
+      required bool overBar,
+      double vy = 20,
+      double baseline = 0.5,
+      double progress = 0.5,
+      Offset? head,
+      double width = 300,
+      double rate = 20,
+      SkinParticles? pool,
+    }) {
+      final particles = pool ?? SkinParticles();
+      final clock = SeekClock.frozen(3);
+      SkinOverlayPainter(
+        skin: KSeekSkin(
+          baseline: baseline,
+          emitter: KSkinEmitter(
+            image: image,
+            size: const Size(6, 6),
+            rate: rate,
+            life: const (3, 3),
+            velocityX: const (0, 0),
+            velocityY: (vy * 1e-9, vy * 1e-9),
+            overBar: overBar,
+          ),
+        ),
+        thumbTint: null,
+        emitterTint: null,
+        progress: progress,
+        inset: 6,
+        playing: true,
+        motion: true,
+        showThumb: true,
+        particles: particles,
+        clock: clock,
+        head: head,
+      ).paint(_Canvas(), Size(width, 72));
+      clock.dispose();
+      return [
+        for (var i = 0; i < particles.count; i++)
+          Offset(
+            particles.data[i * skinParticleStride],
+            particles.data[i * skinParticleStride + 1],
+          ),
+      ];
+    }
+
+    test('appear across the width inside the inset, at the edge they fly in '
+        'from, wherever the baseline is', () {
+      for (final baseline in [0.2, 0.5, 0.86]) {
+        final shift = (baseline - 0.5) * 72;
+        for (final (vy, edge) in [(20.0, 0.0), (0.0, 0.0), (-20.0, 72.0)]) {
+          final at = born(overBar: true, vy: vy, baseline: baseline);
+          expect(at.length, greaterThan(30));
+          for (final p in at) {
+            expect(p.dx, inInclusiveRange(6, 294));
+            // In the box of the painter, before the layer shifts it.
+            expect(p.dy, closeTo(edge - shift, 1e-4), reason: '$vy $baseline');
+          }
+          expect(at.map((p) => p.dx).reduce(math.min), lessThan(40));
+          expect(at.map((p) => p.dx).reduce(math.max), greaterThan(260));
+        }
+      }
+    });
+
+    test('keep the cap, and the same frozen picture at any position', () {
+      final at = born(overBar: true, rate: 1000);
+      expect(at.length, lessThanOrEqualTo(skinMaxParticles));
+      expect(born(overBar: true, rate: 1000, progress: 0.9), at);
+    });
+
+    test('a wider bar warms a frozen picture up again', () {
+      final pool = SkinParticles();
+      born(overBar: true, pool: pool);
+      expect(
+        born(overBar: true, pool: pool, width: 600),
+        born(overBar: true, width: 600),
+      );
+    });
+
+    test('a bent bar drops none of them, and keeps those without the key', () {
+      const head = Offset(90, 40);
+      expect(born(overBar: true, head: head), isEmpty);
+      expect(born(overBar: false, head: head).toSet(), {head});
+    });
+
+    test('without the key appear at the position and draw no other number', () {
+      expect(born(overBar: false).toSet(), {const Offset(150, 36)});
+      // One drop takes five numbers (drop, life, x and y speed, spin), and one
+      // more along the bar: without the key the sequence is as it was.
+      for (final (spread, numbers) in [(0.0, 5), (288.0, 6)]) {
+        final pool = SkinParticles()
+          ..step(
+            0.05,
+            KSkinEmitter(image: image, size: const Size(6, 6), rate: 20),
+            spawn: true,
+            x: 6,
+            y: 0,
+            spread: spread,
+          );
+        expect(pool.count, 1);
+        final fresh = SkinParticles();
+        for (var i = 0; i < numbers; i++) {
+          fresh.nextDouble();
+        }
+        expect(pool.nextDouble(), fresh.nextDouble(), reason: '$spread');
+      }
+    });
+  });
+
   testWidgets('particles: capped at 60, inside the box at max size, stopped '
       'by reduced motion', (tester) async {
     final skin = KSeekSkin(

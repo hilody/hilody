@@ -326,11 +326,12 @@ void main() {
             velocityYMin: 0,
             velocityYMax: 0,
             followMusic: true,
+            overBar: true,
           ),
         ),
         DecodedSkin(emitter: image),
       ).emitter!;
-      expect(emitter.followMusic, isTrue);
+      expect((emitter.followMusic, emitter.overBar), (true, true));
     });
 
     test('a missing, disposed or Lottie image leaves its decor out', () async {

@@ -382,6 +382,39 @@ void main() {
       }
     });
 
+    test('area is "bar" or nothing', () {
+      SeekbarEmitter read(Object? value, List<SkinWarning> warnings) =>
+          readSeekbarSpec(
+            block((b) => b['emitter'] = emitter({'area': value})),
+            strict: false,
+            onWarning: warnings.add,
+          ).emitter!;
+
+      expect(
+        strictOk(block((b) => b['emitter'] = emitter())).emitter!.overBar,
+        isFalse,
+      );
+      expect(
+        strictOk(block((b) => b['emitter'] = emitter({'area': 'bar'})))
+            .emitter!
+            .overBar,
+        isTrue,
+      );
+      final none = <SkinWarning>[];
+      expect(read('bar', none).overBar, isTrue);
+      expect(none, isEmpty);
+      for (final Object? value in ['thumb', 1, null]) {
+        final warnings = <SkinWarning>[];
+        expect(read(value, warnings).overBar, isFalse, reason: '$value');
+        expect(warnings.single.path, 'seekbar.emitter.area');
+        expect(
+          strictProblem(block((b) => b['emitter'] = emitter({'area': value})))
+              .detail,
+          'seekbar.emitter.area',
+        );
+      }
+    });
+
     test('a follow other than "music" is ignored, the emitter stays', () {
       for (final Object? value in ['beat', 1, null]) {
         final warnings = <SkinWarning>[];

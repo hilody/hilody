@@ -295,7 +295,7 @@ class KSpriteThumb implements KSkinThumb {
   }
 }
 
-/// Particles dropped at the position while playing.
+/// Particles dropped at the position, or along the bar, while playing.
 @immutable
 class KSkinEmitter {
   const KSkinEmitter({
@@ -309,6 +309,7 @@ class KSkinEmitter {
     this.spin = (0, 0),
     this.fade = true,
     this.followMusic = false,
+    this.overBar = false,
   });
 
   final ui.Image image;
@@ -331,6 +332,10 @@ class KSkinEmitter {
 
   /// [rate] scales with the loudness.
   final bool followMusic;
+
+  /// Appear anywhere along a straight bar, at the edge of the band they fly in
+  /// from, instead of at the position. A bent bar drops none of them.
+  final bool overBar;
 }
 
 /// The two pictures of one tile of a scene skin, repeated over the bar: [rest]

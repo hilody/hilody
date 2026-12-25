@@ -102,6 +102,7 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             spin: (emitter.spinMin, emitter.spinMax),
             fade: emitter.fade,
             followMusic: emitter.followMusic,
+            overBar: emitter.overBar,
           )
         : null,
   );
