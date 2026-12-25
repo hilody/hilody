@@ -13,11 +13,11 @@ import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
+import '../../data/cloud/cloud_song_refresh.dart';
 import '../../data/cloud/lyrics/cloud_lyrics_impl.dart';
 import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
 import '../../data/cloud/subsonic/subsonic_cover_import.dart';
-import '../../data/cloud/subsonic/subsonic_song_refresh.dart';
 import '../../data/cloud/webdav/webdav_browse_cover_import.dart';
 import '../../data/cloud/webdav/webdav_sidecars.dart';
 import '../../domain/scan/read_rules.dart';
@@ -30,7 +30,7 @@ import 'cloud_sync_controller.dart';
 final _log = Logger('cloud.play_touch');
 
 /// Shared live cloud account registry and cached providers for playback,
-/// lyrics and on-demand Subsonic metadata refreshes.
+/// lyrics and on-demand source metadata refreshes.
 final cloudAccountSessionsProvider = Provider<CloudAccountSessions>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final services = ref.watch(cloudServicesProvider);
@@ -95,21 +95,19 @@ final webDavBrowseCoverImportProvider = Provider<WebDavBrowseCoverImport>(
   ),
 );
 
-/// Optional hook triggered when opening Song Info for a Subsonic track.
+/// Optional hook triggered when opening Song Info for a source track.
 /// Inert by default so widget tests run without cloud services; overridden at
 /// the composition root to share the session throttle with playback.
-final cloudSubsonicSongRefreshProvider = Provider<void Function(TrackId)?>(
-  (_) => null,
-);
+final cloudSongRefreshProvider = Provider<void Function(TrackId)?>((_) => null);
 
 /// Updates account recency once a cloud track is actually opened and playing,
-/// and schedules non-blocking deduplicated, throttled Subsonic metadata
+/// and schedules non-blocking deduplicated, throttled source metadata
 /// refreshes on opened playback or Song Info open.
 class CloudPlayTouch {
   CloudPlayTouch({
     required this.db,
     required this.touchAccount,
-    required this.refreshSubsonic,
+    required this.refreshTrack,
     required this.isAccountReady,
     required this.traitsOf,
     this.importWebDavCover,
@@ -122,7 +120,7 @@ class CloudPlayTouch {
 
   final AppDatabase db;
   final Future<void> Function(String uid) touchAccount;
-  final Future<void> Function(int trackId) refreshSubsonic;
+  final Future<void> Function(int trackId) refreshTrack;
   final bool Function(String uid) isAccountReady;
   final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<void> Function(
@@ -174,7 +172,7 @@ class CloudPlayTouch {
     await _maybeTouch(source.uid);
     if (_disposed) return;
     if (traitsOf(source.kind)?.refreshesSongs ?? false) {
-      refreshSubsonicSong(id, uid: source.uid);
+      refreshSong(id, uid: source.uid);
     }
     if (traitsOf(source.kind)?.hasFileNames ?? false) {
       _maybeImportWebDavCover(id.value, source.uid);
@@ -238,10 +236,10 @@ class CloudPlayTouch {
     _lastRefreshed[trackId] = current;
   }
 
-  /// Schedules a fire-and-forget Subsonic metadata refresh when the track
-  /// belongs to a live, signed-in Subsonic account, deduplicating in-flight
+  /// Schedules a fire-and-forget source metadata refresh when the track
+  /// belongs to a live, signed-in source account, deduplicating in-flight
   /// calls and throttling rapid replays per track via [refreshThrottle].
-  void refreshSubsonicSong(TrackId id, {String? uid}) {
+  void refreshSong(TrackId id, {String? uid}) {
     if (_disposed) return;
     final rawId = id.value;
     final current = _now();
@@ -306,7 +304,7 @@ class CloudPlayTouch {
   Future<void> _runRefresh(int trackId) async {
     try {
       if (_disposed) return;
-      await refreshSubsonic(trackId);
+      await refreshTrack(trackId);
     } on SourceError catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.kind.name})');
       if (!_disposed) onError?.call(e, st);
@@ -346,7 +344,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       ref.mounted && ref.read(cloudSourceBlockProvider(kind)) == null
       ? cloudSourceTraitsOf(ref, kind)
       : null;
-  final refresher = SubsonicSongRefresh(
+  final refresher = CloudSongRefresh(
     db,
     providerFor: providerFor,
     traitsOf: traitsOf,
@@ -366,7 +364,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       if (!ref.mounted) return;
       await ref.read(cloudAccountPrefsProvider.notifier).touch(uid);
     },
-    refreshSubsonic: (trackId) async {
+    refreshTrack: (trackId) async {
       await sessions.ready;
       if (!ref.mounted) return;
       await refresher.refresh(trackId);

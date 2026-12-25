@@ -129,7 +129,7 @@ void main() {
           isA<CloudRemotePlayback>(),
         );
         expect(capturedRef.read(cloudLyricsProvider), isA<CloudLyricsImpl>());
-        expect(capturedRef.read(cloudSubsonicSongRefreshProvider), isNotNull);
+        expect(capturedRef.read(cloudSongRefreshProvider), isNotNull);
         expect(capturedRef.read(cloudAccountResolverProvider), isNotNull);
         expect(capturedRef.read(openCloudAccountProvider), isNotNull);
         expect(capturedRef.read(openCloudAccountReAddProvider), isNotNull);

@@ -20,8 +20,8 @@ import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart'
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_row_builder.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/cloud/webdav/webdav_browse_cover_import.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart'
     as library_passes;
@@ -630,7 +630,7 @@ void main() {
       expect((await trackById(ids.single.value)).revision, isNull);
 
       await installUpdateCounter();
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
@@ -1678,7 +1678,7 @@ void main() {
           expect(stored.revision, expectedDetailRevision);
 
           await installUpdateCounter();
-          final refresh = SubsonicSongRefresh(
+          final refresh = CloudSongRefresh(
             db,
             traitsOf: testTraitsOf,
             providerFor: (uid) => uid == subsonicUid ? server.provider : null,
@@ -1748,7 +1748,7 @@ void main() {
       };
 
       // Confirm default rules would diverge on both artist splitting and keep-whole.
-      final defaultBuilt = buildSubsonicTrackRow(
+      final defaultBuilt = buildServerTagsRow(
         sourceId: subsonicSourceId,
         sourceUid: subsonicUid,
         locator: 'split-1',
@@ -1824,7 +1824,7 @@ void main() {
 
       // Change only an unrelated fingerprinted field so refresh must rebuild.
       rawSong['musicBrainzId'] = 'mb-changed';
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,

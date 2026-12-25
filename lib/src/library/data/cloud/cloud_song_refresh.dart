@@ -2,15 +2,15 @@ import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
-import '../../../../database/database.dart' hide TrackEdits;
-import '../../../domain/scan/read_rules.dart';
-import '../../../domain/scan/tag_read.dart';
-import '../../../domain/tags/extra_tags.dart'
+import '../../../database/database.dart' hide TrackEdits;
+import '../../domain/scan/read_rules.dart';
+import '../../domain/scan/tag_read.dart';
+import '../../domain/tags/extra_tags.dart'
     show mergeExtraTags, replayGainEquals, updateExtraTagsReplayGain;
-import '../../../domain/tags/track_edits.dart' show TrackSource;
-import '../../edits/track_edits_store.dart';
-import 'subsonic_cover_import.dart';
-import 'subsonic_row_builder.dart';
+import '../../domain/tags/track_edits.dart' show TrackSource;
+import '../edits/track_edits_store.dart';
+import 'cloud_row_builder.dart';
+import 'subsonic/subsonic_cover_import.dart';
 
 typedef _Target = ({
   int sourceId,
@@ -27,8 +27,8 @@ typedef _Target = ({
 });
 
 /// Explicit playback/detail refresh only. The first caller owns cancellation.
-final class SubsonicSongRefresh {
-  SubsonicSongRefresh(
+final class CloudSongRefresh {
+  CloudSongRefresh(
     this.db, {
     required this.providerFor,
     required this.traitsOf,

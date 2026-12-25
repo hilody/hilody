@@ -266,7 +266,7 @@ void main() {
     final asked = <TrackId>[];
     final (host, container) = await _open(
       tester,
-      extra: [cloudSubsonicSongRefreshProvider.overrideWithValue(asked.add)],
+      extra: [cloudSongRefreshProvider.overrideWithValue(asked.add)],
       registry: ExtensionRegistry()..install(const [OnlineExtension()]),
     );
     await host.run(

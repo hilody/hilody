@@ -11,7 +11,7 @@ import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
@@ -1333,7 +1333,7 @@ void main() {
           }
           final dir = Directory.systemTemp.createTempSync('sub_refresh_');
           addTearDown(() => dir.deleteSync(recursive: true));
-          final refresh = SubsonicSongRefresh(
+          final refresh = CloudSongRefresh(
             db,
             traitsOf: testTraitsOf,
             providerFor: (_) => server.provider,
@@ -1401,7 +1401,7 @@ void main() {
           },
         );
       });
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         store,
         traitsOf: testTraitsOf,
         providerFor: (_) => server.provider,
@@ -1485,7 +1485,7 @@ void main() {
       final cacheDir = Directory.systemTemp.createTempSync('hilody_sub_cov_');
       addTearDown(() => cacheDir.deleteSync(recursive: true));
 
-      final refresher = SubsonicSongRefresh(
+      final refresher = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? provider : null,

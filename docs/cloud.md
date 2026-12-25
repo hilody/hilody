@@ -79,7 +79,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
-  `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
+  `cloudLyricsOverride`, `cloudSongRefreshOverride`,
   `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
@@ -233,10 +233,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   only once loaded with play intent active, deduped by `(entryId, loadId)`,
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
   for live signed-in accounts whose source `refreshesSongs` schedules unawaited
-  `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
+  `CloudSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
-  logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
+  logged by kind/type only); `songDetailsProvider` (`cloudSongRefreshProvider`)
   and tapping a dimmed gone row (`cloudGoneRetryProvider`) share this
   throttle. A blocked source (`cloudSourceBlockProvider`) is asked for no song
   and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
@@ -285,8 +285,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   incoming host rate-limit pauses before and during the wait while keeping the
   shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
-- **Song identity, covers, refresh:** `buildSubsonicTrackRow`
-  (`subsonic_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
+- **Song identity, covers, refresh:** `buildServerTagsRow`
+  (`cloud_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
   item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
@@ -296,7 +296,7 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
-  `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
+  `CloudSongRefresh` (`cloud_song_refresh.dart`, wired via `CloudPlayTouch`,
   `songDetailsProvider`, and `cloudGoneRetryProvider`) asks the account's
   `SongRefreshProvider.fetchSong`, fetches covers with `fetchCover`, and runs
   coalesced refresh

@@ -1,13 +1,13 @@
 import 'package:hilody_source_api/hilody_source_api.dart';
 
-import '../../../domain/cloud/cloud_versions.dart';
-import '../../../domain/scan/read_rules.dart';
-import '../../../domain/scan/scan_diff.dart';
-import '../../../domain/scan/tag_read.dart';
-import '../../scan/track_row_builder.dart';
+import '../../domain/cloud/cloud_versions.dart';
+import '../../domain/scan/read_rules.dart';
+import '../../domain/scan/scan_diff.dart';
+import '../../domain/scan/tag_read.dart';
+import '../scan/track_row_builder.dart';
 
-/// Builds raw [TagFields] from normalized Subsonic song fields.
-TagFields subsonicTagFields({
+/// Builds raw [TagFields] from normalized source song fields.
+TagFields serverTagFields({
   String? title,
   List<String> artists = const [],
   String? album,
@@ -43,12 +43,12 @@ TagFields subsonicTagFields({
   rgAlbumPeak: rgAlbumPeak,
 );
 
-/// Builds a `tracks` snapshot row from normalized Subsonic song fields.
+/// Builds a `tracks` snapshot row from normalized source song fields.
 ///
 /// Shared by cloud browse writes and playback detail refresh so both paths
 /// apply identical tag mapping and [LibraryReadRules], while keeping server
 /// file paths out of `rel_path`.
-BuiltTrack buildSubsonicTrackRow({
+BuiltTrack buildServerTagsRow({
   required int sourceId,
   required String sourceUid,
   required String locator,
@@ -90,7 +90,7 @@ BuiltTrack buildSubsonicTrackRow({
   tagsVersion: cloudTagsVersion,
   read: TagRead(
     path: '',
-    fields: subsonicTagFields(
+    fields: serverTagFields(
       title: title,
       artists: artists,
       album: album,
@@ -116,7 +116,7 @@ TagFields? cloudItemTagFields(CloudSongItem item) {
   final tags = item.serverTags;
   return tags == null
       ? null
-      : subsonicTagFields(
+      : serverTagFields(
           title: tags.title,
           artists: tags.artists,
           album: tags.album,
@@ -146,7 +146,7 @@ BuiltTrack buildCloudItemRow(
   TagFields? overrideFields,
 }) {
   final tags = item.serverTags;
-  return buildSubsonicTrackRow(
+  return buildServerTagsRow(
     sourceId: sourceId,
     sourceUid: sourceUid,
     locator: item.locator,

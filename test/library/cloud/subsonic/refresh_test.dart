@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
@@ -68,7 +68,7 @@ void main() {
   late int id, source;
   late Map<String, Object> song;
   late _Importer importer;
-  late SubsonicSongRefresh refresh;
+  late CloudSongRefresh refresh;
   late SubsonicProvider? provider;
   late List<String> failures;
   int? code;
@@ -128,7 +128,7 @@ void main() {
     });
     importer = _Importer();
     provider = server.provider;
-    refresh = SubsonicSongRefresh(
+    refresh = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
@@ -274,7 +274,7 @@ void main() {
     song['albumArtists'] = [
       {'name': 'Duo/Band'},
     ];
-    final customRefresh = SubsonicSongRefresh(
+    final customRefresh = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
@@ -347,7 +347,7 @@ void main() {
       locator: 'a.mp3',
     );
     final asked = <String>[];
-    await SubsonicSongRefresh(
+    await CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) {
@@ -435,7 +435,7 @@ void main() {
     'unchanged revision still imports missing artwork when cover_key is null',
     () async {
       song['coverArt'] = 'art-same';
-      final failingRefresh = SubsonicSongRefresh(
+      final failingRefresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == 'account' ? provider : null,
@@ -457,7 +457,7 @@ void main() {
 
   test('refresh runs library album grouping pass for old and new albums when album changes', () async {
     final passedKeys = <Set<String>>[];
-    final groupingRefresh = SubsonicSongRefresh(
+    final groupingRefresh = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? provider : null,
@@ -480,7 +480,7 @@ void main() {
 
   Future<
     ({
-      SubsonicSongRefresh refresher,
+      CloudSongRefresh refresher,
       Completer<void> started,
       Completer<void> release,
       SubsonicProvider heldProvider,
@@ -531,7 +531,7 @@ void main() {
       SubsonicClient.login(http, addr, 'u', 'p'),
     );
     SubsonicProvider? current = heldProvider;
-    final refresher = SubsonicSongRefresh(
+    final refresher = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'account' ? current : null,

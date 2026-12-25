@@ -152,7 +152,7 @@ class _App {
   /// A new touch each time, so the refresh throttle does not hold it back.
   void refresh(TrackId id) {
     container.invalidate(cloudPlayTouchProvider);
-    container.read(cloudPlayTouchProvider).refreshSubsonicSong(id);
+    container.read(cloudPlayTouchProvider).refreshSong(id);
   }
 
   Future<void> reaches(bool Function(Track) test) =>

@@ -14,7 +14,7 @@ import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
@@ -175,7 +175,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (uid) async => touched.add(uid),
-      refreshSubsonic: (id) async => refreshed.add(id),
+      refreshTrack: (id) async => refreshed.add(id),
       isAccountReady: (_) => true,
       now: () => clock,
     );
@@ -272,7 +272,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: h.db,
       touchAccount: (uid) async => touched.add(uid),
-      refreshSubsonic: (id) async => refreshed.add(id),
+      refreshTrack: (id) async => refreshed.add(id),
       isAccountReady: (_) => true,
       now: () => clock,
     );
@@ -377,7 +377,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
-      refreshSubsonic: (id) async => refreshed.add(id),
+      refreshTrack: (id) async => refreshed.add(id),
       isAccountReady: (_) => ready,
     );
 
@@ -387,12 +387,12 @@ void main() {
 
     // Once signed back in, opening Song Info or playing refreshes once.
     ready = true;
-    touch.refreshSubsonicSong(TrackId(trackId));
+    touch.refreshSong(TrackId(trackId));
     await until(() => refreshed.length == 1, what: 'refresh after sign-in');
     expect(refreshed, [trackId]);
 
     // Second call in same session is throttled.
-    touch.refreshSubsonicSong(TrackId(trackId));
+    touch.refreshSong(TrackId(trackId));
     await pumpEventQueue();
     expect(refreshed, [trackId]);
   });
@@ -439,7 +439,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
-      refreshSubsonic: (id) async => refreshed.add(id),
+      refreshTrack: (id) async => refreshed.add(id),
       isAccountReady: (_) => true,
     );
     final container = ProviderContainer(
@@ -448,9 +448,7 @@ void main() {
         extensionRegistryProvider.overrideWithValue(
           ExtensionRegistry()..install(const [OnlineExtension()]),
         ),
-        cloudSubsonicSongRefreshProvider.overrideWithValue(
-          touch.refreshSubsonicSong,
-        ),
+        cloudSongRefreshProvider.overrideWithValue(touch.refreshSong),
       ],
     );
     addTearDown(container.dispose);
@@ -505,8 +503,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async => fail('must not touch after failed lookup'),
-      refreshSubsonic: (_) async =>
-          fail('must not refresh after failed lookup'),
+      refreshTrack: (_) async => fail('must not refresh after failed lookup'),
       isAccountReady: (_) => true,
       onError: (e, _) => errors.add(e),
     );
@@ -521,7 +518,7 @@ void main() {
     // Disposing suppresses subsequent events.
     touch.dispose();
     touch.onOpenedPlaying(const (entryId: 2, trackId: TrackId(2), loadId: 2));
-    touch.refreshSubsonicSong(const TrackId(2));
+    touch.refreshSong(const TrackId(2));
     await pumpEventQueue();
     expect(errors, hasLength(1));
   });
@@ -566,7 +563,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) => touchGate.future,
-      refreshSubsonic: (id) {
+      refreshTrack: (id) {
         if (id == t2) return sourceErrGate.future;
         return genericErrGate.future;
       },
@@ -575,8 +572,8 @@ void main() {
     );
 
     touch.onOpenedPlaying((entryId: 1, trackId: TrackId(t1), loadId: 1));
-    touch.refreshSubsonicSong(TrackId(t2), uid: 'src:sub-late');
-    touch.refreshSubsonicSong(TrackId(t3), uid: 'src:sub-late');
+    touch.refreshSong(TrackId(t2), uid: 'src:sub-late');
+    touch.refreshSong(TrackId(t3), uid: 'src:sub-late');
     await pumpEventQueue();
 
     // Dispose while all three async callbacks are still pending.
@@ -597,7 +594,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: closedDb,
       touchAccount: (_) async {},
-      refreshSubsonic: (_) async {},
+      refreshTrack: (_) async {},
       isAccountReady: (_) => true,
       onError: (e, _) => lookupErrors.add(e),
     );
@@ -606,7 +603,7 @@ void main() {
       trackId: TrackId(1),
       loadId: 1,
     ));
-    lookupTouch.refreshSubsonicSong(const TrackId(2));
+    lookupTouch.refreshSong(const TrackId(2));
     lookupTouch.dispose();
     await pumpEventQueue();
     expect(lookupErrors, isEmpty);
@@ -768,7 +765,7 @@ void main() {
       await h.close();
     });
 
-    final refresher = SubsonicSongRefresh(
+    final refresher = CloudSongRefresh(
       h.db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => sessions
@@ -790,7 +787,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: h.db,
       touchAccount: (_) async {},
-      refreshSubsonic: (id) => refresher.refresh(id),
+      refreshTrack: (id) => refresher.refresh(id),
       isAccountReady: (_) => true,
     );
     addTearDown(touch.dispose);
@@ -947,7 +944,7 @@ void main() {
         (SourceAddress.parse(hostUrl) as Ok<SourceAddress, Object>).value;
     final subClient = SubsonicClient.login(http, address, 'alice', 'pass');
     final subProvider = SubsonicProvider(subClient);
-    final refresher = SubsonicSongRefresh(
+    final refresher = CloudSongRefresh(
       db,
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'src:sub-replay' ? subProvider : null,
@@ -960,7 +957,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
-      refreshSubsonic: (id) => refresher.refresh(id),
+      refreshTrack: (id) => refresher.refresh(id),
       isAccountReady: (_) => true,
       now: () => clock,
     );
@@ -1024,7 +1021,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: h.db,
       touchAccount: (_) async {},
-      refreshSubsonic: (id) async => refreshed.add(id),
+      refreshTrack: (id) async => refreshed.add(id),
       isAccountReady: (_) => true,
     );
     addTearDown(touch.dispose);
@@ -1272,7 +1269,7 @@ void main() {
       db: db,
       traitsOf: testTraitsOf,
       touchAccount: (_) async => calls.add('touch'),
-      refreshSubsonic: (_) async => calls.add('refresh'),
+      refreshTrack: (_) async => calls.add('refresh'),
       importWebDavCover: (_, _, _, _) async => calls.add('cover'),
       isAccountReady: (_) => true,
     );
@@ -1331,7 +1328,7 @@ void main() {
       traitsOf: testTraitsOf,
       db: db,
       touchAccount: (_) async {},
-      refreshSubsonic: (_) async {},
+      refreshTrack: (_) async {},
       importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
         imported.add((sourceId, uid, coverLocator, coverSrc));
       },

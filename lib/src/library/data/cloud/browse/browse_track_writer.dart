@@ -23,8 +23,8 @@ import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
+import '../cloud_row_builder.dart';
 import '../subsonic/subsonic_cover_import.dart';
-import '../subsonic/subsonic_row_builder.dart';
 import '../webdav/webdav_browse_cover_import.dart';
 
 /// Most browsed songs one [BrowseTrackWriter.addToLibrary] call takes.
@@ -608,7 +608,7 @@ class BrowseTrackWriter {
     if (relinkGone &&
         (traitsOf(source.kind)?.refreshesSongs ?? false) &&
         newRemote.isNotEmpty) {
-      remainingNewRemote = await _relinkGoneSubsonic(
+      remainingNewRemote = await _relinkGone(
         source: source,
         items: newRemote,
         now: now,
@@ -711,7 +711,7 @@ class BrowseTrackWriter {
     return out;
   }
 
-  Future<List<CloudSongItem>> _relinkGoneSubsonic({
+  Future<List<CloudSongItem>> _relinkGone({
     required Source source,
     required List<CloudSongItem> items,
     required int now,

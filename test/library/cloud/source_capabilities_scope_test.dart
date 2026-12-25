@@ -5,7 +5,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/hilody.dart' show cloudSubsonicRefreshOverride;
+import 'package:hilody/hilody.dart' show cloudSongRefreshOverride;
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
@@ -101,7 +101,7 @@ void _scoped(String name, String kind, Future<void> Function(_App app) body) {
           subsonicCoverImportProvider.overrideWithValue(
             SubsonicCoverImport(db, dir.path, importer: _Importer()),
           ),
-          cloudSubsonicRefreshOverride,
+          cloudSongRefreshOverride,
           cloudServicesOverride(
             limiter: limiter,
             metered: () => false,

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
@@ -257,7 +257,7 @@ void main() {
         final temp = await Directory.systemTemp.createTemp('subsonic-');
         addTearDown(() => temp.delete(recursive: true));
         final provider = SubsonicProvider(client);
-        final refresh = SubsonicSongRefresh(
+        final refresh = CloudSongRefresh(
           db,
           traitsOf: testTraitsOf,
           providerFor: (_) => provider,
