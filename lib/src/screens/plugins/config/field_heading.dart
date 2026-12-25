@@ -54,24 +54,3 @@ class FieldHeading extends StatelessWidget {
     );
   }
 }
-
-/// A line of text under a field in the error colour.
-class FieldErrorLine extends StatelessWidget {
-  const FieldErrorLine(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x1),
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
-        ),
-      ),
-    );
-  }
-}

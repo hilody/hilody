@@ -94,7 +94,7 @@ void main() {
     client.details.single.answer(detailOk(tracks: ['a', 'b', 'c']));
     expect(await result, OnlinePlayResult.played);
     expect(writer.written.single, ['a', 'b', 'c']);
-    expect(plays().single.startIndex, 0);
+    expect(plays().single.startIndex, isNull);
     expect(plays().single.shuffle, isFalse);
     // The queue is named after the album, and no library key is claimed.
     expect(plays().single.context.kind, PlayContextKind.album);

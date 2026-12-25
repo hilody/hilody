@@ -138,7 +138,7 @@ class KFastScrollBarState extends RawScrollbarState<KFastScrollBar> {
         0.0,
         p.maxScrollExtent,
       ),
-      duration: KMotion.fast,
+      duration: KMotion.duration(context, KMotion.fast),
       curve: Curves.easeInOut,
     );
   }

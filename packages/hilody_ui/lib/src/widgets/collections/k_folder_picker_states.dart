@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
 import '../k_row_edges.dart';
+import '../k_spinner.dart';
 import 'k_folder_picker_source.dart';
 
 /// Spinner with an optional sentence, announced as a live-region status.
@@ -34,15 +35,7 @@ class KFolderPickerLoading extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: KSpace.x3,
             children: [
-              SizedBox(
-                width: KSpace.x6,
-                height: KSpace.x6,
-                // Reduced motion: a still arc instead of a spinning one.
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  value: MediaQuery.disableAnimationsOf(context) ? 0.25 : null,
-                ),
-              ),
+              const KSpinner(size: KSpace.x6),
               if (caption != null)
                 Text(
                   caption,

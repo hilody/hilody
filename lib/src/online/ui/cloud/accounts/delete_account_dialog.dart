@@ -51,7 +51,6 @@ Future<void> deleteAccount(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l.cloudSafe),
               Builder(
                 builder: (context) =>
                     drawLocalCopies(
@@ -60,6 +59,7 @@ Future<void> deleteAccount(
                     ) ??
                     const SizedBox.shrink(),
               ),
+              Text(l.cloudSafe),
             ],
           ),
         },

@@ -102,7 +102,7 @@ class TranslateStatusLine extends ConsumerWidget {
         final partial = view.linesTotal > 0 && view.map.isNotEmpty;
         final text = partial
             ? TranslateStatusText(
-                icon: KIcons.offline,
+                icon: KIcons.errorCircle,
                 title: l10n.lyricsTranslatePartialTitle(
                   view.linesDone,
                   view.linesTotal,

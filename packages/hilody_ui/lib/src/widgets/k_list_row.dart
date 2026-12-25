@@ -71,6 +71,9 @@ class KListRow extends StatelessWidget {
           shape: KShape.of(edges.corners(KRadius.md)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
+            hoverColor: KRowColors.hover(scheme.onSurface),
+            focusColor: KRowColors.press(scheme.onSurface),
+            highlightColor: KRowColors.press(scheme.onSurface),
             autofocus: autofocus && enabled,
             onTap: enabled ? onTap : null,
             child: ConstrainedBox(
@@ -168,9 +171,9 @@ class KListRow extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 customBorder: KInsetShape(KShape.of(corners), _denseBand),
-                hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-                focusColor: scheme.onSurface.withValues(alpha: 0.10),
-                highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+                hoverColor: KRowColors.hover(scheme.onSurface),
+                focusColor: KRowColors.press(scheme.onSurface),
+                highlightColor: KRowColors.press(scheme.onSurface),
                 autofocus: autofocus && enabled,
                 onTap: enabled ? onTap : null,
                 child: ConstrainedBox(

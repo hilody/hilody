@@ -32,13 +32,11 @@ class LyricsStatusLine extends StatelessWidget {
                 failReasonShort(l10n, reason),
                 timeOfDayText(retryAt),
               ),
-        // KIcons names the error circle `offline` and the clock
-        // `comingSoon`; the glyphs are what these two states need.
-        KIcons.offline,
+        KIcons.errorCircle,
       ),
       LyricsLookupPaused(:final until) => (
         l10n.lyricsStatusPaused(timeOfDayText(until)),
-        KIcons.comingSoon,
+        KIcons.clock,
       ),
       LyricsNotFound(:final asked) => (
         asked == 0 ? l10n.lyricsStatusAllOff : l10n.lyricsStatusNotFound(asked),

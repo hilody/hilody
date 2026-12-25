@@ -115,7 +115,7 @@ void main() {
       );
       expect(await result, OnlinePlayResult.played);
       expect(writer.written.single, ['seed', 'a', 'b']);
-      expect(plays().single.startIndex, 0);
+      expect(plays().single.startIndex, isNull);
       // A radio is the plugin's, whatever page it started on.
       expect(plays().single.context.kind, PlayContextKind.queue);
       expect(plays().single.context.label, 'Audius');

@@ -86,6 +86,7 @@ class FakeInstallOps implements InstallOps {
       const UpdateRun(Installed('id-demo', InstallOutcome.updated), version: 4);
   Future<UpdateAllState> Function() onUpdateAll = () async =>
       const UpdateAllState();
+  bool previewThrows = false;
   RemovePreview? preview = const RemovePreview(
     installId: 'id-demo',
     name: 'Demo',
@@ -147,7 +148,8 @@ class FakeInstallOps implements InstallOps {
   }
 
   @override
-  Future<RemovePreview?> removePreview(String installId) async => preview;
+  Future<RemovePreview?> removePreview(String installId) async =>
+      previewThrows ? throw StateError('no database') : preview;
   @override
   Future<RemoveResult> remove(String installId) async {
     removed.add(installId);

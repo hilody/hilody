@@ -119,7 +119,7 @@ class HistoryActions {
 
   Future<bool> _play(
     List<TrackId> ids, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContextKind kind,
     String? label,

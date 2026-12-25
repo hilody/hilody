@@ -243,6 +243,7 @@ class _RenameFieldState extends State<_RenameField> {
         }
         return KeyEventResult.ignored;
       },
+      // reuse-ok: raw-text-field: renames in place, inside the row
       child: TextField(
         controller: _controller,
         autofocus: true,
