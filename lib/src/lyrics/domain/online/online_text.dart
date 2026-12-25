@@ -22,6 +22,9 @@ class OnlineText {
 
   /// Optional plugin-provided reading aligned to [lines]. Null when none.
   final LyricsReading? reading;
+
+  /// At least one line has a time for each of its words.
+  bool get wordTimed => lines.any((line) => line.words.isNotEmpty);
 }
 
 /// Parses stored or fetched online lyrics: [synced] is parsed as timed LRC

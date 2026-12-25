@@ -6,6 +6,8 @@ import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/domain/online/online_cache_pick.dart';
 import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
 import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
 
 final _now = DateTime.utc(2026, 11, 23, 12);
 
@@ -119,5 +121,55 @@ void main() {
 
   test('a source that is not in the list is ignored', () {
     expect(_from([_row('z', text: synced)]), isNull);
+  });
+
+  OnlineText worded({LyricsReading? reading}) => OnlineText(
+    const [
+      LyricLine(
+        Duration.zero,
+        'w',
+        words: [LyricWord(Duration.zero, Duration(seconds: 1), 0, 1)],
+      ),
+    ],
+    synced: true,
+    reading: reading,
+  );
+
+  test('word times of this recording win over a line-timed result above', () {
+    List<OnlineCacheEntry> cache(int? ms) => [
+      _row('a', text: synced, durationMs: 200000),
+      _row('b', text: worded(), durationMs: ms),
+    ];
+    expect(_from(cache(200400)), 'b:synced');
+    expect(_from(cache(202000)), 'a:synced');
+    expect(_from(cache(201000)), 'a:synced');
+    expect(_from(cache(null)), 'a:synced');
+  });
+
+  test('word times never drop the plugin reading of the chosen result', () {
+    final reading = LyricsReading(
+      source: const PluginReadingSource(
+        installId: 'a',
+        pluginName: 'a',
+        pluginVersion: '1',
+      ),
+      language: 'ja-Latn',
+      byText: const {'s': LineReading(text: 'x')},
+    );
+    final read = OnlineText(synced.lines, synced: true, reading: reading);
+    expect(
+      _from([
+        _row('a', text: read),
+        _row('b', text: worded(), durationMs: 200000),
+      ]),
+      'a:synced',
+    );
+    expect(
+      _from([
+        _row('a', text: read),
+        _row('b', text: worded(reading: reading), durationMs: 200000),
+      ]),
+      'b:synced',
+    );
   });
 }

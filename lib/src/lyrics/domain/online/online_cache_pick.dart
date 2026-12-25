@@ -38,6 +38,14 @@ bool durationFits(int? remoteMs, Duration? trackDuration) {
   return (diff.isNegative ? -diff : diff) <= maxDurationDelta;
 }
 
+/// Whether a result of [remoteMs] was made for this very recording: less than
+/// a second off the track, both lengths known. Word times of another cut drift.
+bool durationExact(int? remoteMs, Duration? trackDuration) {
+  if (remoteMs == null || trackDuration == null) return false;
+  final diff = Duration(milliseconds: remoteMs) - trackDuration;
+  return diff.abs() < const Duration(seconds: 1);
+}
+
 /// The cached answer of a source that is still a miss: a fresh "not found",
 /// or a result with neither lyrics nor the instrumental flag (a miss whatever
 /// its age, so it never causes a new lookup).
@@ -98,7 +106,9 @@ int? shownSourceIndex(TrackLyrics? cached, List<LyricsSource> sources) {
 }
 
 /// The state a cached result of a known source gives, or null: the first
-/// usable result with synced text, else the first with any text, else the
+/// usable result with word times of this very recording ([durationExact];
+/// not when it would drop the plugin reading of the result chosen by the rest
+/// of this rule), else the first usable result with synced text, else the first with any text, else the
 /// first instrumental, each in the order of [sources]. "Synced" is what the
 /// parsed text says, not the column it was stored in. A duration further than
 /// [maxDurationDelta] from [trackDuration] and a result the track refused are
@@ -131,15 +141,27 @@ TrackLyrics? lyricsFromCache(
             durationFits(e.remoteDurationMs, trackDuration))
           (e, s),
   ];
-  for (final wantSynced in [true, false]) {
-    for (final (e, s) in usable) {
-      final text = e.text;
-      if (text != null && (!wantSynced || text.synced)) {
-        return LyricsShown(
-          onlineLyricsOf(text, refOf(e, s, withReading: true)),
-        );
-      }
-    }
+  LyricsShown shown(OnlineCacheEntry e, LyricsSource s) =>
+      LyricsShown(onlineLyricsOf(e.text!, refOf(e, s, withReading: true)));
+  final withText = [
+    for (final r in usable)
+      if (r.$1.text != null) r,
+  ];
+  final plain =
+      withText.where((r) => r.$1.text!.synced).firstOrNull ??
+      withText.firstOrNull;
+  if (plain != null) {
+    final worded = withText
+        .where(
+          (r) =>
+              r.$1.text!.synced &&
+              r.$1.text!.wordTimed &&
+              durationExact(r.$1.remoteDurationMs, trackDuration) &&
+              (plain.$1.reading == null || r.$1.reading != null),
+        )
+        .firstOrNull;
+    final (e, s) = worded ?? plain;
+    return shown(e, s);
   }
   for (final (e, s) in usable) {
     if (e.instrumental) return LyricsInstrumental(refOf(e, s));
