@@ -1,3 +1,5 @@
+import 'package:hilody/src/library/ui/saved_queues/live_queue_row.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,6 +64,7 @@ Future<SavedQueueHarness> pumpSavedQueues(
   bool animations = true,
   Brightness brightness = Brightness.light,
   FakePlaybackCommands? playback,
+  VoidCallback? onLiveQueue,
   List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -121,7 +124,7 @@ Future<SavedQueueHarness> pumpSavedQueues(
               textScaler: TextScaler.linear(textScale),
               disableAnimations: !animations,
             ),
-            child: child!,
+            child: LiveQueueScope(open: onLiveQueue ?? () {}, child: child!),
           ),
         ),
         routerConfig: router,

@@ -7751,6 +7751,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get savedQueueRemoveFailed => 'Không bỏ được các bài không còn';
 
   @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Đang phát · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Tạm dừng · $songs';
+  }
+
+  @override
   String get lyricsLabelTagSynced => 'Lời trong tag · Đồng bộ';
 
   @override

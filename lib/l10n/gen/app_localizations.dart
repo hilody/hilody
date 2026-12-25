@@ -11208,6 +11208,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t remove the missing songs'**
   String get savedQueueRemoveFailed;
 
+  /// No description provided for @savedQueueLivePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing · {songs}'**
+  String savedQueueLivePlaying(String songs);
+
+  /// No description provided for @savedQueueLivePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · {songs}'**
+  String savedQueueLivePaused(String songs);
+
   /// No description provided for @lyricsLabelTagSynced.
   ///
   /// In en, this message translates to:

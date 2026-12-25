@@ -6096,6 +6096,22 @@
     }
   },
   "savedQueueRemoveFailed": "Couldn't remove the missing songs",
+  "savedQueueLivePlaying": "Playing · {songs}",
+  "@savedQueueLivePlaying": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueueLivePaused": "Paused · {songs}",
+  "@savedQueueLivePaused": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsLabelTagSynced": "Lyrics in tag · Synced",
   "lyricsLabelTagPlain": "Lyrics in tag · Plain",
   "lyricsLabelLrcSynced": "LRC file · Synced",

@@ -8558,6 +8558,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedQueueRemoveFailed => 'Couldn\'t remove the missing songs';
 
   @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Playing · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Paused · $songs';
+  }
+
+  @override
   String get lyricsLabelTagSynced => 'Lyrics in tag · Synced';
 
   @override
