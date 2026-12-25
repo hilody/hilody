@@ -54,9 +54,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final (name, primary, own) in [
-    ('own colours', const SkinRgbColor(0x112233), true),
-    ('role colours', null, false),
+  for (final (name, primary) in [
+    ('own colours', const SkinRgbColor(0x112233)),
+    ('role colours', null),
   ]) {
     testWidgets('a scene with $name has a sentence and no options', (
       tester,
@@ -68,10 +68,7 @@ void main() {
         inSheet(find.text(l10n.skinsSeekBarSceneNoTuning)),
         findsOneWidget,
       );
-      expect(
-        inSheet(find.text(l10n.skinsSeekBarColourRoleOnly)),
-        own ? findsNothing : findsOneWidget,
-      );
+      expect(inSheet(find.text(l10n.skinsSeekBarColourRoleOnly)), findsNothing);
       expect(
         inSheet(find.text(l10n.settingsSeekBarSheetColourRow)),
         findsNothing,

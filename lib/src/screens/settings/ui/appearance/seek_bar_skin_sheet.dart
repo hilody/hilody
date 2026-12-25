@@ -197,11 +197,9 @@ class SeekBarSkinSheet extends ConsumerWidget {
       removeTooltip: l10n.skinsSeekBarRemove,
       onRemove: onRemove == null ? null : () => _remove(context, onRemove),
       children: [
-        if (skin.isScene) ...[
-          _note(context, l10n.skinsSeekBarSceneNoTuning),
-          if (!origin.ownColours)
-            _note(context, l10n.skinsSeekBarColourRoleOnly),
-        ] else ...[
+        if (skin.isScene)
+          _note(context, l10n.skinsSeekBarSceneNoTuning)
+        else ...[
           _colourRow(context, l10n, seekbar, origin, tuning, notifier),
           ...rows.build(),
         ],
