@@ -27,7 +27,7 @@ class RemoteTrackRef {
   final RemoteOrigin? _origin;
   RemoteOrigin get origin => _origin ?? PluginOrigin(_installId!);
   String get installId => (origin as PluginOrigin).installId;
-  String get sourceKind => switch (origin) {
+  String? get sourceKind => switch (origin) {
     CloudOrigin(:final kind) => kind,
     PluginOrigin() => 'plugin',
   };

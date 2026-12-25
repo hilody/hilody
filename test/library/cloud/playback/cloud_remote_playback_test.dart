@@ -12,6 +12,7 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
@@ -39,7 +40,9 @@ import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/listen_recorder.dart';
 import 'package:hilody/src/playback/state/player_controller.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
@@ -107,6 +110,23 @@ class _FakeCloudProvider implements StorageProvider {
     String? pageToken,
     required CancelToken cancel,
   }) async => const Ok(CloudFolderPage(folders: []));
+}
+
+/// Traits say songs can be refreshed, the provider cannot.
+class _MisfitSource implements CloudSource {
+  @override
+  String get kind => SourceKind.webdav;
+  @override
+  CloudSourceTraits get traits => const SubsonicSource().traits;
+  @override
+  StorageProvider open(CloudOpenRequest request) =>
+      _FakeCloudProvider((_, _, _, _) => throw StateError('never asked'));
+  @override
+  Object? browse(StorageProvider provider, String accountUid) => null;
+  @override
+  Result<String, SourceAddressError> normalizeRoot(String input) => Ok(input);
+  @override
+  bool sameServer(String rootA, String rootB) => rootA == rootB;
 }
 
 class _StepClock implements OpenClock {
@@ -579,6 +599,52 @@ void main() {
       expect(seeked.body, oggBytes.sublist(600, 900));
     },
   );
+
+  for (final (name, source, kind, cause) in [
+    ('no source', null, RemoteFailureKind.sourceRemoved, null),
+    (
+      'a source that does not fit its traits',
+      _MisfitSource(),
+      RemoteFailureKind.track,
+      RemoteFailureCause.other,
+    ),
+  ]) {
+    test('$name is not a login problem', () async {
+      final http = SourceHttpClient();
+      addTearDown(http.close);
+      final own = CloudAccountSessions(
+        db,
+        CloudConnections(
+          http: http,
+          sourceOf: (_) => source,
+          blockOf: (_) => null,
+        ),
+        isNeedsLogin: needsLoginUids.contains,
+        onAuthFailed: authFailedUids.add,
+      );
+      final port = CloudRemotePlayback(db: db, sessions: own);
+      addTearDown(() async {
+        await port.close();
+        await own.close();
+      });
+      final dav = await addCloudAccount(kind: SourceKind.webdav, name: 'N');
+      final id = TrackId(await addTrack(db, dav.id, locator: 'a.ogg'));
+      final stream =
+          (await LocalPlayableResolver(db, remote: port).resolve([id]))[id]!
+              as RemoteStream;
+
+      expect(
+        await port.openOptionsFor(
+          stream.uri,
+          abandoned: Completer<void>().future,
+        ),
+        isNull,
+      );
+      final failure = await port.failureOf(stream.uri);
+      expect((failure?.kind, failure?.cause), (kind, cause));
+      expect(authFailedUids, isEmpty);
+    });
+  }
 
   test('openOptionsFor records formatUnsupported, authRequired, gone and busy cleanly', () async {
     final sub = await addCloudAccount(

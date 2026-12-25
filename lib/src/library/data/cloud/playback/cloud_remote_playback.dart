@@ -96,7 +96,7 @@ class _OpenCall {
   void dispose() => _timer.cancel();
 }
 
-/// [RemotePlayback] for Subsonic and WebDAV cloud accounts through the shared
+/// [RemotePlayback] for every registered cloud source through the shared
 /// loopback stream proxy core.
 class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
   CloudRemotePlayback({
@@ -298,7 +298,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       key,
       RemoteFailure(
         RemoteFailureKind.busy,
-        origin: CloudOrigin(target.uid, kind: account?.kind ?? 'webdav'),
+        origin: CloudOrigin(target.uid, kind: account?.kind),
         sourceName: account?.name ?? '',
       ),
       seq: _seq++,
@@ -325,7 +325,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         url,
         call.seq,
         target.uid,
-        account?.kind ?? 'webdav',
+        account?.kind,
         account?.name ?? '',
         ProxyRefusal.serverDown,
       );
@@ -339,7 +339,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
           url,
           call.seq,
           target.uid,
-          'webdav',
+          null,
           '',
           ProxyRefusal.timeout,
         );
@@ -352,7 +352,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         url,
         call.seq,
         target.uid,
-        'webdav',
+        null,
         '',
         ProxyRefusal.sourceRemoved,
       );
@@ -559,19 +559,29 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     }
     p.locator = record.locator;
     p.knownSize = record.sizeBytes;
-    final provider = sessions
-        .providerFor(account.uid)
-        .fold<StorageProvider?>((p) => p, (_) => null);
-    if (provider == null) {
-      final current = sessions.live(account.uid);
-      if (current == null) return refused(ProxyRefusal.sourceRemoved);
-      return OpenFailed(
-        RemoteFailure(
-          RemoteFailureKind.authRequired,
-          origin: p.cloudOrigin,
-          sourceName: current.name,
-        ),
-      );
+    final StorageProvider provider;
+    switch (sessions.providerFor(account.uid)) {
+      case Ok(:final value):
+        provider = value;
+      case Err(:final error):
+        final current = sessions.live(account.uid);
+        if (current == null) return refused(ProxyRefusal.sourceRemoved);
+        return switch (error) {
+          // The player asks the resolver again, which knows the reason.
+          CloudProviderFailure.removed || CloudProviderFailure.notRegistered =>
+            refused(ProxyRefusal.sourceRemoved),
+          // A mistake in the source: only this song fails.
+          CloudProviderFailure.misconfigured => refused(ProxyRefusal.badAnswer),
+          CloudProviderFailure.notReady ||
+          CloudProviderFailure.needsLogin ||
+          CloudProviderFailure.failed => OpenFailed(
+            RemoteFailure(
+              RemoteFailureKind.authRequired,
+              origin: p.cloudOrigin,
+              sourceName: current.name,
+            ),
+          ),
+        };
     }
     var trackGone = false;
     final opener = CloudUpstreamOpener(
@@ -671,7 +681,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     String url,
     int seq,
     String uid,
-    String kind,
+    String? kind,
     String name,
     ProxyRefusal why,
   ) {
