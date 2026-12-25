@@ -3,10 +3,19 @@ import 'dart:math' as math;
 /// Distances of a swipe for a row of a given width: how far the finger must
 /// travel and how far the row follows it.
 class KSwipeGeometry {
-  const KSwipeGeometry({required this.width, required this.isRemove});
+  const KSwipeGeometry({
+    required this.width,
+    required this.isRemove,
+    this.removeShare = defaultRemoveShare,
+  });
 
   final double width;
   final bool isRemove;
+
+  /// Share of the row width a drag must cover (from the pointer-down point)
+  /// to remove the row.
+  final double removeShare;
+  static const double defaultRemoveShare = 0.7;
 
   /// Share of the row width the capped kind may travel, and its hard limit.
   static const double _cappedShare = 0.3;
@@ -15,10 +24,6 @@ class KSwipeGeometry {
   /// Trigger distance as a share of the cap (~20 % of the width when the cap
   /// is 30 %).
   static const double _triggerOfCap = 2 / 3;
-
-  /// Share of the row width a drag must cover (from the pointer-down point)
-  /// to remove the row.
-  static const double _removeShare = 0.7;
 
   /// Opacity of a moving row at the trigger (capped) and at the remove
   /// distance (remove).
@@ -29,7 +34,7 @@ class KSwipeGeometry {
   double get trigger => cap * _triggerOfCap;
 
   /// Finger travel that removes the row.
-  double get removeTravel => width * _removeShare;
+  double get removeTravel => width * removeShare;
 
   /// Finger travel at which a release acts (the remove distance, or the
   /// capped trigger when the side has an action).
