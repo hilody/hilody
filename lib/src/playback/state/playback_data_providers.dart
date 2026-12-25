@@ -16,8 +16,10 @@ import '../data/db_track_title_lookup.dart';
 import '../data/play_log_writer.dart';
 import '../data/remote_duration_writer.dart';
 import '../data/local_copy_resolver.dart';
+import '../data/local_file_check_io.dart';
 import '../data/playable_resolver.dart';
 import '../data/queue_repository.dart';
+import '../domain/local_file_check.dart';
 import '../domain/playable.dart';
 import '../domain/playback_focus.dart';
 import '../domain/remote_duration_store.dart';
@@ -90,6 +92,10 @@ final playLogWriterProvider = Provider<PlayLogWriter>(
 
 final remoteDurationStoreProvider = Provider<RemoteDurationStore>(
   (ref) => RemoteDurationWriter(ref.watch(appDatabaseProvider)),
+);
+
+final localFileCheckProvider = Provider<LocalFileCheck>(
+  (ref) => checkLocalFile,
 );
 
 final trackTitleLookupProvider = Provider<TrackTitleLookup>(

@@ -15,8 +15,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 ///
 /// [shuffleOnly] drops play and makes shuffle the filled button (an artist
 /// page has no single list to play from the top). [oneLine] keeps every button
-/// on one row with a 2 dp gap, never wrapping (a hero row that must fit 320 dp
-/// at any text size, since icon buttons do not grow with text).
+/// on one row with a 2 dp gap, never wrapping: a [labelled] filled button that
+/// has no room for its word becomes a round icon button.
 class PlayShuffleButtons extends StatelessWidget {
   const PlayShuffleButtons({
     super.key,
@@ -28,6 +28,7 @@ class PlayShuffleButtons extends StatelessWidget {
     this.trailing = const [],
     this.shuffleOnly = false,
     this.oneLine = false,
+    this.shuffleLabel,
   });
 
   final VoidCallback? onPlay;
@@ -50,8 +51,36 @@ class PlayShuffleButtons extends StatelessWidget {
   /// One non-wrapping row instead of a wrapping run.
   final bool oneLine;
 
+  /// The word on a [labelled] [shuffleOnly] button; the tooltip keeps the
+  /// full "shuffle play".
+  final String? shuffleLabel;
+
   /// Gap between buttons of a [oneLine] row.
   static const double oneLineGap = 2;
+
+  /// A filled button with [label]; on a [oneLine] row with no room for the
+  /// word, a round filled icon button.
+  Widget _filled(
+    IconData icon,
+    String label,
+    String tooltip,
+    VoidCallback? onPressed,
+  ) {
+    if (oneLine) {
+      return KFitLabelButton(
+        icon: icon,
+        label: label,
+        tooltip: tooltip,
+        onPressed: onPressed,
+      );
+    }
+    final button = FilledButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon),
+      label: Text(label, maxLines: 1, softWrap: false),
+    );
+    return tooltip == label ? button : Tooltip(message: tooltip, child: button);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,11 +106,7 @@ class PlayShuffleButtons extends StatelessWidget {
       ] else ...[
         if (!shuffleOnly)
           if (labelled)
-            FilledButton.icon(
-              onPressed: onPlay,
-              icon: const Icon(KIcons.play),
-              label: Text(playLabel),
-            )
+            _filled(KIcons.play, playLabel, playLabel, onPlay)
           else
             KIconButton.yieldSpace(
               child: IconButton.filled(
@@ -90,19 +115,28 @@ class PlayShuffleButtons extends StatelessWidget {
                 icon: const Icon(KIcons.play),
               ),
             ),
-        KIconButton.yieldSpace(
-          child: shuffleOnly
-              ? IconButton.filled(
-                  tooltip: l10n.libraryShuffle,
-                  onPressed: onShuffle,
-                  icon: const Icon(KIcons.shuffle),
-                )
-              : IconButton.filledTonal(
-                  tooltip: l10n.libraryShuffle,
-                  onPressed: onShuffle,
-                  icon: const Icon(KIcons.shuffle),
-                ),
-        ),
+        if (shuffleOnly && labelled && shuffleLabel != null)
+          _filled(KIcons.shuffle, shuffleLabel!, l10n.libraryShuffle, onShuffle)
+        else
+          KIconButton.yieldSpace(
+            child: shuffleOnly
+                ? IconButton.filled(
+                    tooltip: l10n.libraryShuffle,
+                    onPressed: onShuffle,
+                    icon: const Icon(KIcons.shuffle),
+                  )
+                : IconButton.filledTonal(
+                    // 40, not 48: a worded ▶ needs the room.
+                    style: oneLine && labelled
+                        ? IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          )
+                        : null,
+                    tooltip: l10n.libraryShuffle,
+                    onPressed: onShuffle,
+                    icon: const Icon(KIcons.shuffle),
+                  ),
+          ),
       ],
       ...trailing,
     ];
@@ -110,7 +144,11 @@ class PlayShuffleButtons extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: oneLineGap,
-        children: children,
+        // The labelled button is first: it takes what the others leave.
+        children: [
+          if (labelled) Flexible(child: children.first) else children.first,
+          ...children.skip(1),
+        ],
       );
     }
     // Wraps onto a second line when large text leaves no room side by side.

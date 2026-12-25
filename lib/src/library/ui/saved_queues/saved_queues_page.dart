@@ -9,6 +9,7 @@ import '../browse/library_list_scaffold.dart';
 import '../collections/collection_parts.dart';
 import '../history/history_page_frame.dart';
 import '../selection/selection_inset.dart';
+import 'live_queue_row.dart';
 import 'saved_queue_tile.dart';
 
 /// The Queue page of the Playlist tab: the queues the player replaced or
@@ -31,14 +32,24 @@ class SavedQueuesPage extends ConsumerWidget {
         context,
         async,
         (rows) => rows.isEmpty
-            ? KEmpty(
-                aboveDock: true,
-                icon: KIcons.queue,
-                message: l10n.savedQueueEmpty,
+            ? Column(
+                children: [
+                  const LiveQueueRow(),
+                  Expanded(
+                    child: KEmpty(
+                      aboveDock: true,
+                      icon: KIcons.queue,
+                      message: l10n.savedQueueEmpty,
+                    ),
+                  ),
+                ],
               )
             : _List(rows: rows),
         skeletonRows: true,
-        skeletonHeader: const _Note(),
+        skeletonHeader: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [LiveQueueRow(), _Note()],
+        ),
       ),
     );
   }
@@ -52,6 +63,7 @@ class _List extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomScrollView(
     slivers: [
+      const SliverToBoxAdapter(child: LiveQueueRow()),
       const SliverToBoxAdapter(child: _Note()),
       SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),

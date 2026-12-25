@@ -79,33 +79,73 @@ MenuSpec buildOnlineCardMenu({
             action: MenuAction.run(actions.shuffle),
           ),
         ],
-      if (hasPage && (library != null || save != null))
-        [
-          if (library != null)
-            MenuItemSpec(
-              MenuItemId.library,
-              icon: saved ? KIcons.removeFromLibrary : KIcons.addToLibrary,
-              title: saved
-                  ? l10n.libraryMenuRemoveFromLibrary
-                  : l10n.libraryMenuAddToLibrary,
-              action: MenuAction.run(library),
-            ),
-          if (save != null)
-            MenuItemSpec(
-              MenuItemId.playlistSaveAs,
-              icon: KIcons.playlistAdd,
-              title: l10n.onlineSaveAsPlaylist,
-              subtitle: l10n.onlineSaveHint,
-              action: MenuAction.run(save),
-            ),
-        ],
-      if (canCopyLink)
-        webLinkRows(
-          l10n,
-          sourceName: sourceName,
-          copy: actions.copyLink,
-          open: actions.openLink,
-        ),
+      ...onlineCollectionGroups(
+        l10n,
+        sourceName: sourceName,
+        library: hasPage ? library : null,
+        saved: saved,
+        save: hasPage ? save : null,
+        copyLink: canCopyLink ? actions.copyLink : null,
+        openLink: actions.openLink,
+      ),
     ],
   );
 }
+
+/// The rows a card menu and a page's ⋮ share, each only with its action:
+/// Library, playlist and save as a playlist; radio; copy link and open on the
+/// source. [asNewPlaylist] is the page's wording of the save row, which sits
+/// under "add to playlist".
+List<List<MenuItemSpec>> onlineCollectionGroups(
+  AppLocalizations l10n, {
+  required String sourceName,
+  required bool saved,
+  Future<void> Function(BuildContext context)? library,
+  Future<bool> Function(BuildContext context)? playlist,
+  Future<void> Function(BuildContext context)? save,
+  bool asNewPlaylist = false,
+  ({String subtitle, Future<void> Function(BuildContext context) run})? radio,
+  Future<void> Function(BuildContext context)? copyLink,
+  Future<void> Function(BuildContext context)? openLink,
+}) => [
+  [
+    if (library != null)
+      MenuItemSpec(
+        MenuItemId.library,
+        icon: saved ? KIcons.removeFromLibrary : KIcons.addToLibrary,
+        title: saved
+            ? l10n.libraryMenuRemoveFromLibrary
+            : l10n.libraryMenuAddToLibrary,
+        action: MenuAction.run(library),
+      ),
+    if (playlist != null)
+      MenuItemSpec(
+        MenuItemId.playlist,
+        icon: KIcons.playlistAdd,
+        title: l10n.libraryMenuAddToPlaylist,
+        action: MenuAction.runOver(playlist),
+      ),
+    if (save != null)
+      MenuItemSpec(
+        MenuItemId.playlistSaveAs,
+        icon: asNewPlaylist ? KIcons.libraryAdd : KIcons.playlistAdd,
+        title: asNewPlaylist
+            ? l10n.onlineSaveAsNewPlaylist
+            : l10n.onlineSaveAsPlaylist,
+        subtitle: l10n.onlineSaveHint,
+        action: MenuAction.run(save),
+      ),
+  ],
+  if (radio != null)
+    [
+      MenuItemSpec(
+        MenuItemId.radio,
+        icon: KIcons.startRadio,
+        title: l10n.onlinePageRadio,
+        subtitle: radio.subtitle,
+        action: MenuAction.run(radio.run),
+      ),
+    ],
+  if (copyLink != null && openLink != null)
+    webLinkRows(l10n, sourceName: sourceName, copy: copyLink, open: openLink),
+];

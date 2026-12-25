@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/shell/ui/playback_notice_listener.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -134,6 +135,18 @@ void main() {
   bool enabled(WidgetTester tester, String label) =>
       tester.widget<TextButton>(action(label)).onPressed != null;
 
+  StoppedAtFailure refused() => StoppedAtFailure(
+    'Blinding Lights',
+    const PlayFailure(
+      PlayFailureKind.refused,
+      sourceName: 'Audius',
+      code: '403',
+      cause: RemoteFailureCause.linkRefused,
+    ),
+    inRow: 1,
+    next: () {},
+  );
+
   const modes = [Brightness.light, Brightness.dark];
   String mode(Brightness b) => b == Brightness.light ? 'light' : 'dark';
 
@@ -208,27 +221,17 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('one track refused (403) with Thử lại', (tester) async {
+  testWidgets('stopped on a refused track (403) with Bài kế', (tester) async {
     final semantics = tester.ensureSemantics();
     for (final b in modes) {
-      await pumpPage(
-        tester,
-        TrackFailed(
-          'Blinding Lights',
-          sourceName: 'Audius',
-          cause: RemoteFailureCause.linkRefused,
-          code: '403',
-          retry: () {},
-        ),
-        brightness: b,
-      );
+      await pumpPage(tester, refused(), brightness: b);
       expect(
         find.text(
           vi.playbackNoticeFailedLink('Blinding Lights', 'Audius', '403'),
         ),
         findsOneWidget,
       );
-      expect(enabled(tester, vi.playbackNoticeRetry), true);
+      expect(enabled(tester, vi.playbackNoticeNextSong), true);
       await shot(tester, 'track403-${mode(b)}');
     }
     semantics.dispose();
@@ -248,17 +251,7 @@ void main() {
     expect(find.text(vi.playbackNoticePausedOffline), findsOneWidget);
     expect(action(vi.playbackNoticeRetry), findsOneWidget);
     await shot(tester, 'offline-200');
-    await pumpPage(
-      tester,
-      TrackFailed(
-        'Blinding Lights',
-        sourceName: 'Audius',
-        cause: RemoteFailureCause.linkRefused,
-        code: '403',
-        retry: () {},
-      ),
-      textScale: 2,
-    );
+    await pumpPage(tester, refused(), textScale: 2);
     await shot(tester, 'track403-200');
     await pumpPage(
       tester,

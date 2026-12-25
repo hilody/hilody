@@ -132,29 +132,37 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
     );
   }
 
-  Future<void> _openAddTo(CloudArtistDetail detail) async {
-    final cancel = _nextActionCancel();
-    final container = ProviderScope.containerOf(context, listen: false);
+  /// The songs of every album, for a ⋮ row; null once the page is left. It has
+  /// its own cancel token: a tap on Shuffle must not stop a save silently.
+  Future<List<CloudSongItem>?> _menuSongs(CloudArtistDetail detail) async {
+    if (!mounted) return null;
     final songs = await loadCloudArtistSongs(
-      container,
+      ProviderScope.containerOf(context, listen: false),
       context,
       kind: widget.kind,
       accountUid: widget.account.uid,
       accountName: widget.account.name,
       detail: detail,
       preferTopSongs: false,
-      cancel: cancel,
     );
-    if (songs == null || cancel.isCancelled || !mounted) return;
-    await openCloudAddToMenu(
-      context,
-      accountUid: widget.account.uid,
-      accountName: widget.account.name,
-      title: detail.artist.name,
-      isPlaylist: false,
-      songs: songs,
-    );
+    return mounted ? songs : null;
   }
+
+  Future<void> _openMenu(
+    CloudArtistDetail detail, {
+    required bool viaKeyboard,
+  }) => openCloudPageMenu(
+    context,
+    kind: widget.kind,
+    isArtist: true,
+    coverRef: detail.artist.coverRef,
+    viaKeyboard: viaKeyboard,
+    accountUid: widget.account.uid,
+    accountName: widget.account.name,
+    title: detail.artist.name,
+    isPlaylist: false,
+    loadSongs: () => _menuSongs(detail),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +238,7 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
               circle: true,
               placeholderIcon: KIcons.artists,
               actions: DetailHeroActions(
-                artist: false,
+                artist: true,
                 canPlay: canPlay,
                 onPlay: () => unawaited(
                   _playArtist(
@@ -248,10 +256,10 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
                     shuffle: true,
                   ),
                 ),
-                trailing: detailHeroTrailing(
-                  context,
-                  onAddTo: canPlay ? () => unawaited(_openAddTo(detail)) : null,
-                ),
+                onMenu: canPlay
+                    ? (_, {required viaKeyboard}) =>
+                          unawaited(_openMenu(detail, viaKeyboard: viaKeyboard))
+                    : null,
               ),
             ),
             slivers: [

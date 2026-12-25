@@ -66,6 +66,7 @@ extension _RemoteLoads on MediaKitEngine {
     await _start();
     _wantPlay = false;
     _tracker.reset();
+    _heldAppend = null;
     _afterEnd = false;
     _eof = false;
     _rawCurrent = false;
@@ -170,7 +171,7 @@ extension _RemoteLoads on MediaKitEngine {
     try {
       final out = await pending.outcome;
       if (out.result != OpenResult.options) return;
-      await _run(() async {
+      Future<void> append() async {
         if (_disposed ||
             pending.isAbandoned ||
             !identical(_open.next, pending) ||
@@ -181,7 +182,12 @@ extension _RemoteLoads on MediaKitEngine {
         // Nothing playing: appending would start the next unchecked.
         // The end already came: the controller loads the next itself and may
         // adopt this resolve, so it is not put into mpv.
-        if (s.idle || s.eofReached || _tracker.currentToken == null) return;
+        if (s.idle || _tracker.currentToken == null) return;
+        if (_mustHold(s)) {
+          _heldAppend = append;
+          return;
+        }
+        if (s.eofReached && _tracker.currentLoaded) return;
         pending.slotted = true;
         _open.releaseNext(pending);
         _keepOnlyCurrentSlot();
@@ -210,7 +216,9 @@ extension _RemoteLoads on MediaKitEngine {
           // Not registered (the append failed): nothing for the hook to pin.
           _slots.dropToken(next.token);
         }
-      });
+      }
+
+      await _run(append);
     } on Object catch (e, st) {
       _log.warning('remote next hand-over failed: ${e.runtimeType}', e, st);
     }
