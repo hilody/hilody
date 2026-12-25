@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
 import 'results_page_support.dart';
@@ -127,5 +131,24 @@ void main() {
     search.emit(const SearchEmpty());
     await tester.pumpAndSettle();
     expect(header().titleInContent, isFalse);
+  });
+
+  testWidgets('a plugin reported gone leaves to the page below', (
+    tester,
+  ) async {
+    final search = FakeSearch(const SearchLoading(), searchKey);
+    final h = await pumpOnline(
+      tester,
+      search: search,
+      overrides: resultsOverrides(FakePlay()),
+    );
+    unawaited(h.router.push(resultsLocation));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    search.emit(
+      const SearchFailed(OnlineFailure(OnlineFailureKind.pluginMissing)),
+    );
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/search/$sourceId');
   });
 }
