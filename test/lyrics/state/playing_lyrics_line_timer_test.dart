@@ -120,9 +120,53 @@ void main() {
     expect(line.read(), 1);
     await report(tester, 1900);
     expect(line.read(), 0);
-    // And the line comes again at its time.
+    // The song moves again: the line comes at its time.
+    await report(tester, 1905);
     await pass(tester, 100);
     expect(line.read(), 1);
+  });
+
+  testWidgets('a short seek back waits for the song', (tester) async {
+    await open(tester, 2100);
+    await report(tester, 1950);
+    await pass(tester, 280);
+    expect(line.read(), 0);
+  });
+
+  /// Passes real time up to the song reaching the line at 3 s, [ms] after its
+  /// last report, and expects the line to change then and not before.
+  Future<void> thirdLineIn(WidgetTester tester, int ms) async {
+    await pass(tester, ms - 10);
+    expect(line.read(), 1);
+    await pass(tester, 15);
+    expect(line.read(), 2);
+  }
+
+  testWidgets('after a short stall the next line is not early', (tester) async {
+    await open(tester, 2500);
+    // The song stood for 250 ms of the 400.
+    await pass(tester, 400);
+    await report(tester, 2650);
+    await thirdLineIn(tester, 350);
+  });
+
+  testWidgets('a speed the sound takes late leaves no lead', (tester) async {
+    await open(tester, 2200);
+    playback.speed.value = 2;
+    // The sound ran on at 1x for those 200 ms.
+    await pass(tester, 200);
+    await report(tester, 2400);
+    await thirdLineIn(tester, 300);
+  });
+
+  testWidgets('after a short seek back the next line is not early', (
+    tester,
+  ) async {
+    await open(tester, 2500);
+    await report(tester, 2350);
+    await pass(tester, 250);
+    await report(tester, 2360);
+    await thirdLineIn(tester, 640);
   });
 
   testWidgets('a new speed times the line again', (tester) async {

@@ -74,7 +74,7 @@ class _TimedLine extends Notifier<int> {
   int? _entryId;
   Timer? _timer;
 
-  /// The position of the last report, or of the line a timer reached since.
+  /// The position of the last report, moved on at a change of speed.
   late Duration _at;
 
   /// Real time since [_at] was so; faked with the timers in widget tests.
@@ -153,26 +153,29 @@ class _TimedLine extends Notifier<int> {
     final before = _reported;
     // The same position published again keeps it running on.
     if (at == before) return;
-    var next = at;
+    var line = _lyrics.lineAt(at);
     if (before != null && _playing && !_loading) {
-      // [_at] stands still while [_held].
-      final shown = _held ? _at : _now;
-      _held = reportStands(
-        held: _held,
-        running: true,
-        before: before,
-        at: at,
-        shown: shown,
-      );
-      // A late report a little behind keeps what is shown; a position behind
-      // the last report is a seek back, however short.
-      if (at >= before && at < shown && shown - at <= positionJump) {
-        next = shown;
+      // A position behind the last report is a seek back, however short.
+      _held =
+          at < before ||
+          reportStands(
+            held: _held,
+            running: true,
+            before: before,
+            at: at,
+            // [_at] stands still while [_held].
+            shown: _held ? _at : _now,
+          );
+      // A late report a little behind keeps the line, not the lead.
+      if (at >= before &&
+          line < _line &&
+          _lyrics.lines[_line].time - at <= positionJump) {
+        line = _line;
       }
     }
     _reported = at;
-    _moveTo(next);
-    _show(_lyrics.lineAt(next), first: first);
+    _moveTo(at);
+    _show(line, first: first);
     _arm();
   }
 
@@ -191,7 +194,6 @@ class _TimedLine extends Notifier<int> {
     if (time > _reported! + longestAhead) return;
     _timer = Timer((time - _now) * (1 / _speed), () {
       _timer = null;
-      _moveTo(time);
       _show(_lyrics.lineAt(time));
       _arm();
     });
