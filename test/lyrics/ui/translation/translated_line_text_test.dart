@@ -6,6 +6,7 @@ import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,6 +54,7 @@ Future<void> _pumpSwept(
   List<ReadingSegment> segments = const [
     ReadingSegment(srcStart: 0, srcEnd: 2, readStart: 0, readEnd: 5),
   ],
+  List<RubySpan> ruby = const [],
 }) {
   final position = ValueNotifier(Duration.zero);
   addTearDown(position.dispose);
@@ -66,7 +68,7 @@ Future<void> _pumpSwept(
           translationStyle: _under,
           originalStyle: _small,
           readingStyle: _small,
-          reading: LineReading(text: 'yozora', segments: segments),
+          reading: LineReading(text: 'yozora', ruby: ruby, segments: segments),
           sweep: (
             words: const [LyricWord(Duration.zero, Duration(seconds: 1), 0, 2)],
             position: current ? position : null,
@@ -106,6 +108,21 @@ void main() {
     expect(_colorOf(tester, 'yozora'), _small.color);
     expect(_colorOf(tester, '夜空'), _small.color);
     expect(_sweepOf('yozora'), findsOneWidget);
+  });
+
+  testWidgets('furigana is swept with its base text', (tester) async {
+    await _pumpSwept(
+      tester,
+      current: true,
+      ruby: const [RubySpan(start: 0, end: 2, text: 'よぞら')],
+    );
+    await tester.pumpAndSettle();
+    final sweep = find.ancestor(
+      of: find.byType(KRubyText),
+      matching: find.byType(KTextSweep),
+    );
+    expect(tester.widget<KTextSweep>(sweep).ruby, hasLength(1));
+    expect(tester.widget<KRubyText>(find.byType(KRubyText)).rubyColor, _sung);
   });
 
   testWidgets('a reading without segments is left as it is', (tester) async {

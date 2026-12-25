@@ -232,4 +232,34 @@ void main() {
       expect(scheduled(), isFalse);
     },
   );
+
+  testWidgets('it stands after loading until a report shows the song moving', (
+    tester,
+  ) async {
+    await open(tester);
+    playback.loading.value = LoadingKind.stalled;
+    await tester.pump();
+    playback.loading.value = LoadingKind.none;
+    await tester.pump();
+    await run(tester, 500);
+    expect(clock.value, _ms(2000));
+  });
+
+  testWidgets('a second seek does not let it run ahead', (tester) async {
+    await open(tester, at: 20000);
+    playback.report(5000);
+    await tester.pump();
+    playback.report(8000);
+    await tester.pump();
+    await run(tester, 500);
+    expect(clock.value, _ms(8000));
+  });
+
+  testWidgets('the frame after a long mute counts 100 ms at most', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.pump(_ms(700));
+    expect(clock.value, _ms(2100));
+  });
 }
