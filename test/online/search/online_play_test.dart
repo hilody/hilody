@@ -31,6 +31,7 @@ class _Play {
 class _FakeCommands implements PlaybackCommands {
   final plays = <_Play>[];
   final times = <int>[];
+  var starts = true;
   Object? failWith;
   final clock = Stopwatch()..start();
 
@@ -44,7 +45,7 @@ class _FakeCommands implements PlaybackCommands {
     times.add(clock.elapsedMicroseconds);
     if (failWith != null) throw failWith!;
     plays.add(_Play(tracks, startIndex, context));
-    return true;
+    return starts;
   }
 
   @override
@@ -177,6 +178,12 @@ void main() {
       expect(commands.plays, isEmpty);
     },
   );
+
+  test('a player that keeps its queue is told apart from a play', () async {
+    commands.starts = false;
+    final r = await action.playFrom(installId, 'Audius', songs(3), 0);
+    expect(r, OnlinePlayResult.declined);
+  });
 
   test('a player error or a bad index is a failure, not a throw', () async {
     commands.failWith = StateError('queue broke');
