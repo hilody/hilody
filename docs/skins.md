@@ -93,10 +93,30 @@ theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
     differently sized file refuses the install.
 - `thumb`: `size: [w, h]` (`4..32` dp), `anchor: [x, y]` (`0..1`), plus either
   sprite (`image`, `frames` `1..64`, `fps` `1..30`, `tint?`, `paused`) or Lottie
-  (`lottie`, `recolor?`, `paused` int or `"freeze"`).
+  (`lottie`, `recolor?`, `paused` int or `"freeze"`). Optional motion, each
+  number clamped with a warning:
+  - `bob: [dp 0..6, s 1..8]`: up and down, each way (across a bent track).
+  - `sway: [deg 0..15, s 1..8]`: tilts about `anchor`.
+  - `bounce: [dp 0..6, s 0.3..1]`: hops straight up at its own pace, as high
+    as the music is loud.
+  - `pulse: 0..0.4`: full size on the loudest beat, up to that share smaller
+    when quiet.
+  - `grow: [from, to]` (each `0.2..1`): the share of `size` at the start and
+    at the end of the song, even between, scaled about `anchor`; it follows the
+    position, so it also holds when paused and with reduced motion.
 - `emitter`: `image`, `size` (`w` `4..64`, `h` `4..72` dp), `rate` (`> 0..20`
   /s), `life` (`[min, max]` in `(0, 3.0]` s), `velocity` (`x`/`y` in
-  `-200..200` px/s), `tint?`, `spin` (`-720..720` deg/s), `fade` (bool).
+  `-200..200` px/s), `tint?`, `spin` (`-720..720` deg/s), `fade` (bool),
+  `follow?` (`"music"`: `rate` x `0.4` in the quietest part to x `2` in the
+  loudest, still at most 20 /s and 60 alive).
+  `area?` (`"bar"`: particles appear anywhere along the bar, at the top edge
+  when they fly down and at the bottom edge when they fly up; the bent bar
+  drops none of them).
+
+All motion stands still when paused (easing back in about 0.3 s), with reduced
+motion, on a bar that cannot seek and on a still preview card. Without a
+waveform `bounce` and `pulse` stand still at full size and `follow` drops at
+`rate`. A skin with none of these keys is drawn as before.
 
 Install parsing of `skin.json` uses lenient warning collection for unknown
 optional fields while strictly enforcing required structure, asset integrity,
