@@ -211,6 +211,7 @@ extension _Remote on PlayerController {
       origin: f?.origin ?? info.origin,
     );
   }
+
   /// The port's record of [uri], or null after [_failureTimeout] or an
   /// error. Bounded by a cancellable timer so the chain never freezes.
   Future<RemoteFailure?> _failureWithin(Uri uri) {

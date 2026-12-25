@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
-import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/local_file_check.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
@@ -171,23 +170,26 @@ void main() {
     expect(h.c.queueState.currentItem?.trackId, h.tracks[0]);
   });
 
-  test('a failure before songs known to be gone rests on the failure', () async {
-    final h = await make(tracks: 4, missing: [2, 3]);
-    await h.play();
-    await h.settle();
-    await opens(h);
-    await h.c.next();
-    await h.settle();
-    await fail(h);
+  test(
+    'a failure before songs known to be gone rests on the failure',
+    () async {
+      final h = await make(tracks: 4, missing: [2, 3]);
+      await h.play();
+      await h.settle();
+      await opens(h);
+      await h.c.next();
+      await h.settle();
+      await fail(h);
 
-    expect(h.c.queueState.current, 1);
-    expect(h.c.intent, PlayIntent.paused);
-    expect(h.notices.last, isA<StoppedAtFailure>());
-    expect(stop(h).title, 'T1');
-    expect(stop(h).next, isNull);
-    expect(h.notices.whereType<QueueEnd>(), isEmpty);
-    expect((await h.c.queueView.first).stopped, isFalse);
-  });
+      expect(h.c.queueState.current, 1);
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.notices.last, isA<StoppedAtFailure>());
+      expect(stop(h).title, 'T1');
+      expect(stop(h).next, isNull);
+      expect(h.notices.whereType<QueueEnd>(), isEmpty);
+      expect((await h.c.queueView.first).stopped, isFalse);
+    },
+  );
 
   test('two failures and fifty gone under repeat all end at once', () async {
     final h = await make(tracks: 52, missing: [for (var i = 2; i < 52; i++) i]);
