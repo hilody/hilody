@@ -217,11 +217,18 @@ export 'src/library/state/browse/detail_providers.dart'
         artistDetailProvider,
         composerDetailProvider;
 export 'src/library/state/browse/list_prefs_providers.dart'
-    show artistTabRoleProvider, libraryListViewsProvider;
+    show
+        DetailPageKey,
+        artistTabRoleProvider,
+        detailSortProvider,
+        libraryListViewsProvider;
 export 'src/library/state/browse/song_list_providers.dart'
     show SongListKey, songListDataProvider, trackRowLoaderProvider;
 export 'src/library/state/playlists/playlist_providers.dart'
-    show playlistDetailProvider, sortedPlaylistsProvider;
+    show
+        favoritesSummaryProvider,
+        playlistDetailProvider,
+        sortedPlaylistsProvider;
 export 'src/library/domain/playlists/playlist_sort.dart' show filterPlaylists;
 export 'src/library/domain/search/library_search.dart' show LibraryKeyMatches;
 export 'src/library/state/library_search_provider.dart'
