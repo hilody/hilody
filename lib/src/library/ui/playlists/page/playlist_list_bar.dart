@@ -38,15 +38,17 @@ class PlaylistListBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final lead = editLead;
+    final big = isBigText(MediaQuery.textScalerOf(context));
     final leading = Text(
       lead ?? countText,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: big ? null : 1,
+      overflow: big ? null : TextOverflow.ellipsis,
       style: theme.textTheme.labelLarge?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),
     );
     return KStickyBarSliver(
+      grow: isBigText(MediaQuery.textScalerOf(context)),
       height: KListSortFilterBar.heightFor(MediaQuery.textScalerOf(context)),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: libraryBarGutter(context)),

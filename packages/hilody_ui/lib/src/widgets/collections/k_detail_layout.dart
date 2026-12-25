@@ -117,13 +117,30 @@ class KStickyBarSliver extends StatelessWidget {
     super.key,
     required this.height,
     required this.child,
+    this.grow = false,
   });
 
   final double height;
   final Widget child;
 
+  /// [height] is only the minimum: the bar takes its child's height (a count
+  /// row that wraps at big text).
+  final bool grow;
+
   @override
   Widget build(BuildContext context) {
+    if (grow) {
+      return PinnedHeaderSliver(
+        child: _GroundedBar(
+          ground: KPageGround.maybeOf(context),
+          surface: Theme.of(context).colorScheme.surface,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: child,
+          ),
+        ),
+      );
+    }
     return SliverPersistentHeader(
       pinned: true,
       delegate: _BarDelegate(

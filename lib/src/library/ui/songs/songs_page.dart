@@ -75,7 +75,10 @@ class _SongsBarLeading extends ConsumerWidget {
         : input.filter.isNotEmpty && total != null
         ? l10n.libraryCountOf(shown, total, l10n.libraryUnitSongs)
         : l10n.librarySongCount(shown);
+    final big = isBigText(MediaQuery.textScalerOf(context));
     return Row(
+      // The bar may put its right group on a second line.
+      mainAxisSize: MainAxisSize.min,
       children: [
         PlayShuffleButtons(
           playLabel: l10n.libraryPlayAll,
@@ -92,8 +95,8 @@ class _SongsBarLeading extends ConsumerWidget {
               padding: const EdgeInsets.only(left: KSpace.x3),
               child: Text(
                 count,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: big ? null : 1,
+                overflow: big ? null : TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),

@@ -195,6 +195,9 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     final slivers = <Widget>[
       if (widget.hasSongs) ...[
         KStickyBarSliver(
+          // shortcut: fast scroll still counts one line; off by one row when
+          // the bar wraps. Measure the bar if that shows.
+          grow: isBigText(MediaQuery.textScalerOf(context)),
           height: barHeight,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),

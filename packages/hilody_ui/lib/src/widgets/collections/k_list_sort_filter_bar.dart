@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
+import '../../layout/large_text.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
+import '../k_end_wrap.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
 import '../k_tonal_toggle_button.dart';
@@ -16,6 +18,9 @@ import 'k_list_sort_chip.dart';
 /// ([sortLabel] only), the reverse button and the filter toggle (small icon
 /// buttons, the same on every shell). [height] tall on both shells. No
 /// scrolling of its own; the page makes it sticky if it wants.
+///
+/// From `kBigTextScale` the right group takes a second line when both do not
+/// fit, so [height] is then a minimum and [leading] must not expand.
 class KListSortFilterBar extends StatefulWidget {
   const KListSortFilterBar({
     super.key,
@@ -105,37 +110,47 @@ class _KListSortFilterBarState extends State<KListSortFilterBar> {
                   KSpace.x3,
             ),
           );
+          final controls = <Widget>[
+            ?widget.view,
+            ListSortChip(
+              chipKey: _chipKey,
+              label: label,
+              semanticLabel: widget.sortTooltip == null
+                  ? label
+                  : '${widget.sortTooltip}: $label',
+              tooltip: widget.sortTooltip ?? '',
+              maxWidth: maxChipWidth,
+              minHeight: KListSortFilterBar.chipHeight,
+              onTap: () => widget.onSortPressed(_chipKey),
+            ),
+            if (widget.onReverse != null)
+              KIconButton(
+                tooltip: widget.reverseTooltip!,
+                onPressed: widget.onReverse,
+                icon: widget.ascending ? KIcons.sortAsc : KIcons.sortDesc,
+                size: KIconSize.sm,
+                padding: const EdgeInsets.all(KSpace.x2),
+              ),
+            KTonalToggleButton(
+              tooltip: widget.filterTooltip,
+              selected: widget.filterOpen,
+              onPressed: widget.onFilterToggle,
+              icon: KIcons.filter,
+              disc: KListSortFilterBar.buttonSize,
+            ),
+          ];
+          if (isBigText(MediaQuery.textScalerOf(context))) {
+            return KEndWrap(
+              spacing: KSpace.x3,
+              start: widget.leading,
+              end: Row(mainAxisSize: MainAxisSize.min, children: controls),
+            );
+          }
           return Row(
             children: [
               Expanded(child: widget.leading),
               const KGap(KSpace.x3),
-              ?widget.view,
-              ListSortChip(
-                chipKey: _chipKey,
-                label: label,
-                semanticLabel: widget.sortTooltip == null
-                    ? label
-                    : '${widget.sortTooltip}: $label',
-                tooltip: widget.sortTooltip ?? '',
-                maxWidth: maxChipWidth,
-                minHeight: KListSortFilterBar.chipHeight,
-                onTap: () => widget.onSortPressed(_chipKey),
-              ),
-              if (widget.onReverse != null)
-                KIconButton(
-                  tooltip: widget.reverseTooltip!,
-                  onPressed: widget.onReverse,
-                  icon: widget.ascending ? KIcons.sortAsc : KIcons.sortDesc,
-                  size: KIconSize.sm,
-                  padding: const EdgeInsets.all(KSpace.x2),
-                ),
-              KTonalToggleButton(
-                tooltip: widget.filterTooltip,
-                selected: widget.filterOpen,
-                onPressed: widget.onFilterToggle,
-                icon: KIcons.filter,
-                disc: KListSortFilterBar.buttonSize,
-              ),
+              ...controls,
             ],
           );
         },
