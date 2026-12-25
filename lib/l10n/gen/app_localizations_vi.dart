@@ -14617,16 +14617,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineTabsScrollForward => 'Cuộn tab tới';
 
   @override
-  String get onlineKindRadio => 'Radio';
-
-  @override
   String get onlineAddTo => 'Thêm vào…';
 
   @override
-  String get onlineCopyLink => 'Sao chép liên kết';
+  String get onlinePageRadio => 'Phát radio';
 
   @override
-  String get onlineLinkCopied => 'Đã chép liên kết';
+  String onlinePageRadioHint(String title, String source) {
+    return 'Bài giống “$title” trên $source';
+  }
+
+  @override
+  String get onlineArtistShuffle => 'Ngẫu nhiên';
 
   @override
   String get onlineMenuCopyLink => 'Sao chép link';

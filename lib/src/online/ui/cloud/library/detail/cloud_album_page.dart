@@ -219,26 +219,26 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
                 canPlay: songs.isNotEmpty,
                 onPlay: () => play(),
                 onShuffle: () => play(shuffle: true),
-                trailing: detailHeroTrailing(
-                  context,
-                  onAddTo: songs.isEmpty
-                      ? null
-                      : () => unawaited(
-                          openCloudAddToMenu(
-                            context,
-                            kind: kind,
-                            accountUid: accountUid,
-                            accountName: accountName,
-                            remoteId: album.id == albumId ? albumId : null,
-                            title: album.title,
-                            artistLine: album.artist,
-                            year: album.year,
-                            songCount: album.songCount,
-                            isPlaylist: false,
-                            songs: songs,
-                          ),
+                onMenu: songs.isEmpty
+                    ? null
+                    : (context, {required viaKeyboard}) => unawaited(
+                        openCloudPageMenu(
+                          context,
+                          kind: kind,
+                          accountUid: accountUid,
+                          accountName: accountName,
+                          remoteId: album.id == albumId ? albumId : null,
+                          title: album.title,
+                          artistLine: album.artist,
+                          year: album.year,
+                          songCount: album.songCount,
+                          isPlaylist: false,
+                          loadSongs: () async => songs,
+                          albumArtist: album.artist,
+                          coverRef: album.coverRef,
+                          viaKeyboard: viaKeyboard,
                         ),
-                ),
+                      ),
               ),
             ),
             slivers: [

@@ -12103,10 +12103,20 @@
   "onlineTabsForwardTooltip": "Tab sau",
   "onlineTabsScrollBack": "Cuộn tab lùi",
   "onlineTabsScrollForward": "Cuộn tab tới",
-  "onlineKindRadio": "Radio",
   "onlineAddTo": "Thêm vào…",
-  "onlineCopyLink": "Sao chép liên kết",
-  "onlineLinkCopied": "Đã chép liên kết",
+  "onlinePageRadio": "Phát radio",
+  "onlinePageRadioHint": "Bài giống “{title}” trên {source}",
+  "@onlinePageRadioHint": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineArtistShuffle": "Ngẫu nhiên",
   "onlineMenuCopyLink": "Sao chép link",
   "onlineMenuLinkCopied": "Đã chép link",
   "onlineSourceLine": "Từ {source} · plugin {source}",

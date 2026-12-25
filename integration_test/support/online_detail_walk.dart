@@ -24,7 +24,7 @@ Future<void> _openAlbumFromCard(WidgetTester tester, DetailShots shot) async {
 }
 
 /// The walk of the happy path: album page from a card, play a row, ♥, row
-/// menu, card menu, Thêm vào… and the immediate save with undo, the artist
+/// menu, card menu, the page's ⋮ and the immediate save with undo, the artist
 /// page from the chip, Radio, copy link, and the way back.
 Future<void> walkDetailPages(
   WidgetTester tester,
@@ -76,22 +76,23 @@ Future<void> walkDetailPages(
 
   // Hero buttons (back at the top of the page): Radio plays the seed and the related tracks.
   await scrollPage(tester, 4000);
-  await tester.tap(iconTip(l10n.onlineKindRadio));
+  await openPageMenu(tester);
+  await tester.tap(find.text(l10n.onlinePageRadio));
   await pumpFor(tester, 800);
   expect(rig.runs('related'), 1);
   await shot('15-radio');
 
   // Copy link.
-  await tester.tap(iconTip(l10n.onlineCopyLink));
+  await openPageMenu(tester);
+  await tester.tap(find.text(l10n.onlineMenuCopyLink));
   await pumpFor(tester, 500);
   expect(rig.clipboard, isNotEmpty);
   // The "copied" toast leaves before the sheet it would cover opens.
   await pumpFor(tester, 5000);
   await shot('16-copy-link');
 
-  // Thêm vào… menu, then the immediate save with its undo.
-  await tester.tap(iconTip(l10n.onlineAddTo));
-  await pumpFor(tester, 600);
+  // The page's ⋮, then the immediate save with its undo.
+  await openPageMenu(tester);
   await shot('17-add-to-menu');
   await tester.tap(find.text(l10n.onlineSaveAsNewPlaylist));
   await pumpFor(tester, 800);

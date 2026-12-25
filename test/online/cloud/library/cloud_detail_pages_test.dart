@@ -441,6 +441,7 @@ void main() {
     'album detail renders hero, local cover hints, plays via BrowseTrackWriter, and refreshes on pull-to-refresh',
     (tester) async {
       var loadCount = 0;
+      final menuCovers = <CloudBrowseCoverRequest>[];
       final browse = _FakeDetailBrowse(
         onAlbum: (id) async {
           loadCount++;
@@ -468,16 +469,47 @@ void main() {
         tester,
         initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-1'),
         browse: browse,
+        extraOverrides: (_) => [
+          localLibraryCoverKeyLookupProvider.overrideWithValue((
+            request, {
+            cancel,
+          }) async {
+            menuCovers.add(request);
+            return null;
+          }),
+        ],
       );
 
       expect(find.text('After Hours'), findsWidgets);
       expect(find.text('The Weeknd'), findsWidgets);
       expect(find.text('Blinding Lights'), findsOneWidget);
       expect(find.text('Save Your Tears'), findsNothing);
-      // No Radio or Copy link buttons on cloud detail hero.
-      expect(byIconButton('Sao chép liên kết'), findsNothing);
-      expect(byIconButton('Radio'), findsNothing);
-      expect(byIconButton('Thêm vào…'), findsOneWidget);
+      // The ⋮ of a cloud page has no radio and no link rows.
+      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.pumpAndSettle();
+      for (final row in [
+        'Thêm vào playlist…',
+        'Lưu thành playlist mới',
+        'Phát tiếp theo',
+        'Thêm vào hàng đợi',
+      ]) {
+        expect(find.text(row), findsOneWidget, reason: row);
+      }
+      expect(find.text('Phát radio'), findsNothing);
+      expect(find.text('Sao chép link'), findsNothing);
+      // The header cover asks for the local copy first, as a card menu does.
+      expect(
+        menuCovers.any(
+          (r) =>
+              r.albumTitle == 'After Hours' &&
+              r.albumArtist == 'The Weeknd' &&
+              // Only the menu asks for this size, the page header does not.
+              r.cardPx == 0,
+        ),
+        isTrue,
+      );
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
 
       // Local cover hints passed on album hero including trackLocators.
       expect(
@@ -501,7 +533,7 @@ void main() {
       expect(find.text('Save Your Tears'), findsOneWidget);
 
       // Tapping Play ensures both tracks and plays them.
-      await tester.tap(find.byTooltip('Phát'));
+      await tester.tap(find.byIcon(KIcons.play));
       await tester.pumpAndSettle();
       final rows = await env.db.select(env.db.tracks).get();
       expect(rows.map((r) => r.locator), containsAll(['t-1', 't-2']));
@@ -562,16 +594,16 @@ void main() {
       expect(find.text('Ed Sheeran'), findsWidgets);
       expect(find.text('÷ (Divide)'), findsOneWidget);
       expect(find.text('Bài nổi bật'), findsNothing);
-      expect(find.byTooltip('Phát'), findsOneWidget);
+      expect(find.byTooltip('Phát'), findsNothing);
       expect(find.byTooltip('Phát ngẫu nhiên'), findsOneWidget);
 
-      // Tapping Play falls back to fetching the artist's album songs.
-      await tester.tap(find.byTooltip('Phát'));
+      // Tapping shuffle falls back to fetching the artist's album songs.
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
       await tester.pumpAndSettle();
       expect(env.commands.calls, hasLength(1));
       final playCall = env.commands.calls.single as PlayTracksCall;
       expect(playCall.tracks, hasLength(1));
-      expect(playCall.shuffle, isFalse);
+      expect(playCall.shuffle, isTrue);
 
       // Pull-to-refresh calls artist refresh.
       await tester.fling(
@@ -914,7 +946,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Song with albumId/artistId consolidates both into "Đi tới"; Album opens album page.
-      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.tap(byIconButton('Tùy chọn khác').at(1));
       await tester.pumpAndSettle();
       expect(find.text('Đi tới'), findsOneWidget);
       expect(find.text('Album · Nghệ sĩ'), findsOneWidget);
@@ -1304,7 +1336,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(find.byTooltip('Phát'));
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
       await tester.pump();
       expect(tokens, hasLength(1));
       expect(tokens.first.isCancelled, isFalse);
@@ -1361,7 +1393,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(byIconButton('Tùy chọn khác').first);
+      await tester.tap(byIconButton('Tùy chọn khác').at(1));
       await tester.pumpAndSettle();
 
       expect(find.text('3:53 · Navidrome Home'), findsOneWidget);
@@ -1479,7 +1511,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -1636,7 +1668,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -1712,7 +1744,7 @@ void main() {
         browse: browse,
       );
 
-      await tester.tap(find.byTooltip('Phát'));
+      await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
       await tester.pumpAndSettle();
       // Stopped after 2 albums (600 + 400 = 1000), never fetched al-3.
       expect(albumFetches, 2);
@@ -1720,6 +1752,104 @@ void main() {
       expect(call.tracks, hasLength(1000));
     },
   );
+
+  testWidgets('the artist ⋮ opens before any album is fetched', (tester) async {
+    var albumFetches = 0;
+    final album = Completer<Result<CloudAlbumDetail, SourceError>>();
+    final browse = _FakeDetailBrowse(
+      onArtist: (id) async => const Ok(
+        CloudArtistDetail(
+          artist: CloudArtistCard(
+            accountUid: 'sub-1',
+            id: 'ar-slow',
+            name: 'Slow Artist',
+            albumCount: 1,
+          ),
+          albums: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'Album 1',
+              artist: 'Slow Artist',
+            ),
+          ],
+        ),
+      ),
+      onAlbum: (id) {
+        albumFetches++;
+        return album.future;
+      },
+    );
+    await _pumpDetailRoute(
+      tester,
+      initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-slow'),
+      browse: browse,
+    );
+
+    await tester.tap(byIconButton('Tùy chọn khác').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Thêm vào playlist…'), findsOneWidget);
+    expect(albumFetches, 0);
+
+    await tester.tap(find.text('Lưu thành playlist mới'));
+    await tester.pump();
+    expect(albumFetches, 1);
+
+    album.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('shuffle does not cancel a save picked in the artist ⋮', (
+    tester,
+  ) async {
+    final loads =
+        <(CancelToken, Completer<Result<CloudAlbumDetail, SourceError>>)>[];
+    final browse = _FakeDetailBrowse(
+      onArtist: (id) async => const Ok(
+        CloudArtistDetail(
+          artist: CloudArtistCard(
+            accountUid: 'sub-1',
+            id: 'ar-slow',
+            name: 'Slow Artist',
+            albumCount: 1,
+          ),
+          albums: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'Album 1',
+              artist: 'Slow Artist',
+            ),
+          ],
+        ),
+      ),
+      onAlbumWithCancel: (id, cancel) {
+        final load = Completer<Result<CloudAlbumDetail, SourceError>>();
+        loads.add((cancel, load));
+        return load.future;
+      },
+    );
+    await _pumpDetailRoute(
+      tester,
+      initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-slow'),
+      browse: browse,
+    );
+
+    await tester.tap(byIconButton('Tùy chọn khác').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lưu thành playlist mới'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Phát ngẫu nhiên'));
+    await tester.pump();
+
+    expect(loads, isNotEmpty);
+    expect(loads.first.$1.isCancelled, isFalse);
+
+    for (final (_, load) in loads) {
+      load.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+    }
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'reopening a saved Subsonic playlist shows cached songs at once, refreshes in background, and adds new server songs to Library',
@@ -1760,10 +1890,12 @@ void main() {
       expect(find.text('Blinding Lights'), findsOneWidget);
       expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
 
-      // Save the playlist to the Library via the page's "Thêm vào…" menu.
-      await tester.tap(byIconButton('Thêm vào…'));
+      // Save the playlist to the Library via the page's ⋮ menu.
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       final initialTracks = await env.db.select(env.db.tracks).get();
@@ -1907,9 +2039,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       // Reopen 1 (past cooldown): background refresh fails, cache stays visible.
@@ -1982,9 +2116,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       // Reopen past cooldown: background refresh starts and stays in flight.
@@ -2051,9 +2187,11 @@ void main() {
       );
       expect(loads, 1);
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       // Reopen twice within 30s: zero background requests.
@@ -2138,9 +2276,11 @@ void main() {
           ),
         ],
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       env.router.go('/online/other');
@@ -2255,9 +2395,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       env.router.go('/online/other');
@@ -2341,9 +2483,11 @@ void main() {
         initialLocation: path,
         browse: browse,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(
+        find.textContaining(RegExp('(Thêm vào|Bỏ khỏi) thư viện')),
+      );
       await tester.pumpAndSettle();
 
       env.router.go('/online/other');

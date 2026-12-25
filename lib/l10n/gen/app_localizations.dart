@@ -21835,29 +21835,29 @@ abstract class AppLocalizations {
   /// **'Scroll tabs forward'**
   String get onlineTabsScrollForward;
 
-  /// No description provided for @onlineKindRadio.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio'**
-  String get onlineKindRadio;
-
   /// No description provided for @onlineAddTo.
   ///
   /// In en, this message translates to:
   /// **'Add to…'**
   String get onlineAddTo;
 
-  /// No description provided for @onlineCopyLink.
+  /// No description provided for @onlinePageRadio.
   ///
   /// In en, this message translates to:
-  /// **'Copy link'**
-  String get onlineCopyLink;
+  /// **'Start radio'**
+  String get onlinePageRadio;
 
-  /// No description provided for @onlineLinkCopied.
+  /// No description provided for @onlinePageRadioHint.
   ///
   /// In en, this message translates to:
-  /// **'Link copied'**
-  String get onlineLinkCopied;
+  /// **'Songs like “{title}” on {source}'**
+  String onlinePageRadioHint(String title, String source);
+
+  /// No description provided for @onlineArtistShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get onlineArtistShuffle;
 
   /// No description provided for @onlineMenuCopyLink.
   ///
