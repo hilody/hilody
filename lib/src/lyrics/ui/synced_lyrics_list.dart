@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import 'synced_lyrics_scroll.dart';
 
 /// Share of the height the top and bottom edges fade over.
 const double _edgeFade = 0.12;
