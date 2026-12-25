@@ -1,0 +1,649 @@
+/// The in-app web page: the only file that imports the WebView packages.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:logging/logging.dart';
+
+import '../data/web_data_channel.dart';
+import '../data/web_view_channel.dart';
+import '../domain/web_view.dart';
+
+final _log = Logger('platform.web_view');
+
+/// One web page from its opening to [close]. A [PlatformWebView] shows it.
+///
+/// Listeners hear every [state] change until [close]; the only notification
+/// after it takes the view out of the tree.
+class WebViewSession extends ChangeNotifier {
+  WebViewSession({required Uri url, this.onDialog, this.onDownload})
+    : _target = url,
+      _state = const WebViewState(loading: true) {
+    // Not an assert: a release build must not load it either. No URL in the
+    // message, it can end up in a log.
+    if (!isAllowedWebNavigation(url, mainFrame: true)) {
+      throw ArgumentError.value(url.scheme, 'url', 'not an https address');
+    }
+  }
+
+  /// Shows a dialog of the page; without it every dialog is cancelled.
+  final Future<WebDialogAnswer> Function(WebDialog dialog)? onDialog;
+
+  /// The page wanted to download this `https` address. The download itself is
+  /// cancelled.
+  final void Function(Uri url)? onDownload;
+
+  static const _noAnswer = (confirmed: false, value: null);
+
+  /// Longest wait for the empty page when closing, and again for the render
+  /// process of a stuck page to end.
+  static const _blankLimit = Duration(seconds: 1);
+
+  /// Longest wait for the removal of the data; past it, it counts as failed.
+  static const _clearLimit = Duration(seconds: 10);
+
+  /// The address the main frame was last asked to load.
+  Uri _target;
+
+  /// Whether the failed address has its error page on screen, and so in
+  /// history.
+  var _errorCommitted = false;
+
+  /// Whether the engine has a page to go back to.
+  var _historyBack = false;
+
+  /// Host and port whose certificate was last refused.
+  (String, int)? _rejected;
+
+  /// Whether the load of [_target] has put a page on screen.
+  var _committed = false;
+
+  WebViewState _state;
+  PlatformInAppWebViewWidget? _view;
+  PlatformInAppWebViewController? _controller;
+  final _closeSignal = Completer<void>();
+  final _blank = Completer<void>();
+  Future<void>? _closing;
+  var _released = false;
+  var _processDead = false;
+
+  /// ■ was the last word: nothing may start the load on its own.
+  var _stopped = false;
+
+  /// Whether Android has a WebView to create; unknown until asked.
+  var _engineFound = false;
+  var _askingEngine = false;
+
+  WebViewState get state => _state;
+  bool get closed => _closeSignal.isCompleted;
+
+  Future<void> load(Uri url) async {
+    if (closed || !isAllowedWebNavigation(url, mainFrame: true)) return;
+    _newLoad(url);
+    final controller = _controller;
+    // Before the view exists: it takes the address over when it is created.
+    if (controller == null) return;
+    await _quiet(
+      () => controller.loadUrl(urlRequest: URLRequest(url: _web(url))),
+    );
+  }
+
+  bool get _errorPending => _state.errorUrl != null && !_errorCommitted;
+
+  /// Going back inside one document loads nothing, so nothing here waits for
+  /// a load.
+  Future<void> goBack() async {
+    if (closed || _state.error == WebErrorKind.unavailable) return;
+    // A load that never got on screen is left by dropping its error.
+    final pending = _errorPending;
+    final shown = _state.url;
+    if (pending && shown != null) {
+      _target = shown;
+      _committed = true;
+    }
+    _emit(_state.copyWith(failure: () => null));
+    if (pending) return;
+    await _quiet(() async => _controller?.goBack());
+  }
+
+  Future<void> reload() async {
+    if (closed) return;
+    // The engine reloads the page on screen only.
+    final shown = _state.url;
+    final pending = _errorPending
+        ? _state.errorUrl
+        : (shown == null ? _target : null);
+    if (pending != null) return load(pending);
+    _newLoad(shown ?? _target);
+    await _quiet(() async => _controller?.reload());
+  }
+
+  Future<void> stop() async {
+    if (closed) return;
+    _stopped = true;
+    _emit(_state.copyWith(loading: false));
+    await _quiet(() async => _controller?.stopLoading());
+  }
+
+  /// Stops the page, leaves it for an empty one and destroys the view. A
+  /// page too busy to leave has its render process ended (Android), so that the
+  /// next page does not wait for it.
+  Future<void> close() => _closing ??= _close();
+
+  /// [close], then removes every site's cookies and stored data. Throws when
+  /// the data could not be removed.
+  Future<void> closeAndClearData() async {
+    await close();
+    await _clearWebData().timeout(_clearLimit);
+  }
+
+  Future<void> _close({bool viewGone = false}) async {
+    _closeSignal.complete();
+    final controller = _controller;
+    if (controller != null && !viewGone && !_processDead) {
+      Future<void> blank() async {
+        await controller.stopLoading();
+        await controller.loadUrl(
+          urlRequest: URLRequest(url: WebUri('about:blank')),
+        );
+        await _blank.future;
+      }
+
+      // A page that never gets to the empty one keeps the render process
+      // busy, and the next page would wait for it.
+      Future<void> end() async {
+        if (defaultTargetPlatform != TargetPlatform.android) return;
+        if (!await terminateRenderer(controller.params.id as int)) return;
+        // Reported while the view still has someone to hear it.
+        await _blank.future.timeout(_blankLimit, onTimeout: () {});
+      }
+
+      await _quiet(() => blank().timeout(_blankLimit, onTimeout: end));
+    }
+    _released = true;
+    _controller = null;
+    // A view that is already leaving the tree must not rebuild its listeners.
+    if (!viewGone) notifyListeners();
+    await WidgetsBinding.instance.endOfFrame;
+    _view?.dispose();
+    _view = null;
+  }
+
+  void _viewRemoved() => _closing ??= _close(viewGone: true);
+
+  Future<void> _pause() async {
+    if (!closed) await _quiet(() async => _controller?.pause());
+  }
+
+  Future<void> _resume() async {
+    if (!closed) await _quiet(() async => _controller?.resume());
+  }
+
+  Widget _build(BuildContext context) {
+    if (_released || _state.error == WebErrorKind.unavailable) {
+      return const SizedBox.shrink();
+    }
+    // Creating the view without a WebView fails out of reach, and the load
+    // would never end.
+    if (defaultTargetPlatform == TargetPlatform.android && !_engineFound) {
+      unawaited(_findEngine());
+      return const SizedBox.shrink();
+    }
+    return (_view ??= _createView()).build(context);
+  }
+
+  Future<void> _findEngine() async {
+    if (_askingEngine) return;
+    _askingEngine = true;
+    var found = false;
+    await _quiet(() async {
+      final engine = PlatformInAppWebViewController.static();
+      found = await engine.getCurrentWebViewPackage() != null;
+    });
+    _askingEngine = false;
+    if (closed) return;
+    _engineFound = found;
+    if (found) {
+      notifyListeners();
+    } else {
+      _fail(_target, WebErrorKind.unavailable);
+    }
+  }
+
+  /// The view can be gone, or lack the call on this platform.
+  Future<void> _quiet(Future<void> Function() call) async {
+    try {
+      await call();
+    } catch (e) {
+      // The error text can hold the address.
+      _log.fine('web view call failed: ${e.runtimeType}');
+    }
+  }
+
+  void _emit(WebViewState next) {
+    if (closed) return;
+    _state = next.copyWith(
+      canGoBack:
+          _historyBack ||
+          (next.errorUrl != null && !_errorCommitted && next.url != null),
+    );
+    notifyListeners();
+  }
+
+  void _newLoad(Uri url) {
+    _target = url;
+    _committed = false;
+    _stopped = false;
+    _rejected = null;
+    _emit(_state.copyWith(loading: true, progress: 0, failure: () => null));
+  }
+
+  void _fail(Uri url, WebErrorKind kind) {
+    _errorCommitted = false;
+    _emit(
+      _state.copyWith(loading: false, failure: () => (kind: kind, url: url)),
+    );
+  }
+
+  Future<void> _history(Uri url, {required bool committed}) async {
+    final controller = _controller;
+    if (closed || controller == null) return;
+    final secure = url.isScheme('https');
+    if (!secure && !committed) return;
+    final shown = _state.url;
+    var next = _state;
+    if (!secure) {
+      // A form posted to http is not asked about. What is on screen now is not
+      // the old page, so its address must go.
+      _committed = true;
+      _errorCommitted = true;
+      next = WebViewState(error: WebErrorKind.other, errorUrl: url);
+    } else if (committed) {
+      _committed = true;
+      _target = url;
+      _rejected = null;
+      _errorCommitted = url == _state.errorUrl;
+      next = next.copyWith(
+        url: url,
+        failure: _errorCommitted ? null : () => null,
+      );
+    } else if (shown != null && shown.origin == url.origin) {
+      // pushState and hash changes commit nothing.
+      next = next.copyWith(url: url);
+    }
+    _emit(next);
+    var back = false;
+    await _quiet(() async => back = await controller.canGoBack());
+    _historyBack = back;
+    _emit(_state);
+  }
+
+  Future<WebDialogAnswer> _ask(
+    WebDialogKind kind,
+    WebUri? url,
+    String? message, [
+    String? defaultValue,
+  ]) async {
+    final ask = onDialog;
+    if (closed || ask == null) return _noAnswer;
+    // A `data:` or `srcdoc` frame has no host: name the page's.
+    final host = url?.host ?? '';
+    final dialog = WebDialog(
+      kind: kind,
+      host: host.isEmpty ? _state.url?.host ?? '' : host,
+      message: message ?? '',
+      defaultValue: defaultValue,
+    );
+    try {
+      return await Future.any([
+        ask(dialog),
+        // The page waits for the answer: closing must not leave it blocked.
+        _closeSignal.future.then((_) => _noAnswer),
+      ]);
+    } catch (e, stack) {
+      _log.warning('web dialog failed', e, stack);
+      return _noAnswer;
+    }
+  }
+
+  /// Takes the new view over and starts the load. Android first has to keep
+  /// the page out of full screen, where it covers the address bar and could
+  /// draw its own: a view that cannot be kept out loads nothing.
+  Future<void> _attach(PlatformInAppWebViewController controller) async {
+    if (closed) return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await blockFullscreen(controller.params.id as int);
+      } catch (e) {
+        _log.warning('web view not usable: ${e.runtimeType}');
+        if (!closed) _fail(_target, WebErrorKind.unavailable);
+        return;
+      }
+      if (closed) return;
+    }
+    _controller = controller;
+    if (!_stopped) await load(_target);
+  }
+
+  NavigationActionPolicy _policy(NavigationAction action) {
+    try {
+      final url = _uri(action.request.url);
+      if (url == null) return NavigationActionPolicy.CANCEL;
+      // iOS asks also for the loads of this class.
+      if (closed) {
+        return url.toString() == 'about:blank'
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
+      }
+      final mainFrame = action.isForMainFrame;
+      if (!isAllowedWebNavigation(url, mainFrame: mainFrame)) {
+        // A load sent to another scheme never commits: stop waiting for it.
+        if (mainFrame && !_committed) _emit(_state.copyWith(loading: false));
+        return NavigationActionPolicy.CANCEL;
+      }
+      if (mainFrame) {
+        _target = url;
+        _committed = false;
+        _stopped = false;
+      }
+      return NavigationActionPolicy.ALLOW;
+    } catch (e) {
+      // The package lets the page go when the callback throws. No URL in logs.
+      _log.warning('web navigation check failed: ${e.runtimeType}');
+      return NavigationActionPolicy.CANCEL;
+    }
+  }
+
+  PlatformInAppWebViewWidget _createView() {
+    // Elsewhere a certificate question also comes for valid certificates.
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    return PlatformInAppWebViewWidget(
+      PlatformInAppWebViewWidgetCreationParams(
+        initialSettings: InAppWebViewSettings(
+          useHybridComposition: true,
+          javaScriptEnabled: true,
+          domStorageEnabled: true,
+          javaScriptBridgeEnabled: false,
+          useShouldOverrideUrlLoading: true,
+          regexToAllowSyncUrlLoading: r'^https://.*',
+          // Android ignores the answer for a sub-frame: the rule is here.
+          regexToCancelSubFramesLoading: r'^(?!(?:https|data|blob|about):).*',
+          supportMultipleWindows: false,
+          javaScriptCanOpenWindowsAutomatically: false,
+          allowFileAccess: false,
+          allowContentAccess: false,
+          mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+          isInspectable: false,
+          safeBrowsingEnabled: true,
+          geolocationEnabled: false,
+          mediaPlaybackRequiresUserGesture: true,
+          thirdPartyCookiesEnabled: false,
+          useOnDownloadStart: true,
+          useOnShowFileChooser: true,
+          useOnRenderProcessGone: true,
+          // Android has no such setting: see [_attach].
+          isElementFullscreenEnabled: false,
+        ),
+        // No initial request: the engine would load before [_attach].
+        onWebViewCreated: (created) =>
+            unawaited(_attach(created as PlatformInAppWebViewController)),
+        shouldOverrideUrlLoading: (_, action) async => _policy(action),
+        onLoadStart: (_, value) {
+          final url = _uri(value);
+          if (closed || url == null || !url.isScheme('https')) return;
+          _target = url;
+          _committed = false;
+          _emit(
+            _state.copyWith(
+              loading: true,
+              progress: 0,
+              failure: url == _state.errorUrl ? null : () => null,
+            ),
+          );
+        },
+        onLoadStop: (_, value) {
+          if (closed) {
+            if ('$value' == 'about:blank' && !_blank.isCompleted) {
+              _blank.complete();
+            }
+            return;
+          }
+          // A refused certificate reports no error, only the end of a page
+          // that is not the one on screen.
+          final url = _uri(value);
+          if (url != null &&
+              (url.host, url.port) == _rejected &&
+              url != _state.url) {
+            _fail(url, WebErrorKind.certificate);
+            return;
+          }
+          _emit(_state.copyWith(loading: false));
+        },
+        // A link tapped in the page reports only progress until it commits.
+        // 100 also ends the loads that stop without any other call.
+        onProgressChanged: (_, progress) {
+          final done = progress >= 100;
+          // What was stopped has ended: later progress is a new load.
+          if (done) _stopped = false;
+          final busy = !_stopped && _state.error == null;
+          _emit(
+            _state.copyWith(
+              progress: progress,
+              loading: done ? false : (busy ? true : null),
+            ),
+          );
+        },
+        onPageCommitVisible: (_, value) {
+          final url = _uri(value);
+          if (url != null) unawaited(_history(url, committed: true));
+        },
+        onUpdateVisitedHistory: (_, value, _) {
+          final url = _uri(value);
+          if (url != null) unawaited(_history(url, committed: false));
+        },
+        onReceivedError: (_, request, error) {
+          final url = _uri(request.url);
+          // A cancelled non-https navigation is not a failed page.
+          if (closed ||
+              request.isForMainFrame == false ||
+              url == null ||
+              !url.isScheme('https')) {
+            return;
+          }
+          final kind = _errorKind(error.type);
+          if (kind != null) _fail(url, kind);
+        },
+        // Asked instead of loading when ⟳ would send a form again. It is not
+        // sent, and no other call ends the wait.
+        onFormResubmission: (_, _) async {
+          _committed = true;
+          _emit(_state.copyWith(loading: false));
+          return FormResubmissionAction.DONT_RESEND;
+        },
+        onReceivedServerTrustAuthRequest: !android
+            ? null
+            : (_, challenge) async {
+                // Always cancelled. Only the page itself changes the screen,
+                // not a picture from another host.
+                if (!closed) {
+                  final space = challenge.protectionSpace;
+                  // No port, or -1, stands for the one of https.
+                  final port = space.port ?? 0;
+                  final refused = (space.host, port > 0 ? port : 443);
+                  _rejected = refused;
+                  if (!_committed && refused == (_target.host, _target.port)) {
+                    _fail(_target, WebErrorKind.certificate);
+                  }
+                }
+                return ServerTrustAuthResponse(
+                  action: ServerTrustAuthResponseAction.CANCEL,
+                );
+              },
+        onDownloadStarting: (_, request) async {
+          final url = _uri(request.url);
+          if (!closed && url != null && url.isScheme('https')) {
+            onDownload?.call(url);
+          }
+          _emit(_state.copyWith(loading: false));
+          return DownloadStartResponse(
+            handled: true,
+            action: DownloadStartResponseAction.CANCEL,
+          );
+        },
+        // Without "handled" the package opens its own file picker.
+        onShowFileChooser: (_, _) async =>
+            ShowFileChooserResponse(handledByClient: true),
+        onJsAlert: (_, request) async {
+          await _ask(WebDialogKind.alert, request.url, request.message);
+          return JsAlertResponse(handledByClient: true);
+        },
+        onJsConfirm: (_, request) async {
+          final answer = await _ask(
+            WebDialogKind.confirm,
+            request.url,
+            request.message,
+          );
+          return JsConfirmResponse(
+            handledByClient: true,
+            action: answer.confirmed
+                ? JsConfirmResponseAction.CONFIRM
+                : JsConfirmResponseAction.CANCEL,
+          );
+        },
+        onJsPrompt: (_, request) async {
+          final answer = await _ask(
+            WebDialogKind.prompt,
+            request.url,
+            request.message,
+            request.defaultValue,
+          );
+          return JsPromptResponse(
+            handledByClient: true,
+            value: answer.value,
+            action: answer.confirmed
+                ? JsPromptResponseAction.CONFIRM
+                : JsPromptResponseAction.CANCEL,
+          );
+        },
+        // Leaving is never held back by the page.
+        onJsBeforeUnload: (_, _) async => JsBeforeUnloadResponse(
+          handledByClient: true,
+          action: JsBeforeUnloadResponseAction.CONFIRM,
+        ),
+        onPermissionRequest: (_, request) async => PermissionResponse(
+          resources: request.resources,
+          action: PermissionResponseAction.DENY,
+        ),
+        onGeolocationPermissionsShowPrompt: (_, origin) async =>
+            GeolocationPermissionShowPromptResponse(
+              origin: origin,
+              allow: false,
+              retain: false,
+            ),
+        onRenderProcessGone: (_, _) => _processGone(),
+        onWebContentProcessDidTerminate: (_) => _processGone(),
+      ),
+    );
+  }
+
+  void _processGone() {
+    _processDead = true;
+    if (!_blank.isCompleted) _blank.complete();
+    _emit(_state.copyWith(processGone: true, loading: false));
+  }
+}
+
+/// Shows the page of [session] and pauses it while the app is in the
+/// background. Call [WebViewSession.close] and wait for it before removing
+/// this widget.
+class PlatformWebView extends StatefulWidget {
+  const PlatformWebView({super.key, required this.session});
+
+  final WebViewSession session;
+
+  @override
+  State<PlatformWebView> createState() => _PlatformWebViewState();
+}
+
+class _PlatformWebViewState extends State<PlatformWebView> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onPause: () => unawaited(widget.session._pause()),
+      onResume: () => unawaited(widget.session._resume()),
+    );
+  }
+
+  @override
+  void didUpdateWidget(PlatformWebView old) {
+    super.didUpdateWidget(old);
+    if (old.session != widget.session) old.session._viewRemoved();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    widget.session._viewRemoved();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    // A new session gets a new native view.
+    key: ObjectKey(widget.session),
+    listenable: widget.session,
+    builder: (context, _) => widget.session._build(context),
+  );
+}
+
+/// Removes every site's cookies and stored data. The platform side does all of
+/// it at once; where it cannot, the package removes what it can reach.
+Future<void> _clearWebData() async {
+  if (await clearWebsiteData()) return;
+  // False here only means there was no cookie.
+  await PlatformCookieManager(const PlatformCookieManagerCreationParams())
+      .deleteAllCookies();
+  await PlatformWebStorageManager(
+    const PlatformWebStorageManagerCreationParams(),
+  ).deleteAllData();
+  await PlatformInAppWebViewController.static().clearAllCache();
+}
+
+WebUri _web(Uri url) => WebUri(url.toString());
+
+Uri? _uri(WebUri? url) => url == null ? null : Uri.tryParse(url.toString());
+
+WebErrorKind? _errorKind(WebResourceErrorType type) {
+  if (type == WebResourceErrorType.CANCELLED) return null;
+  if (type == WebResourceErrorType.HOST_LOOKUP) return WebErrorKind.hostLookup;
+  if (type == WebResourceErrorType.TIMEOUT) return WebErrorKind.timeout;
+  if (type == WebResourceErrorType.NOT_CONNECTED_TO_INTERNET) {
+    return WebErrorKind.offline;
+  }
+  if ([
+    WebResourceErrorType.CANNOT_CONNECT_TO_HOST,
+    WebResourceErrorType.NETWORK_CONNECTION_LOST,
+    WebResourceErrorType.CONNECTION_ABORTED,
+    WebResourceErrorType.RESET,
+    WebResourceErrorType.IO,
+  ].contains(type)) {
+    return WebErrorKind.connection;
+  }
+  if ([
+    WebResourceErrorType.FAILED_SSL_HANDSHAKE,
+    WebResourceErrorType.SECURE_CONNECTION_FAILED,
+    WebResourceErrorType.SERVER_CERTIFICATE_HAS_BAD_DATE,
+    WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED,
+    WebResourceErrorType.SERVER_CERTIFICATE_HAS_UNKNOWN_ROOT,
+    WebResourceErrorType.SERVER_CERTIFICATE_NOT_YET_VALID,
+  ].contains(type)) {
+    return WebErrorKind.certificate;
+  }
+  return WebErrorKind.other;
+}

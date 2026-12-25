@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../media/domain/track_lines.dart';
+import '../../../l10n/gen/app_localizations.dart';
+import '../domain/play_failure.dart';
 import '../state/track_info_providers.dart';
 import 'flight_source.dart';
+import 'track_block.dart';
 import 'track_cover.dart';
 
 /// Cover and two text lines of the mini player, in the size of a song row.
@@ -19,10 +23,15 @@ class MiniPlayerBody extends ConsumerWidget {
     required this.trackId,
     required this.flight,
     required this.cardHeight,
+    this.failure,
   });
 
   final TrackId trackId;
   final FlightSource? flight;
+
+  /// Why the current song stopped; it takes the artist's place. Null for the
+  /// neighbours.
+  final PlayFailure? failure;
 
   /// Height of the card this body sits in.
   final double cardHeight;
@@ -44,6 +53,10 @@ class MiniPlayerBody extends ConsumerWidget {
     final info = ref.watch(trackInfoProvider(trackId)).value;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final why = failure == null
+        ? null
+        : failureBlock(AppLocalizations.of(context), failure!);
+    final line = why?.line ?? (info == null ? '' : trackArtistLine(info));
     Widget wrap(FlightPiece piece, Widget child) => flight == null
         ? child
         : FlightPieceHost(source: flight!, piece: piece, child: child);
@@ -76,13 +89,15 @@ class MiniPlayerBody extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: KMediaCardMetrics.titleStyle(text),
                     ),
-                    if (info?.artist != null)
+                    if (line.isNotEmpty)
                       Text(
-                        info!.artist!,
+                        line,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: KMediaCardMetrics.lineStyle(text)
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        style: KMediaCardMetrics.lineStyle(text)?.copyWith(
+                          color:
+                              why?.colorOn(scheme) ?? scheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),

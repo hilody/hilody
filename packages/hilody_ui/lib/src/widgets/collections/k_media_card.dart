@@ -88,6 +88,7 @@ class KMediaCard extends StatefulWidget {
     this.semanticsNote,
     this.missing = false,
     this.broken = false,
+    this.line3Strong = false,
     this.editing = false,
     this.onTap,
     this.onLongPress,
@@ -216,6 +217,10 @@ class KMediaCard extends StatefulWidget {
   /// outline. Unlike [missing] the number stays. [missing] wins when both are
   /// set.
   final bool broken;
+
+  /// [line3] is bold and in the row's title ink: why the current song stopped,
+  /// on a row that is not dimmed.
+  final bool line3Strong;
 
   /// The row of a list in edit mode: focusable by Tab and by click although it
   /// has no tap action (no tap callback runs); the focus ring shows while it
@@ -469,7 +474,10 @@ class _KMediaCardState extends State<KMediaCard> {
                       ),
                 line3Color: widget.missing || widget.broken
                     ? scheme.error
+                    : widget.line3Strong
+                    ? ink
                     : null,
+                line3Strong: widget.line3Strong,
                 ink: titleInk,
                 soft: soft,
                 loading: widget.loading,

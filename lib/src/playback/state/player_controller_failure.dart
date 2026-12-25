@@ -401,3 +401,35 @@ extension _Failure on PlayerController {
     });
   }
 }
+
+/// What a finished scan means for the reasons.
+extension _Recheck on PlayerController {
+  Future<void> _recheckFiles() =>
+      _cmd(reconcile: false, keepsSleepFade: true, () async {
+        final ids = [
+          for (final MapEntry(:key, :value) in _failures.value.entries)
+            // An unreadable file was on the disk when it failed: seeing it
+            // again says nothing new.
+            if (value.kind == PlayFailureKind.fileMissing ||
+                value.kind == PlayFailureKind.noPermission)
+              key,
+        ];
+        if (ids.isEmpty) return;
+        final current = _queue.currentItem?.trackId;
+        final resolved = await _resolver.resolve([...ids, ?current]);
+        // A scan may mark the song that sounds as gone while its file still
+        // plays: picking again would cut it.
+        final keepsCurrent =
+            resolved[current] is LocalFile || resolved[current] is RemoteStream;
+        for (final id in ids) {
+          final playable = resolved[id];
+          if (playable is! LocalFile ||
+              await _fileCheck(playable.path) != LocalFileState.found) {
+            continue;
+          }
+          _mark(id, null);
+          _bad.removeWhere((entryId) => _trackOfEntry(entryId) == id);
+          if (keepsCurrent) _dirty = true;
+        }
+      });
+}

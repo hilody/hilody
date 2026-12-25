@@ -21,6 +21,7 @@ class KTimeRow extends StatefulWidget {
     this.start,
     this.end,
     this.details = const [],
+    this.detailsColor,
     this.onDetails,
     this.detailsActionLabel = '',
     this.tail = 0,
@@ -33,6 +34,9 @@ class KTimeRow extends StatefulWidget {
 
   /// Candidate texts, longest first. Empty: nothing between the times.
   final List<String> details;
+
+  /// Colour of the details when not the row's own (a failure).
+  final Color? detailsColor;
 
   /// Tap on the middle. Active only while [details] is not empty.
   final VoidCallback? onDetails;
@@ -190,7 +194,11 @@ class _KTimeRowState extends State<KTimeRow> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 softWrap: false,
-                                style: style,
+                                style: widget.detailsColor == null
+                                    ? style
+                                    : style.copyWith(
+                                        color: widget.detailsColor,
+                                      ),
                               ),
                             ),
                           ),

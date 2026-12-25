@@ -445,6 +445,11 @@ class PlayerController implements PlaybackCommands {
   /// Why each song that failed could not play; a new map on every change.
   Stream<Map<TrackId, PlayFailure>> get failures => _failures.stream;
 
+  /// Looks again for the files that did not open. A song whose file is back
+  /// loses its reason and may be picked by itself again; nothing starts to
+  /// play.
+  Future<void> recheckFiles() => _recheckFiles();
+
   /// The current entry once the engine has loaded it and play intent is active,
   /// or null while idle, paused, or still opening.
   Stream<({int entryId, TrackId trackId, int loadId})?> get openedPlaying =>

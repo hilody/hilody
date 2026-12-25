@@ -894,6 +894,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackUndo => 'Hoàn tác';
 
   @override
+  String get playbackRowFileMissing => 'Không tìm thấy tệp';
+
+  @override
+  String get playbackRowFileUnreadable => 'Chưa đọc được tệp';
+
+  @override
+  String playbackRowSourceNoAnswer(String source) {
+    return '$source chưa trả lời';
+  }
+
+  @override
+  String get playbackRowRemoved => 'Đã loại khỏi thư viện';
+
+  @override
+  String get playbackRowNoPermission => 'Thiếu quyền đọc nhạc';
+
+  @override
   String get playbackRowPlay => 'Phát bài này';
 
   @override
