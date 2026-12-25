@@ -83,6 +83,24 @@ class _KFilterFieldState extends State<KFilterField> {
       defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
+  void initState() {
+    super.initState();
+    // Opened on demand: the text field's own autofocus yields while something
+    // else holds focus, and the page or the button just clicked does, so the
+    // typing would go to the page's shortcuts. A field that comes back with
+    // its text (the page is visited again) leaves focus where it is.
+    if (widget.persistent ||
+        !widget.enabled ||
+        !(widget.autofocus ?? true) ||
+        widget.controller.text.isNotEmpty) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
   void dispose() {
     _focus.dispose();
     super.dispose();
