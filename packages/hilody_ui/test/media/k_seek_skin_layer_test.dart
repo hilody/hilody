@@ -324,9 +324,8 @@ void main() {
       expect(painter(tester).clock!.energy, 1);
     });
 
-    testWidgets('the loudness eases from frame to frame', (
-      tester,
-    ) async {
+    testWidgets('the loudness eases from frame to frame, and a lost waveform '
+        'lets the thumb down', (tester) async {
       final skin = KSeekSkin(
         thumb: KSpriteThumb(
           image: still.image,
@@ -357,6 +356,15 @@ void main() {
       expect(lift(), inExclusiveRange(0, top() / 2));
 
       await run(tester);
+      await tester.pump(const Duration(milliseconds: 40));
+      final before = lift();
+      expect(before, greaterThan(1));
+      await tester.pumpWidget(layer(skin, playing: true));
+      // Still in the air on the frame the waveform goes, then down.
+      expect(lift(), greaterThan(before / 2));
+      await tester.pumpAndSettle();
+      expect(lift(), 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
     testWidgets('a pulse needs frames only with a waveform', (tester) async {

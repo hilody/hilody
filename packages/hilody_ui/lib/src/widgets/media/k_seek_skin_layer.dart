@@ -138,7 +138,8 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
     (_liveClock ??= SeekClock(this)).configure(
       target: needsTime && widget.playing ? 1 : 0,
       usesTime: needsTime,
-      instant: !needsTime,
+      // A waveform that goes away lets the thumb down instead of dropping it.
+      instant: !_motion || !widget.state.seekable,
     );
   }
 
