@@ -18,12 +18,6 @@ final playFailuresProvider = Provider<Map<TrackId, PlayFailure>>(
   (ref) => ref.watch(_failureStreamProvider).value ?? const {},
 );
 
-/// The reason of one song, so a change rebuilds only its row.
-final trackFailureProvider = Provider.family<PlayFailure?, TrackId>(
-  (ref, id) => ref.watch(playFailuresProvider.select((m) => m[id])),
-  isAutoDispose: true,
-);
-
 /// Why the current song stopped; null while it plays (it is being retried).
 final currentFailureProvider = Provider<PlayFailure?>((ref) {
   if (!ref.watch(hasCurrentTrackProvider)) return null;
@@ -32,5 +26,7 @@ final currentFailureProvider = Provider<PlayFailure?>((ref) {
       (n) => (n.value?.trackId, n.value?.playing ?? false),
     ),
   );
-  return id == null || playing ? null : ref.watch(trackFailureProvider(id));
+  return id == null || playing
+      ? null
+      : ref.watch(playFailuresProvider.select((m) => m[id]));
 });

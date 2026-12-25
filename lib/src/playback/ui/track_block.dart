@@ -239,7 +239,7 @@ TrackBlock? watchTrackBlock(
         : null,
   );
   if (block != null) return block;
-  final failure = ref.watch(trackFailureProvider(info.id));
+  final failure = ref.watch(playFailuresProvider.select((m) => m[info.id]));
   if (failure != null) return failureBlock(l, failure);
   // A scan already knows the file is gone.
   return info.remote == null &&
