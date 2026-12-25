@@ -20,7 +20,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
 import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_run_info_provider.dart';
 import 'package:hilody/src/screens/plugins/remove/remove_flow.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart' show FilledButton, SnackBar;
 
 import '../support/install_fixtures.dart';
 import '../support/page_fixtures.dart' show pageManifest, pageRow;
@@ -577,6 +577,22 @@ void main() {
         );
         expect(find.text('Remove Demo?'), findsNothing);
         expect(ops.removed, isEmpty);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('a failed read says so and opens no dialog', (tester) async {
+        final ops = FakeInstallOps()..previewThrows = true;
+        bool? gone;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          onTap: (c) async => gone = await removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.text("Couldn't complete the action"), findsOneWidget);
+        expect(find.text('Remove Demo?'), findsNothing);
+        expect(ops.removed, isEmpty);
+        expect(gone, isFalse);
       });
 
       testWidgets('a plugin with no author says so at 200 % text', (
