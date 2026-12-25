@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
+import '../../theme/k_row_colors.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_motion.dart';
@@ -90,9 +91,9 @@ class SortOffRow extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           customBorder: KShape.of(KRadius.md),
-          hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-          focusColor: scheme.onSurface.withValues(alpha: 0.10),
-          highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+          hoverColor: KRowColors.hover(scheme.onSurface),
+          focusColor: KRowColors.press(scheme.onSurface),
+          highlightColor: KRowColors.press(scheme.onSurface),
           onTap: onAdd,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: KLayout.minTarget),
