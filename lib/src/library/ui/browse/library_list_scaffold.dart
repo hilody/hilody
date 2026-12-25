@@ -111,11 +111,10 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     if (tab != widget.tab) context.go(LibraryLocations.list(tab));
   }
 
-  /// Moves off a list that no longer exists, once it is on screen: a `go` from
-  /// behind another tab or a pushed page (both mute tickers) would pull the
-  /// user back. Coming back to the list rebuilds it, which calls this again.
+  /// Moves off a list that no longer exists. A page behind another tab or a
+  /// pushed page cannot pull the user back: Riverpod pauses its watches while
+  /// its tickers are muted, so it only rebuilds once it is on screen again.
   void _leave(LibraryTab to) {
-    if (!TickerMode.valuesOf(context).enabled) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.go(LibraryLocations.list(to));
     });
