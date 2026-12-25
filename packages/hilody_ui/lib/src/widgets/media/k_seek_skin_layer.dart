@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'k_seek_frozen_time.dart';
 import 'k_seek_skin.dart';
 import 'k_seek_state.dart';
+import 'scene_painter.dart';
 import 'seek_clock.dart';
 import 'skin_overlay_painter.dart';
 import 'skin_particles.dart';
@@ -16,7 +17,8 @@ import 'skin_particles.dart';
 /// a glow, a look with `glowSigma: skin.glowSigma` (each painter draws the
 /// glow pass itself). The
 /// layer clips to its own box (the band) so a glow, a particle or a thumb
-/// never leaves it. [underlay] (the ★ fallback of a waveform bar) sits below
+/// never leaves it. A scene skin draws its pictures instead of a straight
+/// [track], across the band: they do not move with the baseline. [underlay] (the ★ fallback of a waveform bar) sits below
 /// and is not moved. [inset] is the room each side of the time axis in this
 /// box (0 when the host's box is already the inner one).
 ///
@@ -128,17 +130,41 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
     final colours = widget.style.colours;
     final motion = _motion;
     final hasOverlay = skin.thumb != null || skin.emitter != null;
+    final straight = widget.head == null;
+    final scene = straight ? skin.scene : null;
+    final showTrack = !straight || (skin.scene == null && !skin.scenePending);
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: [
           ?widget.underlay,
+          if (scene != null)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: widget.inset),
+              child: RepaintBoundary(
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: CustomPaint(
+                      painter: ScenePainter(
+                        scene: scene,
+                        restTint: colours.sceneRest,
+                        progress: widget.state.progress.clamp(0.0, 1.0),
+                        seekable: widget.state.seekable,
+                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                          context,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Transform.translate(
             offset: Offset(0, widget.head == null ? skin.baselineShift : 0),
             child: Stack(
               fit: StackFit.expand,
               children: [
-                widget.track,
+                if (showTrack) widget.track,
                 if (hasOverlay)
                   RepaintBoundary(
                     child: IgnorePointer(
