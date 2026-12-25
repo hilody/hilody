@@ -99,14 +99,98 @@ LibrarySearchSql libraryArtistsQuery(String match) => (
   vars: [Variable.withString(match)],
 );
 
+// The index takes a run of these letters as one word.
+final _unspaced = RegExp(
+  r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]',
+  unicode: true,
+);
+
+/// Whether [folded] has to be matched as substrings, not through the index.
+bool _needsSubstring(String folded) => _unspaced.hasMatch(folded);
+
+/// Every word of [words] is somewhere in [columns] of `tracks t`; char(31)
+/// keeps a word from matching across two fields.
+LibrarySearchSql _contains(List<String> columns, List<String> words) {
+  final text = columns
+      .map((c) => "coalesce(t.$c, '')")
+      .join(' || char(31) || ');
+  return (
+    sql: words.map((_) => 'instr($text, ?) > 0').join(' AND '),
+    vars: [for (final w in words) Variable.withString(w)],
+  );
+}
+
+final String _visibleSongs =
+    'tracks t INDEXED BY tracks_visible WHERE ${visibleTrackWhere('t')}';
+
+/// Ids of visible songs holding [words], those with all of them in the title
+/// first.
+LibrarySearchSql librarySubstringSongsQuery(List<String> words) {
+  final any = _contains(_songColumns, words);
+  final title = _contains(['title_search'], words);
+  return (
+    sql:
+        'SELECT t.id AS id FROM $_visibleSongs AND ${any.sql} '
+        'ORDER BY (${title.sql}) DESC, t.title_sort, t.id',
+    vars: [...any.vars, ...title.vars],
+  );
+}
+
+const _albumColumns = ['album_search', 'album_artist_search'];
+
+/// [libraryAlbumsQuery] by substring.
+LibrarySearchSql librarySubstringAlbumsQuery(List<String> words) {
+  final any = _contains(_albumColumns, words);
+  return (
+    sql:
+        'SELECT t.album_artist_key AS a, t.album_title_key AS b, '
+        'MIN(t.album_search) AS name, COUNT(*) AS n FROM $_visibleSongs '
+        'AND $_albumKeys AND ${any.sql} GROUP BY a, b',
+    vars: any.vars,
+  );
+}
+
+/// [libraryOnlineAlbumsQuery] by substring.
+LibrarySearchSql librarySubstringOnlineAlbumsQuery(List<String> words) {
+  final either = _contains(['album_search', 'artist_search'], words);
+  final counted = _contains(_albumColumns, words);
+  return (
+    sql:
+        'SELECT t.album_artist_key AS a, t.album_title_key AS b, '
+        't.album_search AS name, ta.artist_name AS artist '
+        'FROM ${onlineLibraryFrom('t')} '
+        'LEFT JOIN track_artists ta ON ta.track_id = t.id AND ta.position = 0 '
+        'WHERE ${onlineLibraryWhere('t')} AND t.album_artist_search IS NULL '
+        "AND ${visibleTrackWhere('t', useIndex: false)} AND $_albumKeys "
+        'AND ${either.sql} AND NOT (${counted.sql})',
+    vars: [...either.vars, ...counted.vars],
+  );
+}
+
+/// [libraryArtistsQuery] by substring.
+LibrarySearchSql librarySubstringArtistsQuery(List<String> words) {
+  final any = _contains(['artist_search'], words);
+  return (
+    sql:
+        'SELECT ta.artist_key AS k, MIN(ta.artist_name) AS name, '
+        'COUNT(*) AS n FROM tracks t INDEXED BY tracks_visible '
+        'CROSS JOIN track_artists ta ON ta.track_id = t.id '
+        "WHERE ${visibleTrackWhere('t')} AND ${any.sql} "
+        'GROUP BY ta.artist_key',
+    vars: any.vars,
+  );
+}
+
 /// Splits like the `unicode61` tokenizer of the index.
 final _separators = RegExp(r'[^\p{L}\p{N}\p{Co}]+', unicode: true);
 
 Iterable<String> _words(String text) =>
     text.split(_separators).where((w) => w.isNotEmpty);
 
-/// Whether every word of [query] begins a word of [text] (both folded).
-bool _matches(String text, List<String> query) {
+/// Whether every word of [query] begins a word of [text] (both folded), or
+/// with [anywhere] is just somewhere in it.
+bool _matches(String text, List<String> query, {required bool anywhere}) {
+  if (anywhere) return query.every(text.contains);
   final words = _words(text).toList();
   return query.every((q) => words.any((w) => w.startsWith(q)));
 }
@@ -149,6 +233,10 @@ class LibrarySearchQuery implements LibrarySearch {
     bool dropped() => stillWanted != null && !stillWanted();
 
     if (dropped()) return null;
+    if (_needsSubstring(folded)) {
+      final ids = await _ids(librarySubstringSongsQuery(folded.split(' ')));
+      return dropped() ? null : [for (final id in ids) TrackId(id)];
+    }
     final probe = await _ids(librarySongIdsQuery(match, limit: rankLimit + 1));
     if (dropped()) return null;
     if (probe.length <= rankLimit) {
@@ -178,7 +266,8 @@ class LibrarySearchQuery implements LibrarySearch {
       columns: ['album_search', 'album_artist_search'],
     );
     if (match == null) return LibraryKeyMatches.empty;
-    final words = _words(folded).toList();
+    final anywhere = _needsSubstring(folded);
+    final words = anywhere ? folded.split(' ') : _words(folded).toList();
     bool dropped() => stillWanted != null && !stillWanted();
 
     if (dropped()) return null;
@@ -193,7 +282,10 @@ class LibrarySearchQuery implements LibrarySearch {
       );
     }
 
-    for (final r in await _rows(libraryAlbumsQuery(match))) {
+    final albums = anywhere
+        ? librarySubstringAlbumsQuery(words)
+        : libraryAlbumsQuery(match);
+    for (final r in await _rows(albums)) {
       count(r, r.read<int>('n'));
     }
     if (dropped()) return null;
@@ -201,10 +293,13 @@ class LibrarySearchQuery implements LibrarySearch {
       folded,
       columns: ['album_search', 'artist_search'],
     )!;
-    for (final r in await _rows(libraryOnlineAlbumsQuery(either, match))) {
+    final online = anywhere
+        ? librarySubstringOnlineAlbumsQuery(words)
+        : libraryOnlineAlbumsQuery(either, match);
+    for (final r in await _rows(online)) {
       final artist = searchForm(r.readNullable<String>('artist') ?? '');
       final name = r.readNullable<String>('name') ?? '';
-      if (_matches('$name $artist', words)) count(r, 1);
+      if (_matches('$name $artist', words, anywhere: anywhere)) count(r, 1);
     }
     return dropped() ? null : _ordered(found.values, words);
   }
@@ -217,16 +312,21 @@ class LibrarySearchQuery implements LibrarySearch {
     final folded = capSearchQuery(searchForm(query));
     final match = ftsPrefixQuery(folded, columns: ['artist_search']);
     if (match == null) return LibraryKeyMatches.empty;
-    final words = _words(folded).toList();
+    final anywhere = _needsSubstring(folded);
+    final words = anywhere ? folded.split(' ') : _words(folded).toList();
     bool dropped() => stillWanted != null && !stillWanted();
 
     if (dropped()) return null;
-    final rows = await _rows(libraryArtistsQuery(match));
+    final rows = await _rows(
+      anywhere
+          ? librarySubstringArtistsQuery(words)
+          : libraryArtistsQuery(match),
+    );
     if (dropped()) return null;
     return _ordered([
       for (final r in rows)
         if (searchForm(r.read<String>('name')) case final name
-            when _matches(name, words))
+            when _matches(name, words, anywhere: anywhere))
           (
             key: ArtistKey(r.read<String>('k')).encode(),
             name: name,

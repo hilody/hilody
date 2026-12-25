@@ -303,6 +303,42 @@ void main() {
     });
   });
 
+  group('Japanese, Chinese and Korean', () {
+    test('a word matches anywhere in a field', () async {
+      final ja = await add('夜に駆ける');
+      final zh = await add('晴天', artists: ['周杰伦'], album: '叶惠美');
+      final ko = await add('Butter', artists: ['방탄소년단']);
+      expect(await songs('駆ける'), [ja]);
+      expect(await songs('杰伦'), [zh]);
+      expect(await songs('소년'), [ko]);
+      expect(await songs('周 晴'), [zh]);
+      expect((await search.artists('杰伦'))!.keys, [
+        ArtistKey(groupKey('周杰伦')).encode(),
+      ]);
+      expect((await search.albums('惠美'))!.total, 1);
+    });
+
+    test('an online album, once, through its first artist', () async {
+      await add('a', album: '叶惠美', artists: ['周杰伦', '费玉清'], online: true);
+      expect((await search.albums('杰伦'))!.total, 1);
+      expect((await search.albums('惠美'))!.total, 1);
+      expect((await search.albums('玉清'))!.total, 0);
+    });
+
+    test('title hits first, then by title', () async {
+      final artist = await add('a', artists: ['晴']);
+      final late = await add('z晴');
+      final early = await add('b晴');
+      expect(await songs('晴'), [early, late, artist]);
+    });
+
+    test('%, _ and quotes are plain text', () async {
+      final id = await add("夜 100%_'");
+      await add('夜 100');
+      expect(await songs("夜 %_'"), [id]);
+    });
+  });
+
   group('plans', () {
     Future<List<String>> plan(LibrarySearchSql q) async => [
       for (final r
@@ -353,6 +389,19 @@ void main() {
       expect(online.join('\n'), contains('tracks_online_library'));
       final artists = await check(libraryArtistsQuery('"a"*'));
       expect(artists.join('\n'), contains('tracks_visible'));
+    });
+
+    test('substring reads go through the small indexes', () async {
+      for (final (q, index) in [
+        (librarySubstringSongsQuery(['晴']), 'tracks_visible'),
+        (librarySubstringAlbumsQuery(['晴']), 'tracks_visible'),
+        (librarySubstringOnlineAlbumsQuery(['晴']), 'tracks_online_library'),
+        (librarySubstringArtistsQuery(['晴']), 'tracks_visible'),
+      ]) {
+        final p = await plan(q);
+        expect(p.join('\n'), contains(index));
+        expect(p.join('\n'), isNot(contains('track_search')));
+      }
     });
   });
 }

@@ -35,6 +35,9 @@ class LibraryKeyMatches {
 /// The search screen's reads over the whole library. Every word of a query
 /// must begin a word of a searched field (accents, case and `đ` folded);
 /// only songs the Library shows count. The query is cut like `TrackSearch`.
+///
+/// Japanese, Chinese and Korean write no spaces between words, so a query
+/// with such a letter is matched anywhere inside a field instead.
 abstract interface class LibrarySearch {
   /// All matching songs, in display order. [stillWanted] is asked between
   /// statements; once false the read stops and returns null.
