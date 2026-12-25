@@ -419,6 +419,32 @@ void main() {
       });
     }
 
+    testWidgets('a linked copies folder keeps its files and says nothing', (
+      tester,
+    ) async {
+      final moved = Directory.systemTemp.createTempSync('moved');
+      addTearDown(() => moved.deleteSync(recursive: true));
+      File('${moved.path}/1.flac').createSync();
+      paths.dataDir.createSync(recursive: true);
+      Link('${paths.dataDir.path}/offline').createSync(moved.path);
+      await tester.pumpWidget(
+        buildStartupErrorApp(
+          error: StateError('$newerSchemaMessage (v5, supports v4)'),
+          paths: paths,
+          settings: null,
+          onRestart: () async {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete data and start over'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete data and start over?'), findsOneWidget);
+      expect(
+        find.textContaining('offline listening will also be deleted'),
+        findsNothing,
+      );
+    });
+
     test(
       'reset removes the local copies, and only the link to a moved folder',
       () async {
