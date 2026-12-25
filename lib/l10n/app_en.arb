@@ -13087,6 +13087,14 @@
       }
     }
   },
+  "skinsSeekBarBaseScene": "Scene",
+  "@skinsSeekBarBaseScene": {
+    "description": "Kind of a scene seek bar skin, in its subline."
+  },
+  "skinsSeekBarSceneNoTuning": "This skin is drawn with pictures, so there is nothing to customise.",
+  "@skinsSeekBarSceneNoTuning": {
+    "description": "Customise sheet of a scene seek bar skin."
+  },
   "skinsSeekBarSubline": "Skin · based on {base}",
   "@skinsSeekBarSubline": {
     "description": "Origin subline in a skin's customise sheet when the skin has no author.",

@@ -16816,6 +16816,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get skinsSeekBarBaseScene => 'Scene';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'This skin is drawn with pictures, so there is nothing to customise.';
+
+  @override
   String skinsSeekBarSubline(String base) {
     return 'Skin · based on $base';
   }

@@ -130,6 +130,9 @@ class InstalledSkinSeekStyle {
 
   bool get isReadable => unreadable == null && spec != null;
 
+  /// Pictures on the flat bar: nothing to tune, and named apart from it.
+  bool get isScene => spec?.track is pspec.SceneTrack;
+
   /// Whether the skin may stand in as the ★ style (no waveform needed).
   bool get canBeFallback => switch (spec?.track) {
     pspec.FlatTrack() ||

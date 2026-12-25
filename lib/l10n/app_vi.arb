@@ -12743,6 +12743,8 @@
       }
     }
   },
+  "skinsSeekBarBaseScene": "Cảnh",
+  "skinsSeekBarSceneNoTuning": "Skin này vẽ bằng ảnh nên không có tuỳ chỉnh.",
   "skinsSeekBarSubline": "Skin · nền {base}",
   "@skinsSeekBarSubline": {
     "placeholders": {

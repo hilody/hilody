@@ -15587,6 +15587,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get skinsSeekBarBaseScene => 'Cảnh';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'Skin này vẽ bằng ảnh nên không có tuỳ chỉnh.';
+
+  @override
   String skinsSeekBarSubline(String base) {
     return 'Skin · nền $base';
   }

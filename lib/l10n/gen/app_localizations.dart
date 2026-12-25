@@ -23263,6 +23263,18 @@ abstract class AppLocalizations {
   /// **'Skin · based on {base}'**
   String skinsSeekBarFallbackSub(String base);
 
+  /// Kind of a scene seek bar skin, in its subline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get skinsSeekBarBaseScene;
+
+  /// Customise sheet of a scene seek bar skin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin is drawn with pictures, so there is nothing to customise.'**
+  String get skinsSeekBarSceneNoTuning;
+
   /// Origin subline in a skin's customise sheet when the skin has no author.
   ///
   /// In en, this message translates to:
