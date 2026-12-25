@@ -2,6 +2,8 @@
 /// `https://a.com:443/` has no `hasPort`). IPv6 literals in brackets do not
 /// count as a port.
 bool writesPort(String url) {
+  // [Uri] and browsers read `\` as `/`.
+  url = url.replaceAll(r'\', '/');
   final slashes = url.indexOf('//');
   if (slashes < 0) return false;
   final start = slashes + 2;
