@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_models.dart';
 import '../../state/history/history_providers.dart';
 import '../../state/history/history_year_selection.dart';
