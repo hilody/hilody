@@ -154,6 +154,7 @@ void main() {
       );
       // The default style read it before; only a watched one is still alive.
       await tester.pump();
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
       expect(host.container.exists(waveformProvider), reads);
       expect(bar.levels, reads ? _levels : null);
     }
