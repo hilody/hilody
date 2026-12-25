@@ -36,15 +36,18 @@ UI imports `state/`, never `data/`.
 - **Playable resolver (`playable_resolver.dart`):** `LocalPlayableResolver`
   joins `tracks`/`sources`/`source_mounts` in 500-id chunks. `remoteRefOf`
   selects live plugin rows (`remote`/`plugin` -> `PluginOrigin`) and live cloud
-  rows (`present`/`remote`, `webdav`/`subsonic`, excluding `#\d+` CUE and
-  `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
-  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources never reach ports.
+  rows (`present`/`remote`, any `SourceKind.isCloud` kind, excluding `#\d+` CUE
+  and `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
+  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources and blocked cloud
+  sources never reach ports. `resolve` asks `cloudSourceBlockProvider` (through
+  `blockOf`) for each cloud row; only a new load asks.
   Each `urlFor` call times out at 2 s and accepts only `Unplayable`
   (`remote`/`sourceRemoved`/`proLocked`) or a matching-origin `RemoteStream` on
   `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback
   (`decidePlayable`): missing row (`unknownTrack`), deleted source (`remote` for
-  tombstoned `webdav`/`subsonic`, else `removedSource`), cloud
-  `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
+  tombstoned cloud sources, else `removedSource`), blocked cloud source
+  (`sourceNotRegistered`/`sourceLocked`, no origin, so no local copy plays),
+  cloud `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
   `#\d+` (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else
   `LocalFile` with raw locator bytes. `RemoteStream.toString` hides the URI.
 - **Remote routing (`routed_remote_playback.dart`):** `lib/hilody.dart` binds

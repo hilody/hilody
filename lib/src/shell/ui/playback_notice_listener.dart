@@ -409,10 +409,21 @@ String noticeText(
     l10n.playbackNoticeSkippedRemovedMany(title, '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.sourceRemoved) =>
     l10n.playbackNoticeSkippedRemoved(title),
-  TrackSkipped(:final title, :final count, reason: UnplayableReason.proLocked)
+  TrackSkipped(
+    :final title,
+    :final count,
+    reason: UnplayableReason.proLocked ||
+        UnplayableReason.sourceNotRegistered ||
+        UnplayableReason.sourceLocked,
+  )
       when count > 1 =>
     l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}'),
-  TrackSkipped(:final title, reason: UnplayableReason.proLocked) =>
+  TrackSkipped(
+    :final title,
+    reason: UnplayableReason.proLocked ||
+        UnplayableReason.sourceNotRegistered ||
+        UnplayableReason.sourceLocked,
+  ) =>
     l10n.playbackNoticeSkippedLocked(title),
   TrackSkipped(:final title, :final count) when count > 1 =>
     l10n.playbackNoticeSkippedMany(title, '${count - 1}'),

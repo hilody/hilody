@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
 import '../../extension/domain/local_copies.dart';
+import '../../extension/state/extension_providers.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/remote_covers.dart'
     show DoneRemoteCoverLoad, remoteCoverOfTrack;
@@ -73,6 +74,9 @@ final playableResolverProvider = Provider<PlayableResolver>((ref) {
   final inner = LocalPlayableResolver(
     db,
     remote: ref.read(remotePlaybackProvider),
+    // Read, not watched: the resolver lives as long as the app.
+    blockOf: (kind) =>
+        ref.mounted ? ref.read(cloudSourceBlockProvider(kind)) : null,
   );
   final copies = ref.watch(localCopiesProvider);
   if (copies == null) return inner;
