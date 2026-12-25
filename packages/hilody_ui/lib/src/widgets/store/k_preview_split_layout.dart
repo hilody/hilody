@@ -77,7 +77,7 @@ class KPreviewSplitLayout extends StatelessWidget {
 
         if (sideBySide) {
           final scheme = Theme.of(context).colorScheme;
-          final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+          final gutter = KLayout.gutterOf(context);
           final panelWidth = desktop
               ? desktopPanelWidth
               : math.min(

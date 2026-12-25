@@ -45,7 +45,7 @@ class KPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+    final gutter = KLayout.gutterOf(context);
     // Breathing room under the last item, on top of the system inset.
     final tail = desktop ? KSpace.x9 : KSpace.x7;
     final padding = EdgeInsets.only(
