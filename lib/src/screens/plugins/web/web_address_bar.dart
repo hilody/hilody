@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../platform/domain/web_view.dart';
 
 /// The address pill of the web page: the lock and the host, or, while
 /// [editing] is set, a field holding the whole address.
@@ -76,7 +77,9 @@ class WebAddressBar extends StatelessWidget {
                           children: [
                             lock,
                             const KGap(KSpace.x2),
-                            Flexible(child: KTailText(url.host, style: text)),
+                            Flexible(
+                              child: KTailText(webHostLabel(url), style: text),
+                            ),
                           ],
                         ),
                       ),

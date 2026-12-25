@@ -318,10 +318,11 @@ class WebViewSession extends ChangeNotifier {
     final ask = onDialog;
     if (closed || ask == null) return _noAnswer;
     // A `data:` or `srcdoc` frame has no host: name the page's.
-    final host = url?.host ?? '';
+    var from = _uri(url);
+    if (from == null || from.host.isEmpty) from = _state.url;
     final dialog = WebDialog(
       kind: kind,
-      host: host.isEmpty ? _state.url?.host ?? '' : host,
+      host: from == null ? '' : webHostLabel(from),
       message: message ?? '',
       defaultValue: defaultValue,
     );

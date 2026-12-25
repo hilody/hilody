@@ -177,6 +177,32 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
+  testWidgets('a port of its own is shown with the host', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit('https://nas.vn:8443/');
+    expect(find.text('nas.vn:8443'), findsOneWidget);
+
+    final answer = rig.view.params.onJsAlert!(
+      rig.view.controller,
+      JsAlertRequest(url: WebUri('https://nas.vn:8443/'), message: 'hi'),
+    )!;
+    await rig.settle();
+    expect(find.text('nas.vn:8443'), findsNWidgets(2));
+    await tester.tap(find.text('Close').last);
+    await rig.settle();
+    await answer;
+
+    await rig.fail('https://nas.vn:8443/x', WebResourceErrorType.HOST_LOOKUP);
+    expect(find.textContaining('nas.vn:8443 is not answering'), findsOneWidget);
+
+    final long = '${'very-long-subdomain.' * 5}example.com:8443';
+    await rig.commit('https://$long/');
+    final shown = tester.widget<Text>(find.textContaining(':8443')).data!;
+    expect(shown, startsWith('…'));
+    expect(shown, endsWith('example.com:8443'));
+  });
+
   testWidgets('a long host is cut at its start', (tester) async {
     final rig = WebRig(tester);
     await rig.open();

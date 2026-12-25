@@ -9,6 +9,14 @@ const _frameSchemes = {'https', 'data', 'blob', 'about'};
 bool isAllowedWebNavigation(Uri url, {required bool mainFrame}) =>
     mainFrame ? url.scheme == 'https' : _frameSchemes.contains(url.scheme);
 
+/// The host of [url] as shown to the user, with the port when it is not the
+/// scheme's own.
+String webHostLabel(Uri url) {
+  if (!url.hasPort) return url.host;
+  final host = url.host.contains(':') ? '[${url.host}]' : url.host;
+  return '$host:${url.port}';
+}
+
 /// What the user typed in the address field.
 sealed class TypedAddress {
   const TypedAddress();
@@ -160,7 +168,7 @@ class WebDialog {
 
   final WebDialogKind kind;
 
-  /// Host of the frame that asks, for the title of the dialog.
+  /// [webHostLabel] of the frame that asks, for the title of the dialog.
   final String host;
   final String message;
   final String? defaultValue;

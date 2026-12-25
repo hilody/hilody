@@ -354,7 +354,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
         if (error != null)
           WebErrorView(
             kind: error,
-            host: url.host,
+            host: webHostLabel(url),
             offline:
                 ref.read(networkCostProvider).current ==
                 NetworkCostLevel.offline,

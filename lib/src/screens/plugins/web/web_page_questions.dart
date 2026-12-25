@@ -48,7 +48,7 @@ class WebPageQuestions {
     final open = await confirmAction(
       _context,
       title: l10n.pluginsWebDownloadTitle,
-      message: l10n.pluginsWebDownloadBody(url.host),
+      message: l10n.pluginsWebDownloadBody(webHostLabel(url)),
       confirmLabel: l10n.pluginsWebOpenBrowser,
     );
     _askingDownload = false;
