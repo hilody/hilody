@@ -86,8 +86,8 @@ void main() {
       final line = lyrics.lines.single;
       expect(line.text, 'Hello');
       expect(line.words, [
-        LyricWord(_ms(10000), 'Hel'),
-        LyricWord(_ms(10500), 'lo'),
+        LyricWord(_ms(10000), _ms(10500), 0, 3),
+        LyricWord(_ms(10500), _ms(11500), 3, 5),
       ]);
     });
 
@@ -99,8 +99,8 @@ void main() {
       final lyrics = _parse('[00:01.00]<00:01.00>a<00:01.80>b\n[offset:1000]')!;
       expect(lyrics.lines.single.time, Duration.zero);
       expect(lyrics.lines.single.words, [
-        LyricWord(Duration.zero, 'a'),
-        LyricWord(_ms(800), 'b'),
+        LyricWord(Duration.zero, _ms(800), 0, 1),
+        LyricWord(_ms(800), _ms(1800), 1, 2),
       ]);
     });
 

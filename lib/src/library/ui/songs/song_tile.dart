@@ -378,6 +378,9 @@ class SongTile extends ConsumerWidget {
     if (edit != null) {
       return KSwipeActions.remove(
         label: edit.removeLabel,
+        // The drag handle takes the right edge, so a left swipe starts
+        // further in and has less room than 70 % of the width.
+        removeShare: 0.4,
         onRemove: () => removal.run(edit),
         child: child,
       );

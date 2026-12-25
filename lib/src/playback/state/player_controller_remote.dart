@@ -85,9 +85,10 @@ extension _Remote on PlayerController {
       return EngineMedia.remote(token, p.uri.toString(), speed: speed);
     }
     if (p is LocalCopy) _copyOf[token] = p;
+    _localPath[token] = (p as LocalFile).path;
     return EngineMedia(
       token,
-      (p as LocalFile).path,
+      p.path,
       speed: speed,
       format: p is LocalCopy ? p.format : null,
     );
@@ -97,6 +98,7 @@ extension _Remote on PlayerController {
   void _pruneRemote() {
     _remoteUri.removeWhere((t, _) => t != _loaded && t != _handedNext);
     _copyOf.removeWhere((t, _) => t != _loaded && t != _handedNext);
+    _localPath.removeWhere((t, _) => t != _loaded && t != _handedNext);
   }
 
   /// mpv could not open the handed-over next [token]: forget the hand-off and
@@ -147,6 +149,7 @@ extension _Remote on PlayerController {
     _intent = PlayIntent.paused;
     if (_loaded != null) await _halt();
     if (_abandoned) return;
+    _markBlocked(_queue.currentItem!.entryId, b.failure);
     final key = (b.episode, _queue.currentItem!.entryId);
     if (wasPlaying || key != _lastBlockNotice) {
       _lastBlockNotice = key;
@@ -198,32 +201,14 @@ extension _Remote on PlayerController {
       _forceReload = true;
       return;
     }
-    if (f?.cause != RemoteFailureCause.gone) {
-      final count = _trackFails?.origin == info.origin
-          ? _trackFails!.count + 1
-          : 1;
-      _trackFails = (origin: info.origin, count: count);
-      if (count >= 3) {
-        // A plugin failing every track: stop spending runs on it.
-        return _pauseAt(
-          token,
-          RemoteFailure(
-            RemoteFailureKind.busy,
-            origin: info.origin,
-            sourceName: info.sourceName,
-          ),
-        );
-      }
-    }
-    await _skipFailed(
+    await _failAt(
       token,
-      origin: f?.origin ?? info.origin,
-      notice: (title) => TrackFailed(
-        title,
-        sourceName: f?.sourceName ?? info.sourceName,
-        cause: f?.cause ?? RemoteFailureCause.other,
-        code: f?.code ?? code,
+      _remoteFailure(
+        f?.cause,
+        f?.sourceName ?? info.sourceName,
+        f?.code ?? code,
       ),
+      origin: f?.origin ?? info.origin,
     );
   }
 
@@ -263,7 +248,6 @@ extension _Remote on PlayerController {
     // snapshot must not make the next entry current.
     _generation++;
     _forceReload = true;
-    _trackFails = null;
     // Retry after a failure starts a listen of its own.
     _listenAs = null;
     final index = _queue.indexOfEntry(token.entryId);
@@ -273,6 +257,7 @@ extension _Remote on PlayerController {
     _intent = PlayIntent.paused;
     await _halt();
     if (_abandoned) return;
+    _markBlocked(token.entryId, f);
     final now = _nowMs();
     final episode = ++_blockEpisode;
     final _Block block;

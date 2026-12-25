@@ -1714,6 +1714,54 @@ abstract class AppLocalizations {
   /// **'{source} is slow to answer, still loading…'**
   String playbackNoticeSourceSlow(String source);
 
+  /// No description provided for @playbackNoticeSkippedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: Hilody can’t read the file yet'**
+  String playbackNoticeSkippedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeSkippedUnreadableMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: Hilody can’t read the files yet'**
+  String playbackNoticeSkippedUnreadableMany(String title, String others);
+
+  /// No description provided for @playbackNoticeNextSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Next song'**
+  String get playbackNoticeNextSong;
+
+  /// No description provided for @playbackNoticeRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get playbackNoticeRescan;
+
+  /// No description provided for @playbackNoticeStoppedMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find the file of “{title}”.'**
+  String playbackNoticeStoppedMissing(String title);
+
+  /// No description provided for @playbackNoticeStoppedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t read the file of “{title}” yet.'**
+  String playbackNoticeStoppedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeStoppedRow.
+  ///
+  /// In en, this message translates to:
+  /// **'3 songs in a row couldn’t play: paused.'**
+  String get playbackNoticeStoppedRow;
+
+  /// No description provided for @playbackNoticeStoppedRowMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'3 files in a row weren’t found: paused.'**
+  String get playbackNoticeStoppedRowMissing;
+
   /// No description provided for @playbackNoticeSkippedRemoved.
   ///
   /// In en, this message translates to:

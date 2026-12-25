@@ -1146,6 +1146,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSkippedUnreadable(String title) {
+    return 'Skipped “$title”: Hilody can’t read the file yet';
+  }
+
+  @override
+  String playbackNoticeSkippedUnreadableMany(String title, String others) {
+    return 'Skipped “$title” and $others more: Hilody can’t read the files yet';
+  }
+
+  @override
+  String get playbackNoticeNextSong => 'Next song';
+
+  @override
+  String get playbackNoticeRescan => 'Scan again';
+
+  @override
+  String playbackNoticeStoppedMissing(String title) {
+    return 'Can’t find the file of “$title”.';
+  }
+
+  @override
+  String playbackNoticeStoppedUnreadable(String title) {
+    return 'Hilody can’t read the file of “$title” yet.';
+  }
+
+  @override
+  String get playbackNoticeStoppedRow =>
+      '3 songs in a row couldn’t play: paused.';
+
+  @override
+  String get playbackNoticeStoppedRowMissing =>
+      '3 files in a row weren’t found: paused.';
+
+  @override
   String playbackNoticeSkippedRemoved(String title) {
     return 'Skipped “$title”: its plugin was removed';
   }
