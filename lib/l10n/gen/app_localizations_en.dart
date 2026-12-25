@@ -8672,7 +8672,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsOpenScreen => 'Open lyrics screen';
 
   @override
-  String get lyricsPlaceRow => 'Lyrics style…';
+  String get lyricsPlaceRow => 'Lyrics in Now Playing…';
+
+  @override
+  String get lyricsStyleSetting => 'Lyrics style';
+
+  @override
+  String get lyricsStyleBuiltIn => 'Built in';
+
+  @override
+  String get lyricsStyleList => 'List';
+
+  @override
+  String get lyricsStyleListDesc =>
+      'The lines stack as a list and the line being sung lights up.';
+
+  @override
+  String get lyricsStyleChat => 'Two-sided chat';
+
+  @override
+  String get lyricsStyleChatDesc =>
+      'Each line is a bubble, changing sides with every stanza.';
+
+  @override
+  String lyricsStyleUsing(String name) {
+    return 'Using $name.';
+  }
 
   @override
   String get lyricsHiddenNotice =>

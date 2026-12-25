@@ -11397,8 +11397,50 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceRow.
   ///
   /// In en, this message translates to:
-  /// **'Lyrics style…'**
+  /// **'Lyrics in Now Playing…'**
   String get lyricsPlaceRow;
+
+  /// No description provided for @lyricsStyleSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics style'**
+  String get lyricsStyleSetting;
+
+  /// No description provided for @lyricsStyleBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built in'**
+  String get lyricsStyleBuiltIn;
+
+  /// No description provided for @lyricsStyleList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get lyricsStyleList;
+
+  /// No description provided for @lyricsStyleListDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The lines stack as a list and the line being sung lights up.'**
+  String get lyricsStyleListDesc;
+
+  /// No description provided for @lyricsStyleChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-sided chat'**
+  String get lyricsStyleChat;
+
+  /// No description provided for @lyricsStyleChatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a bubble, changing sides with every stanza.'**
+  String get lyricsStyleChatDesc;
+
+  /// No description provided for @lyricsStyleUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {name}.'**
+  String lyricsStyleUsing(String name);
 
   /// No description provided for @lyricsHiddenNotice.
   ///

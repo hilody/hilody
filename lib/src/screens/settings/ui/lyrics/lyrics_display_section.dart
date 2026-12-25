@@ -12,6 +12,7 @@ import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'lyrics_choice_row.dart';
+import 'lyrics_style_page.dart';
 
 /// "Hiển thị lời": four pickers, the transliteration page, where the phone's
 /// Now Playing puts the lyrics and the mobile keep-awake placeholder.
@@ -41,6 +42,12 @@ class LyricsDisplaySection extends ConsumerWidget {
             ),
             LyricsChoice(LyricsFontScale.large, l10n.lyricsSettingsSizeLarge),
           ],
+        ),
+        SetupValueRow(
+          icon: KIcons.lyricsStyle,
+          title: Text(l10n.lyricsStyleSetting),
+          value: Text(lyricsStyleName(l10n, ref.watch(lyricsStyleProvider))),
+          onTap: () => context.push(SettingsPaths.lyricsStyle),
         ),
         LyricsChoiceRow<LyricsAlign>(
           icon: KIcons.flatList,

@@ -134,6 +134,20 @@ void main() {
     expectStates(5);
   });
 
+  testWidgets('a new style reaches the open lyrics, still at the sung line', (
+    tester,
+  ) async {
+    await open(tester, lyrics: syncedLyrics(60), line: 30);
+    final style = host.container.read(lyricsStyleProvider.notifier);
+    await style.set(LyricsStyle.list);
+    await settleScroll(tester);
+    expect(find.byKey(chatBubbleKey), findsNothing);
+    await style.set(LyricsStyle.chat);
+    await settleScroll(tester);
+    await settleScroll(tester);
+    expect(tester.getRect(_bubble(_row(30))).bottom, closeTo(576, 2));
+  });
+
   testWidgets('pressing a bubble seeks to its line', (tester) async {
     await open(tester);
     await tester.tap(_bubble(_row(3)));
