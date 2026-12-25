@@ -1,0 +1,445 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/domain/web_view.dart';
+import 'package:hilody/src/platform/state/web_view_provider.dart';
+import 'package:hilody/src/platform/ui/platform_web_view.dart';
+
+import '../support/fake_web_view.dart';
+
+const _home = 'https://a.test/';
+
+class _ThrowingAction extends NavigationAction {
+  _ThrowingAction()
+    : super(request: URLRequest(url: WebUri(_home)), isForMainFrame: true);
+
+  @override
+  URLRequest get request => throw StateError('broken');
+}
+
+NavigationAction _action(String? url, {bool mainFrame = true}) =>
+    NavigationAction(
+      request: URLRequest(url: url == null ? null : WebUri(url)),
+      isForMainFrame: mainFrame,
+    );
+
+void main() {
+  late FakeWebViewPlatform platform;
+  late List<WebDialog> dialogs;
+  late List<Uri> downloads;
+  Future<WebDialogAnswer> Function(WebDialog)? answer;
+
+  setUp(() {
+    platform = FakeWebViewPlatform.install();
+    dialogs = [];
+    downloads = [];
+    answer = null;
+  });
+
+  Future<WebViewSession> open(WidgetTester tester) async {
+    final session = WebViewSession(
+      url: Uri.parse(_home),
+      onDialog: (dialog) {
+        dialogs.add(dialog);
+        return answer?.call(dialog) ??
+            Future.value((confirmed: true, value: 'typed'));
+      },
+      onDownload: downloads.add,
+    );
+    await tester.pumpWidget(PlatformWebView(session: session));
+    platform.views.last.create();
+    return session;
+  }
+
+  /// The view is destroyed after a frame, so the frames must be pumped while
+  /// [work] runs.
+  Future<void> settle(WidgetTester tester, Future<void> work) async {
+    var done = false;
+    final result = work.whenComplete(() => done = true);
+    for (var frame = 0; frame < 5 && !done; frame++) {
+      await tester.pump();
+    }
+    expect(done, isTrue);
+    await result;
+  }
+
+  Future<void> close(WidgetTester tester, WebViewSession session) async {
+    await settle(tester, session.close());
+  }
+
+  PlatformInAppWebViewWidgetCreationParams params() =>
+      platform.views.last.params;
+  FakeWebController controller() => platform.views.last.controller;
+
+  void commit(String url) =>
+      params().onPageCommitVisible!(controller(), WebUri(url));
+
+  void fail(String url, {WebResourceErrorType? type, bool mainFrame = true}) =>
+      params().onReceivedError!(
+        controller(),
+        WebResourceRequest(url: WebUri(url), isForMainFrame: mainFrame),
+        WebResourceError(
+          type: type ?? WebResourceErrorType.HOST_LOOKUP,
+          description: '',
+        ),
+      );
+
+  testWidgets('the view is created with the restricted settings', (
+    tester,
+  ) async {
+    await open(tester);
+    final settings = params().initialSettings!;
+    expect('${params().initialUrlRequest!.url}', _home);
+    expect(settings.javaScriptBridgeEnabled, isFalse);
+    expect(settings.useShouldOverrideUrlLoading, isTrue);
+    expect(settings.regexToAllowSyncUrlLoading, r'^https://.*');
+    final blocked = RegExp(settings.regexToCancelSubFramesLoading!);
+    for (final url in ['http://x', 'intent://x', 'file:///x', 'market://x']) {
+      expect(blocked.hasMatch(url), isTrue, reason: url);
+    }
+    for (final url in ['https://x', 'data:,x', 'blob:x', 'about:blank']) {
+      expect(blocked.hasMatch(url), isFalse, reason: url);
+    }
+    expect(settings.supportMultipleWindows, isFalse);
+    expect(settings.javaScriptCanOpenWindowsAutomatically, isFalse);
+    expect(settings.allowFileAccess, isFalse);
+    expect(settings.allowContentAccess, isFalse);
+    expect(
+      settings.mixedContentMode,
+      MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+    );
+    expect(settings.isInspectable, isFalse);
+    expect(settings.safeBrowsingEnabled, isTrue);
+    expect(settings.geolocationEnabled, isFalse);
+    expect(settings.mediaPlaybackRequiresUserGesture, isTrue);
+    expect(settings.thirdPartyCookiesEnabled, isFalse);
+    expect(settings.useOnDownloadStart, isTrue);
+    expect(settings.useOnShowFileChooser, isTrue);
+    expect(settings.useOnRenderProcessGone, isTrue);
+    expect(params().onCreateWindow, isNull);
+  });
+
+  testWidgets('navigation is cancelled unless the rules allow it', (
+    tester,
+  ) async {
+    await open(tester);
+    Future<NavigationActionPolicy?> policy(NavigationAction action) async =>
+        params().shouldOverrideUrlLoading!(controller(), action);
+
+    expect(
+      await policy(_action('https://b.test/')),
+      NavigationActionPolicy.ALLOW,
+    );
+    expect(
+      await policy(_action('http://b.test/')),
+      NavigationActionPolicy.CANCEL,
+    );
+    expect(await policy(_action('data:,x')), NavigationActionPolicy.CANCEL);
+    expect(
+      await policy(_action('data:,x', mainFrame: false)),
+      NavigationActionPolicy.ALLOW,
+    );
+    expect(await policy(_action(null)), NavigationActionPolicy.CANCEL);
+    expect(await policy(_ThrowingAction()), NavigationActionPolicy.CANCEL);
+  });
+
+  testWidgets('file choice, download and permissions are refused', (
+    tester,
+  ) async {
+    await open(tester);
+    final files = await params().onShowFileChooser!(
+      controller(),
+      ShowFileChooserRequest(
+        acceptTypes: const [],
+        isCaptureEnabled: false,
+        mode: ShowFileChooserRequestMode.OPEN,
+      ),
+    );
+    expect(files!.handledByClient, isTrue);
+    expect(files.filePaths, isNull);
+
+    final download = await params().onDownloadStarting!(
+      controller(),
+      DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+    );
+    expect(download!.action, DownloadStartResponseAction.CANCEL);
+    expect(download.handled, isTrue);
+    expect(downloads, [Uri.parse('https://a.test/f')]);
+
+    final permission = await params().onPermissionRequest!(
+      controller(),
+      PermissionRequest(
+        origin: WebUri(_home),
+        resources: [PermissionResourceType.MICROPHONE],
+      ),
+    );
+    expect(permission!.action, PermissionResponseAction.DENY);
+    final place = await params().onGeolocationPermissionsShowPrompt!(
+      controller(),
+      _home,
+    );
+    expect(place!.allow, isFalse);
+  });
+
+  testWidgets('the address follows the committed page only', (tester) async {
+    final session = await open(tester);
+    controller().back = true;
+    params().onLoadStart!(controller(), WebUri('https://a.test/one'));
+    expect(session.state.url, isNull);
+
+    commit('https://a.test/one');
+    await tester.pump();
+    expect('${session.state.url}', 'https://a.test/one');
+    expect(session.state.canGoBack, isTrue);
+
+    params().onUpdateVisitedHistory!(
+      controller(),
+      WebUri('https://a.test/one#two'),
+      false,
+    );
+    await tester.pump();
+    expect('${session.state.url}', 'https://a.test/one#two');
+
+    params().onUpdateVisitedHistory!(
+      controller(),
+      WebUri('https://b.test/'),
+      false,
+    );
+    await tester.pump();
+    expect('${session.state.url}', 'https://a.test/one#two');
+
+    params().onProgressChanged!(controller(), 40);
+    expect(session.state.progress, 40);
+    params().onLoadStop!(controller(), WebUri(_home));
+    expect(session.state.loading, isFalse);
+  });
+
+  testWidgets('only a failed main frame shows an error', (tester) async {
+    final session = await open(tester);
+    fail('https://a.test/x', mainFrame: false);
+    // The page sent the main frame to http and was stopped.
+    fail('http://pay.test/');
+    fail('intent://x');
+    fail(_home, type: WebResourceErrorType.CANCELLED);
+    expect(session.state.error, isNull);
+
+    fail(_home);
+    expect(session.state.error, WebErrorKind.hostLookup);
+    // The error page commits and finishes under the same address.
+    params().onLoadStart!(controller(), WebUri(_home));
+    commit(_home);
+    await tester.pump();
+    expect(session.state.error, WebErrorKind.hostLookup);
+
+    await session.reload();
+    expect(session.state.error, isNull);
+    expect(platform.log, contains('reload'));
+  });
+
+  testWidgets('each kind of failure', (tester) async {
+    final session = await open(tester);
+    final kinds = {
+      WebResourceErrorType.TIMEOUT: WebErrorKind.timeout,
+      WebResourceErrorType.NOT_CONNECTED_TO_INTERNET: WebErrorKind.offline,
+      WebResourceErrorType.CANNOT_CONNECT_TO_HOST: WebErrorKind.connection,
+      WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED:
+          WebErrorKind.certificate,
+      WebResourceErrorType.UNKNOWN: WebErrorKind.other,
+    };
+    for (final MapEntry(key: type, value: kind) in kinds.entries) {
+      fail(_home, type: type);
+      expect(session.state.error, kind, reason: '$type');
+    }
+  });
+
+  testWidgets('a bad certificate of another host changes nothing', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    Future<void> challenge(String host) async {
+      final response = await params().onReceivedServerTrustAuthRequest!(
+        controller(),
+        ServerTrustChallenge(protectionSpace: URLProtectionSpace(host: host)),
+      );
+      expect(response!.action, ServerTrustAuthResponseAction.CANCEL);
+    }
+
+    await challenge('pictures.test');
+    expect(session.state.error, isNull);
+    await challenge('a.test');
+    expect(session.state.error, WebErrorKind.certificate);
+
+    await session.load(Uri.parse('https://a.test/ok'));
+    commit('https://a.test/ok');
+    await challenge('a.test');
+    expect(session.state.error, isNull);
+  });
+
+  testWidgets('dialogs carry the host and return the answer', (tester) async {
+    await open(tester);
+    final url = WebUri('https://frame.test/p');
+    final alert = await params().onJsAlert!(
+      controller(),
+      JsAlertRequest(url: url, message: 'm'),
+    );
+    expect(alert!.handledByClient, isTrue);
+    expect(dialogs.single.host, 'frame.test');
+    expect(dialogs.single.message, 'm');
+
+    final confirm = await params().onJsConfirm!(
+      controller(),
+      JsConfirmRequest(url: url, message: 'm'),
+    );
+    expect(confirm!.action, JsConfirmResponseAction.CONFIRM);
+    final prompt = await params().onJsPrompt!(
+      controller(),
+      JsPromptRequest(url: url, message: 'm', defaultValue: 'd'),
+    );
+    expect(prompt!.value, 'typed');
+    expect(dialogs.last.defaultValue, 'd');
+
+    answer = (_) => Future.error(StateError('no dialog'));
+    final failed = await params().onJsConfirm!(
+      controller(),
+      JsConfirmRequest(url: url),
+    );
+    expect(failed!.action, JsConfirmResponseAction.CANCEL);
+  });
+
+  testWidgets('closing answers a dialog that is still open', (tester) async {
+    final session = await open(tester);
+    answer = (_) => Completer<WebDialogAnswer>().future;
+    final pending = params().onJsConfirm!(
+      controller(),
+      JsConfirmRequest(url: WebUri(_home)),
+    );
+    await close(tester, session);
+    expect((await pending)!.action, JsConfirmResponseAction.CANCEL);
+  });
+
+  testWidgets('close leaves for an empty page before it destroys the view', (
+    tester,
+  ) async {
+    platform.finishesBlank = false;
+    final session = await open(tester);
+    var done = false;
+    unawaited(session.close().then((_) => done = true));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(platform.log, ['stopLoading', 'load about:blank']);
+    expect(platform.views.single.disposed, isFalse);
+
+    params().onLoadStop!(controller(), WebUri('about:blank'));
+    await tester.pump();
+    await tester.pump();
+    expect(done, isTrue);
+    expect(platform.views.single.disposed, isTrue);
+  });
+
+  testWidgets('close waits no longer than a second', (tester) async {
+    platform.finishesBlank = false;
+    final session = await open(tester);
+    unawaited(session.close());
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump();
+    expect(platform.views.single.disposed, isTrue);
+  });
+
+  testWidgets('no event reaches the screen after close', (tester) async {
+    final session = await open(tester);
+    await close(tester, session);
+    final state = session.state;
+    var notified = 0;
+    session.addListener(() => notified++);
+
+    commit('https://a.test/late');
+    fail(_home);
+    params().onProgressChanged!(controller(), 90);
+    await params().onDownloadStarting!(
+      controller(),
+      DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+    );
+    await params().onJsAlert!(controller(), JsAlertRequest());
+    await session.load(Uri.parse('https://a.test/late'));
+    await tester.pump();
+    expect(notified, 0);
+    expect(session.state, same(state));
+    expect(downloads, isEmpty);
+    expect(dialogs, isEmpty);
+  });
+
+  testWidgets('a dead render process is reported and not loaded again', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    params().onRenderProcessGone!(
+      controller(),
+      RenderProcessGoneDetail(didCrash: true),
+    );
+    expect(session.state.processGone, isTrue);
+    await close(tester, session);
+    expect(platform.log, ['dispose']);
+  });
+
+  testWidgets('removing the widget destroys the view', (tester) async {
+    await open(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(platform.views.single.disposed, isTrue);
+  });
+
+  testWidgets('an address loaded before the view exists is not lost', (
+    tester,
+  ) async {
+    final session = WebViewSession(url: Uri.parse(_home));
+    await tester.pumpWidget(PlatformWebView(session: session));
+    await session.load(Uri.parse('https://b.test/'));
+    platform.views.last.create();
+    expect(platform.log, ['load https://b.test/']);
+    await session.load(Uri.parse('http://b.test/'));
+    expect(platform.log, ['load https://b.test/']);
+  });
+
+  testWidgets('back, stop, and the pause of a background app', (tester) async {
+    final session = await open(tester);
+    await session.goBack();
+    await session.stop();
+    expect(session.state.loading, isFalse);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(platform.log, ['goBack', 'stopLoading', 'pause', 'resume']);
+  });
+
+  testWidgets('the web page exists on Android and iOS', (tester) async {
+    expect(webViewSupportedOn('android'), isTrue);
+    expect(webViewSupportedOn('ios'), isTrue);
+    expect(webViewSupportedOn('linux'), isFalse);
+
+    final container = ProviderContainer(
+      overrides: [webViewSupportedProvider.overrideWithValue(true)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Consumer(
+          builder: (context, ref, _) => Text(
+            '${ref.watch(webViewSupportedProvider)}',
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('true'), findsOneWidget);
+  });
+}
