@@ -111,12 +111,18 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     if (tab != widget.tab) context.go(LibraryLocations.list(tab));
   }
 
-  /// Moves off a list that no longer exists. A page behind another tab or a
-  /// pushed page cannot pull the user back: Riverpod pauses its watches while
-  /// its tickers are muted, so it only rebuilds once it is on screen again.
+  /// Whether this list is what the user sees: not behind another tab of the
+  /// shell, not under a pushed page. Reading it in build also rebuilds the
+  /// page when either one changes.
+  bool _onTop() =>
+      TickerMode.valuesOf(context).enabled &&
+      (ModalRoute.isCurrentOf(context) ?? true);
+
+  /// Moves off a list that no longer exists, only while it is on top: a hidden
+  /// page still rebuilds (window size, theme) and must not pull the user back.
   void _leave(LibraryTab to) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(LibraryLocations.list(to));
+      if (mounted && _onTop()) context.go(LibraryLocations.list(to));
     });
   }
 
@@ -141,7 +147,7 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final visible = ref.watch(visibleLibraryTabsProvider);
     // The Offline list has its own empty state, and goes away with its tab.
     final offline = widget.tab == LibraryTab.offline;
-    if (offline && !ref.watch(offlineTabShownProvider)) {
+    if (offline && !ref.watch(offlineTabShownProvider) && _onTop()) {
       _leave(visible.first);
     }
     final total = ref.watch(songCountProvider(const SongScope.all()));

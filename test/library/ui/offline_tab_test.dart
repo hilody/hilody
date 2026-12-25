@@ -121,6 +121,82 @@ void main() {
     await unmountApp(tester);
   });
 
+  // A hidden page still rebuilds when the window or the theme changes.
+  for (final (name, hide, hidden) in [
+    (
+      'a resize on Home',
+      (WidgetTester tester, ValueNotifier<bool> available) async {
+        _router(tester).go('/');
+        await tester.pumpAndSettle();
+        available.value = false;
+        await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(410, 800);
+      },
+      '/',
+    ),
+    (
+      'a rotation under an album page',
+      (WidgetTester tester, ValueNotifier<bool> available) async {
+        _router(tester).push('/library/albums/x');
+        await tester.pumpAndSettle();
+        available.value = false;
+        await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(500, 400);
+      },
+      '/library/albums/x',
+    ),
+    (
+      'a theme change on Home',
+      (WidgetTester tester, ValueNotifier<bool> available) async {
+        _router(tester).go('/');
+        await tester.pumpAndSettle();
+        available.value = false;
+        await tester.pumpAndSettle();
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      },
+      '/',
+    ),
+    (
+      'the tab going while an album page slides in',
+      (WidgetTester tester, ValueNotifier<bool> available) async {
+        _router(tester).push('/library/albums/x');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        available.value = false;
+      },
+      '/library/albums/x',
+    ),
+  ]) {
+    testWidgets('$name does not pull the user back', (tester) async {
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final available = ValueNotifier(true);
+      await _pump(
+        tester,
+        fakeLocalCopiesUi(
+          available,
+          // Reads the theme, like a real page.
+          page: (c) =>
+              Text('offline page', style: Theme.of(c).textTheme.bodyLarge),
+        ),
+        location: '/library/offline',
+      );
+      await hide(tester, available);
+      await tester.pumpAndSettle();
+      expect(_location(tester), hidden);
+
+      // Back on the list, it moves on to a tab that exists.
+      if (hidden == '/') {
+        _router(tester).go('/library/offline');
+      } else {
+        _router(tester).pop();
+      }
+      await tester.pumpAndSettle();
+      expect(_location(tester), '/library/songs');
+      expect(tester.takeException(), isNull);
+      await unmountApp(tester);
+    });
+  }
+
   testWidgets('the sidebar row follows available on desktop', (tester) async {
     final available = ValueNotifier(false);
     await _pump(tester, fakeLocalCopiesUi(available), width: 1280);
