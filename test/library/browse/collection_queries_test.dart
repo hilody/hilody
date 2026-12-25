@@ -109,6 +109,10 @@ void main() {
       final card = (await artistCardsFor(db, [artist.key])).single;
       expect(card.coverKey, isNull);
       expect(card.remoteCover, isNull);
+      final searched = (await artistCardsFor(db, [
+        artist.key,
+      ], remoteCovers: true)).single;
+      expect(searched.remoteCover?.itemId, 'only');
     });
 
     test('album and artist skip covers from a missing plugin source', () async {

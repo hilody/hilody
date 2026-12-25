@@ -175,6 +175,134 @@ void main() {
     });
   });
 
+  group('albums and artists', () {
+    String album(String owner, String title) =>
+        AlbumKey(groupKey(owner), searchForm(title)).encode();
+    String artist(String name) => ArtistKey(groupKey(name)).encode();
+
+    test('an album matches by title or album artist, not by song', () async {
+      await add('Yellow', album: 'Parachutes', albumArtist: 'Coldplay');
+      for (final q in ['parach', 'coldplay', 'coldplay parach']) {
+        expect((await search.albums(q))!.keys, [
+          album('Coldplay', 'Parachutes'),
+        ], reason: q);
+      }
+      expect((await search.albums('yellow'))!.total, 0);
+    });
+
+    test('an online album matches its first artist only', () async {
+      for (var i = 0; i < 2; i++) {
+        await add(
+          'S$i',
+          album: 'Hours',
+          artists: ['Weeknd', 'Grande'],
+          online: true,
+        );
+      }
+      await add('Other', album: 'Dawn', artists: ['Weeknd']);
+      await add('Other 2', album: 'Dawn', artists: ['Weeknd']);
+      await add('Other 3', album: 'Dawn', artists: ['Weeknd'], online: true);
+      final key = album('Weeknd', 'Hours');
+      expect((await search.albums('weeknd hours'))!.keys, [key]);
+      expect((await search.albums('grande'))!.keys, isEmpty);
+      expect((await search.albums('weeknd'))!.total, 2);
+    });
+
+    test('an online song is counted once', () async {
+      // Two albums, told apart only by the number of songs.
+      await add('A', album: 'Blue Zed', online: true, artists: ['X']);
+      await add('B', album: 'Blue Zed', online: true, artists: ['X']);
+      for (var i = 0; i < 3; i++) {
+        await add('C$i', album: 'Blue Ant', albumArtist: 'Y');
+      }
+      expect((await search.albums('blue'))!.keys, [
+        album('Y', 'Blue Ant'),
+        album('X', 'Blue Zed'),
+      ]);
+    });
+
+    test('name prefix first, then songs, name, key', () async {
+      await add('1', album: 'The Love', albumArtist: 'a');
+      await add('2', album: 'The Love', albumArtist: 'a');
+      await add('3', album: 'Love b', albumArtist: 'a');
+      await add('4', album: 'Love c', albumArtist: 'a');
+      await add('5', album: 'Love c', albumArtist: 'a');
+      await add('6', album: 'Love a', albumArtist: 'a');
+      expect((await search.albums('love'))!.keys, [
+        for (final t in ['Love c', 'Love a', 'Love b', 'The Love'])
+          album('a', t),
+      ]);
+    });
+
+    test('an artist matches by their own name', () async {
+      final id = await add('Song', artists: ['Alan Walker', 'Bob Marley']);
+      expect((await search.artists('alan'))!.keys, [artist('Alan Walker')]);
+      expect((await search.artists('alan walk'))!.total, 1);
+      expect((await search.artists('alan marley'))!.keys, isEmpty);
+      expect(await songs('alan marley'), [id]);
+    });
+
+    test('hidden songs give no album or artist', () async {
+      await add(
+        'x',
+        album: 'Gone',
+        artists: ['Ghost'],
+        status: TrackStatus.hidden,
+      );
+      expect((await search.albums('gone'))!.total, 0);
+      expect((await search.artists('ghost'))!.total, 0);
+    });
+
+    test('keys are capped, the total is not', () async {
+      for (var i = 0; i < 201; i++) {
+        await add('s$i', album: 'Mix $i', albumArtist: 'a');
+      }
+      final found = (await search.albums('mix'))!;
+      expect(found.keys, hasLength(200));
+      expect(found.total, 201);
+    });
+
+    test('cards follow the order of the keys', () async {
+      await add('1', album: 'Aaa', artists: ['Ann']);
+      await add('2', album: 'Bbb', artists: ['Ben']);
+      final albums = [
+        album('Ben', 'Bbb'),
+        album('No', 'x'),
+        album('Ann', 'Aaa'),
+      ];
+      expect(
+        [for (final a in await search.albumCards(albums)) a.title],
+        ['Bbb', 'Aaa'],
+      );
+      final artists = [artist('Ben'), artist('Ann')];
+      expect(
+        [for (final a in await search.artistCards(artists)) a.name],
+        ['Ben', 'Ann'],
+      );
+    });
+
+    test('a card may use a photo still on the network', () async {
+      final plugin = await addSource(db, kind: 'plugin', root: 'p');
+      final id = await add('1', album: 'Aaa', artists: ['Ann'], online: true);
+      await db.customStatement(
+        'UPDATE tracks SET source_id = ?, cover_url = ? WHERE id = ?',
+        [plugin, 'https://art/a', id],
+      );
+      await db.customStatement(
+        'INSERT INTO track_album_artists (track_id, artist_key, artist_name, '
+        'position) VALUES (?, ?, ?, 0)',
+        [id, groupKey('Ann'), 'Ann'],
+      );
+      final card = (await search.artistCards([artist('Ann')])).single;
+      expect(card.remoteCover, isNotNull);
+    });
+
+    test('a dropped read returns null', () async {
+      expect(await search.albums('a', stillWanted: () => false), isNull);
+      expect(await search.artists('a', stillWanted: () => false), isNull);
+    });
+  });
+
   group('plans', () {
     Future<List<String>> plan(LibrarySearchSql q) async => [
       for (final r
@@ -217,6 +345,14 @@ void main() {
 
     test('ranked songs', () async {
       await check(libraryRankedSongsQuery('"a"*'));
+    });
+
+    test('albums and artists', () async {
+      await check(libraryAlbumsQuery('"a"*'));
+      final online = await check(libraryOnlineAlbumsQuery('"a"*', '"a"*'));
+      expect(online.join('\n'), contains('tracks_online_library'));
+      final artists = await check(libraryArtistsQuery('"a"*'));
+      expect(artists.join('\n'), contains('tracks_visible'));
     });
   });
 }
