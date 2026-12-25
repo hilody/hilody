@@ -22,6 +22,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_cloud_source.dart';
 import '../../support/fake_remote_covers.dart';
 import 'online_ui_support.dart' show sourceId;
 import 'results_test_support.dart';
@@ -324,7 +325,7 @@ void main() {
         tester,
         cloud
             ? CloudSongRow(
-                kind: CloudKind.subsonic,
+                kind: CloudKind(fakeCloudEntry(FakeCloudServer())),
                 accountUid: 'u',
                 accountName: 'Navi',
                 listKey: 'k',
