@@ -11,7 +11,6 @@ import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
-import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
