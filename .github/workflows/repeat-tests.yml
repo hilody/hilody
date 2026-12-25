@@ -1,8 +1,8 @@
 name: Repeat tests
 
 # Flake proof on CI instead of local loops: add the label `repeat-tests` to a PR.
-# Repeats the PR's changed test/**/*_test.dart files, those of packages/hilody_source_api
-# included (plus the paths and `runs: <n>`
+# Repeats the PR's changed test/**/*_test.dart files, those of the source packages
+# (tool/repeat_tests.sh) included (plus the paths and `runs: <n>`
 # of .github/repeat-tests.txt when the PR changes that file) N times (default 20)
 # spread over 4+ runners (more when runs > 20, so each runner does <= 5 runs of <= 10 min). See docs/code-standards.md "Tests" and tool/repeat_tests.sh.
 on:

@@ -158,6 +158,29 @@ void main() {
     }
   });
 
+  test('the three scripts name every source package', () {
+    final repoRoot = p.dirname(p.dirname(p.normalize(script)));
+    // Every hilody_* package is a source package, but the design system and the
+    // extension list of the app.
+    const others = {'hilody_ui', 'hilody_extensions'};
+    final packages = [
+      for (final d in Directory(
+        p.join(repoRoot, 'packages'),
+      ).listSync().whereType<Directory>())
+        if (p.basename(d.path).startsWith('hilody_') &&
+            !others.contains(p.basename(d.path)) &&
+            File(p.join(d.path, 'pubspec.yaml')).existsSync())
+          p.basename(d.path),
+    ]..sort();
+    final line = RegExp(r'^source_packages=\(([^)\n]*)\)$', multiLine: true);
+    for (final name in ['check', 'check_reuse', 'repeat_tests.sh']) {
+      final text = File(p.join(repoRoot, 'tool', name)).readAsStringSync();
+      final found = line.allMatches(text).toList();
+      expect(found, hasLength(1), reason: name);
+      expect(found.single[1]!.split(' '), packages, reason: name);
+    }
+  });
+
   test('a clean tree passes and counts the rules', () {
     final r = check(repo({'lib/a.dart': 'void main() {}\n'}));
     expect(r.exitCode, 0, reason: out(r));

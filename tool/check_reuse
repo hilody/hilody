@@ -80,6 +80,23 @@ test-real-sleep @@ (^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\((const[[:space:]
 RULES
 )
 
+# Packages under the same rules: a scope that names hilody_source_api covers
+# all of them.
+source_packages=(hilody_source_api)
+with_source_packages() {
+  local t p toks=() out=()
+  # read, not word splitting: a scope such as lib/src/*/ui/* must not glob.
+  read -ra toks <<<"$1"
+  for t in "${toks[@]}"; do
+    if [[ $t != packages/hilody_source_api/* ]]; then
+      out+=("$t")
+      continue
+    fi
+    for p in "${source_packages[@]}"; do out+=("packages/$p/${t#packages/hilody_source_api/}"); done
+  done
+  echo "${out[*]}"
+}
+
 IDS=() RES=() MSGS=() SCOPES=()
 while IFS= read -r line; do
   [[ -z $line || $line == \#* ]] && continue
@@ -99,7 +116,7 @@ while IFS= read -r line; do
   pat=${f[1]}
   RES+=("${pat%"${pat##*[![:space:]]}"}")
   MSGS+=("${f[2]}")
-  SCOPES+=("${f[3]}")
+  SCOPES+=("$(with_source_packages "${f[3]}")")
 done <<<"$RULES_TABLE"
 
 case "${1:-}" in
@@ -208,7 +225,8 @@ for i in "${!IDS[@]}"; do
   start_grep "$i" "${RES[i]}" "${specs[@]}" "${EXCLUDES[@]}"
 done
 dup_re='^[A-Za-z][A-Za-z0-9_<>?, ]* ([a-z][A-Za-z0-9]*)\('
-start_grep dup "$dup_re" lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/ "${EXCLUDES[@]}"
+read -ra dup_scopes <<<"$(with_source_packages 'lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/')"
+start_grep dup "$dup_re" "${dup_scopes[@]}" "${EXCLUDES[@]}"
 
 collect marker marker
 marker_re='// reuse-ok: ([a-z0-9-]+): *(.*)$'

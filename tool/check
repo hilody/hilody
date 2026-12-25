@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gate. Run from anywhere inside the nix shell:
-#   tool/check                  static + app tests + hilody_ui + hilody_source_api tests (the full local gate)
+#   tool/check                  static + app tests + hilody_ui + source package tests (the full local gate)
 #   tool/check --rust           the above, then tool/check_rust (fmt, unsafe grep, audit, test, clippy)
 # Parts, one per CI job:
 #   tool/check static           merge_arb --check, check_reuse, check_names, the dict pack tool tests, gen-l10n,
@@ -8,8 +8,9 @@
 #   tool/check app-tests [I/N] [-- <flutter test args>]
 #                               gen-l10n, then the app tests (test/**/*_test.dart); with I/N only shard I of N
 #   tool/check ui-tests         packages/hilody_ui tests
-#   tool/check source-api-tests [-- <flutter test args>]
-#                               packages/hilody_source_api tests
+#   tool/check source-tests [-- <flutter test args>]
+#                               the tests of every source package (source_packages), each from its folder,
+#                               also after a red one; %p in an argument becomes the package name
 #
 # Shard contract (owner: plans/261203-2200-ci-test-sharding; CI relies on it):
 #   1. CI selects app tests only through `tool/check app-tests I/N`. I is 1-based (1..N).
@@ -25,8 +26,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+source_packages=(hilody_source_api)
+
 usage() {
-  echo "usage: tool/check [--rust | static | app-tests [I/N] [-- <flutter test args>] | ui-tests | source-api-tests [-- <flutter test args>]]" >&2
+  echo "usage: tool/check [--rust | static | app-tests [I/N] [-- <flutter test args>] | ui-tests | source-tests [-- <flutter test args>]]" >&2
   exit 2
 }
 
@@ -108,9 +111,13 @@ ui_tests() {
   (cd packages/hilody_ui && flutter test)
 }
 
-# The arguments are flutter test args.
-source_api_tests() {
-  (cd packages/hilody_source_api && flutter test "$@")
+# The arguments are flutter test args. %p is escaped: a bare one anchors at the end.
+source_tests() {
+  local p rc=0
+  for p in "${source_packages[@]}"; do
+    (cd "packages/$p" && flutter test "${@//\%p/$p}") || rc=1
+  done
+  return "$rc"
 }
 
 case "${1:-}" in
@@ -119,7 +126,7 @@ case "${1:-}" in
     static_checks
     run_app_tests ""
     ui_tests
-    source_api_tests
+    source_tests
     if [[ "${1:-}" == --rust ]]; then
       tool/check_rust
     fi
@@ -147,13 +154,13 @@ case "${1:-}" in
     (($# == 1)) || usage
     ui_tests
     ;;
-  source-api-tests)
+  source-tests)
     shift
     if (($# > 0)); then
       [[ $1 == -- ]] || usage
       shift
     fi
-    source_api_tests "$@"
+    source_tests "$@"
     ;;
   *) usage ;;
 esac
