@@ -6,11 +6,9 @@ import 'package:hilody/src/library/data/cloud/range_tags/folder_cover_pass.dart'
 import 'package:hilody/src/library/data/cloud/range_tags/range_mirror.dart';
 import 'package:hilody/src/library/data/cloud/range_tags/range_tag_reader.dart';
 import 'package:hilody/src/library/data/cloud/cloud_sidecars.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_webdav/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
-
-import '../../../storage/webdav/server.dart';
 
 void main() {
   late Directory cache;
@@ -39,7 +37,7 @@ void main() {
     ranges = [];
     images = 0;
     provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response;
         final key = req.uri.path;
         if (key.endsWith('.jpg')) {
@@ -149,7 +147,7 @@ void main() {
     final reqRanges = <String>[];
     var sidecarFetches = 0;
     final localProvider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response;
         final key = req.uri.path;
         if (key.endsWith('.jpg')) {
@@ -209,7 +207,7 @@ void main() {
       ..fillRange(12, 100008, 0x5A);
     final reqRanges = <String>[];
     final localProvider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response;
         final key = req.uri.path;
         if (key.endsWith('.jpg')) {
@@ -296,7 +294,7 @@ void main() {
       ..setAll(0, [...'fLaC'.codeUnits, 134, 1, 134, 160])
       ..fillRange(8, 100008, 0x2A);
     final localProvider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response;
         final key = req.uri.path;
         if (key.endsWith('.jpg')) {
@@ -349,7 +347,7 @@ void main() {
       ..fillRange(0, 250000, 7)
       ..setAll(0, [...'fLaC'.codeUnits, 134, 1, 134, 160]);
     final localProvider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response;
         final key = req.uri.path;
         final header = req.headers.value('range')!;

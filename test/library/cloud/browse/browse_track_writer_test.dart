@@ -38,18 +38,14 @@ import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_subsonic/testing.dart';
+import 'package:hilody_webdav/testing.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
+import 'package:hilody_webdav/testing.dart' as dav_server;
 
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
-import '../../../storage/subsonic/server.dart';
-import '../../../storage/webdav/server.dart' as dav_server;
 import '../fixture.dart';
 
 import '../../../support/test_cloud_connections.dart';
@@ -502,7 +498,7 @@ void main() {
     });
 
     test('addToLibrary snapshots items and tags synchronously and keeps the batch cap', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -600,7 +596,7 @@ void main() {
       ).revision;
       expect(expectedDetailRevision, isNotNull);
 
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getAlbum.view')) {
           r.response
@@ -936,7 +932,7 @@ void main() {
     );
 
     test('addToLibrary dispatches distinct cover refs asynchronously after returning', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -1101,7 +1097,7 @@ void main() {
     test(
       'addToLibrary imports covers once async client resolver completes later',
       () async {
-        final server = Server();
+        final server = Server(addTearDown);
         await server.start((r) {
           if (r.uri.path.endsWith('getCoverArt.view')) {
             r.response
@@ -1146,7 +1142,7 @@ void main() {
     );
 
     test('addToLibrary observes real-byte cover import failure and isolates per-ref load errors', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -1215,7 +1211,7 @@ void main() {
     });
 
     test('failed background cover HTTP request does not log credentials or query URL', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         r.response.statusCode = 500;
       });
@@ -1272,7 +1268,7 @@ void main() {
 
     test('browseTrackWriterProvider resolves client after storage provider disposes and swallows restore errors', () async {
       final coverRequested = Completer<void>();
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           if (!coverRequested.isCompleted) coverRequested.complete();
@@ -1380,7 +1376,7 @@ void main() {
 
     test('browseTrackWriterProvider bounds hung storage resolution, disposes storage, ignores late values, and cancels its timer on every exit', () async {
       var coverRequests = 0;
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           coverRequests++;
@@ -1517,7 +1513,7 @@ void main() {
     test(
       'bounds background cover imports to four concurrent workers',
       () async {
-        final server = Server();
+        final server = Server(addTearDown);
         await server.start((r) => respond(r, data: {}));
         final gates = {
           for (var i = 1; i <= 5; i++) 'cap-$i': Completer<void>(),
@@ -1646,7 +1642,7 @@ void main() {
           ).revision;
           expect(expectedDetailRevision, isNotNull);
 
-          final server = Server();
+          final server = Server(addTearDown);
           await server.start((r) {
             if (r.uri.path.endsWith('getAlbum.view')) {
               r.response
@@ -1771,7 +1767,7 @@ void main() {
         ['Duo', 'Band'],
       );
 
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getAlbum.view')) {
           respond(
@@ -2277,7 +2273,7 @@ void main() {
 
       final browse = WebDavFolderBrowse(
         WebDavProvider(
-          await dav_server.serve((req) async {
+          await dav_server.serve(addTearDown, (req) async {
             req.response.statusCode = 207;
             req.response.write(
               dav_server.multi(
@@ -2459,7 +2455,7 @@ void main() {
     });
 
     test('per-item cover import rethrows programming Errors instead of swallowing them', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) => respond(r, data: {}));
       final covers = _CountingCoverImport(
         db,
@@ -2580,7 +2576,7 @@ void main() {
     });
 
     test('failed grouping pass after commit keeps addToLibrary result, starts covers, and logs warning', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -2724,7 +2720,7 @@ void main() {
     });
 
     test('ensureTrack imports Subsonic covers for new and existing tracks missing cover_key', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response

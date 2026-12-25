@@ -21,12 +21,11 @@ import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_webdav/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
-import '../../../storage/webdav/server.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 import '../fixture.dart';
@@ -109,7 +108,7 @@ void main() {
     gone.clear();
     calls.clear();
     provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         await req.drain<void>();
         final key = req.uri.path.substring(5);
         final depth = req.headers.value('depth');
@@ -771,7 +770,7 @@ void main() {
         )..where((s) => s.uid.equals(uid))).getSingle();
         final serverCalls = <String>[];
         final modeProvider = WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             await req.drain<void>();
             final key = req.uri.path.substring(5);
             final depth = req.headers.value('depth');
@@ -982,7 +981,7 @@ void main() {
     };
     final gapRequests = <String>[];
     final compProvider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         await req.drain<void>();
         final key = req.uri.path.substring(5);
         final depth = req.headers.value('depth');
@@ -1201,7 +1200,7 @@ void main() {
         final gapRequests = <String>[];
         var sidecarFetches = 0;
         final compProvider = WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             await req.drain<void>();
             final key = req.uri.path.substring(5);
             final depth = req.headers.value('depth');

@@ -21,13 +21,13 @@ import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'package:hilody_source_api/testing.dart';
 
 import '../../database/support/test_db.dart';
-import '../../storage/subsonic/server.dart';
 import '../cloud/fixture.dart';
 
 import '../../support/test_cloud_connections.dart';
@@ -1304,7 +1304,7 @@ void main() {
       test(
         'same revision composer refresh updates the row and child credits (edited=$edited)',
         () async {
-          final server = Server();
+          final server = Server(addTearDown);
           var composer = 'First';
           await server.start(
             (r) => respond(
@@ -1388,7 +1388,7 @@ void main() {
         status: TrackStatus.remote,
       );
       final track = await store.select(store.tracks).getSingle();
-      final server = Server();
+      final server = Server(addTearDown);
       final started = Completer<void>();
       final release = Completer<void>();
       await server.start((r) async {
@@ -1435,7 +1435,7 @@ void main() {
     });
 
     test('SubsonicSongRefresh merges edits inside transaction and updates source on server change', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start(
         (r) => respond(
           r,

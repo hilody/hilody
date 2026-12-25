@@ -5,8 +5,8 @@
 #
 #   tool/repeat_tests.sh select <base> <head>
 #       Prints "runs <n>" then one test file per line: `test/**/*_test.dart` and
-#       `packages/hilody_source_api/test/**/*_test.dart` (also directly under test/;
-#       other packages are not covered)
+#       `packages/<source package>/test/**/*_test.dart` (source_packages below;
+#       also directly under test/; other packages are not covered)
 #       added/modified/renamed between <base>...<head>, plus the paths listed in
 #       .github/repeat-tests.txt, but only when that file is in the diff itself.
 #       List file: one path per line, `#` comments, optional first entry `runs: <1..50>`.
@@ -20,14 +20,14 @@
 #       the number of runs that really execute (summary checks it).
 #   tool/repeat_tests.sh run <runs> <files...>
 #       Runs `flutter test` <runs> times, never stopping at a red run. Package files run
-#       from their package, app files from the root; one run holds both. Writes
+#       from their package, app files from the root; one run holds all of them. Writes
 #       $REPEAT_OUT (default repeat-results) with runs.tsv (run, exit) and
 #       failures.tsv (run, file, test) and a summary.md; exit 1 if any run was red.
 #       Each run is limited to $REPEAT_TIMEOUT (default 10m); a timeout is a red run.
 #       Needs `flutter gen-l10n` done and jq.
 #   tool/repeat_tests.sh once <json-prefix> <files...>
-#       One run (used by `run`): writes <json-prefix>-app.json / -package.json,
-#       exit 1 if either half was red.
+#       One run (used by `run`): writes <json-prefix>-app.json and one
+#       <json-prefix>-<package>.json per package with files; exit 1 if any part was red.
 #   tool/repeat_tests.sh summary <dir> <expected-total> <files...>
 #       Merges the runs.tsv / failures.tsv found under <dir> into markdown on
 #       stdout (green / red runs per file); exit 1 if any run was red or fewer
@@ -40,24 +40,29 @@ DEFAULT_RUNNERS=4
 MAX_RUNNERS=10
 MAX_PER_RUNNER=5
 DEFAULT_TIMEOUT=10m   # per run; MAX_PER_RUNNER x this + setup must stay under the job timeout (60 min)
-PKG=packages/hilody_source_api
-PATH_RE="^($PKG/)?test/"'[A-Za-z0-9_./-]+_test\.dart$'
+source_packages=(hilody_source_api hilody_subsonic hilody_webdav)
+PATH_RE="^(packages/($(IFS='|'; echo "${source_packages[*]}"))/)?test/"'[A-Za-z0-9_./-]+_test\.dart$'
 
 die() { echo "::error::$*" >&2; exit 1; }
 
 cmd_select() {
   local base=${1:?base} head=${2:?head}
   local runs=$DEFAULT_RUNS
-  local -a files=()
+  local -a files=() tests=(':(glob)test/**/*_test.dart') support=(test/)
+  local p
+  for p in "${source_packages[@]}"; do
+    tests+=(":(glob)packages/$p/test/**/*_test.dart")
+    support+=("packages/$p/test/" "packages/$p/lib/src/testing/")
+  done
   # NUL-separated (no C-quoting); ':(glob)' so `**/` also matches test/x_test.dart.
-  mapfile -d '' -t files < <(git diff -z --name-only --diff-filter=AMR "$base...$head" -- ':(glob)test/**/*_test.dart' ":(glob)$PKG/test/**/*_test.dart")
+  mapfile -d '' -t files < <(git diff -z --name-only --diff-filter=AMR "$base...$head" -- "${tests[@]}")
   local f
   for f in "${files[@]}"; do
     [[ $f =~ $PATH_RE ]] || die "changed test path '$f' has characters outside [A-Za-z0-9_./-]; rename it"
   done
 
   # Support files changed: their users are not guessed.
-  if git diff -z --name-only --diff-filter=AMRD "$base...$head" -- test/ "$PKG/test/" "$PKG/lib/src/testing/" \
+  if git diff -z --name-only --diff-filter=AMRD "$base...$head" -- "${support[@]}" \
     | grep -zv '_test\.dart$' | grep -qz .; then
     echo "::notice::A test support file changed; its users are not guessed. List them in $LIST." >&2
   fi
@@ -77,7 +82,7 @@ cmd_select() {
       fi
       first=0
       path=$line
-      [[ $path =~ $PATH_RE ]] || die "$LIST: '$path' must be a test/**/*_test.dart or $PKG/test/**/*_test.dart path"
+      [[ $path =~ $PATH_RE ]] || die "$LIST: '$path' must be a test/**/*_test.dart or packages/<source package>/test/**/*_test.dart path"
       git cat-file -e "$head:$path" 2>/dev/null || die "$LIST: '$path' does not exist in $head"
       files+=("$path")
     done < <(git show "$head:$LIST")
@@ -120,16 +125,23 @@ cmd_once() {
   local json=${1:?json-prefix}; shift
   [[ $json == /* ]] || json=$PWD/$json
   local -a app=() pkg=()
-  local f rc=0
+  local f p rc=0
   for f in "$@"; do
-    if [[ $f == "$PKG"/* ]]; then pkg+=("${f#"$PKG"/}"); else app+=("$f"); fi
+    p=${f#packages/}
+    p=${p%%/*}
+    [[ $f == packages/* && " ${source_packages[*]} " == *" $p "* ]] || app+=("$f")
   done
   if [ "${#app[@]}" -gt 0 ]; then
     flutter test --reporter expanded --file-reporter "json:$json-app.json" "${app[@]}" || rc=1
   fi
-  if [ "${#pkg[@]}" -gt 0 ]; then
-    (cd "$PKG" && flutter test --reporter expanded --file-reporter "json:$json-package.json" "${pkg[@]}") || rc=1
-  fi
+  for p in "${source_packages[@]}"; do
+    pkg=()
+    for f in "$@"; do
+      if [[ $f == "packages/$p"/* ]]; then pkg+=("${f#"packages/$p"/}"); fi
+    done
+    [ "${#pkg[@]}" -gt 0 ] || continue
+    (cd "packages/$p" && flutter test --reporter expanded --file-reporter "json:$json-$p.json" "${pkg[@]}") || rc=1
+  done
   return "$rc"
 }
 
@@ -142,7 +154,7 @@ cmd_run() {
   for ((i = 1; i <= runs; i++)); do
     echo "::group::run $label.$i of $runs"
     rc=0
-    # One timeout around both halves: the limit is per run.
+    # One timeout around all parts: the limit is per run.
     timeout -k 30s "${REPEAT_TIMEOUT:-$DEFAULT_TIMEOUT}" "$BASH" "$SELF" once "$out/run-$i" "$@" || rc=$?
     echo "::endgroup::"
     printf '%s.%s\t%s\n' "$label" "$i" "$rc" >> "$out/runs.tsv"

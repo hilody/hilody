@@ -42,10 +42,8 @@ their own standalone doc:
 - `lib/src/media/`: shared music value types (`TrackId`, `TrackInfo`,
   `PlayContext`, library keys, playability rules, `RemoteSources`, cover and
   color port providers).
-- `lib/src/storage/`: M3U parsing/formatting, local folder listing, and
-  Subsonic/WebDAV storage providers over the user-source HTTP client of
-  `packages/hilody_source_api` (details in `docs/cloud.md` and
-  `docs/playlists.md`).
+- `lib/src/storage/`: M3U parsing/formatting and local folder listing (details
+  in `docs/playlists.md`; the remote sources are packages, `docs/cloud.md`).
 - Skins live under the `plugins/` module (`lib/src/plugins/{domain,data,state}/skins/`)
   and `lib/src/screens/skins/` (sharing `lib/src/screens/store_frame/` with
   `lib/src/screens/plugins/`). Playback never imports `plugins/data/` or
@@ -63,6 +61,9 @@ Outside the DAG:
 - `packages/hilody_source_api`: source contracts, the helpers they share
   (`Result`, `CancelToken`, POSIX paths) and, behind `net.dart`, the HTTP client
   of the sources; never imports `package:hilody/`.
+- `packages/hilody_subsonic`, `packages/hilody_webdav`: the Subsonic and WebDAV
+  sources over `hilody_source_api`; the app registers their `SubsonicSource` and
+  `WebDavSource`, `testing.dart` is for tests; never import `package:hilody/`.
 - `packages/hilody_extensions`: build-specific extension list (`bundledExtensions`);
   empty in the public repository.
 
@@ -87,8 +88,8 @@ Enforced by `tool/architecture_lint` (via `dart analyze` and
 | `screens_no_data` | `screens/` never imports `data/` or `database/`. |
 | `rust_only_from_data` | `lib/src/rust/` is imported only from a module's `data/` layer. |
 | `layout_api_outside_shell` | Width-based layout APIs (`MediaQuery.sizeOf`, `LayoutBuilder`, etc.) live only in `packages/hilody_ui` and `lib/src/shell/`. |
-| `package_imports_app` | `packages/hilody_ui` and `packages/hilody_source_api` never import `package:hilody/`. |
-| `source_api_door` | In `lib/src/`, `hilody_source_api.dart` is open everywhere; `net.dart` only to `storage/`, `library/data/`, `library/state/` (and `platform/data/limited_http_body.dart` for its two body helpers); `testing.dart` and `src/` never. |
+| `package_imports_app` | `packages/hilody_ui` and the source packages (`hilody_source_api`, `hilody_subsonic`, `hilody_webdav`) never import `package:hilody/`. |
+| `source_api_door` | In `lib/src/`, `hilody_source_api.dart` is open everywhere; `net.dart` only to `library/data/`, `library/state/` (and `platform/data/limited_http_body.dart` for its two body helpers); `testing.dart` and `src/` never. `hilody_subsonic.dart` and `hilody_webdav.dart` are open only to `lib/src/online/online_extension.dart`; every other door of those two packages is closed to all of `lib/`. |
 | `architecture_ignore` | CLI gate rejects `// ignore:` or `ignore_for_file:` targeting any rule above. |
 
 Never hand-edit generated files: `*.g.dart`, `*.drift.dart`, `lib/src/rust/`,

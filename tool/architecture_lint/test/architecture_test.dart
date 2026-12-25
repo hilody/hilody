@@ -162,8 +162,9 @@ void main() {
         ];
       }
 
-      test('net.dart is closed outside storage, library data and state', () {
+      test('net.dart is closed outside library data and state', () {
         final files = {
+          'storage/data/a.dart': "import '$api/net.dart'",
           'online/ui/a.dart': "import '$api/net.dart'",
           'plugins/data/a.dart': "import '$api/net.dart'",
           'library/domain/a.dart': "import '$api/net.dart'",
@@ -172,10 +173,9 @@ void main() {
         expect(reported(files), files.keys.toList());
       });
 
-      test('net.dart is open to storage, library data and state', () {
+      test('net.dart is open to library data and state', () {
         expect(
           reported({
-            'storage/data/a.dart': "import '$api/net.dart'",
             'library/data/a.dart': "import '$api/net.dart'",
             'library/state/a.dart': "export '$api/net.dart'",
           }),
@@ -234,6 +234,47 @@ void main() {
         expect(out, contains('packages/hilody_source_api/lib/x.dart'));
         expect(out, contains('hilody_source_api may not import the app'));
       });
+
+      test('a source package importing the app is reported', () {
+        const names = ['hilody_subsonic', 'hilody_webdav'];
+        for (final name in names) {
+          write('packages/$name/lib/x.dart', "import 'package:app/hilody.dart';\n");
+        }
+        final out = check().$2;
+        for (final name in names) {
+          expect(out, contains('packages/$name/lib/x.dart'));
+          expect(out, contains('$name may not import the app'));
+        }
+      });
+    });
+
+    group('source package doors', () {
+      const registration = 'lib/src/online/online_extension.dart';
+      const others = ['lib/src/library/data/a.dart', 'lib/a.dart'];
+      List<String> reported(String uri, List<String> files) {
+        for (final f in files) {
+          write(f, "import '$uri';\n");
+        }
+        final out = check().$2;
+        return [
+          for (final f in files)
+            if (out.contains(RegExp('$f:.*source_api_door'))) f,
+        ];
+      }
+
+      for (final name in ['hilody_subsonic', 'hilody_webdav']) {
+        test('the main door of $name is open to the registration only', () {
+          final uri = 'package:$name/$name.dart';
+          expect(reported(uri, [registration, ...others]), others);
+        });
+
+        test('testing.dart and src/ of $name are closed', () {
+          for (final door in ['testing.dart', 'src/x.dart']) {
+            final files = [registration, ...others];
+            expect(reported('package:$name/$door', files), files);
+          }
+        });
+      }
     });
 
     test('ignore comments for architecture rules fail the gate', () {
