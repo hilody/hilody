@@ -53,6 +53,7 @@ class KMediaCardText extends StatelessWidget {
     this.loading = false,
     this.barColor,
     this.line3Color,
+    this.line3Strong = false,
   });
 
   final String title;
@@ -84,6 +85,9 @@ class KMediaCardText extends StatelessWidget {
   /// Colour of [line3] when it differs from [soft] (the missing-file error).
   final Color? line3Color;
 
+  /// See [KMediaCard.line3Strong].
+  final bool line3Strong;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -106,7 +110,10 @@ class KMediaCardText extends StatelessWidget {
     }
 
     Widget marked(Widget mark, TextStyle? base) {
-      final style = base?.copyWith(color: line3Color ?? soft);
+      final style = base?.copyWith(
+        color: line3Color ?? soft,
+        fontWeight: line3Strong ? FontWeight.w700 : null,
+      );
       Text text(String value) => Text(
         value,
         maxLines: 1,
@@ -189,6 +196,7 @@ class KMediaCardText extends StatelessWidget {
             ink: ink,
             soft: soft,
             line3Color: line3Color,
+            line3Strong: line3Strong,
           );
         },
       );
@@ -253,7 +261,14 @@ class KMediaCardText extends StatelessWidget {
         if (titleLines != 2)
           line(line2, KMediaCardMetrics.lineSize, lineStyle, soft),
         if (line3Leading == null)
-          line(line3, KMediaCardMetrics.lineSize, lineStyle, line3Color ?? soft)
+          line(
+            line3,
+            KMediaCardMetrics.lineSize,
+            line3Strong
+                ? lineStyle?.copyWith(fontWeight: FontWeight.w700)
+                : lineStyle,
+            line3Color ?? soft,
+          )
         else
           marked(line3Leading!, lineStyle),
       ],

@@ -1,3 +1,10 @@
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_song_row.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
+import 'package:hilody/src/playback/state/play_failure_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -15,6 +22,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_cloud_source.dart';
 import '../../support/fake_remote_covers.dart';
 import 'online_ui_support.dart' show sourceId;
 import 'results_test_support.dart';
@@ -24,6 +32,7 @@ Future<ProviderContainer> _pump(
   Widget row, {
   bool playing = false,
   FakeRemoteCovers? covers,
+  List<Override> extra = const [],
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -35,6 +44,7 @@ Future<ProviderContainer> _pump(
       ),
       if (playing)
         isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
+      ...extra,
     ],
   );
   addTearDown(container.dispose);
@@ -306,6 +316,60 @@ void main() {
     expect(card.current, isTrue);
     expect(card.currentLabel, 'Đang phát');
   });
+
+  for (final cloud in [false, true]) {
+    testWidgets('a current row that stopped says why (cloud: $cloud)', (
+      tester,
+    ) async {
+      final container = await _pump(
+        tester,
+        cloud
+            ? CloudSongRow(
+                kind: CloudKind(fakeCloudEntry(FakeCloudServer())),
+                accountUid: 'u',
+                accountName: 'Navi',
+                listKey: 'k',
+                song: const CloudSongItem(
+                  accountUid: 'u',
+                  locator: 'a',
+                  relPath: 'Starboy.flac',
+                ),
+                onPlay: () {},
+              )
+            : const OnlineCardRow(
+                card: OnlineCard(
+                  kind: OnlineCardKind.track,
+                  id: 'a',
+                  title: 'Starboy',
+                ),
+                listKey: SearchListKey(searchKey),
+              ),
+        playing: true,
+        extra: [
+          currentFailureProvider.overrideWithValue(
+            const PlayFailure(PlayFailureKind.busy, sourceName: 'Audius'),
+          ),
+          cloudFavoriteLocatorsProvider.overrideWith(
+            (ref, uid) => Stream.value(const <String>{}),
+          ),
+        ],
+      );
+      if (cloud) {
+        container.listen(cloudPlayedIdsProvider('k'), (_, _) {});
+        container.read(cloudPlayedIdsProvider('k').notifier).record({
+          'a': const TrackId(7),
+        });
+      } else {
+        container
+            .read(playedIdsProvider(const SearchListKey(searchKey)).notifier)
+            .record({'a': const TrackId(7)});
+      }
+      await tester.pumpAndSettle();
+      final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+      expect(card.line3, _l10n(tester).playbackRowSourceNoAnswer('Audius'));
+      expect((card.line3Strong, card.dimmed), (true, false));
+    });
+  }
 
   const files = RemoteCoverFiles(
     thumbPath: '/cache/online-covers/g/c.thumb.jpg',
