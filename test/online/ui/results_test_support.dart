@@ -26,7 +26,7 @@ class FakePlay implements OnlinePlayAction {
           String installId,
           String source,
           List<OnlineCard> cards,
-          int tapped,
+          int? tapped,
           OnlinePlayPage? page,
         })
       >[];
@@ -38,7 +38,7 @@ class FakePlay implements OnlinePlayAction {
     String installId,
     String sourceName,
     List<OnlineCard> cards,
-    int tapped, {
+    int? tapped, {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,

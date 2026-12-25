@@ -204,7 +204,9 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     if (!atHome && !item.containsLocation(location)) return false;
     final popped =
         await (_branchNavigator(current)?.maybePop() ?? Future.value(false));
-    if (popped) return true;
+    if (popped || !context.mounted || navigationShell.currentIndex != current) {
+      return true;
+    }
     if (atHome) {
       await SystemNavigator.pop();
     } else if (item.atRoot(location)) {

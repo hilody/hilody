@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../k_spinner.dart';
 
 /// Live-region status row shown at the top of a store list while repositories
 /// are refreshing ("Đang làm mới N repository…").
@@ -25,10 +26,7 @@ class KStoreRefreshingRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox.square(
-              dimension: KIconSize.xs,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const KSpinner(size: KIconSize.xs),
             const KGap(KSpace.x3),
             Expanded(
               child: Text(

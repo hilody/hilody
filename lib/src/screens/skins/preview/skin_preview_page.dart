@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/leave_page.dart';
 import '../../../platform/state/document_picker_provider.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
@@ -106,7 +106,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         );
         if (problem != null) {
           await showSkinProblemDialog(context, problem);
-          if (mounted) _pop();
+          if (mounted) _popWhenShown();
         } else {
           _session.markDownloadFailed();
         }
@@ -128,18 +128,21 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         if (retry && problem.held != null) {
           _session.startPrepare(overrideOp: _session.prepareAfterRefresh(held));
         } else {
-          _pop();
+          _popWhenShown();
         }
     }
   }
 
+  /// The user asked to leave, so this page is on top.
   void _pop() {
     _session.cancelPrepare();
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(SkinPaths.store);
-    }
+    leavePage(context, fallback: SkinPaths.store);
+  }
+
+  /// Leaving after a wait, when the user may be elsewhere.
+  void _popWhenShown() {
+    _session.cancelPrepare();
+    leavePageWhenShown(context, fallback: SkinPaths.store);
   }
 
   void _handleBack() {
@@ -186,7 +189,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       installId: installId,
       name: name,
     );
-    if (removed && mounted) _pop();
+    if (removed && mounted) _popWhenShown();
   }
 
   Future<void> _exportPreview(SkinPreviewViewData data) async {

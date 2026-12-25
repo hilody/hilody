@@ -293,14 +293,54 @@ void main() {
     });
   });
 
-  group('playNext and enqueue into an empty queue ask for the first song', () {
+  group('Play all asks for nothing', () {
+    test('a broken first song is skipped', () async {
+      final h = await make();
+      await h.c.playTracks(h.tracks, context: ctx);
+      await h.settle();
+      await fail(h);
+      expect(stops(h), isEmpty);
+      expect(h.c.queueState.current, 1);
+    });
+
+    test('a first song known unplayable is skipped', () async {
+      final h = await make();
+      answers[h.tracks[0]] = const Unplayable(UnplayableReason.missing);
+      await h.c.playTracks(h.tracks, context: ctx);
+      await h.settle();
+      expect(stops(h), isEmpty);
+      expect(h.c.queueState.current, 1);
+    });
+
+    test('a seek on an open song does not stop on a later failure', () async {
+      final h = await make();
+      await h.play();
+      await h.settle();
+      await opens(h);
+      await h.c.seek(const Duration(seconds: 100));
+      await h.settle();
+      await fail(h);
+      expect(stops(h), isEmpty);
+      expect(h.c.queueState.current, 1);
+    });
+  });
+
+  group('playNext and enqueue into an empty queue', () {
     for (final (name, add) in [
-      ('playNext', (Harness h) => h.c.playNext(h.tracks)),
-      ('enqueue', (Harness h) => h.c.enqueue(h.tracks)),
+      ('playNext', (Harness h, List<TrackId> ids) => h.c.playNext(ids)),
+      ('enqueue', (Harness h, List<TrackId> ids) => h.c.enqueue(ids)),
     ]) {
-      test(name, () async {
+      test('$name of several songs asks for none', () async {
         final h = await make();
-        await add(h);
+        await add(h, h.tracks);
+        await h.settle();
+        await fail(h);
+        expect(stops(h), isEmpty);
+      });
+
+      test('$name of one song asks for it', () async {
+        final h = await make();
+        await add(h, [h.tracks[0]]);
         await h.settle();
         await fail(h);
         expectStopped(h, 0);

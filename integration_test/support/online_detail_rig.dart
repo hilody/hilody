@@ -43,7 +43,7 @@ import 'online_search_shots.dart';
 /// Plays nothing: records what a page asks to play and publishes the card as
 /// the current track, so the playing row shows its equalizer.
 class PlayRecorder implements OnlinePlayAction {
-  final calls = <({List<OnlineCard> cards, int tapped, bool shuffle})>[];
+  final calls = <({List<OnlineCard> cards, int? tapped, bool shuffle})>[];
   final _changes = StreamController<NowPlaying>.broadcast();
   NowPlaying? _last;
 
@@ -65,19 +65,20 @@ class PlayRecorder implements OnlinePlayAction {
     String installId,
     String sourceName,
     List<OnlineCard> cards,
-    int tapped, {
+    int? tapped, {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     calls.add((cards: cards, tapped: tapped, shuffle: shuffle));
-    final id = TrackId(500 + tapped);
-    onUpserted?.call({cards[tapped].id: id});
+    final at = tapped ?? 0; // null = the whole page
+    final id = TrackId(500 + at);
+    onUpserted?.call({cards[at].id: id});
     final now = NowPlaying(
       entryId: 1,
       trackId: id,
       playing: true,
-      index: tapped,
+      index: at,
       length: cards.length,
     );
     _last = now;

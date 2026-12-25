@@ -83,8 +83,8 @@ class PluginRemover {
     ),
   );
 
-  /// Read fresh, when the dialog opens; null when the plugin is not live or
-  /// the database cannot be read.
+  /// Read fresh, when the dialog opens; null when the plugin is not live.
+  /// Throws when the database cannot be read.
   Future<RemoveSummary?> removeSummary(String installId) async {
     try {
       final row = await _rows.liveById(installId);
@@ -99,7 +99,7 @@ class PluginRemover {
       );
     } on Object catch (error) {
       _log.warning('Remove summary failed: ${error.runtimeType}');
-      return null;
+      rethrow;
     }
   }
 }

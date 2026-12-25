@@ -8,12 +8,16 @@ from `package:hilody/`. General Dart rules live in
 
 ## Core rules and Material widget ban
 
-- **Never use raw Material controls outside `packages/hilody_ui`** (enforced in
-  code review; `tool/check_reuse` already gates dialogs, sheets, and scrims).
+- **Never use raw Material controls outside `packages/hilody_ui`** (gated by
+  `tool/check_reuse`: `raw-control`, `raw-menu`, `raw-text-field`, `raw-dialog`;
+  `Scrollbar` and the choice mark are enforced in code review).
   Banned outside `packages/hilody_ui`:
-  - `Switch(`, `Checkbox(`, `Radio(`
+  - `Switch(`, `Checkbox(`, `Radio(`, `Slider(`
+  - `TextField(`, `TextFormField(` (use `KTextFieldRow` or `KFilterField`)
+  - `MenuAnchor(`, `PopupMenuButton(`, `DropdownButton(`, `DropdownMenu(`,
+    `showMenu(` (use the shared menus and pickers)
   - `FilterChip(`, `ChoiceChip(`, `SegmentedButton(`
-  - `ListTile(`, `RadioListTile(`
+  - `ListTile(`, `SwitchListTile(`, `CheckboxListTile(`, `RadioListTile(`
   - `Scrollbar(`, `RawScrollbar(`
   - `showDialog`, `showModalBottomSheet`, `showGeneralDialog`
   - `Icon(KIcons.check)` used as a choice mark
@@ -261,7 +265,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A surface whose press must not scroll the page or move the sheet (press and hold, drag in any direction; within the touch slop it is a tap and reports no update, past it a drag counted from `onDragStart`; a double tap is two taps and counts on the second release; `sidewaysTouch` leaves a finger's up or down swipe to the page, `touchFrom` limits where a finger may start) | `KDragArea` |
 | One press at a time across several drag surfaces, cancellable from outside | `KDragGroup` + `KDragGroupScope` |
 | Ink target with the keyboard focus ring | `KFocusInkWell` |
-| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
+| Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KErrorLine`, `KSlider`, `showKColorPicker`, `showKColorSourcePicker`, `KColorFieldPair`, `SetupValueRow.trailing` (a `KColorSwatch`) |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
 | Seek bar bent along a round cover edge | `KArcSeekBar` over `ArcGeometry` (which also clips the cover and places what is under it); flat styles only, rests as a faint line and comes out on a touch, a new song or play. On the phone player page it comes with `NowPlayingScrollPage(arc: NowPlayingArcParts(...))` |
@@ -269,6 +273,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | The turntable of the phone player page | `NowPlayingScrollPage(turntable: NowPlayingTurntableParts(...))` over `nowPlayingTurntable` and `TurntableGeometry`; `KTurntableSlab`, `KTonearm` (the seek control) |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
+| Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
 | Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |

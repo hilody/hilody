@@ -231,7 +231,7 @@ class KMediaCardRevealed extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: KMotion.fast,
+      duration: KMotion.duration(context, KMotion.fast),
       child: IgnorePointer(ignoring: !visible, child: child),
     );
   }

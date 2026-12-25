@@ -237,7 +237,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip(_l10n.libraryShuffle));
     await tester.pump();
-    expect(h.play.calls.first.tapped, 0);
+    expect(h.play.calls.first.tapped, isNull);
     expect(h.play.calls.first.shuffle, isFalse);
     expect(h.play.calls.last.shuffle, isTrue);
     expect(h.play.calls.last.cards, hasLength(4));

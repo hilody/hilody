@@ -206,7 +206,7 @@ extension _Reconcile on PlayerController {
         // A restored entry that cannot play stays current: no skip, no write.
         return;
       }
-      if (item.entryId == _askedEntry && resolved is Unplayable) {
+      if (_stopsOn(item.entryId) && resolved is Unplayable) {
         return _stopAtUnplayable(item, resolved);
       }
       skipped++;

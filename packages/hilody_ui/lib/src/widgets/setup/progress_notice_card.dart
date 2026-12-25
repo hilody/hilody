@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../k_progress_bar.dart';
 
 /// Opacity of the body text on the `errorContainer` card (the mockup's 85 %).
 const double _alertBodyAlpha = 0.85;
@@ -112,14 +113,7 @@ class ProgressNoticeCard extends StatelessWidget {
                         ),
                       if (showBar) ...[
                         const KGap(KSpace.x2),
-                        ClipRRect(
-                          borderRadius: KRadius.full,
-                          child: LinearProgressIndicator(
-                            value: progress?.clamp(0.0, 1.0),
-                            minHeight: KSpace.x1,
-                            backgroundColor: scheme.secondaryContainer,
-                          ),
-                        ),
+                        KProgressBar(value: progress?.clamp(0.0, 1.0)),
                       ],
                     ],
                   ),

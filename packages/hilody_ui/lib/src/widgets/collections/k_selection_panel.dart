@@ -78,22 +78,27 @@ class KSelectionPanel extends StatelessWidget {
         final side = constraints.maxWidth < _paddedHeaderWidth
             ? 0.0
             : KSpace.x2;
-        final content = AnimatedSize(
-          duration: KMotion.normal,
-          alignment: Alignment.topCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: side),
-                child: header,
-              ),
-              if (expanded && body != null)
-                SizedBox(height: shownBody, child: body),
-            ],
-          ),
+        final column = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: header,
+            ),
+            if (expanded && body != null)
+              SizedBox(height: shownBody, child: body),
+          ],
         );
+        final duration = KMotion.duration(context, KMotion.normal);
+        // An animated size with no time to run re-dirties itself in layout.
+        final content = duration == Duration.zero
+            ? column
+            : AnimatedSize(
+                duration: duration,
+                alignment: Alignment.topCenter,
+                child: column,
+              );
         final panel = docked
             ? KFloatingBlock(
                 borderRadius: KRadius.sm,
