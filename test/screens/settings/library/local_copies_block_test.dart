@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/ui/library_settings_links.dart';
 import 'package:hilody/src/screens/settings/ui/library/cloud_settings_section.dart';
 import 'package:hilody/src/screens/settings/ui/library/scan_rules_block.dart';
 import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
@@ -41,6 +42,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('offline block'), findsNothing);
     expect(_gap(tester), without);
+  });
+
+  testWidgets('the Offline location scrolls the block into view', (
+    tester,
+  ) async {
+    await openLibrary(
+      tester,
+      location: librarySettingsOfflineLocation,
+      // Too low to show the block without scrolling.
+      size: const Size(400, 300),
+      overrides: [
+        localCopiesUiProvider.overrideWithValue(
+          fakeLocalCopiesUi(ValueNotifier(true)),
+        ),
+      ],
+    );
+    final block = tester.getRect(find.text('offline block'));
+    expect(block.top, greaterThanOrEqualTo(0));
+    expect(block.bottom, lessThanOrEqualTo(300));
   });
 
   testWidgets('a block that throws leaves the page', (tester) async {

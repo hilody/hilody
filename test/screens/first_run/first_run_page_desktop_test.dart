@@ -269,6 +269,31 @@ void main() {
     expect(tester.widget<KSwitch>(switchOf('Songs')).onChanged, isNotNull);
   });
 
+  testWidgets('a drag lands where it shows while Offline is hidden', (
+    tester,
+  ) async {
+    final h = await pumpFirstRun(tester);
+    final notifier = h.container.read(libraryTabsProvider.notifier);
+    // Offline second, between two rows that are on screen.
+    await notifier.reorder(LibraryTab.values.indexOf(LibraryTab.offline), 1);
+    await tester.pumpAndSettle();
+
+    // Songs down by one row: below Albums.
+    final step =
+        tester.getCenter(switchOf('Albums')).dy -
+        tester.getCenter(switchOf('Songs')).dy;
+    await tester.timedDrag(
+      find.byIcon(KIcons.dragIndicator).first,
+      Offset(0, step * 1.2),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    expect(h.container.read(visibleLibraryTabsProvider).take(2), [
+      LibraryTab.albums,
+      LibraryTab.songs,
+    ]);
+  });
+
   testWidgets('removing a music folder removes its exclusions', (tester) async {
     final catalog = FakeCatalog()..suggestion = '/home/u/Music';
     final h = await pumpFirstRun(tester, catalog: catalog);
