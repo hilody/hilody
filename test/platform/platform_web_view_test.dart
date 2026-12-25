@@ -397,6 +397,27 @@ void main() {
     expect(platform.log, ['reload']);
   });
 
+  testWidgets('a bad certificate on another port changes nothing', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    Future<void> challenge(int port) async {
+      await params().onReceivedServerTrustAuthRequest!(
+        controller(),
+        ServerTrustChallenge(
+          protectionSpace: URLProtectionSpace(host: 'a.test', port: port),
+        ),
+      );
+    }
+
+    await challenge(8443);
+    expect(session.state.error, isNull);
+    params().onLoadStop!(controller(), WebUri(_home));
+    expect(session.state.error, isNull);
+    await challenge(443);
+    expect(session.state.error, WebErrorKind.certificate);
+  });
+
   testWidgets('no load is waited for after it ended without a page', (
     tester,
   ) async {

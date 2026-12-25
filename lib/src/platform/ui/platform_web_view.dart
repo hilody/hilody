@@ -54,8 +54,8 @@ class WebViewSession extends ChangeNotifier {
   /// Whether the engine has a page to go back to.
   var _historyBack = false;
 
-  /// Host whose certificate was last refused.
-  String? _rejectedHost;
+  /// Host and port whose certificate was last refused.
+  (String, int)? _rejected;
 
   /// Whether the load of [_target] has put a page on screen.
   var _committed = false;
@@ -227,7 +227,7 @@ class WebViewSession extends ChangeNotifier {
     _target = url;
     _committed = false;
     _stopped = false;
-    _rejectedHost = null;
+    _rejected = null;
     _emit(_state.copyWith(loading: true, progress: 0, failure: () => null));
   }
 
@@ -254,7 +254,7 @@ class WebViewSession extends ChangeNotifier {
     } else if (committed) {
       _committed = true;
       _target = url;
-      _rejectedHost = null;
+      _rejected = null;
       _errorCommitted = url == _state.errorUrl;
       next = next.copyWith(
         url: url,
@@ -403,7 +403,9 @@ class WebViewSession extends ChangeNotifier {
           // A refused certificate reports no error, only the end of a page
           // that is not the one on screen.
           final url = _uri(value);
-          if (url != null && url.host == _rejectedHost && url != _state.url) {
+          if (url != null &&
+              (url.host, url.port) == _rejected &&
+              url != _state.url) {
             _fail(url, WebErrorKind.certificate);
             return;
           }
@@ -449,9 +451,12 @@ class WebViewSession extends ChangeNotifier {
                 // Always cancelled. Only the page itself changes the screen,
                 // not a picture from another host.
                 if (!closed) {
-                  final host = challenge.protectionSpace.host;
-                  _rejectedHost = host;
-                  if (!_committed && host == _target.host) {
+                  final space = challenge.protectionSpace;
+                  // No port, or -1, stands for the one of https.
+                  final port = space.port ?? 0;
+                  final refused = (space.host, port > 0 ? port : 443);
+                  _rejected = refused;
+                  if (!_committed && refused == (_target.host, _target.port)) {
                     _fail(_target, WebErrorKind.certificate);
                   }
                 }
