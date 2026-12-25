@@ -166,7 +166,6 @@ export 'src/screens/home/ui/home_shelf.dart' show HomeCardKind, HomeShelf;
 // test/extension/outside_control_exports_test.dart pins this group.
 export 'src/library/state/play/play_requests.dart'
     show playIds, playRequestsProvider;
-export 'src/media/domain/play_context.dart';
 export 'src/playback/domain/repeat_mode.dart' show RepeatMode;
 export 'src/playback/domain/undo_token.dart';
 export 'src/playback/state/player_controller.dart' show PlayerController;

@@ -18,7 +18,6 @@ void main() {
     ];
     expect(exports, [
       "export 'src/library/state/play/play_requests.dart' show playIds, playRequestsProvider;",
-      "export 'src/media/domain/play_context.dart';",
       "export 'src/playback/domain/repeat_mode.dart' show RepeatMode;",
       "export 'src/playback/domain/undo_token.dart';",
       "export 'src/playback/state/player_controller.dart' show PlayerController;",
