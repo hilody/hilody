@@ -171,9 +171,15 @@ via `audioEngineFactoryProvider`.
   means the last data is queued, not heard, and `time-pos` jumps to the end with
   it. `keep-open-pause=no` keeps mpv from pausing (a pause flushes the output),
   and the engine sends `EngineEnded` only after the step from the last heard
-  position to the end has passed (1 s at most). The controller then pauses or
-  loads as before. A load, seek, stop, dispose or handed-over next in that time
-  drops the report.
+  position to the end has passed (1 s at most), staying `sounding` meanwhile.
+  The controller then pauses or loads as before. A load, seek, stop, dispose or
+  handed-over next in that time drops the report. A song added during the tail
+  cuts what is left of it: the user's command wins.
+- **Pause at the end:** a finished pull output (Android's AudioTrack) no longer
+  takes mpv's pause and would stream silence, so a pause at `eof-reached` also
+  seeks to the end again, which resets the output. `ao-reload` is not used: it
+  turns `eof-reached` off for good (mpv 0.35.1), and an added song would not be
+  moved on to.
 - **Android output (`androidAudioOutput`):** `ao=audiotrack,opensles` over
   media_kit's `ao=opensles`, which does not report the delay after its queue
   (position ran ahead of the sound). `audio-format=float` with

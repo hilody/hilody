@@ -47,13 +47,13 @@ class _PlayerMpvConsole implements MpvConsole {
 /// [AudioEngine] on media_kit (libmpv).
 ///
 /// mpv's playlist is `[current, next]`. media_kit keeps `keep-open=yes`: at
-/// the end of the last entry mpv pauses with `eof-reached` instead of going
-/// idle, and media_kit's own completion handling relies on that, so it is
-/// left alone. `keep-open-pause` is off: mpv stays unpaused at the end while
-/// the tail plays out, and [EngineEnded] is held back until then (see
-/// `media_kit_engine_tail.dart`). All bookkeeping is in [MpvPlaylistTracker]; this class reads
-/// fresh values from mpv (never `player.state.playlist`, which lags) and does
-/// the commands.
+/// the end of the last entry mpv stays on it with `eof-reached` instead of
+/// going idle, and media_kit's own completion handling relies on that, so it
+/// is left alone. `keep-open-pause` is off: mpv stays unpaused there while the
+/// tail plays out, and [EngineEnded] is held back until then (see
+/// `media_kit_engine_tail.dart`). All bookkeeping is in
+/// [MpvPlaylistTracker]; this class reads fresh values from mpv (never
+/// `player.state.playlist`, which lags) and does the commands.
 ///
 /// Resume of a local file: it opens paused without a start offset, then one
 /// seek moves it (see [seekToResume]). An entry appended with a raw `loadfile`
