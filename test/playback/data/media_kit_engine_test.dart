@@ -550,6 +550,8 @@ void main() {
       final pause = engine.pause();
       await poll;
       await pause;
+      // At once, not by a timer that would find mpv in the middle of the seek.
+      expect(ended(), hasLength(1));
       await endAgain();
       await wait(tester, 1500);
       expect(ended(), hasLength(1));
