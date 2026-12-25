@@ -120,6 +120,7 @@ void main() {
     expect(settings.useOnDownloadStart, isTrue);
     expect(settings.useOnShowFileChooser, isTrue);
     expect(settings.useOnRenderProcessGone, isTrue);
+    expect(settings.isElementFullscreenEnabled, isFalse);
     expect(params().onCreateWindow, isNull);
   });
 
@@ -462,6 +463,37 @@ void main() {
     expect(session.state.processGone, isTrue);
     await close(tester, session);
     expect(platform.log, ['dispose']);
+  });
+
+  testWidgets('a page is sent out of full screen', (tester) async {
+    final session = await open(tester);
+    params().onEnterFullscreen!(controller());
+    expect(platform.log, ['js document.exitFullscreen()']);
+    params().onExitFullscreen!(controller());
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(session.state.processGone, isFalse);
+    expect(session.closed, isFalse);
+  });
+
+  testWidgets('a page that stays in full screen ends the session', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    var told = false;
+    session.addListener(() => told |= session.state.processGone);
+    params().onEnterFullscreen!(controller());
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.pump();
+    expect(told, isTrue);
+    expect(session.closed, isTrue);
+    // The empty page is what takes the screen back; only then the view goes.
+    expect(platform.log, [
+      'js document.exitFullscreen()',
+      'stopLoading',
+      'load about:blank',
+      'dispose',
+    ]);
   });
 
   testWidgets('removing the widget destroys the view', (tester) async {

@@ -35,6 +35,9 @@ class WebViewSession extends ChangeNotifier {
   /// Longest wait for the empty page before the view is destroyed.
   static const _blankLimit = Duration(seconds: 1);
 
+  /// How long a page gets to leave full screen before the session ends.
+  static const _fullscreenLimit = Duration(milliseconds: 500);
+
   /// The address the main frame was last asked to load.
   Uri _target;
 
@@ -58,6 +61,8 @@ class WebViewSession extends ChangeNotifier {
   final _blank = Completer<void>();
   Future<void>? _closing;
   var _released = false;
+  var _processDead = false;
+  Timer? _fullscreen;
 
   WebViewState get state => _state;
   bool get closed => _closeSignal.isCompleted;
@@ -122,8 +127,9 @@ class WebViewSession extends ChangeNotifier {
 
   Future<void> _close({bool viewGone = false}) async {
     _closeSignal.complete();
+    _fullscreen?.cancel();
     final controller = _controller;
-    if (controller != null && !viewGone && !_state.processGone) {
+    if (controller != null && !viewGone && !_processDead) {
       Future<void> blank() async {
         await controller.stopLoading();
         await controller.loadUrl(
@@ -243,6 +249,25 @@ class WebViewSession extends ChangeNotifier {
     }
   }
 
+  /// A page in full screen covers the address bar, where it could draw its own:
+  /// it must leave at once. The page can replace the call that makes it, so a
+  /// page that stays ends the session; [_close] loads the empty page, which
+  /// does leave full screen.
+  void _leaveFullscreen() {
+    final controller = _controller;
+    if (closed || controller == null) return;
+    _fullscreen ??= Timer(_fullscreenLimit, () {
+      _emit(_state.copyWith(processGone: true, loading: false));
+      unawaited(close());
+    });
+    unawaited(
+      _quiet(
+        () =>
+            controller.evaluateJavascript(source: 'document.exitFullscreen()'),
+      ),
+    );
+  }
+
   NavigationActionPolicy _policy(NavigationAction action) {
     try {
       final url = _uri(action.request.url);
@@ -300,7 +325,14 @@ class WebViewSession extends ChangeNotifier {
           useOnDownloadStart: true,
           useOnShowFileChooser: true,
           useOnRenderProcessGone: true,
+          // Android has no such setting: see [_leaveFullscreen].
+          isElementFullscreenEnabled: false,
         ),
+        onEnterFullscreen: (_) => _leaveFullscreen(),
+        onExitFullscreen: (_) {
+          _fullscreen?.cancel();
+          _fullscreen = null;
+        },
         onWebViewCreated: (created) {
           if (closed) return;
           final controller = created as PlatformInAppWebViewController;
@@ -450,9 +482,9 @@ class WebViewSession extends ChangeNotifier {
   }
 
   void _processGone() {
+    _processDead = true;
     if (!_blank.isCompleted) _blank.complete();
     _emit(_state.copyWith(processGone: true, loading: false));
-    _state = _state.copyWith(processGone: true);
   }
 }
 

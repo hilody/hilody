@@ -87,6 +87,12 @@ class FakeWebController extends PlatformInAppWebViewController {
   }
 
   @override
+  Future<dynamic> evaluateJavascript({
+    required String source,
+    ContentWorld? contentWorld,
+  }) async => platform.log.add('js $source');
+
+  @override
   Future<void> stopLoading() async => platform.log.add('stopLoading');
 
   @override

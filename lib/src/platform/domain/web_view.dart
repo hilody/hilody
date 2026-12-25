@@ -112,7 +112,8 @@ class WebViewState {
   /// The address [error] is about; it can differ from [url].
   final Uri? errorUrl;
 
-  /// The page's render process died; the view is unusable.
+  /// The view is unusable and the screen must leave: the render process died,
+  /// or the page would not give the screen back.
   final bool processGone;
 
   WebViewState copyWith({
