@@ -270,6 +270,54 @@ void main() {
     });
   });
 
+  testWidgets('a sideways fade is clear at the left, the ground at the right', (
+    tester,
+  ) async {
+    const boundary = ValueKey('boundary');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        home: const Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: SizedBox(
+              width: 100,
+              height: 100,
+              child: CoverTintBackground(
+                palette: null,
+                base: Color(0xFF00FF00),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: Color(0xFFFF0000)),
+                    KGroundFade(axis: Axis.horizontal),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final render = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundary),
+      );
+      final image = await render.toImage();
+      final data = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!;
+      int red(int x, int y) => data.getUint8((y * 100 + x) * 4);
+      expect(red(1, 50), greaterThan(240));
+      expect(red(98, 50), lessThan(20));
+      // The same down the whole edge: the fade runs sideways only.
+      expect(red(98, 2), lessThan(20));
+      expect(red(1, 97), greaterThan(240));
+      image.dispose();
+    });
+  });
+
   testWidgets('the page draws the picture from the top, over no text', (
     tester,
   ) async {

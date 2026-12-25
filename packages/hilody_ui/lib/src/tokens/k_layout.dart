@@ -84,4 +84,7 @@ abstract final class KBreakpoints {
   /// Width threshold for the mobile dock bar, preview split layout, and
   /// `showKOverlayPage` (full-screen page below, centred box from here up).
   static const double compactSheet = 600;
+
+  /// A phone on its side is lower than this (see `isLowLandscape`).
+  static const double lowHeight = 500;
 }

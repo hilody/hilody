@@ -119,37 +119,44 @@ void main() {
     (const Size(900, 700), (0.0, 0.0), 1.0, true, 211.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
   ]) {
-    testWidgets('${size.width} x ${size.height}, bars $bars, text ×$scale: '
-        '${line ? 'line' : 'card'}, cover $side', (tester) async {
-      await _open(tester, size: size, bars: bars, textScale: scale);
-      expect(tester.takeException(), isNull);
-      expect(
-        find.byType(NowPlayingLyricLine),
-        line ? findsOneWidget : findsNothing,
-      );
-      expect(lyricsDeck(), line ? findsNothing : findsOneWidget);
-      expect(_cover(tester).width, closeTo(side, 1));
-      expect(_cover(tester).height, closeTo(_cover(tester).width, 0.001));
-      // Under 480 high the deck scrolls with the page; at the smallest cover
-      // the page may be a little longer than the window.
-      if (size.height < 480) {
-        expect(_page(tester).maxScrollExtent, greaterThan(0));
-      } else if (side > 140) {
-        _checkFold(tester, size.height, bars.$2);
-      } else {
-        // The deck stays pinned and the sound bar scrolls up to above it.
-        final deck = tester.getRect(find.byType(KBottomDeck));
-        expect(deck.bottom, closeTo(size.height, 0.001));
-        expect(_page(tester).maxScrollExtent, greaterThan(0));
-        _page(tester).jumpTo(_page(tester).maxScrollExtent);
-        await tester.pump();
-        expect(tester.getRect(find.byType(KBottomDeck)), deck);
+    testWidgets(
+      '${size.width} x ${size.height}, bars $bars, text ×$scale: '
+      '${line ? 'line' : 'card'}, cover $side',
+      (tester) async {
+        await _open(tester, size: size, bars: bars, textScale: scale);
+        expect(tester.takeException(), isNull);
         expect(
-          tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
-          lessThanOrEqualTo(deck.top + 0.001),
+          find.byType(NowPlayingLyricLine),
+          line ? findsOneWidget : findsNothing,
         );
-      }
-    });
+        expect(lyricsDeck(), line ? findsNothing : findsOneWidget);
+        expect(_cover(tester).width, closeTo(side, 1));
+        expect(_cover(tester).height, closeTo(_cover(tester).width, 0.001));
+        // Under 480 high the deck scrolls with the page; at the smallest cover
+        // the page may be a little longer than the window.
+        if (size.height < 480) {
+          expect(_page(tester).maxScrollExtent, greaterThan(0));
+        } else if (side > 140) {
+          _checkFold(tester, size.height, bars.$2);
+        } else {
+          // The deck stays pinned and the sound bar scrolls up to above it.
+          final deck = tester.getRect(find.byType(KBottomDeck));
+          expect(deck.bottom, closeTo(size.height, 0.001));
+          expect(_page(tester).maxScrollExtent, greaterThan(0));
+          _page(tester).jumpTo(_page(tester).maxScrollExtent);
+          await tester.pump();
+          expect(tester.getRect(find.byType(KBottomDeck)), deck);
+          expect(
+            tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
+            lessThanOrEqualTo(deck.top + 0.001),
+          );
+        }
+      },
+      variant: size.width > size.height && size.height < 500
+          // A phone this low shows the sideways page.
+          ? TargetPlatformVariant.only(TargetPlatform.linux)
+          : const DefaultTestVariant(),
+    );
   }
 
   testWidgets('a body drag scrolls a low page, a cover swipe keeps the '
@@ -368,5 +375,5 @@ void main() {
     expect(find.byType(NowPlayingLyricLine), findsOneWidget);
     expect(lyricsDeck(), findsNothing);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

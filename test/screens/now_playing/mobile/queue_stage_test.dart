@@ -16,6 +16,7 @@ import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_side_column.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,10 +67,15 @@ Future<UiHost> _openFromNowPlaying(
     ],
   );
   await openNowPlaying(tester);
-  await showNextPage(tester);
-  await tester.ensureVisible(byQueueCard());
-  await tester.pump();
-  await tester.tap(byQueueCard());
+  if (find.byType(NowPlayingSideColumn).evaluate().isNotEmpty) {
+    // Sideways there is no deck: the header's button.
+    await tester.tap(find.byIcon(KIcons.queue));
+  } else {
+    await showNextPage(tester);
+    await tester.ensureVisible(byQueueCard());
+    await tester.pump();
+    await tester.tap(byQueueCard());
+  }
   await tester.pump();
   await _frames(tester);
   await settleIo(tester);

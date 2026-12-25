@@ -61,6 +61,13 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   Timer? _autoReturn;
   double? _viewportHeight;
 
+  /// The line at the anchor when the user last scrolled, and whether a resize
+  /// is about to put it back.
+  int? _readingLine;
+  bool _restoring = false;
+  bool _resizedAgain = false;
+  bool _noting = false;
+
   /// Number of lines in the list.
   int get lineCount;
 
@@ -193,6 +200,85 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     });
   }
 
+  /// Notes the line at the anchor once this frame has laid out: a jump brings
+  /// lines that are not built yet when it is reported.
+  void _noteReadingLine() {
+    if (_noting) return;
+    _noting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _noting = false;
+      // Not while a resize is being undone: the line there has drifted.
+      if (!mounted || !paused || _restoring) return;
+      _readingLine = _lineAtAnchor() ?? _readingLine;
+    });
+  }
+
+  /// The built line nearest the anchor.
+  int? _lineAtAnchor() {
+    final range = listController.isAttached
+        ? listController.visibleRange
+        : null;
+    if (range == null || !scroll.hasClients) return null;
+    int? nearest;
+    var distance = double.infinity;
+    for (var i = range.$1; i <= range.$2 && i < lineCount; i++) {
+      final object = _renderOf(i);
+      if (object == null) continue;
+      final target = RenderAbstractViewport.of(object)
+          .getOffsetToReveal(object, lyricsAnchor)
+          .offset;
+      final away = (target - scroll.position.pixels).abs();
+      if (away < distance) {
+        nearest = i;
+        distance = away;
+      }
+    }
+    return nearest;
+  }
+
+  /// The area or the lines changed size. After this frame the current line is
+  /// back at the anchor, or, while the user has the scroll, the line they were
+  /// reading.
+  void keepPlaceAfterLayout() {
+    if (!paused) return revealAfterLayout();
+    if (_readingLine == null) return;
+    if (_restoring) {
+      // System insets can reach the page a frame after the turn.
+      _resizedAgain = true;
+      return;
+    }
+    _restoring = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+  }
+
+  /// Jumps back to the line read, once more when the size changed meanwhile.
+  void _restore() {
+    _resizedAgain = false;
+    if (!mounted) return;
+    if (!paused || !scroll.hasClients || !listController.isAttached) {
+      _restoring = false;
+      return;
+    }
+    final generation = ++_scrollGeneration;
+    scrollingItself = true;
+    listController.jumpToItem(
+      index: _readingLine!.clamp(0, lineCount - 1),
+      scrollController: scroll,
+      alignment: lyricsAnchor,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && generation == _scrollGeneration && _resizedAgain) {
+        return _restore();
+      }
+      _restoring = false;
+      if (!mounted || generation != _scrollGeneration) return;
+      scrollingItself = false;
+      updateDirection();
+    });
+    // A jump that moves nothing asks for no frame of its own.
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   /// Sets [locateSide] from where the current line would sit at the anchor
   /// against the scroll position now; cheap, called on scroll and line change.
   /// A line that is not built lies beyond the visible range, so its side
@@ -226,6 +312,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// auto-return timer when the setting asks for one.
   void takeOver() {
     _paused = true;
+    _noteReadingLine();
     updateDirection();
     _autoReturn?.cancel();
     final delay = autoReturnDelay;
@@ -279,10 +366,11 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     reveal(animate: true);
   }
 
-  /// First layout and window resizes: put the line back without animation.
+  /// First layout and window resizes: put the line back without animation
+  /// (see [keepPlaceAfterLayout]).
   void onViewportHeight(double height) {
     if (height == _viewportHeight) return;
     _viewportHeight = height;
-    revealAfterLayout();
+    keepPlaceAfterLayout();
   }
 }
