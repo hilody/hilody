@@ -310,6 +310,8 @@ void main() {
       // ended.
       'resumeFromSilence': () => h.c.resumeFromSilence(null),
       'dropSilenceHold': () => h.c.dropSilenceHold(),
+      // A finished scan must not cut the fade short.
+      'recheckFiles': () => h.c.recheckFiles(),
     };
 
     /// `endSleepFade` ends the fade itself; the rest are not commands.

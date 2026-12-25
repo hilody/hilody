@@ -1,3 +1,5 @@
+import 'package:hilody/src/playback/domain/play_failure.dart';
+import 'package:hilody/src/playback/state/play_failure_providers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:drift/drift.dart' show Value;
@@ -1211,5 +1213,25 @@ void main() {
         handle.dispose();
       });
     });
+  });
+  testWidgets('a failure takes the artist place of the current song only', (
+    tester,
+  ) async {
+    await pumpWithPlayer(
+      tester,
+      _player([]),
+      textScale: 2,
+      overrides: [
+        currentFailureProvider.overrideWithValue(
+          const PlayFailure(PlayFailureKind.busy, sourceName: 'Audius'),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    final line = tester.widget<Text>(find.text('Audius hasn’t answered'));
+    final scheme = Theme.of(tester.element(find.byType(MiniPlayer)))
+        .colorScheme;
+    expect(line.style!.color, scheme.onSurfaceVariant);
+    expect(tester.takeException(), isNull);
   });
 }
