@@ -101,7 +101,9 @@ void main() {
     expect(find.text('All conversations deleted'), findsOneWidget);
   });
 
-  testWidgets('a failing deleteAll shows no done toast', (tester) async {
+  testWidgets('a failing deleteAll says it failed, not that it is done', (
+    tester,
+  ) async {
     final session = await _open(tester);
     session.failWith = StateError('disk');
     await tester.tap(_clearButton);
@@ -110,6 +112,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.deleted, 1);
     expect(find.text('All conversations deleted'), findsNothing);
+    expect(
+      find.text(lookupAppLocalizations(const Locale('en')).libraryActionFailed),
+      findsOneWidget,
+    );
     // The button is usable again.
     expect(tester.widget<TextButton>(_clearButton).onPressed, isNotNull);
   });

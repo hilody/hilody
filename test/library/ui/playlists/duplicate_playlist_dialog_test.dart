@@ -201,7 +201,7 @@ void main() {
     expect(await storedPlaylists(t, h), isEmpty);
   });
 
-  uiTest('failure keeps the dialog and toasts', (t) async {
+  uiTest('failure says so in the dialog, and a retry clears it', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);
     final src = await seedPlaylist(t, h);
@@ -211,10 +211,30 @@ void main() {
     await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
-      what: 'failure toast',
+      what: 'failure line',
     );
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(l10n.playlistSaveFailed),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
     expect(await storedPlaylists(t, h), hasLength(1));
+
+    h.store.duplicateError = null;
+    final gate = h.store.duplicateGate = Completer<void>();
+    await t.tap(_confirm(l10n.plScreensDuplicateConfirm));
+    await t.pump();
+    expect(find.text(l10n.playlistSaveFailed), findsNothing);
+    gate.complete();
+    await pumpLiveUntil(
+      t,
+      () => find.byType(AlertDialog).evaluate().isEmpty,
+      what: 'dialog closed',
+    );
+    await t.pumpAndSettle();
   });
 
   uiTest('a save that fails after the dialog left reports its own error', (
