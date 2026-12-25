@@ -71,7 +71,7 @@ class PageHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _style(context),
-                    textScaler: _scaler(context),
+                    textScaler: pageTitleScaler(context),
                   ),
           ),
           ...actions,
@@ -82,9 +82,6 @@ class PageHeader extends StatelessWidget {
     );
   }
 }
-
-TextScaler _scaler(BuildContext context) =>
-    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: kBigTextScale);
 
 TextStyle? _style(BuildContext context) =>
     Theme.of(context).textTheme.titleLarge
@@ -162,7 +159,7 @@ class _CollapsingTitleState extends State<_CollapsingTitle>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _style(context),
-                  textScaler: _scaler(context),
+                  textScaler: pageTitleScaler(context),
                 ),
               ),
             ),

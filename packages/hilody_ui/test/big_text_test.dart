@@ -119,6 +119,23 @@ void main() {
     expect(height(find.text('Ab')), capped);
   });
 
+  testWidgets('a full page frame title stops growing at 150 %', (t) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    Widget frame() => KOverlayPageFrame(
+      headerNode: node,
+      title: 'Ab',
+      actions: const [],
+      closeTooltip: 'c',
+      onClose: () {},
+      body: const SizedBox(),
+    );
+    await pump(t, 1.5, frame());
+    final capped = t.getSize(find.text('Ab')).height;
+    await pump(t, 2.0, frame());
+    expect(t.getSize(find.text('Ab')).height, capped);
+  });
+
   testWidgets('field: whole error, counter on its own line', (t) async {
     const error = 'Tên không được để trống, hãy nhập ít nhất một ký tự nhé';
     await pump(

@@ -12,3 +12,7 @@ const double kBigTextScale = 1.5;
 
 /// True from [kBigTextScale] (with a little slack for rounding).
 bool isBigText(TextScaler scaler) => scaler.scale(14) / 14 >= 1.49;
+
+/// Text scale of a page's header title: it stops growing at [kBigTextScale].
+TextScaler pageTitleScaler(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: kBigTextScale);
