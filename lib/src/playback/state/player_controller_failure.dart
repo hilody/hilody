@@ -403,15 +403,21 @@ extension _Recheck on PlayerController {
               key,
         ];
         if (ids.isEmpty) return;
-        final resolved = await _resolver.resolve(ids);
-        for (final MapEntry(key: id, value: playable) in resolved.entries) {
+        final current = _queue.currentItem?.trackId;
+        final resolved = await _resolver.resolve([...ids, ?current]);
+        // A scan may mark the song that sounds as gone while its file still
+        // plays: picking again would cut it.
+        final keepsCurrent =
+            resolved[current] is LocalFile || resolved[current] is RemoteStream;
+        for (final id in ids) {
+          final playable = resolved[id];
           if (playable is! LocalFile ||
               await _fileCheck(playable.path) != LocalFileState.found) {
             continue;
           }
           _mark(id, null);
           _bad.removeWhere((entryId) => _trackOfEntry(entryId) == id);
-          _dirty = true;
+          if (keepsCurrent) _dirty = true;
         }
       });
 }

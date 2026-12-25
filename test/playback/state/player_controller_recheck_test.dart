@@ -27,7 +27,7 @@ void main() {
           : LocalFileState.found,
     );
     addTearDown(h.close);
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     final path = h.engine.loads.last.uri;
     gone.add(Uri.parse(path).path.split('/').last);
@@ -79,6 +79,22 @@ void main() {
     await h.settle();
 
     expect(h.c.intent, PlayIntent.paused);
+    expect(h.engine.loads, hasLength(loads));
+  });
+
+  test('a scan never cuts the song that plays', () async {
+    final (h, gone) = await skippedFirst();
+    // The scan marked the playing song as gone; mpv still reads it.
+    await h.markMissing(h.tracks[1]);
+    final loads = h.engine.loads.length;
+    final current = h.c.queueState.currentItem!.trackId;
+
+    gone.clear();
+    await h.c.recheckFiles();
+    await h.settle();
+
+    expect(await h.c.failures.first, isEmpty);
+    expect(h.c.queueState.currentItem!.trackId, current);
     expect(h.engine.loads, hasLength(loads));
   });
 
