@@ -11,7 +11,7 @@ import '../../state/search/online_play.dart'
 import '../../state/search/play_queue_cards.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
-import 'config_retry.dart';
+import 'config_watch.dart';
 import 'online_leave.dart';
 import 'play_feedback.dart';
 import 'results_heading.dart';
@@ -129,9 +129,10 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
         ? const []
         : playQueueCards(searchShownSections(results.sections, chipInputs));
     final heading = showsResultsHeading(view, chipChosen: widget.chip != null);
-    return ConfigRetry(
-      searchKey: widget.searchKey,
-      filter: widget.chip,
+    return ConfigWatch(
+      installId: widget.searchKey.installId,
+      identity: (widget.searchKey, widget.chip),
+      onFixed: () => ref.read(_provider.notifier).onConfigChanged(),
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) => _onMetrics(n.metrics),
         child: NotificationListener<ScrollMetricsNotification>(

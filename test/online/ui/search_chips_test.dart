@@ -415,8 +415,8 @@ void main() {
     await tester.pump();
     status.set(AsyncData(configStatus()));
     await tester.pump();
-    expect(page.fakes['videos']!.configReady, 1);
-    expect(page.search.configReady, 0);
+    expect(page.fakes['videos']!.configChanged, 1);
+    expect(page.search.configChanged, 0);
   });
 
   testWidgets('a cut list plays only the rows on screen', (tester) async {
