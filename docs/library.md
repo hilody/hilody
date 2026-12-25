@@ -417,6 +417,14 @@ trio). Readers always use stored columns and never recompute keys. Changing
     file I/O) and opens per-song lyrics.
   - `OnlineSongEntry` (`onlineSongEntryProvider` / `onlineSongLinksProvider`):
     watched online links without running plugins or network calls.
+  - Local copies of cloud songs (`localCopiesUiProvider`, filled from
+    `ExtensionRegistry.localCopiesUi`; null draws and reads nothing):
+    `loadKeepRows` (`keep_rows.dart`) adds `menuRows` to the save group of
+    song, album, playlist, Favorites and selection menus, asking only when a
+    track is a cloud one, with a 2 s limit (a slow or failing port adds no
+    row). `SongTile` draws `rowMark` before the third line (not on a row that
+    cannot play), and playlist and album pages draw `headerLine` under the
+    buttons. The account removal dialog carries `removalNote`.
   - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
     `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
   - `removeRows` (`menu_items.dart`): single builder shared by song, album,

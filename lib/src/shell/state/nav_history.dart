@@ -81,6 +81,15 @@ class NavHistory extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (_isPushReplacement(here, parts) &&
+        _sameBase(current, _entries[_index])) {
+      // The new page took the old one's place, so it takes its entry too: Back
+      // would otherwise restore a page that moves on again and trap the user.
+      // Forward entries stay, like a browser's `location.replace`.
+      _entries[_index] = current;
+      notifyListeners();
+      return;
+    }
     _entries
       ..removeRange(_index + 1, _entries.length)
       ..add(current);
@@ -93,6 +102,16 @@ class NavHistory extends ChangeNotifier {
   /// and location), outermost first. Completers are left out on purpose: a
   /// restored entry gets new ones.
   static String _keyOf(RouteMatchList list) => _partsOf(list).join('|');
+
+  /// Whether only the last pushed page differs, under a new page key
+  /// (`replace` keeps the key and stays a new visit). The first part is the
+  /// base location, not a pushed page.
+  static bool _isPushReplacement(List<String> from, List<String> to) {
+    if (from.length != to.length || to.length < 2) return false;
+    String pageKey(String part) => part.substring(0, part.indexOf('@'));
+    return _isPrefix(to.sublist(0, to.length - 1), from) &&
+        pageKey(from.last) != pageKey(to.last);
+  }
 
   static bool _isPrefix(List<String> prefix, List<String> full) {
     for (var i = 0; i < prefix.length; i++) {

@@ -62,6 +62,7 @@ class KMediaCard extends StatefulWidget {
     this.titleLines = 1,
     this.line2,
     this.line3,
+    this.line3Leading,
     this.leading,
     this.position,
     this.ranked = false,
@@ -109,6 +110,10 @@ class KMediaCard extends StatefulWidget {
   final int titleLines;
   final String? line2;
   final String? line3;
+
+  /// A small mark before [line3] (see [KMediaCardText.line3Leading]); its
+  /// text is part of the row's screen-reader label.
+  final Widget? line3Leading;
 
   /// The cover only (56 dp).
   final Widget? leading;
@@ -257,6 +262,29 @@ class KMediaCard extends StatefulWidget {
 
   @override
   State<KMediaCard> createState() => _KMediaCardState();
+}
+
+/// Tells a [KMediaCard.line3Leading] whether its row is highlighted (the
+/// current one or a selected one), so it can take the row's text colour.
+class KMediaRowHighlight extends InheritedWidget {
+  const KMediaRowHighlight({
+    super.key,
+    required this.highlighted,
+    required super.child,
+  });
+
+  final bool highlighted;
+
+  /// False outside a media card.
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<KMediaRowHighlight>()
+          ?.highlighted ??
+      false;
+
+  @override
+  bool updateShouldNotify(KMediaRowHighlight oldWidget) =>
+      highlighted != oldWidget.highlighted;
 }
 
 class _KMediaCardState extends State<KMediaCard> {
@@ -427,6 +455,12 @@ class _KMediaCardState extends State<KMediaCard> {
                 titleLines: widget.titleLines,
                 line2: widget.line2,
                 line3: widget.line3,
+                line3Leading: widget.line3Leading == null
+                    ? null
+                    : KMediaRowHighlight(
+                        highlighted: widget.current || widget.selected,
+                        child: widget.line3Leading!,
+                      ),
                 line3Color: widget.missing || widget.broken
                     ? scheme.error
                     : null,

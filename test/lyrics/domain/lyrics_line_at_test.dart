@@ -29,11 +29,14 @@ void main() {
   });
 
   test('value equality covers lines and words', () {
-    final a = parseLyricsText('[00:01.00]<00:01.00>a', LyricsOrigin.lrc)!;
-    final b = parseLyricsText('[00:01.00]<00:01.00>a', LyricsOrigin.lrc)!;
-    final c = parseLyricsText('[00:01.00]a', LyricsOrigin.lrc)!;
+    Lyrics parse(String text) => parseLyricsText(text, LyricsOrigin.lrc)!;
+    final a = parse('[00:01.00]<00:01.00>a<00:01.50>');
+    final b = parse('[00:01.00]<00:01.00>a<00:01.50>');
+    final c = parse('[00:01.00]a');
+    final longer = parse('[00:01.00]<00:01.00>a<00:01.60>');
     expect(a, b);
     expect(a.hashCode, b.hashCode);
     expect(a, isNot(c));
+    expect(a, isNot(longer));
   });
 }

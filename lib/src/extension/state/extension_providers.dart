@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
@@ -5,12 +6,33 @@ import 'package:logging/logging.dart';
 import '../domain/cloud_source_block.dart';
 import '../domain/license.dart';
 import 'extension_registry.dart';
+import 'registry_entries.dart' show LocalCopiesUi;
 
 /// Overridden by `runHilody` with the filled registry.
 final extensionRegistryProvider = Provider<ExtensionRegistry>(
   (ref) =>
       throw UnimplementedError('extensionRegistryProvider must be overridden'),
 );
+
+/// The UI of the local copies; null when no extension adds it. The app root
+/// overrides it from the extension registry.
+final localCopiesUiProvider = Provider<LocalCopiesUi?>((ref) => null);
+
+final _uiLog = Logger('extension.local_copies');
+final _failedDraws = <String>{};
+
+/// Calls one drawing function of [LocalCopiesUi], named [name]. One that
+/// throws draws nothing, and is logged once: rows call it on every build.
+Widget? drawLocalCopies(String name, Widget Function() draw) {
+  try {
+    return draw();
+  } on Object catch (e) {
+    if (_failedDraws.add(name)) {
+      _uiLog.warning('$name failed: ${e.runtimeType}');
+    }
+    return null;
+  }
+}
 
 /// What the registered source of [kind] can do; null when there is none.
 CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>

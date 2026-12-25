@@ -270,7 +270,15 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message), `showCountdownSnackBar` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
+| Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
+
+Optional slots for a widget that may draw at zero size: `KMediaCard.line3Leading`
+(a mark before the third line, followed by " · " only when it has a width; never
+tappable or focusable; on a plain row its icon is `primary` and an error is
+`error`, on a row `KMediaRowHighlight.of` reports as current or selected both
+take the row's text colour) and `KDetailHero.status` (a line above the description
+that keeps room only when it has a height).
 
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,
 Artists, Genres, Folders, and detail views); short or chronological views

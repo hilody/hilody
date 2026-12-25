@@ -38,6 +38,7 @@
   "appDbRefusedDeleteAction": "Xoá dữ liệu và bắt đầu lại",
   "appDbRefusedConfirmTitle": "Xoá dữ liệu và bắt đầu lại?",
   "appDbRefusedConfirmBody": "Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.",
+  "appDbRefusedConfirmCopies": "Nhạc đã giữ để nghe offline cũng bị xoá.",
   "appDbRefusedConfirmButton": "Xoá và bắt đầu lại",
   "appDbRefusedCancelButton": "Huỷ",
   "appDbRefusedDeleteFailed": "Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.",
