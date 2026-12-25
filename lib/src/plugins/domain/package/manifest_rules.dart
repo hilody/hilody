@@ -1,4 +1,6 @@
 import '../config/config_field.dart';
+import '../net/link_port.dart';
+import '../net/plugin_fetch_rules.dart';
 import 'chat_spec.dart';
 import 'host_rules.dart';
 import 'json_read.dart';
@@ -8,6 +10,7 @@ import 'plugin_kind.dart';
 const maxHosts = 20;
 const maxScripts = 50;
 const maxRegexpLength = 500;
+const maxWebPageLength = 2000;
 
 final _scriptKey = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 final _scriptFile = RegExp(r'^[A-Za-z0-9_.-]{1,100}\.js$');
@@ -76,6 +79,34 @@ String? readRegexp(Object? value) {
   }
   return value;
 }
+
+/// `metadata.webPage`: optional `https` address that passes [judgePluginUrl],
+/// writes no port and no `@`, and whose host is a plain entry of [hosts] (a
+/// wildcard entry does not count).
+Uri? readWebPage(Object? value, List<String> hosts) {
+  if (value == null) return null;
+  if (value is! String || value.length > maxWebPageLength) {
+    invalid('metadata.webPage');
+  }
+  final allowed = hosts.toSet();
+  final uri = judgePluginUrl(
+    value,
+    manifestHosts: allowed,
+    consentedHosts: allowed,
+    userEndpoints: const {},
+  ).uri;
+  // `Uri` drops an empty user info and the default port: read the text.
+  if (uri == null ||
+      !allowed.contains(uri.host) ||
+      writesPort(value) ||
+      value.contains(_atInAuthority)) {
+    invalid('metadata.webPage');
+  }
+  // Not the judged [uri], which lost the fragment a page may route by.
+  return Uri.parse(value);
+}
+
+final _atInAuthority = RegExp('//[^/?#]*@');
 
 /// Key of the host-defined free-text note of an `ai-translate` plugin (the
 /// user's own instruction). It is a `text` input that holds prose.
