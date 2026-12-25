@@ -11,7 +11,8 @@ const int trackSearchMaxChars = 200;
 
 /// The shared track search backend: full-text search over the library's
 /// search forms with the visibility rules of the library lists. The AI tools
-/// and the search screen use this one API, so both fold and rank alike.
+/// use this API; the search screen reads through `LibrarySearch`, which folds
+/// and ranks the same way.
 abstract interface class TrackSearch {
   /// Visible tracks matching [query] (every word a prefix; accents, case and
   /// spacing folded like the indexed columns through `searchForm`, so `dung`
