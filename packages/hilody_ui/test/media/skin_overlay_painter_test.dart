@@ -634,21 +634,24 @@ void main() {
       double width = 300,
       double rate = 20,
       SkinParticles? pool,
+      KSkinEmitter? emitter,
     }) {
       final particles = pool ?? SkinParticles();
       final clock = SeekClock.frozen(3);
       SkinOverlayPainter(
         skin: KSeekSkin(
           baseline: baseline,
-          emitter: KSkinEmitter(
-            image: image,
-            size: const Size(6, 6),
-            rate: rate,
-            life: const (3, 3),
-            velocityX: const (0, 0),
-            velocityY: (vy * 1e-9, vy * 1e-9),
-            overBar: overBar,
-          ),
+          emitter:
+              emitter ??
+              KSkinEmitter(
+                image: image,
+                size: const Size(6, 6),
+                rate: rate,
+                life: const (3, 3),
+                velocityX: const (0, 0),
+                velocityY: (vy * 1e-9, vy * 1e-9),
+                overBar: overBar,
+              ),
         ),
         thumbTint: null,
         emitterTint: null,
@@ -696,12 +699,19 @@ void main() {
     });
 
     test('a wider bar warms a frozen picture up again', () {
-      final pool = SkinParticles();
-      born(overBar: true, pool: pool);
-      expect(
-        born(overBar: true, pool: pool, width: 600),
-        born(overBar: true, width: 600),
+      // One emitter, so only the width tells the two warm-ups apart.
+      final emitter = KSkinEmitter(
+        image: image,
+        size: const Size(6, 6),
+        rate: 20,
+        life: const (3, 3),
+        overBar: true,
       );
+      final pool = SkinParticles();
+      List<Offset> at(double width, SkinParticles pool) =>
+          born(overBar: true, pool: pool, width: width, emitter: emitter);
+      at(300, pool);
+      expect(at(600, pool), at(600, SkinParticles()));
     });
 
     test('a bent bar drops none of them, and keeps those without the key', () {
