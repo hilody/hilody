@@ -79,6 +79,9 @@ class MpvPlaylistTracker {
 
   void clearNext() => _next = null;
 
+  /// Lets an end that is still there be reported again.
+  void rearmEnd() => _endedReported = false;
+
   /// Whether mpv sits at the end of the current entry with a next one
   /// waiting: the engine must send `playlist-next`.
   bool needsPlaylistNext(MpvSnapshot s) =>

@@ -28,6 +28,9 @@ class _ScriptedMpv implements MpvConsole {
   bool eofReached = false;
   double? durationSeconds = 180.0;
 
+  /// Where `time-pos` stands at the end; null is unreadable.
+  double? endSeconds;
+
   bool dropAppends = false;
   bool unreadableAppendId = false;
   bool goIdleOnAppend = false;
@@ -92,6 +95,10 @@ class _ScriptedMpv implements MpvConsole {
         return idle ? 'yes' : 'no';
       case 'eof-reached':
         return eofReached ? 'yes' : 'no';
+      case 'time-pos':
+        final t = endSeconds;
+        if (t == null) throw StateError('time-pos unavailable');
+        return '$t';
       case 'duration':
         final d = durationSeconds;
         if (d == null) throw StateError('duration unavailable');
@@ -386,7 +393,7 @@ void main() {
   });
 
   test(
-    'eof observed during setNext marks after-end state alongside EngineEnded',
+    'eof observed during setNext moves on to that next, not reporting an end',
     () async {
       await engine.load(_media(1, 'a.flac'), play: true);
       await pumpEventQueue();
@@ -396,7 +403,15 @@ void main() {
       await engine.setNext(_media(2, 'b.flac', handoff: 2));
       await pumpEventQueue();
 
-      expect(events.whereType<EngineEnded>().single.token.entryId, 1);
+      await engine.poll();
+      await pumpEventQueue();
+
+      expect(
+        mpv.commands.where((c) => c.first == 'playlist-next'),
+        hasLength(1),
+      );
+      expect(events.whereType<EngineAdvanced>().single.token.entryId, 2);
+      expect(events.whereType<EngineEnded>(), isEmpty);
       expect(engine.afterEndForTest, isTrue);
     },
   );
@@ -447,5 +462,71 @@ void main() {
     expect(engineLogs.single.message, isNot(contains('SECRET')));
     expect(engineLogs.single.message, contains('${err.runtimeType}'));
     expect(engineLogs.single.error, same(err));
+  });
+
+  group('end of the last file', () {
+    Future<void> endWith({required int heardMs}) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      engine.heardForTest(Duration(milliseconds: heardMs));
+      // mpv's jump to the end, which is not a heard position.
+      engine.heardForTest(const Duration(seconds: 180));
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      await engine.poll();
+      await pumpEventQueue();
+    }
+
+    Future<void> wait(int ms) async {
+      await Future<void>.delayed(Duration(milliseconds: ms));
+      await pumpEventQueue();
+    }
+
+    Iterable<EngineEvent> ended() => events.whereType<EngineEnded>();
+
+    test('is reported only once the tail is out', () async {
+      await endWith(heardMs: 179600);
+      await wait(150);
+      expect(ended(), isEmpty);
+      expect(mpv.props['pause'], 'no');
+      await wait(400);
+      expect(ended(), hasLength(1));
+    });
+
+    test('is not waited for longer than the limit', () async {
+      await endWith(heardMs: 100000);
+      await wait(700);
+      expect(ended(), isEmpty);
+      await wait(500);
+      expect(ended(), hasLength(1));
+    });
+
+    for (final (name, command) in <(String, Future<void> Function())>[
+      ('a load', () => engine.load(_media(2, 'b.flac'), play: true)),
+      (
+        'a seek',
+        () {
+          mpv.eofReached = false;
+          return engine.seek(Duration.zero);
+        },
+      ),
+      ('a stop', () => engine.stop()),
+      ('dispose', () => engine.dispose()),
+      ('an added song', () => engine.setNext(_media(2, 'b.flac', handoff: 2))),
+    ]) {
+      test('is dropped by $name during the tail', () async {
+        await endWith(heardMs: 179700);
+        await command();
+        await wait(500);
+        expect(ended(), isEmpty);
+      });
+    }
+
+    test('a seek that lands on the end reports it again', () async {
+      await endWith(heardMs: 179700);
+      await engine.seek(const Duration(seconds: 180));
+      await wait(1200);
+      expect(ended(), hasLength(1));
+    });
   });
 }

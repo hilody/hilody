@@ -23,6 +23,7 @@ import 'remote_load_hook.dart';
 import 'remote_open_coordinator.dart';
 
 part 'media_kit_engine_remote.dart';
+part 'media_kit_engine_tail.dart';
 part 'media_kit_engine_speed.dart';
 
 final _log = Logger('MediaKitEngine');
@@ -47,7 +48,9 @@ class _PlayerMpvConsole implements MpvConsole {
 /// mpv's playlist is `[current, next]`. media_kit keeps `keep-open=yes`: at
 /// the end of the last entry mpv pauses with `eof-reached` instead of going
 /// idle, and media_kit's own completion handling relies on that, so it is
-/// left alone. All bookkeeping is in [MpvPlaylistTracker]; this class reads
+/// left alone. `keep-open-pause` is off: mpv stays unpaused at the end while
+/// the tail plays out, and [EngineEnded] is held back until then (see
+/// `media_kit_engine_tail.dart`). All bookkeeping is in [MpvPlaylistTracker]; this class reads
 /// fresh values from mpv (never `player.state.playlist`, which lags) and does
 /// the commands.
 ///
@@ -105,6 +108,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final RemoteOpenCoordinator _open;
   final _slots = HandedOutSlots();
   final _speeds = _FileSpeeds();
+  final _tail = _Tail();
 
   /// Local paths whose demuxer is pinned, oldest first. A replaced next keeps
   /// its entry: mpv may still be opening it.
@@ -235,6 +239,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       }
       final player = _player;
       if (player != null) {
+        _subs.add(player.stream.position.listen(_tail.heard));
         _subs.add(
           player.stream.playing.listen((p) {
             if (!_disposed && !_eof) _playing.add(p);
@@ -269,6 +274,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   @visibleForTesting
   void pokeForTest() => _poke();
+
+  @visibleForTesting
+  void heardForTest(Duration position) => _tail.heard(position);
 
   @visibleForTesting
   void Function()? afterPollLoopForTest;
@@ -371,6 +379,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // so the first value after it must not be filtered as a repeat.
     _lastSounding = null;
     _heldAppend = null;
+    _tail.reset();
     _speeds.load(current, next, _open.next);
     _noteFormat(current);
     _noteFormat(next);
@@ -566,8 +575,12 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   void _emit(List<EngineEvent> events) {
     for (final e in events) {
-      if (e is EngineEnded) _afterEnd = true;
-      if (!_events.isClosed) _events.add(_mapEvent(e));
+      if (e is EngineEnded) {
+        _afterEnd = true;
+        unawaited(_run(() => _reportEnd(e)));
+      } else if (!_events.isClosed) {
+        _events.add(_mapEvent(e));
+      }
     }
   }
 
@@ -630,6 +643,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   void _abandonRemote() {
     _loadGen++;
     _heldAppend = null;
+    _tail.reset();
     _open.abandonAll();
     _speeds.clear();
     _slots.clear();
@@ -643,6 +657,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       if (!_events.isClosed) _events.add(EngineSeeked(position));
       return Future.value();
     }
+    _tail.reset();
     return _seekNow(position);
   }
 
@@ -665,6 +680,10 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       await command(['seek', s, 'absolute']);
     }
     _eof = false;
+    // A seek that lands on the end again must still report it.
+    _tail.reset();
+    _tracker.rearmEnd();
+    _poke();
   }
 
   late final _seekHold = SeekHold(

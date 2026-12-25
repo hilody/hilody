@@ -163,10 +163,17 @@ via `audioEngineFactoryProvider`.
   Callbacks trigger fresh property reads into `MpvPlaylistTracker` (never
   stale `player.state.playlist`), matching by mpv entry id, never path.
 - **Startup options (`mpv_options.dart`):** `sub-auto=no`, `gapless-audio=weak`,
-  `cache-on-disk=no`, `demuxer=lavf`, `demuxer-lavf-o=protocol_whitelist=file`,
+  `keep-open-pause=no`, `cache-on-disk=no`, `demuxer=lavf`, `demuxer-lavf-o=protocol_whitelist=file`,
   `ytdl=no`, `vid=no`, `network-timeout=45`, `prefetch-playlist=no` (prefetch
   bypasses `on_load`), `audio-pitch-correction=yes`. Verifies `mpvExpected`
   (incl. `keep-open=yes`).
+- **End of the last file (`media_kit_engine_tail.dart`):** `eof-reached`
+  means the last data is queued, not heard, and `time-pos` jumps to the end with
+  it. `keep-open-pause=no` keeps mpv from pausing (a pause flushes the output),
+  and the engine sends `EngineEnded` only after the step from the last heard
+  position to the end has passed (1 s at most). The controller then pauses or
+  loads as before. A load, seek, stop, dispose or handed-over next in that time
+  drops the report.
 - **Android output (`androidAudioOutput`):** `ao=audiotrack,opensles` over
   media_kit's `ao=opensles`, which does not report the delay after its queue
   (position ran ahead of the sound). `audio-format=float` with

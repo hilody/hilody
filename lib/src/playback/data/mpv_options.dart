@@ -8,6 +8,9 @@ const Map<String, String> mpvOptions = {
   // The .lrc next to a song must not load as subtitles.
   'sub-auto': 'no',
   'gapless-audio': 'weak',
+  // `eof-reached` comes when the last data is queued, not heard: mpv's own
+  // pause then would flush the tail. The pause comes with `EngineEnded`.
+  'keep-open-pause': 'no',
   'cache-on-disk': 'no',
   'demuxer': 'lavf',
   // Local files only.
@@ -47,6 +50,7 @@ const Map<String, String> mpvExpected = {
   'prefetch-playlist': 'no',
   'demuxer-lavf-o': 'protocol_whitelist=file',
   'keep-open': 'yes',
+  'keep-open-pause': 'no',
   'audio-pitch-correction': 'yes',
 };
 

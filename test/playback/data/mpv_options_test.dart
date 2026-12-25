@@ -28,6 +28,8 @@ class _Throwing implements MpvProperties {
 void main() {
   test('remote playback options are set and expected', () {
     expect(mpvOptions['network-timeout'], '45');
+    // mpv's own pause at the end would flush the tail of the last file.
+    expect(mpvOptions['keep-open-pause'], 'no');
     expect(mpvOptions['prefetch-playlist'], 'no');
     expect(mpvExpected['demuxer'], 'lavf');
     expect(mpvExpected['prefetch-playlist'], 'no');
