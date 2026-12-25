@@ -7896,10 +7896,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsLabelTagKaraoke => 'Lời trong tag · Karaoke';
+
+  @override
   String get lyricsLabelTagSynced => 'Lời trong tag · Đồng bộ';
 
   @override
   String get lyricsLabelTagPlain => 'Lời trong tag · Thường';
+
+  @override
+  String get lyricsLabelLrcKaraoke => 'Tệp .lrc · Karaoke';
 
   @override
   String get lyricsLabelLrcSynced => 'Tệp .lrc · Đồng bộ';
@@ -8100,10 +8106,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsChoiceOff => 'Không hiện lời';
 
   @override
+  String get lyricsChoiceSubTagKaraoke => 'Trong tag · Karaoke';
+
+  @override
   String get lyricsChoiceSubTagSynced => 'Trong tag · Đồng bộ';
 
   @override
   String get lyricsChoiceSubTagPlain => 'Trong tag · Thường';
+
+  @override
+  String get lyricsChoiceSubLrcKaraoke => 'Tệp .lrc · Karaoke';
 
   @override
   String get lyricsChoiceSubLrcSynced => 'Tệp .lrc · Đồng bộ';
@@ -8418,6 +8430,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String lyricsPausedMessage(String time) {
     return 'Các nguồn lời đang tạm dừng tới $time: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.';
   }
+
+  @override
+  String get lyricsKindKaraoke => 'Karaoke';
 
   @override
   String get lyricsKindSynced => 'Đồng bộ';

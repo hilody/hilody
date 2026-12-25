@@ -1,3 +1,4 @@
+import '../lyrics.dart';
 import '../lyrics_status.dart';
 import 'lyrics_source.dart';
 import 'online_cache_pick.dart';
@@ -57,7 +58,7 @@ class PlayingSourceInfo {
     required this.name,
     required this.state,
     required this.selected,
-    required this.synced,
+    required this.kind,
     required this.instrumental,
     this.duration,
     this.failure,
@@ -72,8 +73,8 @@ class PlayingSourceInfo {
   final bool selected;
 
   /// The copy a tap would give (the shown copy or the kept one first, else
-  /// the cache row) is synced / instrumental.
-  final bool synced;
+  /// the cache row) is of this kind / instrumental.
+  final LyricsKind kind;
   final bool instrumental;
 
   /// The track's duration.
@@ -89,7 +90,7 @@ class PlayingSourceInfo {
       other.name == name &&
       other.state == state &&
       other.selected == selected &&
-      other.synced == synced &&
+      other.kind == kind &&
       other.instrumental == instrumental &&
       other.duration == duration &&
       other.failure == failure;
@@ -100,7 +101,7 @@ class PlayingSourceInfo {
     name,
     state,
     selected,
-    synced,
+    kind,
     instrumental,
     duration,
     failure,
@@ -145,16 +146,16 @@ PlayingSourceInfo playingSourceInfo({
       ? PlayingRowState.off
       : PlayingRowState.notAsked;
   // The copy a tap would give.
-  final bool synced;
+  LyricsKind? kind;
   final bool instrumental;
   if (selected) {
-    synced = shown is LyricsShown && shown.lyrics.synced;
+    kind = shown is LyricsShown ? shown.lyrics.kind : null;
     instrumental = shown is LyricsInstrumental;
   } else if (pinOwn != null) {
-    synced = pinOwn.text?.synced ?? false;
+    kind = pinOwn.text?.kind;
     instrumental = pinOwn.text == null && pinOwn.instrumental;
   } else {
-    synced = hasResult && (row.text?.synced ?? false);
+    kind = hasResult ? row.text?.kind : null;
     instrumental = hasResult && row.text == null && row.instrumental;
   }
   return PlayingSourceInfo(
@@ -162,7 +163,7 @@ PlayingSourceInfo playingSourceInfo({
     name: source.name,
     state: state,
     selected: selected,
-    synced: synced,
+    kind: kind ?? LyricsKind.plain,
     instrumental: instrumental,
     duration: duration,
     failure: state == PlayingRowState.failed ? failure : null,

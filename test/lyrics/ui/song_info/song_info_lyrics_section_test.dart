@@ -2,6 +2,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lrc_parser.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -62,6 +64,34 @@ void main() {
     expect(find.text('Line 5'), findsNothing);
     expect(find.text('0:00'), findsNothing, reason: 'no timestamps');
     expect(find.text('See all lyrics ›'), findsOneWidget);
+  });
+
+  testWidgets('word times: the pill says "Karaoke" alone', (tester) async {
+    await show(
+      tester,
+      LyricsShown(
+        parseLyricsText(
+          '[00:01.00]<00:01.00>hel <00:01.50>lo<00:02.00>',
+          LyricsOrigin.tag,
+        )!,
+      ),
+    );
+    expect(find.text('Karaoke'), findsOneWidget);
+    expect(find.text('Synced'), findsNothing);
+    final pill = tester.widget<DecoratedBox>(
+      find
+          .ancestor(
+            of: find.text('Karaoke'),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(
+      (pill.decoration as BoxDecoration).color,
+      Theme.of(tester.element(find.text('Karaoke')))
+          .colorScheme
+          .primaryContainer,
+    );
   });
 
   testWidgets('one line says "1 line"', (tester) async {

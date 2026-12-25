@@ -172,11 +172,11 @@ void main() {
   });
 
   test(
-    'selected follows the shown source; synced / instrumental of the shown',
+    'selected follows the shown source; kind / instrumental of the shown',
     () {
       final i = _info(shown: _shownFrom('own', synced: false), cache: [_row()]);
       expect(i.selected, isTrue);
-      expect(i.synced, isFalse);
+      expect(i.kind, LyricsKind.plain);
       expect(
         _info(shown: _shownFrom('other'), cache: [_row()]).selected,
         isFalse,
@@ -198,13 +198,32 @@ void main() {
   );
 
   test('the copy a tap gives: the pin first, else the cache row', () {
-    expect(_info(pin: _pin(), cache: [_row()]).synced, isFalse);
-    expect(_info(cache: [_row()]).synced, isTrue);
+    expect(_info(pin: _pin(), cache: [_row()]).kind, LyricsKind.plain);
+    expect(_info(cache: [_row()]).kind, LyricsKind.synced);
     expect(
       _info(cache: [_row(text: null, instrumental: true)]).instrumental,
       isTrue,
     );
-    expect(_info().synced, isFalse);
+    expect(_info().kind, LyricsKind.plain);
+  });
+
+  test('word times in the cache row or in the shown lyrics: karaoke', () {
+    const line = LyricLine(
+      Duration.zero,
+      'x',
+      words: [LyricWord(Duration.zero, Duration(seconds: 1), 0, 1)],
+    );
+    const text = OnlineText([line], synced: true);
+    expect(_info(cache: [_row(text: text)]).kind, LyricsKind.karaoke);
+    final shown = LyricsShown(
+      Lyrics(
+        lines: const [line],
+        synced: true,
+        origin: LyricsOrigin.online,
+        online: _shownFrom('own').lyrics.online,
+      ),
+    );
+    expect(_info(shown: shown, cache: [_row()]).kind, LyricsKind.karaoke);
   });
 
   test('the duration is the track\'s', () {
@@ -252,7 +271,7 @@ void main() {
       instrumental: true,
     );
     expect(_info(cache: [withText]).instrumental, isFalse);
-    expect(_info(cache: [withText]).synced, isTrue);
+    expect(_info(cache: [withText]).kind, LyricsKind.synced);
     expect(
       _info(
         pin: const OnlinePick(

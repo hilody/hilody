@@ -155,12 +155,12 @@ class PlayingSourceRow extends ConsumerWidget {
     );
   }
 
-  /// "Đồng bộ · 3:20", "Thường · 3:20", "Nhạc không lời · 3:20"; the length
+  /// "Karaoke · 3:20", "Đồng bộ · 3:20", "Thường · 3:20", "Nhạc không lời · 3:20"; the length
   /// is left out when the track has none.
   String _foundText(AppLocalizations l10n) => [
     info.instrumental
         ? l10n.lyricsOnlineInstrumental
-        : onlineKindLabel(l10n, synced: info.synced),
+        : onlineKindLabel(l10n, info.kind),
     if (info.duration != null) formatClock(info.duration!),
   ].join(' · ');
 }

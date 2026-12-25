@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/online/online_cache_pick.dart';
+import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
+import 'package:hilody/src/lyrics/domain/online/online_text.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
@@ -22,7 +26,7 @@ final _vi = AppLocalizationsVi();
 
 OnlineRowInfo _info({
   OnlineHow how = OnlineHow.auto,
-  bool synced = true,
+  LyricsKind kind = LyricsKind.synced,
   bool instrumental = false,
   Duration? duration = const Duration(minutes: 4, seconds: 12),
 }) => OnlineRowInfo(
@@ -30,7 +34,7 @@ OnlineRowInfo _info({
   providerName: 'NetEase',
   how: how,
   selected: true,
-  synced: synced,
+  kind: kind,
   instrumental: instrumental,
   duration: duration,
 );
@@ -45,7 +49,7 @@ void main() {
       expect(
         onlineRowSubtitle(
           _vi,
-          _info(how: OnlineHow.kept, synced: false),
+          _info(how: OnlineHow.kept, kind: LyricsKind.plain),
           removed: false,
         ),
         'NetEase · Thường · 4:12',
@@ -73,6 +77,37 @@ void main() {
         onlineRowSubtitle(_en, _info(instrumental: true), removed: false),
         'NetEase · Instrumental · 4:12 · found automatically',
       );
+    });
+  });
+
+  group('karaoke: the text has word times', () {
+    OnlinePick pick(String synced) => OnlinePick(
+      providerId: 'netease',
+      providerName: 'NetEase',
+      remoteId: 'r1',
+      text: parseOnlineText(synced: synced),
+    );
+    const words = '[00:01.00]<00:01.00>hel <00:01.50>lo<00:02.00>';
+    const broken =
+        '[00:05.00]<00:09.00>a <00:01.00>b<00:10.00>\n'
+        '[00:11.00]<00:15.00>c <00:12.00>d<00:16.00>';
+
+    test('the kept copy and the lyrics shown from it', () {
+      for (final (text, label) in [(words, 'Karaoke'), (broken, 'Đồng bộ')]) {
+        final kept = onlineRowInfoOf(const LyricsNone(), pick(text))!;
+        expect(
+          onlineRowSubtitle(_vi, kept, removed: false),
+          'NetEase · $label',
+        );
+        final shown = LyricsShown(
+          onlineLyricsOf(pick(text).text!, onlineLyrics().online!),
+        );
+        expect(lyricsLabelOf(_vi, shown), 'NetEase · $label');
+      }
+    });
+
+    test('text that does not follow playback stays plain', () {
+      expect(parseOnlineText(plain: words)!.kind, LyricsKind.plain);
     });
   });
 
@@ -134,7 +169,7 @@ void main() {
       expect(info.selected, isTrue);
       expect(info.autoShown, isTrue);
       expect(info.keptShown, isFalse);
-      expect(info.synced, isTrue);
+      expect(info.kind, LyricsKind.synced);
       expect(info.duration, const Duration(minutes: 4, seconds: 12));
     });
 
@@ -172,7 +207,7 @@ void main() {
       )!;
       expect(info.selected, isFalse);
       expect(info.how, OnlineHow.kept);
-      expect(info.synced, isFalse);
+      expect(info.kind, LyricsKind.plain);
     });
 
     test('nothing online: no row', () {

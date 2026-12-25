@@ -80,6 +80,11 @@ void main() {
     expect(await entry.label(db, container(), track, vi), 'NetEase · Thường');
   });
 
+  test('a kept copy with word times: "NetEase · Karaoke"', () async {
+    await keep(synced: '[00:01.00]<00:01.00>hel <00:01.50>lo<00:02.00>');
+    expect(await entry.label(db, container(), track, vi), 'NetEase · Karaoke');
+  });
+
   test(
     'the kind comes from the parsed copy, not from which column holds it',
     () async {

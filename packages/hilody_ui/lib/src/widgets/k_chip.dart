@@ -15,7 +15,7 @@ import 'k_gap.dart';
 /// bộ"); [muted] a plain value (`surfaceContainerHighest`, "Thường");
 /// [problem] a warning (`errorContainer`, "Nguồn đang tắt"). Ignored with
 /// `outlined`.
-enum KTagTone { neutral, highlight, muted, problem }
+enum KTagTone { neutral, primary, highlight, muted, problem }
 
 /// The one text chip: 40 dp tall with 12 dp corners on touch shells, 32 dp
 /// with 8 dp corners on desktop. [KChip.field] is the only other size.
@@ -308,6 +308,7 @@ class KChip extends StatelessWidget {
         scheme.secondaryContainer,
         scheme.onSecondaryContainer,
       ),
+      KTagTone.primary => (scheme.primaryContainer, scheme.onPrimaryContainer),
       KTagTone.highlight => (
         scheme.tertiaryContainer,
         scheme.onTertiaryContainer,

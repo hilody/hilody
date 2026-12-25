@@ -82,6 +82,7 @@ LyricsBody? lyricsBodyOf(
   return isSynced
       ? LyricsBody(
           syncedLrc: text,
+          wordTimed: parsed.wordTimed,
           romanizedText: read.romanizedText,
           romanizedLanguage: read.romanizedLanguage,
           reading: read.reading,

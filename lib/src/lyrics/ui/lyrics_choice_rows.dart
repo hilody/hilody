@@ -148,8 +148,10 @@ class LyricsChoiceRows extends ConsumerWidget {
 
 String _fileSubtitle(AppLocalizations l10n, LyricsSummary summary) =>
     switch (summary) {
+      LyricsSummary.tagKaraoke => l10n.lyricsChoiceSubTagKaraoke,
       LyricsSummary.tagSynced => l10n.lyricsChoiceSubTagSynced,
       LyricsSummary.tagPlain => l10n.lyricsChoiceSubTagPlain,
+      LyricsSummary.lrcKaraoke => l10n.lyricsChoiceSubLrcKaraoke,
       LyricsSummary.lrcSynced => l10n.lyricsChoiceSubLrcSynced,
       LyricsSummary.lrcPlain => l10n.lyricsChoiceSubLrcPlain,
       _ => l10n.lyricsChoiceFileNone,

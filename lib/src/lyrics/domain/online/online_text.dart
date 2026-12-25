@@ -25,6 +25,8 @@ class OnlineText {
 
   /// At least one line has a time for each of its words.
   bool get wordTimed => lines.any((line) => line.words.isNotEmpty);
+
+  LyricsKind get kind => LyricsKind.of(synced: synced, wordTimed: wordTimed);
 }
 
 /// Parses stored or fetched online lyrics: [synced] is parsed as timed LRC

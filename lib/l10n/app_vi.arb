@@ -6146,8 +6146,10 @@
       }
     }
   },
+  "lyricsLabelTagKaraoke": "Lời trong tag · Karaoke",
   "lyricsLabelTagSynced": "Lời trong tag · Đồng bộ",
   "lyricsLabelTagPlain": "Lời trong tag · Thường",
+  "lyricsLabelLrcKaraoke": "Tệp .lrc · Karaoke",
   "lyricsLabelLrcSynced": "Tệp .lrc · Đồng bộ",
   "lyricsLabelLrcPlain": "Tệp .lrc · Thường",
   "lyricsLabelOff": "Tắt lời",
@@ -6237,8 +6239,10 @@
   "lyricsChoiceFile": "Lời trong file",
   "lyricsChoiceFileNone": "Không có lời trong file",
   "lyricsChoiceOff": "Không hiện lời",
+  "lyricsChoiceSubTagKaraoke": "Trong tag · Karaoke",
   "lyricsChoiceSubTagSynced": "Trong tag · Đồng bộ",
   "lyricsChoiceSubTagPlain": "Trong tag · Thường",
+  "lyricsChoiceSubLrcKaraoke": "Tệp .lrc · Karaoke",
   "lyricsChoiceSubLrcSynced": "Tệp .lrc · Đồng bộ",
   "lyricsChoiceSubLrcPlain": "Tệp .lrc · Thường",
   "lyricsFindOnline": "Tìm lời trực tuyến…",
@@ -6404,6 +6408,7 @@
       }
     }
   },
+  "lyricsKindKaraoke": "Karaoke",
   "lyricsKindSynced": "Đồng bộ",
   "lyricsKindPlain": "Thường",
   "lyricsOnlineLabel": "{plugin} · {kind}",

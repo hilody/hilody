@@ -3,21 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/lyrics.dart';
 import '../../domain/online/lookup_outcome.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/online_lyrics_ref.dart';
 import 'online_row_info.dart';
 
-/// "Đồng bộ" / "Thường".
-String onlineKindLabel(AppLocalizations l10n, {required bool synced}) =>
-    synced ? l10n.lyricsKindSynced : l10n.lyricsKindPlain;
+/// "Karaoke" / "Đồng bộ" / "Thường".
+String onlineKindLabel(AppLocalizations l10n, LyricsKind kind) =>
+    switch (kind) {
+      LyricsKind.karaoke => l10n.lyricsKindKaraoke,
+      LyricsKind.synced => l10n.lyricsKindSynced,
+      LyricsKind.plain => l10n.lyricsKindPlain,
+    };
 
-/// The kind of a search result whose lyrics are known: "Đồng bộ", "Thường" or
+/// The kind of a search result whose lyrics are known: [onlineKindLabel] or
 /// "Nhạc không lời".
 String onlineBodyKindLabel(AppLocalizations l10n, LyricsBody body) =>
     body.instrumental && !body.hasLyrics
     ? l10n.lyricsOnlineInstrumental
-    : onlineKindLabel(l10n, synced: body.syncedLrc != null);
+    : onlineKindLabel(l10n, body.kind);
 
 /// "NetEase · Đồng bộ": the short name of online lyrics (tooltip, song menu).
 /// An instrumental result has no kind to name. [nameOnly] gives the plugin's
@@ -26,14 +31,14 @@ String onlineBodyKindLabel(AppLocalizations l10n, LyricsBody body) =>
 String onlineSourceLabel(
   AppLocalizations l10n, {
   required String plugin,
-  required bool synced,
+  required LyricsKind kind,
   bool instrumental = false,
   bool nameOnly = false,
 }) => instrumental
     ? l10n.lyricsInstrumentalTitle
     : nameOnly
     ? plugin
-    : l10n.lyricsOnlineLabel(plugin, onlineKindLabel(l10n, synced: synced));
+    : l10n.lyricsOnlineLabel(plugin, onlineKindLabel(l10n, kind));
 
 /// The detail line of the "Bản trực tuyến" row: "NetEase · Đồng bộ · 4:12 ·
 /// tự tìm" (a kept copy has no suffix), or "ZingMP3 · plugin đã gỡ · Đồng bộ · 4:12" when
@@ -48,7 +53,7 @@ String onlineRowSubtitle(
     if (removed) l10n.lyricsOnlineRemoved,
     info.instrumental
         ? l10n.lyricsOnlineInstrumental
-        : onlineKindLabel(l10n, synced: info.synced),
+        : onlineKindLabel(l10n, info.kind),
     if (info.duration != null) formatClock(info.duration!),
     if (info.how == OnlineHow.auto) l10n.lyricsOnlineAuto,
   ];
