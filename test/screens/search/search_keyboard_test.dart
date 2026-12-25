@@ -237,4 +237,30 @@ void main() {
     await space();
     expect(host.h.c.intent, PlayIntent.playing);
   });
+
+  testWidgets('Ctrl+F and Ctrl+K open Search with the field ready', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester, location: '/');
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await ctrl(LogicalKeyboardKey.keyF);
+    expect(h.location, '/search');
+    expect(h.fieldFocus.hasFocus, isTrue);
+    await h.type('song');
+    h.fieldFocus.unfocus();
+    await tester.pump();
+    await ctrl(LogicalKeyboardKey.keyK);
+    expect(h.fieldFocus.hasFocus, isTrue);
+    expect(
+      tester.widget<TextField>(h.field).controller!.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 4),
+    );
+    await h.end();
+  });
 }
