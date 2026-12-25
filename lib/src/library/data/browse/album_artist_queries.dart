@@ -356,8 +356,8 @@ String _artistCoverSql(String keyCol, {bool localOnly = false}) {
 /// [ArtistSummary.durationMs] are 0: a card does not show them, and reading
 /// them costs far more than the rest for an artist who owns thousands of
 /// songs (every song of the artist is read again for each). A key that is not
-/// a visible artist, or does not decode, is left out. The photo is a cover on this device unless
-/// [remoteCovers] also allows one still on the network.
+/// a visible artist, or does not decode, is left out. The photo is a cover on
+/// this device unless [remoteCovers] also allows one still on the network.
 Future<List<ArtistSummary>> artistCardsFor(
   AppDatabase db,
   List<String> keys, {

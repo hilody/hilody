@@ -6,8 +6,8 @@
 /// an FTS syntax error. Returns `null` when there is no token; the caller
 /// then skips the `MATCH` clause. This is the only way to build `MATCH`
 /// input. With [columns] (code constants, never user text) the terms match
-/// only in those columns. Control characters (NUL included) count as whitespace: FTS5 fails
-/// on them with "unterminated string".
+/// only in those columns. Control characters (NUL included) count as
+/// whitespace: FTS5 fails on them with "unterminated string".
 String? ftsPrefixQuery(String input, {List<String> columns = const []}) {
   final tokens = input
       .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
