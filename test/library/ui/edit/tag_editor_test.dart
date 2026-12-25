@@ -733,6 +733,28 @@ void main() {
     expect(await _editsOf(tester, h, id), {TrackEditField.title: 'Mine'});
   });
 
+  testWidgets('Save keeps its size and says it is saving', (tester) async {
+    late LibraryHarness h;
+    final service = _Service(() => _realService(h.db));
+    h = await pumpLibrary(
+      tester,
+      width: _desktop,
+      overrides: [trackEditsServiceProvider.overrideWithValue(service)],
+    );
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .title, 'Mine');
+    service.hold = Completer<void>();
+    final button = find.ancestor(of: _save, matching: find.byType(Tooltip));
+    final size = tester.getSize(button);
+    await tester.tap(_save);
+    await tester.pump();
+    expect(tester.getSize(button), size);
+    expect(find.bySemanticsLabel(RegExp(r'^Saving$')), findsOneWidget);
+    service.hold!.complete();
+    await _io(tester);
+  });
+
   testWidgets('left out songs are said, at opening and after saving', (
     tester,
   ) async {

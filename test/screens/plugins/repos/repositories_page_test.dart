@@ -376,9 +376,11 @@ void main() {
       await _openAdd(tester);
       await tester.enterText(find.byType(TextField), 'https://a.example/p');
       await tester.pump();
+      final size = tester.getSize(_addButton);
       await tester.tap(_addButton);
       await tester.pump();
-      expect(find.text('Loading…'), findsOneWidget);
+      expect(tester.getSize(_addButton), size);
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       expect(
         tester
