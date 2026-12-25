@@ -19,6 +19,14 @@ void main() {
 
   setUp(() => jobs = []);
 
+  /// Ends job [i] and draws what came of it: the answer arrives in a
+  /// microtask, which schedules the frame only after it ran.
+  Future<void> finish(WidgetTester tester, int i) async {
+    jobs[i]();
+    await tester.idle();
+    await tester.pump();
+  }
+
   Future<void> show(WidgetTester tester, String plain) => tester.pumpWidget(
     MaterialApp(
       theme: buildHilodyTheme(brightness: Brightness.light),
@@ -48,11 +56,9 @@ void main() {
     expect(jobs, hasLength(1));
     expect(find.text('first'), findsNothing);
     await show(tester, long('second'));
-    jobs[1]();
-    await tester.pump();
+    await finish(tester, 1);
     expect(find.text('second'), findsWidgets);
-    jobs[0]();
-    await tester.pump();
+    await finish(tester, 0);
     expect(find.text('first'), findsNothing);
     expect(find.text('second'), findsWidgets);
   });
