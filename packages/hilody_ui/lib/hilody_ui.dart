@@ -19,6 +19,7 @@ export 'src/tokens/k_panel_feel.dart';
 export 'src/tokens/k_shape.dart';
 export 'src/tokens/k_space.dart';
 export 'src/widgets/k_end_wrap.dart' show KEndWrap;
+export 'src/widgets/form/k_counted_decoration.dart';
 export 'src/widgets/anchored_panel_layout.dart' show KAnchorAlign;
 export 'src/widgets/k_anchored_panel.dart'
     show kAnchorRectOf, showKAnchoredPanel;

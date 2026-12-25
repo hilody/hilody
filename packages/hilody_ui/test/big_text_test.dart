@@ -105,4 +105,54 @@ void main() {
     await pump(t, 2.0, const Column(children: [PageHeader(title: 'Ab')]));
     expect(height(find.text('Ab')), capped);
   });
+
+  testWidgets('field: whole error, counter on its own line', (t) async {
+    const error = 'Tên không được để trống, hãy nhập ít nhất một ký tự nhé';
+    await pump(
+      t,
+      2.0,
+      Builder(
+        builder: (context) => TextField(
+          decoration: kCountedDecoration(
+            context,
+            const InputDecoration(labelText: 'Tên'),
+            error: error,
+            counter: '0 / 200',
+          ),
+        ),
+      ),
+    );
+    expect(
+      t.getRect(find.text('0 / 200')).top,
+      greaterThanOrEqualTo(t.getRect(find.text(error)).bottom),
+    );
+    expect(t.getSize(find.text(error)).width, greaterThan(250));
+  });
+
+  testWidgets('text field row keeps its counter under the error', (t) async {
+    final c = TextEditingController(text: 'abc');
+    addTearDown(c.dispose);
+    await pump(
+      t,
+      2.0,
+      KTextFieldRow(
+        controller: c,
+        label: 'Tên',
+        maxLength: 40,
+        error: 'Trùng tên',
+      ),
+    );
+    expect(find.text('3 / 40'), findsOneWidget);
+    await pump(
+      t,
+      1.0,
+      KTextFieldRow(
+        controller: c,
+        label: 'Tên',
+        maxLength: 40,
+        error: 'Trùng tên',
+      ),
+    );
+    expect(find.text('3 / 40'), findsNothing);
+  });
 }
