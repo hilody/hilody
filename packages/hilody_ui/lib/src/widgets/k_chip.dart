@@ -11,6 +11,7 @@ import '../tokens/k_space.dart';
 import 'k_gap.dart';
 
 /// Meaning of a [KChip.tag]: [neutral] is the default (`secondaryContainer`);
+/// [primary] marks the best state (`primaryContainer`, "Karaoke");
 /// [highlight] marks a good or special state (`tertiaryContainer`, "Đồng
 /// bộ"); [muted] a plain value (`surfaceContainerHighest`, "Thường");
 /// [problem] a warning (`errorContainer`, "Nguồn đang tắt"). Ignored with

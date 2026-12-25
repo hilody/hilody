@@ -10,8 +10,8 @@ import '../online/plugin_avatar.dart';
 import 'picker_result_detail.dart';
 
 /// One search result of the picker: the source's picture, the title with its
-/// kind label ("Karaoke" / "Đồng bộ" / "Thường", and "Nguồn đang tắt" for a source asked
-/// on request) and the detail line "4:12 −2 s · artist · album" (the length
+/// kind label ("Karaoke" / "Đồng bộ" / "Thường", and "Nguồn đang tắt" for a
+/// source asked on request) and the detail line "4:12 −2 s · artist · album" (the length
 /// first, so a long artist or album never cuts the difference).
 ///
 /// On the desktop list it is a single-choice row ([selected] shows the tint);

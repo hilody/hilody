@@ -60,7 +60,7 @@ int lyricsTextLineCount(Lyrics lyrics) =>
 
 /// The short source of the full-lyrics strip, after the kind pill: no file
 /// name, and for an online copy the plugin only (the pill already says
-/// synced or plain). The playing source's copy ([fromPlaying]) is its plugin
+/// which kind). The playing source's copy ([fromPlaying]) is its plugin
 /// name alone, found automatically or kept.
 String lyricsInfoStripSource(
   AppLocalizations l10n,

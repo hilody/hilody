@@ -161,6 +161,7 @@ void main() {
             KChip.tag(label: Text('b'), tone: KTagTone.highlight),
             KChip.tag(label: Text('c'), tone: KTagTone.muted),
             KChip.tag(label: Text('d'), tone: KTagTone.problem),
+            KChip.tag(label: Text('e'), tone: KTagTone.primary),
           ],
         ),
       ),
@@ -183,6 +184,7 @@ void main() {
     expect(fill('b'), scheme.tertiaryContainer);
     expect(fill('c'), scheme.surfaceContainerHighest);
     expect(fill('d'), scheme.errorContainer);
+    expect(fill('e'), scheme.primaryContainer);
   });
 
   testWidgets('tag labels sit at the same height in both looks', (
