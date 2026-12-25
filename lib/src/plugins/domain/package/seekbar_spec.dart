@@ -126,6 +126,27 @@ final class FlatTrack extends SeekbarTrack {
   final FlatStroke stroke;
 }
 
+/// `scene`: two pictures of one tile, repeated along the bar; [played] shows up
+/// to the playing position, [rest] after it.
+final class SceneTrack extends SeekbarTrack {
+  const SceneTrack({
+    required this.rest,
+    required this.played,
+    required this.tileWidth,
+    this.restTint,
+  });
+
+  /// Package paths, `assets/<name>.png|webp`, both the same pixel size.
+  final String rest;
+  final String played;
+
+  /// Width of one tile in dp, 24..144.
+  final double tileWidth;
+
+  /// Tint of [rest]; null is `onSurfaceVariant`.
+  final SkinColor? restTint;
+}
+
 /// Image or Lottie drawn at the head of the track.
 sealed class SeekbarThumb {
   const SeekbarThumb({

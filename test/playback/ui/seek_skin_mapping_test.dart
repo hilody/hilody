@@ -1,22 +1,33 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart' show Offset, Rect, Size;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
+import 'package:hilody/src/playback/domain/seek_paint.dart';
+import 'package:hilody/src/playback/domain/seek_style_draw.dart';
+import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
+import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/playback/ui/seek_style_render.dart';
 import 'package:hilody/src/playback/ui/seek_skin_mapping.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart' show ColorScheme;
 
 import '../support/fake_skin_codec.dart';
 import '../support/seek_style_fixtures.dart';
 
 void main() {
   late ui.Image image;
+  late ui.Image other;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     image = await makeTestImage();
+    other = await makeTestImage();
   });
 
   /// Where the overlay draws the thumb and the particles of [skin] in a band
@@ -93,6 +104,100 @@ void main() {
       expect(skin.glow, 12);
       expect(skin.thumb, isNull);
       expect(skin.emitter, isNull);
+    });
+
+    const sceneSpec = spec.SeekbarSpec(
+      track: spec.SceneTrack(
+        rest: 'assets/r.png',
+        played: 'assets/p.png',
+        tileWidth: 112,
+        restTint: spec.SkinRoleColor(spec.SkinRole.secondary),
+      ),
+      primary: spec.SkinRgbColor(0x123456),
+    );
+
+    test('a scene waits for its two pictures, then draws them', () {
+      final base = skinBaseOf(sceneSpec);
+      expect(base.scene, isNull);
+      expect(base.scenePending, isTrue);
+      final skin = skinOf(
+        sceneSpec,
+        DecodedSkin(sceneRest: image, scenePlayed: other),
+      );
+      expect(skin.scenePending, isFalse);
+      expect(skin.scene!.rest, same(image));
+      expect(skin.scene!.played, same(other));
+      expect(skin.scene!.tileWidth, 112);
+      expect(skin.scene!.restTint, const KSkinRoleColor(KSkinRole.secondary));
+      // One picture failed: the flat line, not a gap.
+      final half = skinOf(sceneSpec, DecodedSkin(sceneRest: image));
+      expect(half.scene, isNull);
+      expect(half.scenePending, isFalse);
+    });
+
+    test('a decode that threw leaves the flat line, not a gap', () async {
+      SeekStyleRender render(AsyncValue<DecodedSkin> decoded) =>
+          renderSeekStyle(
+            seekStyleDrawOf(
+              const DrawnSkin(
+                InstalledSkinSeekStyle(
+                  installId: 'skin-0123456789abcdef0123456789abcdef',
+                  name: 'Scene',
+                  version: 1,
+                  sha256: '00',
+                  revision: 1,
+                  spec: sceneSpec,
+                ),
+              ),
+              SeekStyleTuning.empty,
+            ),
+            paint: const SeekPaint(),
+            scheme: const ColorScheme.light(),
+            decoded: decoded,
+          );
+
+      var fail = true;
+      final provider = FutureProvider<DecodedSkin>((ref) {
+        if (fail) throw StateError('decode');
+        return Completer<DecodedSkin>().future;
+      }, retry: (_, _) => null);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.listen(provider, (_, _) {}, onError: (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+
+      final failed = render(container.read(provider)).skin!.skin;
+      expect(failed.scenePending, isFalse);
+      expect(failed.scene, isNull);
+
+      // Loading again after the error: the pictures may still come.
+      fail = false;
+      container.invalidate(provider);
+      final again = container.read(provider);
+      expect(again.isLoading && again.hasError, isTrue);
+      expect(render(again).skin!.skin.scenePending, isTrue);
+    });
+
+    test('a scene fills solid and the bent bar takes its colour', () {
+      expect(ownFillModeOf(sceneSpec), SeekPaintMode.solid);
+      final render = renderSeekStyle(
+        seekStyleDrawOf(
+          const DrawnSkin(
+            InstalledSkinSeekStyle(
+              installId: 'skin-0123456789abcdef0123456789abcdef',
+              name: 'Scene',
+              version: 1,
+              sha256: '00',
+              revision: 1,
+              spec: sceneSpec,
+            ),
+          ),
+          SeekStyleTuning.empty,
+        ),
+        paint: const SeekPaint(),
+        scheme: const ColorScheme.light(),
+      );
+      expect(render.colours!.a, const ui.Color(0xFF123456));
     });
 
     test('a role colour maps to its role', () {

@@ -10,6 +10,9 @@ const seekbarGlowRange = (min: 0.0, max: 16.0);
 /// is a share of it: `translateY = (baseline - 0.5) * seekbarBandHeight`.
 const double seekbarBandHeight = 72;
 
+/// Width of one tile of a scene track, in dp.
+const seekbarSceneTileWidthRange = (min: 24.0, max: 144.0);
+
 /// Draw box of a thumb, in dp: at most 32 x 32.
 const seekbarThumbSizeRange = (min: 4.0, max: 32.0);
 

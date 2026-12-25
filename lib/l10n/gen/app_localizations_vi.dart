@@ -11349,6 +11349,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair => 'Hai ảnh của cảnh phải cùng cỡ.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: chiều rộng ảnh không chia đều cho số khung hình';
   }
@@ -15621,6 +15624,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String skinsSeekBarFallbackSub(String base) {
     return 'Skin · nền $base';
   }
+
+  @override
+  String get skinsSeekBarBaseScene => 'Cảnh';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'Skin này vẽ bằng ảnh nên không có tuỳ chỉnh.';
 
   @override
   String skinsSeekBarSubline(String base) {

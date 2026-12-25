@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +20,8 @@ import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
@@ -118,6 +121,22 @@ _pumpLoading(
 }
 
 void main() {
+  testWidgets('a scene skin is tried with its pictures', (tester) async {
+    final load = await _pumpLoading(tester);
+    final package = (readSkinPackage(
+      File('test/plugins/fixtures/skins/scene.zip').readAsBytesSync(),
+    ) as Ok<SkinPackage, PackageProblem>).value;
+    load.gate.complete(Ok(sampleHeldSkin(package: package)));
+    final bar = find.byType(KFlatStyledSeekBar);
+    await pumpUntil(
+      tester,
+      () =>
+          bar.evaluate().isNotEmpty &&
+          tester.widget<KFlatStyledSeekBar>(bar).skin?.skin.scene != null,
+      what: 'the scene on the preview bar',
+    );
+  });
+
   group('button states & Use / Undo', () {
     testWidgets(
       'installed not in use: Use sets skin style and Undo restores previous',

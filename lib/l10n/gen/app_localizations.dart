@@ -16948,6 +16948,12 @@ abstract class AppLocalizations {
   /// **'{detail}: the image has a side of 0 px'**
   String pluginsReasonAssetSizeZero(String detail);
 
+  /// No description provided for @pluginsReasonAssetPair.
+  ///
+  /// In en, this message translates to:
+  /// **'The two pictures of the scene must be the same size.'**
+  String get pluginsReasonAssetPair;
+
   /// No description provided for @pluginsReasonAssetFrames.
   ///
   /// In en, this message translates to:
@@ -23322,6 +23328,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skin · based on {base}'**
   String skinsSeekBarFallbackSub(String base);
+
+  /// Kind of a scene seek bar skin, in its subline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get skinsSeekBarBaseScene;
+
+  /// Customise sheet of a scene seek bar skin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin is drawn with pictures, so there is nothing to customise.'**
+  String get skinsSeekBarSceneNoTuning;
 
   /// Origin subline in a skin's customise sheet when the skin has no author.
   ///

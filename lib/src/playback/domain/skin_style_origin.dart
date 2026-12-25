@@ -94,8 +94,10 @@ class SkinStyleOrigin {
         locked: locked,
       );
 
-  /// True when the user chose "Màu của tôi" and the style has own colours.
+  /// True when the user chose "Màu của tôi", the style has own colours and
+  /// does not lock them.
   bool usesMyColour(SeekStyleTuning tuning, String installId) =>
+      !locked.contains('colour') &&
       tuning.colourOf(tuningId(installId), ownColours: ownColours) == 'mine';
 
   /// [tuning] with [key] set for the skin (a locked key changes nothing).
@@ -183,11 +185,27 @@ SkinStyleOrigin skinOrigin(spec.SeekbarSpec seekbar) {
         locked: {if (thumbLock != null) 'thumb'},
         reasons: {'thumb': ?thumbLock},
       );
-    case spec.FlatTrack():
+    // A scene is pictures on the flat bar; its line only shows on the arc.
+    // Nothing the user could change would change the scene.
+    case spec.SceneTrack():
       final options = FlatSeekOptions(
-        thickness: track.thickness,
-        stroke: track.stroke,
-        thumb: thumbLock == null ? track.thumb : SeekThumb.none,
+        thumb: thumbLock == null ? SeekThumb.bar : SeekThumb.none,
+        effect: FlatEffect.off,
+      );
+      final values = <String, String>{..._strings(options.toJson()), ...colour};
+      return SkinStyleOrigin._(
+        base: base,
+        flat: options,
+        values: values,
+        locked: {...options.toJson().keys, 'colour'},
+        reasons: {'effect': LockReason.skinEffects, 'thumb': ?thumbLock},
+      );
+    case spec.FlatTrack():
+      final line = track;
+      final options = FlatSeekOptions(
+        thickness: line.thickness,
+        stroke: line.stroke,
+        thumb: thumbLock == null ? line.thumb : SeekThumb.none,
         effect: FlatEffect.off,
       );
       return SkinStyleOrigin._(

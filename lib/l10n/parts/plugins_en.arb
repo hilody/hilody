@@ -1301,6 +1301,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "The two pictures of the scene must be the same size.",
   "pluginsReasonAssetFrames": "{detail}: the image width does not divide by its number of frames",
   "@pluginsReasonAssetFrames": {
     "placeholders": {

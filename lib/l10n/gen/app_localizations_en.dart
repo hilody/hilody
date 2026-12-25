@@ -12268,6 +12268,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair =>
+      'The two pictures of the scene must be the same size.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: the image width does not divide by its number of frames';
   }
@@ -16849,6 +16853,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String skinsSeekBarFallbackSub(String base) {
     return 'Skin · based on $base';
   }
+
+  @override
+  String get skinsSeekBarBaseScene => 'Scene';
+
+  @override
+  String get skinsSeekBarSceneNoTuning =>
+      'This skin is drawn with pictures, so there is nothing to customise.';
 
   @override
   String skinsSeekBarSubline(String base) {

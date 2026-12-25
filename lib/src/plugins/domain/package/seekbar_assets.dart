@@ -17,7 +17,9 @@ String? assetNameOf(String path) {
 /// Every `assets/` path [spec] names, each once, in spec order.
 Set<String> referencedAssets(SeekbarSpec spec) {
   final thumb = spec.thumb;
+  final track = spec.track;
   return {
+    if (track is SceneTrack) ...[track.rest, track.played],
     ?switch (thumb) {
       SpriteThumb(:final image) => image,
       LottieThumb(:final lottie) => lottie,
@@ -35,7 +37,8 @@ String? lottieProblemOf(LottieThumb thumb, Uint8List bytes) => checkLottie(
 );
 
 /// Checks the images [spec] names by header only (never decoded): format,
-/// extension, size, and that a sprite's width divides by its frame count.
+/// extension, size, that a sprite's width divides by its frame count, and that
+/// the two pictures of a scene have the same pixel size.
 /// Throws [PackageProblemError] naming the asset.
 void checkSeekbarAssets(SeekbarSpec spec, Map<String, Uint8List> assets) {
   for (final path in referencedAssets(spec)) {
@@ -72,6 +75,20 @@ void checkSeekbarAssets(SeekbarSpec spec, Map<String, Uint8List> assets) {
         thumb.image == path &&
         header.width % thumb.frames != 0) {
       throw PackageProblemError(InvalidAsset(path, 'frames'));
+    }
+  }
+  final track = spec.track;
+  if (track is SceneTrack) {
+    // Both passed the header check in the loop above.
+    ImageHeader of(String path) {
+      final name = assetNameOf(path)!;
+      return readImageHeader(name, assets[name]!);
+    }
+
+    final rest = of(track.rest);
+    final played = of(track.played);
+    if (rest.width != played.width || rest.height != played.height) {
+      throw PackageProblemError(InvalidAsset(track.played, 'pair'));
     }
   }
 }
