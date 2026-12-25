@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_gesture_area.dart';
 import 'k_seek_skin.dart';
 import 'k_seek_skin_layer.dart';
 import 'k_seek_time_bubble.dart';
+import 'skin_loudness.dart';
 import 'waveform_bars.dart';
 
 /// How far above the pointer-down point a drag is cancelled.
@@ -52,6 +55,8 @@ class KSeekBand extends StatelessWidget {
     this.playing = false,
     this.animateSkin = true,
     this.skinBleed = 0,
+    this.levels,
+    this.levelsDuration,
   }) : assert(skinBleed >= 0);
 
   final Duration position;
@@ -87,6 +92,11 @@ class KSeekBand extends StatelessWidget {
   /// skin layer to paint outside the inner band. The time axis, gesture area,
   /// focus ring, time bubble and built-in tracks stay inside the inner band.
   final double skinBleed;
+
+  /// Raw waveform of the track, read only by a skin that follows the music,
+  /// over [levelsDuration] ([duration] when null).
+  final Uint8List? levels;
+  final Duration? levelsDuration;
 
   /// Draws the look into a box as wide as the state it gets.
   final Widget Function(BuildContext context, KSeekState inner) track;
@@ -124,6 +134,13 @@ class KSeekBand extends StatelessWidget {
           inset: outerInset,
           playing: playing,
           animate: animateSkin,
+          loudness: skinLoudnessAt(
+            style,
+            levels,
+            progress: state.progress,
+            duration: duration,
+            levelsDuration: levelsDuration,
+          ),
           track: drawn,
         ),
       ),

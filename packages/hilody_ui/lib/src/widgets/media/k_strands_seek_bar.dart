@@ -230,6 +230,8 @@ class _KStrandsSeekBarState extends State<KStrandsSeekBar> {
       playing: widget.playing,
       animateSkin: widget.animateSkin,
       skinBleed: widget.skinBleed,
+      levels: widget.levels,
+      levelsDuration: widget.levelsDuration,
       track: (context, inner) => KStrandsTrack(
         state: inner,
         look: widget.look,

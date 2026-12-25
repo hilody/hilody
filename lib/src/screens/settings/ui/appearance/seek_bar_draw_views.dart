@@ -98,6 +98,7 @@ Widget buildSeekDrawBar({
       animateSkin: animate,
       skinBleed: skinBleed,
       playing: playing,
+      levels: shown,
       semanticLabel: semanticLabel,
       semanticValue: semanticValue,
       bubbleLabel: bubbleLabel,
