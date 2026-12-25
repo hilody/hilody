@@ -7,7 +7,6 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import '../../../foundation/path/posix_path.dart';
 import '../scan/artist_split.dart';
 import '../tags/tag_editor.dart';
-import '../tags/track_edit_op.dart';
 import '../tags/track_edits.dart';
 import 'song_candidate.dart';
 import 'song_match.dart';
@@ -54,7 +53,7 @@ bool _untouched(TagDraft draft, TrackEditField f) =>
 bool songTitleIsFileName(TagDraft draft) {
   final song = draft.songs.single;
   return _untouched(draft, TrackEditField.title) &&
-      !noFileNameKinds.contains(song.sourceKind) &&
+      song.hasFileName &&
       song.value(TrackEditField.title) == fileStemOf(song.locator);
 }
 

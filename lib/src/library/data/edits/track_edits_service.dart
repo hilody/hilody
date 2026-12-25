@@ -1,5 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSourceTraits;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
@@ -28,6 +30,7 @@ class TrackEditsService {
     required this.rebuilderOf,
     required this.grouping,
     required this.runLibraryPasses,
+    required this.traitsOf,
     int Function()? now,
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
@@ -37,6 +40,7 @@ class TrackEditsService {
   final TrackRebuilder Function(String sourceKind) rebuilderOf;
 
   final AlbumGrouping Function() grouping;
+  final CloudSourceTraits? Function(String kind) traitsOf;
 
   /// Regroups the albums of the given base titles, one run at a time with
   /// the scanner's. Runs after the commit, to win over a pass that was already
@@ -171,8 +175,9 @@ class TrackEditsService {
       for (final MapEntry(key: id, value: (:kind, :albumId))
           in unknownIds.entries) {
         if (albumId != null) continue;
-        if (!noFileNameKinds.contains(kind)) reread.add(id);
-        if (kind == SourceKind.subsonic) refetch.add(id);
+        final again = _readAgain(kind);
+        if (again.reread) reread.add(id);
+        if (again.refetch) refetch.add(id);
       }
       for (final part in reread.slices(500)) {
         await (db.update(db.tracks)..where((t) => t.id.isIn(part))).write(
@@ -211,6 +216,19 @@ class TrackEditsService {
     return saved();
   }
 
+  /// How an original value that was never stored comes back: from a new read
+  /// of the file, or from the server. The song of a source this build does not
+  /// have is marked for a read, for a build that has the source.
+  ({bool reread, bool refetch}) _readAgain(String kind) {
+    final refetch = traitsOf(kind)?.refreshesSongs ?? false;
+    return (
+      reread:
+          kind != SourceKind.plugin &&
+          (!refetch || kindHasFileNames(kind, traitsOf)),
+      refetch: refetch,
+    );
+  }
+
   /// The edits of one song after [op]; null when nothing changes.
   _Plan? _plan(
     TrackEditOp op,
@@ -229,7 +247,7 @@ class TrackEditsService {
 
     op.unlock.forEach(unlock);
     // Without a title a file shows its name; other songs have none to show.
-    final namedByFile = !noFileNameKinds.contains(kind);
+    final namedByFile = kindHasFileNames(kind, traitsOf);
     for (final MapEntry(key: field, :value) in op.set.entries) {
       if (field == TrackEditField.title && value == null && !namedByFile) {
         unlock(field);
@@ -286,8 +304,8 @@ class TrackEditsService {
           ...next.fields,
         }, albumId: next.albumId ?? (idUnknown ? '' : null)),
       ),
-      reread: lost.isNotEmpty && namedByFile,
-      refetch: lost.isNotEmpty && kind == SourceKind.subsonic,
+      reread: lost.isNotEmpty && _readAgain(kind).reread,
+      refetch: lost.isNotEmpty && _readAgain(kind).refetch,
       decidesAlbum: decidesAlbum,
       idUnknown: idUnknown,
     );
@@ -311,7 +329,7 @@ class TrackEditsService {
       source: plan.source,
       sourceKind: switch (kind) {
         SourceKind.plugin => TrackEditSourceKind.plugin,
-        SourceKind.subsonic => TrackEditSourceKind.subsonic,
+        _ when _readAgain(kind).refetch => TrackEditSourceKind.subsonic,
         _ => TrackEditSourceKind.file,
       },
       now: now,
@@ -361,7 +379,8 @@ class _Plan {
   /// An original value is unknown and only a new read of the file has it.
   final bool reread;
 
-  /// The same for a Subsonic song: only the server has it.
+  /// The same for a song of a source that refreshes its songs: only the server
+  /// has it.
   final bool refetch;
 
   _Plan withAlbumId(String? albumId) => _Plan(

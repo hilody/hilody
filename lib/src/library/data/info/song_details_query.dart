@@ -1,4 +1,6 @@
 import 'package:drift/drift.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSourceTraits;
 
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
@@ -40,7 +42,11 @@ const _detailsSql =
 /// Live details of [id]: null while the track is gone or hidden.
 /// Emits again when its rows, artists or play stats change, and skips
 /// emissions equal to the previous one.
-Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
+Stream<SongDetails?> watchSongDetails(
+  AppDatabase db,
+  TrackId id, {
+  required CloudSourceTraits? Function(String kind) traitsOf,
+}) {
   final vars = [Variable.withInt(id.value)];
   return db
       .customSelect(
@@ -62,6 +68,9 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
       .watchSingleOrNull()
       .asyncMap((row) async {
         if (row == null) return null;
+        // Asked before the first await: the provider may be disposed later.
+        final kind = row.read<String>('source_kind');
+        final traits = _isCloud(kind) ? traitsOf(kind) : null;
         final artistRows = await db
             .customSelect(
               'SELECT artist_key, artist_name FROM track_artists '
@@ -98,6 +107,7 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
         final edit = (await readTrackEditsByUids(db, [uid]))[uid];
         return _build(
           row,
+          traits: traits,
           editedFields: edit is UsableTrackEdit
               ? edit.edits.fields.keys.toSet()
               : const {},
@@ -134,8 +144,12 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
       .distinct();
 }
 
+bool _isCloud(String kind) =>
+    kind != SourceKind.local && kind != SourceKind.plugin;
+
 SongDetails _build(
   QueryRow r, {
+  required CloudSourceTraits? traits,
   required List<ArtistRef> artists,
   required List<ArtistRef> albumArtists,
   required List<GenreRef> genres,
@@ -143,9 +157,11 @@ SongDetails _build(
   required Set<TrackEditField> editedFields,
 }) {
   final sourceKind = r.read<String>('source_kind');
-  final dav = sourceKind == 'webdav', subsonic = sourceKind == 'subsonic';
+  final cloud = _isCloud(sourceKind);
   final locator = r.read<String>('locator');
   final path = r.read<String>('rel_path');
+  // A server id, or the path of a source this build does not have, is no path.
+  final noPath = path.isEmpty || (cloud && !(traits?.hasFileNames ?? false));
   final root = r.readNullable<String>('mount_root');
   final base = trimMountRoot(root);
   final dir = r.read<String>('dir');
@@ -217,16 +233,17 @@ SongDetails _build(
     rgAlbumGain: extra.rgAlbumGain,
     rgAlbumKind: extra.rgAlbumKind,
     rgAlbumPeak: extra.rgAlbumPeak,
-    cloudKind: dav || subsonic ? sourceKind : null,
-    cloudSongId: subsonic ? locator : null,
-    cloudTagsPending: dav && r.read<int>('tags_version') == 0,
-    path: path.isEmpty || subsonic
+    cloudKind: traits != null ? sourceKind : null,
+    cloudSongId: traits != null && !traits.hasFileNames ? locator : null,
+    cloudTagsPending:
+        (traits?.scansIntoLibrary ?? false) && r.read<int>('tags_version') == 0,
+    path: noPath
         ? null
-        : dav
+        : cloud
         ? path
         : trackFilePath(root, path),
     // The page only links to the folder; it never shows a song count.
-    folder: path.isEmpty || subsonic
+    folder: noPath
         ? null
         : FolderRef(
             sourceId: r.read<int>('source_id'),

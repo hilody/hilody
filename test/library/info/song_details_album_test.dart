@@ -7,6 +7,7 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/test_cloud_connections.dart';
 
 void main() {
   late AppDatabase db;
@@ -19,7 +20,8 @@ void main() {
     await addMount(db, source, root: '/home/u/Music/');
   });
 
-  Future<SongDetails?> read(int id) => watchSongDetails(db, TrackId(id)).first;
+  Future<SongDetails?> read(int id) =>
+      watchSongDetails(db, TrackId(id), traitsOf: testTraitsOf).first;
 
   test(
     'an album without an album artist tag has no album artist key',

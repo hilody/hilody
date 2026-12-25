@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/async_settle.dart';
 import '../support/library_harness.dart';
+import '../../../support/test_cloud_connections.dart';
 
 const _long =
     'Somebody That I Used to Know and Keep Knowing Through a Very Long Night';
@@ -54,6 +55,7 @@ Future<void> _edit(
   TrackEditsService(
     db: h.db,
     rebuilderOf: (_) => TagTrackRebuilder(() => LibraryReadRules.defaults),
+    traitsOf: testTraitsOf,
     grouping: () => AlbumGrouping.defaults,
     runLibraryPasses: (titles) => runLibraryPasses(
       h.db,

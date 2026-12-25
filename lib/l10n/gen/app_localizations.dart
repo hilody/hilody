@@ -2242,6 +2242,84 @@ abstract class AppLocalizations {
   /// **'Night'**
   String get playbackEqPresetNight;
 
+  /// No description provided for @playbackEqHeadphones.
+  ///
+  /// In en, this message translates to:
+  /// **'Headphone correction'**
+  String get playbackEqHeadphones;
+
+  /// No description provided for @playbackEqHeadphonesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your headphones, the app sets the 10 bands to even them out'**
+  String get playbackEqHeadphonesDesc;
+
+  /// No description provided for @playbackEqHeadphonesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The app sets the 10 bands to make up for what your headphones add or miss. Measurement data: AutoEq.'**
+  String get playbackEqHeadphonesIntro;
+
+  /// No description provided for @playbackEqHeadphonesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search headphones'**
+  String get playbackEqHeadphonesSearch;
+
+  /// No description provided for @playbackEqHeadphonesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the headphone list…'**
+  String get playbackEqHeadphonesLoading;
+
+  /// No description provided for @playbackEqHeadphonesOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'A connection is needed to load the headphone list.'**
+  String get playbackEqHeadphonesOffline;
+
+  /// No description provided for @playbackEqHeadphonesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing called “{query}”. Try a shorter name, or pick a preset.'**
+  String playbackEqHeadphonesNone(String query);
+
+  /// No description provided for @playbackEqHeadphonesInEar.
+  ///
+  /// In en, this message translates to:
+  /// **'In-ear'**
+  String get playbackEqHeadphonesInEar;
+
+  /// No description provided for @playbackEqHeadphonesOverEar.
+  ///
+  /// In en, this message translates to:
+  /// **'Over-ear'**
+  String get playbackEqHeadphonesOverEar;
+
+  /// No description provided for @playbackEqHeadphonesEarbud.
+  ///
+  /// In en, this message translates to:
+  /// **'Earbud'**
+  String get playbackEqHeadphonesEarbud;
+
+  /// No description provided for @playbackEqHeadphonesFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading numbers…'**
+  String get playbackEqHeadphonesFetching;
+
+  /// No description provided for @playbackEqHeadphonesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the numbers for these headphones.'**
+  String get playbackEqHeadphonesFailed;
+
+  /// No description provided for @playbackEqHeadphonesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get playbackEqHeadphonesRetry;
+
   /// No description provided for @libraryTabSongs.
   ///
   /// In en, this message translates to:

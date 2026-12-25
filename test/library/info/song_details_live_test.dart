@@ -8,6 +8,7 @@ import 'package:hilody/src/library/domain/info/song_details.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/test_cloud_connections.dart';
 
 void main() {
   late AppDatabase db;
@@ -42,7 +43,11 @@ void main() {
     Future<int> watching(String locator) async {
       final id = await addTrack(db, source, locator: locator);
       seen = [];
-      sub = watchSongDetails(db, TrackId(id)).listen(seen.add);
+      sub = watchSongDetails(
+        db,
+        TrackId(id),
+        traitsOf: testTraitsOf,
+      ).listen(seen.add);
       addTearDown(sub.cancel);
       await pumpEventQueue();
       return id;
@@ -133,7 +138,11 @@ void main() {
           status: TrackStatus.remote,
         );
         seen = [];
-        sub = watchSongDetails(db, TrackId(id)).listen(seen.add);
+        sub = watchSongDetails(
+          db,
+          TrackId(id),
+          traitsOf: testTraitsOf,
+        ).listen(seen.add);
         addTearDown(sub.cancel);
         await pumpEventQueue();
         expect(seen.last!.remote!.webUrl, isNull);

@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/lyrics/data/lyrics_parse_jobs.dart'
     show IsolateRunner;
 import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
@@ -65,6 +68,9 @@ class LyricsHarness {
     db = openTestDb();
     _overrides = [
       appDatabaseProvider.overrideWithValue(db),
+      extensionRegistryProvider.overrideWithValue(
+        ExtensionRegistry()..install(const [OnlineExtension()]),
+      ),
       settingsStoreProvider.overrideWithValue(settings),
       localLyricsReaderProvider.overrideWithValue(reader),
       playableResolverProvider.overrideWithValue(resolver),

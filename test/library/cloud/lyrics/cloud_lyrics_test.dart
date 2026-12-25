@@ -9,6 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
@@ -439,7 +442,11 @@ void main() {
       }
 
       expect(
-        (await watchLyricsFacts(db, subTrack).first)!.cloudItem,
+        (await watchLyricsFacts(
+          db,
+          subTrack,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
         CloudLyricsItem(
           sourceUid: subUid,
           kind: SourceKind.subsonic,
@@ -447,7 +454,11 @@ void main() {
         ),
       );
       expect(
-        (await watchLyricsFacts(db, davPresentWithLrc).first)!.cloudItem,
+        (await watchLyricsFacts(
+          db,
+          davPresentWithLrc,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
         CloudLyricsItem(
           sourceUid: davUid,
           kind: SourceKind.webdav,
@@ -455,7 +466,11 @@ void main() {
         ),
       );
       expect(
-        (await watchLyricsFacts(db, davRemoteWithLrc).first)!.cloudItem,
+        (await watchLyricsFacts(
+          db,
+          davRemoteWithLrc,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
         CloudLyricsItem(
           sourceUid: davUid,
           kind: SourceKind.webdav,
@@ -463,11 +478,19 @@ void main() {
         ),
       );
       expect(
-        (await watchLyricsFacts(db, davPresentNoLrc).first)!.cloudItem,
+        (await watchLyricsFacts(
+          db,
+          davPresentNoLrc,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
         isNull,
       );
       expect(
-        (await watchLyricsFacts(db, davRemoteNoLrc).first)!.cloudItem,
+        (await watchLyricsFacts(
+          db,
+          davRemoteNoLrc,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
         CloudLyricsItem(
           sourceUid: davUid,
           kind: SourceKind.webdav,
@@ -475,7 +498,11 @@ void main() {
         ),
       );
       expect(
-        (await watchLyricsFacts(db, davMissingWithLrc).first)!.cloudItem,
+        (await watchLyricsFacts(
+          db,
+          davMissingWithLrc,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
         isNull,
       );
 
@@ -483,7 +510,14 @@ void main() {
       await (db.update(db.sources)..where((s) => s.id.equals(subId))).write(
         const SourcesCompanion(deletedAt: Value(99)),
       );
-      expect((await watchLyricsFacts(db, subTrack).first)!.cloudItem, isNull);
+      expect(
+        (await watchLyricsFacts(
+          db,
+          subTrack,
+          traitsOf: testTraitsOf,
+        ).first)!.cloudItem,
+        isNull,
+      );
     });
   });
 
@@ -594,6 +628,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           settingsStoreProvider.overrideWithValue(_MemSettings()),
           remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
           cloudLyricsProvider.overrideWithValue(cloudLyrics),
@@ -740,6 +777,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           settingsStoreProvider.overrideWithValue(_MemSettings()),
           remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
           cloudLyricsProvider.overrideWithValue(cloudLyrics),
@@ -828,6 +868,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           settingsStoreProvider.overrideWithValue(_MemSettings()),
           remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
           cloudLyricsProvider.overrideWithValue(cloudLyrics),
@@ -928,6 +971,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           settingsStoreProvider.overrideWithValue(settings),
           remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
           cloudLyricsProvider.overrideWithValue(cloudLyrics),
@@ -1012,6 +1058,9 @@ void main() {
       final c2 = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
           settingsStoreProvider.overrideWithValue(_MemSettings()),
           remotePlaybackProvider.overrideWithValue(_CloudAllowPort()),
           cloudLyricsProvider.overrideWithValue(missCloud),
@@ -1360,7 +1409,11 @@ void main() {
           sidecarsListed: true,
         ),
       ]);
-      final facts1 = await watchLyricsFacts(db, browsedIds.single).first;
+      final facts1 = await watchLyricsFacts(
+        db,
+        browsedIds.single,
+        traitsOf: testTraitsOf,
+      ).first;
       expect(facts1?.cloudItem?.locator, 'Album/NoLrc.lrc');
       expect(
         await lyrics.fetch(
@@ -1386,7 +1439,11 @@ void main() {
           sidecarsListed: true,
         ),
       ]);
-      final facts2 = await watchLyricsFacts(db, browsedIds.single).first;
+      final facts2 = await watchLyricsFacts(
+        db,
+        browsedIds.single,
+        traitsOf: testTraitsOf,
+      ).first;
       final loaded = await lyrics.fetch(
         facts2!.cloudItem!.sourceUid,
         facts2.cloudItem!.locator,
@@ -1407,7 +1464,11 @@ void main() {
           status: TrackStatus.remote,
         ),
       );
-      final legacyFacts = await watchLyricsFacts(db, legacyId).first;
+      final legacyFacts = await watchLyricsFacts(
+        db,
+        legacyId,
+        traitsOf: testTraitsOf,
+      ).first;
       expect(
         await lyrics.fetch(
           legacyFacts!.cloudItem!.sourceUid,

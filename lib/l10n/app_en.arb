@@ -1006,6 +1006,26 @@
   "playbackEqPresetJazz": "Jazz",
   "playbackEqPresetClassic": "Classical",
   "playbackEqPresetNight": "Night",
+  "playbackEqHeadphones": "Headphone correction",
+  "playbackEqHeadphonesDesc": "Pick your headphones, the app sets the 10 bands to even them out",
+  "playbackEqHeadphonesIntro": "The app sets the 10 bands to make up for what your headphones add or miss. Measurement data: AutoEq.",
+  "playbackEqHeadphonesSearch": "Search headphones",
+  "playbackEqHeadphonesLoading": "Loading the headphone list…",
+  "playbackEqHeadphonesOffline": "A connection is needed to load the headphone list.",
+  "playbackEqHeadphonesNone": "Nothing called “{query}”. Try a shorter name, or pick a preset.",
+  "@playbackEqHeadphonesNone": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackEqHeadphonesInEar": "In-ear",
+  "playbackEqHeadphonesOverEar": "Over-ear",
+  "playbackEqHeadphonesEarbud": "Earbud",
+  "playbackEqHeadphonesFetching": "Loading numbers…",
+  "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
+  "playbackEqHeadphonesRetry": "Retry",
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",

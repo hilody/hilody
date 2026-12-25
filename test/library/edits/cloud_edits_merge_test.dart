@@ -433,6 +433,7 @@ void main() {
                   accountUid: src.sourceUid,
                   locator: 'music/a.flac',
                   relPath: 'music/a.flac',
+                  serverTags: const CloudSongTags(title: 'Shown'),
                 ),
               ],
             );
@@ -441,6 +442,7 @@ void main() {
           }
           final row = await db.select(db.tracks).getSingle();
           expect((row.uid, row.title), (uid, 'Saved'));
+          expect((await db.select(db.trackEdits).getSingle()).source, isNull);
         },
       );
     }

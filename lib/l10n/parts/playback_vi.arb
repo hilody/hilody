@@ -637,5 +637,19 @@
   "playbackEqPresetEdm": "Điện tử",
   "playbackEqPresetJazz": "Jazz",
   "playbackEqPresetClassic": "Cổ điển",
-  "playbackEqPresetNight": "Nghe đêm"
+  "playbackEqPresetNight": "Nghe đêm",
+  "playbackEqHeadphones": "Chỉnh theo tai nghe",
+  "playbackEqHeadphonesDesc": "Chọn kiểu tai nghe, app tự đặt 10 dải cho cân",
+  "playbackEqHeadphonesIntro": "App đặt 10 dải để bù chỗ thừa, chỗ thiếu của tai nghe. Dữ liệu đo: AutoEq.",
+  "playbackEqHeadphonesSearch": "Tìm tai nghe",
+  "playbackEqHeadphonesLoading": "Đang tải danh sách tai nghe…",
+  "playbackEqHeadphonesOffline": "Cần mạng để tải danh sách tai nghe.",
+  "playbackEqHeadphonesNone": "Không có “{query}”. Thử tên ngắn hơn, hoặc chọn một preset.",
+  "@playbackEqHeadphonesNone": {"placeholders": {"query": {"type": "String"}}},
+  "playbackEqHeadphonesInEar": "Trong tai",
+  "playbackEqHeadphonesOverEar": "Chụp tai",
+  "playbackEqHeadphonesEarbud": "Nhét tai",
+  "playbackEqHeadphonesFetching": "Đang tải số…",
+  "playbackEqHeadphonesFailed": "Không tải được số của tai nghe này.",
+  "playbackEqHeadphonesRetry": "Thử lại"
 }
