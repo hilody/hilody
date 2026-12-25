@@ -720,7 +720,7 @@ void main() {
 
         expect(find.byType(RepositoriesPage), findsOneWidget);
         expect(find.byKey(const ValueKey(hilodySkinsRepoUrl)), findsOneWidget);
-        expect(find.byType(RepoSuggestionRow), findsNWidgets(2));
+        expect(find.byType(RepoSuggestionRow), findsNWidgets(3));
       },
     );
   });
