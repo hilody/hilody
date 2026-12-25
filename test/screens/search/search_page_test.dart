@@ -11,6 +11,7 @@ import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/ui/rows/query_row.dart';
 import 'package:hilody/src/online/ui/states/online_icons.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/home/ui/home_shelf.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -145,7 +146,7 @@ void main() {
   testWidgets('200 % text at 320 dp with a long query fits', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final h = await pumpSearch(tester, width: 320, location: '/search/find');
+    final h = await pumpSearch(tester, width: 320);
     await h.type('song ${'w' * 500}');
     expect(tester.takeException(), isNull);
     await h.type('none ${'w' * 500}');
@@ -154,25 +155,22 @@ void main() {
     await h.end();
   });
 
-  testWidgets('mobile root: five recent searches, then the search screen', (
+  testWidgets('mobile: /search is the field and the whole history', (
     tester,
   ) async {
-    final h = await pumpSearch(tester, width: 400, location: '/search/find');
-    for (final q in ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']) {
-      await h.type(q);
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await tester.pumpAndSettle();
+    final h = await pumpSearch(tester, width: 400, location: '/');
+    final history = h.container.read(searchHistoryProvider.notifier);
+    for (var i = 1; i <= 8; i++) {
+      await history.record('q$i');
     }
-    // Enter drops the focus on mobile.
-    expect(h.fieldFocus.hasFocus, isFalse);
-    await tester.tap(find.byIcon(KIcons.back));
+    h.container.read(routerProvider).go('/search');
     await tester.pumpAndSettle();
-    expect(find.text('q2'), findsOneWidget);
-    expect(find.text('q1'), findsNothing);
-    expect(find.text('Xoá tất cả'), findsNothing);
+    expect(h.fieldFocus.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(find.byType(QueryRow), findsNWidgets(8));
+    expect(find.text('Xoá tất cả'), findsOneWidget);
     await tester.tap(find.text('q3'));
     await tester.pumpAndSettle();
-    expect(h.field, findsOneWidget);
     expect(h.search.calls.last, 'q3');
     expect(h.fieldFocus.hasFocus, isFalse);
     expect(h.history.first, 'q3');
@@ -215,7 +213,7 @@ void main() {
   }
 
   testWidgets('mobile: the last recent search clears the dock', (tester) async {
-    final h = await pumpSearch(tester, width: 400, location: '/search/find');
+    final h = await pumpSearch(tester, width: 400);
     final history = h.container.read(searchHistoryProvider.notifier);
     for (var i = 0; i < 20; i++) {
       await history.record('q$i');

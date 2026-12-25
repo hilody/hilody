@@ -163,9 +163,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get searchFieldLabel => 'Tìm trong nhạc của bạn';
 
   @override
-  String get searchShowAll => 'Hiển thị tất cả';
-
-  @override
   String get searchAll => 'Tất cả';
 
   @override
