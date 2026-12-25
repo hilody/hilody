@@ -20,7 +20,6 @@ import 'package:hilody/src/media/domain/cover_colors.dart';
 import 'package:hilody/src/platform/data/system_accent/unsupported_system_accent.dart';
 import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
-import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/router/ui/app_theme_provider.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart';
 import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
