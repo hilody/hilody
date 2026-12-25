@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,10 +25,13 @@ void main() {
         songs: 30,
         location: location,
       );
+      h.search.albumCount = 60;
       await h.type('song');
-      await tester.tap(find.widgetWithText(KChip, 'Bài hát 30'));
+      await tester.ensureVisible(find.widgetWithText(KChip, 'Album 60'));
       await tester.pumpAndSettle();
-      await tester.drag(find.text('Song 4'), const Offset(0, -300));
+      await tester.tap(find.widgetWithText(KChip, 'Album 60'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
       await tester.pumpAndSettle();
       double offset() => tester
           .state<ScrollableState>(
@@ -42,13 +46,14 @@ void main() {
           .pixels;
       final before = offset();
       expect(before, greaterThan(0));
-      h.container.read(routerProvider).push('/library/albums');
+      await tester.tap(find.byType(AlbumCard).hitTestable().first);
       await tester.pumpAndSettle();
+      expect(find.byType(KChip), findsNothing);
       await _back(h);
       expect(offset(), before);
       expect(h.fieldFocus.hasFocus, isFalse);
       expect(
-        tester.widget<KChip>(find.widgetWithText(KChip, 'Bài hát 30')).selected,
+        tester.widget<KChip>(find.widgetWithText(KChip, 'Album 60')).selected,
         isTrue,
       );
       await h.end();
