@@ -20,7 +20,7 @@ CloudAccountState _account(CloudAvailability availability) => (
   name: 'Nhà',
   availability: availability,
   block: null,
-  refreshesSongs: false,
+  refreshesSongs: true,
 );
 
 TrackInfo _song(int id) => TrackInfo(
