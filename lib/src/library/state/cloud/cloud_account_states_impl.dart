@@ -171,9 +171,14 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   final repo = ref.read(cloudAccountRepositoryProvider);
   final current = sync.beginRetry(uid);
   final row = await repo.accounts.find(uid);
-  if (!current() || row == null || row.source.deletedAt != null) return;
-  SourceError? failure;
   final connections = repo.connections;
+  if (!current() ||
+      row == null ||
+      row.source.deletedAt != null ||
+      connections.blockOf(row.source.kind) != null) {
+    return;
+  }
+  SourceError? failure;
   StorageProvider? provider;
   try {
     provider = connections.openAccount(row.source);
