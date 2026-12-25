@@ -41,7 +41,8 @@ Future<void> showSeekBarSkinSheet(
 
 /// "Tuỳ chỉnh · {skin}": live preview of the skin, description + subline,
 /// Màu (own colours or the page's), base options with locked rows explained,
-/// the ★ switch when eligible, header ↺ reset and bottom 🗑 remove.
+/// the ★ switch when eligible, header ↺ reset and bottom 🗑 remove. A scene
+/// skin has a sentence in place of Màu and the options.
 class SeekBarSkinSheet extends ConsumerWidget {
   const SeekBarSkinSheet({
     super.key,
@@ -169,7 +170,7 @@ class SeekBarSkinSheet extends ConsumerWidget {
     );
     final changed = origin.changedKeys(tuning, installId).isNotEmpty;
     final author = skin.author;
-    final base = seekBarStyleTitle(l10n, origin.base);
+    final base = seekBarSkinBaseTitle(l10n, skin);
     final onRemove = actions.onRemoveSkin;
     return KCustomiseSheetFrame(
       title: l10n.settingsSeekBarCustomiseTitle(skin.name),
@@ -196,10 +197,27 @@ class SeekBarSkinSheet extends ConsumerWidget {
       removeTooltip: l10n.skinsSeekBarRemove,
       onRemove: onRemove == null ? null : () => _remove(context, onRemove),
       children: [
-        _colourRow(context, l10n, seekbar, origin, tuning, notifier),
-        ...rows.build(),
+        if (skin.isScene)
+          _note(context, l10n.skinsSeekBarSceneNoTuning)
+        else ...[
+          _colourRow(context, l10n, seekbar, origin, tuning, notifier),
+          ...rows.build(),
+        ],
         ?_starSwitch(context, ref, l10n, skin),
       ],
+    );
+  }
+
+  Widget _note(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.x2 + 2),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 

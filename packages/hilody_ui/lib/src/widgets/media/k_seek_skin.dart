@@ -248,6 +248,27 @@ class KSkinEmitter {
   final bool fade;
 }
 
+/// The two pictures of one tile of a scene skin, repeated over the bar: [rest]
+/// everywhere, [played] up to the position. The images belong to the owner.
+@immutable
+class KSeekScene {
+  const KSeekScene({
+    required this.rest,
+    required this.played,
+    required this.tileWidth,
+    this.restTint,
+  });
+
+  final ui.Image rest;
+  final ui.Image played;
+
+  /// Wanted width of one tile in dp; stretched so a whole number fits.
+  final double tileWidth;
+
+  /// Tint of [rest]; null is `onSurfaceVariant`.
+  final KSkinColor? restTint;
+}
+
 /// Everything a seek skin adds to a built-in track. Colours are roles or
 /// fixed colours; [resolveSkinColours] turns them into [Color]s.
 @immutable
@@ -259,6 +280,8 @@ class KSeekSkin {
     this.glow = 0,
     this.thumb,
     this.emitter,
+    this.scene,
+    this.scenePending = false,
   });
 
   /// `colors.primary` / `colors.secondary` of the plugin (role or `#hex`).
@@ -272,6 +295,13 @@ class KSeekSkin {
   final double glow;
   final KSkinThumb? thumb;
   final KSkinEmitter? emitter;
+
+  /// Drawn in place of a straight track; a bent one keeps its line.
+  final KSeekScene? scene;
+
+  /// A scene whose pictures are not decoded yet: a straight bar draws no
+  /// track, so it never jumps from a line to the scene.
+  final bool scenePending;
 
   double get safeBaseline => baseline.clamp(skinBaselineMin, skinBaselineMax);
   double get safeGlow => glow.clamp(0, skinGlowMax);
@@ -290,6 +320,7 @@ class KResolvedSkinColours {
     this.thumbTint,
     this.emitterTint,
     this.recolor = const {},
+    this.sceneRest,
   });
 
   /// Colours the host track draws with; its `a` is also the glow colour.
@@ -297,6 +328,9 @@ class KResolvedSkinColours {
   final Color? thumbTint;
   final Color? emitterTint;
   final Map<String, Color> recolor;
+
+  /// Tint of the scene's rest picture; null without a scene.
+  final Color? sceneRest;
 }
 
 /// A skin with its resolved colours: what a seek host takes.
@@ -369,6 +403,7 @@ KResolvedSkinColours resolveSkinColours(
   }
   final thumb = skin.thumb;
   final emitter = skin.emitter;
+  final scene = skin.scene;
   return KResolvedSkinColours(
     track: track,
     thumbTint: thumb?.tint == null ? null : tint(thumb!.tint!),
@@ -377,5 +412,10 @@ KResolvedSkinColours resolveSkinColours(
       for (final e in (thumb?.recolor ?? const <String, KSkinColor>{}).entries)
         e.key: tint(e.value),
     },
+    sceneRest: scene == null
+        ? null
+        : tint(
+            scene.restTint ?? const KSkinRoleColor(KSkinRole.onSurfaceVariant),
+          ),
   );
 }

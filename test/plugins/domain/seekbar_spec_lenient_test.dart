@@ -1,12 +1,54 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec_read.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 
-import 'seekbar_spec_test.dart' show block, emitter, thumb;
+import 'seekbar_spec_test.dart' show block, emitter, scene, thumb;
 
 SeekbarSpec lenient(Object? value) => readSeekbarSpec(value, strict: false);
 
 void main() {
+  group('scene track', () {
+    (SeekbarSpec, List<SkinWarning>) read(Map<String, Object?> track) {
+      final warnings = <SkinWarning>[];
+      final spec = readSeekbarSpec(
+        {'track': track},
+        strict: false,
+        onWarning: warnings.add,
+      );
+      return (spec, warnings);
+    }
+
+    final dropped = <String, (Map<String, Object?>, SkinWarningProblem)>{
+      'rest': (scene()..remove('rest'), SkinWarningProblem.missing),
+      'played': (scene({'played': 'x.png'}), SkinWarningProblem.invalidPath),
+      'tileWidth': (
+        scene({'tileWidth': null, 'restTint': 'red'}),
+        SkinWarningProblem.wrongType,
+      ),
+    };
+    for (final MapEntry(key: key, value: (track, problem)) in dropped.entries) {
+      test('a bad $key gives flat with one warning', () {
+        final (spec, warnings) = read(track);
+        expect(spec.track, isA<FlatTrack>());
+        expect(warnings.map((w) => (w.path, w.problem, w.replacement)), [
+          ('seekbar.track.$key', problem, 'flat'),
+        ]);
+      });
+    }
+
+    test('tileWidth is clamped and a bad restTint is dropped', () {
+      for (final (raw, clamped) in [(1, 24.0), (999, 144.0)]) {
+        final (spec, warnings) = read(scene({'tileWidth': raw}));
+        expect((spec.track as SceneTrack).tileWidth, clamped);
+        expect(warnings.single.problem, SkinWarningProblem.outOfRange);
+      }
+      final (spec, warnings) = read(scene({'restTint': 'red', 'zzz': 1}));
+      expect((spec.track as SceneTrack).restTint, isNull);
+      expect(warnings.single.path, 'seekbar.track.restTint');
+    });
+  });
+
   test('unknown keys at every level are ignored', () {
     final spec = lenient({
       'track': {'kind': 'bars', 'amplitude': 'low', 'zzz': 1},

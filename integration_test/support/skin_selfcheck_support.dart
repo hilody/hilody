@@ -166,6 +166,21 @@ Future<Directory> resolveSkinZipDir(
   return dir;
 }
 
+/// The hand-made scene skin: `scene.zip` pushed with the others on Android,
+/// beside the zips folder in the repository.
+String sceneSkinZip(Directory zipDir) {
+  for (final path in [
+    '${zipDir.path}/scene.zip',
+    '${zipDir.path}/../scene.zip',
+  ]) {
+    if (File(path).existsSync()) return path;
+  }
+  throw TestFailure(
+    'scene.zip not found: adb push test/plugins/fixtures/skins/scene.zip '
+    'into skinzips/',
+  );
+}
+
 /// Repacks [baseZip] with an updated `skin.json` (`version`, and optional `id`,
 /// `name`) so update selfchecks can serve two real versions of one fixture skin.
 Uint8List repackSkinZip(

@@ -130,6 +130,8 @@ class SeekBarColourSection extends ConsumerWidget {
     if (style == SeekBarStyle.strands) {
       return l10n.settingsSeekBarFillHeightStrands;
     }
+    // A scene's pictures are never filled, so there is nothing to warn about.
+    if (drawn case DrawnSkin(:final skin) when skin.isScene) return base;
     if (style != SeekBarStyle.squiggle && style != SeekBarStyle.flat) {
       return base;
     }

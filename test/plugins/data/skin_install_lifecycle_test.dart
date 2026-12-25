@@ -62,9 +62,17 @@ Uint8List _skinZip({
   Uint8List? thumbPng,
   Uint8List? lottieBytes,
   Uint8List? emitterPng,
+  Uint8List? scenePlayedPng,
 }) {
   final seekbar = <String, Object?>{
-    'track': {'kind': 'flat'},
+    'track': scenePlayedPng == null
+        ? {'kind': 'flat'}
+        : {
+            'kind': 'scene',
+            'rest': 'assets/rest.png',
+            'played': 'assets/played.png',
+            'tileWidth': 128,
+          },
     if (thumbPng != null)
       'thumb': {
         'image': 'assets/thumb.png',
@@ -100,6 +108,8 @@ Uint8List _skinZip({
   return buildZip({
     'skin.json': utf8.encode(jsonEncode(manifest)),
     'assets/thumb.png': ?thumbPng,
+    if (scenePlayedPng != null) 'assets/rest.png': _realPng1x1,
+    'assets/played.png': ?scenePlayedPng,
     'assets/thumb.json': ?lottieBytes,
     'assets/spark.png': ?emitterPng,
   });
@@ -526,6 +536,21 @@ void main() {
       expect(
         lottieProblem,
         const SkinDecodeProblem(asset: 'assets/thumb.json', reason: 'decode'),
+      );
+    });
+
+    test('both scene pictures are decoded; a broken one is named', () async {
+      const real = FlutterSkinAssetDecoder();
+      Future<SkinDecodeProblem?> check(Uint8List played) => real.checkPackage(
+        (readSkinPackage(
+          _skinZip(id: 'scene', scenePlayedPng: played),
+        ) as Ok<SkinPackage, dynamic>).value,
+      );
+      expect(await check(_realPng1x1), isNull);
+      // A valid header with no pixel data: passes the reader, fails to decode.
+      expect(
+        await check(pngBytes(1, 1)),
+        const SkinDecodeProblem(asset: 'assets/played.png', reason: 'decode'),
       );
     });
 

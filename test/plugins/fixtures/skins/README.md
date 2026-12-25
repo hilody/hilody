@@ -12,3 +12,6 @@ zero dropped entries.
 Refresh by building in `hilody-skins` (`python3 tools/build.py`), copying
 `skins.json` and each `dist/<id>/skin.zip` to `zips/<id>.zip`, and updating
 the commit above.
+
+`scene.zip` is a small hand-made scene skin (`track.kind: "scene"`), kept
+outside `zips/` because it is not from `hilody-skins` yet.
