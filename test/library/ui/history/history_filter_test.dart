@@ -56,6 +56,29 @@ void main() {
     expect(find.text('Lọc trong 2026'), findsOneWidget);
   });
 
+  testWidgets('the field takes the keyboard each time it opens', (
+    tester,
+  ) async {
+    await pumpHistoryPage(
+      tester,
+      byYear: {
+        2026: playsOverDays([3]),
+      },
+    );
+    bool hasFocus() => tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode
+        .hasFocus;
+    await _openFilter(tester);
+    expect(hasFocus(), isTrue);
+    // Closed with Esc, focus may stay on the page: the field still takes it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(KFilterField), findsNothing);
+    await _openFilter(tester);
+    expect(hasFocus(), isTrue);
+  });
+
   testWidgets('matches show as one flat list without day bars', (tester) async {
     final h = await pumpHistoryPage(
       tester,
