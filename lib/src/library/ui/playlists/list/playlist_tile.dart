@@ -17,11 +17,19 @@ class PlaylistTile extends ConsumerWidget {
   const PlaylistTile({
     super.key,
     required this.playlist,
+    this.subtitle,
+    this.showPlay = true,
     this.detailLine,
     this.detailAction,
   });
 
   final PlaylistSummary playlist;
+
+  /// Second line in place of the counts.
+  final String? subtitle;
+
+  /// False leaves the ▶ out.
+  final bool showPlay;
 
   /// Third line in place of the usual one.
   final String? detailLine;
@@ -48,7 +56,7 @@ class PlaylistTile extends ConsumerWidget {
           openPlaylistListMenu(context, playlist, viaKeyboard: at == null),
       child: KMediaCard(
         title: playlist.name,
-        line2: playlistStatsLine(l10n, playlist),
+        line2: subtitle ?? playlistStatsLine(l10n, playlist),
         line3: detailLine ?? line3,
         leading: PlaylistCover(
           uid: playlist.uid,
@@ -56,7 +64,7 @@ class PlaylistTile extends ConsumerWidget {
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),
-        onAction: () => playPlaylist(ref, context, playlist),
+        onAction: showPlay ? () => playPlaylist(ref, context, playlist) : null,
         actionEnabled: playlist.trackCount > 0,
         actionLabel: l10n.plScreensPlay,
         trailing: withRowAction(

@@ -64,6 +64,7 @@ class SongTile extends ConsumerWidget {
     this.onDelete,
     this.onUnavailableTap,
     this.onPlay,
+    this.showRowMark = true,
   });
 
   final TrackInfo info;
@@ -136,6 +137,10 @@ class SongTile extends ConsumerWidget {
   /// or a song that cannot play, never reaches it.
   final VoidCallback? onPlay;
 
+  /// False leaves out the mark an extension draws before the third line (a
+  /// list where every row would carry it).
+  final bool showRowMark;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -196,7 +201,7 @@ class SongTile extends ConsumerWidget {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final plain = edit == null && !unavailable;
     // A row that says why it cannot play shows that, not the mark.
-    final rowMark = block != null || unavailable
+    final rowMark = block != null || unavailable || !showRowMark
         ? null
         : ref.watch(localCopiesUiProvider)?.rowMark;
     final removeLabel =

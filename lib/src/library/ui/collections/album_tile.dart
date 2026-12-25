@@ -97,9 +97,17 @@ class AlbumTile extends ConsumerWidget {
     super.key,
     required this.album,
     this.origin = const MenuOrigin.list(),
+    this.subtitle,
+    this.showPlay = true,
     this.detailLine,
     this.detailAction,
   });
+
+  /// Second line in place of `artist • year`.
+  final String? subtitle;
+
+  /// False leaves the ▶ out.
+  final bool showPlay;
 
   final AlbumSummary album;
 
@@ -119,11 +127,13 @@ class AlbumTile extends ConsumerWidget {
       onOpen: (at) => _menu(context, album, origin, viaKeyboard: at == null),
       child: KMediaCard(
         title: album.title,
-        line2: albumByLine(
-          album,
-          unknown: l10n.libraryInfoUnknownArtist,
-          variousArtists: l10n.libraryVariousArtists,
-        ),
+        line2:
+            subtitle ??
+            albumByLine(
+              album,
+              unknown: l10n.libraryInfoUnknownArtist,
+              variousArtists: l10n.libraryVariousArtists,
+            ),
         line3:
             detailLine ??
             l10n.libraryAlbumStats(
@@ -137,7 +147,7 @@ class AlbumTile extends ConsumerWidget {
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),
-        onAction: () => _play(ref, context),
+        onAction: showPlay ? () => _play(ref, context) : null,
         actionLabel: l10n.libraryPlayAlbum,
         trailing: withRowAction(
           detailAction,
