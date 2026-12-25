@@ -35,7 +35,7 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
 |---|---|---|
 | `/online` | `OnlinePage` -> `OnlineSourceRoot` | `CloudPage` (`online.cloudKind`), else `SourcePage` (`home`), `OnlineSearchRoot`, or `NoSourcePage` |
 | `search/:installId` (`?q=`) | `OnlineInputPage` | Search box, recents, autocomplete, link row |
-| `search/:installId/results?q=` | `OnlineResultsPage` | Results or `OnlineLinkPage` for pasted links |
+| `search/:installId/results?q=` (`&open=1`) | `OnlineResultsPage` | Results or `OnlineLinkPage` for pasted links |
 | `source/:installId/{album,playlist,artist}/:id` | `OnlineAlbumPage` / `OnlinePlaylistPage` / `OnlineArtistPage` | `OnlineDetailPage`; `:id` encoded once (`encodeItemId`), `detailRouteId` |
 | `source/:installId/genres`, `.../genre?in=` | `OnlineGenreListPage`, `OnlineGenrePage` | `KColorTile` grid (title colour); `onlinePagedPageProvider` |
 | `source/:installId/more?from=...` | `OnlineSeeAllPage` | Loaded-cards-only (`seeAllRefOf`, no run) |
@@ -262,6 +262,16 @@ tiles, top result, menus).
   `isPastedLinkText`. Pasted links never enter recents; `LinkOpenController`
   checks `checkPastedLink`, runs `metadata.regexp` in a killed isolate
   (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `resolve`.
+- **Opening a link from elsewhere:** `linkTargetsProvider((url, openerId))`
+  lists the installed streaming plugins that declare `resolve` and whose
+  pattern takes the address (opener first, then install order; patterns run
+  one at a time, no `resolve`), each with `ownSite` (host consented; `m.x`
+  also counts as `x` / `www.x`) and `locked` (Free rule). The caller debounces
+  the address, asks before using a plugin that is not on its own site, and
+  calls `openOnlineLink(context, installId, url)`. The link page then keeps the
+  skeleton and, once on screen (`onlinePageCanLeave`), is replaced by the
+  album, playlist or artist page, or plays the track and leaves; a card with
+  no page of its own is shown as for a pasted link.
 - **Source page, details, genres, paged:** `SourcePageController` listens to
   `pluginConfigStatusProvider` (`PageConfig`): missing required field ->
   `SourcePageNeedsConfig` (runs nothing); settings change while

@@ -23,12 +23,16 @@ class HilodyRefusedDbApp extends StatelessWidget {
     required this.technicalDetail,
     required this.onDeleteAndRestart,
     this.locale,
+    this.hasLocalCopies = false,
   });
 
   final RefusedDatabaseReason reason;
   final String technicalDetail;
   final Future<void> Function() onDeleteAndRestart;
   final Locale? locale;
+
+  /// Local copies of remote tracks exist: the reset deletes them too.
+  final bool hasLocalCopies;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,7 @@ class HilodyRefusedDbApp extends StatelessWidget {
         reason: reason,
         technicalDetail: technicalDetail,
         onDeleteAndRestart: onDeleteAndRestart,
+        hasLocalCopies: hasLocalCopies,
       ),
     );
   }
@@ -59,11 +64,13 @@ class _RefusedDbScreen extends StatefulWidget {
     required this.reason,
     required this.technicalDetail,
     required this.onDeleteAndRestart,
+    required this.hasLocalCopies,
   });
 
   final RefusedDatabaseReason reason;
   final String technicalDetail;
   final Future<void> Function() onDeleteAndRestart;
+  final bool hasLocalCopies;
 
   @override
   State<_RefusedDbScreen> createState() => _RefusedDbScreenState();
@@ -84,7 +91,10 @@ class _RefusedDbScreenState extends State<_RefusedDbScreen> {
     final confirmed = await confirmAction(
       context,
       title: l10n.appDbRefusedConfirmTitle,
-      message: l10n.appDbRefusedConfirmBody,
+      message: [
+        l10n.appDbRefusedConfirmBody,
+        if (widget.hasLocalCopies) l10n.appDbRefusedConfirmCopies,
+      ].join(' '),
       confirmLabel: l10n.appDbRefusedConfirmButton,
       cancelLabel: l10n.appDbRefusedCancelButton,
       destructive: true,

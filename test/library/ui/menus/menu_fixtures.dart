@@ -12,8 +12,17 @@ final l10n = AppLocalizationsEn();
 
 String? Function(FolderRef) _paths = (f) => '/home/u/Music/${f.folderKey}';
 
-MenuEnv env({bool canReveal = true, bool trash = false}) =>
-    MenuEnv(l10n: l10n, canReveal: canReveal, pathOf: _paths, trash: trash);
+MenuEnv env({
+  bool canReveal = true,
+  bool trash = false,
+  Duration? optionalLimit,
+}) => MenuEnv(
+  l10n: l10n,
+  canReveal: canReveal,
+  pathOf: _paths,
+  trash: trash,
+  optionalLimit: optionalLimit,
+);
 
 const sourceUid = 'uid-music';
 

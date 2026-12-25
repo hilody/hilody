@@ -30,6 +30,7 @@ MenuSpec buildPlaylistMenu(
   MenuEnv env, {
   required bool onOwnPage,
   required bool desktop,
+  List<MenuItemSpec> keep = const [],
   ModalRoute<Object?>? pageRoute,
 }) {
   final l10n = env.l10n;
@@ -132,18 +133,19 @@ MenuSpec buildPlaylistMenu(
     playlistPlayContext(l10n, summary),
     own: onOwnPage,
   );
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          favoriteAllRow(
-            l10n,
-            id: MenuItemId.playlistFavoriteAll,
-            enabled: playable.isNotEmpty,
-            add: (c, _) =>
-                c.read(playlistStoreProvider).addAllToFavorites(summary.uid),
-          ),
-          playlistCopyToRow(detail, l10n),
-        ];
+  final saveGroup = <MenuItemSpec>[
+    if (bar == null) ...[
+      favoriteAllRow(
+        l10n,
+        id: MenuItemId.playlistFavoriteAll,
+        enabled: playable.isNotEmpty,
+        add: (c, _) =>
+            c.read(playlistStoreProvider).addAllToFavorites(summary.uid),
+      ),
+      playlistCopyToRow(detail, l10n),
+    ],
+    ...keep,
+  ];
   final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 

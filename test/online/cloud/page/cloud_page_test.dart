@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -366,11 +366,11 @@ void main() {
     );
     expect(find.text('No folder account'), findsOneWidget);
     expect(
-      env.container.exists(cloudFolderSearchProvider('fake-folder')),
+      env.container.read(cloudFolderSearchProvider('fake-folder').exists),
       isTrue,
     );
     expect(
-      env.container.exists(cloudLibrarySearchProvider('fake-folder')),
+      env.container.read(cloudLibrarySearchProvider('fake-folder').exists),
       isFalse,
     );
   });
@@ -384,11 +384,11 @@ void main() {
     );
     expect(find.text('No account'), findsOneWidget);
     expect(
-      env.container.exists(cloudLibrarySearchProvider('fake-cloud')),
+      env.container.read(cloudLibrarySearchProvider('fake-cloud').exists),
       isTrue,
     );
     expect(
-      env.container.exists(cloudFolderSearchProvider('fake-cloud')),
+      env.container.read(cloudFolderSearchProvider('fake-cloud').exists),
       isFalse,
     );
   });
@@ -500,6 +500,24 @@ void main() {
       expect(find.text('edit-account-sub-1'), findsOneWidget);
     },
   );
+
+  testWidgets('Esc clears the search, wherever focus is', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('sub-1', 'subsonic', 'Navidrome Home')],
+    );
+    await tester.enterText(find.byType(TextField), 'abba');
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
 
   testWidgets('unreachable account shows retryable error body', (tester) async {
     await _pumpRoot(
