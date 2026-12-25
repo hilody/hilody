@@ -1,20 +1,23 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
 import '../../text/domain/line_reading.dart';
 import '../domain/lyrics.dart';
+import '../domain/reading/reading_sweep.dart';
 import '../domain/translation/translation_size.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
+import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translation_placeholder.dart';
@@ -99,7 +102,7 @@ class SungLineRow {
       maxLines: maxLines,
       locale: locale,
       strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-      textDirection: _directionOf(text) ?? Directionality.of(context),
+      textDirection: lyricDirectionOf(text) ?? Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(maxWidth: width);
     final lines = painter.computeLineMetrics().length;
@@ -128,7 +131,7 @@ class SungLineRow {
       overflow:
           overflow ??
           (maxLines > 1 ? TextOverflow.ellipsis : TextOverflow.fade),
-      textDirection: direction ?? _directionOf(text),
+      textDirection: direction ?? lyricDirectionOf(text),
       locale: locale,
       style: style,
       strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
@@ -157,20 +160,13 @@ class SungLineRow {
       softWrap: !underTitle,
       overflow: underTitle ? TextOverflow.fade : TextOverflow.ellipsis,
       textAlign: underTitle ? TextAlign.start : TextAlign.center,
-      textDirection: direction ?? _directionOf(text),
+      textDirection: direction ?? lyricDirectionOf(text),
       locale: locale,
       style: style,
       strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
     );
   }
 }
-
-/// The direction of the first letter that has one; null leaves the page's.
-TextDirection? _directionOf(String text) => Bidi.startsWithRtl(text)
-    ? TextDirection.rtl
-    : Bidi.startsWithLtr(text)
-    ? TextDirection.ltr
-    : null;
 
 /// The line of synced [lyrics] being sung, with its romanized reading and
 /// translation. It watches the line index itself, so a new line rebuilds
@@ -206,30 +202,35 @@ class SungLine extends ConsumerWidget {
     return TranslationPresence(
       trackId: trackId,
       active: layout != null,
-      child: line == null
-          ? const SizedBox.shrink()
-          : _FadeIn(
-              key: ValueKey((trackId, index)),
-              child: KGroundAccent(
-                builder: (context, accent) => line.isGap
-                    ? Align(
-                        alignment: underTitle
-                            ? AlignmentDirectional.centerStart
-                            : Alignment.center,
-                        child: LyricsGapMark(active: true, color: accent),
-                      )
-                    : _SungRows(
-                        trackId: trackId,
-                        line: line,
-                        reading: lineReading,
-                        layout: layout,
-                        accent: accent,
-                        translationSize: translationSize,
-                        underTitle: underTitle,
-                        locale: lyricsLocale,
-                      ),
+      child: SungClock(
+        lyrics: lyrics,
+        line: line,
+        builder: (context, position) => line == null
+            ? const SizedBox.shrink()
+            : _FadeIn(
+                key: ValueKey((trackId, index)),
+                child: KGroundAccent(
+                  builder: (context, accent) => line.isGap
+                      ? Align(
+                          alignment: underTitle
+                              ? AlignmentDirectional.centerStart
+                              : Alignment.center,
+                          child: LyricsGapMark(active: true, color: accent),
+                        )
+                      : _SungRows(
+                          trackId: trackId,
+                          line: line,
+                          reading: lineReading,
+                          position: position,
+                          layout: layout,
+                          accent: accent,
+                          translationSize: translationSize,
+                          underTitle: underTitle,
+                          locale: lyricsLocale,
+                        ),
+                ),
               ),
-            ),
+      ),
     );
   }
 }
@@ -242,6 +243,7 @@ class _SungRows extends ConsumerWidget {
     required this.trackId,
     required this.line,
     required this.reading,
+    required this.position,
     required this.layout,
     required this.accent,
     required this.translationSize,
@@ -252,6 +254,9 @@ class _SungRows extends ConsumerWidget {
   final TrackId trackId;
   final LyricLine line;
   final LineReading? reading;
+
+  /// Sweeps the line and its reading; the translation is never swept.
+  final ValueListenable<Duration>? position;
 
   /// Null while translation is off: then none is asked for.
   final TranslationLayout? layout;
@@ -291,26 +296,51 @@ class _SungRows extends ConsumerWidget {
     final mainCap = readingText != null && hasTranslationRow
         ? 1
         : SungLineRow.maxRows;
+    final words = position == null
+        ? const <LyricWord>[]
+        : lyricShownWords(line.words, line.text, shownOriginal);
+    final readingWords = readingText == null
+        ? const <LyricWord>[]
+        : readingSweep(words, reading!.segments);
+    final full = Theme.of(context).colorScheme.onSurface;
+    // A swept small row is in the full colour once sung.
+    final originalColor = words.isEmpty ? quiet : full;
+    final readingColor = readingWords.isEmpty ? quiet : full;
+    Widget swept(Widget row, List<LyricWord> words, [double? unsung]) =>
+        sweptText(
+          row,
+          spans: lyricSweepSpans(words),
+          position: position,
+          unsung: unsung ?? lyricUnsung,
+        );
+    // The accent keeps more of its colour than the text does.
+    final mainUnsung = underTitle ? lyricUnsung : lyricUnsungOnCover;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: translated != null && layout!.replace
           ? [
-              original.text(
-                context,
-                shownOriginal,
-                color: quiet,
-                maxLines: readingText != null ? 1 : SungLineRow.maxRows,
-                locale: locale,
-                underTitle: underTitle,
-              ),
-              if (readingText != null)
+              swept(
                 original.text(
                   context,
-                  readingText,
-                  color: quiet,
-                  maxLines: 1,
+                  shownOriginal,
+                  color: originalColor,
+                  maxLines: readingText != null ? 1 : SungLineRow.maxRows,
+                  locale: locale,
                   underTitle: underTitle,
+                ),
+                words,
+              ),
+              if (readingText != null)
+                swept(
+                  original.text(
+                    context,
+                    readingText,
+                    color: readingColor,
+                    maxLines: 1,
+                    underTitle: underTitle,
+                  ),
+                  readingWords,
                 ),
               main.text(
                 context,
@@ -322,21 +352,28 @@ class _SungRows extends ConsumerWidget {
               ),
             ]
           : [
-              main.text(
-                context,
-                shownOriginal,
-                color: strong,
-                maxLines: mainCap,
-                locale: locale,
-                underTitle: underTitle,
+              swept(
+                main.text(
+                  context,
+                  shownOriginal,
+                  color: strong,
+                  maxLines: mainCap,
+                  locale: locale,
+                  underTitle: underTitle,
+                ),
+                words,
+                mainUnsung,
               ),
               if (readingText != null)
-                SungLineRow.small.text(
-                  context,
-                  readingText,
-                  color: quiet,
-                  maxLines: 1,
-                  underTitle: underTitle,
+                swept(
+                  SungLineRow.small.text(
+                    context,
+                    readingText,
+                    color: readingColor,
+                    maxLines: 1,
+                    underTitle: underTitle,
+                  ),
+                  readingWords,
                 ),
               if (translated != null)
                 extra.text(

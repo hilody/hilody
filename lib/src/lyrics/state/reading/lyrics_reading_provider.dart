@@ -409,7 +409,10 @@ LyricsReading? _applyReadingPrefs(
       displayText: keepRuby ? lr.displayText : null,
       ruby: keepRuby ? lr.ruby : const [],
       text: keepText ? lr.text : null,
-      segments: keepText ? lr.segments : const [],
+      // Segments of a stripped text do not fit the brackets shown without it.
+      segments: keepText && (keepRuby || lr.displayText == null)
+          ? lr.segments
+          : const [],
     );
     if (!out.isEmpty) {
       filtered[entry.key] = out;

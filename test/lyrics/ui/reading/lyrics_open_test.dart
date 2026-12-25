@@ -71,7 +71,10 @@ void main() {
 
   testWidgets('the lyrics page of the card opens nothing', (tester) async {
     expect(
-      await openedBy(tester, DeckLyricLine(trackId: id, lyrics: lyrics)),
+      await openedBy(
+        tester,
+        DeckLyricLine(trackId: id, lyrics: lyrics, visible: true),
+      ),
       isEmpty,
     );
   });

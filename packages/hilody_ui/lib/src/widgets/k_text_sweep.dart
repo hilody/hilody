@@ -29,7 +29,8 @@ class KSweepSpan {
 /// wrapping, "…", ruby and semantics stay its own.
 ///
 /// The unreached part is drawn at [unsung] of its opacity, with a soft edge
-/// half a font size wide. A `null` [position] draws [child] as it is; losing
+/// half a font size wide. It repaints only when that edge has moved a physical
+/// pixel or a span has ended. A `null` [position] draws [child] as it is; losing
 /// it keeps the edge where it was while the dimming fades out. [ruby] is the
 /// list given to a [KRubyText] child.
 class KTextSweep extends StatefulWidget {
@@ -87,6 +88,7 @@ class _KTextSweepState extends State<KTextSweep>
     unsung: widget.unsung,
     ruby: widget.ruby,
     dim: _dim,
+    pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     child: widget.child,
   );
 }
@@ -98,6 +100,7 @@ class _Sweep extends SingleChildRenderObjectWidget {
     required this.unsung,
     required this.ruby,
     required this.dim,
+    required this.pixelRatio,
     required super.child,
   });
 
@@ -106,6 +109,7 @@ class _Sweep extends SingleChildRenderObjectWidget {
   final double unsung;
   final List<KRubySpan> ruby;
   final Animation<double> dim;
+  final double pixelRatio;
 
   @override
   _RenderSweep createRenderObject(BuildContext context) =>
@@ -133,6 +137,13 @@ class _RenderSweep extends RenderProxyBox {
 
   /// Boxes per span, kept until the text is laid out or aligned anew.
   List<List<_SweepBox>>? _boxes;
+
+  /// Width of each span's boxes, one after the other.
+  List<double> _widths = const [];
+  double _pixelRatio = 1;
+
+  /// [_progress] as last painted; null when the text was drawn as it is.
+  double? _painted;
   TextAlign? _align;
   double _soft = 0;
 
@@ -140,14 +151,15 @@ class _RenderSweep extends RenderProxyBox {
     _spans = widget.spans;
     _ruby = widget.ruby;
     _unsung = widget.unsung;
+    _pixelRatio = widget.pixelRatio;
     _lastEnd = _spans.fold(
       Duration.zero,
       (last, span) => span.end > last ? span.end : last,
     );
     if (_position != widget.position) {
-      if (attached) _position?.removeListener(markNeedsPaint);
+      if (attached) _position?.removeListener(_moved);
       _position = widget.position;
-      if (attached) _position?.addListener(markNeedsPaint);
+      if (attached) _position?.addListener(_moved);
     }
     _boxes = null;
     markNeedsPaint();
@@ -159,15 +171,52 @@ class _RenderSweep extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _position?.addListener(markNeedsPaint);
+    _position?.addListener(_moved);
     _dim.addListener(markNeedsPaint);
   }
 
   @override
   void detach() {
-    _position?.removeListener(markNeedsPaint);
+    _position?.removeListener(_moved);
     _dim.removeListener(markNeedsPaint);
     super.detach();
+  }
+
+  /// Repaints for a new position only if the picture differs.
+  void _moved() {
+    final at = _position!.value;
+    final shown = _shown;
+    if (shown != null && shown >= _lastEnd && at >= _lastEnd) return;
+    final painted = _painted;
+    if (painted != null &&
+        _boxes != null &&
+        (_progress(at) - painted).abs() < 1) {
+      return;
+    }
+    markNeedsPaint();
+  }
+
+  /// How much of span [i] is sung at [at], 0 to 1.
+  double _done(int i, Duration at) {
+    final span = _spans[i];
+    return at >= span.end
+        ? 1
+        : at <= span.start
+        ? 0
+        : (at - span.start).inMicroseconds /
+              (span.end - span.start).inMicroseconds;
+  }
+
+  /// How far the edge has come over all spans, in physical pixels. A span that
+  /// ends counts one more, so its last part of a pixel is painted too.
+  double _progress(Duration at) {
+    var lit = 0.0;
+    for (var i = 0; i < _spans.length; i++) {
+      final done = _done(i, at);
+      lit += done * (_widths[i] + _soft) * _pixelRatio;
+      if (done == 1) lit += 1;
+    }
+    return lit;
   }
 
   @override
@@ -185,10 +234,12 @@ class _RenderSweep extends RenderProxyBox {
         at == null || (_position == null && _dim.value == 0) || at >= _lastEnd;
     final paragraph = done ? null : _paragraphIn(child);
     if (paragraph == null || at == null) {
+      _painted = null;
       super.paint(context, offset);
       return;
     }
     if (_boxes == null || _align != paragraph.textAlign) _measure(paragraph);
+    _painted = _progress(at);
     context.canvas.saveLayer(null, Paint());
     super.paint(context, offset);
     _dimUnreached(context.canvas, offset, at);
@@ -324,6 +375,10 @@ class _RenderSweep extends RenderProxyBox {
             }(),
         ],
     ];
+    _widths = [
+      for (final boxes in found)
+        boxes.fold(0.0, (sum, box) => sum + box.$1.width),
+    ];
   }
 
   /// Multiplies the opacity of everything [at] has not reached.
@@ -336,17 +391,9 @@ class _RenderSweep extends RenderProxyBox {
     // Per row, the stretches left to right; `true` is to be dimmed.
     final rows = <int, List<(Rect, bool)>>{};
     for (var i = 0; i < _spans.length; i++) {
-      final span = _spans[i];
       final boxes = _boxes![i];
-      final double done = at >= span.end
-          ? 1
-          : at <= span.start
-          ? 0
-          : (at - span.start).inMicroseconds /
-                (span.end - span.start).inMicroseconds;
-      final total = boxes.fold(0.0, (sum, box) => sum + box.text.width);
       // How far the soft edge has come into the current box.
-      var reached = done * (total + _soft) - _soft;
+      var reached = _done(i, at) * (_widths[i] + _soft) - _soft;
       for (final box in boxes) {
         final row = rows[box.row] ??= [];
         final area = box.area;
