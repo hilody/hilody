@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/web_view.dart';
 
 void main() {
+  test('a host is shown with a port of its own only', () {
+    String label(String url) => webHostLabel(Uri.parse(url));
+    expect(label('https://nas.vn/a'), 'nas.vn');
+    expect(label('https://nas.vn:443/a'), 'nas.vn');
+    expect(label('https://nas.vn:8443/a'), 'nas.vn:8443');
+    expect(label('https://[::1]:8443/'), '[::1]:8443');
+  });
+
   test('main frame opens https only, sub-frames also data, blob, about', () {
     for (final scheme in [
       'https',
