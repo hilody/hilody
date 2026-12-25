@@ -101,6 +101,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a huge text is cut before it is laid out', (tester) async {
+    final rig = await open(tester);
+    confirm(rig, 'a' * 100000);
+    await rig.settle();
+
+    expect(find.text('${'a' * 2000}…'), findsOneWidget);
+  });
+
   testWidgets('Back closes the dialog, not the screen', (tester) async {
     final rig = await open(tester);
     final answer = confirm(rig, 'Sure?');

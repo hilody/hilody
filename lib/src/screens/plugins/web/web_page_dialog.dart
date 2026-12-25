@@ -25,6 +25,9 @@ class WebPageDialog extends StatefulWidget {
 }
 
 class _WebPageDialogState extends State<WebPageDialog> {
+  /// A page can send a text long enough to stall the frame that lays it out.
+  static const _maxMessage = 2000;
+
   late final _input = TextEditingController(text: widget.dialog.defaultValue);
 
   @override
@@ -49,6 +52,7 @@ class _WebPageDialogState extends State<WebPageDialog> {
     final l10n = AppLocalizations.of(context);
     final kind = widget.dialog.kind;
     final alert = kind == WebDialogKind.alert;
+    final message = widget.dialog.message;
     return AlertDialog(
       scrollable: true,
       title: Text(widget.dialog.host),
@@ -57,7 +61,11 @@ class _WebPageDialogState extends State<WebPageDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.x3,
         children: [
-          Text(widget.dialog.message),
+          Text(
+            message.length > _maxMessage
+                ? '${message.characters.take(_maxMessage)}…'
+                : message,
+          ),
           if (kind == WebDialogKind.prompt)
             // reuse-ok: raw-text-field: a page's prompt has no label or hint, and KTextFieldRow requires one
             TextField(
