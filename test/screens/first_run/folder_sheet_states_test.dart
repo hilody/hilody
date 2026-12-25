@@ -672,7 +672,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    _test('with animations off the sheet settles while it scans', (
+    _test('loading and rescanning stand still with animations off', (
       tester,
     ) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -680,9 +680,14 @@ void main() {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
-      final catalog = _catalog(_empty);
+      final catalog = _catalog(_empty)..readGate = Completer<void>();
       await _pump(tester, catalog);
       await tester.tap(find.text(SheetHost.openAdd));
+      // Would never return with the ring animating.
+      await tester.pumpAndSettle();
+      expect(find.text(_loadingText), findsOneWidget);
+      catalog.readGate!.complete();
+      await frames(tester);
       await tester.pumpAndSettle();
       catalog.refreshGate = Completer<MediaIndexRefresh>();
       await tester.tap(find.text('Rescan'));

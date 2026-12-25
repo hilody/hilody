@@ -32,7 +32,10 @@ Widget historyYearTimeline(
           ? LibraryLoadFailed(
               onRetry: () => ref.invalidate(historyYearProvider(shown)),
             )
-          : const LinearProgressIndicator(minHeight: 2),
+          : KProgressBar(
+              thickness: 2,
+              semanticLabel: AppLocalizations.of(context).cloudLoading,
+            ),
     );
   }
   if (list.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());

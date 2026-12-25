@@ -52,12 +52,9 @@ class ScanBanner extends ConsumerWidget {
             ),
             if (showBar) ...[
               const KGap(KSpace.x1),
-              ClipRRect(
-                borderRadius: KRadius.full,
-                child: LinearProgressIndicator(
-                  value: (status.done / status.total).clamp(0.0, 1.0),
-                  minHeight: 3,
-                ),
+              KProgressBar(
+                value: (status.done / status.total).clamp(0.0, 1.0),
+                thickness: 3,
               ),
             ],
           ],

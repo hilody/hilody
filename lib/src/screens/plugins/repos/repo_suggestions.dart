@@ -232,12 +232,9 @@ class _RepoSuggestionRowState extends ConsumerState<RepoSuggestionRow> {
                     ],
                   ),
                   trailing: _adding
-                      ? SizedBox.square(
-                          dimension: KIconSize.md,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            semanticsLabel: l10n.pluginsAddDialogLoading,
-                          ),
+                      ? KSpinner(
+                          size: KIconSize.md,
+                          label: l10n.pluginsAddDialogLoading,
                         )
                       : Icon(KIcons.add, color: scheme.primary),
                 ),

@@ -288,6 +288,34 @@ void main() {
     });
   });
 
+  testWidgets('a stale list\'s bar stands still with animations off and is '
+      'named', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final store = FakeHistoryStore();
+    final h = await pumpMostPlayed(
+      tester,
+      store: store,
+      top: topList([topEntry(1)]),
+      animations: false,
+    );
+    final gate = Completer<void>();
+    store.topGate = gate;
+    h.container
+        .read(mostPlayedRangeProvider.notifier)
+        .set(
+          h.container
+              .read(mostPlayedRangeProvider)
+              .withPreset(MostPlayedPreset.days7),
+        );
+    await settleIo(tester, rounds: 1);
+    // Would never return with the bar animating.
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Đang tải…'), findsOneWidget);
+    gate.complete();
+    await settleIo(tester, rounds: 1);
+    semantics.dispose();
+  });
+
   testWidgets('a failed read says so and keeps the chips', (tester) async {
     final store = _FailingStore();
     await pumpMostPlayed(tester, store: store);
