@@ -17,6 +17,7 @@ import 'package:hilody/src/playback/state/listen_recorder.dart';
 import 'package:hilody/src/playback/state/listen_recorder_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 
 void main() {
   const day = Duration(days: 1);
@@ -134,7 +135,9 @@ void main() {
       container = open();
       expect(await record(before), isFalse);
       expect(await rows(), isEmpty);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      // The clear covers its own millisecond.
+      final cleared = DateTime.now();
+      await until(() => DateTime.now().difference(cleared).inMilliseconds > 1);
       expect(await record(DateTime.now()), isTrue);
     },
   );
