@@ -172,7 +172,7 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
             if (allHaveDuration) formatTotalDuration(l10n, totalMs),
           ].join(' · ');
 
-          void play({int startIndex = 0, bool shuffle = false}) => unawaited(
+          void play({int? startIndex, bool shuffle = false}) => unawaited(
             playCloudSongs(
               ProviderScope.containerOf(context, listen: false),
               context,

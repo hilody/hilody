@@ -126,7 +126,7 @@ void main() {
     final play = playback.calls[0] as PlayTracksCall;
     final shuffle = playback.calls[1] as PlayTracksCall;
     expect(play.tracks.length, 3);
-    expect(play.startIndex, 0);
+    expect(play.startIndex, isNull);
     expect(play.shuffle, isFalse);
     expect(shuffle.tracks, play.tracks);
     expect(shuffle.shuffle, isTrue);

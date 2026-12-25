@@ -70,7 +70,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
     null => null,
   };
 
-  void _playAt(int index, {bool shuffle = false}) {
+  void _playAt(int? index, {bool shuffle = false}) {
     final listKey = _listKey;
     if (listKey == null) return;
     playPagedAt(
@@ -130,7 +130,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
             skeleton: PagedListSkeleton(grid: route.grid),
             emptyMessage: AppLocalizations.of(context).onlineDetailEmpty,
             onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-            onPlayAll: () => _playAt(0),
+            onPlayAll: () => _playAt(null),
             onShuffle: () => playPagedShuffle(
               context,
               ref,

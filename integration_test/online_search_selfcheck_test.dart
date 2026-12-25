@@ -551,12 +551,12 @@ class _TimedCommands implements PlaybackCommands {
   final Stopwatch clock;
   int? reachedMicros;
   List<TrackId> ids = const [];
-  int startIndex = -1;
+  int? startIndex = -1;
 
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) async {

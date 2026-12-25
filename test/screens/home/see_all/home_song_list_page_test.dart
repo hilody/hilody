@@ -157,7 +157,7 @@ void main() {
       expect(call.tracks, hasLength(100));
       expect(call.tracks.first, const TrackId(1));
       expect(call.tracks.last, const TrackId(100));
-      expect(call.startIndex, 0);
+      expect(call.startIndex, isNull);
       expect(call.shuffle, isFalse);
       await _end(tester, host);
     });

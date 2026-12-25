@@ -17,7 +17,7 @@ Future<void> playOnlineCard(
   required OnlineListKey listKey,
   required String sourceName,
   required List<OnlineCard> queue,
-  required int index,
+  required int? index,
   required bool Function() mounted,
   bool shuffle = false,
   OnlinePlayPage? page,

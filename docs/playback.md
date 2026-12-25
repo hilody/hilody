@@ -240,11 +240,14 @@ stale events and repeat-one loops.
 - **Songs that fail to open:** a local file is asked about after the failure
   (`LocalFileCheck`, 2 s; gone or unreadable).
 - **The asked song stops, the rest skip:** `_askedEntry` is the entry the user
-  asked for and that has not opened since (a tapped list without shuffle, a
-  queue row, Play on an unopened entry, Previous). It failing, or being known
-  unplayable before the open, rests playback `paused` at 0:00 on it
-  (`StoppedAtFailure`, with `next` and, for a refusal, `retry`). A shuffled
-  start, an AI list, Next and playback moving by itself ask for nothing.
+  asked for and that has not opened since: a tap on a row (`playTracks` with a
+  `startIndex`, or a list of one, not shuffled), a queue row, Play on an
+  unopened entry, Previous, a seek. A shuffled start, Play all (no
+  `startIndex`), an AI list, Next and playback moving by itself ask for
+  nothing. It failing before it ever opened, or being known unplayable before
+  the open, rests playback `paused` at 0:00 on it (`StoppedAtFailure`, with
+  `next` and, for a refusal, `retry`). A seek on an open song only keeps the
+  player on it without a network.
 - **Skips:** any other song is skipped and told in one notice per run of skips.
   After 3 failures in a row, or when no untried entry is left, playback rests
   the same way on the last one. Songs the library already knows are
@@ -269,6 +272,15 @@ stale events and repeat-one loops.
   User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
   auto-open while paused or blocked. `PausedOffline` and `PausedSourceBusy`
   carry `next` when a later entry exists.
+- **Without a network:** where a remote failure would pause with
+  `PausedOffline` while playing, the player goes on at the next entry that
+  resolves to a `LocalFile` (a file or a local copy; in play order, wrapping
+  under repeat all) and tells the entries passed over in one
+  `TrackSkipped(offline)` notice, outside the count of 3 failures. It looks at
+  most 500 entries ahead and never past a sleep stop. It pauses as before when
+  no such entry is left, under repeat one or a counted repeat, or on
+  `_askedEntry`. No offline state is kept, so the next remote entry after that
+  file is tried again.
 - **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
   (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
   repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker
