@@ -14,23 +14,30 @@ enum LyricsOrigin {
   online,
 }
 
-/// One word of an enhanced-LRC line: [start] is the absolute time in the
-/// track. Kept for karaoke rendering later; the views ignore it.
+/// One timed word of a line: `[from, to)` are UTF-16 offsets into
+/// [LyricLine.text] without the blanks around the word; [start] and [end] are
+/// absolute times in the track.
 class LyricWord {
-  const LyricWord(this.start, this.text);
+  const LyricWord(this.start, this.end, this.from, this.to);
 
   final Duration start;
-  final String text;
+  final Duration end;
+  final int from;
+  final int to;
 
   @override
   bool operator ==(Object other) =>
-      other is LyricWord && other.start == start && other.text == text;
+      other is LyricWord &&
+      other.start == start &&
+      other.end == end &&
+      other.from == from &&
+      other.to == to;
 
   @override
-  int get hashCode => Object.hash(start, text);
+  int get hashCode => Object.hash(start, end, from, to);
 
   @override
-  String toString() => 'LyricWord($start, $text)';
+  String toString() => 'LyricWord($start..$end, $from..$to)';
 }
 
 /// One line of lyrics. [time] is when it starts; for plain (unsynchronized)
@@ -43,7 +50,7 @@ class LyricLine {
   /// May be empty: a timed blank line marks an instrumental gap.
   final String text;
 
-  /// Word timings of enhanced LRC; empty for every other line.
+  /// Word timings; empty when the line has none that can be trusted.
   final List<LyricWord> words;
 
   bool get isGap => text.isEmpty;
