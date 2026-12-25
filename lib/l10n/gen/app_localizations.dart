@@ -17128,6 +17128,36 @@ abstract class AppLocalizations {
   /// **'Couldn’t clear website data'**
   String get pluginsWebClearFailed;
 
+  /// No description provided for @pluginsWebOpenInHilody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Hilody'**
+  String get pluginsWebOpenInHilody;
+
+  /// No description provided for @pluginsWebCannotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody cannot open this page'**
+  String get pluginsWebCannotOpen;
+
+  /// No description provided for @pluginsWebSourceLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This source is locked in the Free version'**
+  String get pluginsWebSourceLocked;
+
+  /// No description provided for @pluginsWebPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with which plugin?'**
+  String get pluginsWebPickTitle;
+
+  /// No description provided for @pluginsWebPickCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} installed plugin takes this link} other{{count} installed plugins take this link}}'**
+  String pluginsWebPickCaption(int count);
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

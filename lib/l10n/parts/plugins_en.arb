@@ -1414,5 +1414,17 @@
   "pluginsWebClearBody": "Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.",
   "pluginsWebClearConfirm": "Clear",
   "pluginsWebCleared": "Website data cleared",
-  "pluginsWebClearFailed": "Couldn’t clear website data"
+  "pluginsWebClearFailed": "Couldn’t clear website data",
+  "pluginsWebOpenInHilody": "Open in Hilody",
+  "pluginsWebCannotOpen": "Hilody cannot open this page",
+  "pluginsWebSourceLocked": "This source is locked in the Free version",
+  "pluginsWebPickTitle": "Open with which plugin?",
+  "pluginsWebPickCaption": "{count, plural, one{{count} installed plugin takes this link} other{{count} installed plugins take this link}}",
+  "@pluginsWebPickCaption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

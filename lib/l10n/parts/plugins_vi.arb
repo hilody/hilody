@@ -1414,5 +1414,17 @@
   "pluginsWebClearBody": "Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.",
   "pluginsWebClearConfirm": "Xoá",
   "pluginsWebCleared": "Đã xoá dữ liệu trang web",
-  "pluginsWebClearFailed": "Không xoá được dữ liệu trang web"
+  "pluginsWebClearFailed": "Không xoá được dữ liệu trang web",
+  "pluginsWebOpenInHilody": "Mở trong Hilody",
+  "pluginsWebCannotOpen": "Trang này không mở được trong Hilody",
+  "pluginsWebSourceLocked": "Nguồn này đang bị khoá ở bản Free",
+  "pluginsWebPickTitle": "Mở bằng plugin nào?",
+  "pluginsWebPickCaption": "{count, plural, other{{count} plugin đã cài nhận link này}}",
+  "@pluginsWebPickCaption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

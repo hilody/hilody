@@ -7,12 +7,14 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../online/ui/search/open_results.dart';
 import '../../../platform/domain/network_cost.dart';
 import '../../../platform/domain/web_view.dart';
 import '../../../platform/state/link_opener_provider.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/ui/platform_web_view.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
+import 'open_in_app_button.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
 import 'web_page_dialog.dart';
@@ -20,16 +22,23 @@ import 'web_page_dialog.dart';
 final _log = Logger('plugins.web_page');
 
 /// Opens the web page [url] of the plugin [installId] over the whole app.
+/// When the user chose to open what is on screen inside the app, it is opened
+/// once the page is gone.
 Future<void> openPluginWebPage(
   BuildContext context, {
   required String installId,
   required Uri url,
-}) => Navigator.of(context, rootNavigator: true).push<void>(
-  MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => PluginWebPageScreen(installId: installId, url: url),
-  ),
-);
+}) async {
+  final exit = await Navigator.of(context, rootNavigator: true)
+      .push<WebPageExit>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => PluginWebPageScreen(installId: installId, url: url),
+        ),
+      );
+  if (exit == null || !context.mounted) return;
+  openOnlineLink(context, exit.installId, exit.url);
+}
 
 /// The web page of a plugin with its own address bar and footer. Every way out
 /// waits for the page to be closed before the screen goes.
@@ -138,7 +147,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
 
   /// The only way out. The page is closed first; then this screen and whatever
   /// it opened over itself go.
-  Future<void> _leave({String? toast}) async {
+  Future<void> _leave({WebPageExit? exit, String? toast}) async {
     if (_leaving) return;
     setState(() => _leaving = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -148,9 +157,9 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     if (!route.isActive) return;
     navigator.popUntil((r) => r == route || r is! PopupRoute);
     if (route.isCurrent) {
-      navigator.pop();
+      navigator.pop(exit);
     } else {
-      navigator.removeRoute(route);
+      navigator.removeRoute(route, exit);
     }
     if (toast != null) showAppSnackBarOn(messenger, toast);
   }
@@ -426,6 +435,13 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
                 onPressed: null,
               ),
               const Spacer(),
+              OpenInAppButton(
+                openerId: widget.installId,
+                url: state.loading || state.error != null || state.processGone
+                    ? null
+                    : state.url,
+                onPick: (exit) => unawaited(_leave(exit: exit)),
+              ),
               KIconButton(
                 icon: KIcons.moreVert,
                 tooltip: l10n.pluginsWebMenu,

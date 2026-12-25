@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_pla
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/domain/link_opener.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -69,11 +70,22 @@ class WebRig {
 
   FakeWebView get view => web.views.last;
 
+  /// What the online results route was asked to open.
+  final opened = <String>[];
+
+  /// Whether the page's view was already destroyed at that moment.
+  bool? disposedWhenOpened;
+
+  /// Like [open] under a router, so that opening a link has somewhere to go.
+  Future<void> openRouted({List<Override> overrides = const []}) =>
+      open(overrides: overrides, routed: true);
+
   Future<void> open({
     List<Override> overrides = const [],
     double textScale = 1,
     double bottomInset = 0,
     bool createView = true,
+    bool routed = false,
   }) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
@@ -97,31 +109,7 @@ class WebRig {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          theme: buildHilodyTheme(brightness: Brightness.light),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => unawaited(
-                  openPluginWebPage(
-                    context,
-                    installId: 'id-demo',
-                    url: Uri.parse(homeUrl),
-                  ),
-                ),
-                child: const Text('host page'),
-              ),
-            ),
-          ),
-        ),
+        child: _app(textScale, routed: routed),
       ),
     );
     await tester.tap(find.text('host page'));
@@ -129,6 +117,64 @@ class WebRig {
     if (!createView) return;
     view.create();
     await settle();
+  }
+
+  Widget _app(double textScale, {required bool routed}) {
+    final theme = buildHilodyTheme(brightness: Brightness.light);
+    Widget scale(BuildContext context, Widget? child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    );
+    final host = Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => unawaited(
+            openPluginWebPage(
+              context,
+              installId: 'id-demo',
+              url: Uri.parse(homeUrl),
+            ),
+          ),
+          child: const Text('host page'),
+        ),
+      ),
+    );
+    if (!routed) {
+      return MaterialApp(
+        theme: theme,
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: scale,
+        home: host,
+      );
+    }
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => host),
+        GoRoute(
+          path: '/online/search/:id/results',
+          builder: (_, state) {
+            opened.add(
+              '${state.pathParameters['id']} '
+              '${state.uri.queryParameters['q']}',
+            );
+            disposedWhenOpened ??= view.disposed;
+            return const Scaffold(body: Text('results'));
+          },
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    return MaterialApp.router(
+      theme: theme,
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: scale,
+      routerConfig: router,
+    );
   }
 
   /// Without a WebView on the device no view is ever made.

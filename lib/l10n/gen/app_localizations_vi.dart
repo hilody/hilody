@@ -11484,6 +11484,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebClearFailed => 'Không xoá được dữ liệu trang web';
 
   @override
+  String get pluginsWebOpenInHilody => 'Mở trong Hilody';
+
+  @override
+  String get pluginsWebCannotOpen => 'Trang này không mở được trong Hilody';
+
+  @override
+  String get pluginsWebSourceLocked => 'Nguồn này đang bị khoá ở bản Free';
+
+  @override
+  String get pluginsWebPickTitle => 'Mở bằng plugin nào?';
+
+  @override
+  String pluginsWebPickCaption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count plugin đã cài nhận link này',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

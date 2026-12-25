@@ -8828,6 +8828,18 @@
   "pluginsWebClearConfirm": "Xoá",
   "pluginsWebCleared": "Đã xoá dữ liệu trang web",
   "pluginsWebClearFailed": "Không xoá được dữ liệu trang web",
+  "pluginsWebOpenInHilody": "Mở trong Hilody",
+  "pluginsWebCannotOpen": "Trang này không mở được trong Hilody",
+  "pluginsWebSourceLocked": "Nguồn này đang bị khoá ở bản Free",
+  "pluginsWebPickTitle": "Mở bằng plugin nào?",
+  "pluginsWebPickCaption": "{count, plural, other{{count} plugin đã cài nhận link này}}",
+  "@pluginsWebPickCaption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

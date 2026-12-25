@@ -9004,6 +9004,18 @@
   "pluginsWebClearConfirm": "Clear",
   "pluginsWebCleared": "Website data cleared",
   "pluginsWebClearFailed": "Couldn’t clear website data",
+  "pluginsWebOpenInHilody": "Open in Hilody",
+  "pluginsWebCannotOpen": "Hilody cannot open this page",
+  "pluginsWebSourceLocked": "This source is locked in the Free version",
+  "pluginsWebPickTitle": "Open with which plugin?",
+  "pluginsWebPickCaption": "{count, plural, one{{count} installed plugin takes this link} other{{count} installed plugins take this link}}",
+  "@pluginsWebPickCaption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."

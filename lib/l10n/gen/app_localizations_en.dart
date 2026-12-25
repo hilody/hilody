@@ -12411,6 +12411,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebClearFailed => 'Couldn’t clear website data';
 
   @override
+  String get pluginsWebOpenInHilody => 'Open in Hilody';
+
+  @override
+  String get pluginsWebCannotOpen => 'Hilody cannot open this page';
+
+  @override
+  String get pluginsWebSourceLocked =>
+      'This source is locked in the Free version';
+
+  @override
+  String get pluginsWebPickTitle => 'Open with which plugin?';
+
+  @override
+  String pluginsWebPickCaption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count installed plugins take this link',
+      one: '$count installed plugin takes this link',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override
