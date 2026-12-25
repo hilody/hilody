@@ -7,6 +7,7 @@ import 'package:hilody/src/lyrics/state/translation/translation_tune_provider.da
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_store.dart'
     show ConfigWrite;
+import 'package:hilody/src/plugins/domain/config/config_field.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -293,6 +294,32 @@ void main() {
       await _openTune(tester, tune: tuneOf(modelValue: 'my-own-model'));
       expect(find.text('my-own-model'), findsOneWidget);
     });
+
+    for (final (name, value) in [('null', null), ('empty', '')]) {
+      testWidgets('an option without a value says so and opens its list '
+          '($name)', (tester) async {
+        const model = SelectField(
+          key: 'model',
+          title: 'Model',
+          options: [ConfigOption(value: 'm1', title: 'Model 1')],
+        );
+        final host = await _openTune(
+          tester,
+          tune: tuneOf(model: model, modelValue: value),
+        );
+        await tester.tap(find.text('Not chosen'));
+        await host.settle(tester);
+        await tester.tap(find.text('Model 1'));
+        await host.settle(tester);
+        expect(host.calls, ['model:m1']);
+        host.container
+            .read(host.tune.notifier)
+            .set(tuneOf(model: model, modelValue: 'm1'));
+        await host.settle(tester);
+        expect(find.text('Model 1'), findsOneWidget);
+        expect(find.text('Not chosen'), findsNothing);
+      });
+    }
 
     testWidgets('a refused model write shows its error line', (tester) async {
       final host = await _openTune(tester);
