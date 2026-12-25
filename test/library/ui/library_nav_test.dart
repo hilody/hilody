@@ -129,12 +129,10 @@ void main() {
       await unmountApp(tester);
     });
 
-    testWidgets('Search opens from the page header and has its own page', (
-      tester,
-    ) async {
+    testWidgets('Search has its own page and no header button', (tester) async {
       await pumpHilodyApp(tester);
-      await tester.tap(_byTooltip('Search'));
-      await tester.pumpAndSettle();
+      expect(_byTooltip('Search'), findsNothing);
+      await openSearch(tester);
       expect(find.text('Search your music.'), findsOneWidget);
     });
 
@@ -174,9 +172,9 @@ void main() {
       await unmountApp(tester);
     });
 
-    testWidgets('Search is a header button, not a bar button', (tester) async {
+    testWidgets('Search is not a bar button', (tester) async {
       await pumpHilodyApp(tester, width: 360);
-      expect(byIconButton('Search'), findsOneWidget);
+      expect(byIconButton('Search'), findsNothing);
       expect(bottomBarButton('Search'), findsNothing);
     });
 
