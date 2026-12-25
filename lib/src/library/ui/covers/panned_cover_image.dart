@@ -100,7 +100,7 @@ class _FirstFrameFadeState extends State<_FirstFrameFade> {
     _everShown = _everShown || widget.shown;
     return AnimatedOpacity(
       opacity: _everShown ? 1 : 0,
-      duration: KMotion.fast,
+      duration: KMotion.duration(context, KMotion.fast),
       child: widget.child,
     );
   }

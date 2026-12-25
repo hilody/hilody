@@ -144,7 +144,7 @@ class TranslateServiceRow extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: KSpace.x1),
       child: KListRow(
         leading: service == null
-            ? Icon(KIcons.offline, color: scheme.error)
+            ? Icon(KIcons.errorCircle, color: scheme.error)
             : TranslateServiceIcon(service: service),
         title: service == null
             ? Text(l10n.lyricsTranslateServiceTitle)

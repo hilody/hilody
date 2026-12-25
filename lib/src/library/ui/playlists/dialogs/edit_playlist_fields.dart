@@ -39,6 +39,7 @@ class PlaylistNameField extends StatelessWidget {
       valueListenable: controller,
       builder: (context, value, _) {
         final problem = checkPlaylistName(value.text);
+        // reuse-ok: raw-text-field: a labelled name with a grapheme counter
         return TextField(
           controller: controller,
           autofocus: autofocus,
@@ -85,6 +86,7 @@ class PlaylistDescriptionField extends StatelessWidget {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
+        // reuse-ok: raw-text-field: a labelled multi-line text with a grapheme counter
         return TextField(
           controller: controller,
           enabled: enabled,

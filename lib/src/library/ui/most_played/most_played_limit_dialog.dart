@@ -66,6 +66,7 @@ class _MostPlayedLimitDialogState extends State<MostPlayedLimitDialog> {
         valueListenable: _controller,
         builder: (context, value, _) {
           final input = checkMostPlayedLimitText(value.text);
+          // reuse-ok: raw-text-field: a labelled number with helper and error text
           return TextField(
             controller: _controller,
             autofocus: true,

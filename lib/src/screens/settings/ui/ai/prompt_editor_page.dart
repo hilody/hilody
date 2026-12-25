@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +7,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/settings/prompt_template.dart';
 import '../../../../ai/domain/variables/variable_catalog.dart';
 import '../../../../ai/state/ai_settings_providers.dart';
+import '../../../../library/ui/leave_page.dart';
 import '../../settings_routes.dart';
 import '../../state/ai_prompt_editor.dart';
 import '../../state/ai_prompt_editor_guard.dart';
@@ -67,7 +67,9 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
       // A stale link: the prompt is not in the list any more.
       _gone = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go(SettingsPaths.aiPrompts);
+        if (mounted) {
+          leavePageWhenShown(context, fallback: SettingsPaths.aiPrompts);
+        }
       });
       return;
     }
@@ -166,14 +168,7 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
       _leaving = true;
       _busy = true;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(SettingsPaths.aiPrompts);
-      }
-    });
+    leavePageWhenShown(context, fallback: SettingsPaths.aiPrompts);
   }
 
   Future<void> _save() async {

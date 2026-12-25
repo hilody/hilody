@@ -994,6 +994,7 @@ void main() {
       tester.widget<Text>(line).style?.color,
       Theme.of(tester.element(line)).colorScheme.error,
     );
+    expect(tester.getSemantics(line), isSemantics(isLiveRegion: true));
     await tester.tap(byIconButton('Remove tool_0 from the skill'));
     await tester.pumpAndSettle();
     expect(line, findsNothing);

@@ -256,4 +256,17 @@ void main() {
       KSelectionPanel.headerHeight,
     );
   });
+
+  testWidgets('opens at once with animations off', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    double height() => tester.getSize(find.byType(KSelectionPanel)).height;
+    await tester.pumpWidget(host(_panel(), reduceMotion: true));
+    final closed = height();
+    await tester.pumpWidget(host(_panel(expanded: true), reduceMotion: true));
+    await tester.pump();
+    final first = height();
+    await tester.pumpAndSettle();
+    expect(first, height());
+    expect(first, greaterThan(closed));
+  });
 }

@@ -134,6 +134,12 @@ void main() {
             findsOneWidget,
           );
           expect(
+            tester.getSemantics(
+              find.text('Couldn’t save the setting (try again later)'),
+            ),
+            isSemantics(isLiveRegion: true),
+          );
+          expect(
             tester.getSemantics(find.byType(KSwitch)),
             isSemantics(hasToggledState: true, isToggled: true),
           );
@@ -469,6 +475,12 @@ void main() {
         expect(
           find.text('This setting doesn’t accept that value.'),
           findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(
+            find.text('This setting doesn’t accept that value.'),
+          ),
+          isSemantics(isLiveRegion: true),
         );
       });
     });

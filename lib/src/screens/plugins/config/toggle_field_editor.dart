@@ -63,7 +63,6 @@ class _ToggleFieldEditorState extends State<ToggleFieldEditor>
     // A refused pick goes back to what is stored.
     if (refusal != null && !commit.busy) _on = widget.value;
     final field = widget.field;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -75,17 +74,13 @@ class _ToggleFieldEditorState extends State<ToggleFieldEditor>
           onChanged: widget.env.locked ? null : _toggle,
         ),
         if (refusal != null)
-          Padding(
+          KErrorLine(
+            configRefusalText(l10n, refusal),
             padding: const EdgeInsets.fromLTRB(
               KSpace.x4,
               0,
               KSpace.x4,
               KSpace.x2,
-            ),
-            child: Text(
-              configRefusalText(l10n, refusal),
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: scheme.error),
             ),
           ),
       ],

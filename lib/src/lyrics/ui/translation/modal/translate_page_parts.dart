@@ -155,7 +155,14 @@ class TranslateCaption extends StatelessWidget {
     super.key,
     this.trailing,
     this.error = false,
-  });
+  }) : assert(!error || trailing == null);
+
+  static const _padding = EdgeInsets.fromLTRB(
+    KSpace.x6,
+    KSpace.x1 / 2,
+    KSpace.x6,
+    KSpace.x2,
+  );
 
   final String text;
 
@@ -167,16 +174,13 @@ class TranslateCaption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: error ? scheme.error : scheme.onSurfaceVariant);
+    if (error) return KErrorLine(text, padding: _padding);
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x6,
-        KSpace.x1 / 2,
-        KSpace.x6,
-        KSpace.x2,
-      ),
+      padding: _padding,
       child: trailing == null
           ? Text(text, style: style)
           : Text.rich(
