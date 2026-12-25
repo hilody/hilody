@@ -17158,6 +17158,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} installed plugin takes this link} other{{count} installed plugins take this link}}'**
   String pluginsWebPickCaption(int count);
 
+  /// No description provided for @pluginsWebOpenInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in app'**
+  String get pluginsWebOpenInApp;
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

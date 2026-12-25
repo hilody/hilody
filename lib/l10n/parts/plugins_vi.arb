@@ -1426,5 +1426,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pluginsWebOpenInApp": "Mở trong app"
 }

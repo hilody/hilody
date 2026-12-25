@@ -8840,6 +8840,7 @@
       }
     }
   },
+  "pluginsWebOpenInApp": "Mở trong app",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

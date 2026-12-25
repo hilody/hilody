@@ -1,20 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../platform/state/web_view_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../settings/ui/soon_row.dart';
 import '../common/plugin_labels.dart';
+import '../web/web_page_screen.dart';
 import 'details_info_row.dart';
 
 /// "Chi tiết": label over a selectable value for where it came from, who it
 /// sends data to, when it was installed, its description and its type; then,
-/// after a divider, the rows of features that are not built yet.
+/// after a divider, the rows that open something.
 class DetailsBlock extends ConsumerWidget {
   const DetailsBlock({super.key, required this.data});
 
@@ -25,6 +29,9 @@ class DetailsBlock extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
     final description = data.manifest?.description ?? '';
+    final webPage = ref.watch(webViewSupportedProvider)
+        ? data.manifest?.webPage
+        : null;
     return SetupSection(
       title: Text(l10n.pluginsPageDetails),
       children: [
@@ -45,11 +52,30 @@ class DetailsBlock extends ConsumerWidget {
           ),
         DetailsInfoRow(label: l10n.pluginsPageType, lines: [_type(l10n)]),
         ..._soonRows(l10n),
+        if (webPage != null)
+          // The row's own context: it is gone when the plugin was removed.
+          Builder(
+            builder: (context) => SetupValueRow(
+              icon: KIcons.openInApp,
+              title: Text(l10n.pluginsWebOpenInApp),
+              value: Text(
+                webPage.toString(),
+                style: const TextStyle(fontFamily: 'monospace'),
+              ),
+              onTap: () => unawaited(
+                openPluginWebPage(
+                  context,
+                  installId: data.row.installId,
+                  url: webPage,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
 
-  /// The rows of features that are not built yet, after a divider.
+  /// A divider, then the rows of features that are not built yet.
   List<Widget> _soonRows(AppLocalizations l10n) {
     return [
       const Divider(height: 1),

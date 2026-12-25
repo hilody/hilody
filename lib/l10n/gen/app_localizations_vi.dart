@@ -11506,6 +11506,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebOpenInApp => 'Mở trong app';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

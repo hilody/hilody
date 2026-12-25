@@ -12435,6 +12435,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebOpenInApp => 'Open in app';
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override
