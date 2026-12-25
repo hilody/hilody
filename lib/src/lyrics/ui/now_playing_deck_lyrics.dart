@@ -517,12 +517,13 @@ class _SungState extends ConsumerState<_Sung> {
       Color fill,
       BorderRadius radius,
       double pad,
-      Widget child,
-    ) => DecoratedBox(
+      Widget child, {
+      double side = _bubbleSide,
+    }) => DecoratedBox(
       key: key,
       decoration: BoxDecoration(color: fill, borderRadius: radius),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: _bubbleSide, vertical: pad),
+        padding: EdgeInsets.symmetric(horizontal: side, vertical: pad),
         child: child,
       ),
     );
@@ -597,6 +598,7 @@ class _SungState extends ConsumerState<_Sung> {
                   direction: rtl,
                   overflow: TextOverflow.ellipsis,
                 ),
+                side: KSpace.x3,
               ),
             ),
           ],
