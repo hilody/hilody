@@ -23,7 +23,7 @@ class _Play {
   _Play(this.ids, this.startIndex, this.context);
 
   final List<TrackId> ids;
-  final int startIndex;
+  final int? startIndex;
   final PlayContext context;
 }
 
@@ -37,7 +37,7 @@ class _FakeCommands implements PlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) async {
@@ -105,7 +105,7 @@ void main() {
       final play = commands.plays.single;
       expect(play.ids.length, 200);
       expect(play.startIndex, 150);
-      expect(play.ids[play.startIndex], written!['c250']);
+      expect(play.ids[play.startIndex!], written!['c250']);
       expect(play.context.label, 'Audius');
       expect(written!.length, 200);
       expect(written!.containsKey('c99'), isFalse);

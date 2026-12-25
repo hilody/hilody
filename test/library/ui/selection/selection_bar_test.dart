@@ -73,7 +73,7 @@ void main() {
     await tester.pump();
     final call = playback.calls.single as PlayTracksCall;
     expect(call.tracks, [ids[3], ids[0], ids[2]]);
-    expect(call.startIndex, 0);
+    expect(call.startIndex, isNull);
     expect(call.context.kind, PlayContextKind.selection);
     expect(call.context.label, '3 songs');
     // Playing does not touch the selection.

@@ -307,7 +307,8 @@ extension _Remote on PlayerController {
     final current = _queue.currentItem!;
     if (_intent != PlayIntent.playing ||
         current.entryId == _pickedEntry ||
-        _queue.repeat == RepeatMode.one) {
+        _queue.repeat == RepeatMode.one ||
+        _repeatTimes > 0) {
       return false;
     }
     final wraps =
@@ -322,7 +323,15 @@ extension _Remote on PlayerController {
     final passed = [offline(current)];
     final cache = <int, Playable>{};
     var i = _queue.current!;
-    for (var step = 1; step < _queue.length; step++) {
+    // shortcut: looks 500 entries ahead, so the transport commands are not
+    // held up by a huge queue of streams; a file further on is not found.
+    final ahead = min(_queue.length, 500);
+    for (var step = 1; step < ahead; step++) {
+      // A sleep stop due after the entry before holds here.
+      if (_policy != null &&
+          _sleepStopNow(_queue.withCurrent(i, _queue.playNextRunIds))) {
+        return false;
+      }
       if (++i == _queue.length) {
         if (!wraps) return false;
         i = 0;

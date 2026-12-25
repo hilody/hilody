@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
@@ -6,6 +7,7 @@ import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
+import 'package:hilody/src/playback/domain/sleep_policies.dart';
 
 import '../support/controller_harness.dart';
 import '../support/fake_remote_playback.dart';
@@ -60,6 +62,27 @@ Future<void> _nextFailsOffline(Harness h, FakeRemotePlayback port) async {
 }
 
 int _current(Harness h) => h.c.queueState.current!;
+
+/// The current song ends and the next one, a stream, opens: nobody chose it.
+Future<EngineToken> _advances(Harness h) async {
+  final next = h.engine.nexts.last!.token;
+  h.engine.emit(EngineAdvanced(next));
+  h.engine.emit(EngineLoaded(next, const Duration(seconds: 200)));
+  await _settle(h);
+  return next;
+}
+
+/// The song in the engine fails for want of a network: [token] after the
+/// engine moved on by itself, else the last load.
+Future<void> _failsOffline(
+  Harness h,
+  FakeRemotePlayback port, [
+  EngineToken? token,
+]) async {
+  port.fallback = _offline;
+  h.engine.emit(EngineFailed(token ?? h.loadedToken, 'gone'));
+  await _settle(h);
+}
 
 void main() {
   test('passes over the streams to the next file, with one notice', () async {
@@ -202,6 +225,150 @@ void main() {
     expect(_current(w.h), 1);
     expect(w.h.c.intent, PlayIntent.paused);
   });
+
+  for (final (name, queue, policy) in [
+    ('end of track', [4, 0, 5], (Harness h) => EndOfTrackPolicy()),
+    ('end of queue', [4, 0], (Harness h) => EndOfQueuePolicy()),
+    (
+      'end of album',
+      [4, 0, 1, 5],
+      (Harness h) => EndOfAlbumPolicy(
+        albumOf: (id) => AlbumKnown(
+          AlbumKey('a', id == h.tracks[0] || id == h.tracks[1] ? 'x' : 'y'),
+        ),
+        want: (_) {},
+      ),
+    ),
+  ]) {
+    test('the $name sleep stop is not passed, under repeat all', () async {
+      final w = await _make();
+      await w.h.c.setRepeat(RepeatMode.all);
+      await _start(w.h, [for (final i in queue) w.h.tracks[i]]);
+      final playing = await _advances(w.h);
+      await w.h.c.setSleepStopPolicy(policy(w.h));
+      await _settle(w.h);
+      await _failsOffline(w.h, w.port, playing);
+
+      expect(_current(w.h), 1);
+      expect(w.h.c.intent, PlayIntent.paused);
+    });
+  }
+
+  for (final (name, startIndex, shuffle, passes) in [
+    ('Play all', null, false, true),
+    ('shuffle play', 0, true, true),
+    ('a tap on the first row', 0, false, false),
+  ]) {
+    test('$name, the first stream without a network', () async {
+      final w = await _make();
+      final t = w.h.tracks;
+      await w.h.c.playTracks(
+        [t[0], t[4]],
+        startIndex: startIndex,
+        shuffle: shuffle,
+        context: ctx,
+      );
+      await _settle(w.h);
+      await _failsOffline(w.h, w.port);
+
+      expect(_current(w.h), passes ? 1 : 0);
+      expect(w.h.c.intent, passes ? PlayIntent.playing : PlayIntent.paused);
+    });
+  }
+
+  test('Play after a pause does not choose the song', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await _start(w.h, [t[4], t[0], t[5]]);
+    final playing = await _advances(w.h);
+    await w.h.c.pause();
+    await w.h.c.play();
+    await _settle(w.h);
+    await _failsOffline(w.h, w.port, playing);
+
+    expect(_current(w.h), 2);
+  });
+
+  test('a song opened from the list stays chosen after Play', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await w.h.c.playTracks([t[4], t[0], t[5]], startIndex: 1, context: ctx);
+    await _settle(w.h);
+    await _opens(w.h);
+    await w.h.c.pause();
+    await w.h.c.play();
+    await _settle(w.h);
+    await _failsOffline(w.h, w.port);
+
+    expect(_current(w.h), 1);
+    expect(w.h.c.intent, PlayIntent.paused);
+  });
+
+  test('Play starting a finished queue over chooses no song', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await _start(w.h, [t[0], t[4]]);
+    final last = await _advances(w.h);
+    w.h.engine.emit(EngineEnded(last));
+    await _settle(w.h);
+    expect(w.h.c.intent, PlayIntent.paused);
+    await w.h.c.play();
+    await _settle(w.h);
+    await _failsOffline(w.h, w.port);
+
+    expect(_current(w.h), 1);
+    expect(w.h.c.intent, PlayIntent.playing);
+  });
+
+  test('repeat one stays on the song', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await _start(w.h, [t[4], t[0], t[5]]);
+    final playing = await _advances(w.h);
+    await w.h.c.setRepeat(RepeatMode.one);
+    await _settle(w.h);
+    await _failsOffline(w.h, w.port, playing);
+
+    expect(_current(w.h), 1);
+    expect(w.h.c.intent, PlayIntent.paused);
+  });
+
+  test('a counted repeat stays on the song', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await _start(w.h, [t[4], t[0], t[5]]);
+    final playing = await _advances(w.h);
+    await w.h.c.setRepeatTimes(5);
+    await _settle(w.h);
+    await _failsOffline(w.h, w.port, playing);
+
+    expect(_current(w.h), 1);
+    expect(w.h.c.intent, PlayIntent.paused);
+  });
+
+  test('a file that already failed is not passed on to', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await w.h.c.setRepeat(RepeatMode.all);
+    await _start(w.h, [t[4], t[0]]);
+    w.h.engine.emit(EngineFailed(w.h.loadedToken, 'bad file'));
+    await _settle(w.h);
+    await _failsOffline(w.h, w.port);
+
+    expect(_current(w.h), 1);
+    expect(w.h.c.intent, PlayIntent.paused);
+  });
+
+  for (final (ahead, found) in [(499, true), (500, false)]) {
+    test('a file $ahead entries ahead: found $found', () async {
+      final w = await _make();
+      final t = w.h.tracks;
+      await _start(w.h, [t[4], for (var i = 0; i < ahead; i++) t[0], t[5]]);
+      await _nextFailsOffline(w.h, w.port);
+
+      expect(_current(w.h), found ? ahead + 1 : 1);
+    });
+  }
 
   test('passing over does not count to the stop after failures', () async {
     final w = await _make(remote: 5);

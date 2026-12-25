@@ -7,8 +7,9 @@ import '../../media/domain/track_id.dart';
 /// call order, together with media-control commands.
 abstract interface class PlaybackCommands {
   /// Replaces the queue with [tracks] (new entries, in order) and starts
-  /// `tracks[startIndex]`. [shuffle] = queue order shuffled, the started
-  /// track first. Throws [ArgumentError] (no state change) when [tracks] is
+  /// `tracks[startIndex]`, a song the user chose. A null [startIndex] starts
+  /// at the first one without a choice (Play all). [shuffle] = queue order
+  /// shuffled, the started track first, never a choice. Throws [ArgumentError] (no state change) when [tracks] is
   /// empty or [startIndex] is out of range.
   ///
   /// Returns false, changing nothing, when every song is an online one whose
@@ -16,7 +17,7 @@ abstract interface class PlaybackCommands {
   /// queue stays. True when the queue was replaced.
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   });

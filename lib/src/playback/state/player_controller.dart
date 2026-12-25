@@ -794,17 +794,18 @@ class PlayerController implements PlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) {
     if (tracks.isEmpty) {
       return Future.error(ArgumentError.value(tracks, 'tracks', 'is empty'));
     }
-    if (startIndex < 0 || startIndex >= tracks.length) {
-      return Future.error(RangeError.index(startIndex, tracks, 'startIndex'));
+    final first = startIndex ?? 0;
+    if (first < 0 || first >= tracks.length) {
+      return Future.error(RangeError.index(first, tracks, 'startIndex'));
     }
-    return _startCmd(tracks, startIndex, () async {
+    return _startCmd(tracks, first, () async {
       await _replaceQueue(tracks, startIndex, shuffle, context);
       return true;
     }, onRefused: () => false);
@@ -812,10 +813,11 @@ class PlayerController implements PlaybackCommands {
 
   Future<void> _replaceQueue(
     List<TrackId> tracks,
-    int startIndex,
+    int? startIndex,
     bool shuffle,
     PlayContext context,
   ) async {
+    final first = startIndex ?? 0;
     // Opening a queue keeps the user's shuffle mode: with shuffle already on
     // the new queue is shuffled too, and `shuffle: true` turns it on.
     final shuffled = shuffle || _queue.shuffled;
@@ -823,9 +825,9 @@ class PlayerController implements PlaybackCommands {
     if (shuffled) {
       final rest = [
         for (var i = 0; i < tracks.length; i++)
-          if (i != startIndex) i,
+          if (i != first) i,
       ]..shuffle(_random);
-      order = [startIndex, ...rest];
+      order = [first, ...rest];
     }
     // Captured before the queue is reassigned, so the event carries the old one.
     final replaced = _queue.items.isEmpty ? null : _replacedNow(tracks);
@@ -833,12 +835,14 @@ class PlayerController implements PlaybackCommands {
     if (_abandoned) return;
     _queue = QueueState(
       items: items,
-      current: shuffled ? 0 : startIndex,
+      current: shuffled ? 0 : first,
       shuffled: shuffled,
       repeat: _queue.repeat,
     );
     _context = context;
-    _pickedEntry = _queue.currentItem?.entryId;
+    // A list of one song is that song, however it was asked for.
+    final picked = !shuffle && (startIndex != null || tracks.length == 1);
+    _pickedEntry = picked ? _queue.currentItem?.entryId : null;
     _intent = PlayIntent.playing;
     _undo = null;
     _repeatRevision++;
@@ -892,7 +896,7 @@ class PlayerController implements PlaybackCommands {
         if (_queue.items.isEmpty) {
           return _replaceQueue(
             tracks,
-            0,
+            null,
             false,
             const PlayContext(PlayContextKind.queue),
           );
@@ -912,7 +916,7 @@ class PlayerController implements PlaybackCommands {
         if (_queue.items.isEmpty) {
           return _replaceQueue(
             tracks,
-            0,
+            null,
             false,
             const PlayContext(PlayContextKind.queue),
           );
@@ -939,6 +943,8 @@ class PlayerController implements PlaybackCommands {
     final starting = _intent != PlayIntent.playing;
     if (_atEnd) {
       _jump(0);
+      // Play starting the queue over chooses no song.
+      _pickedEntry = null;
     } else {
       _thaw();
       _endFailRun();
@@ -950,7 +956,6 @@ class PlayerController implements PlaybackCommands {
     _stopLoadOf = null;
     _liftUserBlocks();
     _silenceHold = null;
-    _pickedEntry = _queue.currentItem?.entryId;
     _intent = PlayIntent.playing;
     // Only a user's Play fades in; the jump above (a queue that ran out)
     // already started another entry.
