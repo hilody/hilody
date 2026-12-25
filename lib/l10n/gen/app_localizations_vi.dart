@@ -14276,7 +14276,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiSetSkillReloadKeep => 'Tiếp tục sửa';
 
   @override
-  String get aiSetSkillImport => 'Nhập từ tệp (.md)…';
+  String get aiSetSkillImport => 'Nhập từ tệp (.md, .zip)…';
 
   @override
   String get aiSetSkillImpFileType => 'Tệp skill';
@@ -14368,7 +14368,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiSetSkillImpErrNotMd(String file) {
-    return '“$file” không phải tệp .md.';
+    return '“$file” không phải tệp .md hoặc .zip.';
   }
 
   @override
@@ -14379,6 +14379,36 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String aiSetSkillImpErrBig(String file) {
     return 'Tệp “$file” lớn hơn 64 KB nên Hilody không đọc.';
+  }
+
+  @override
+  String aiSetSkillImpIgnored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tệp khác',
+    );
+    return 'Gói còn $_temp0. Hilody chỉ đọc SKILL.md nên các tệp đó không được nhập.';
+  }
+
+  @override
+  String aiSetSkillImpErrCode(String file, String entry) {
+    return '“$file” có mã ($entry). Skill chỉ là lời dặn, không chạy mã. Nếu đây là plugin, cài ở Cài đặt › Plugin.';
+  }
+
+  @override
+  String aiSetSkillImpErrNoMd(String file) {
+    return '“$file” không có SKILL.md ở gốc hoặc trong một thư mục duy nhất.';
+  }
+
+  @override
+  String aiSetSkillImpErrZipBig(String file) {
+    return 'Gói “$file” quá lớn: tối đa 1 MB, và SKILL.md tối đa 64 KB.';
+  }
+
+  @override
+  String aiSetSkillImpErrZip(String file) {
+    return 'Không đọc được gói “$file”.';
   }
 
   @override

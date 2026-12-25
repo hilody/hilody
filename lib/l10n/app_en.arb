@@ -12063,7 +12063,7 @@
   "aiSetSkillReloadBody": "Loading the stored skill drops what you changed.",
   "aiSetSkillReload": "Reload",
   "aiSetSkillReloadKeep": "Keep editing",
-  "aiSetSkillImport": "Import from a file (.md)…",
+  "aiSetSkillImport": "Import from a file (.md, .zip)…",
   "aiSetSkillImpFileType": "Skill files",
   "aiSetSkillImpTitle": "Import the skill “{name}”?",
   "@aiSetSkillImpTitle": {
@@ -12126,7 +12126,7 @@
     }
   },
   "aiSetSkillImpErrTitle": "Could not import the skill",
-  "aiSetSkillImpErrNotMd": "“{file}” is not an .md file.",
+  "aiSetSkillImpErrNotMd": "“{file}” is not an .md or .zip file.",
   "@aiSetSkillImpErrNotMd": {
     "placeholders": {
       "file": {
@@ -12144,6 +12144,49 @@
   },
   "aiSetSkillImpErrBig": "“{file}” is larger than 64 KB, so Hilody does not read it.",
   "@aiSetSkillImpErrBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpIgnored": "The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else was imported.",
+  "@aiSetSkillImpIgnored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpErrCode": "“{file}” holds code ({entry}). A skill is only instructions and runs no code. If this is a plugin, install it in Settings › Plugins.",
+  "@aiSetSkillImpErrCode": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrNoMd": "“{file}” has no SKILL.md at the top or in a single folder.",
+  "@aiSetSkillImpErrNoMd": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZipBig": "“{file}” is too large: at most 1 MB, and SKILL.md at most 64 KB.",
+  "@aiSetSkillImpErrZipBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZip": "Could not read the zip “{file}”.",
+  "@aiSetSkillImpErrZip": {
     "placeholders": {
       "file": {
         "type": "String"

@@ -15470,7 +15470,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSetSkillReloadKeep => 'Keep editing';
 
   @override
-  String get aiSetSkillImport => 'Import from a file (.md)…';
+  String get aiSetSkillImport => 'Import from a file (.md, .zip)…';
 
   @override
   String get aiSetSkillImpFileType => 'Skill files';
@@ -15563,7 +15563,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiSetSkillImpErrNotMd(String file) {
-    return '“$file” is not an .md file.';
+    return '“$file” is not an .md or .zip file.';
   }
 
   @override
@@ -15574,6 +15574,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String aiSetSkillImpErrBig(String file) {
     return '“$file” is larger than 64 KB, so Hilody does not read it.';
+  }
+
+  @override
+  String aiSetSkillImpIgnored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other files',
+      one: '$count other file',
+    );
+    return 'The zip holds $_temp0. Hilody reads only SKILL.md, so nothing else was imported.';
+  }
+
+  @override
+  String aiSetSkillImpErrCode(String file, String entry) {
+    return '“$file” holds code ($entry). A skill is only instructions and runs no code. If this is a plugin, install it in Settings › Plugins.';
+  }
+
+  @override
+  String aiSetSkillImpErrNoMd(String file) {
+    return '“$file” has no SKILL.md at the top or in a single folder.';
+  }
+
+  @override
+  String aiSetSkillImpErrZipBig(String file) {
+    return '“$file” is too large: at most 1 MB, and SKILL.md at most 64 KB.';
+  }
+
+  @override
+  String aiSetSkillImpErrZip(String file) {
+    return 'Could not read the zip “$file”.';
   }
 
   @override

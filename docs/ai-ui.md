@@ -229,7 +229,10 @@ saves immediately.
   version the user has to read.
 - **Skill files (`skill_import_flow.dart`, `skill_import_dialog.dart`,
   `skill_export_flow.dart`):** one `.md` (`skill_md_codec.dart`) through the
-  system dialogs. Import reads at most 64 KiB as strict UTF-8, shows exactly
+  system dialogs. Import also takes a `.zip` (at most 1 MiB): `readSkillZip`
+  (`plugins/domain/package/`) inflates only its `SKILL.md`, refuses a zip that
+  carries code, and the dialog counts the files left out. Import reads the
+  `SKILL.md`, at most 64 KiB, as strict UTF-8, shows exactly
   what `SkillOps.importDraft` would store (name made free with " (n)",
   description cut to its limit, tool scope as the file says) and stores it
   with `importSkill`, which accepts unfillable variables. Export writes

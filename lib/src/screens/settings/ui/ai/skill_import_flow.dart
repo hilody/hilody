@@ -19,16 +19,16 @@ import '../../../../foundation/result.dart';
 import '../../../../library/ui/info/song_info_formats.dart' show formatBytes;
 import '../../../../platform/domain/document_picker.dart';
 import '../../../../platform/state/document_picker_provider.dart';
+import '../../../../plugins/domain/package/package_limits.dart';
+import '../../../../plugins/domain/package/package_problem.dart';
+import '../../../../plugins/domain/package/zip_reader.dart';
 import '../../settings_routes.dart';
 import 'skill_file_gate.dart';
 import 'skill_import_dialog.dart';
 
 final _log = Logger('settings.ai_skill_import');
 
-/// Most bytes a skill file may have.
-const int skillFileMaxBytes = 64 * 1024;
-
-/// "Nhập từ tệp (.md)…": the system dialog, then the consent dialog with what
+/// "Nhập từ tệp (.md, .zip)…": the system dialog, then the consent dialog with what
 /// would be stored, then the import. [context] is that of the Skill page: once
 /// it is gone nothing more is asked or said. The file is untrusted, and only
 /// the type of an error is logged.
@@ -59,9 +59,15 @@ Future<void> _import(
   // A MIME type widens the filter of the Linux dialog.
   final filter = DocumentFilter(
     label: l10n.aiSetSkillImpFileType,
-    extensions: const ['md'],
+    extensions: const ['md', 'zip'],
     mimeTypes: defaultTargetPlatform == TargetPlatform.android
-        ? const ['text/markdown', 'text/x-markdown', 'text/plain']
+        ? const [
+            'text/markdown',
+            'text/x-markdown',
+            'text/plain',
+            'application/zip',
+            'application/x-zip-compressed',
+          ]
         : const [],
   );
 
@@ -81,7 +87,11 @@ Future<void> _import(
     return;
   }
 
-  final read = await picker.read(doc, maxBytes: skillFileMaxBytes);
+  final zip = doc.name.toLowerCase().endsWith('.zip');
+  final read = await picker.read(
+    doc,
+    maxBytes: zip ? maxSkillZipBytes : maxSkillFileBytes,
+  );
   if (!context.mounted) return;
   final Uint8List bytes;
   switch (read) {
@@ -90,16 +100,41 @@ Future<void> _import(
     case Err(:final error):
       await _refuse(
         context,
-        error == DocumentError.tooLarge
-            ? l10n.aiSetSkillImpErrBig(file)
-            : l10n.aiSetSkillImpErrRead(file),
+        error != DocumentError.tooLarge
+            ? l10n.aiSetSkillImpErrRead(file)
+            : zip
+            ? l10n.aiSetSkillImpErrZipBig(file)
+            : l10n.aiSetSkillImpErrBig(file),
       );
       return;
   }
 
+  var skillMd = bytes;
+  var ignored = 0;
+  if (zip) {
+    try {
+      final contents = await readSkillZipInIsolate(bytes);
+      skillMd = contents.skillMd;
+      ignored = contents.ignored;
+    } on PackageProblemError catch (e) {
+      _log.warning('a skill zip was refused: ${e.problem.runtimeType}');
+      if (!context.mounted) return;
+      await _refuse(context, switch (e.problem) {
+        CodeNotAllowed(:final detail) => l10n.aiSetSkillImpErrCode(
+          file,
+          cleanSkillLine(detail),
+        ),
+        MissingManifest() => l10n.aiSetSkillImpErrNoMd(file),
+        PackageTooLarge() => l10n.aiSetSkillImpErrZipBig(file),
+        _ => l10n.aiSetSkillImpErrZip(file),
+      });
+      return;
+    }
+  }
+
   String? text;
   try {
-    text = utf8.decode(bytes);
+    text = utf8.decode(skillMd);
   } on FormatException {
     // Refused below.
   }
@@ -147,6 +182,7 @@ Future<void> _import(
     file: '$file · ${formatBytes(bytes.length, l10n.localeName)}',
     parsed: parsed,
     draft: draft,
+    ignored: ignored,
   );
   if (!agreed || !context.mounted) return;
 

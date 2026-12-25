@@ -21358,7 +21358,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillImport.
   ///
   /// In en, this message translates to:
-  /// **'Import from a file (.md)…'**
+  /// **'Import from a file (.md, .zip)…'**
   String get aiSetSkillImport;
 
   /// No description provided for @aiSetSkillImpFileType.
@@ -21508,7 +21508,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillImpErrNotMd.
   ///
   /// In en, this message translates to:
-  /// **'“{file}” is not an .md file.'**
+  /// **'“{file}” is not an .md or .zip file.'**
   String aiSetSkillImpErrNotMd(String file);
 
   /// No description provided for @aiSetSkillImpErrRead.
@@ -21522,6 +21522,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'“{file}” is larger than 64 KB, so Hilody does not read it.'**
   String aiSetSkillImpErrBig(String file);
+
+  /// No description provided for @aiSetSkillImpIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else was imported.'**
+  String aiSetSkillImpIgnored(int count);
+
+  /// No description provided for @aiSetSkillImpErrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” holds code ({entry}). A skill is only instructions and runs no code. If this is a plugin, install it in Settings › Plugins.'**
+  String aiSetSkillImpErrCode(String file, String entry);
+
+  /// No description provided for @aiSetSkillImpErrNoMd.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” has no SKILL.md at the top or in a single folder.'**
+  String aiSetSkillImpErrNoMd(String file);
+
+  /// No description provided for @aiSetSkillImpErrZipBig.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” is too large: at most 1 MB, and SKILL.md at most 64 KB.'**
+  String aiSetSkillImpErrZipBig(String file);
+
+  /// No description provided for @aiSetSkillImpErrZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the zip “{file}”.'**
+  String aiSetSkillImpErrZip(String file);
 
   /// No description provided for @aiSetSkillImpErrUtf8.
   ///

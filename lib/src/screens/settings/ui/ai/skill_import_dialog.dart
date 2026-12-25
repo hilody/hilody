@@ -21,6 +21,7 @@ Future<bool> confirmSkillImport(
   required String file,
   required SkillMdResult parsed,
   required SkillDraft draft,
+  required int ignored,
 }) async {
   // Where the dialog body scrolls, for its keys.
   final body = GlobalKey();
@@ -52,6 +53,7 @@ Future<bool> confirmSkillImport(
               file: file,
               parsed: parsed,
               draft: draft,
+              ignored: ignored,
             ),
           ),
           actions: [
@@ -180,11 +182,15 @@ class _ImportDetails extends ConsumerWidget {
     required this.file,
     required this.parsed,
     required this.draft,
+    required this.ignored,
   });
 
   final String file;
   final SkillMdResult parsed;
   final SkillDraft draft;
+
+  /// Files of a zip that were not read.
+  final int ignored;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -345,6 +351,7 @@ class _ImportDetails extends ConsumerWidget {
           ),
         if (parsed.removedInvisible)
           Text(l10n.aiSetSkillImpInvisible, style: note),
+        if (ignored > 0) Text(l10n.aiSetSkillImpIgnored(ignored), style: note),
         Text(l10n.aiSetSkillImpNote),
       ],
     );

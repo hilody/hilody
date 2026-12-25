@@ -568,7 +568,7 @@
   "aiSetSkillReloadBody": "Tải bản đã lưu thì phần bạn đang sửa sẽ mất.",
   "aiSetSkillReload": "Tải lại",
   "aiSetSkillReloadKeep": "Tiếp tục sửa",
-  "aiSetSkillImport": "Nhập từ tệp (.md)…",
+  "aiSetSkillImport": "Nhập từ tệp (.md, .zip)…",
   "aiSetSkillImpFileType": "Tệp skill",
   "aiSetSkillImpTitle": "Nhập skill “{name}”?",
   "@aiSetSkillImpTitle": {
@@ -631,7 +631,7 @@
     }
   },
   "aiSetSkillImpErrTitle": "Không nhập được skill",
-  "aiSetSkillImpErrNotMd": "“{file}” không phải tệp .md.",
+  "aiSetSkillImpErrNotMd": "“{file}” không phải tệp .md hoặc .zip.",
   "@aiSetSkillImpErrNotMd": {
     "placeholders": {
       "file": {
@@ -649,6 +649,49 @@
   },
   "aiSetSkillImpErrBig": "Tệp “{file}” lớn hơn 64 KB nên Hilody không đọc.",
   "@aiSetSkillImpErrBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpIgnored": "Gói còn {count, plural, other{{count} tệp khác}}. Hilody chỉ đọc SKILL.md nên các tệp đó không được nhập.",
+  "@aiSetSkillImpIgnored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpErrCode": "“{file}” có mã ({entry}). Skill chỉ là lời dặn, không chạy mã. Nếu đây là plugin, cài ở Cài đặt › Plugin.",
+  "@aiSetSkillImpErrCode": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrNoMd": "“{file}” không có SKILL.md ở gốc hoặc trong một thư mục duy nhất.",
+  "@aiSetSkillImpErrNoMd": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZipBig": "Gói “{file}” quá lớn: tối đa 1 MB, và SKILL.md tối đa 64 KB.",
+  "@aiSetSkillImpErrZipBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZip": "Không đọc được gói “{file}”.",
+  "@aiSetSkillImpErrZip": {
     "placeholders": {
       "file": {
         "type": "String"
