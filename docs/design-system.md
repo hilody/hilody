@@ -275,6 +275,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | The turntable of the phone player page | `NowPlayingScrollPage(turntable: NowPlayingTurntableParts(...))` over `nowPlayingTurntable` and `TurntableGeometry`; `KTurntableSlab`, `KTonearm` (the seek control) |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
+| One line cut at its start (a host: the end names the site) | `KTailText` |
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
 | Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is |

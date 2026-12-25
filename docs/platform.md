@@ -41,7 +41,10 @@ Additional platform helpers:
   `lib/src/platform/domain/web_view.dart`. `close()` loads `about:blank` (at
   most 1 s) before the view is destroyed; a page too busy to get there has its
   render process ended on Android (at most 1 s more), or the next page would
-  wait for it. Wait for `close()` before removing the widget: a stuck page
+  wait for it. `WebViewState.errorPage` is set while the engine draws its own
+  error page, also after `error` is gone, until a real page is on screen: keep
+  the view covered then. A load that ends without a page (■, download) brings
+  the error back. Wait for `close()` before removing the widget: a stuck page
   removed without it still blocks the next one until the app restarts.
   Dialogs and downloads of the page are handed to the caller. Tests use
   `test/support/fake_web_view.dart`.

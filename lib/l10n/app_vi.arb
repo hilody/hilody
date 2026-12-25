@@ -8838,6 +8838,82 @@
     }
   },
   "pluginsNoRepoWithPlugins": "Chưa có repository nào có plugin",
+  "pluginsWebClose": "Đóng",
+  "pluginsWebReload": "Tải lại",
+  "pluginsWebStop": "Dừng tải",
+  "pluginsWebAddress": "Địa chỉ trang",
+  "pluginsWebAddressTap": "Địa chỉ trang: {url}, chạm để sửa",
+  "@pluginsWebAddressTap": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebLoading": "Đang tải trang",
+  "pluginsWebBadAddress": "Địa chỉ không hợp lệ",
+  "pluginsWebHttpsOnly": "Hilody chỉ mở trang https",
+  "pluginsWebBack": "Quay lại",
+  "pluginsWebHome": "Trang chủ · Sắp có",
+  "pluginsWebFailedTitle": "Không mở được trang",
+  "pluginsWebFailedBody": "{host} không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.",
+  "@pluginsWebFailedBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebOfflineTitle": "Không có mạng.",
+  "pluginsWebOfflineBody": "Trang web cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
+  "pluginsWebUnsafeTitle": "Kết nối không an toàn",
+  "pluginsWebUnsafeBody": "Chứng chỉ của {host} không hợp lệ, nên Hilody không mở trang này.",
+  "@pluginsWebUnsafeBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebUnavailableBody": "Máy không có Android System WebView, hoặc đã bị tắt.",
+  "pluginsWebOpenBrowser": "Mở trong trình duyệt",
+  "pluginsWebOpenBrowserFailed": "Không mở được trình duyệt",
+  "pluginsWebPageGone": "Trang web gặp lỗi nên đã đóng",
+  "pluginsWebDialogBlock": "Chặn hộp thoại",
+  "pluginsWebDialogClose": "Đóng",
+  "pluginsWebDialogAccept": "Đồng ý",
+  "pluginsWebDownloadTitle": "Mở trong trình duyệt?",
+  "pluginsWebDownloadBody": "Hilody không tải tệp trong app. Mở link tải của {host} bằng trình duyệt.",
+  "@pluginsWebDownloadBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebMenu": "Tùy chọn",
+  "pluginsWebCopyLink": "Chép link",
+  "pluginsWebLinkCopied": "Đã chép link",
+  "pluginsWebShare": "Chia sẻ link…",
+  "pluginsWebClear": "Xoá dữ liệu trang web",
+  "pluginsWebClearTitle": "Xoá dữ liệu trang web?",
+  "pluginsWebClearBody": "Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.",
+  "pluginsWebClearConfirm": "Xoá",
+  "pluginsWebCleared": "Đã xoá dữ liệu trang web",
+  "pluginsWebClearFailed": "Không xoá được dữ liệu trang web",
+  "pluginsWebOpenInHilody": "Mở trong Hilody",
+  "pluginsWebCannotOpen": "Trang này không mở được trong Hilody",
+  "pluginsWebSourceLocked": "Nguồn này đang bị khoá ở bản Free",
+  "pluginsWebPickTitle": "Mở bằng plugin nào?",
+  "pluginsWebPickCaption": "{count, plural, other{{count} plugin đã cài nhận link này}}",
+  "@pluginsWebPickCaption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsWebOpenInApp": "Mở trong app",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

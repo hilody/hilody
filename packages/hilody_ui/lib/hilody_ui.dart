@@ -130,6 +130,7 @@ export 'src/widgets/k_suggestion_anchor.dart';
 export 'src/widgets/k_suggestion_list.dart';
 export 'src/widgets/k_streaming_dots.dart';
 export 'src/widgets/k_swipe_actions.dart';
+export 'src/widgets/k_tail_text.dart';
 export 'src/widgets/k_text_link.dart' show KTextLink, KTextLinkOverflow;
 export 'src/widgets/k_text_sweep.dart' show KSweepSpan, KTextSweep;
 export 'src/widgets/k_tonal_toggle_button.dart';

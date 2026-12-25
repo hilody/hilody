@@ -254,6 +254,127 @@ void main() {
     expect(platform.log, contains('reload'));
   });
 
+  testWidgets('the engine error page stays flagged until a real page', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    fail('https://a.test/x');
+    expect(session.state.errorPage, isFalse);
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.errorPage, isTrue);
+
+    await session.reload();
+    expect(session.state.error, isNull);
+    expect(session.state.errorPage, isTrue);
+    params().onProgressChanged!(controller(), 50);
+    await session.stop();
+    expect(session.state.error, WebErrorKind.hostLookup);
+    expect('${session.state.errorUrl}', 'https://a.test/x');
+
+    await session.reload();
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.errorPage, isFalse);
+    expect(session.state.error, isNull);
+  });
+
+  testWidgets('a retry given up with nothing on screen keeps its error', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    fail(_home, type: WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    await session.reload();
+    await session.stop();
+    expect(session.state.error, WebErrorKind.certificate);
+    expect(session.state.canGoBack, isFalse);
+  });
+
+  for (final (what, end) in <(String, Future<void> Function(WebViewSession))>[
+    ('is stopped', (session) => session.stop()),
+    (
+      'opens another app',
+      (_) async =>
+          params().shouldOverrideUrlLoading!(controller(), _action('intent:x')),
+    ),
+    (
+      'starts a download',
+      (_) async => params().onDownloadStarting!(
+        controller(),
+        DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+      ),
+    ),
+  ]) {
+    testWidgets('a retried page that $what before it is drawn is shown', (
+      tester,
+    ) async {
+      final session = await open(tester);
+      fail(_home);
+      commit(_home);
+      await tester.pump();
+      await session.reload();
+      await end(session);
+      // Nothing new on screen yet.
+      expect(session.state.error, WebErrorKind.hostLookup);
+
+      commit(_home);
+      await tester.pump();
+      expect(session.state.error, isNull);
+      expect(session.state.errorPage, isFalse);
+    });
+  }
+
+  testWidgets('the page gone back to is shown when it has the same address', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    // A form sent to its own address while the network is gone.
+    fail(_home);
+    commit(_home);
+    await tester.pump();
+    await session.goBack();
+    await session.stop();
+    commit(_home);
+    await tester.pump();
+    expect(session.state.error, isNull);
+    expect(session.state.errorPage, isFalse);
+  });
+
+  testWidgets('a retry given up over a hidden http page can be repeated', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit('http://a.test/p');
+    await tester.pump();
+    await session.reload();
+    await session.stop();
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['load $_home']);
+  });
+
+  testWidgets('a retry given up twice still loads its own address', (
+    tester,
+  ) async {
+    const other = 'https://b.test/';
+    final session = await open(tester);
+    fail(_home);
+    commit(_home);
+    await tester.pump();
+    await session.load(Uri.parse(other));
+    fail(other, type: WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    await session.reload();
+    await session.stop();
+    expect(session.state.error, WebErrorKind.certificate);
+
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['load $other']);
+  });
+
   testWidgets('a committed page that is not https is an error', (tester) async {
     final session = await open(tester);
     commit(_home);
@@ -290,6 +411,21 @@ void main() {
       fail(_home, type: type);
       expect(session.state.error, kind, reason: '$type');
     }
+  });
+
+  testWidgets('a lookup that failed without a network is offline', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    params().onReceivedError!(
+      controller(),
+      WebResourceRequest(url: WebUri(_home), isForMainFrame: true),
+      WebResourceError(
+        type: WebResourceErrorType.HOST_LOOKUP,
+        description: 'net::ERR_INTERNET_DISCONNECTED',
+      ),
+    );
+    expect(session.state.error, WebErrorKind.offline);
   });
 
   testWidgets('a bad certificate of another host changes nothing', (
