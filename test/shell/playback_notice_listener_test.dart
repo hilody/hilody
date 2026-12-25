@@ -69,7 +69,7 @@ void main() {
         false,
         'Hilody chưa đọc được tệp “Song”.',
       ),
-      (PlayFailureKind.gone, 1, false, 'Bỏ qua “Song”: không còn trên Audius'),
+      (PlayFailureKind.gone, 1, false, '“Song” không còn trên Audius.'),
       (
         PlayFailureKind.format,
         1,
@@ -467,7 +467,7 @@ void main() {
         remoteTracks: 1,
         remote: remote,
       );
-      await host.run(tester, () => host.h.play(start: 1));
+      await host.run(tester, () => host.h.playUnasked(start: 1));
       await host.run(
         tester,
         () async =>
@@ -1088,7 +1088,9 @@ void main() {
         final host = await pumpWithPlayer(
           tester,
           const PlaybackNoticeListener(child: Text('page')),
+          play: false,
         );
+        await host.run(tester, host.h.playUnasked);
         await tester.pump();
         await host.run(tester, () => host.h.c.setRepeatTimes(2));
         await host.run(
@@ -1119,7 +1121,10 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const PlaybackNoticeListener(child: Text('page')),
+      play: false,
     );
+    // An unasked song: its failure is skipped, so a skip bar comes first.
+    await host.run(tester, host.h.playUnasked);
     await tester.pump();
     Future<void> fail() async {
       host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));

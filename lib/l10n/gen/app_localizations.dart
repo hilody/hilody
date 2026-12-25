@@ -1472,6 +1472,18 @@ abstract class AppLocalizations {
   /// **'{source} hasn’t answered'**
   String playbackRowSourceNoAnswer(String source);
 
+  /// No description provided for @playbackRowRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the library'**
+  String get playbackRowRemoved;
+
+  /// No description provided for @playbackRowNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'No permission to read music'**
+  String get playbackRowNoPermission;
+
   /// No description provided for @playbackRowPlay.
   ///
   /// In en, this message translates to:
@@ -1767,6 +1779,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hilody can’t read the file of “{title}” yet.'**
   String playbackNoticeStoppedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeStoppedGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is no longer on {source}.'**
+  String playbackNoticeStoppedGone(String title, String source);
+
+  /// No description provided for @playbackNoticeStoppedRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” was removed from the library.'**
+  String playbackNoticeStoppedRemoved(String title);
+
+  /// No description provided for @playbackNoticeStoppedNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can no longer read your music.'**
+  String get playbackNoticeStoppedNoPermission;
+
+  /// No description provided for @playbackNoticeGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get playbackNoticeGrant;
 
   /// No description provided for @playbackNoticeStoppedRow.
   ///

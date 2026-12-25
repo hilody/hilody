@@ -227,7 +227,7 @@ void main() {
   test('a missing entry is skipped with one notice for the run', () async {
     await h.markMissing(h.tracks[0]);
     await h.markMissing(h.tracks[1]);
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     expect(h.c.queueState.current, 2);
     final skipped = h.notices.whereType<TrackSkipped>().single;
@@ -237,7 +237,7 @@ void main() {
 
   test('a load that throws in the engine posts a notice and skips', () async {
     h.engine.loadError = StateError('open failed');
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     expect(h.notices.whereType<TrackFailed>().first.title, 'T0');
     expect(h.engine.loads.length, greaterThan(1), reason: 'moved on');
@@ -246,7 +246,7 @@ void main() {
 
   test('every load failing stops at the failure cap', () async {
     h.engine.loadError = StateError('open failed');
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     expect(h.c.intent, PlayIntent.paused);
     expect(h.engine.loads, hasLength(3));
@@ -255,7 +255,7 @@ void main() {
   });
 
   test('a failed entry posts a notice and the queue moves on', () async {
-    await h.play();
+    await h.playUnasked();
     await h.settle();
     h.engine.emit(EngineFailed(h.loadedToken, 'bad file'));
     await h.settle();
@@ -292,7 +292,7 @@ void main() {
   test('all files failing stops after one failure per entry', () async {
     final small = await Harness.create(tracks: 3);
     addTearDown(small.close);
-    await small.play();
+    await small.playUnasked();
     await small.settle();
     for (var i = 0; i < 3; i++) {
       small.engine.emit(EngineFailed(small.loadedToken, 'bad'));
@@ -390,7 +390,7 @@ void main() {
       for (var i = 0; i < 35; i++) {
         await big.markMissing(big.tracks[i]);
       }
-      await big.play();
+      await big.playUnasked();
       await big.settle();
       expect(big.c.queueState.current, 35);
       expect(counter.calls, lessThanOrEqualTo(4));
@@ -585,7 +585,7 @@ void main() {
   test('a paired failure of current and handed next advances directly to the third track', () async {
     final gate = Completer<void>();
     h.engine.loadGate = gate.future;
-    await h.play();
+    await h.playUnasked();
     await pumpEventQueue();
     final first = h.loadedToken;
     final second = nextToken();
@@ -609,7 +609,7 @@ void main() {
     () async {
       final gate = Completer<void>();
       h.engine.loadGate = gate.future;
-      await h.play();
+      await h.playUnasked();
       await pumpEventQueue();
       final first = h.loadedToken;
       final second = nextToken();

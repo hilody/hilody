@@ -96,6 +96,11 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     PlayFailureKind.busy when named => l.playbackRowSourceNoAnswer(name),
     PlayFailureKind.offline =>
       named ? '${l.cloudNetwork} · $name' : l.cloudNetwork,
+    PlayFailureKind.removedFromLibrary => l.playbackRowRemoved,
+    PlayFailureKind.noPermission => l.playbackRowNoPermission,
+    PlayFailureKind.sourceRemoved => l.libraryRowPluginGone,
+    // Only the source, as on a locked row: a tap names Pro.
+    PlayFailureKind.sourceLocked => named ? name : l.libraryRowCannotPlay,
     PlayFailureKind.gone ||
     PlayFailureKind.busy ||
     PlayFailureKind.format ||
@@ -106,7 +111,8 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     // The error colour only where the user has to act.
     broken:
         failure.kind != PlayFailureKind.busy &&
-        failure.kind != PlayFailureKind.offline,
+        failure.kind != PlayFailureKind.offline &&
+        failure.kind != PlayFailureKind.sourceLocked,
     message: line,
     blocksPlayback: false,
     fromFailure: true,

@@ -9,6 +9,18 @@ enum PlayFailureKind {
   refused,
   busy,
   offline,
+
+  /// Taken out of the library, or its folder was removed.
+  removedFromLibrary,
+
+  /// Its plugin is no longer installed.
+  sourceRemoved,
+
+  /// The free edition does not play this source.
+  sourceLocked,
+
+  /// The system took the permission to read music files.
+  noPermission,
 }
 
 /// Why a song could not play; [sourceName] is set for a song of a source.

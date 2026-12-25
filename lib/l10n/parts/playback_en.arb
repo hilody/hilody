@@ -173,6 +173,8 @@
       }
     }
   },
+  "playbackRowRemoved": "Removed from the library",
+  "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
   "playbackRowMoveUpNext": "Move up next",
   "playbackRowAlreadyNext": "Already up next",
@@ -423,6 +425,27 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” is no longer on {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” was removed from the library.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedNoPermission": "Hilody can no longer read your music.",
+  "playbackNoticeGrant": "Allow",
   "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
   "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",

@@ -12,7 +12,16 @@ Future<LocalFileState> checkLocalFile(
   String path, {
   Duration limit = const Duration(seconds: 2),
   Future<bool> Function(String path)? exists,
+  Future<bool> Function()? audioBlocked,
 }) async {
+  // Asked first: without the permission a path may still "exist".
+  try {
+    if (await audioBlocked?.call().timeout(limit) ?? false) {
+      return LocalFileState.noPermission;
+    }
+  } on Object catch (e) {
+    _log.warning('permission check failed: ${e.runtimeType}');
+  }
   try {
     final found = await (exists ?? (p) => File(p).exists())(path)
         .timeout(limit, onTimeout: () => false);

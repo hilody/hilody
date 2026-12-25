@@ -238,11 +238,17 @@ stale events and repeat-one loops.
 | `player_controller_silence.dart` | Pause-at-volume-0 hold (`silenceHeld`) and bounded resume |
 
 - **Songs that fail to open:** a local file is asked about after the failure
-  (`LocalFileCheck`, 2 s; gone or unreadable). The song is skipped and told in
-  one notice per run of skips. After 3 failures in a row, or when no untried
-  entry is left, playback rests `paused` at 0:00 on the last one
-  (`StoppedAtFailure`) until the user acts. Songs the library already knows
-  are unplayable are passed over without counting.
+  (`LocalFileCheck`, 2 s; gone or unreadable).
+- **The asked song stops, the rest skip:** `_askedEntry` is the entry the user
+  asked for and that has not opened since (a tapped list without shuffle, a
+  queue row, Play on an unopened entry, Previous). It failing, or being known
+  unplayable before the open, rests playback `paused` at 0:00 on it
+  (`StoppedAtFailure`, with `next` and, for a refusal, `retry`). A shuffled
+  start, an AI list, Next and playback moving by itself ask for nothing.
+- **Skips:** any other song is skipped and told in one notice per run of skips.
+  After 3 failures in a row, or when no untried entry is left, playback rests
+  the same way on the last one. Songs the library already knows are
+  unplayable are passed over without counting.
 - **Where the reason stays:** `play_failure_providers.dart` reads the
   `failures` stream (empty until the player exists) and `ui/track_block.dart`
   turns a reason into words: third line of song rows, grid cards and queue rows
@@ -259,7 +265,8 @@ stale events and repeat-one loops.
   60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
   -> `PausedSourceBusy`; `offline` blocks all remote entries (`PausedOffline`).
   User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
-  auto-open while paused or blocked.
+  auto-open while paused or blocked. `PausedOffline` and `PausedSourceBusy`
+  carry `next` when a later entry exists.
 - **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
   (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
   repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker

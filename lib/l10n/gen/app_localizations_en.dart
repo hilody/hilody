@@ -941,6 +941,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playbackRowRemoved => 'Removed from the library';
+
+  @override
+  String get playbackRowNoPermission => 'No permission to read music';
+
+  @override
   String get playbackRowPlay => 'Play this track';
 
   @override
@@ -1181,6 +1187,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String playbackNoticeStoppedUnreadable(String title) {
     return 'Hilody can’t read the file of “$title” yet.';
   }
+
+  @override
+  String playbackNoticeStoppedGone(String title, String source) {
+    return '“$title” is no longer on $source.';
+  }
+
+  @override
+  String playbackNoticeStoppedRemoved(String title) {
+    return '“$title” was removed from the library.';
+  }
+
+  @override
+  String get playbackNoticeStoppedNoPermission =>
+      'Hilody can no longer read your music.';
+
+  @override
+  String get playbackNoticeGrant => 'Allow';
 
   @override
   String get playbackNoticeStoppedRow =>

@@ -496,6 +496,8 @@
   "playbackRowFileMissing": "Không tìm thấy tệp",
   "playbackRowFileUnreadable": "Chưa đọc được tệp",
   "playbackRowSourceNoAnswer": "{source} chưa trả lời",
+  "playbackRowRemoved": "Đã loại khỏi thư viện",
+  "playbackRowNoPermission": "Thiếu quyền đọc nhạc",
   "playbackRowPlay": "Phát bài này",
   "playbackRowMoveUpNext": "Đưa lên tiếp theo",
   "playbackRowAlreadyNext": "Đã ở ngay tiếp theo",
@@ -746,6 +748,27 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” không còn trên {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” đã được loại khỏi thư viện.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedNoPermission": "Hilody không còn quyền đọc nhạc.",
+  "playbackNoticeGrant": "Cấp quyền",
   "playbackNoticeStoppedRow": "3 bài liền không phát được: đã tạm dừng.",
   "playbackNoticeStoppedRowMissing": "3 bài liền không tìm thấy tệp: đã tạm dừng.",
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",

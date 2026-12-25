@@ -293,6 +293,10 @@ void main() {
       (PlayFailureKind.refused, l.libraryRowCannotPlay, true),
       (PlayFailureKind.busy, l.playbackRowSourceNoAnswer('Audius'), false),
       (PlayFailureKind.offline, '${l.cloudNetwork} · Audius', false),
+      (PlayFailureKind.removedFromLibrary, 'Removed from the library', true),
+      (PlayFailureKind.sourceRemoved, l.libraryRowPluginGone, true),
+      (PlayFailureKind.sourceLocked, 'Audius', false),
+      (PlayFailureKind.noPermission, 'No permission to read music', true),
     ]) {
       final block = failureBlock(l, PlayFailure(kind, sourceName: 'Audius'));
       expect((block.line, block.broken), (line, broken), reason: kind.name);

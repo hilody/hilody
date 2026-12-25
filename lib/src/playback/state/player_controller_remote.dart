@@ -300,8 +300,10 @@ extension _Remote on PlayerController {
 
   PlaybackPaused _pausedNotice(_Block b) {
     final f = b.failure;
+    final entryId = _queue.currentItem?.entryId;
+    final next = entryId == null ? null : _nextAfter(entryId);
     return switch (f.kind) {
-      RemoteFailureKind.offline => PausedOffline(retry: _retry),
+      RemoteFailureKind.offline => PausedOffline(retry: _retry, next: next),
       RemoteFailureKind.rateLimited => PausedRateLimited(
         sourceName: f.sourceName,
         pauseLength: f.pauseLength ?? Duration(milliseconds: b.lengthMs),
@@ -310,7 +312,11 @@ extension _Remote on PlayerController {
       ),
       RemoteFailureKind.needsConfig || RemoteFailureKind.authRequired =>
         PausedNeedsConfig(sourceName: f.sourceName, origin: f.origin),
-      _ => PausedSourceBusy(sourceName: f.sourceName, retry: _retry),
+      _ => PausedSourceBusy(
+        sourceName: f.sourceName,
+        retry: _retry,
+        next: next,
+      ),
     };
   }
 
