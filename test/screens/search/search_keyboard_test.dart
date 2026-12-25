@@ -1,12 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/library_search_provider.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/online/ui/rows/query_row.dart';
+import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/search/search_routes.dart';
 import 'package:hilody/src/screens/search/state/search_focus.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shell/support/desktop_now_playing_host.dart';
 import '../../support/fake_playback_commands.dart';
 import 'search_test_support.dart';
 
@@ -203,5 +207,34 @@ void main() {
     expect(_text(h), '');
     expect(h.location, '/search');
     await h.end();
+  });
+
+  testWidgets('Space in the field leaves the playing song alone', (
+    tester,
+  ) async {
+    final host = await pumpDesktopShell(
+      tester,
+      routes: [searchRoute()],
+      overrides: [librarySearchProvider.overrideWithValue(FakeSearch())],
+    );
+    host.routerRef.go('/search');
+    await tester.pumpAndSettle();
+    Future<void> space() async {
+      await tester.runAsync(() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await host.h.settle();
+      });
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    final field = tester.widget<TextField>(find.byType(TextField)).focusNode!;
+    expect(field.hasFocus, isTrue);
+    await space();
+    expect(host.h.c.intent, PlayIntent.paused);
+    // The same key outside the field does play.
+    field.unfocus();
+    await tester.pump();
+    await space();
+    expect(host.h.c.intent, PlayIntent.playing);
   });
 }
