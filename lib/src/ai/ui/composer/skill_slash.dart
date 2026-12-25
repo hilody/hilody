@@ -126,11 +126,13 @@ class SkillSlashList extends StatelessWidget {
       emptyText: l10n.aiChatSkillNoMatch(query),
       selected: selected,
       onChoose: onChoose,
-      footerAction: KSuggestionAction(
-        label: l10n.aiChatSkillManage,
-        icon: KIcons.settings,
-        onTap: onManage,
-      ),
+      footerActions: [
+        KSuggestionAction(
+          label: l10n.aiChatSkillManage,
+          icon: KIcons.settings,
+          onTap: onManage,
+        ),
+      ],
       items: [
         for (final skill in items)
           KSuggestion(
