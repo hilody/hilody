@@ -7,7 +7,7 @@ class ProxyLimits {
     this.chunkBytes = 8 * 1024 * 1024,
     this.readBytes = 64 * 1024,
     this.markerScan = 64 * 1024,
-    this.maxTagBytes = 1024 * 1024,
+    this.maxTagBytes = 16 * 1024 * 1024,
     this.minChunkProgress = 256 * 1024,
     this.openDeadline = const Duration(seconds: 41),
     this.resolveDeadline = const Duration(seconds: 26),
@@ -54,6 +54,9 @@ class ProxyLimits {
   final int chunkBytes;
   final int readBytes;
   final int markerScan;
+
+  /// The longest ID3 tag sniffed through; large covers reach ~15 MiB. The head
+  /// stays in memory until a body has sent it.
   final int maxTagBytes;
   final int minChunkProgress;
 

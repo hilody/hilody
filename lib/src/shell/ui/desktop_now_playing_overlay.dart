@@ -26,7 +26,10 @@ const Curve nowPlayingSlideCurve = Cubic(0.65, 0.05, 0.36, 1);
 /// region is drawn again under the leaving screen. Under reduced motion both
 /// happen at once.
 class DesktopNowPlayingOverlay extends ConsumerStatefulWidget {
-  const DesktopNowPlayingOverlay({super.key});
+  const DesktopNowPlayingOverlay({super.key, this.escFirst});
+
+  /// See [DesktopNowPlaying.escFirst].
+  final bool Function()? escFirst;
 
   @override
   ConsumerState<DesktopNowPlayingOverlay> createState() =>
@@ -126,7 +129,7 @@ class _DesktopNowPlayingOverlayState
       // Opaque to pointers, so nothing reaches the region underneath.
       child: Listener(
         behavior: HitTestBehavior.opaque,
-        child: const DesktopNowPlaying(),
+        child: DesktopNowPlaying(escFirst: widget.escFirst),
       ),
     );
   }

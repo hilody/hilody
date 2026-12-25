@@ -21,6 +21,7 @@ class DesktopHistoryInput extends StatefulWidget {
     required this.focusNode,
     required this.child,
     this.interceptBack,
+    this.interceptEsc,
     this.onKey,
   });
 
@@ -31,9 +32,12 @@ class DesktopHistoryInput extends StatefulWidget {
   final FocusNode focusNode;
   final Widget child;
 
-  /// Asked before a Back (Esc, the mouse Back button) walks the history: true
-  /// means something else took it (the Now Playing overlay closed).
+  /// Asked before the mouse Back button walks the history: true means
+  /// something else took it (the Now Playing overlay closed).
   final bool Function()? interceptBack;
+
+  /// The same for Esc, which also closes what Back leaves alone (the Queue).
+  final bool Function()? interceptEsc;
 
   /// Offered every key event that bubbled up here and is not a history key
   /// (a focused widget below had its chance first, so a slider keeps its
@@ -142,7 +146,7 @@ class _DesktopHistoryInputState extends State<DesktopHistoryInput> {
       return KeyEventResult.ignored;
     }
     if (DesktopHistoryInput.textFieldFocused()) return KeyEventResult.ignored;
-    DesktopHistoryInput.escBack(event, widget.history, widget.interceptBack);
+    DesktopHistoryInput.escBack(event, widget.history, widget.interceptEsc);
     return KeyEventResult.handled;
   }
 
