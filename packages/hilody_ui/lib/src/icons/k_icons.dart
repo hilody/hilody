@@ -172,6 +172,13 @@ abstract final class KIcons {
   static const IconData add = FluentIcons.add_24_regular;
   static const IconData download = FluentIcons.arrow_download_24_regular;
   static const IconData downloadOff = FluentIcons.arrow_download_off_24_regular;
+
+  /// A song that has a copy on this device: its state mark.
+  static const IconData localCopyFilled =
+      FluentIcons.arrow_circle_down_24_filled;
+
+  /// The same, where nothing is ready yet or as a heading.
+  static const IconData localCopy = FluentIcons.arrow_circle_down_24_regular;
   static const IconData upload = FluentIcons.arrow_upload_24_regular;
   static const IconData eye = FluentIcons.eye_24_regular;
   static const IconData remove = FluentIcons.subtract_24_regular;
@@ -313,6 +320,9 @@ abstract final class KIcons {
 
   /// No network connection (online search failure state).
   static const IconData offlineNetwork = FluentIcons.wifi_off_24_regular;
+
+  /// Waiting for Wi-Fi.
+  static const IconData wifi = FluentIcons.wifi_1_24_regular;
 
   /// The source's server cannot be reached (online search failure state).
   static const IconData serverUnreachable = FluentIcons.cloud_off_24_regular;
