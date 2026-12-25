@@ -13,16 +13,11 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/playback/domain/now_playing.dart';
-import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_skin_random.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
-import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
-import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
@@ -201,6 +196,7 @@ void main() {
 
       final good = result.byId[goodId]!;
       expect(good.isReadable, isTrue);
+      expect(await good.readManifest!(), utf8.encode('{}'));
       expect(await good.readAsset!('t.png'), isNotNull);
       expect(await good.readPreview!('seekbar-light.png'), isNotNull);
       expect(await good.readPreview!('preview/seekbar-dark.png'), isNotNull);

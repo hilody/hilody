@@ -4,11 +4,14 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../database/state/database_providers.dart';
 import '../../platform/domain/settings_store.dart';
-import '../../platform/domain/setting.dart' show readSetting;
+import '../../platform/domain/setting.dart' show readSetting, writeSetting;
 import '../../platform/state/device_id_provider.dart';
 import '../../platform/state/settings_providers.dart';
+import '../data/track_info_rows.dart';
 import '../domain/listen_accumulator.dart' show ListenRule;
+import '../domain/outside_listens.dart';
 import '../domain/playback_settings.dart';
 import 'listen_recorder.dart';
 import 'playback_data_providers.dart';
@@ -26,10 +29,27 @@ final listenRecorderProvider = Provider<ListenRecorder>((ref) {
     // Read at each check, so a change applies to the next one.
     rule: () => readListenRule(store),
     historyEnabled: () => readSetting(store, historyEnabledSetting),
+    trackOf: (id) async {
+      final rows = await loadTrackInfos(ref.read(appDatabaseProvider), [id]);
+      return rows.isEmpty ? null : (durationMs: rows.first.durationMs);
+    },
+    clearedRanges: () => readSetting(store, clearedRangesSetting),
+    // Flushed at once: a range lost with the process would let a late listen
+    // bring deleted history back.
+    saveClearedRanges: (ranges) async {
+      await writeSetting(store, clearedRangesSetting, ranges);
+      await store.flush();
+    },
   );
   ref.onDispose(() => unawaited(recorder.close()));
   return recorder;
 });
+
+/// For listens made outside this app's player; the same recorder, so they keep
+/// their order with history clears.
+final outsideListensProvider = Provider<OutsideListens>(
+  (ref) => ref.watch(listenRecorderProvider),
+);
 
 Object? _warnedListenRule;
 
