@@ -82,7 +82,7 @@ void main() {
     test('accents, case, đ and decomposed input all match', () async {
       final id = await add('Đừng Làm');
       await add('Other');
-      for (final q in ['dung lam', 'ĐỪNG', 'đừng làm']) {
+      for (final q in ['dung lam', 'ĐỪNG', '\u0111u\u031b\u0300ng la\u0300m']) {
         expect(await songs(q), [id], reason: q);
       }
     });
