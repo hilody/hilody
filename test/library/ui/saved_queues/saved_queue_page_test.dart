@@ -415,6 +415,19 @@ void main() {
       await _pump(t, _q(), store: store);
       expect(find.text(l10nOf(t).libraryLoadFailed), findsOneWidget);
     });
+
+    testWidgets('Try again reads it again', (t) async {
+      final store = FakeSavedQueueStore([_q()])..failReads = true;
+      await _pump(t, _q(), store: store);
+      store.failReads = false;
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(l10nOf(t).libraryLoadFailed), findsOneWidget);
+
+      await t.tap(find.text(l10nOf(t).libraryRetry));
+      await t.pumpAndSettle();
+      expect(find.text(l10nOf(t).libraryLoadFailed), findsNothing);
+      expect(find.byType(SavedQueueHero), findsOneWidget);
+    });
   });
 
   group('themes', () {
