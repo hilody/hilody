@@ -1,6 +1,7 @@
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
+import '../../../../playback/domain/skin_seek_style.dart';
 
 /// Style names, the same ones the Appearance row shows.
 String seekBarStyleTitle(AppLocalizations l10n, SeekBarStyle style) =>
@@ -13,6 +14,14 @@ String seekBarStyleTitle(AppLocalizations l10n, SeekBarStyle style) =>
       SeekBarStyle.strands => l10n.settingsSeekBarStyleStrands,
       SeekBarStyle.flat => l10n.settingsSeekBarFlat,
     };
+
+/// The name of the kind of style [skin] is drawn on.
+String seekBarSkinBaseTitle(
+  AppLocalizations l10n,
+  InstalledSkinSeekStyle skin,
+) => skin.isScene
+    ? l10n.skinsSeekBarBaseScene
+    : seekBarStyleTitle(l10n, skin.base);
 
 /// The name of the style that is drawn: a plugin's own name, else the
 /// built-in one. A stored plugin that is missing or unreadable is drawn as

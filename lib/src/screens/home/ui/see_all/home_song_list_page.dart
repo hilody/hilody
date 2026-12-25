@@ -7,7 +7,7 @@ import '../../../../library/state/home/home_see_all_list.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../../library/ui/browse/page_ticker_listener.dart';
 import '../../../../library/ui/browse/play_actions.dart';
-import '../../../../library/ui/browse/play_shuffle_buttons.dart';
+import '../../../../library/ui/browse/play_count_bar.dart';
 import '../../../../library/ui/detail/detail_header.dart';
 import '../../../../library/ui/selection/select_all_claim.dart';
 import '../../../../library/ui/songs/song_tile.dart';
@@ -99,7 +99,13 @@ class _HomeSongListPageState extends ConsumerState<HomeSongListPage>
               child: chips,
             ),
           if (state.ready && state.keys.isNotEmpty)
-            _Bar(state: state, playContext: playContext),
+            PlayCountBar(
+              label: AppLocalizations.of(context)
+                  .librarySongCount(state.keys.length),
+              onPlay: () => playAll(ref, context, state.keys, playContext),
+              onShuffle: () =>
+                  shuffleAll(ref, context, state.keys, playContext),
+            ),
           Expanded(
             child: HomeSeeAllBody<TrackId, TrackInfo>(
               state: state,
@@ -138,55 +144,6 @@ class _HomeSongListPageState extends ConsumerState<HomeSongListPage>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// `[▶] [⤮] · N songs`, the bar of the library song lists without sort and
-/// filter: the order is the shelf's.
-class _Bar extends ConsumerWidget {
-  const _Bar({required this.state, required this.playContext});
-
-  final HomeSeeAllState<TrackId, TrackInfo> state;
-  final PlayContext playContext;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final ids = state.keys;
-    final enabled = ids.isNotEmpty;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: libraryBarGutter(context)),
-      child: SizedBox(
-        height: KListSortFilterBar.height,
-        child: Row(
-          children: [
-            PlayShuffleButtons(
-              playLabel: l10n.libraryPlayAll,
-              onPlay: enabled
-                  ? () => playAll(ref, context, ids, playContext)
-                  : null,
-              onShuffle: enabled
-                  ? () => shuffleAll(ref, context, ids, playContext)
-                  : null,
-            ),
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(left: KSpace.x3),
-                child: Text(
-                  l10n.librarySongCount(ids.length),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

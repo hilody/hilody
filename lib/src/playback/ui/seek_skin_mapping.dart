@@ -29,6 +29,7 @@ KSeekSkin skinBaseOf(spec.SeekbarSpec seekbar) => KSeekSkin(
   secondary: _colourOf(seekbar.secondary),
   baseline: seekbar.baseline,
   glow: seekbar.glow,
+  scenePending: seekbar.track is spec.SceneTrack,
 );
 
 /// The skin of [seekbar] with the images in [decoded]. A thumb or emitter
@@ -42,11 +43,23 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
   final thumbImage = decoded.thumb;
   final emitter = seekbar.emitter;
   final emitterImage = decoded.emitter;
+  final track = seekbar.track;
+  final rest = decoded.sceneRest;
+  final played = decoded.scenePlayed;
   return KSeekSkin(
     primary: base.primary,
     secondary: base.secondary,
     baseline: base.baseline,
     glow: base.glow,
+    // A picture that failed to decode leaves the flat line, not a gap.
+    scene: track is spec.SceneTrack && rest != null && played != null
+        ? KSeekScene(
+            rest: rest,
+            played: played,
+            tileWidth: track.tileWidth,
+            restTint: _colourOf(track.restTint),
+          )
+        : null,
     thumb: thumb is spec.SpriteThumb && thumbImage != null
         ? KSpriteThumb(
             image: thumbImage,

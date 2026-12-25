@@ -32,7 +32,7 @@ void main() {
               onBack: () {},
               onSubmitted: (_) {},
               onChanged: (_) {},
-              onEscapeWhenEmpty: () {},
+              onEscapeWhenEmpty: (_) {},
               onArrowDown: () => hasRow,
             ),
           ),

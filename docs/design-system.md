@@ -333,6 +333,9 @@ Never use radio buttons. Choose the control by what the user picks:
 - Confirmations before changing a choice go through the `confirm:` callback of
   `showSelectionPicker` so cancelling keeps the picker open (never pop then ask).
 
+Seek bar ★: besides Lượn, Thanh phẳng and the skins built on them, scene skins
+(`track.kind: scene`) are eligible, since their pictures need no waveform.
+
 ### User rules for selection rows (word for word from the workspace rules; pointers to workspace files kept as written)
 
 > ## Fallback mark ★ (user 2026-11-25, changed 2026-12-03: passive mark, set elsewhere)
