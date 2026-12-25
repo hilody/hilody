@@ -26,6 +26,7 @@ export 'src/cloud/song_refresh_provider.dart';
 export 'src/cloud/source_error.dart';
 export 'src/cloud/storage_provider.dart';
 export 'src/cloud/sidecar_match.dart';
+export 'src/local_audio_rules.dart';
 export 'src/net/source_address.dart';
 export 'src/net/source_http_types.dart';
 export 'src/net/source_net_error.dart';

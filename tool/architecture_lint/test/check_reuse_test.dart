@@ -158,6 +158,18 @@ void main() {
     }
   });
 
+  test('the three scripts name every source package', () {
+    final repoRoot = p.dirname(p.dirname(p.normalize(script)));
+    final packages = _sourcePackages(repoRoot);
+    final line = RegExp(r'^source_packages=\(([^)\n]*)\)$', multiLine: true);
+    for (final name in ['check', 'check_reuse', 'repeat_tests.sh']) {
+      final text = File(p.join(repoRoot, 'tool', name)).readAsStringSync();
+      final found = line.allMatches(text).toList();
+      expect(found, hasLength(1), reason: name);
+      expect(found.single[1]!.split(' '), packages, reason: name);
+    }
+  });
+
   test('a clean tree passes and counts the rules', () {
     final r = check(repo({'lib/a.dart': 'void main() {}\n'}));
     expect(r.exitCode, 0, reason: out(r));
@@ -274,20 +286,16 @@ void main() {
     });
 
     test('hilody_source_api is in the lib and test scopes', () {
-      final lib = check(
-        repo({'packages/hilody_source_api/lib/a.dart': '$hit\n'}),
-      );
-      expect(lib.exitCode, 1);
-      expect(
-        out(lib),
-        contains('packages/hilody_source_api/lib/a.dart:1: [$ruleId]'),
-      );
       const sleep = 'Future<void> f() => Future<void>.delayed(d5);\n';
-      final test = check(
-        repo({'packages/hilody_source_api/test/a_test.dart': sleep}),
-      );
-      expect(test.exitCode, 1);
-      expect(out(test), contains('[test-real-sleep]'));
+      final repoRoot = p.dirname(p.dirname(p.normalize(script)));
+      for (final name in _sourcePackages(repoRoot)) {
+        final lib = check(repo({'packages/$name/lib/a.dart': '$hit\n'}));
+        expect(lib.exitCode, 1, reason: name);
+        expect(out(lib), contains('packages/$name/lib/a.dart:1: [$ruleId]'));
+        final test = check(repo({'packages/$name/test/a_test.dart': sleep}));
+        expect(test.exitCode, 1, reason: name);
+        expect(out(test), contains('[test-real-sleep]'));
+      }
     });
 
     test('a rule only looks inside its scope', () {
@@ -435,6 +443,21 @@ const _alternatives = {
   'test-settle-def': 8,
   'test-real-sleep': 5,
 };
+
+/// Every hilody_* package is a source package, but the design system and the
+/// extension list of the app.
+List<String> _sourcePackages(String repoRoot) {
+  const others = {'hilody_ui', 'hilody_extensions'};
+  return [
+    for (final d in Directory(
+      p.join(repoRoot, 'packages'),
+    ).listSync().whereType<Directory>())
+      if (p.basename(d.path).startsWith('hilody_') &&
+          !others.contains(p.basename(d.path)) &&
+          File(p.join(d.path, 'pubspec.yaml')).existsSync())
+        p.basename(d.path),
+  ]..sort();
+}
 
 ProcessResult _run(String script, List<String> args) =>
     Process.runSync('bash', [script, ...args]);

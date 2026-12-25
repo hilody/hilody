@@ -1,0 +1,49 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "album": {
+      "song": [
+        {
+          "id": "tr-5000",
+          "album": "Divide 0",
+          "albumId": "al-554",
+          "artist": "Ed Sheeran",
+          "artistId": "ar-52",
+          "artists": [
+            {
+              "id": "ar-52",
+              "name": "Ed Sheeran"
+            }
+          ],
+          "displayArtist": "Ed Sheeran",
+          "albumArtists": [
+            {
+              "id": "ar-52",
+              "name": "Ed Sheeran"
+            }
+          ],
+          "displayAlbumArtist": "Ed Sheeran",
+          "contributors": [],
+          "bitRate": 17,
+          "contentType": "audio/mpeg",
+          "created": "2026-12-11T22:13:53.230980788+07:00",
+          "duration": 1,
+          "genres": [],
+          "isDir": false,
+          "isVideo": false,
+          "parent": "al-554",
+          "path": "Ed Sheeran/Divide 0/01 - Song 0-0-1.mp3",
+          "size": 2485,
+          "suffix": "mp3",
+          "title": "Edited Title",
+          "track": 1,
+          "type": "music",
+          "year": 2017,
+          "musicBrainzId": "",
+          "isrc": [],
+          "replayGain": null
+        }
+      ]
+    }
+  }
+}

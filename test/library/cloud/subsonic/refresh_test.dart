@@ -13,14 +13,12 @@ import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_subsonic/testing.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
-import '../../../storage/subsonic/server.dart';
 
 import '../../../support/test_cloud_connections.dart';
 
@@ -114,7 +112,7 @@ void main() {
         },
       ],
     };
-    server = Server();
+    server = Server(addTearDown);
     await server.start((r) {
       if (r.uri.path.endsWith('getCoverArt.view')) {
         r.response

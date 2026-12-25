@@ -14,10 +14,8 @@ import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
+import 'package:hilody_subsonic/hilody_subsonic.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 

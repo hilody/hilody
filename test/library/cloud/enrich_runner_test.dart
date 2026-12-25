@@ -27,14 +27,13 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/cover_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_subsonic/testing.dart';
+import 'package:hilody_subsonic/testing.dart' as subsonic_server;
 import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';
-import '../../storage/subsonic/server.dart' as subsonic_server;
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
@@ -516,12 +515,12 @@ void main() {
     addTearDown(() => cacheDir.delete(recursive: true));
 
     final subCalls = <String>[];
-    final failServer = subsonic_server.Server();
+    final failServer = subsonic_server.Server(addTearDown);
     await failServer.start((r) {
       subCalls.add('fail:${r.uri.queryParameters['id']}');
       r.response.statusCode = 500;
     });
-    final okServer = subsonic_server.Server();
+    final okServer = subsonic_server.Server(addTearDown);
     await okServer.start((r) {
       subCalls.add('ok:${r.uri.queryParameters['id']}');
       r.response.statusCode = 200;
@@ -937,7 +936,7 @@ void main() {
     addTearDown(() => cacheDir.delete(recursive: true));
 
     final subCalls = <String>[];
-    final server = subsonic_server.Server();
+    final server = subsonic_server.Server(addTearDown);
     await server.start((r) {
       subCalls.add(r.uri.queryParameters['id'] ?? '');
       r.response.statusCode = 200;

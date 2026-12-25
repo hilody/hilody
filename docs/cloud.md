@@ -1,7 +1,7 @@
 # Cloud sources
 
 Read when changing user-source HTTP (`packages/hilody_source_api/lib/src/net/`), Subsonic/WebDAV
-adapters (`lib/src/storage/data/{subsonic,webdav}/`), cloud accounts, sync, range
+adapters (`packages/hilody_{subsonic,webdav}/`), cloud accounts, sync, range
 tags, cloud playback/lyrics, cloud browse (`lib/src/library/{domain,data,state}/cloud/`),
 or cloud UI (`lib/src/online/ui/cloud/`, `Settings › Library › Cloud`, first run).
 Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
@@ -132,7 +132,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `SubsonicSource` and `WebDavSource`
-  (`lib/src/storage/data/`) build the providers and their browse adapters.
+  (`packages/hilody_subsonic/`, `packages/hilody_webdav/`) build the providers
+  and their browse adapters.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
   >= 1 hit or no samples -> address-only change; all not-found -> atomic rebase
@@ -267,7 +268,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 ## Subsonic adapter
 
-Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
+Code: `packages/hilody_subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 - **Passive adapter:** `StorageProvider` and `SongRefreshProvider` (no scheduled
   job, scanner, folder tree, or cursor; folder calls return protocol error).
@@ -313,7 +314,7 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 ## WebDAV adapter and range tags
 
-Code: `lib/src/storage/data/webdav/`,
+Code: `packages/hilody_webdav/`,
 `lib/src/library/{domain,data}/cloud/{range_tags,webdav}/`.
 
 Root Depth 0 probes resource type, mtime, size, etag, ownCloud file ID, Nextcloud
@@ -350,7 +351,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
   <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
   HTTP 200 (`noRange`) to that file. WebDAV listing and `CloudSidecars` reuse
-  `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
+  `posix_path.dart` and `local_audio_rules.dart` of `hilody_source_api` (`isAudioPath`,
   `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
   excluding `.mp4`) and skipped folders (including `@Recycle`) match local
   scans. On a complete listing, previously scanned rows newly excluded by these
