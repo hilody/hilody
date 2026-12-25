@@ -11255,6 +11255,8 @@
   "@aiChatSkillNone": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
+  "aiChatSkillStore": "Find in the store",
+  "@aiChatSkillStore": {},
   "aiChatSkillManageMore": "Manage skills…",
   "@aiChatSkillManageMore": {},
   "aiChatSkillBroken": "Bad variable · fix it in Settings",
@@ -12386,6 +12388,14 @@
     }
   },
   "aiSetStoreTitle": "Skill store",
+  "aiSetStoreSection": "From the store",
+  "@aiSetStoreSection": {},
+  "aiSetStoreButton": "Store",
+  "@aiSetStoreButton": {},
+  "aiSetStoreSectionEmpty": "No skills installed from the store.",
+  "@aiSetStoreSectionEmpty": {},
+  "aiSetStoreRowNew": "New version",
+  "@aiSetStoreRowNew": {},
   "aiSetStoreSearchHint": "Search name, description, author",
   "aiSetStoreNewer": "{count, plural, one{1 skill needs a newer Hilody} other{{count} skills need a newer Hilody}}",
   "@aiSetStoreNewer": {

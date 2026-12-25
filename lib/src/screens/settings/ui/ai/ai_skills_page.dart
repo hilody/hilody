@@ -17,6 +17,7 @@ import '../settings_scaffold.dart';
 import 'skill_export_flow.dart';
 import 'skill_import_flow.dart';
 import 'skill_slash_switch.dart';
+import 'store_skills_section.dart';
 
 final _log = Logger('settings.ai_skills');
 
@@ -81,6 +82,7 @@ class AiSkillsPage extends ConsumerWidget {
               ),
           ],
         ),
+        const StoreSkillsSection(),
       ],
     );
   }

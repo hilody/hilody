@@ -1808,6 +1808,8 @@
   "@aiChatSkillNone": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
+  "aiChatSkillStore": "Find in the store",
+  "@aiChatSkillStore": {},
   "aiChatSkillManageMore": "Manage skills…",
   "@aiChatSkillManageMore": {},
   "aiChatSkillBroken": "Bad variable · fix it in Settings",

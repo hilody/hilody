@@ -891,6 +891,14 @@
     }
   },
   "aiSetStoreTitle": "Cửa hàng skill",
+  "aiSetStoreSection": "Từ cửa hàng",
+  "@aiSetStoreSection": {},
+  "aiSetStoreButton": "Cửa hàng",
+  "@aiSetStoreButton": {},
+  "aiSetStoreSectionEmpty": "Chưa cài skill nào từ cửa hàng.",
+  "@aiSetStoreSectionEmpty": {},
+  "aiSetStoreRowNew": "Có bản mới",
+  "@aiSetStoreRowNew": {},
   "aiSetStoreSearchHint": "Tìm tên, mô tả, tác giả",
   "aiSetStoreNewer": "{count} skill cần Hilody mới hơn",
   "@aiSetStoreNewer": {

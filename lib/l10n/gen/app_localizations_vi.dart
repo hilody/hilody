@@ -13292,6 +13292,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatSkillManage => 'Quản lý skill';
 
   @override
+  String get aiChatSkillStore => 'Tìm trong cửa hàng';
+
+  @override
   String get aiChatSkillManageMore => 'Quản lý skill…';
 
   @override
@@ -14603,6 +14606,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetStoreTitle => 'Cửa hàng skill';
+
+  @override
+  String get aiSetStoreSection => 'Từ cửa hàng';
+
+  @override
+  String get aiSetStoreButton => 'Cửa hàng';
+
+  @override
+  String get aiSetStoreSectionEmpty => 'Chưa cài skill nào từ cửa hàng.';
+
+  @override
+  String get aiSetStoreRowNew => 'Có bản mới';
 
   @override
   String get aiSetStoreSearchHint => 'Tìm tên, mô tả, tác giả';

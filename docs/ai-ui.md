@@ -111,7 +111,8 @@ so swaps are seamless:
     leads its second line with the author (`skillAuthorLines`); a skill with a bad variable is
     dimmed (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
     Enter / Tab, the phone by tap; while the list has rows Enter never sends,
-    nor does a held Enter. The marked row is kept by skill id. The skill button
+    nor does a held Enter. The marked row is kept by skill id. Under the rows
+    are "find in the store" and "manage skills". The skill button
     opens a picker of every skill. Both are locked while a turn runs; the
     chip's × is not; a chat whose plugin is gone draws no button. Chip, button
     and notes read `composerSkillProvider` (an `AsyncValue`: loading and error
@@ -219,7 +220,9 @@ saves immediately.
   "show in /" switch and a ⋮ menu (edit, duplicate, export, delete), then "new
   skill" and "import from a file". Loading and a failed load are rows of their
   own, never the empty note. The import and export entries show only where
-  `documentPickerSupportedProvider` is true.
+  `documentPickerSupportedProvider` is true. Under it, "From the store"
+  (`store_skills_section.dart`) lists the installed repository skills with the
+  same switch and a button to the store.
 - **Repository skills (`screens/skills/`):** `skills/store` (`SkillStorePage`
   on `StoreFrame`), `skills/store/repositories` (the shared `RepositoriesPage`)
   and `skills/store/:installId` (`SkillPage`). `storeSkillViewProvider`

@@ -97,6 +97,7 @@ class SkillSlashList extends StatelessWidget {
     required this.lines,
     required this.selected,
     required this.onChoose,
+    required this.onStore,
     required this.onManage,
   });
 
@@ -110,6 +111,7 @@ class SkillSlashList extends StatelessWidget {
   final Map<String, String> lines;
   final int? selected;
   final ValueChanged<AiSkill> onChoose;
+  final VoidCallback onStore;
   final VoidCallback onManage;
 
   @override
@@ -127,6 +129,11 @@ class SkillSlashList extends StatelessWidget {
       selected: selected,
       onChoose: onChoose,
       footerActions: [
+        KSuggestionAction(
+          label: l10n.aiChatSkillStore,
+          icon: KIcons.pluginStore,
+          onTap: onStore,
+        ),
         KSuggestionAction(
           label: l10n.aiChatSkillManage,
           icon: KIcons.settings,

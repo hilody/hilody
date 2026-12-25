@@ -19822,6 +19822,12 @@ abstract class AppLocalizations {
   /// **'Manage skills'**
   String get aiChatSkillManage;
 
+  /// No description provided for @aiChatSkillStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the store'**
+  String get aiChatSkillStore;
+
   /// No description provided for @aiChatSkillManageMore.
   ///
   /// In en, this message translates to:
@@ -21852,6 +21858,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skill store'**
   String get aiSetStoreTitle;
+
+  /// No description provided for @aiSetStoreSection.
+  ///
+  /// In en, this message translates to:
+  /// **'From the store'**
+  String get aiSetStoreSection;
+
+  /// No description provided for @aiSetStoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get aiSetStoreButton;
+
+  /// No description provided for @aiSetStoreSectionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills installed from the store.'**
+  String get aiSetStoreSectionEmpty;
+
+  /// No description provided for @aiSetStoreRowNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New version'**
+  String get aiSetStoreRowNew;
 
   /// No description provided for @aiSetStoreSearchHint.
   ///

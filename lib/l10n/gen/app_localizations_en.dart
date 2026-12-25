@@ -14477,6 +14477,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatSkillManage => 'Manage skills';
 
   @override
+  String get aiChatSkillStore => 'Find in the store';
+
+  @override
   String get aiChatSkillManageMore => 'Manage skills…';
 
   @override
@@ -15802,6 +15805,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetStoreTitle => 'Skill store';
+
+  @override
+  String get aiSetStoreSection => 'From the store';
+
+  @override
+  String get aiSetStoreButton => 'Store';
+
+  @override
+  String get aiSetStoreSectionEmpty => 'No skills installed from the store.';
+
+  @override
+  String get aiSetStoreRowNew => 'New version';
 
   @override
   String get aiSetStoreSearchHint => 'Search name, description, author';

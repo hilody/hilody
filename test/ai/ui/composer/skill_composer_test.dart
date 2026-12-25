@@ -429,6 +429,16 @@ void main() {
     expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
   });
 
+  testWidgets('the store button opens the skill store', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/');
+    await t.tap(find.text('Find in the store'));
+    await t.pump();
+    expect(s.host.calls, ['openSettings $aiSettingsSkillStoreLocation']);
+    await _settle(t);
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
+  });
+
   testWidgets('a running turn closes the list and locks the button', (t) async {
     final s = await _pump(t);
     await _choose(s, _run);

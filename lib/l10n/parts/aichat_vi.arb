@@ -1804,6 +1804,8 @@
   "aiChatSkillPickerCaption": "Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.",
   "aiChatSkillNone": "Không dùng skill",
   "aiChatSkillManage": "Quản lý skill",
+  "aiChatSkillStore": "Tìm trong cửa hàng",
+  "@aiChatSkillStore": {},
   "aiChatSkillManageMore": "Quản lý skill…",
   "aiChatSkillBroken": "Biến lỗi · sửa trong Cài đặt",
   "aiChatSkillListLabel": "Chọn skill",

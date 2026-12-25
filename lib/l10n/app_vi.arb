@@ -10980,6 +10980,8 @@
   "aiChatSkillPickerCaption": "Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.",
   "aiChatSkillNone": "Không dùng skill",
   "aiChatSkillManage": "Quản lý skill",
+  "aiChatSkillStore": "Tìm trong cửa hàng",
+  "@aiChatSkillStore": {},
   "aiChatSkillManageMore": "Quản lý skill…",
   "aiChatSkillBroken": "Biến lỗi · sửa trong Cài đặt",
   "aiChatSkillListLabel": "Chọn skill",
@@ -12051,6 +12053,14 @@
     }
   },
   "aiSetStoreTitle": "Cửa hàng skill",
+  "aiSetStoreSection": "Từ cửa hàng",
+  "@aiSetStoreSection": {},
+  "aiSetStoreButton": "Cửa hàng",
+  "@aiSetStoreButton": {},
+  "aiSetStoreSectionEmpty": "Chưa cài skill nào từ cửa hàng.",
+  "@aiSetStoreSectionEmpty": {},
+  "aiSetStoreRowNew": "Có bản mới",
+  "@aiSetStoreRowNew": {},
   "aiSetStoreSearchHint": "Tìm tên, mô tả, tác giả",
   "aiSetStoreNewer": "{count} skill cần Hilody mới hơn",
   "@aiSetStoreNewer": {
