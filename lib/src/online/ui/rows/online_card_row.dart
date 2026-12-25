@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../playback/ui/play_mark_for.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
@@ -85,10 +86,13 @@ class OnlineCardRow extends ConsumerWidget {
       showPlays: showPlays,
       showAlbum: showAlbum,
     );
+    final stopped = watchStoppedBlock(ref, l10n, current: playing);
     return KMediaCard(
       title: card.title,
       line2: lines.line2,
-      line3: lines.line3,
+      line3: stopped?.line ?? lines.line3,
+      line3Strong: stopped != null,
+      semanticsNote: rowSemanticsNote(l10n, stopped, null),
       leading: TrackRowCover(
         picture: OnlineCardCover(
           installId: listKey.installId,
@@ -97,6 +101,7 @@ class OnlineCardRow extends ConsumerWidget {
           radius: KMediaCard.coverRadius,
         ),
         current: playing,
+        mark: stopped == null,
       ),
       position: track ? rank ?? number : null,
       ranked: track && rank != null,
