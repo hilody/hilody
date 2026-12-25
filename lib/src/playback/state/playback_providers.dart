@@ -81,6 +81,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
     listens: ref.read(listenRecorderProvider),
     remote: ref.read(remotePlaybackProvider),
     durations: ref.read(remoteDurationStoreProvider),
+    fileCheck: ref.read(localFileCheckProvider),
     startGuard: _startGuardOf(ref),
     // Android: the phone's volume is the level; the engine plays at 100
     // unless the own-volume setting is on.

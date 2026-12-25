@@ -39,6 +39,7 @@ extension _Reconcile on PlayerController {
     _loadedOk = false;
     _remoteUri.clear();
     _copyOf.clear();
+    _localPath.clear();
     if (engine != null) await engine.stop();
     if (_abandoned) return;
     _enginePlaying = false;
@@ -161,20 +162,19 @@ extension _Reconcile on PlayerController {
       if (_loaded != null || _focusKept) await _halt();
       return;
     }
+    if (_failedStop) {
+      // Playback rests on an entry that failed until the user acts.
+      await _settleForStop();
+      if (_abandoned) return;
+      if (_loaded != null || _focusKept) await _halt();
+      return;
+    }
 
     // Find the entry to play: skip what cannot play, once per run. Entries
     // are resolved in windows of 50, one query each.
     final cache = <int, Playable>{};
     Playable? playable;
-    final skippedEntries =
-        <
-          ({
-            int entryId,
-            TrackId trackId,
-            UnplayableReason reason,
-            RemoteOrigin? origin,
-          })
-        >[];
+    final skippedEntries = <_Skip>[];
     var skipped = 0;
     while (true) {
       final item = _queue.currentItem!;
@@ -194,20 +194,24 @@ extension _Reconcile on PlayerController {
       skipped++;
       if (!bad) {
         if (resolved case Unplayable(:final reason, :final origin)) {
-          skippedEntries.add((
-            entryId: item.entryId,
-            trackId: item.trackId,
-            reason: reason,
-            origin: origin,
-          ));
+          skippedEntries.add(
+            _unplayableSkip(item.entryId, item.trackId, reason, origin),
+          );
         }
       }
       final i = skipped >= _queue.length
           ? null
           : nextIndex(_queue, auto: false);
       if (i == null || i == _queue.current) {
-        _intent = PlayIntent.stopped;
-        if (_firstGone == null) _notice(const QueueEnd());
+        // Nowhere left to go. After a failure playback rests on that
+        // song; with only songs known to be unplayable it ends the queue.
+        if (_lastFailed != null) return _stopAtFailure(deadEnd: true);
+        _intent = PlayIntent.paused;
+        _atEnd = true;
+        _failedStop = true;
+        if (skippedEntries.isEmpty && _skipRun == null) {
+          _notice(const QueueEnd());
+        }
         break;
       }
       _queue = _queue.withCurrent(i, _queue.playNextRunIds);
@@ -216,50 +220,8 @@ extension _Reconcile on PlayerController {
       _forceReload = true;
     }
     if (skippedEntries.isNotEmpty) {
-      final priorGone = _firstGone;
-      final allMissing = skippedEntries.every(
-        (e) => e.reason == UnplayableReason.missing,
-      );
-      if (priorGone != null && allMissing) {
-        final sameOrigin =
-            priorGone.origin != null &&
-            priorGone.sourceName != null &&
-            skippedEntries.every((e) => e.origin == priorGone.origin);
-        for (final entry in skippedEntries) {
-          priorGone.entryIds.add(entry.entryId);
-        }
-        final total = priorGone.entryIds.length;
-        if (sameOrigin) {
-          _notice(
-            TrackFailed(
-              priorGone.title,
-              sourceName: priorGone.sourceName,
-              cause: RemoteFailureCause.gone,
-              code: 'gone',
-              count: total,
-            ),
-          );
-        } else {
-          // Mixed origins (local missing or another account): keep the first
-          // skipped title with neutral wording instead of blaming one account.
-          _firstGone = (
-            title: priorGone.title,
-            origin: null,
-            sourceName: null,
-            entryIds: priorGone.entryIds,
-          );
-          _notice(
-            TrackSkipped(priorGone.title, UnplayableReason.missing, total),
-          );
-        }
-      } else {
-        _firstGone = null;
-        final first = skippedEntries.first;
-        final title = await _titles.titleOf(first.trackId);
-        if (_abandoned) return;
-        final count = {for (final e in skippedEntries) e.entryId}.length;
-        _notice(TrackSkipped(title, first.reason, count));
-      }
+      await _noteSkipped(skippedEntries);
+      if (_abandoned) return;
     }
     if (playable is! LocalFile && playable is! RemoteStream) {
       if (_loaded != null || _focusKept) await _halt();
@@ -492,9 +454,7 @@ extension _Reconcile on PlayerController {
     var i = nextIndex(_queue, auto: true, loops: _repeatTimes);
     if (i == null) return null;
     final start = _queue.current!;
-    var skipped = 0;
-    TrackId? first;
-    UnplayableReason? reason;
+    final passed = <_Skip>[];
     for (var step = 0; step < 50; step++) {
       final item = _queue.items[i!];
       final bad = _bad.contains(item.entryId);
@@ -510,19 +470,11 @@ extension _Reconcile on PlayerController {
         return null;
       }
       if (p is LocalFile || p is RemoteStream) {
-        return _NextPick(
-          item,
-          p!,
-          first == null
-              ? null
-              : (track: first, reason: reason!, count: skipped),
-        );
+        return _NextPick(item, p!, passed.isEmpty ? null : passed);
       }
       if (_queue.repeat == RepeatMode.one) return null;
-      skipped++;
-      if (!bad && first == null) {
-        first = item.trackId;
-        if (p case Unplayable(reason: final r)) reason = r;
+      if (p case Unplayable(:final reason, :final origin)) {
+        passed.add(_unplayableSkip(item.entryId, item.trackId, reason, origin));
       }
       final n = i + 1 < _queue.length
           ? i + 1
@@ -542,5 +494,5 @@ class _NextPick {
 
   /// A [LocalFile] or a [RemoteStream].
   final Playable media;
-  final ({TrackId track, UnplayableReason reason, int count})? skip;
+  final List<_Skip>? skip;
 }

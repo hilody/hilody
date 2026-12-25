@@ -1,0 +1,342 @@
+part of 'player_controller.dart';
+
+/// Songs in a row that fail to open before playback stops.
+const _failuresBeforeStop = 3;
+
+/// Skips are told together when their entries share one of these.
+enum _SkipGroup {
+  missing,
+  unreadable,
+  unavailable,
+  removed,
+  locked,
+  gone,
+  refused,
+  format,
+}
+
+/// One entry that was passed over.
+typedef _Skip = ({
+  int entryId,
+  TrackId? trackId,
+  _SkipGroup group,
+  UnplayableReason reason,
+  RemoteFailureCause? cause,
+  String? code,
+  String? sourceName,
+  RemoteOrigin? origin,
+});
+
+/// Entries passed over since a song last opened or the user acted: one notice
+/// stands for all of them, under the first one's title.
+class _SkipRun {
+  _SkipRun(this.title, _Skip first)
+    : group = first.group,
+      reason = first.reason,
+      cause = first.cause,
+      sourceName = first.sourceName,
+      origin = first.origin,
+      code = first.code;
+
+  final String title;
+  final Set<int> entryIds = {};
+
+  /// Null once the reasons differ.
+  _SkipGroup? group;
+  final UnplayableReason reason;
+  final RemoteFailureCause? cause;
+  String? sourceName;
+  RemoteOrigin? origin;
+  String? code;
+
+  void add(_Skip s) {
+    entryIds.add(s.entryId);
+    final g = group;
+    if (g == null) return;
+    const ofSource = {_SkipGroup.gone, _SkipGroup.refused, _SkipGroup.format};
+    const notThere = {_SkipGroup.gone, _SkipGroup.missing};
+    if (g == s.group &&
+        (!ofSource.contains(g) || (origin == s.origin && cause == s.cause))) {
+      if (s.code != null) code = s.code;
+    } else if (g == _SkipGroup.gone &&
+        s.group == _SkipGroup.missing &&
+        origin != null &&
+        s.origin == origin) {
+      // The scan of that source already knows this one is gone.
+    } else if (notThere.contains(g) && notThere.contains(s.group)) {
+      // Mixed origins: neutral words instead of blaming one account.
+      group = _SkipGroup.missing;
+      sourceName = null;
+      origin = null;
+    } else {
+      group = null;
+    }
+  }
+
+  PlaybackNotice get notice => switch (group) {
+    null => TrackSkipped(title, null, entryIds.length),
+    _SkipGroup.missing => TrackSkipped(
+      title,
+      UnplayableReason.missing,
+      entryIds.length,
+    ),
+    _SkipGroup.unreadable => TrackFailed(title, count: entryIds.length),
+    _SkipGroup.unavailable ||
+    _SkipGroup.removed ||
+    _SkipGroup.locked => TrackSkipped(title, reason, entryIds.length),
+    _SkipGroup.gone || _SkipGroup.refused || _SkipGroup.format => TrackFailed(
+      title,
+      sourceName: sourceName,
+      cause: cause,
+      code: code,
+      count: entryIds.length,
+    ),
+  };
+}
+
+/// What happens to a song that could not play.
+extension _Failure on PlayerController {
+  /// Forgets the run of failures: a song opened or the user acted.
+  void _endFailRun() {
+    _skipRun = null;
+    _lastFailed = null;
+    _otherThanMissing = false;
+    _failuresInRow = 0;
+  }
+
+  /// The entry of [token] could not open: skip it, or stop after
+  /// [_failuresBeforeStop] in a row and when no untried entry is left.
+  Future<void> _failAt(
+    EngineToken token,
+    PlayFailure failure, {
+    RemoteOrigin? origin,
+  }) async {
+    final entryId = token.entryId;
+    // One failing entry may report twice.
+    if (_bad.contains(entryId)) return;
+    final trackId = _trackOfEntry(entryId);
+    final title = await _titleOf(trackId);
+    if (_abandoned) return;
+    _failuresInRow++;
+    _bad.add(entryId);
+    if (trackId != null) _mark(trackId, failure);
+    _lastFailed = (entryId: entryId, title: title, failure: failure);
+    if (failure.kind != PlayFailureKind.fileMissing) _otherThanMissing = true;
+    final handed = token == _handedNext;
+    // mpv left the current and could not open the next: it is empty.
+    if (handed) _makeHandedNextCurrent(token);
+    if (_failuresInRow >= _failuresBeforeStop || !_hasUntried()) {
+      return _stopAtFailure();
+    }
+    await _noteSkipped([_failedSkip(entryId, failure, origin)]);
+    if (_abandoned || (!handed && token != _loaded)) return;
+    final i = await _stepIndex(auto: false);
+    if (_abandoned) return;
+    if (i == null) return _stopAtFailure();
+    _jump(i, user: false, notifyRepeatDrop: false);
+    final next = _handedNext;
+    if (next != null && next.entryId == _queue.currentItem?.entryId) {
+      _pairedFailureToken = next;
+    }
+  }
+
+  /// Whether playback can still go to an entry that has not failed.
+  bool _hasUntried() {
+    final current = _queue.current;
+    if (current == null) return false;
+    final wraps =
+        _queue.repeat == RepeatMode.all ||
+        _queue.repeat == RepeatMode.allShuffled;
+    for (var i = wraps ? 0 : current + 1; i < _queue.length; i++) {
+      if (i != current && !_bad.contains(_queue.items[i].entryId)) return true;
+    }
+    return false;
+  }
+
+  /// Rests paused at 0:00 on the last entry that failed, with one notice.
+  /// [deadEnd]: everything after it is known to be unplayable.
+  Future<void> _stopAtFailure({bool deadEnd = false}) async {
+    final last = _lastFailed!;
+    final index = _queue.indexOfEntry(last.entryId);
+    if (index >= 0 && index != _queue.current) {
+      _jump(index, user: false, notifyRepeatDrop: false);
+    }
+    // Drops the rest of this load's events.
+    _generation++;
+    _forceReload = true;
+    _pairedFailureToken = null;
+    _handedSkip = null;
+    _intent = PlayIntent.paused;
+    _silenceHold = null;
+    _rewind();
+    _failedStop = true;
+    await _halt();
+    if (_abandoned) return;
+    _saveNow();
+    final entryId = last.entryId;
+    _notice(
+      StoppedAtFailure(
+        last.title,
+        last.failure,
+        inRow: _failuresInRow,
+        allMissing: !_otherThanMissing,
+        next: !deadEnd && _hasUntried()
+            ? () => _playNextFromNotice(entryId)
+            : null,
+      ),
+    );
+  }
+
+  /// The stop notice's "next song": plays on, unless the user moved already.
+  void _playNextFromNotice(int entryId) {
+    if (_disposed) return;
+    unawaited(
+      _cmd(() async {
+        if (_queue.currentItem?.entryId != entryId) return;
+        final i = await _stepIndex(auto: false);
+        if (_abandoned || i == null) return;
+        _jump(i);
+        _intent = PlayIntent.playing;
+      }).then<void>(
+        (_) {},
+        onError: (Object e) {
+          _log.fine('next did not run: ${e.runtimeType}');
+        },
+      ),
+    );
+  }
+
+  /// Sets or, with null, clears why [id] could not play.
+  void _mark(TrackId id, PlayFailure? failure) {
+    final marks = _failures.value;
+    if (failure == null ? !marks.containsKey(id) : marks[id] == failure) {
+      return;
+    }
+    final next = {...marks};
+    if (failure == null) {
+      next.remove(id);
+    } else {
+      next[id] = failure;
+    }
+    _failures.add(next);
+  }
+
+  void _markBlocked(int entryId, RemoteFailure f) {
+    final id = _trackOfEntry(entryId);
+    if (id == null) return;
+    _mark(
+      id,
+      PlayFailure(
+        f.kind == RemoteFailureKind.offline
+            ? PlayFailureKind.offline
+            : PlayFailureKind.busy,
+        sourceName: f.sourceName,
+      ),
+    );
+  }
+
+  /// A source or network mark goes when another song becomes current.
+  void _dropNetworkMarks(TrackId? current) {
+    bool stale(TrackId id, PlayFailure f) =>
+        id != current &&
+        (f.kind == PlayFailureKind.busy || f.kind == PlayFailureKind.offline);
+    final marks = _failures.value;
+    if (!marks.entries.any((e) => stale(e.key, e.value))) return;
+    _failures.add({...marks}..removeWhere(stale));
+  }
+
+  _Skip _unplayableSkip(
+    int entryId,
+    TrackId trackId,
+    UnplayableReason reason,
+    RemoteOrigin? origin,
+  ) => (
+    entryId: entryId,
+    trackId: trackId,
+    group: switch (reason) {
+      UnplayableReason.missing ||
+      UnplayableReason.noMount ||
+      UnplayableReason.unknownTrack => _SkipGroup.missing,
+      UnplayableReason.cue => _SkipGroup.unreadable,
+      UnplayableReason.remote ||
+      UnplayableReason.hidden ||
+      UnplayableReason.removedSource => _SkipGroup.unavailable,
+      UnplayableReason.sourceRemoved => _SkipGroup.removed,
+      UnplayableReason.proLocked ||
+      UnplayableReason.sourceNotRegistered ||
+      UnplayableReason.sourceLocked => _SkipGroup.locked,
+    },
+    reason: reason,
+    cause: null,
+    code: null,
+    sourceName: null,
+    origin: origin,
+  );
+
+  _Skip _failedSkip(int entryId, PlayFailure failure, RemoteOrigin? origin) => (
+    entryId: entryId,
+    trackId: _trackOfEntry(entryId),
+    group: switch (failure.kind) {
+      PlayFailureKind.fileMissing => _SkipGroup.missing,
+      PlayFailureKind.fileUnreadable => _SkipGroup.unreadable,
+      PlayFailureKind.gone => _SkipGroup.gone,
+      PlayFailureKind.format => _SkipGroup.format,
+      PlayFailureKind.refused ||
+      PlayFailureKind.busy ||
+      PlayFailureKind.offline => _SkipGroup.refused,
+    },
+    reason: UnplayableReason.missing,
+    cause: failure.cause,
+    code: failure.code,
+    sourceName: failure.sourceName,
+    origin: origin,
+  );
+
+  PlayFailure _remoteFailure(
+    RemoteFailureCause? cause,
+    String sourceName,
+    String? code,
+  ) => PlayFailure(
+    switch (cause) {
+      RemoteFailureCause.gone => PlayFailureKind.gone,
+      RemoteFailureCause.formatUnsupported => PlayFailureKind.format,
+      RemoteFailureCause.linkRefused ||
+      RemoteFailureCause.other ||
+      null => PlayFailureKind.refused,
+    },
+    cause: cause ?? RemoteFailureCause.other,
+    sourceName: sourceName,
+    code: code,
+  );
+
+  TrackId? _trackOfEntry(int entryId) {
+    final index = _queue.indexOfEntry(entryId);
+    return index < 0 ? null : _queue.items[index].trackId;
+  }
+
+  Future<String> _titleOf(TrackId? id) async =>
+      id == null ? '' : _titles.titleOf(id);
+
+  /// Every skip goes through here: it joins the run and tells it once.
+  Future<void> _noteSkipped(List<_Skip> skips) async {
+    var run = _skipRun;
+    if (run == null) {
+      final title = await _titleOf(skips.first.trackId);
+      if (_abandoned) return;
+      run = _skipRun = _SkipRun(title, skips.first);
+    }
+    skips.forEach(run.add);
+    _notice(run.notice);
+  }
+
+  /// Why the local file of [token] did not open: it asks the disk only after
+  /// a failure, never before an open.
+  Future<PlayFailure> _fileFailureOf(EngineToken token) async {
+    final path = _localPath[token];
+    final gone =
+        path != null && await _fileCheck(path) == LocalFileState.missing;
+    return PlayFailure(
+      gone ? PlayFailureKind.fileMissing : PlayFailureKind.fileUnreadable,
+    );
+  }
+}
