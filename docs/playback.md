@@ -167,6 +167,9 @@ via `audioEngineFactoryProvider`.
   `ytdl=no`, `vid=no`, `network-timeout=45`, `prefetch-playlist=no` (prefetch
   bypasses `on_load`), `audio-pitch-correction=yes`. Verifies `mpvExpected`
   (incl. `keep-open=yes`).
+- **Android output (`androidAudioOutput`):** `ao=audiotrack,opensles` and
+  `audiotrack-pcm-float=yes` over media_kit's `ao=opensles`, which does not
+  report the delay after its queue (position ran ahead of the sound).
 - **`on_load` security (`remote_load_hook.dart`):** **never wait or send mpv
   commands in `on_load`** — `media_kit` awaits hooks inside its serial event
   handler, deadlocking pause/seek/stop. `runRemoteLoadHook` only gets/sets
@@ -257,6 +260,10 @@ stale events and repeat-one loops.
   non-track cuts) and pauses as `busy` at 50 s. Ticks > 5 s
   past an unheard remote seek trigger jump-ahead checks. `startLost` is polled
   in memory and pauses immediately as `PausedOffline`.
+- **Ticks after a seek (`_staleAfterSeek`):** ticks far from the target are
+  dropped until one comes within 1 s of it; from then on nothing behind the
+  target is shown (an output with latency reports the target, then slightly
+  less) until a tick passes it, another file loads or 3 s run out.
 - **Loading:** `opening` locks seeks (`seekable == false`); `stalled` allows
   seeks. `shown` waits 0.5 s; `SourceSlow` emits once per remote load at 10 s.
   Pausing a published remote load bumps generation, halts keeping audio focus,
