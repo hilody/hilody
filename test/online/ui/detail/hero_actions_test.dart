@@ -72,7 +72,7 @@ class _FakeSaved implements SavedItems {
   Future<Set<String>> savedRemoteIds(
     String sourceUid,
     String kind,
-    List<String> remoteIds,
+    Iterable<String> remoteIds,
   ) async => saved ? {...remoteIds} : {};
 
   @override
