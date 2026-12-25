@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +52,8 @@ void main() {
     bool reduce = false,
     Widget? underlay,
     VoidCallback? onTap,
+    KSeekState state = _state,
+    double? loudness,
   }) => host(
     reduceMotion: reduce,
     Align(
@@ -62,7 +66,8 @@ void main() {
           onTap: onTap,
           child: KSeekSkinLayer(
             style: KSeekSkinStyle(skin: skin, colours: _colours),
-            state: _state,
+            state: state,
+            loudness: loudness,
             playing: playing,
             animate: animate,
             underlay: underlay,
@@ -223,6 +228,255 @@ void main() {
     handle.dispose();
   });
 
+  group('a one-frame thumb that bobs', () {
+    late KSpriteThumb still;
+    late KSpriteThumb bobbing;
+    late KSpriteThumb swaying;
+
+    setUp(() async {
+      final image = await skinTestImage(4, 4);
+      KSpriteThumb one({KSkinMotion? bob, KSkinMotion? sway}) => KSpriteThumb(
+        image: image,
+        size: const Size(16, 16),
+        bob: bob,
+        sway: sway,
+      );
+      still = one();
+      bobbing = one(bob: (amount: 3, seconds: 2));
+      swaying = one(sway: (amount: 6, seconds: 2));
+    });
+
+    SkinOverlayPainter painter(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<SkinOverlayPainter>()
+        .single;
+
+    /// The canvas moves of the painter now: none when the thumb is at rest.
+    List<Object?> moves(WidgetTester tester) {
+      final canvas = TestRecordingCanvas();
+      painter(tester).paint(canvas, const Size(300, seekBandHeight));
+      return [
+        for (final c in canvas.invocations)
+          if (c.invocation.memberName == #translate ||
+              c.invocation.memberName == #rotate)
+            c.invocation.positionalArguments.toString(),
+      ];
+    }
+
+    Future<void> run(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('schedules frames while playing and settles when paused', (
+      tester,
+    ) async {
+      for (final thumb in [bobbing, swaying]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(layer(KSeekSkin(thumb: thumb), playing: true));
+        await run(tester);
+        expect(painter(tester).clock!.running, isTrue);
+        expect(moves(tester), isNotEmpty);
+
+        await tester.pumpWidget(layer(KSeekSkin(thumb: thumb)));
+        await tester.pumpAndSettle();
+        expect(painter(tester).clock!.running, isFalse);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        expect(moves(tester), isEmpty);
+      }
+    });
+
+    testWidgets('a key of amount 0 schedules no frame', (tester) async {
+      final none = KSpriteThumb(
+        image: still.image,
+        size: const Size(16, 16),
+        bob: (amount: 0, seconds: 2),
+        sway: (amount: 0, seconds: 2),
+      );
+      await tester.pumpWidget(layer(KSeekSkin(thumb: none), playing: true));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a hop needs frames only with a waveform, and eases in when '
+        'it arrives late', (tester) async {
+      final hopping = KSpriteThumb(
+        image: still.image,
+        size: const Size(16, 16),
+        bounce: (amount: 6, seconds: 0.4),
+      );
+      final skin = KSeekSkin(thumb: hopping);
+      await tester.pumpWidget(layer(skin, playing: true));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(moves(tester), isEmpty);
+
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      // Nothing jumps on the frame it arrives.
+      expect(moves(tester), isEmpty);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(painter(tester).clock!.running, isTrue);
+      expect(painter(tester).clock!.energy, lessThan(0.5));
+      await run(tester);
+      expect(painter(tester).clock!.energy, 1);
+    });
+
+    testWidgets('the loudness eases from frame to frame, and a lost waveform '
+        'lets the thumb down', (tester) async {
+      final skin = KSeekSkin(
+        thumb: KSpriteThumb(
+          image: still.image,
+          size: const Size(16, 16),
+          bounce: (amount: 6, seconds: 0.4),
+        ),
+      );
+      double lift() {
+        final canvas = TestRecordingCanvas();
+        painter(tester).paint(canvas, const Size(300, seekBandHeight));
+        for (final c in canvas.invocations) {
+          if (c.invocation.memberName == #translate) {
+            return -(c.invocation.positionalArguments[1] as double);
+          }
+        }
+        return 0;
+      }
+
+      // What a hop at the loudest reaches now.
+      double top() =>
+          6 * math.sin(math.pi * painter(tester).clock!.time / 0.4).abs();
+
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 0));
+      await run(tester);
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(top(), greaterThan(1));
+      expect(lift(), inExclusiveRange(0, top() / 2));
+
+      await run(tester);
+      await tester.pump(const Duration(milliseconds: 40));
+      final before = lift();
+      expect(before, greaterThan(1));
+      await tester.pumpWidget(layer(skin, playing: true));
+      // Still in the air on the frame the waveform goes, then down.
+      expect(lift(), greaterThan(before / 2));
+      await tester.pumpAndSettle();
+      expect(lift(), 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a growing thumb schedules no frame and follows the position', (
+      tester,
+    ) async {
+      final skin = KSeekSkin(
+        thumb: KSpriteThumb(
+          image: still.image,
+          size: const Size(16, 16),
+          grow: (0.2, 1),
+        ),
+      );
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      final before = painter(tester);
+      await tester.pumpWidget(
+        layer(
+          skin,
+          playing: true,
+          state: const KSeekState(
+            progress: 0.9,
+            width: 300,
+            active: false,
+            seekable: true,
+          ),
+        ),
+      );
+      expect(painter(tester).shouldRepaint(before), isTrue);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a pulse needs frames only with a waveform', (tester) async {
+      final skin = KSeekSkin(
+        thumb: KSpriteThumb(
+          image: still.image,
+          size: const Size(16, 16),
+          pulse: 0.3,
+        ),
+      );
+      await tester.pumpWidget(layer(skin, playing: true));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      await run(tester);
+      expect(painter(tester).clock!.running, isTrue);
+    });
+
+    testWidgets('a waveform starts no frames for a skin without the keys', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        layer(KSeekSkin(thumb: still), playing: true, loudness: 1),
+      );
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(moves(tester), isEmpty);
+    });
+
+    testWidgets('reduced motion and animate false leave it at rest', (
+      tester,
+    ) async {
+      for (final (animate, reduce) in [(false, false), (true, true)]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          layer(
+            KSeekSkin(thumb: bobbing),
+            playing: true,
+            animate: animate,
+            reduce: reduce,
+          ),
+        );
+        await run(tester);
+        expect(painter(tester).clock!.running, isFalse);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        expect(moves(tester), isEmpty);
+      }
+    });
+
+    testWidgets('without the keys it schedules none and does not move', (
+      tester,
+    ) async {
+      await tester.pumpWidget(layer(KSeekSkin(thumb: still), playing: true));
+      await run(tester);
+      expect(painter(tester).clock!.running, isFalse);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(moves(tester), isEmpty);
+    });
+
+    testWidgets('a frozen time gives the same picture, another time another', (
+      tester,
+    ) async {
+      Future<List<Object?>> at(double time) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          KSeekFrozenTime(
+            time: time,
+            child: layer(KSeekSkin(thumb: bobbing), playing: true),
+          ),
+        );
+        await run(tester);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        return moves(tester);
+      }
+
+      final first = await at(0.5);
+      expect(first, isNotEmpty);
+      expect(await at(0.5), first);
+      expect(await at(0.25), isNot(first));
+    });
+  });
+
   group('frames', () {
     testWidgets('a static skin, or a paused one, schedules none', (
       tester,
@@ -256,6 +510,59 @@ void main() {
       await tester.pumpWidget(layer(skin, playing: true, reduce: true));
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a bar that cannot seek schedules none while playing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        layer(
+          KSeekSkin(thumb: thumb, emitter: emitter),
+          playing: true,
+          state: const KSeekState(
+            progress: 0,
+            width: 300,
+            active: false,
+            seekable: false,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a bent bar starts no clock for particles along the bar', (
+      tester,
+    ) async {
+      for (final overBar in [true, false]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          host(
+            SizedBox(
+              width: 300,
+              height: seekBandHeight,
+              child: KSeekSkinLayer(
+                style: KSeekSkinStyle(
+                  skin: KSeekSkin(
+                    emitter: KSkinEmitter(
+                      image: emitter.image,
+                      size: const Size(6, 6),
+                      overBar: overBar,
+                    ),
+                  ),
+                  colours: _colours,
+                ),
+                state: _state,
+                head: const Offset(90, 40),
+                playing: true,
+                track: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.binding.hasScheduledFrame, !overBar);
+      }
     });
 
     testWidgets('the ticker is disposed with the layer', (tester) async {

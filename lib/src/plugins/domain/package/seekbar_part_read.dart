@@ -5,6 +5,7 @@ import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
 
+const _motionKeys = {'bob', 'sway', 'bounce', 'pulse', 'grow'};
 const _spriteKeys = {
   'image',
   'frames',
@@ -13,8 +14,16 @@ const _spriteKeys = {
   'anchor',
   'tint',
   'paused',
+  ..._motionKeys,
 };
-const _lottieKeys = {'lottie', 'size', 'anchor', 'recolor', 'paused'};
+const _lottieKeys = {
+  'lottie',
+  'size',
+  'anchor',
+  'recolor',
+  'paused',
+  ..._motionKeys,
+};
 const _emitterKeys = {
   'image',
   'tint',
@@ -24,6 +33,8 @@ const _emitterKeys = {
   'velocity',
   'spin',
   'fade',
+  'follow',
+  'area',
 };
 
 /// Reads `seekbar.thumb`. A Lottie thumb's file is checked against the
@@ -48,7 +59,48 @@ SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
           fallback: seekbarDefaultAnchor,
         )
       : seekbarDefaultAnchor;
-  if (lottie) return _lottie(raw, f, size, anchor);
+  final bob = f.motion(
+    raw,
+    'bob',
+    path,
+    amount: seekbarBobRange,
+    seconds: seekbarBobSecondsRange,
+  );
+  final sway = f.motion(
+    raw,
+    'sway',
+    path,
+    amount: seekbarSwayRange,
+    seconds: seekbarBobSecondsRange,
+  );
+  final bounce = f.motion(
+    raw,
+    'bounce',
+    path,
+    amount: seekbarBounceRange,
+    seconds: seekbarBounceSecondsRange,
+  );
+  final pulse = f.number(
+    raw,
+    'pulse',
+    path,
+    lo: seekbarPulseRange.min,
+    hi: seekbarPulseRange.max,
+    fallback: seekbarPulseRange.min,
+  );
+  final shares = raw.containsKey('grow')
+      ? f.pair(
+          raw['grow'],
+          '$path.grow',
+          lo: seekbarGrowRange.min,
+          hi: seekbarGrowRange.max,
+          fallback: seekbarNoGrow,
+        )
+      : seekbarNoGrow;
+  final grow = (shares[0], shares[1]);
+  if (lottie) {
+    return _lottie(raw, f, size, anchor, bob, sway, bounce, pulse, grow);
+  }
   final image = _asset(raw['image'], seekbarImageAsset, '$path.image');
   final frames = f.integer(
     raw,
@@ -64,6 +116,11 @@ SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
     height: size[1],
     anchorX: anchor[0],
     anchorY: anchor[1],
+    bob: bob,
+    sway: sway,
+    bounce: bounce,
+    pulse: pulse,
+    grow: grow,
     frames: frames,
     fps: f.integer(
       raw,
@@ -83,6 +140,11 @@ SeekbarThumb _lottie(
   SeekbarFields f,
   List<double> size,
   List<double> anchor,
+  SeekbarMotion? bob,
+  SeekbarMotion? sway,
+  SeekbarMotion? bounce,
+  double pulse,
+  (double, double) grow,
 ) {
   const path = 'seekbar.thumb';
   final file = _asset(raw['lottie'], seekbarLottieAsset, '$path.lottie');
@@ -124,6 +186,11 @@ SeekbarThumb _lottie(
     height: size[1],
     anchorX: anchor[0],
     anchorY: anchor[1],
+    bob: bob,
+    sway: sway,
+    bounce: bounce,
+    pulse: pulse,
+    grow: grow,
     recolor: Map.unmodifiable(recolor),
     pausedFrame: pausedFrame,
   );
@@ -207,7 +274,29 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
     spinMin: spin[0],
     spinMax: spin[1],
     fade: f.flag(raw, 'fade', path),
+    followMusic: _onlyWord(raw, 'follow', 'music', f),
+    overBar: _onlyWord(raw, 'area', 'bar', f),
   );
+}
+
+/// Whether `seekbar.emitter.<key>` is [word], the one value it takes.
+bool _onlyWord(JsonObject raw, String key, String word, SeekbarFields f) {
+  final path = 'seekbar.emitter.$key';
+  if (!raw.containsKey(key)) return false;
+  final v = raw[key];
+  if (v == word) return true;
+  if (f.strict) invalid(path);
+  f.warn(
+    SkinWarning(
+      path: path,
+      problem: v is String
+          ? SkinWarningProblem.unknownValue
+          : SkinWarningProblem.wrongType,
+      expectedType: v is String ? null : SkinExpectedType.string,
+      fallback: SkinWarningFallback.defaultValue,
+    ),
+  );
+  return false;
 }
 
 List<double> _velocity(JsonObject velocity, String axis, SeekbarFields f) =>
