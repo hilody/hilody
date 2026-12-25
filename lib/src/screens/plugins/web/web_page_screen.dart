@@ -64,7 +64,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
 
   late WebViewSession _session;
 
-  /// The address the session started with.
+  /// The address last asked for, shown until a page is on screen.
   late Uri _opening;
 
   /// The address field's text while it is edited; null shows the host.
@@ -195,6 +195,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
       case TypedWebAddress(:final url):
         _stopEditing();
         _questions.allowDownloads();
+        _opening = url;
         unawaited(_session.load(url));
       case TypedOtherScheme():
         _stopEditing();
@@ -250,7 +251,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     if (!mounted || _leaving) return;
     setState(() {
       _clearing = false;
-      _session = _newSession(url ?? widget.url);
+      _session = _newSession(url ?? _opening);
     });
   }
 

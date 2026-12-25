@@ -156,6 +156,20 @@ void main() {
     });
   }
 
+  testWidgets('an address typed after the first page failed is shown', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
+    await tester.tap(find.byIcon(KIcons.lockClosed));
+    await rig.settle();
+    await tester.enterText(find.byType(TextField), 'https://other.test/x');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await rig.settle();
+    expect(find.text('other.test'), findsOneWidget);
+  });
+
   testWidgets('a typed address with a port is loaded', (tester) async {
     final rig = WebRig(tester);
     await rig.open();

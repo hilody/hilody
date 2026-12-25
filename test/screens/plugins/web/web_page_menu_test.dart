@@ -97,6 +97,22 @@ void main() {
     expect(rig.web.log, contains('load ${homeUrl}a'));
   });
 
+  testWidgets('clearing again before the page is back keeps its address', (
+    tester,
+  ) async {
+    final rig = await openMenu(tester);
+    for (var time = 0; time < 2; time++) {
+      if (time > 0) await rig.tap('Options');
+      await chooseClear(rig);
+      await tester.tap(find.text('Clear'));
+      await rig.settle();
+      rig.web.log.clear();
+      rig.view.create();
+      await rig.settle();
+      expect(rig.web.log, contains('load ${homeUrl}a'));
+    }
+  });
+
   testWidgets('data that stays is said so, and the page comes back', (
     tester,
   ) async {
