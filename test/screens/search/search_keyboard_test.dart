@@ -189,4 +189,19 @@ void main() {
     );
     await h.end();
   });
+
+  testWidgets('a held Esc clears the field and stays', (tester) async {
+    final h = await pumpSearch(tester, location: '/settings');
+    h.container.read(routerProvider).go('/search');
+    await tester.pumpAndSettle();
+    await h.type('song');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_text(h), '');
+    expect(h.location, '/search');
+    await h.end();
+  });
 }

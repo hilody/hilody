@@ -93,9 +93,12 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      widget.controller.text.isEmpty
-          ? widget.onEscapeWhenEmpty(event)
-          : _clear();
+      // A held Esc clears, but does not go on to leave the page.
+      if (widget.controller.text.isNotEmpty) {
+        _clear();
+      } else if (event is KeyDownEvent) {
+        widget.onEscapeWhenEmpty(event);
+      }
       return KeyEventResult.handled;
     }
     return event is KeyDownEvent &&
