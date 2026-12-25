@@ -169,10 +169,15 @@ void main() {
       await openWords(tester);
       host.setLine(0);
       await settleScroll(tester);
-      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
+      var from = position.value;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(position.value, greaterThan(from));
       host.setLine(1);
       await tester.pumpAndSettle();
-      expect(tester.binding.transientCallbackCount, 0);
+      from = position.value;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(position.value, from);
     });
 
     testWidgets('reduced motion sweeps nothing', (tester) async {

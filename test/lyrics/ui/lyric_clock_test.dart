@@ -254,7 +254,9 @@ void main() {
   testWidgets('a late tick counts 100 ms at most', (tester) async {
     await open(tester);
     // The isolate is busy: time passes and no timer fires.
-    tester.binding.elapseBlocking(_ms(700));
+    (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+      _ms(700),
+    );
     await tester.pump(_ms(1));
     expect(clock.value, _ms(2100));
   });
