@@ -85,9 +85,16 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
-  does not have is kept, can be removed, and shows on no screen (`cloudKindOf`).
+  does not have is kept. The sources sheet lists such accounts under
+  "Unsupported accounts" (`accounts/unsupported_accounts.dart`), where they can
+  be removed; nothing opens or writes to them before that. Every other screen
+  shows none of them (`cloudKindOf`).
   A source is registered in `online_extension.dart` for the built-in ones and
-  through `ExtensionRegistry.addCloudSource` for others.
+  through `ExtensionRegistry.addCloudSource` for others. Adding a source is one
+  registered entry, with no change in `lib/src/`: the pages, menus and scans
+  follow its traits and take its name from the entry.
+  `test/online/cloud/cloud_source_names_test.dart` fails when a file of the app
+  names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
@@ -518,7 +525,9 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`. The
   header of a song menu says when the source is blocked (`cloudSourceBlockProvider`).
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
-  under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
+  under `/online` (unknown `:kind` -> `/online`, except `.../accounts/:uid`,
+  which opens `UnsupportedAccountPage`; `cloud/unsupported` lists those
+  accounts): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (the source's `accountPage`,
   `CloudAccountFormPage` for the built-in ones; `AccountPrefill`/
   `openCloudAccountReAdd`), `.../:uid/folder` (`CloudFolderPickerPage`,
@@ -529,8 +538,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `artist/:uid/:id/top-songs` (`CloudArtistTopSongsPage`), `playlist/:uid/:id`
   (`CloudPlaylistPage`).
 - **Settings & First run:** `cloud_settings_section.dart` renders only with >= 1
-  live `webdav` account (`cloud.useMeteredData` mobile-only,
-  `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
+  live account whose source scans into the Library (`cloud.useMeteredData`
+  mobile-only, `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
   opens `showCloudKindSheet` -> the source's `accountPage`/`CloudFolderPickerPage` on
   `firstRunPath` (`/welcome`) via `state.extra` (`first_run_registration.dart`);
   any cloud account satisfies `FirstRunPage`'s gate.

@@ -29,6 +29,7 @@ import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';
+import 'package:hilody/src/library/ui/edit/tag_editor_form.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -2063,4 +2064,65 @@ void main() {
     expect([for (final m in found) m.name.name], ['Ban An', 'Candy']);
     expect(found.first.start, 4);
   });
+
+  for (final (kind, name) in [
+    (SourceKind.subsonic, 'Subsonic'),
+    ('telegram', 'telegram'),
+  ]) {
+    testWidgets('a $kind song is named after its source', (tester) async {
+      final h = await pumpLibrary(
+        tester,
+        registry: ExtensionRegistry()..install(const [OnlineExtension()]),
+      );
+      final server = await addSource(h.db, kind: kind, name: 'Server');
+      final id = await _add(
+        tester,
+        h,
+        'song-2',
+        const TagFields(title: 'Two'),
+        sourceId: server,
+      );
+      await _open(tester, h, [id]);
+      expect(find.textContaining('Server · $name'), findsWidgets);
+    });
+  }
+
+  for (final width in [412.0, _desktop]) {
+    for (final (kind, locator, name) in [
+      (SourceKind.subsonic, 'song-9', 'Blinding Lights'),
+      (SourceKind.webdav, 'dir/dav.mp3', 'dav.mp3'),
+      (SourceKind.local, 'dir/file.mp3', 'file.mp3'),
+    ]) {
+      testWidgets('width $width: a $kind song shows $name', (tester) async {
+        final h = await pumpLibrary(
+          tester,
+          width: width,
+          registry: ExtensionRegistry()..install(const [OnlineExtension()]),
+        );
+        final source = await addSource(h.db, kind: kind, name: 'Other');
+        final id = await _add(
+          tester,
+          h,
+          locator,
+          const TagFields(title: 'Blinding Lights'),
+          sourceId: source,
+        );
+        await _open(tester, h, [id]);
+        // Under the page title at desktop width, next to the cover at 412.
+        final box = width == _desktop
+            ? find.ancestor(
+                of: find.text('Edit song info'),
+                matching: find.byType(Column),
+              )
+            : find.ancestor(
+                of: find.byType(TagCovers),
+                matching: find.byType(Row),
+              );
+        expect(
+          find.descendant(of: box.first, matching: find.text(name)),
+          findsOneWidget,
+        );
+      });
+    }
+  }
 }

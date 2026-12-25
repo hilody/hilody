@@ -242,7 +242,8 @@ tiles, top result, menus).
   `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
 - **Sources sheet (`ui/sheet/`):** two chips, `music` and `cloud` (`CloudRows`:
   one tappable row per registered cloud source, dimmed Coming Soon Pro rows for
-  Drive/Dropbox/OneDrive); opens on cloud while `activeCloudSourceProvider` has a
+  Drive/Dropbox/OneDrive; last, under a divider, one entry for the accounts
+  whose source this build does not have, when there is one); opens on cloud while `activeCloudSourceProvider` has a
   source (a stored kind without one stays stored and counts as none).
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves
   `plugins.streamingSlot` untouched); `SheetActions.pick` clears

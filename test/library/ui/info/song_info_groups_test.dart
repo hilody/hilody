@@ -26,6 +26,7 @@ List<InfoGroupSpec> _groups(
   bool showEmpty = false,
   bool canReveal = true,
   bool desktop = true,
+  String? cloudSource,
 }) => buildSongInfoGroups(
   l10n ?? _en,
   d,
@@ -33,6 +34,7 @@ List<InfoGroupSpec> _groups(
   showEmpty: showEmpty,
   canReveal: canReveal,
   desktop: desktop,
+  cloudSource: cloudSource,
 );
 
 Map<InfoRowId, InfoRowSpec> _rows(List<InfoGroupSpec> groups) => {
@@ -61,7 +63,9 @@ void main() {
           sourceName: 'Home',
           path: dav ? 'a/song.mp3' : null,
         );
-        final rows = _rows(_groups(song));
+        final rows = _rows(
+          _groups(song, cloudSource: dav ? 'WebDAV' : 'Subsonic'),
+        );
         expect(
           rows[InfoRowId.plugin]?.copyText,
           dav ? 'Home · WebDAV' : 'Home · Subsonic',
@@ -76,6 +80,29 @@ void main() {
         }
       },
     );
+  }
+  for (final hasPath in [true, false]) {
+    test('a third cloud source with ${hasPath ? 'a path' : 'an id'}', () {
+      final rows = _rows(
+        _groups(
+          SongDetails(
+            id: fullDetails().id,
+            title: 'Song',
+            status: hasPath ? SongFileStatus.present : SongFileStatus.remote,
+            addedAt: 1,
+            folder: hasPath ? fullDetails().folder : null,
+            cloudKind: 'fake',
+            cloudSongId: hasPath ? null : 'abc',
+            sourceName: 'Home',
+            path: hasPath ? 'a/song.mp3' : null,
+          ),
+          cloudSource: 'Fake',
+        ),
+      );
+      expect(rows[InfoRowId.plugin]?.copyText, 'Home · Fake');
+      expect(rows.containsKey(InfoRowId.path), hasPath);
+      expect(rows.containsKey(InfoRowId.locator), !hasPath);
+    });
   }
   group('a full song', () {
     late List<InfoGroupSpec> groups;

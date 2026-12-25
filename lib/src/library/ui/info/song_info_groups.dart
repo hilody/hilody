@@ -14,7 +14,8 @@ import 'song_info_spec.dart';
 /// says) never appear as empty fields; "soon" rows always show. [now] gives
 /// "N years ago"; [canReveal] adds "open in file manager" to the path;
 /// [desktop] picks the longer music-folder text. [online] is what is known
-/// of an online song's source, used only when [d] is one.
+/// of an online song's source, used only when [d] is one. [cloudSource] is the
+/// name of the source of a cloud song.
 List<InfoGroupSpec> buildSongInfoGroups(
   AppLocalizations l10n,
   SongDetails d,
@@ -23,6 +24,7 @@ List<InfoGroupSpec> buildSongInfoGroups(
   required bool canReveal,
   required bool desktop,
   SongInfoOnline online = const SongInfoOnline(),
+  String? cloudSource,
 }) {
   final groups = [
     InfoGroupSpec(
@@ -50,7 +52,7 @@ List<InfoGroupSpec> buildSongInfoGroups(
         'file',
         l10n.libraryInfoGroupFile,
         KIcons.musicFile,
-        fileRows(l10n, d, canReveal, desktop),
+        fileRows(l10n, d, canReveal, desktop, cloudSource: cloudSource),
       ),
     InfoGroupSpec(
       'you',

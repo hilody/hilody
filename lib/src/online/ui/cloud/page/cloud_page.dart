@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_search_controller.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
@@ -266,7 +267,9 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     if (status.phase == SyncPhase.failed) {
       return CloudUnreachableView(
         accountName: viewed.name,
-        onRetry: () => unawaited(_retryAccount(viewed)),
+        onRetry: ref.watch(cloudSourceBlockProvider(kind.name)) != null
+            ? null
+            : () => unawaited(_retryAccount(viewed)),
       );
     }
     final syncBusy = status.phase == SyncPhase.rateLimited;
