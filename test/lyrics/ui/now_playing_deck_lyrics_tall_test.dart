@@ -185,11 +185,11 @@ void main() {
       tester,
       160,
       style: LyricsStyle.chat,
-      lines: ['A longer sung line', 'Next'],
-      view: readyView({'A longer sung line': 'Hát'}),
+      lines: ['Sung line', 'Next'],
+      view: readyView({'Sung line': 'Hát'}),
     );
     final rule = tester.getRect(find.byKey(deckRuleKey));
-    final sung = tester.getRect(find.text('A longer sung line'));
+    final sung = tester.getRect(find.text('Sung line'));
     expect(rule.width, moreOrLessEquals(sung.width, epsilon: 1));
     expect(rule.top, moreOrLessEquals(sung.bottom));
     expect(tester.getSize(find.byKey(deckBubbleKey)).height, 24 + 20 + 20);
