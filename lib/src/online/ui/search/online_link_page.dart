@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,7 +25,6 @@ import '../states/link_no_match_view.dart';
 import '../states/results_skeleton.dart';
 import 'link_config_retry.dart';
 import 'online_leave.dart';
-import 'online_locations.dart';
 import 'online_source_gate.dart';
 import 'play_feedback.dart';
 
@@ -101,8 +99,6 @@ class _LinkBody extends ConsumerStatefulWidget {
 }
 
 class _LinkBodyState extends ConsumerState<_LinkBody> {
-  bool _left = false;
-
   SearchListKey get _listKey => SearchListKey((
     installId: widget.linkKey.installId,
     query: widget.linkKey.text,
@@ -119,24 +115,15 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     mounted: () => mounted,
   );
 
-  /// A plugin that is gone leaves the page, once, after the frame.
-  void _leaveWhenGone(LinkOpenState state) {
-    if (_left ||
-        state is! LinkFailed ||
-        failureStyleOf(state.failure.kind) !=
-            OnlineFailureStyle.pluginMissing) {
-      return;
-    }
-    _left = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(OnlineLocations.root);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(linkOpenProvider(widget.linkKey));
-    _leaveWhenGone(state);
+    // A plugin that is gone leaves the page, once it is the one on screen.
+    if (state is LinkFailed &&
+        failureStyleOf(state.failure.kind) ==
+            OnlineFailureStyle.pluginMissing) {
+      return const OnlineLeaveAfterFrame();
+    }
     // Keeps the "playing" mark alive for the one row.
     ref.watch(playedIdsProvider(_listKey));
     return CustomScrollView(
@@ -177,7 +164,6 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
             displayLink,
           ),
         },
-        const SelectionInsetSliver(),
       ],
     );
   }
@@ -250,6 +236,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
             cellFooterExtent: footer,
           ),
         ),
+      const SelectionInsetSliver(),
     ];
   }
 }

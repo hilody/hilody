@@ -24,6 +24,8 @@ class FakeLink extends LinkOpenController {
 
   @override
   void retry() => retries++;
+
+  void emit(LinkOpenState next) => state = next;
 }
 
 /// A search that counts how many are ever built: a link must build none.
