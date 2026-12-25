@@ -265,3 +265,31 @@ fn decode_time_of_a_real_file() {
         started.elapsed()
     );
 }
+
+#[test]
+fn too_many_damaged_packets_in_a_row_stop_the_decode() {
+    let one = fixture("tone.mp3");
+    // Past the ID3v2 tag, frame by frame (MPEG-2 layer III, mono, 16 kHz).
+    let tag = |i: usize| usize::from(one[i]);
+    let mut at = if one.starts_with(b"ID3") {
+        10 + (tag(6) << 21 | tag(7) << 14 | tag(8) << 7 | tag(9))
+    } else {
+        0
+    };
+    let mut broken = one.clone();
+    let mut frames = 0;
+    while at + 4 <= one.len() && one[at] == 0xFF {
+        const KBPS: [usize; 15] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+        let len = 72_000 * KBPS[usize::from(one[at + 2] >> 4)] / 16_000
+            + usize::from(one[at + 2] >> 1 & 1);
+        // The side information, so the header stays and the decoding fails.
+        broken[at + 4..(at + 13).min(one.len())].fill(0xFF);
+        at += len;
+        frames += 1;
+    }
+    let copies = MAX_CONSECUTIVE_ERRORS as usize / frames + 2;
+    let mut bytes = broken.repeat(copies);
+    bytes.extend(&one);
+    let result = compute_bytes(bytes, Some("mp3"));
+    assert!(matches!(result, Err(MediaError::Corrupt(_))), "{result:?}");
+}
