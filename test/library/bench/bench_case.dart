@@ -8,7 +8,12 @@ import 'library_scale_fixture.dart';
 /// (or 1 / 0 for a single value) it produced, so a case that finds nothing is
 /// reported instead of timing an empty read.
 class BenchCase {
-  const BenchCase(this.id, this.run, {this.expectRows = true});
+  const BenchCase(
+    this.id,
+    this.run, {
+    this.expectRows = true,
+    this.timeCall = false,
+  });
 
   /// Stable id; a case that sends several statements gets `#1`, `#2`.
   final String id;
@@ -16,6 +21,10 @@ class BenchCase {
 
   /// False for a read that may legitimately return nothing.
   final bool expectRows;
+
+  /// Also prints how long the whole call takes (`BENCH call=`): its statements
+  /// and the Dart work around them.
+  final bool timeCall;
 }
 
 /// Targets found in the seeded data, so the same cases run at any size: a
