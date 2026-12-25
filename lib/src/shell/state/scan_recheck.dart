@@ -5,7 +5,6 @@ import 'package:logging/logging.dart';
 
 import '../../library/domain/scan_status.dart';
 import '../../library/state/scan_providers.dart';
-import '../../playback/state/player_controller.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 

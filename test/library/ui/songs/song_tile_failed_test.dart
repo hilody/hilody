@@ -12,7 +12,6 @@ import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/state/play_failure_providers.dart';
-import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';

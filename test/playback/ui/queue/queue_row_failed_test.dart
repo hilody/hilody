@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
@@ -7,7 +6,6 @@ import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/state/play_failure_providers.dart';
-import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/queue/queue_list.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row_hooks.dart';
