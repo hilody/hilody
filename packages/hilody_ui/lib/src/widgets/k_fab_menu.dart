@@ -264,7 +264,7 @@ class _KFabMenuState extends State<KFabMenu>
   @override
   Widget build(BuildContext context) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final margin = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+    final margin = KLayout.gutterOf(context);
     final bottom = margin + MediaQuery.paddingOf(context).bottom;
     final pillHeight = desktop ? _pillHeightDesktop : _pillHeightMobile;
     final stack = Stack(

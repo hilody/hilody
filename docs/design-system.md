@@ -239,6 +239,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Need | Use (`packages/hilody_ui`) |
 |---|---|
 | Page shell and header | `KPage`, `KPage.slivers`, `PageHeader`, `KDetailPage`, `KDetailTitle` |
+| Header that stays over a scrolling body; the page's side gutter | `KPageFrame`, `KLayout.gutterOf` |
 | Plain icon button / overflow menu | `KIconButton`, `KMoreButton`, `KToggleIconButton` |
 | Download / update / retry / delete at the end of a downloadable row, with its progress ring and cancel | `KDownloadButton`, `KDownloadButton.running` |
 | Switch or switch row | `KSwitch`, `KSwitchRow` |
