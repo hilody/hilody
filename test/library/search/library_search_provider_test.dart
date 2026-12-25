@@ -122,8 +122,6 @@ void main() {
     final songs = listen(librarySearchSongsProvider('a'));
     final albums = listen(librarySearchAlbumsProvider('a'));
     await settle();
-    // Riverpod's first retry would come after 200 ms.
-    await Future<void>.delayed(const Duration(milliseconds: 500));
     expect(songs.read(), isA<AsyncError<List<TrackId>>>());
     expect(songs.read().isLoading, isFalse);
     expect(albums.read().value?.total, 30);
