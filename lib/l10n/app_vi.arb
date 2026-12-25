@@ -2798,6 +2798,14 @@
   "playlistPickerNewConfirm": "Thêm vào danh sách",
   "playlistPickerNewBadge": "Mới",
   "playlistPickerNewHint": "Tạo khi bấm Thêm",
+  "playlistPickerEmpty": "Chưa có playlist nào. Bấm “{button}” ở trên để tạo.",
+  "@playlistPickerEmpty": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPickerHasThis": "đã có bài này",
   "playlistPickerHasSome": "đã có {have} / {total} bài",
   "@playlistPickerHasSome": {
