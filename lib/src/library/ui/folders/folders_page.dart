@@ -13,8 +13,10 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/library_tabs.dart';
 import '../../domain/browse/list_view_prefs.dart';
+import '../../state/browse/folder_providers.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/song_list_providers.dart';
+import '../../state/music_folders_providers.dart';
 import '../../domain/browse/natural_compare.dart';
 import '../browse/fast_scroll_wiring.dart';
 import '../browse/library_fast_scroll.dart';
@@ -134,6 +136,11 @@ class _FoldersBody extends ConsumerWidget {
     return collectionBody<FolderPlace>(
       context,
       ref.watch(folderPlaceProvider(placeKey)).whenData((p) => [p]),
+      // The place is worked out from these two: they are what reads.
+      onRetry: () {
+        ref.invalidate(musicFoldersProvider);
+        ref.invalidate(folderTreesProvider);
+      },
       (places) {
         final place = places.single;
         return FolderBackGuard(

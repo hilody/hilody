@@ -6,6 +6,7 @@ import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/state/browse/folder_providers.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/ui/browse/play_shuffle_buttons.dart';
@@ -76,6 +77,30 @@ String _at(MusicFolder folder, String key) =>
     FolderLocation(sourceUid: folder.sourceUid, key: key).path;
 
 void main() {
+  testWidgets('Try again reads it again', (tester) async {
+    var reads = 0;
+    final h = await pumpLibrary(
+      tester,
+      initial: '/library/folders',
+      overrides: [
+        folderTreesProvider.overrideWith(
+          (ref) => ++reads == 1
+              ? Stream.error(StateError('boom'))
+              : Stream.value(const []),
+        ),
+      ],
+    );
+    await addLibraryTrack(h.db, source: h.sourceId, locator: 'a.flac');
+    await h.settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Could not load the list'), findsOneWidget);
+
+    await tester.tap(find.text('Try again'));
+    await h.settle(tester);
+    expect(find.text('Could not load the list'), findsNothing);
+    await unmountApp(tester);
+  });
+
   testWidgets('one music folder opens into it: folders first, then its songs', (
     tester,
   ) async {

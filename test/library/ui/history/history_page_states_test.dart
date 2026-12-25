@@ -142,6 +142,31 @@ void main() {
     });
   });
 
+  testWidgets('Try again reads it again', (tester) async {
+    var reads = 0;
+    await pumpHistoryPage(
+      tester,
+      byYear: {
+        2026: playsOverDays([1]),
+      },
+      overrides: [
+        historyOverviewProvider.overrideWith(
+          (ref) => ++reads == 1
+              ? Future<Never>.error(StateError('boom'))
+              : ref.watch(historyStoreProvider).overview(),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Không tải được danh sách'), findsOneWidget);
+
+    await tester.tap(find.text('Thử lại'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tải được danh sách'), findsNothing);
+    expect(find.text('1 lượt nghe'), findsOneWidget);
+  });
+
   group('empty and recording off', () {
     testWidgets('no plays: the empty state, no hero, no bar', (tester) async {
       await pumpHistoryPage(tester, byYear: {});

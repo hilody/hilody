@@ -9,6 +9,7 @@ import '../../domain/browse/detail_data.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/library_tabs.dart';
+import '../../state/browse/collection_providers.dart';
 import '../../state/browse/detail_expand_providers.dart';
 import '../../state/browse/detail_providers.dart';
 import '../../state/browse/shelf_block_providers.dart';
@@ -108,7 +109,13 @@ class GroupPage extends ConsumerWidget {
           ? DetailNotFound(fallback: fallback)
           : DetailPending(
               fallback: fallback,
-              failed: name.hasError || totals.hasError,
+              onRetry: !name.hasError && !totals.hasError
+                  ? null
+                  : () {
+                      // A genre's name is worked out from the summaries.
+                      ref.invalidate(genreSummariesProvider);
+                      ref.invalidate(groupTotalsProvider(target.scope));
+                    },
             );
     }
     if (stats.tracks == 0) return DetailNotFound(fallback: fallback);

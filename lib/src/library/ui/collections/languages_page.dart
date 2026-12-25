@@ -90,6 +90,7 @@ class _LanguagesBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(languageListProvider(_key(input))),
+      onRetry: () => ref.invalidate(languageSummariesProvider),
       (languages) => CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: note),

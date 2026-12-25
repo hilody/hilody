@@ -97,7 +97,12 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
     if (ids != null && ids.isNotEmpty) _songIds = ids;
     if (album == null) {
       if (!detail.hasValue) {
-        return DetailPending(fallback: fallback, failed: detail.hasError);
+        return DetailPending(
+          fallback: fallback,
+          onRetry: detail.hasError
+              ? () => ref.invalidate(albumDetailProvider(key))
+              : null,
+        );
       }
       if (_gone || _songIds.isEmpty) return DetailNotFound(fallback: fallback);
       // `replace` acts on the page on top: wait until that is this one.
@@ -110,7 +115,7 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
             _following = true;
             unawaited(_follow(router, page));
           }
-          return DetailPending(fallback: fallback, failed: false);
+          return DetailPending(fallback: fallback);
         },
       );
     }

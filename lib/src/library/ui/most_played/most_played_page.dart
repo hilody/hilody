@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_models.dart';
 import '../../state/history/local_day_provider.dart';
 import '../../state/history/most_played_selection.dart';
+import '../browse/library_load_failed.dart';
 import '../detail/detail_tint.dart';
 import '../history/history_page_frame.dart';
 import '../playlists/page/playlist_page_states.dart' show PlaylistStateSliver;
@@ -66,11 +67,9 @@ class MostPlayedPage extends ConsumerWidget {
         ),
         if (data == null)
           PlaylistStateSliver(
-            child: Center(
-              child: Text(
-                l10n.libraryLoadFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+            child: LibraryLoadFailed(
+              // Not [mostPlayedProvider]: it is worked out from the read.
+              onRetry: () => ref.invalidate(mostPlayedReadProvider),
             ),
           )
         else if (data.entries.isEmpty)

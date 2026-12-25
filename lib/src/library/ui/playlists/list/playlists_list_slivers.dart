@@ -26,6 +26,7 @@ class PlaylistsListSlivers extends StatelessWidget {
     required this.view,
     required this.onCreate,
     required this.onImport,
+    required this.onRetry,
   });
 
   /// The stored playlists (sorted), for loading and error.
@@ -35,6 +36,9 @@ class PlaylistsListSlivers extends StatelessWidget {
   final List<PlaylistSummary>? shown;
 
   final CollectionView view;
+
+  /// Reads the stored playlists again.
+  final VoidCallback onRetry;
   final VoidCallback onCreate;
 
   /// Null while M3U import is not available.
@@ -49,6 +53,7 @@ class PlaylistsListSlivers extends StatelessWidget {
           context,
           async,
           (_) => const SizedBox.shrink(),
+          onRetry: onRetry,
           skeletonRows: view == CollectionView.list,
         ),
       );
