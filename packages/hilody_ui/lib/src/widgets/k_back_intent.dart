@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart' show KeyEvent;
 import 'package:flutter/widgets.dart';
 
 /// "Leave this page" asked by a page that used up its own Esc (an empty search
