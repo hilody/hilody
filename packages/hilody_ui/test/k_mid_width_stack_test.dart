@@ -339,7 +339,7 @@ void main() {
               options: const [],
               cancelLabel: 'Cancel',
               confirmLabel: (_) => 'OK',
-              leadingAction: MultiSelectionAction<int>(
+              headerAction: MultiSelectionAction<int>(
                 title: const Text('Create'),
                 onPressed: (context) async {
                   await showKDialog<void>(

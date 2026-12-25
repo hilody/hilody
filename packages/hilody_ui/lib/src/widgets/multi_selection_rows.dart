@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/k_space.dart';
 import 'k_row_edges.dart';
 import 'multi_selection_model.dart';
-import 'multi_selection_parts.dart';
 import 'selection_row.dart';
 
 /// One entry of the scrolling list of a multi picker (see
@@ -13,10 +12,8 @@ Widget buildMultiEntry<T>(
   required MultiSelectionView<T> view,
   required int index,
   required bool busy,
-  required bool actionBusy,
   required ValueChanged<T> onToggle,
   required VoidCallback onToggleAll,
-  required VoidCallback onAction,
   bool dense = false,
   String? selectAllLabel,
   String Function(int n, int total)? selectedCountLabel,
@@ -54,15 +51,25 @@ Widget buildMultiEntry<T>(
           color: Theme.of(context).colorScheme.outlineVariant,
         ),
       );
-    case MultiKind.action:
-      return MultiSelectionActionRow<T>(
-        action: view.action!,
-        onTap: busy || actionBusy ? null : onAction,
-      );
     case MultiKind.empty:
       return Padding(
         padding: const EdgeInsets.all(KSpace.x6),
         child: emptyNote,
+      );
+    case MultiKind.noMatch:
+      final theme = Theme.of(context);
+      return Padding(
+        padding: const EdgeInsets.all(KSpace.x6),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            view.filter!.noMatch,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       );
     case MultiKind.footer:
       return _inset(context, listFooter!);
