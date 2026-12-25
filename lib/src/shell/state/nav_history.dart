@@ -21,6 +21,37 @@ class NavHistory extends ChangeNotifier {
   final List<RouteMatchList> _entries;
   int _index = 0;
 
+  String? _gone;
+
+  /// The list at [location] no longer exists (null: none). Its entries are
+  /// dropped, or Back would restore it, it would move on again and trap the
+  /// user. The entry on screen is replaced by the next place instead. Pages
+  /// pushed over that list keep their entries.
+  set gone(String? location) {
+    _gone = location;
+    if (location != null && _dropGone()) notifyListeners();
+  }
+
+  /// Removes the gone entries and the equal neighbours that leaves, never the
+  /// current one. Returns whether the list changed.
+  bool _dropGone() {
+    final before = _entries.length;
+    for (var i = _entries.length - 1; i >= 0; i--) {
+      if (i != _index && _keyOf(_entries[i]) == _gone) _removeEntry(i);
+    }
+    for (var i = _entries.length - 1; i > 0; i--) {
+      if (_keyOf(_entries[i]) == _keyOf(_entries[i - 1])) {
+        _removeEntry(i == _index ? i - 1 : i);
+      }
+    }
+    return _entries.length != before;
+  }
+
+  void _removeEntry(int i) {
+    _entries.removeAt(i);
+    if (i < _index) _index--;
+  }
+
   bool get canGoBack => _index > 0;
   bool get canGoForward => _index < _entries.length - 1;
 
@@ -46,6 +77,12 @@ class NavHistory extends ChangeNotifier {
     if (key == here.join('|')) {
       // Same place: keep the newest snapshot (its completers are the live ones).
       _entries[_index] = current;
+      return;
+    }
+    if (here.join('|') == _gone) {
+      _entries[_index] = current;
+      _dropGone();
+      notifyListeners();
       return;
     }
     if (_index > 0 &&

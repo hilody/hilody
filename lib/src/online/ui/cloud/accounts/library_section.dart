@@ -180,7 +180,9 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
           data: (list) => list.isEmpty
               ? [
                   SetupNote(
-                    child: Text(l.cloudLibraryEmpty(widget.kind.shortTitle)),
+                    child: Text(
+                      l.cloudLibraryEmpty(widget.kind.shortTitle(context)),
+                    ),
                   ),
                 ]
               : [for (final folder in list) _row(l, folder)],

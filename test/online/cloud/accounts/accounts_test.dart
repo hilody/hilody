@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
-import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
-import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' show removeSource;
 import 'package:hilody/src/database/remote_library_folders.dart';
@@ -26,7 +24,6 @@ import 'package:hilody/src/online/state/source/cloud_kind_setting.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_states.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_status_band.dart';
-import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/shell/state/nav_history.dart';
@@ -38,6 +35,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart' show addTrack;
 import '../../../library/cloud/fixture.dart';
+import '../../../support/cloud_kinds.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_cloud_connections.dart';
@@ -141,7 +139,7 @@ void main() {
         GoRoute(
           path: '/online',
           builder: (_, _) => const Scaffold(body: Text('home')),
-          routes: cloudRoutes(),
+          routes: cloudRoutes(testCloudRegistry),
         ),
       ],
     );
@@ -150,9 +148,7 @@ void main() {
       overrides: [
         localCopiesUiProvider.overrideWithValue(localCopies),
         appDatabaseProvider.overrideWithValue(f.db),
-        extensionRegistryProvider.overrideWithValue(
-          ExtensionRegistry()..install(const [OnlineExtension()]),
-        ),
+        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
         if (realServices || realSync || metered)
           cloudServicesOverride(
             limiter: HostLimiter(),
@@ -829,13 +825,14 @@ void main() {
           GoRoute(
             path: '/online',
             builder: (_, _) => const Scaffold(body: Text('home')),
-            routes: cloudRoutes(),
+            routes: cloudRoutes(testCloudRegistry),
           ),
         ],
       );
       addTearDown(router.dispose);
       container = ProviderContainer(
         overrides: [
+          extensionRegistryProvider.overrideWithValue(testCloudRegistry),
           appDatabaseProvider.overrideWithValue(f.db),
           settingsStoreProvider.overrideWithValue(settings),
           cloudAccountRepositoryProvider.overrideWith(
@@ -946,6 +943,7 @@ void main() {
       addTearDown(router.dispose);
       container = ProviderContainer(
         overrides: [
+          extensionRegistryProvider.overrideWithValue(testCloudRegistry),
           appDatabaseProvider.overrideWithValue(f.db),
           settingsStoreProvider.overrideWithValue(settings),
           cloudAccountRepositoryProvider.overrideWith(
@@ -986,8 +984,8 @@ void main() {
       await t.pumpAndSettle();
       router.push(
         '/first-run',
-        extra: const CloudAccountFormPage(
-          kind: CloudKind.subsonic,
+        extra: CloudAccountFormPage(
+          kind: subsonicKind,
           setupPath: '/first-run',
         ),
       );
@@ -1434,7 +1432,10 @@ void main() {
       );
       await t.pumpWidget(
         ProviderScope(
-          overrides: [cloudSyncProvider.overrideWithValue(sync)],
+          overrides: [
+            extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+            cloudSyncProvider.overrideWithValue(sync),
+          ],
           child: MaterialApp(
             theme: buildHilodyTheme(brightness: Brightness.light),
             locale: const Locale('vi'),
@@ -1786,13 +1787,14 @@ void main() {
           GoRoute(
             path: '/online',
             builder: (_, _) => const Scaffold(body: Text('home')),
-            routes: cloudRoutes(),
+            routes: cloudRoutes(testCloudRegistry),
           ),
         ],
       );
       addTearDown(router.dispose);
       container = ProviderContainer(
         overrides: [
+          extensionRegistryProvider.overrideWithValue(testCloudRegistry),
           appDatabaseProvider.overrideWithValue(f.db),
           cloudAccountRepositoryProvider.overrideWithValue(f.repo),
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),

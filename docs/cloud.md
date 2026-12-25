@@ -86,6 +86,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
   does not have is kept, can be removed, and shows on no screen (`cloudKindOf`).
+  A source is registered in `online_extension.dart` for the built-in ones and
+  through `ExtensionRegistry.addCloudSource` for others.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
@@ -448,12 +450,12 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 ## Online cloud UI, routes, Settings, and First run
 
 - **Online tab (`OnlineSourceRoot`, `CloudPage`):** `online.cloudKind`
-  (`cloudKindSettingProvider`, separate from `plugins.streamingSlot`) opens
+  (`activeCloudSourceProvider`, separate from `plugins.streamingSlot`) opens
   `CloudPage` (`lib/src/online/ui/cloud/page/cloud_page.dart`) even with 0
-  plugins; `CloudRows` enables `Subsonic / Navidrome` and `WebDAV` (Drive/Dropbox/
-  OneDrive stay dimmed Pro placeholders).
+  plugins; `CloudRows` enables every registered source (Drive/Dropbox/OneDrive
+  stay dimmed Pro placeholders).
 - **Shared chrome (`page/`, `account_sheet.dart`):** `CloudPageHeader`
-  (`kind.shortTitle` + kind icon button, no shell actions/header search),
+  (`kind.shortTitle(context)` + kind icon button, no shell actions/header search),
   `CloudSearchField` (`KFilterField` + `KIcons.personSettings`),
   `showCloudAccountSheet` (`showSelectionPicker`, <= 3 recent via
   `recentCloudSheetAccounts`, viewed first, error line, `SelectionPickerAction.link`),
@@ -513,12 +515,14 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
   cancelled). While the favourite state cannot be read, the row heart and the
-  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`.
-- **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
+  menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`. The
+  header of a song menu says when the source is blocked (`cloudSourceBlockProvider`).
+- **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
-  (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/
+  (`CloudAccountListPage`), `.../add` (the source's `accountPage`,
+  `CloudAccountFormPage` for the built-in ones; `AccountPrefill`/
   `openCloudAccountReAdd`), `.../:uid/folder` (`CloudFolderPickerPage`,
-  `FolderCloudPickerSource`, `afterAdd`), `.../:uid` (`CloudAccountFormPage` edit,
+  `FolderCloudPickerSource`, `afterAdd`), `.../:uid` (the source's `accountPage` to edit,
   `openCloudAccountPage`; probes use `checkingRepository`, 10 s route-cancel;
   `showCloudKindSheet` picks kind); detail routes `album/:uid/:id`
   (`CloudAlbumPage`), `artist/:uid/:id` (`CloudArtistPage`),
@@ -527,7 +531,7 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 - **Settings & First run:** `cloud_settings_section.dart` renders only with >= 1
   live `webdav` account (`cloud.useMeteredData` mobile-only,
   `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
-  opens `showCloudKindSheet` -> `CloudAccountFormPage`/`CloudFolderPickerPage` on
+  opens `showCloudKindSheet` -> the source's `accountPage`/`CloudFolderPickerPage` on
   `firstRunPath` (`/welcome`) via `state.extra` (`first_run_registration.dart`);
   any cloud account satisfies `FirstRunPage`'s gate.
 
@@ -538,4 +542,4 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 | `cloud.accounts` | JSON | `{}` | `cloudAccountPrefsProvider`: selected uid/kind + last-use |
 | `cloud.fullRescanInterval` | `String` | `'1d'` | `cloudFullRescanIntervalProvider`: `launch`/`15m`/`1h`/`6h`/`1d`/`7d` |
 | `cloud.useMeteredData` | `bool` | `false` | `cloudUseMeteredDataProvider`: WebDAV sync on metered networks |
-| `online.cloudKind` | `String?` | `null` | `cloudKindSettingProvider`: Online tab cloud kind (`subsonic`/`webdav`) |
+| `online.cloudKind` | `String?` | `null` | `cloudKindSettingProvider`: Online tab cloud kind; a kind this build has no source for stays stored and shows nothing (`activeCloudSourceProvider`) |

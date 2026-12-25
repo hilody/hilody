@@ -25,3 +25,8 @@ class LibraryMoreButton extends StatelessWidget {
     large: large,
   );
 }
+
+/// The trailing slot of a row: [more], after [action] when there is one.
+Widget withRowAction(Widget? action, Widget more) => action == null
+    ? more
+    : Row(mainAxisSize: MainAxisSize.min, children: [action, more]);

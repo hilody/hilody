@@ -216,6 +216,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
                     if (mobile && hasAny) const PlaylistsYoursHeader(),
                     if (hasAny)
                       KStickyBarSliver(
+                        grow: isBigText(scaler),
                         height: playlistsBarHeight(
                           scaler,
                           filterOpen: filterOpen,

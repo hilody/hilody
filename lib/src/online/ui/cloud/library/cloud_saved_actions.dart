@@ -23,7 +23,7 @@ import '../cloud_kinds.dart';
 /// Maps a cloud collection to its `saved_items.kind` value, or `null` when
 /// the cloud kind does not support saved collections (e.g. WebDAV).
 String? cloudSavedItemKind(CloudKind kind, {required bool isPlaylist}) =>
-    kind == CloudKind.subsonic
+    kind.traits.savesCollections
     ? savedItemKindOf(
         isPlaylist ? OnlineCardKind.playlist : OnlineCardKind.album,
       )
@@ -245,7 +245,7 @@ final class CloudSavedDetailRefresher {
     }
   }
 
-  /// Schedules a background refresh of an already-saved Subsonic collection
+  /// Schedules a background refresh of an already-saved collection
   /// when [responseAccountUid] and [responseId] match the route and the visit
   /// cap has not been reached.
   ///
@@ -273,7 +273,6 @@ final class CloudSavedDetailRefresher {
     required Future<void> Function() onRefreshStale,
     required Logger log,
   }) {
-    if (kind != CloudKind.subsonic) return;
     if (responseAccountUid != accountUid || responseId != remoteId) return;
     final savedKind = cloudSavedItemKind(kind, isPlaylist: isPlaylist);
     if (savedKind == null) return;

@@ -63,6 +63,7 @@ class ChatHeaderTitle extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: style,
+              textScaler: pageTitleScaler(context),
             ),
           ),
         ),

@@ -1493,6 +1493,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryTabFolders => 'Thư mục';
 
   @override
+  String get libraryTabOffline => 'Offline';
+
+  @override
   String get libraryNavFavorites => 'Yêu thích';
 
   @override

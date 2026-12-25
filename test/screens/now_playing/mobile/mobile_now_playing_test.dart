@@ -582,6 +582,10 @@ void main() {
         await settlePanel(tester);
         expect(find.byType(MobileNowPlaying), findsNothing);
       },
+      // A phone this low shows the sideways page.
+      variant: size.width > size.height
+          ? TargetPlatformVariant.only(TargetPlatform.linux)
+          : const DefaultTestVariant(),
     );
   }
 
@@ -1748,34 +1752,39 @@ void main() {
     (const Size(844, 390), 1.0, false),
     (const Size(640, 260), 2.0, true),
   ]) {
-    testWidgets('a screen reader finds the lyrics page below the fold at '
-        '$size, text x$scale${synced ? ', synced lyrics' : ''}', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await _open(
-        tester,
-        size: size,
-        textScale: scale,
-        overrides: [if (synced) syncedLyrics],
-      );
-      expect(find.text('First line'), synced ? findsOne : findsNothing);
-      final card = tester.getRect(lyricsDeck());
-      final viewport = tester.getRect(find.byType(CustomScrollView));
-      expect(card.top, greaterThan(viewport.bottom));
-      // Out of the reach a scroll view has by itself.
-      if (scale == 2 && synced) {
-        expect(card.top, greaterThan(size.height + 250));
-      }
-      expect(
-        find.semantics.byPredicate(
-          (node) =>
-              node.label.startsWith('Lyrics') && node.flagsCollection.isButton,
-        ),
-        findsOne,
-      );
-      semantics.dispose();
-    });
+    testWidgets(
+      'a screen reader finds the lyrics page below the fold at '
+      '$size, text x$scale${synced ? ', synced lyrics' : ''}',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _open(
+          tester,
+          size: size,
+          textScale: scale,
+          overrides: [if (synced) syncedLyrics],
+        );
+        expect(find.text('First line'), synced ? findsOne : findsNothing);
+        final card = tester.getRect(lyricsDeck());
+        final viewport = tester.getRect(find.byType(CustomScrollView));
+        expect(card.top, greaterThan(viewport.bottom));
+        // Out of the reach a scroll view has by itself.
+        if (scale == 2 && synced) {
+          expect(card.top, greaterThan(size.height + 250));
+        }
+        expect(
+          find.semantics.byPredicate(
+            (node) =>
+                node.label.startsWith('Lyrics') &&
+                node.flagsCollection.isButton,
+          ),
+          findsOne,
+        );
+        semantics.dispose();
+      },
+      variant: size.width > size.height
+          ? TargetPlatformVariant.only(TargetPlatform.linux)
+          : const DefaultTestVariant(),
+    );
   }
 
   testWidgets(

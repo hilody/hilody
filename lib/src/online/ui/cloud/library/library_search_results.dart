@@ -113,7 +113,10 @@ class _ResultsList extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final gutter = libraryGutter(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final shelfWidth = KLayout.shelfCard(FormFactor.of(context));
+    final shelfWidth = KLayout.shelfCard(
+      FormFactor.of(context),
+      MediaQuery.textScalerOf(context),
+    );
     final songs = state.result.songs.items.take(_maxSearchSongs).toList();
     final albums = state.result.albums.items;
     final artists = state.result.artists.items;

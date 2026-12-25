@@ -34,11 +34,16 @@ class NowPlayingSeekControls extends ConsumerWidget {
     this.panelProgress,
     this.skinBleed = 0,
     this.seekSlot = true,
+    this.slotHeight = nowPlayingSeekSlotHeight,
   }) : assert(skinBleed >= 0),
        assert(seekSlot || onFormat != null, 'the strip stands under the band');
 
   /// False: no seek band, the time row first (the turntable, whose arm seeks).
   final bool seekSlot;
+
+  /// Height the seek band takes in the layout. Lower than the band, the band
+  /// keeps its size and reaches over what is above and below it.
+  final double slotHeight;
 
   /// Key of the strip, for tests.
   @visibleForTesting
@@ -74,27 +79,28 @@ class NowPlayingSeekControls extends ConsumerWidget {
             ],
           )
         : PlaybackTimeRow(onFormat: onFormat, tail: nowPlayingTimeControlsGap);
+    Widget band = KSeekBleedFrame(
+      bleed: skinBleed,
+      child: KPanelFade(
+        progress: panelProgress,
+        fadeInStart: KPanelFeel.seekFadeInStart,
+        child: NowPlayingSeekSlot(skinBleed: skinBleed, widen: false),
+      ),
+    );
+    if (slotHeight < nowPlayingSeekSlotHeight) {
+      band = OverflowBox(
+        minHeight: nowPlayingSeekSlotHeight,
+        maxHeight: nowPlayingSeekSlotHeight,
+        child: band,
+      );
+    }
     return Stack(
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (seekSlot)
-              SizedBox(
-                width: double.infinity,
-                height: nowPlayingSeekSlotHeight,
-                child: KSeekBleedFrame(
-                  bleed: skinBleed,
-                  child: KPanelFade(
-                    progress: panelProgress,
-                    fadeInStart: KPanelFeel.seekFadeInStart,
-                    child: NowPlayingSeekSlot(
-                      skinBleed: skinBleed,
-                      widen: false,
-                    ),
-                  ),
-                ),
-              ),
+              SizedBox(width: double.infinity, height: slotHeight, child: band),
             KPanelFade(
               progress: panelProgress,
               fadeInStart: KPanelFeel.detailFadeInStart,
@@ -106,7 +112,7 @@ class NowPlayingSeekControls extends ConsumerWidget {
         ),
         if (onFormat == null)
           Positioned(
-            top: nowPlayingSeekSlotHeight,
+            top: slotHeight,
             height: nowPlayingTimeBlockHeight(context),
             left: 0,
             right: 0,

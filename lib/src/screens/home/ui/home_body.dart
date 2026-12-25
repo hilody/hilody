@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/home/home_shelf_providers.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import 'home_local_copies_shelf.dart';
 import 'home_shelves.dart';
 
 /// The shelves of Home, chosen by what the library and the play history hold:
@@ -39,6 +40,7 @@ class HomeBody extends ConsumerWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const HomeLocalCopiesShelf(),
           const HomeAddedShelf(),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
@@ -55,6 +57,7 @@ class HomeBody extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HomeRecentShelf(),
+        HomeLocalCopiesShelf(),
         HomeAddedShelf(),
         HomeMemoriesShelf(),
         HomeAlbumsShelf(),

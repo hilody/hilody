@@ -1588,6 +1588,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryTabFolders => 'Folders';
 
   @override
+  String get libraryTabOffline => 'Offline';
+
+  @override
   String get libraryNavFavorites => 'Favorites';
 
   @override

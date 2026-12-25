@@ -113,7 +113,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     // the measured heights of lines not on screen are stale.
     if (oldWidget.lineSize != widget.lineSize) {
       if (listController.isAttached) listController.invalidateAllExtents();
-      revealAfterLayout();
+      keepPlaceAfterLayout();
     }
   }
 
