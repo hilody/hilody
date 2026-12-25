@@ -256,6 +256,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
                       view: prefs.view,
                       onCreate: _newPlaylist,
                       onImport: m3uAvailable ? _importM3u : null,
+                      onRetry: () => ref.invalidate(playlistSummariesProvider),
                     ),
                     const SliverToBoxAdapter(
                       child: SizedBox(height: KFabMenu.listEndPadding),

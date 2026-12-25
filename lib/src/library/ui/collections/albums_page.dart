@@ -79,6 +79,7 @@ class _AlbumsBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(albumListProvider(_key(input))),
+      onRetry: () => ref.invalidate(albumSummariesProvider),
       (albums) {
         final grid = input.view == CollectionView.grid;
         return LibraryFastScroll(

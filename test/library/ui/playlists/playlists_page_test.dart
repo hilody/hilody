@@ -6,6 +6,7 @@ import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/browse/library_labels.dart';
 import 'package:hilody/src/library/ui/playlists/list/playlist_card.dart';
 import 'package:hilody/src/library/ui/playlists/list/playlist_tile.dart';
@@ -155,6 +156,27 @@ void main() {
   });
 
   group('empty and loading', () {
+    testWidgets('Try again reads it again', (t) async {
+      var reads = 0;
+      await pumpPlaylistsPage(
+        t,
+        overrides: [
+          playlistSummariesProvider.overrideWith(
+            (ref) => ++reads == 1
+                ? Stream.error(StateError('boom'))
+                : ref.watch(playlistStoreProvider).watchSummaries(),
+          ),
+        ],
+      );
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Could not load the list'), findsOneWidget);
+
+      await t.tap(find.text('Try again'));
+      await settlePage(t);
+      expect(find.text('Could not load the list'), findsNothing);
+      expect(find.text('Favorites'), findsWidgets);
+    });
+
     pageTest('the filter opened from the focused toggle takes the typing', (
       t,
     ) async {
