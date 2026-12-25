@@ -133,6 +133,13 @@ void main() {
     expect(await saved(), {'b'});
   });
 
+  test('dropping a plugin\'s rows drops its mark, not another one', () async {
+    await cache.markWordsAsked(key, 'a', now: 1);
+    await cache.markWordsAsked(key, 'b', now: 1);
+    await cache.deleteByProvider('a');
+    expect(await cache.wordMarks(key), {'b'});
+  });
+
   test('a match with line times only marks the plugin', () async {
     runner.answer('a', 'search', searchAnswer([searchItem(lyrics: _line)]));
     await pass();
