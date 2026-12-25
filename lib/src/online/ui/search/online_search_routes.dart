@@ -33,7 +33,11 @@ List<RouteBase> onlineSearchRoutes() => [
             key: state.pageKey,
             child: invalid
                 ? const OnlineLeaveAfterFrame()
-                : OnlineResultsPage(installId: id, query: q),
+                : OnlineResultsPage(
+                    installId: id,
+                    query: q,
+                    open: state.uri.queryParameters['open'] == '1',
+                  ),
           );
         },
       ),

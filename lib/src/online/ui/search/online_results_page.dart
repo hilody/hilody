@@ -20,10 +20,14 @@ class OnlineResultsPage extends StatefulWidget {
     super.key,
     required this.installId,
     required this.query,
+    this.open = false,
   });
 
   final String installId;
   final String query;
+
+  /// See [OnlineLinkPage.open].
+  final bool open;
 
   @override
   State<OnlineResultsPage> createState() => _OnlineResultsPageState();
@@ -50,7 +54,11 @@ class _OnlineResultsPageState extends State<OnlineResultsPage> {
     // A pasted link is decided first: this branch watches no search provider
     // (no search and no autocomplete run for it).
     if (isPastedLinkText(widget.query)) {
-      return OnlineLinkPage(installId: widget.installId, link: widget.query);
+      return OnlineLinkPage(
+        installId: widget.installId,
+        link: widget.query,
+        open: widget.open,
+      );
     }
     final searchKey = (installId: widget.installId, query: widget.query.trim());
     final title = AppLocalizations.of(context)

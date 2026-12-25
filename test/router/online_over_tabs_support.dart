@@ -53,7 +53,7 @@ const coverPagePath = '/cover-page';
 const coverPageText = 'a page above the shell';
 
 /// Answers every album, playlist and artist call at once.
-class _InstantBrowse extends FakeDetailBrowse {
+class InstantBrowse extends FakeDetailBrowse {
   @override
   Future<OnlineResult<DetailRead>> album(
     DeclaredScripts scripts,
@@ -263,6 +263,12 @@ Future<OverTabsRig> pumpOverTabs(
   List<Override>? pluginOverrides,
   List<Override> overrides = const [],
   FakeDetailBrowse? browse,
+  OnlineCapabilities capabilities = const OnlineCapabilities(
+    album: true,
+    artist: true,
+    playlist: true,
+    resolve: true,
+  ),
 }) async {
   // The platform side of Back (the app exits on the last step).
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -287,10 +293,11 @@ Future<OverTabsRig> pumpOverTabs(
       _OnlineTab(gatedRoot: gatedRoot),
     ],
     overrides: [
-      onlineBrowseClientProvider.overrideWithValue(browse ?? _InstantBrowse()),
+      onlineBrowseClientProvider.overrideWithValue(browse ?? InstantBrowse()),
       pluginIconProvider.overrideWith((ref, id) async => null),
       ...?pluginOverrides,
-      if (pluginOverrides == null) ..._fakePlugin(feed.stream, installed),
+      if (pluginOverrides == null)
+        ..._fakePlugin(feed.stream, installed, capabilities),
       ...overrides,
     ],
   );
@@ -298,7 +305,11 @@ Future<OverTabsRig> pumpOverTabs(
 }
 
 /// The one fake plugin of [sourceId], installed or not, followed by [feed].
-List<Override> _fakePlugin(Stream<List<PluginRow>> feed, bool installed) => [
+List<Override> _fakePlugin(
+  Stream<List<PluginRow>> feed,
+  bool installed,
+  OnlineCapabilities capabilities,
+) => [
   installedPluginsProvider.overrideWith((ref) async* {
     yield [if (installed) audiusInstalled()];
     yield* feed;
@@ -313,9 +324,7 @@ List<Override> _fakePlugin(Stream<List<PluginRow>> feed, bool installed) => [
   pluginConfigStatusProvider.overrideWith(
     (ref, id) => ref.watch(testConfigStatus),
   ),
-  onlineCapabilitiesProvider(sourceId).overrideWithValue(
-    const OnlineCapabilities(album: true, artist: true, playlist: true),
-  ),
+  onlineCapabilitiesProvider(sourceId).overrideWithValue(capabilities),
   onlineSourceLockedProvider.overrideWith(
     (ref, id) => id == sourceId && ref.watch(_testLocked),
   ),
