@@ -23,8 +23,8 @@ import 'now_playing_controls.dart';
 /// bar and the transport buttons, on the cover's tint. On a phone held
 /// sideways the buttons stand in a column beside the lyrics over a progress
 /// line. It closes with ⌄, Back, a pull down on the header, footer or column,
-/// or a pull down at the top of the lyrics; scrolling the lyrics never closes it. With no track left it
-/// closes itself.
+/// or a pull down at the top of the lyrics; scrolling the lyrics never closes
+/// it. With no track left it closes itself.
 class LyricsScreen extends ConsumerStatefulWidget {
   const LyricsScreen({super.key, required this.route});
 
