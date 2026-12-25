@@ -10,9 +10,13 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
+import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
+import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -334,6 +338,44 @@ void main() {
       expect(tester.binding.hasScheduledFrame, !reduced);
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a hugging line lays out furigana, a reading and a translation '
+      'or its bar', (tester) async {
+    for (final translation in const [
+      LineTranslation(text: 'Đông Kinh'),
+      LineTranslation(pending: true),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: TranslatedLineText(
+                original: '東京',
+                translation: translation,
+                translationStyle: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.black,
+                ),
+                originalStyle: const TextStyle(fontSize: 10),
+                reading: const LineReading(
+                  ruby: [RubySpan(start: 0, end: 2, text: 'とうきょう')],
+                  text: 'tokyo',
+                ),
+                textAlign: TextAlign.start,
+                duration: Duration.zero,
+                hug: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final width = tester.getSize(find.byType(TranslatedLineText)).width;
+      expect(width, greaterThan(20));
+      expect(width, lessThan(200));
     }
   });
 }
