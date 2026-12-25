@@ -1109,7 +1109,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackQueueEmpty => 'The queue is empty';
 
   @override
-  String get playbackNoticeRetry => 'Retry';
+  String get playbackNoticeRetry => 'Try again';
 
   @override
   String get playbackNoticeOpenSettings => 'Open settings';
@@ -1611,7 +1611,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load the numbers for these headphones.';
 
   @override
-  String get playbackEqHeadphonesRetry => 'Retry';
+  String get playbackEqHeadphonesRetry => 'Try again';
 
   @override
   String get playbackNoticePausedSilence => 'Paused because the sound is off';
@@ -2269,7 +2269,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get libraryRetry => 'Retry';
+  String get libraryRetry => 'Try again';
 
   @override
   String get libraryPermissionMissing => 'Missing permission to read music';
@@ -10946,7 +10946,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsRetry => 'Retry';
+  String get pluginsRetry => 'Try again';
 
   @override
   String get pluginsOfflineTitle => 'No network connection';
@@ -14814,7 +14814,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The count and size are not available. Delete all still works.';
 
   @override
-  String get aiSetHistRetry => 'Retry';
+  String get aiSetHistRetry => 'Try again';
 
   @override
   String aiSetHistCount(int count, String size) {
@@ -15522,7 +15522,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online needs a network. Music on this device still plays from Library.';
 
   @override
-  String get onlineRetry => 'Retry';
+  String get onlineRetry => 'Try again';
 
   @override
   String onlineRetryIn(String time) {

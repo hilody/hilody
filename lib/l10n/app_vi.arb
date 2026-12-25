@@ -7629,7 +7629,7 @@
   "pluginsOfflineTitle": "Không có kết nối mạng",
   "pluginsOfflineBody": "Đang hiện danh sách lưu lần trước. Cài và cập nhật cần mạng.",
   "pluginsLoadReasonNetwork": "lỗi mạng",
-  "pluginsLoadReasonNotFound": "không tìm thấy file",
+  "pluginsLoadReasonNotFound": "không tìm thấy tệp",
   "pluginsLoadReasonTooLarge": "file quá lớn",
   "pluginsLoadReasonInvalid": "không phải danh sách plugin hợp lệ",
   "pluginsLoadReasonBlocked": "địa chỉ bị chặn",
@@ -7891,7 +7891,7 @@
   "pluginsPkgNothingNetwork": "Kiểm tra kết nối rồi thử lại. Chưa có gì được cài.",
   "pluginsPkgNothing": "Chưa có gì được cài.",
   "pluginsPkgReasonNetwork": "lỗi mạng",
-  "pluginsPkgReasonTimeout": "quá thời gian chờ",
+  "pluginsPkgReasonTimeout": "hết thời gian chờ",
   "pluginsPkgReasonStatus": "máy chủ trả lời {status}",
   "@pluginsPkgReasonStatus": {
     "placeholders": {

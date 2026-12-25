@@ -521,7 +521,7 @@ void main() {
         find.text('Couldn\'t load Nhạc Việt: file not found'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       expect(fixture.ops.refreshed, [2]);
     });
 
@@ -549,7 +549,7 @@ void main() {
         );
         await pumpPlugins(tester, fixture);
         expect(find.text('No network connection'), findsOneWidget);
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         expect(fixture.ops.refreshAlls, 1);
       },
     );
@@ -572,14 +572,14 @@ void main() {
         await pumpPlugins(tester, fixture);
         expect(find.text('No network connection'), findsNothing);
         expect(find.textContaining('Couldn\'t load Solo'), findsOneWidget);
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         expect(fixture.ops.refreshed, [1]);
       },
     );
 
     testWidgets('no band when every repository loaded', (tester) async {
       await pumpPlugins(tester, _full());
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
     });
   });
 
@@ -781,7 +781,7 @@ void main() {
           ops: ops,
         );
         await pumpPlugins(tester, fixture, size: const Size(400, 900));
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pump();
         expect(ops.refreshAlls, 1);
         expect(find.text('Refreshing 2 repositories…'), findsOneWidget);
@@ -813,7 +813,7 @@ void main() {
           ops: ops,
         );
         await pumpPlugins(tester, fixture, size: const Size(400, 900));
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pump();
         expect(ops.refreshed, [2]);
         expect(find.text('Refreshing 1 repository…'), findsOneWidget);
@@ -870,7 +870,7 @@ void main() {
         expect(find.text('No repository with plugins yet'), findsOneWidget);
         expect(find.byType(KFilterField), findsNothing);
         expect(find.textContaining('Hilody Skins'), findsNothing);
-        expect(find.text('Retry'), findsNothing);
+        expect(find.text('Try again'), findsNothing);
       },
     );
   });

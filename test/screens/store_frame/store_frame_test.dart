@@ -535,7 +535,7 @@ void main() {
         find.text("Couldn't load Demo Repo: file not found"),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(retried, [7]);
       expect(find.text('Refreshing 1 repository…'), findsOneWidget);

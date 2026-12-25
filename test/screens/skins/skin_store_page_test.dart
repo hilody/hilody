@@ -445,7 +445,7 @@ void main() {
       expect(find.text('Neon'), findsOneWidget);
       expect(find.text('Aurora'), findsNothing);
 
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(fixture.storeOps.refreshAlls, 1);
     });

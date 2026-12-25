@@ -1709,7 +1709,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackNoticeRetry;
 
   /// No description provided for @playbackNoticeOpenSettings.
@@ -2479,7 +2479,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackEqHeadphonesRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackEqHeadphonesRetry;
 
   /// No description provided for @playbackNoticePausedSilence.
@@ -3211,7 +3211,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get libraryRetry;
 
   /// No description provided for @libraryPermissionMissing.
@@ -14960,7 +14960,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get pluginsRetry;
 
   /// No description provided for @pluginsOfflineTitle.
@@ -20326,7 +20326,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetHistRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get aiSetHistRetry;
 
   /// No description provided for @aiSetHistCount.
@@ -21418,7 +21418,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get onlineRetry;
 
   /// No description provided for @onlineRetryIn.

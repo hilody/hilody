@@ -552,7 +552,7 @@ void main() {
     // In the place of the two rows; nothing above the list.
     expect(find.text('Could not load the list'), findsNWidgets(2));
     expect(h.songTitles(tester), isEmpty);
-    await tester.tap(find.text('Retry').first);
+    await tester.tap(find.text('Try again').first);
     await h.settle(tester);
     expect(find.text('Could not load the list'), findsNothing);
     expect(h.songTitles(tester), ['Alpha', 'Bravo']);
@@ -594,7 +594,7 @@ void main() {
     await h.settle(tester);
     expect(find.text('Could not load the list'), findsWidgets);
     failLast = false;
-    await tester.tap(find.text('Retry').last);
+    await tester.tap(find.text('Try again').last);
     await h.settle(tester);
     expect(find.text('Could not load the list'), findsNothing);
     expect(find.text('Song 0259'), findsOneWidget);

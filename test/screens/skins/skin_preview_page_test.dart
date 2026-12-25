@@ -572,7 +572,7 @@ void main() {
         isNull,
       );
 
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       await tester.pump();
 
@@ -822,7 +822,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Try again'));
       await tester.pump();
       expect(find.text('Waiting…'), findsOneWidget);
       expect(find.textContaining('63 %'), findsNothing);

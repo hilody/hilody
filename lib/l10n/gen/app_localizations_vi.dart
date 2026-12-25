@@ -10109,7 +10109,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsLoadReasonNetwork => 'lỗi mạng';
 
   @override
-  String get pluginsLoadReasonNotFound => 'không tìm thấy file';
+  String get pluginsLoadReasonNotFound => 'không tìm thấy tệp';
 
   @override
   String get pluginsLoadReasonTooLarge => 'file quá lớn';
@@ -10443,7 +10443,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgReasonNetwork => 'lỗi mạng';
 
   @override
-  String get pluginsPkgReasonTimeout => 'quá thời gian chờ';
+  String get pluginsPkgReasonTimeout => 'hết thời gian chờ';
 
   @override
   String pluginsPkgReasonStatus(int status) {
