@@ -63,9 +63,10 @@ class SkinNoRepositoryCard extends ConsumerWidget {
           ),
           const KGap(KSpace.x4),
           Center(
-            child: OutlinedButton(
+            child: FilledButton.icon(
               onPressed: () => showAddRepositoryDialog(context),
-              child: Text(l10n.pluginsAddRepository),
+              icon: const Icon(KIcons.add),
+              label: Text(l10n.pluginsAddRepository),
             ),
           ),
           if (suggestions.isNotEmpty) ...[

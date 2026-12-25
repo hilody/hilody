@@ -5,8 +5,8 @@ import '../layout/k_button_metrics.dart';
 import '../tokens/k_space.dart';
 import 'k_busy_label.dart';
 
-/// The button at an error or an empty state: "Thử lại" on a row, a band, an
-/// error page or a form, and the one action of an empty page. Tonal
+/// The button at an error: "Thử lại" on a row, a band, an error page or a
+/// form. The main action of an empty page is a `FilledButton` instead. Tonal
 /// (`secondaryContainer`), the height and corners of a text chip
 /// (`KButtonMetrics`), 16 dp side padding, an optional [icon].
 ///
