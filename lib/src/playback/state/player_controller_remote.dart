@@ -85,9 +85,10 @@ extension _Remote on PlayerController {
       return EngineMedia.remote(token, p.uri.toString(), speed: speed);
     }
     if (p is LocalCopy) _copyOf[token] = p;
+    _localPath[token] = (p as LocalFile).path;
     return EngineMedia(
       token,
-      (p as LocalFile).path,
+      p.path,
       speed: speed,
       format: p is LocalCopy ? p.format : null,
     );
@@ -97,6 +98,7 @@ extension _Remote on PlayerController {
   void _pruneRemote() {
     _remoteUri.removeWhere((t, _) => t != _loaded && t != _handedNext);
     _copyOf.removeWhere((t, _) => t != _loaded && t != _handedNext);
+    _localPath.removeWhere((t, _) => t != _loaded && t != _handedNext);
   }
 
   /// mpv could not open the handed-over next [token]: forget the hand-off and

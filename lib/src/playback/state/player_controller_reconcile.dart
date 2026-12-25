@@ -39,6 +39,7 @@ extension _Reconcile on PlayerController {
     _loadedOk = false;
     _remoteUri.clear();
     _copyOf.clear();
+    _localPath.clear();
     if (engine != null) await engine.stop();
     if (_abandoned) return;
     _enginePlaying = false;

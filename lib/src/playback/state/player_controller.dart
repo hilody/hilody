@@ -12,6 +12,8 @@ import '../data/local_copy_resolver.dart';
 import '../data/queue_repository.dart';
 import '../data/start_guard.dart';
 import '../domain/audio_engine.dart';
+import '../domain/local_file_check.dart';
+import '../domain/play_failure.dart';
 import '../domain/cleanup_kind.dart';
 import '../domain/remote_duration_store.dart';
 import '../domain/remote_origin.dart';
@@ -41,6 +43,7 @@ import 'session_restore.dart';
 
 part 'player_controller_cut.dart';
 part 'player_controller_events.dart';
+part 'player_controller_failure.dart';
 part 'player_controller_loading.dart';
 part 'player_controller_play_fade.dart';
 part 'player_controller_reconcile.dart';
@@ -81,6 +84,9 @@ class PlayerController implements PlaybackCommands {
     this._disposeBound = const Duration(seconds: 5),
     this._remote = const NoRemotePlayback(),
     this._durations = const NoRemoteDurationStore(),
+
+    /// Asked after a local file failed to open: is it still there?
+    this._fileCheck = _fileFound,
     this._songSpeeds = const NoSongSpeedStore(),
 
     /// Asked before a play replaces the queue; null = every play goes through.
@@ -147,6 +153,9 @@ class PlayerController implements PlaybackCommands {
   final Duration _disposeBound;
   final RemotePlayback _remote;
   final RemoteDurationStore _durations;
+  final LocalFileCheck _fileCheck;
+  static Future<LocalFileState> _fileFound(String path) async =>
+      LocalFileState.found;
   final StartGuard? _startGuard;
   final Timer Function(Duration, void Function()) _oneShot;
   final Timer Function(Duration, void Function()) _stallTicker;
@@ -295,6 +304,12 @@ class PlayerController implements PlaybackCommands {
   bool _disposed = false;
   bool _abandoned = false;
 
+  /// Paths of the loaded and handed-over local files (see [_fileFailureOf]).
+  final Map<EngineToken, String> _localPath = {};
+
+  /// Why songs could not play, until they open again.
+  final _failures = ReplayStream<Map<TrackId, PlayFailure>>(const {});
+
   /// Tracks whose measured length was handed to [_durations] in this session.
   final Set<TrackId> _durationOffered = {};
   int _failuresInRow = 0;
@@ -411,6 +426,9 @@ class PlayerController implements PlaybackCommands {
 
   /// What is loaded, with the latest value for a late listener.
   Stream<NowPlaying> get nowPlaying => _now.stream;
+
+  /// Why each song that failed could not play; a new map on every change.
+  Stream<Map<TrackId, PlayFailure>> get failures => _failures.stream;
 
   /// The current entry once the engine has loaded it and play intent is active,
   /// or null while idle, paused, or still opening.
@@ -1582,6 +1600,7 @@ class PlayerController implements PlaybackCommands {
     await _noticeCtrl.close();
     await _replacedCtrl.close();
     await _trackEndsCtrl.close();
+    await _failures.close();
   }
 
   /// Waits for the chain to drain, bounded by [_disposeBound] so a hung engine

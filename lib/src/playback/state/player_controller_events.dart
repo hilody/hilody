@@ -252,7 +252,14 @@ extension _Events on PlayerController {
     }
     final remote = _remoteUri[token];
     if (remote != null) return _onRemoteFailed(token, remote, code);
-    await _skipFailed(token, notice: TrackFailed.new);
+    final failure = await _fileFailureOf(token);
+    if (_abandoned) return;
+    await _skipFailed(
+      token,
+      notice: (title) => failure.kind == PlayFailureKind.fileMissing
+          ? TrackSkipped(title, UnplayableReason.missing, 1)
+          : TrackFailed(title),
+    );
   }
 
   /// A local copy did not open: its entry plays from the stream instead. No
@@ -291,11 +298,12 @@ extension _Events on PlayerController {
   /// origins mix).
   void _emitTrackFailureNotice(
     int entryId,
-    TrackFailed built, {
+    PlaybackNotice built, {
     RemoteOrigin? origin,
   }) {
     final PlaybackNotice emitted;
-    if (built.cause == RemoteFailureCause.gone &&
+    if (built is TrackFailed &&
+        built.cause == RemoteFailureCause.gone &&
         built.sourceName != null &&
         origin != null) {
       final prev = _firstGone;
@@ -345,7 +353,7 @@ extension _Events on PlayerController {
   Future<void> _skipFailed(
     EngineToken token, {
     RemoteOrigin? origin,
-    required TrackFailed Function(String title) notice,
+    required PlaybackNotice Function(String title) notice,
   }) async {
     final item = _queue.items.where((i) => i.entryId == token.entryId);
     final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
