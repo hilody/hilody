@@ -12380,6 +12380,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebMenu => 'Options';
+
+  @override
+  String get pluginsWebCopyLink => 'Copy link';
+
+  @override
+  String get pluginsWebLinkCopied => 'Link copied';
+
+  @override
+  String get pluginsWebShare => 'Share link…';
+
+  @override
+  String get pluginsWebClear => 'Clear website data';
+
+  @override
+  String get pluginsWebClearTitle => 'Clear website data?';
+
+  @override
+  String get pluginsWebClearBody =>
+      'Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.';
+
+  @override
+  String get pluginsWebClearConfirm => 'Clear';
+
+  @override
+  String get pluginsWebCleared => 'Website data cleared';
+
+  @override
+  String get pluginsWebClearFailed => 'Couldn’t clear website data';
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override

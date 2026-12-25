@@ -17068,6 +17068,66 @@ abstract class AppLocalizations {
   /// **'Hilody does not download files in the app. Open the download link from {host} in the browser.'**
   String pluginsWebDownloadBody(String host);
 
+  /// No description provided for @pluginsWebMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get pluginsWebMenu;
+
+  /// No description provided for @pluginsWebCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get pluginsWebCopyLink;
+
+  /// No description provided for @pluginsWebLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get pluginsWebLinkCopied;
+
+  /// No description provided for @pluginsWebShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link…'**
+  String get pluginsWebShare;
+
+  /// No description provided for @pluginsWebClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear website data'**
+  String get pluginsWebClear;
+
+  /// No description provided for @pluginsWebClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear website data?'**
+  String get pluginsWebClearTitle;
+
+  /// No description provided for @pluginsWebClearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.'**
+  String get pluginsWebClearBody;
+
+  /// No description provided for @pluginsWebClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get pluginsWebClearConfirm;
+
+  /// No description provided for @pluginsWebCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Website data cleared'**
+  String get pluginsWebCleared;
+
+  /// No description provided for @pluginsWebClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t clear website data'**
+  String get pluginsWebClearFailed;
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

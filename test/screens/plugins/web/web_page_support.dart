@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -47,7 +48,16 @@ class FakeOpener implements LinkOpener {
 
 /// The page screen over a plain host page, driven through the fake engine.
 class WebRig {
-  WebRig(this.tester) : web = FakeWebViewPlatform.install();
+  WebRig(this.tester) : web = FakeWebViewPlatform.install() {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('hilody/web_data'),
+      (call) async {
+        web.log.add(call.method);
+        if (clearFails) throw PlatformException(code: 'failed');
+        return true;
+      },
+    );
+  }
 
   final WidgetTester tester;
   final FakeWebViewPlatform web;
@@ -55,6 +65,7 @@ class WebRig {
   final opener = FakeOpener();
   final rows = StreamController<List<PluginRow>>.broadcast();
   late final ProviderContainer container;
+  var clearFails = false;
 
   FakeWebView get view => web.views.last;
 

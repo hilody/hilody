@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -15,6 +16,8 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
 import 'web_page_dialog.dart';
+
+final _log = Logger('plugins.web_page');
 
 /// Opens the web page [url] of the plugin [installId] over the whole app.
 Future<void> openPluginWebPage(
@@ -67,6 +70,9 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
 
   /// A download is being asked about: a page firing many asks once.
   var _askingDownload = false;
+
+  /// The old page is gone and the site data is being removed.
+  var _clearing = false;
 
   @override
   void initState() {
@@ -152,7 +158,9 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   /// Back: stop editing, then the page before, then out.
   void _back() {
     if (_leaving) return;
-    if (_editing != null) {
+    if (_clearing) {
+      unawaited(_leave());
+    } else if (_editing != null) {
       _stopEditing();
     } else if (_session.state.canGoBack) {
       unawaited(_session.goBack());
@@ -210,6 +218,87 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     }
   }
 
+  Future<void> _copy(Uri url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    await Clipboard.setData(ClipboardData(text: url.toString()));
+    showAppSnackBarOn(messenger, l10n.pluginsWebLinkCopied);
+  }
+
+  /// Closes the page, removes every site's data, then opens the same address
+  /// afresh: nothing of the old page may keep a session.
+  Future<void> _clearData() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.pluginsWebClearTitle,
+      message: l10n.pluginsWebClearBody,
+      confirmLabel: l10n.pluginsWebClearConfirm,
+      destructive: true,
+    );
+    if (!confirmed || !mounted || _leaving) return;
+    final old = _session..removeListener(_onSession);
+    final url = old.state.url;
+    setState(() => _clearing = true);
+    var cleared = true;
+    try {
+      await old.closeAndClearData();
+    } catch (e) {
+      // The error text can hold an address.
+      _log.warning('website data not cleared: ${e.runtimeType}');
+      cleared = false;
+    }
+    showAppSnackBarOn(
+      messenger,
+      cleared ? l10n.pluginsWebCleared : l10n.pluginsWebClearFailed,
+    );
+    if (!mounted || _leaving) return;
+    setState(() {
+      _clearing = false;
+      _covered = false;
+      _session = _newSession(url ?? widget.url);
+    });
+  }
+
+  void _openMenu() {
+    final l10n = AppLocalizations.of(context);
+    final url = _shown;
+    unawaited(
+      showKLayeredMenu(
+        context,
+        root: KMenuPage(
+          groups: [
+            [
+              KMenuRow(
+                title: l10n.pluginsWebOpenBrowser,
+                icon: KIcons.openInNew,
+                onTap: () => unawaited(_openBrowser(url)),
+              ),
+              KMenuRow(
+                title: l10n.pluginsWebCopyLink,
+                icon: KIcons.copy,
+                onTap: () => unawaited(_copy(url)),
+              ),
+              KMenuRow(
+                title: l10n.pluginsWebShare,
+                icon: KIcons.share,
+                soonLabel: l10n.appComingSoon,
+              ),
+            ],
+            [
+              KMenuRow(
+                title: l10n.pluginsWebClear,
+                icon: KIcons.delete,
+                onTap: () => unawaited(_clearData()),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // The plugin was removed while its page was open.
@@ -221,7 +310,10 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     });
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final state = _session.state;
+    // While the data goes the screen shows a blank page that is loading.
+    final state = _clearing
+        ? const WebViewState(loading: true)
+        : _session.state;
     final url = _shown;
     return PopScope(
       // Never popped behind our back: the page has to be closed first.
@@ -256,9 +348,11 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
               tooltip: state.loading
                   ? l10n.pluginsWebStop
                   : l10n.pluginsWebReload,
-              onPressed: () => unawaited(
-                state.loading ? _session.stop() : _session.reload(),
-              ),
+              onPressed: _clearing
+                  ? null
+                  : () => unawaited(
+                      state.loading ? _session.stop() : _session.reload(),
+                    ),
             ),
           ],
         ),
@@ -279,6 +373,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
           excluding: error != null,
           child: PlatformWebView(session: _session),
         ),
+        if (_clearing) const ColoredBox(color: Colors.white),
         if (error != null)
           WebErrorView(
             kind: error,
@@ -331,6 +426,11 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
                 onPressed: null,
               ),
               const Spacer(),
+              KIconButton(
+                icon: KIcons.moreVert,
+                tooltip: l10n.pluginsWebMenu,
+                onPressed: _clearing ? null : _openMenu,
+              ),
             ],
           ),
         ),

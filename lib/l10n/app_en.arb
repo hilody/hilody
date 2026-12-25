@@ -8994,6 +8994,16 @@
       }
     }
   },
+  "pluginsWebMenu": "Options",
+  "pluginsWebCopyLink": "Copy link",
+  "pluginsWebLinkCopied": "Link copied",
+  "pluginsWebShare": "Share link…",
+  "pluginsWebClear": "Clear website data",
+  "pluginsWebClearTitle": "Clear website data?",
+  "pluginsWebClearBody": "Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.",
+  "pluginsWebClearConfirm": "Clear",
+  "pluginsWebCleared": "Website data cleared",
+  "pluginsWebClearFailed": "Couldn’t clear website data",
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."

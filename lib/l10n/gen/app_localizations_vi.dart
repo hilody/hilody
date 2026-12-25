@@ -11453,6 +11453,37 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebMenu => 'Tùy chọn';
+
+  @override
+  String get pluginsWebCopyLink => 'Chép link';
+
+  @override
+  String get pluginsWebLinkCopied => 'Đã chép link';
+
+  @override
+  String get pluginsWebShare => 'Chia sẻ link…';
+
+  @override
+  String get pluginsWebClear => 'Xoá dữ liệu trang web';
+
+  @override
+  String get pluginsWebClearTitle => 'Xoá dữ liệu trang web?';
+
+  @override
+  String get pluginsWebClearBody =>
+      'Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.';
+
+  @override
+  String get pluginsWebClearConfirm => 'Xoá';
+
+  @override
+  String get pluginsWebCleared => 'Đã xoá dữ liệu trang web';
+
+  @override
+  String get pluginsWebClearFailed => 'Không xoá được dữ liệu trang web';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

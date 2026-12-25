@@ -1404,5 +1404,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "pluginsWebMenu": "Tùy chọn",
+  "pluginsWebCopyLink": "Chép link",
+  "pluginsWebLinkCopied": "Đã chép link",
+  "pluginsWebShare": "Chia sẻ link…",
+  "pluginsWebClear": "Xoá dữ liệu trang web",
+  "pluginsWebClearTitle": "Xoá dữ liệu trang web?",
+  "pluginsWebClearBody": "Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.",
+  "pluginsWebClearConfirm": "Xoá",
+  "pluginsWebCleared": "Đã xoá dữ liệu trang web",
+  "pluginsWebClearFailed": "Không xoá được dữ liệu trang web"
 }
