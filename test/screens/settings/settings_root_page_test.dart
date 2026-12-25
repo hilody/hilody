@@ -300,6 +300,28 @@ void main() {
     expect(find.text('first row'), findsOneWidget);
   });
 
+  testWidgets('integrations sections replace the Integrations row', (
+    tester,
+  ) async {
+    final registry = ExtensionRegistry()
+      ..addSettingsSection(
+        SettingsSection(
+          id: 'filled',
+          order: 1,
+          slot: SettingsSlot.integrations,
+          builder: (_) => const Text('filled row'),
+        ),
+      );
+    await pumpSettings(tester, size: const Size(400, 1600), registry: registry);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+
+    expect(find.text('Integrations'), findsNothing);
+    expect(find.text('Coming soon'), findsNWidgets(3));
+    expect(find.text('filled row'), findsOneWidget);
+    expect(top('filled row'), greaterThan(top('AI chat')));
+    expect(top('Data and storage'), greaterThan(top('filled row')));
+  });
+
   testWidgets('root has no back arrow; Appearance and About open', (
     tester,
   ) async {

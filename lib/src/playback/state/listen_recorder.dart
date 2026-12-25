@@ -9,9 +9,11 @@ import '../data/play_log_writer.dart';
 import '../domain/audio_engine.dart';
 import '../domain/listen_accumulator.dart';
 import '../domain/listen_clear_scope.dart';
+import '../domain/outside_listens.dart';
 import '../../foundation/async/serial_chain.dart';
 
 part 'listen_recorder_clear.dart';
+part 'listen_recorder_outside.dart';
 
 final _log = Logger('ListenRecorder');
 
@@ -71,8 +73,9 @@ class _Listen {
 /// off only stops new rows; a row already written keeps being updated.
 ///
 /// [clearHistory] deletes a range of the log without racing the open listen
-/// (see `listen_recorder_clear.dart`).
-class ListenRecorder {
+/// (see `listen_recorder_clear.dart`). [record] writes a listen made
+/// elsewhere (see `listen_recorder_outside.dart`).
+class ListenRecorder implements OutsideListens {
   ListenRecorder({
     required this._writer,
     required this._deviceId,
@@ -80,11 +83,19 @@ class ListenRecorder {
     bool Function()? historyEnabled,
     int Function()? wallClock,
     Duration Function()? monotonic,
+    Future<({int? durationMs})?> Function(TrackId id)? trackOf,
+    List<ClearedRange> Function()? clearedRanges,
+    Future<void> Function(List<ClearedRange> ranges)? saveClearedRanges,
     this.checkpoint = const Duration(seconds: 10),
   }) : _rule = rule ?? (() => ListenRule.standard),
        _history = historyEnabled ?? (() => true),
        _wall = wallClock ?? (() => DateTime.now().millisecondsSinceEpoch),
-       _mono = monotonic ?? _stopwatchClock();
+       _mono = monotonic ?? _stopwatchClock(),
+       _trackOf = trackOf ?? ((_) async => null) {
+    var kept = const <ClearedRange>[];
+    _clearedRanges = clearedRanges ?? () => kept;
+    _saveClearedRanges = saveClearedRanges ?? (ranges) async => kept = ranges;
+  }
 
   static Duration Function() _stopwatchClock() {
     final sw = Stopwatch()..start();
@@ -97,6 +108,9 @@ class ListenRecorder {
   final bool Function() _history;
   final int Function() _wall;
   final Duration Function() _mono;
+  final Future<({int? durationMs})?> Function(TrackId id) _trackOf;
+  late final List<ClearedRange> Function() _clearedRanges;
+  late final Future<void> Function(List<ClearedRange>) _saveClearedRanges;
   final Duration checkpoint;
   final _chain = SerialChain();
   _Listen? _active;
@@ -121,6 +135,14 @@ class ListenRecorder {
   /// `listen_recorder_clear.dart`. Returns how many went, null on failure.
   Future<int?> clearHistory({int? from, int? to}) =>
       _clear((from: from, to: to));
+
+  /// Runs on the recorder's chain, so it keeps its order with clears.
+  @override
+  Future<bool> record({
+    required int trackId,
+    required DateTime startedAt,
+    required Duration listened,
+  }) => _record(TrackId(trackId), startedAt.millisecondsSinceEpoch, listened);
 
   /// Follows the player. Null = nothing is loaded (ends the open listen).
   /// Cheap and synchronous; writes are queued.
