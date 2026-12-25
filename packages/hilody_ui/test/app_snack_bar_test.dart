@@ -495,9 +495,8 @@ void main() {
     expect(closePersistentSnackBar(messenger), isFalse);
   });
 
-  testWidgets('Esc with the focus on a button of the bar closes it', (
-    tester,
-  ) async {
+  testWidgets('Esc with the focus on a button of the bar closes it and '
+      'claims the press', (tester) async {
     final messenger = await _pumpMessenger(tester);
     var action = 0;
     showAppSnackBarOn(
@@ -510,10 +509,43 @@ void main() {
     await tester.pumpAndSettle();
     Focus.of(tester.element(find.text('Retry'))).requestFocus();
     await tester.pump();
+    var later = 0;
+    bool goBack(KeyEvent event) {
+      if (event is KeyDownEvent) KEscClaim.later(event, () => later++);
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(goBack);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(goBack));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Stays'), findsNothing);
     expect(action, 0);
+    expect(later, 0);
+  });
+
+  testWidgets('an Esc claimed by someone else leaves the bar', (tester) async {
+    final messenger = await _pumpMessenger(tester);
+    showAppSnackBarOn(
+      messenger,
+      'Stays',
+      actionLabel: 'Retry',
+      onAction: () {},
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('Retry'))).requestFocus();
+    await tester.pump();
+    bool claim(KeyEvent event) {
+      if (event is KeyDownEvent) KEscClaim.take(event);
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(claim);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(claim));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsOneWidget);
   });
 
   // The mobile shell stands its dock in the scaffold; the desktop one puts the

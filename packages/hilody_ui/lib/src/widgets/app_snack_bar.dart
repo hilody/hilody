@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../icons/k_icons.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import 'k_esc_claim.dart';
 import 'k_icon_button.dart';
 import 'k_icon_button_colors.dart';
 
@@ -124,10 +125,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
             child: ExcludeFocus(excluding: chosen, child: child!),
           ),
           // Esc with the focus on one of the bar's own buttons.
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): () =>
-                  closePersistentSnackBar(messenger),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) {
+              const escape = SingleActivator(LogicalKeyboardKey.escape);
+              if (!escape.accepts(event, HardwareKeyboard.instance)) {
+                return KeyEventResult.ignored;
+              }
+              // A claimed press closed something else: only swallow it.
+              if (KEscClaim.take(event)) closePersistentSnackBar(messenger);
+              return KeyEventResult.handled;
             },
             child: _PersistentSnackBarContent(
               content: wrapContent == null ? text : wrapContent(text),
