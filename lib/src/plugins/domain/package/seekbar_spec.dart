@@ -147,6 +147,10 @@ final class SceneTrack extends SeekbarTrack {
   final SkinColor? restTint;
 }
 
+/// A repeating move of a thumb: [amount] each side (dp, or degrees for a sway),
+/// one cycle every [seconds].
+typedef SeekbarMotion = ({double amount, double seconds});
+
 /// Image or Lottie drawn at the head of the track.
 sealed class SeekbarThumb {
   const SeekbarThumb({
@@ -154,7 +158,20 @@ sealed class SeekbarThumb {
     required this.height,
     required this.anchorX,
     required this.anchorY,
+    this.bob,
+    this.sway,
+    this.bounce,
+    this.pulse = 0,
   });
+
+  /// Up and down, tilting about the anchor, and hops whose height follows the
+  /// loudness; null does not move.
+  final SeekbarMotion? bob;
+  final SeekbarMotion? sway;
+  final SeekbarMotion? bounce;
+
+  /// 0..0.4: the share of its size the thumb loses when quiet.
+  final double pulse;
 
   /// Draw box in dp.
   final double width;
@@ -174,6 +191,10 @@ final class SpriteThumb extends SeekbarThumb {
     required super.height,
     required super.anchorX,
     required super.anchorY,
+    super.bob,
+    super.sway,
+    super.bounce,
+    super.pulse,
     this.frames = 1,
     this.fps = 12,
     this.tint,
@@ -199,6 +220,10 @@ final class LottieThumb extends SeekbarThumb {
     required super.height,
     required super.anchorX,
     required super.anchorY,
+    super.bob,
+    super.sway,
+    super.bounce,
+    super.pulse,
     this.recolor = const {},
     this.pausedFrame,
   });
@@ -230,6 +255,7 @@ final class SeekbarEmitter {
     this.spinMin = 0,
     this.spinMax = 0,
     this.fade = false,
+    this.followMusic = false,
   });
 
   final String image;
@@ -254,6 +280,9 @@ final class SeekbarEmitter {
 
   /// Alpha follows 1 - age / life.
   final bool fade;
+
+  /// `follow: "music"`: [rate] scales with the loudness.
+  final bool followMusic;
 }
 
 /// The whole block.

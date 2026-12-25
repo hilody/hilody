@@ -22,6 +22,17 @@ const seekbarEmitterSizeHeightRange = (min: 4.0, max: seekbarBandHeight);
 const seekbarAnchorRange = (min: 0.0, max: 1.0);
 const seekbarDefaultAnchor = [0.5, 0.5];
 
+/// Motion of a thumb: amplitude (dp, or degrees for `sway`) and seconds of one
+/// cycle.
+const seekbarBobRange = (min: 0.0, max: 6.0);
+const seekbarSwayRange = (min: 0.0, max: 15.0);
+const seekbarBounceRange = (min: 0.0, max: 6.0);
+const seekbarBobSecondsRange = (min: 1.0, max: 8.0);
+const seekbarBounceSecondsRange = (min: 0.3, max: 1.0);
+
+/// Share of its size a thumb may lose in a quiet part.
+const seekbarPulseRange = (min: 0.0, max: 0.4);
+
 const seekbarFramesRange = (min: 1, max: 64);
 const seekbarFpsRange = (min: 1, max: 30);
 const seekbarDefaultFps = 12;

@@ -3,7 +3,8 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec_read.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 
-import 'seekbar_spec_test.dart' show block, emitter, scene, thumb;
+import 'seekbar_spec_test.dart'
+    show block, emitter, scene, strictOk, strictProblem, thumb;
 
 SeekbarSpec lenient(Object? value) => readSeekbarSpec(value, strict: false);
 
@@ -191,6 +192,162 @@ void main() {
       final e = lenient(block((b) => b['emitter'] = emitter({'rate': 0})))
           .emitter!;
       expect(e.rate, 0.1);
+    });
+  });
+
+  group('thumb motion and emitter follow', () {
+    SeekbarSpec read(
+      Map<String, Object?> over, {
+      List<SkinWarning>? warnings,
+      Map<String, Object?>? raw,
+    }) => readSeekbarSpec(
+      block((b) {
+        b['thumb'] = raw ?? thumb(over);
+      }),
+      strict: false,
+      onWarning: warnings?.add,
+    );
+
+    final lottie = <String, Object?>{
+      'lottie': 'assets/t.json',
+      'size': [16, 16],
+    };
+
+    test('strict and lenient read every key, image and Lottie', () {
+      const keys = <String, Object?>{
+        'bob': [2.5, 2.6],
+        'sway': [6, 3.2],
+        'bounce': [3, 0.5],
+        'pulse': 0.3,
+      };
+      for (final base in [thumb(), lottie]) {
+        final t = strictOk(block((b) => b['thumb'] = {...base, ...keys}))
+            .thumb!;
+        expect(t.bob, (amount: 2.5, seconds: 2.6));
+        expect(t.sway, (amount: 6.0, seconds: 3.2));
+        expect(t.bounce, (amount: 3.0, seconds: 0.5));
+        expect(t.pulse, 0.3);
+        final warnings = <SkinWarning>[];
+        final l = read({}, raw: {...base, ...keys}, warnings: warnings).thumb!;
+        expect(
+          (l.bob, l.sway, l.bounce, l.pulse),
+          (t.bob, t.sway, t.bounce, .3),
+        );
+        expect(warnings, isEmpty);
+      }
+      final plain = strictOk(block((b) => b['thumb'] = thumb())).thumb!;
+      expect(
+        (plain.bob, plain.sway, plain.bounce, plain.pulse),
+        (null, null, null, 0),
+      );
+      expect(
+        strictOk(block((b) => b['emitter'] = emitter())).emitter!.followMusic,
+        isFalse,
+      );
+      expect(
+        strictOk(block((b) => b['emitter'] = emitter({'follow': 'music'})))
+            .emitter!
+            .followMusic,
+        isTrue,
+      );
+    });
+
+    // key: (lowest amount, highest amount, lowest seconds, highest seconds)
+    const ranges = {
+      'bob': (0.0, 6.0, 1.0, 8.0),
+      'sway': (0.0, 15.0, 1.0, 8.0),
+      'bounce': (0.0, 6.0, 0.3, 1.0),
+    };
+    for (final MapEntry(key: key, value: (lo, hi, fast, slow))
+        in ranges.entries) {
+      SeekbarMotion? of(SeekbarThumb t) => switch (key) {
+        'bob' => t.bob,
+        'sway' => t.sway,
+        _ => t.bounce,
+      };
+      test('$key is clamped with one warning a value, refused by strict', () {
+        for (final (value, want) in [
+          ([-1, 0], (amount: lo, seconds: fast)),
+          ([99, -3], (amount: hi, seconds: fast)),
+          ([1, 99], (amount: 1.0, seconds: slow)),
+        ]) {
+          final warnings = <SkinWarning>[];
+          final spec = read({key: value}, warnings: warnings);
+          expect(of(spec.thumb!), want, reason: '$value');
+          expect(warnings, isNotEmpty);
+          expect(warnings.map((w) => (w.path, w.problem)).toSet(), {
+            ('seekbar.thumb.$key', SkinWarningProblem.outOfRange),
+          });
+          expect(
+            strictProblem(block((b) => b['thumb'] = thumb({key: value})))
+                .detail,
+            'seekbar.thumb.$key',
+          );
+        }
+      });
+
+      test('a broken $key is left out, the thumb stays', () {
+        for (final Object? value in [
+          null,
+          2,
+          'x',
+          [1],
+          [1, 2, 3],
+          [1, '2'],
+          [double.nan, 2],
+          [1, double.infinity],
+        ]) {
+          final warnings = <SkinWarning>[];
+          final spec = read({key: value}, warnings: warnings);
+          expect(spec.thumb, isNotNull, reason: '$value');
+          expect(of(spec.thumb!), isNull, reason: '$value');
+          expect(warnings.single.path, 'seekbar.thumb.$key');
+          expect(warnings.single.problem, SkinWarningProblem.wrongType);
+          expect(
+            strictProblem(block((b) => b['thumb'] = thumb({key: value})))
+                .detail,
+            'seekbar.thumb.$key',
+          );
+        }
+      });
+    }
+
+    test('pulse is clamped to 0..0.4 and a broken one is 0', () {
+      for (final (Object? value, want) in [
+        (-1, 0.0),
+        (9, 0.4),
+        ('x', 0.0),
+        (double.nan, 0.0),
+        (null, 0.0),
+      ]) {
+        final warnings = <SkinWarning>[];
+        final spec = read({'pulse': value}, warnings: warnings);
+        expect(spec.thumb!.pulse, want, reason: '$value');
+        expect(warnings.single.path, 'seekbar.thumb.pulse');
+        expect(
+          strictProblem(block((b) => b['thumb'] = thumb({'pulse': value})))
+              .detail,
+          'seekbar.thumb.pulse',
+        );
+      }
+    });
+
+    test('a follow other than "music" is ignored, the emitter stays', () {
+      for (final Object? value in ['beat', 1, null]) {
+        final warnings = <SkinWarning>[];
+        final spec = readSeekbarSpec(
+          block((b) => b['emitter'] = emitter({'follow': value})),
+          strict: false,
+          onWarning: warnings.add,
+        );
+        expect(spec.emitter!.followMusic, isFalse, reason: '$value');
+        expect(warnings.single.path, 'seekbar.emitter.follow');
+        expect(
+          strictProblem(block((b) => b['emitter'] = emitter({'follow': value})))
+              .detail,
+          'seekbar.emitter.follow',
+        );
+      }
     });
   });
 
