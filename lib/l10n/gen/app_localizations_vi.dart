@@ -1449,6 +1449,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackEqHeadphonesRetry => 'Thử lại';
 
   @override
+  String get playbackNoticePausedSilence => 'Đã tạm dừng vì tắt tiếng';
+
+  @override
+  String get playbackNoticeSettings => 'Cài đặt';
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override
@@ -7787,6 +7793,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get savedQueueRemoveFailed => 'Không bỏ được các bài không còn';
+
+  @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Đang phát · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Tạm dừng · $songs';
+  }
 
   @override
   String get lyricsLabelTagSynced => 'Lời trong tag · Đồng bộ';

@@ -5,6 +5,7 @@ import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/domain/online/source_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:hilody/src/playback/ui/playback_settings_link.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -243,6 +244,26 @@ void main() {
         h.router.routerDelegate.currentConfiguration.uri.toString(),
         _sound,
         reason: 'the location keeps naming the section',
+      );
+    });
+
+    testWidgets('?section=silence scrolls to "pause at volume 0"', (
+      tester,
+    ) async {
+      final h = await pumpSettings(
+        tester,
+        location: playbackSilenceSettingsLocation,
+        size: _short,
+      );
+      await tester.pump();
+      expect(_scrolled(tester), 0);
+      await _arrive(tester);
+      expect(_scrolled(tester), greaterThan(0));
+      expect(_pulsing(tester), isTrue);
+      await tester.pumpAndSettle();
+      expect(
+        h.router.routerDelegate.currentConfiguration.uri.toString(),
+        playbackSilenceSettingsLocation,
       );
     });
 

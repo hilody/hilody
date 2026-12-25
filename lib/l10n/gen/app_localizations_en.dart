@@ -1544,6 +1544,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackEqHeadphonesRetry => 'Retry';
 
   @override
+  String get playbackNoticePausedSilence => 'Paused because the sound is off';
+
+  @override
+  String get playbackNoticeSettings => 'Settings';
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override
@@ -8594,6 +8600,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savedQueueRemoveFailed => 'Couldn\'t remove the missing songs';
+
+  @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Playing · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Paused · $songs';
+  }
 
   @override
   String get lyricsLabelTagSynced => 'Lyrics in tag · Synced';
