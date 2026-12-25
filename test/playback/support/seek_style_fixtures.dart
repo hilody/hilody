@@ -23,6 +23,11 @@ import 'fake_skin_codec.dart';
 
 const _skinZips = 'test/plugins/fixtures/skins/zips';
 
+/// The hand-made scene skin lies beside the zips of the skins repository.
+String _zipPath(String slug) => slug == 'scene'
+    ? 'test/plugins/fixtures/skins/scene.zip'
+    : '$_skinZips/$slug.zip';
+
 /// Slugs of every sample seek bar skin of the skins repository.
 List<String> sampleSlugs() =>
     Directory(_skinZips)
@@ -43,7 +48,7 @@ InstalledSkinSeekStyle sampleStyle(
   UnreadableReason? unreadable,
   int revision = 1,
 }) {
-  final bytes = File('$_skinZips/$slug.zip').readAsBytesSync();
+  final bytes = File(_zipPath(slug)).readAsBytesSync();
   final pkg = switch (readSkinPackage(bytes)) {
     Ok(:final value) => value,
     Err(:final error) => fail('sample skin $slug refused: $error'),

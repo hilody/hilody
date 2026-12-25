@@ -408,4 +408,63 @@ void main() {
       expect(codec.live, 0);
     },
   );
+
+  testWidgets('another skin over a scene mid-play frees the scene pictures', (
+    tester,
+  ) async {
+    final codec = FakeCodecFactory();
+    final scene = _skin(
+      1,
+      name: 'Lanterns',
+      spec: const SeekbarSpec(
+        track: SceneTrack(
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileWidth: 112,
+        ),
+      ),
+      readAsset: (_) async => pngBytes(112, 72),
+    );
+    final flat = _skin(
+      2,
+      name: 'Plain',
+      spec: const SeekbarSpec(track: FlatTrack()),
+    );
+    final host = await pumpWithPlayer(
+      tester,
+      const Align(child: PlaybackWaveformSeekBar()),
+      seekStyles: FakeInstalledSeekStyles([scene, flat]),
+      overrides: [
+        _fourMinutes,
+        _waveformReady(),
+        seekSkinLoaderProvider.overrideWithValue(codec.loader()),
+      ],
+    );
+    final choice = host.container.read(seekStyleChoiceProvider.notifier);
+    KSeekSkinStyle? drawn() {
+      final bar = find.byType(KFlatStyledSeekBar);
+      return bar.evaluate().isEmpty
+          ? null
+          : tester.widget<KFlatStyledSeekBar>(bar).skin;
+    }
+
+    await choice.set(SkinSeekStyle(scene.installId));
+    await settleIo(tester);
+    await pumpUntil(
+      tester,
+      () => drawn()?.skin.scene != null,
+      what: 'the scene pictures on the bar',
+    );
+    final pictures = drawn()!.skin.scene!;
+
+    await choice.set(SkinSeekStyle(flat.installId));
+    await settleIo(tester);
+    await pumpUntil(
+      tester,
+      () => pictures.rest.debugDisposed && pictures.played.debugDisposed,
+      what: 'the scene pictures disposed',
+    );
+    expect(drawn()!.skin.scene, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }
