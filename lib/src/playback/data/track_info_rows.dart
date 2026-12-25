@@ -165,9 +165,7 @@ Future<Map<int, _TrackSource>> _trackSources(
         plugin: source.kind == SourceKind.plugin && source.root != null
             ? (root: source.root!, account: source.account)
             : null,
-        cloud:
-            source.kind == SourceKind.webdav ||
-                source.kind == SourceKind.subsonic
+        cloud: SourceKind.isCloud(source.kind)
             ? (uid: source.uid, kind: source.kind)
             : null,
       ),

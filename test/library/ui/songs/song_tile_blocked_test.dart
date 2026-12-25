@@ -368,6 +368,111 @@ void main() {
     },
   );
 
+  testWidgets('a song of a source this build lacks is dimmed and says why', (
+    t,
+  ) async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final sourceId = await addSource(
+      db,
+      kind: 'telegram',
+      name: 'Kho nhạc Telegram',
+      root: '',
+    );
+    await addMount(db, sourceId, root: '');
+    final trackId = TrackId(
+      await addTrack(db, sourceId, locator: 'a.mp3', title: 'Moon'),
+    );
+    final playback = FakePlaybackCommands();
+    final trackProvider = StreamProvider<TrackInfo>(
+      (ref) => db
+          .select(db.tracks)
+          .watch()
+          .asyncMap((_) async => (await loadTrackInfos(db, [trackId])).single),
+    );
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          playbackCommandsProvider.overrideWithValue(playback),
+          favoriteTrackIdsProvider.overrideWith(
+            (ref) => Stream.value(const {}),
+          ),
+          isCurrentTrackProvider.overrideWith((ref, id) => false),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          cloudAccountStatesAppOverride,
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
+          ...blockedSourceOverrides(),
+        ],
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          locale: const Locale('vi'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) {
+                final info = ref.watch(trackProvider).value;
+                if (info == null) return const SizedBox.shrink();
+                return SongTile(
+                  key: ValueKey(info.id),
+                  info: info,
+                  index: 0,
+                  ids: [info.id],
+                  playContext: _context,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    Future<void> tapAndExpect(String line, String message) async {
+      final card = _cardOf(t, 'Moon');
+      expect((card.line3, card.dimmed, card.broken), (line, true, false));
+      await t.tap(find.text('Moon').first);
+      await t.pump();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(message),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBarAction), findsNothing);
+      expect(playback.calls, isEmpty);
+    }
+
+    await tapAndExpect(
+      'Bản này không hỗ trợ · Kho nhạc Telegram',
+      'Bản Hilody này không hỗ trợ tài khoản “Kho nhạc Telegram”.',
+    );
+    // The first bar leaves before the next tap.
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+
+    await (db.update(db.sources)..where((s) => s.id.equals(sourceId))).write(
+      const SourcesCompanion(deletedAt: Value(1)),
+    );
+    await t.pumpAndSettle();
+    await tapAndExpect(
+      'Đã xoá tài khoản · Kho nhạc Telegram',
+      'Bản Hilody này không hỗ trợ loại tài khoản này.',
+    );
+
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
   ) async {

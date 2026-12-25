@@ -262,7 +262,9 @@ extension _Failure on PlayerController {
       UnplayableReason.hidden ||
       UnplayableReason.removedSource => _SkipGroup.unavailable,
       UnplayableReason.sourceRemoved => _SkipGroup.removed,
-      UnplayableReason.proLocked => _SkipGroup.locked,
+      UnplayableReason.proLocked ||
+      UnplayableReason.sourceNotRegistered ||
+      UnplayableReason.sourceLocked => _SkipGroup.locked,
     },
     reason: reason,
     cause: null,
