@@ -63,7 +63,10 @@ class _HistoryFilterListState extends ConsumerState<HistoryFilterList> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               )
-            : const LinearProgressIndicator(minHeight: 2),
+            : KProgressBar(
+                thickness: 2,
+                semanticLabel: AppLocalizations.of(context).cloudLoading,
+              ),
       );
     }
     if (result.matched == 0) {

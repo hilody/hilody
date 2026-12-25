@@ -52,10 +52,7 @@ class AiSkillsPage extends ConsumerWidget {
               )
             else if (list == null)
               SetupRowFrame(
-                leading: const SizedBox.square(
-                  dimension: KIconSize.xs,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                leading: const KSpinner(size: KIconSize.xs),
                 title: Text(l10n.aiSetSkillsLoading),
               )
             else if (list.isEmpty)

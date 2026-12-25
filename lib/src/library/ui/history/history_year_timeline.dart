@@ -35,7 +35,10 @@ Widget historyYearTimeline(
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             )
-          : const LinearProgressIndicator(minHeight: 2),
+          : KProgressBar(
+              thickness: 2,
+              semanticLabel: AppLocalizations.of(context).cloudLoading,
+            ),
     );
   }
   if (list.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
