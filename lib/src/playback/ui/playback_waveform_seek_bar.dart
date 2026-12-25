@@ -191,7 +191,11 @@ class _PlaybackWaveformSeekBarState
     final playing = started && !waiting;
     // Not watched when no waveform is needed, so the decoder never starts for
     // a flat bar or a squiggle that does not follow the music.
-    final loaded = main.needsWaveform ? ref.watch(waveformProvider) : null;
+    // Nor for the ★ bent in place of a main style that cannot bend.
+    final reads =
+        main.needsWaveform &&
+        (arc == null || main == ref.watch(seekRandomMainDrawProvider));
+    final loaded = reads ? ref.watch(waveformProvider) : null;
     final view = loaded?.value;
     // A view of another entry (or none yet, while the provider loads) is no
     // decision about this track: `unknown`, never the previous track's.

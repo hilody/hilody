@@ -47,7 +47,9 @@ phone Now Playing page passes it for the round cover kind (see
 `shell-and-navigation.md`). Only flat styles bend (`seekArcDrawProvider`): the main style
 (random pick included, the pick itself unchanged) when it is flat, else the ★
 when that one is, else the built-in flat bar with the user's options. Nothing is
-said about the change, and no waveform is decoded.
+said about the change. A waveform is decoded only for a main skin that follows
+the music; the ★ never reads it, so its thumb stands at full size and its
+particles drop at their rate.
 
 - **Geometry (`arc_geometry.dart`):** the cover's lower edge is a circle from
   97 % of the width at the left to 77 % at the right, centre x at 0.13 W, plus
