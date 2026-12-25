@@ -296,6 +296,81 @@ void main() {
     expect(asked[1].$2[0], closeTo(1 - skinMaxPulse, 1e-9));
   });
 
+  testWidgets('grow scales the thumb by the position about its anchor, moving '
+      'or not', (tester) async {
+    final image8 = image;
+    KSpriteThumb growing({double pulse = 0, (double, double)? grow}) =>
+        KSpriteThumb(
+          image: image8,
+          size: const Size(16, 16),
+          anchor: const Offset(0.5, 1),
+          pulse: pulse,
+          grow: grow ?? (0.375, 1),
+        );
+    // The drawn box after the moves of one paint.
+    Rect drawn(
+      KSpriteThumb thumb,
+      double progress, {
+      bool motion = true,
+      bool playing = true,
+      double? loudness,
+    }) {
+      final canvas = TestRecordingCanvas();
+      SkinOverlayPainter(
+        skin: KSeekSkin(thumb: thumb),
+        thumbTint: null,
+        emitterTint: null,
+        progress: progress,
+        inset: 0,
+        playing: playing,
+        motion: motion,
+        showThumb: true,
+        particles: SkinParticles(),
+        clock: null,
+        loudness: loudness,
+      ).paint(canvas, _band);
+      var matrix = Matrix4.identity();
+      for (final c in canvas.invocations) {
+        final a = c.invocation.positionalArguments;
+        switch (c.invocation.memberName) {
+          case #translate:
+            matrix = matrix
+              ..translateByDouble(a[0] as double, a[1] as double, 0, 1);
+          case #scale:
+            matrix = matrix
+              ..scaleByDouble(a[0] as double, a[0] as double, 1, 1);
+          case #drawImageRect:
+            return MatrixUtils.transformRect(matrix, a[2] as Rect);
+        }
+      }
+      fail('no thumb drawn');
+    }
+
+    for (final (p, side) in [(0.0, 6.0), (0.5, 11.0), (1.0, 16.0)]) {
+      for (final (motion, playing) in [
+        (true, true),
+        (true, false),
+        (false, true),
+      ]) {
+        final r = drawn(growing(), p, motion: motion, playing: playing);
+        final why = 'at $p, motion $motion, playing $playing';
+        expect(r.width, closeTo(side, 1e-9), reason: why);
+        expect(r.height, closeTo(side, 1e-9), reason: why);
+        // The anchor is at the bottom middle: it does not move.
+        expect(r.bottomCenter.dx, closeTo(300 * p, 1e-9), reason: why);
+        expect(r.bottomCenter.dy, closeTo(36, 1e-9), reason: why);
+      }
+    }
+    // Never above the declared size, and a broken value is full size.
+    for (final grow in [(3.0, 3.0), (double.nan, double.nan)]) {
+      expect(drawn(growing(grow: grow), 0.5).width, closeTo(16, 1e-9));
+    }
+    // Times the pulse: a quiet part takes its share of the grown size.
+    final quiet = drawn(growing(pulse: 0.25), 0.5, loudness: 0);
+    expect(quiet.width, closeTo(11 * 0.75, 1e-9));
+    expect(quiet.bottomCenter.dy, closeTo(36, 1e-9));
+  });
+
   testWidgets('sway turns about the anchor, on top of the turn', (
     tester,
   ) async {

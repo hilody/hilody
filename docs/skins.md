@@ -101,6 +101,9 @@ theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
     as the music is loud.
   - `pulse: 0..0.4`: full size on the loudest beat, up to that share smaller
     when quiet.
+  - `grow: [from, to]` (each `0.2..1`): the share of `size` at the start and
+    at the end of the song, even between, scaled about `anchor`; it follows the
+    position, so it also holds when paused and with reduced motion.
 - `emitter`: `image`, `size` (`w` `4..64`, `h` `4..72` dp), `rate` (`> 0..20`
   /s), `life` (`[min, max]` in `(0, 3.0]` s), `velocity` (`x`/`y` in
   `-200..200` px/s), `tint?`, `spin` (`-720..720` deg/s), `fade` (bool),

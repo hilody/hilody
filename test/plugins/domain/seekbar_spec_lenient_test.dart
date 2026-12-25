@@ -332,6 +332,56 @@ void main() {
       }
     });
 
+    test('grow is read, image and Lottie, and is [1, 1] without the key', () {
+      for (final base in [thumb(), lottie]) {
+        final b = {
+          ...base,
+          'grow': [0.375, 1],
+        };
+        expect(strictOk(block((m) => m['thumb'] = b)).thumb!.grow, (
+          0.375,
+          1.0,
+        ));
+        final warnings = <SkinWarning>[];
+        expect(read({}, raw: b, warnings: warnings).thumb!.grow, (0.375, 1.0));
+        expect(warnings, isEmpty);
+        expect(strictOk(block((m) => m['thumb'] = base)).thumb!.grow, (
+          1.0,
+          1.0,
+        ));
+      }
+      // Shrinking is allowed.
+      expect(
+        read({
+          'grow': [1, 0.2],
+        }).thumb!.grow,
+        (1.0, 0.2),
+      );
+    });
+
+    test('grow is clamped to 0.2..1, a broken one is left out', () {
+      for (final (Object? value, want, problem) in [
+        ([0, 9], (0.2, 1.0), SkinWarningProblem.outOfRange),
+        ([9, -1], (1.0, 0.2), SkinWarningProblem.outOfRange),
+        (null, (1.0, 1.0), SkinWarningProblem.wrongType),
+        (0.5, (1.0, 1.0), SkinWarningProblem.wrongType),
+        ([0.5], (1.0, 1.0), SkinWarningProblem.wrongType),
+        ([0.5, '1'], (1.0, 1.0), SkinWarningProblem.wrongType),
+        ([double.nan, 1], (1.0, 1.0), SkinWarningProblem.wrongType),
+      ]) {
+        final warnings = <SkinWarning>[];
+        final spec = read({'grow': value}, warnings: warnings);
+        expect(spec.thumb!.grow, want, reason: '$value');
+        expect(warnings.single.path, 'seekbar.thumb.grow');
+        expect(warnings.single.problem, problem, reason: '$value');
+        expect(
+          strictProblem(block((b) => b['thumb'] = thumb({'grow': value})))
+              .detail,
+          'seekbar.thumb.grow',
+        );
+      }
+    });
+
     test('a follow other than "music" is ignored, the emitter stays', () {
       for (final Object? value in ['beat', 1, null]) {
         final warnings = <SkinWarning>[];

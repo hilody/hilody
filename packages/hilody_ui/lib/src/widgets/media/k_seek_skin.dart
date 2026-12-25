@@ -86,6 +86,15 @@ const double skinMaxBounce = 6;
 const double skinMinBounceCycle = 0.3;
 const double skinMaxBounceCycle = 1;
 const double skinMaxPulse = 0.4;
+const double skinMinGrow = 0.2;
+
+/// The share of its size a thumb with [grow] (start, end) has at [progress]:
+/// never more than all of it, and all of it for a broken value.
+double skinGrowAt((double, double) grow, double progress) {
+  double held(double v) => v.isFinite ? v.clamp(skinMinGrow, 1) : 1;
+  final from = held(grow.$1);
+  return from + (held(grow.$2) - from) * progress.clamp(0.0, 1.0);
+}
 
 /// [size] of a particle held inside what a skin may draw: width 4..64,
 /// height 4..band.
@@ -163,6 +172,10 @@ abstract interface class KSkinThumb {
   /// 0..0.4: the share of its size the thumb loses when quiet.
   double get pulse;
 
+  /// The share of [size] at the start and at the end; it follows the position,
+  /// so it also holds while nothing moves.
+  (double, double) get grow;
+
   /// Tint role / colour; null keeps the pixels.
   KSkinColor? get tint;
 
@@ -218,6 +231,7 @@ class KSpriteThumb implements KSkinThumb {
     this.sway,
     this.bounce,
     this.pulse = 0,
+    this.grow = (1, 1),
   }) : frames = frames.clamp(1, skinMaxFrames),
        fps = fps.clamp(1, skinMaxFps),
        pausedFrame = pausedFrame < 0 ? 0 : pausedFrame;
@@ -240,6 +254,8 @@ class KSpriteThumb implements KSkinThumb {
   final KSkinMotion? bounce;
   @override
   final double pulse;
+  @override
+  final (double, double) grow;
 
   @override
   bool get animated => frames > 1;

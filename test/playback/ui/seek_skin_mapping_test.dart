@@ -277,12 +277,14 @@ void main() {
             sway: sway,
             bounce: bounce,
             pulse: 0.3,
+            grow: (0.375, 1),
           ),
         ),
         DecodedSkin(thumb: image),
       ).thumb!;
       expect((sprite.bob, sprite.sway), (bob, sway));
       expect((sprite.bounce, sprite.pulse), (bounce, 0.3));
+      expect(sprite.grow, (0.375, 1.0));
       final lottie = skinOf(
         const spec.SeekbarSpec(
           track: spec.FlatTrack(),
@@ -296,6 +298,7 @@ void main() {
             sway: sway,
             bounce: bounce,
             pulse: 0.3,
+            grow: (0.375, 1),
           ),
         ),
         DecodedSkin(
@@ -307,6 +310,7 @@ void main() {
       ).thumb!;
       expect((lottie.bob, lottie.sway), (bob, sway));
       expect((lottie.bounce, lottie.pulse), (bounce, 0.3));
+      expect(lottie.grow, (0.375, 1.0));
       final emitter = skinOf(
         const spec.SeekbarSpec(
           track: spec.FlatTrack(),

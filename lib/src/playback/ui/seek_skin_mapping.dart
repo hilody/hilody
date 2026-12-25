@@ -73,6 +73,7 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             sway: thumb.sway,
             bounce: thumb.bounce,
             pulse: thumb.pulse,
+            grow: thumb.grow,
           )
         : thumb is spec.LottieThumb && decoded.lottie != null
         ? decoded.lottie!.configured(
@@ -86,6 +87,7 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             sway: thumb.sway,
             bounce: thumb.bounce,
             pulse: thumb.pulse,
+            grow: thumb.grow,
           )
         : null,
     emitter: emitter != null && emitterImage != null

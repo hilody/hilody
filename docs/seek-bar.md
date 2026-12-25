@@ -214,6 +214,9 @@ mutating settings, and clear on first write.
   follows the music. `SkinLoudness` eases it on the layer's clock, up in about
   0.1 s and down in 0.4 s, and eases a waveform that arrives late in. Previews
   and the export use the sample levels.
+- **Growth (`thumb.grow`):** the overlay scales the thumb about its anchor by
+  the position (the finger while it drags), times `pulse`. It is not motion, so
+  it needs no clock and no waveform.
 - **Squiggle dot:** with the dot thumb, `motion == music` and a waveform it
   beats like the strands dot (`strandsDotBeat`): up to 1.6 dp larger with a
   soft halo. Drift, still, pause and reduced motion leave it at rest.

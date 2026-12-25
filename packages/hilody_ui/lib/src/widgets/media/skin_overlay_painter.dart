@@ -136,11 +136,14 @@ class SkinOverlayPainter extends CustomPainter {
               180;
       // Full size on the loudest beat and smaller from there, so it never
       // outgrows its box.
+      // The growth is where the song is, not motion: it holds at rest too.
       final scale =
-          1 -
-          thumb.pulse.clamp(0.0, skinMaxPulse) *
-              music.weight *
-              (strength - strandsDotBeat(music.level, time, energy: strength));
+          skinGrowAt(thumb.grow, progress) *
+          (1 -
+              thumb.pulse.clamp(0.0, skinMaxPulse) *
+                  music.weight *
+                  (strength -
+                      strandsDotBeat(music.level, time, energy: strength)));
       // Up from where it stands and back, straight up on a bent track too.
       final bounce = capSkinBounce(thumb.bounce);
       final hop = bounce == null

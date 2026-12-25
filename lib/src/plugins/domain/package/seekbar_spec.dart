@@ -162,6 +162,7 @@ sealed class SeekbarThumb {
     this.sway,
     this.bounce,
     this.pulse = 0,
+    this.grow = (1, 1),
   });
 
   /// Up and down, tilting about the anchor, and hops whose height follows the
@@ -172,6 +173,9 @@ sealed class SeekbarThumb {
 
   /// 0..0.4: the share of its size the thumb loses when quiet.
   final double pulse;
+
+  /// 0.2..1: the share of its size at the start and at the end of the song.
+  final (double, double) grow;
 
   /// Draw box in dp.
   final double width;
@@ -195,6 +199,7 @@ final class SpriteThumb extends SeekbarThumb {
     super.sway,
     super.bounce,
     super.pulse,
+    super.grow,
     this.frames = 1,
     this.fps = 12,
     this.tint,
@@ -224,6 +229,7 @@ final class LottieThumb extends SeekbarThumb {
     super.sway,
     super.bounce,
     super.pulse,
+    super.grow,
     this.recolor = const {},
     this.pausedFrame,
   });

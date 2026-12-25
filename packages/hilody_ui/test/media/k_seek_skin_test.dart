@@ -34,6 +34,8 @@ class _Thumb implements KSkinThumb {
   @override
   double get pulse => 0;
   @override
+  (double, double) get grow => (1, 1);
+  @override
   void paint(
     Canvas canvas,
     Rect dst, {

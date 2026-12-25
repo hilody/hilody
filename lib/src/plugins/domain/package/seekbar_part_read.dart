@@ -5,7 +5,7 @@ import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
 
-const _motionKeys = {'bob', 'sway', 'bounce', 'pulse'};
+const _motionKeys = {'bob', 'sway', 'bounce', 'pulse', 'grow'};
 const _spriteKeys = {
   'image',
   'frames',
@@ -87,8 +87,18 @@ SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
     hi: seekbarPulseRange.max,
     fallback: seekbarPulseRange.min,
   );
+  final shares = raw.containsKey('grow')
+      ? f.pair(
+          raw['grow'],
+          '$path.grow',
+          lo: seekbarGrowRange.min,
+          hi: seekbarGrowRange.max,
+          fallback: seekbarNoGrow,
+        )
+      : seekbarNoGrow;
+  final grow = (shares[0], shares[1]);
   if (lottie) {
-    return _lottie(raw, f, size, anchor, bob, sway, bounce, pulse);
+    return _lottie(raw, f, size, anchor, bob, sway, bounce, pulse, grow);
   }
   final image = _asset(raw['image'], seekbarImageAsset, '$path.image');
   final frames = f.integer(
@@ -109,6 +119,7 @@ SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
     sway: sway,
     bounce: bounce,
     pulse: pulse,
+    grow: grow,
     frames: frames,
     fps: f.integer(
       raw,
@@ -132,6 +143,7 @@ SeekbarThumb _lottie(
   SeekbarMotion? sway,
   SeekbarMotion? bounce,
   double pulse,
+  (double, double) grow,
 ) {
   const path = 'seekbar.thumb';
   final file = _asset(raw['lottie'], seekbarLottieAsset, '$path.lottie');
@@ -177,6 +189,7 @@ SeekbarThumb _lottie(
     sway: sway,
     bounce: bounce,
     pulse: pulse,
+    grow: grow,
     recolor: Map.unmodifiable(recolor),
     pausedFrame: pausedFrame,
   );

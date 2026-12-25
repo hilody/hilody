@@ -73,6 +73,7 @@ class KLottieThumb implements KSkinThumb {
     this.sway,
     this.bounce,
     this.pulse = 0,
+    this.grow = (1, 1),
   });
 
   final _LottieShared _shared;
@@ -96,6 +97,8 @@ class KLottieThumb implements KSkinThumb {
   final KSkinMotion? bounce;
   @override
   final double pulse;
+  @override
+  final (double, double) grow;
 
   /// Frame shown while paused; null keeps the frame the animation stopped on.
   final int? pausedFrame;
@@ -137,6 +140,7 @@ class KLottieThumb implements KSkinThumb {
     KSkinMotion? sway,
     KSkinMotion? bounce,
     double pulse = 0,
+    (double, double) grow = (1, 1),
   }) => KLottieThumb._(
     _shared,
     size: size,
@@ -147,6 +151,7 @@ class KLottieThumb implements KSkinThumb {
     sway: sway,
     bounce: bounce,
     pulse: pulse,
+    grow: grow,
   );
 
   /// Number of frames of one loop (`op - ip`). The package ends a

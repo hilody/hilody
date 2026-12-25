@@ -33,6 +33,10 @@ const seekbarBounceSecondsRange = (min: 0.3, max: 1.0);
 /// Share of its size a thumb may lose in a quiet part.
 const seekbarPulseRange = (min: 0.0, max: 0.4);
 
+/// Share of its size a growing thumb has at the start and at the end.
+const seekbarGrowRange = (min: 0.2, max: 1.0);
+const seekbarNoGrow = [1.0, 1.0];
+
 const seekbarFramesRange = (min: 1, max: 64);
 const seekbarFpsRange = (min: 1, max: 30);
 const seekbarDefaultFps = 12;

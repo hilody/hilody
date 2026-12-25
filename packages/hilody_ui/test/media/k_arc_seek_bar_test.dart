@@ -42,6 +42,8 @@ class _RoundThumb implements KSkinThumb {
   @override
   double get pulse => 0;
   @override
+  (double, double) get grow => (1, 1);
+  @override
   KSkinColor? get tint => null;
   @override
   Map<String, KSkinColor> get recolor => const {};

@@ -367,6 +367,36 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
+    testWidgets('a growing thumb schedules no frame and follows the position', (
+      tester,
+    ) async {
+      final skin = KSeekSkin(
+        thumb: KSpriteThumb(
+          image: still.image,
+          size: const Size(16, 16),
+          grow: (0.2, 1),
+        ),
+      );
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      final before = painter(tester);
+      await tester.pumpWidget(
+        layer(
+          skin,
+          playing: true,
+          state: const KSeekState(
+            progress: 0.9,
+            width: 300,
+            active: false,
+            seekable: true,
+          ),
+        ),
+      );
+      expect(painter(tester).shouldRepaint(before), isTrue);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
     testWidgets('a pulse needs frames only with a waveform', (tester) async {
       final skin = KSeekSkin(
         thumb: KSpriteThumb(
