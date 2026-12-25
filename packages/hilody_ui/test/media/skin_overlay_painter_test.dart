@@ -246,6 +246,24 @@ void main() {
     }
   });
 
+  test('particles drop from the resting position, not from a bobbing thumb', () {
+    List<double> dropped(KSkinMotion? bob) {
+      final pool = SkinParticles();
+      painter(
+        KSeekSkin(
+          thumb: moving(bob: bob),
+          emitter: KSkinEmitter(image: image, size: const Size(6, 6), rate: 20),
+        ),
+        particles: pool,
+        clock: SeekClock.frozen(3.3),
+      ).paint(_Canvas(), _band);
+      expect(pool.count, greaterThan(0));
+      return pool.data.toList();
+    }
+
+    expect(dropped((amount: 6, seconds: 2)), dropped(null));
+  });
+
   testWidgets('particles: capped at 60, inside the box at max size, stopped '
       'by reduced motion', (tester) async {
     final skin = KSeekSkin(
