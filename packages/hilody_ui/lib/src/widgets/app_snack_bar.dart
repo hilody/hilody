@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import 'k_esc_claim.dart';
 import 'k_icon_button.dart';
 import 'k_icon_button_colors.dart';
 
@@ -25,6 +28,18 @@ void obsoleteQueuedPersistentSnackBars(ScaffoldMessengerState messenger) {
     bar.obsolete = true;
   }
   waiting.clear();
+}
+
+/// The persistent bar each messenger has put on screen.
+final _shownPersistent = Expando<_WaitingPersistent>();
+
+/// Closes the persistent snack bar on screen, as its close icon does. False
+/// when there is none, so the key that asked (Esc) stays free.
+bool closePersistentSnackBar(ScaffoldMessengerState messenger) {
+  final shown = _shownPersistent[messenger];
+  if (shown == null || !shown.choose()) return false;
+  messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss);
+  return true;
 }
 
 /// Floating snack bar through the nearest [ScaffoldMessenger]; replaces the
@@ -103,13 +118,35 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
       content: _OnPersistentShown(
         messenger: messenger,
         waiting: entry,
-        child: _PersistentSnackBarContent(
-          content: wrapContent == null ? text : wrapContent(text),
-          actionLabel: hasAction ? actionLabel : null,
-          onAction: hasAction ? onAction : null,
-          secondActionLabel: secondActionLabel,
-          onSecondAction: onSecondAction,
-          messenger: messenger,
+        child: ValueListenableBuilder(
+          valueListenable: entry.chosen,
+          builder: (context, chosen, child) => IgnorePointer(
+            ignoring: chosen,
+            child: ExcludeFocus(excluding: chosen, child: child!),
+          ),
+          // Esc with the focus on one of the bar's own buttons.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) {
+              const escape = SingleActivator(LogicalKeyboardKey.escape);
+              if (!escape.accepts(event, HardwareKeyboard.instance)) {
+                return KeyEventResult.ignored;
+              }
+              // A claimed press closed something else: only swallow it.
+              if (KEscClaim.take(event)) closePersistentSnackBar(messenger);
+              return KeyEventResult.handled;
+            },
+            child: _PersistentSnackBarContent(
+              content: wrapContent == null ? text : wrapContent(text),
+              actionLabel: hasAction ? actionLabel : null,
+              onAction: hasAction ? onAction : null,
+              secondActionLabel: secondActionLabel,
+              onSecondAction: onSecondAction,
+              waiting: entry,
+              messenger: messenger,
+            ),
+          ),
         ),
       ),
       duration: duration,
@@ -136,6 +173,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
       shown.closed.then((_) {
         entry.handled = true;
         _queuedPersistent[messenger]?.remove(entry);
+        if (identical(_shownPersistent[messenger], entry)) {
+          _shownPersistent[messenger] = null;
+        }
       }),
     );
   }
@@ -152,6 +192,16 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
 class _WaitingPersistent {
   bool obsolete = false;
   bool handled = false;
+
+  /// An action or the close icon was taken. The leaving bar is then dead to
+  /// taps: a second button would run its callback too, and its own hide would
+  /// replace the close reason of the first.
+  final chosen = ValueNotifier(false);
+
+  bool choose() {
+    if (chosen.value) return false;
+    return chosen.value = true;
+  }
 }
 
 /// Removes an obsolete persistent bar once when it takes the screen, and skips
@@ -180,7 +230,9 @@ class _OnPersistentShownState extends State<_OnPersistentShown> {
       if (bar.handled) return;
       bar.handled = true;
       _queuedPersistent[widget.messenger]?.remove(bar);
-      if (bar.obsolete && widget.messenger.mounted) {
+      if (!bar.obsolete) {
+        _shownPersistent[widget.messenger] = bar;
+      } else if (widget.messenger.mounted) {
         widget.messenger.removeCurrentSnackBar();
       }
     });
@@ -201,6 +253,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
     required this.onAction,
     required this.secondActionLabel,
     required this.onSecondAction,
+    required this.waiting,
     required this.messenger,
   });
 
@@ -208,12 +261,46 @@ class _PersistentSnackBarContent extends StatelessWidget {
   static const _actionMargin = 8.0;
   static const _verticalPadding = 14.0;
   static const _defaultThreshold = 0.25;
+  // The content cannot see the shell's dock, so its tallest usual height
+  // (bottom bar, mini player, gaps) is kept free under the bar. A system
+  // inset taller than the gap already counted raises the dock by the rest.
+  static const _dockRoom = 156.0;
+  static const _dockGap = 8.0;
+  // The buttons' row and a line of the message to scroll.
+  static const _minHeight = 100.0;
+
+  /// Tallest the bar may be before Flutter puts its top above the screen.
+  // shortcut: a keyboard opening under a bar already shown does not rebuild
+  // it; give the bar a view observer if that is ever seen.
+  double _maxHeight(BuildContext context) {
+    // The scaffold strips the top and keyboard insets from the bar's
+    // MediaQuery: read them from the view.
+    final view = MediaQueryData.fromView(View.of(context));
+    final inset =
+        SnackBarTheme.of(context).insetPadding ??
+        const EdgeInsets.fromLTRB(15, 5, 15, 10);
+    final keyboard = view.viewInsets.bottom;
+    final under = keyboard > 0
+        ? keyboard + inset.bottom
+        : math.max(
+            inset.bottom,
+            _dockRoom + math.max(0, view.viewPadding.bottom - _dockGap),
+          );
+    return math.max(
+      _minHeight,
+      MediaQuery.sizeOf(context).height -
+          view.viewPadding.top -
+          inset.top -
+          under,
+    );
+  }
 
   final Widget content;
   final String? actionLabel;
   final VoidCallback? onAction;
   final String? secondActionLabel;
   final VoidCallback? onSecondAction;
+  final _WaitingPersistent waiting;
   final ScaffoldMessengerState messenger;
 
   @override
@@ -234,20 +321,31 @@ class _PersistentSnackBarContent extends StatelessWidget {
         color: closeColor,
         tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
         padding: EdgeInsets.all((target - KIconSize.md) / 2),
-        onPressed: () =>
-            messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
+        onPressed: () {
+          // The tap guards also cover a second tap before the next frame.
+          if (!waiting.choose()) return;
+          messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss);
+        },
       ),
     );
     const vertical = EdgeInsets.symmetric(vertical: _verticalPadding);
+    final maxHeight = _maxHeight(context);
+    // A message too tall for the window scrolls; the buttons stay in view.
+    Widget scrolling(EdgeInsetsGeometry padding) => SingleChildScrollView(
+      primary: false,
+      padding: padding,
+      // The scroll view cuts the message off Material's live region node,
+      // which screen readers then find without a label to read.
+      child: Semantics(container: true, liveRegion: true, child: content),
+    );
+    final beside = Expanded(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: scrolling(vertical),
+      ),
+    );
     if (actionLabel == null || onAction == null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Padding(padding: vertical, child: content),
-          ),
-          closeButton,
-        ],
-      );
+      return Row(children: [beside, closeButton]);
     }
     // Only the two-action bar grows its buttons to the tap target: the one
     // action bar keeps Material's size.
@@ -263,26 +361,35 @@ class _PersistentSnackBarContent extends StatelessWidget {
             visualDensity: density,
           ),
         ),
-        child: SnackBarAction(label: label, onPressed: onPressed),
+        child: SnackBarAction(
+          label: label,
+          onPressed: () {
+            if (waiting.choose()) onPressed();
+          },
+        ),
       ),
     );
     final firstButton = actionButton(actionLabel!, onAction!);
-    Widget below(Widget actions) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(
-            top: _verticalPadding,
-            end: _barPadding,
+    Widget below(Widget actions) => ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: scrolling(
+              const EdgeInsetsDirectional.only(
+                top: _verticalPadding,
+                end: _barPadding,
+              ),
+            ),
           ),
-          child: content,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: _verticalPadding),
-          child: actions,
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: _verticalPadding),
+            child: actions,
+          ),
+        ],
+      ),
     );
     if (secondActionLabel case final secondLabel?) {
       // A Wrap, not a Row: large text moves a button to the next line.
@@ -312,15 +419,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
         label.dispose();
         final barWidth = box.maxWidth + _barPadding;
         if (actionAndIconWidth / barWidth <= threshold) {
-          return Row(
-            children: [
-              Expanded(
-                child: Padding(padding: vertical, child: content),
-              ),
-              firstButton,
-              closeButton,
-            ],
-          );
+          return Row(children: [beside, firstButton, closeButton]);
         }
         return below(
           Row(
