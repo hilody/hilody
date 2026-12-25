@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
@@ -12,7 +13,11 @@ import '../cloud/cloud_play_touch.dart';
 /// anything: only the info page refreshes.
 final songCardDetailsProvider = StreamProvider.autoDispose
     .family<SongDetails?, TrackId>(
-      (ref, id) => watchSongDetails(ref.watch(appDatabaseProvider), id),
+      (ref, id) => watchSongDetails(
+        ref.watch(appDatabaseProvider),
+        id,
+        traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
+      ),
     );
 
 /// Live details of one track for the info page; lives as long as the page.
@@ -20,9 +25,11 @@ final songCardDetailsProvider = StreamProvider.autoDispose
 final songDetailsProvider = StreamProvider.autoDispose
     .family<SongDetails?, TrackId>((ref, id) {
       final refresh = ref.watch(cloudSubsonicSongRefreshProvider);
-      return watchSongDetails(ref.watch(appDatabaseProvider), id).map((
-        details,
-      ) {
+      return watchSongDetails(
+        ref.watch(appDatabaseProvider),
+        id,
+        traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
+      ).map((details) {
         if (refresh != null && details?.cloudKind != null) {
           refresh(id);
         }

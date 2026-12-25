@@ -478,73 +478,102 @@ void main() {
     );
   });
 
-  test('concurrent artwork import during getSong preserves both title edit and gone mark', () async {
-    Future<
-      ({
-        SubsonicSongRefresh refresher,
-        Completer<void> started,
-        Completer<void> release,
-        SubsonicProvider heldProvider,
-      })
-    >
-    makeHeld({int? errorCode, required String title, String? coverArt}) async {
-      final started = Completer<void>();
-      final release = Completer<void>();
-      final httpServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      final http = SourceHttpClient();
-      addTearDown(() async {
-        if (!release.isCompleted) release.complete();
-        http.close();
-        await httpServer.close(force: true);
-      });
-      httpServer.listen((r) async {
-        if (r.uri.path.endsWith('getSong.view')) {
-          if (!started.isCompleted) started.complete();
-          await release.future;
-          respond(
-            r,
-            code: errorCode,
-            data: {
-              'song': {
-                'id': 'abc',
-                'title': title,
-                'artist': 'Alice',
-                'coverArt': ?coverArt,
-              },
+  Future<
+    ({
+      SubsonicSongRefresh refresher,
+      Completer<void> started,
+      Completer<void> release,
+      SubsonicProvider heldProvider,
+      void Function(SubsonicProvider? provider) replace,
+    })
+  >
+  makeHeld({int? errorCode, required String title, String? coverArt}) async {
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final httpServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final http = SourceHttpClient();
+    addTearDown(() async {
+      if (!release.isCompleted) release.complete();
+      http.close();
+      await httpServer.close(force: true);
+    });
+    httpServer.listen((r) async {
+      if (r.uri.path.endsWith('getSong.view')) {
+        if (!started.isCompleted) started.complete();
+        await release.future;
+        respond(
+          r,
+          code: errorCode,
+          data: {
+            'song': {
+              'id': 'abc',
+              'title': title,
+              'artist': 'Alice',
+              'coverArt': ?coverArt,
             },
+          },
+        );
+      } else if (r.uri.path.endsWith('getCoverArt.view')) {
+        r.response
+          ..headers.set('content-type', 'image/png')
+          ..add([137, 80, 78, 71]);
+      } else {
+        respond(r);
+      }
+      await r.response.close();
+    });
+    final addr =
+        (SourceAddress.parse(
+              'http://127.0.0.1:${httpServer.port}/music',
+            ) as Ok).value
+            as SourceAddress;
+    final heldProvider = SubsonicProvider(
+      SubsonicClient.login(http, addr, 'u', 'p'),
+    );
+    SubsonicProvider? current = heldProvider;
+    final refresher = SubsonicSongRefresh(
+      db,
+      traitsOf: testTraitsOf,
+      providerFor: (uid) => uid == 'account' ? current : null,
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+    );
+    return (
+      refresher: refresher,
+      started: started,
+      release: release,
+      heldProvider: heldProvider,
+      replace: (SubsonicProvider? provider) => current = provider,
+    );
+  }
+
+  for (final removed in [true, false]) {
+    for (final errorCode in [null, 70]) {
+      final change = removed ? 'removed' : 'edited';
+      test(
+        'nothing is written after the account was $change while '
+        'getSong ${errorCode == null ? 'answered' : 'reported it gone'}',
+        () async {
+          final held = await makeHeld(errorCode: errorCode, title: 'Late');
+          final before = await track(id);
+          final writes = await updates();
+          final run = held.refresher.refresh(id);
+          await held.started.future;
+          held.replace(removed ? null : server.provider);
+          held.release.complete();
+          await run;
+          final after = await track(id);
+          expect(
+            (after.title, after.revision, after.scanError),
+            (before.title, before.revision, before.scanError),
           );
-        } else if (r.uri.path.endsWith('getCoverArt.view')) {
-          r.response
-            ..headers.set('content-type', 'image/png')
-            ..add([137, 80, 78, 71]);
-        } else {
-          respond(r);
-        }
-        await r.response.close();
-      });
-      final addr =
-          (SourceAddress.parse(
-                'http://127.0.0.1:${httpServer.port}/music',
-              ) as Ok).value
-              as SourceAddress;
-      final heldProvider = SubsonicProvider(
-        SubsonicClient.login(http, addr, 'u', 'p'),
-      );
-      final refresher = SubsonicSongRefresh(
-        db,
-        traitsOf: testTraitsOf,
-        providerFor: (uid) => uid == 'account' ? heldProvider : null,
-        reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(db, 'unused', importer: importer),
-      );
-      return (
-        refresher: refresher,
-        started: started,
-        release: release,
-        heldProvider: heldProvider,
+          expect(await updates(), writes);
+        },
       );
     }
+  }
 
+  test('concurrent artwork import during getSong preserves both title edit and gone mark', () async {
     // 1. Hold getSong returning updated title 'Fresh'; while in flight, import
     //    artwork for the same track. Both title and cover_key must survive.
     await upsertTrackDetails(

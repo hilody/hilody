@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/run/run_admission.dart';
 import '../../../plugins/data/run/run_cancel.dart';
@@ -220,6 +221,7 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     final facts = await watchLyricsFacts(
       ref.read(appDatabaseProvider),
       trackId,
+      traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
     ).first;
     _duration = facts?.duration;
     final rows = await ref.read(rejectStoreProvider).list(trackId);

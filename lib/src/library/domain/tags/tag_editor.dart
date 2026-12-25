@@ -17,6 +17,7 @@ class EditorSong {
     required this.sourceName,
     required this.relPath,
     required this.locator,
+    required this.hasFileName,
     this.filePath,
     required this.values,
     this.saved = const {},
@@ -35,6 +36,9 @@ class EditorSong {
   final String sourceName;
   final String relPath;
   final String locator;
+
+  /// Whether the song shows its file name when it has no title.
+  final bool hasFileName;
 
   /// The full path of a file on this device.
   final String? filePath;

@@ -26,6 +26,7 @@ import '../../../plugins/state/remote_sources_support.dart';
 import '../../../support/async_settle.dart';
 import '../../tracks/tracks_test_support.dart'
     show configOf, repoSource, streamingWith;
+import '../../../support/test_cloud_connections.dart';
 
 const _web = 'https://music.audius.co/the-weeknd/blinding-lights';
 const _pages = {
@@ -160,7 +161,7 @@ void main() {
 
   /// Starts watching the facts of [id], as a page would.
   Future<void> watch(TrackId id) async {
-    final d = (await watchSongDetails(w.db, id).first)!;
+    final d = (await watchSongDetails(w.db, id, traitsOf: testTraitsOf).first)!;
     final key = OnlineSongKey(
       id: id,
       remote: d.remote!,
@@ -234,7 +235,7 @@ void main() {
     );
     // Menus and Now playing pass the stored artist text of the row.
     Future<OnlineSongKey> rowKey() async {
-      final d = (await watchSongDetails(db, id).first)!;
+      final d = (await watchSongDetails(db, id, traitsOf: testTraitsOf).first)!;
       final t = await (db.select(
         db.tracks,
       )..where((t) => t.id.equals(id.value))).getSingle();
@@ -280,7 +281,11 @@ void main() {
       OnlineSongLinks.plain(
         OnlineSongKey(
           id: id,
-          remote: (await watchSongDetails(w.db, id).first)!.remote!,
+          remote: (await watchSongDetails(
+            w.db,
+            id,
+            traitsOf: testTraitsOf,
+          ).first)!.remote!,
           artistText: 'The Weeknd & Daft Punk',
           albumName: 'Starboy',
         ),
@@ -509,7 +514,11 @@ void main() {
 
   group('a one-time read gives what the watched facts give', () {
     Future<OnlineSongLinks> readOnce(TrackId id) async {
-      final d = (await watchSongDetails(w.db, id).first)!;
+      final d = (await watchSongDetails(
+        w.db,
+        id,
+        traitsOf: testTraitsOf,
+      ).first)!;
       return const OnlineSongEntryImpl().readLinks(
         w.container,
         OnlineSongKey(

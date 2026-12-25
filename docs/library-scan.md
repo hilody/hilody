@@ -36,8 +36,9 @@ non-Library songs are skipped with a reason.
 - The first save has no `source` yet, so it records the row's own columns,
   which hold no edits then. A row never read, or an original over 16 KiB,
   records nothing: unlocking such a field empties it, and a file is read again
-  (`tags_version` 0), a Subsonic song at its next server read (`revision`
-  null).
+  (`tags_version` 0), a song of a source that `refreshesSongs` at its next
+  server read (`revision` null). A song of a source this build does not have is
+  marked like a file.
 - A rebuild touches tag columns, name lists, comment and `extra_tags` only.
   Scan versions and errors, status, membership, audio, covers, lyrics links
   and ReplayGain stay.

@@ -61,7 +61,7 @@ is refused with `CodeNotAllowed`.
 |---|---|
 | `schema` | Required int `1` (`supportedSkinSchema`; `> 1` -> `NeedsNewerApp`) |
 | `id` | Required slug matching `^[a-z0-9][a-z0-9_-]{0,63}$` |
-| `version` | Required int `1..2147483647` |
+| `version` | Required int `1..1000000` |
 | `name` | Required cleaned string `1..40` Unicode code points |
 | `author` | Optional cleaned string `<= 40` code points |
 | `license` | Required cleaned string `1..64` code points |

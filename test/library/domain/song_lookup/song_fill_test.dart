@@ -35,6 +35,7 @@ TagDraft draft(
     sourceName: 's',
     relPath: '01.mp3',
     locator: locator,
+    hasFileName: kind == 'local',
     values: values,
     saved: saved,
   ),
