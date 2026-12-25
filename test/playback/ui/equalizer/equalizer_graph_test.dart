@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
+import 'package:hilody/src/playback/state/equalizer_editor.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_curve.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +46,7 @@ void main() {
     }
   });
 
-  testWidgets('a drag is heard while dragging and saved once on release', (
+  testWidgets('a drag is heard when the finger rests and saved once on release', (
     tester,
   ) async {
     final host = await openEqualizer(
@@ -57,6 +58,7 @@ void main() {
       dotOf(tester, 5),
       6 * phonePixelsPerDb,
     );
+    await rest(tester);
     expect(host.heard.gains, _at(5, 6));
     expect(host.saved.gains, _at(5, 0));
     expect(host.writes, 0);
@@ -68,6 +70,45 @@ void main() {
     expect(host.saved.gains, _at(5, 7));
     expect(host.saved.preset, isNull);
     expect(host.heard.gains, _at(5, 7));
+  });
+
+  // Every change the engine gets makes a small tick.
+  testWidgets('a moving finger changes the sound once, on release', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester);
+    final before = host.engine.equalizers.length;
+    final gesture = await dragUp(tester, dotOf(tester, 5), phonePixelsPerDb);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      await gesture.moveBy(const Offset(0, -phonePixelsPerDb));
+    }
+    await tester.pump();
+    expect(painterOf(tester).gains, _at(5, 7));
+    expect(host.engine.equalizers, hasLength(before));
+    await gesture.up();
+    await settle(tester);
+    expect(host.engine.equalizers, hasLength(before + 1));
+    expect(host.heard.gains, _at(5, 7));
+  });
+
+  testWidgets('a drag dropped before the finger rests is never heard', (
+    tester,
+  ) async {
+    final host = await openEqualizer(tester);
+    final editor = host.ui.container.read(equalizerEditorProvider.notifier);
+    for (final drop in [
+      editor.cancel,
+      () => editor.write(host.saved),
+      () => editor.compare(true),
+      () => Navigator.of(tester.element(find.byType(KKnob).first)).pop(),
+    ]) {
+      editor.drag(_at(1, 3));
+      drop();
+      await settle(tester);
+      expect(host.heard.gains, _at(1, 0));
+    }
+    expect(host.engine.equalizers.every((e) => e.gains[1] == 0), isTrue);
   });
 
   testWidgets('a press selects without moving, an off-step level stays', (
@@ -93,6 +134,7 @@ void main() {
   testWidgets('a taken pointer gives back the saved level', (tester) async {
     final host = await openEqualizer(tester);
     final gesture = await dragUp(tester, dotOf(tester, 4), 30);
+    await rest(tester);
     expect(host.heard.gains[4], greaterThan(0));
     await gesture.cancel();
     await settle(tester);
@@ -251,6 +293,7 @@ void main() {
     final scroll = tester.getTopLeft(bass).dy;
     // 6 dB up: the first band hits 12.
     final gesture = await turnKnob(tester, top, 6 * KKnob.pixelsPerUnit);
+    await rest(tester);
     expect(host.heard.gains.sublist(0, 5), [12, 12, 8, 4, 1]);
     expect(host.writes, 0);
     // The page did not scroll under the finger.
@@ -271,6 +314,7 @@ void main() {
     await tester.ensureVisible(knob);
     await tester.pump();
     final gesture = await turnKnob(tester, tester.getCenter(knob), 40);
+    await rest(tester);
     expect(host.heard.gains[9], 5);
     await gesture.cancel();
     await settle(tester);

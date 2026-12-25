@@ -299,7 +299,9 @@ stale events and repeat-one loops.
 - **Equalizer (`equalizer.dart`, `equalizer_sync.dart`, `mpv_equalizer.dart`):**
   the ten stored levels are the response wanted at the band centres; the filter
   gains are solved from them (filters overlap, so a gain can pass ±12).
-  `equalizerSyncProvider.preview` plays an unsaved drag. The mpv side is one
+  `equalizerSyncProvider.preview` plays an unsaved drag, once the finger rests
+  300 ms (`EqualizerEditor.restTime`): each change of the filter makes a tick.
+  The mpv side is one
   `af` value and must stay so, do not split it:
   - **One `lavfi` graph** for all bands. On the Android libmpv two separate
     `lavfi` filters fail and three or more hang playback; desktop mpv does not,
