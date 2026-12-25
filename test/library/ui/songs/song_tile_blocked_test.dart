@@ -8,6 +8,8 @@ import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
@@ -18,6 +20,7 @@ import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
@@ -77,6 +80,8 @@ Future<_Host> _pump(
               kind: 'webdav',
               name: 'NAS',
               availability: availability,
+              block: null,
+              refreshesSongs: false,
             ),
           ),
           openCloudAccountReAddProvider.overrideWithValue(
@@ -280,6 +285,9 @@ void main() {
               (ref, uid) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
             ),
             cloudAccountStatesAppOverride,
+            extensionRegistryProvider.overrideWithValue(
+              ExtensionRegistry()..install(const [OnlineExtension()]),
+            ),
             cloudGoneRetryProvider.overrideWithValue(
               (id, uid) => touch.refreshSubsonicSong(id, uid: uid),
             ),

@@ -19,6 +19,8 @@ CloudAccountState _account(CloudAvailability availability) => (
   kind: SourceKind.subsonic,
   name: 'Nhà',
   availability: availability,
+  block: null,
+  refreshesSongs: false,
 );
 
 TrackInfo _song(int id) => TrackInfo(

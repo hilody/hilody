@@ -6,7 +6,8 @@ import 'package:logging/logging.dart';
 
 import '../../../data/cloud/browse/library_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
-import 'cloud_browse_lookup.dart';
+import 'cloud_browse_services.dart';
+import 'viewed_cloud_account.dart';
 
 final _log = Logger('cloud.detail_controller');
 

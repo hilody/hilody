@@ -83,8 +83,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     is open).
   - Global desktop keys (`desktop_history_input.dart`,
     `desktop_playback_keys.dart`, `desktop_song_info_key.dart`): `Alt+Left/Right`
-    and mouse Back/Forward walk `NavHistory`; `Esc` closes Now Playing first
-    (`interceptBack`); `Ctrl+F`/`Ctrl+K` search (disabled while covered); `M`,
+    and mouse Back/Forward walk `NavHistory`; `Esc` closes the Queue, then Now
+    Playing (`interceptEsc`; the mouse Back button skips the Queue,
+    `interceptBack`); `Ctrl+F`/`Ctrl+K` search is off while the Search page is
+    empty (`searchEntryShown`), and while Now Playing covers it; `M`,
     `[`/`]`, `Ctrl+R`, `Ctrl+S` control mute, speed, repeat, and shuffle when no
     input/dialog/menu has focus.
 - **Notices (`playback_notice_listener.dart`, `playback_loading_announcer.dart`, `repeat_notice_toast.dart`):**

@@ -91,7 +91,9 @@ CI jobs and release builds live in [docs/ci-and-builds.md](ci-and-builds.md).
 ## Riverpod
 
 - Every `.family` provider must use `autoDispose` (Riverpod 3 keeps non-autoDispose
-  families alive indefinitely, causing per-tile leaks).
+  families alive indefinitely, causing per-tile leaks). Exception: the three
+  cloud browse families (`cloud_browse_services.dart`), one entry per kind, hold
+  which cached pages are valid.
 - Watch the narrowest possible state: list tiles use `.select` on shared
   providers (`isCurrentTrackProvider(id)`, `isFavoriteProvider(id)`), never
   per-row streams or whole `nowPlayingProvider`.

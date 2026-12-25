@@ -97,7 +97,9 @@ extension PumpRead on PumpSource {
     });
     if (!done) return null;
     final bytes = all.takeBytes();
-    if (_p.headMatches(bytes)) return bytes;
+    final same = await _p.headMatches(bytes);
+    if (gone()) return null;
+    if (same) return bytes;
     recover.fail(refusal(ProxyRefusal.headChanged));
     return null;
   }

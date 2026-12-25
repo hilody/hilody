@@ -283,6 +283,7 @@ class _Body {
   Future<String?> sniff(int? total, ProxyLimits limits) {
     final sniffing = _sniffing = Completer<String?>();
     var wanted = 1;
+    final scan = PlaylistScan();
     _decide = (done) {
       if (!done && _head.length < wanted) return;
       final head = _head.toBytes();
@@ -291,6 +292,7 @@ class _Body {
         total: done ? head.length : total ?? 1 << 52,
         limits: limits,
         allowed: cloudSniffFormats,
+        scan: scan,
       );
       final String? format;
       if (result is SniffNeedMore &&
