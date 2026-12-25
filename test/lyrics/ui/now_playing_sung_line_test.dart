@@ -16,6 +16,7 @@ import 'package:hilody/src/lyrics/ui/now_playing_sung_line.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -276,7 +277,12 @@ void main() {
         place(lyrics),
         lyrics: lyrics,
         reading: true,
-        readings: const {'夜空(よぞら) two': LineReading(displayText: '夜空 two')},
+        readings: const {
+          '夜空(よぞら) two': LineReading(
+            displayText: '夜空 two',
+            ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+          ),
+        },
       );
       final spans = sweepOf(tester, '夜空 two')!.spans;
       expect([for (final s in spans) (s.from, s.to)], [(0, 2), (3, 6)]);

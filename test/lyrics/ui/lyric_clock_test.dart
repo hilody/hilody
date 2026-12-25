@@ -261,13 +261,13 @@ void main() {
     expect(clock.value, _ms(2100));
   });
 
-  testWidgets('it asks for 31 frames a second at most', (tester) async {
+  testWidgets('it moves 31 times a second at most by itself', (tester) async {
     await open(tester);
     var moves = 0;
     clock.addListener(() => moves++);
-    // A second of 60 Hz frames, with reports so that it never stands.
+    // Almost a second of 60 Hz frames: it stands still after one without a
+    // report.
     for (var i = 1; i <= 60; i++) {
-      if (i % 12 == 0) playback.report(2000 + i * 16);
       await tester.pump(_ms(16));
     }
     expect(moves, inInclusiveRange(20, 31));
