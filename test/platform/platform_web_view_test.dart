@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -83,6 +84,16 @@ void main() {
   Future<void> close(WidgetTester tester, WebViewSession session) async {
     await settle(tester, session.close());
   }
+
+  /// The app goes to the background and comes back.
+  void background(WidgetTester tester) => [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
 
   PlatformInAppWebViewWidgetCreationParams params() =>
       platform.views.last.params;
@@ -254,6 +265,127 @@ void main() {
     expect(platform.log, contains('reload'));
   });
 
+  testWidgets('the engine error page stays flagged until a real page', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    fail('https://a.test/x');
+    expect(session.state.errorPage, isFalse);
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.errorPage, isTrue);
+
+    await session.reload();
+    expect(session.state.error, isNull);
+    expect(session.state.errorPage, isTrue);
+    params().onProgressChanged!(controller(), 50);
+    await session.stop();
+    expect(session.state.error, WebErrorKind.hostLookup);
+    expect('${session.state.errorUrl}', 'https://a.test/x');
+
+    await session.reload();
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.errorPage, isFalse);
+    expect(session.state.error, isNull);
+  });
+
+  testWidgets('a retry given up with nothing on screen keeps its error', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    fail(_home, type: WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    await session.reload();
+    await session.stop();
+    expect(session.state.error, WebErrorKind.certificate);
+    expect(session.state.canGoBack, isFalse);
+  });
+
+  for (final (what, end) in <(String, Future<void> Function(WebViewSession))>[
+    ('is stopped', (session) => session.stop()),
+    (
+      'opens another app',
+      (_) async =>
+          params().shouldOverrideUrlLoading!(controller(), _action('intent:x')),
+    ),
+    (
+      'starts a download',
+      (_) async => params().onDownloadStarting!(
+        controller(),
+        DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+      ),
+    ),
+  ]) {
+    testWidgets('a retried page that $what before it is drawn is shown', (
+      tester,
+    ) async {
+      final session = await open(tester);
+      fail(_home);
+      commit(_home);
+      await tester.pump();
+      await session.reload();
+      await end(session);
+      // Nothing new on screen yet.
+      expect(session.state.error, WebErrorKind.hostLookup);
+
+      commit(_home);
+      await tester.pump();
+      expect(session.state.error, isNull);
+      expect(session.state.errorPage, isFalse);
+    });
+  }
+
+  testWidgets('the page gone back to is shown when it has the same address', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit(_home);
+    // A form sent to its own address while the network is gone.
+    fail(_home);
+    commit(_home);
+    await tester.pump();
+    await session.goBack();
+    await session.stop();
+    commit(_home);
+    await tester.pump();
+    expect(session.state.error, isNull);
+    expect(session.state.errorPage, isFalse);
+  });
+
+  testWidgets('a retry given up over a hidden http page can be repeated', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    commit('http://a.test/p');
+    await tester.pump();
+    await session.reload();
+    await session.stop();
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['load $_home']);
+  });
+
+  testWidgets('a retry given up twice still loads its own address', (
+    tester,
+  ) async {
+    const other = 'https://b.test/';
+    final session = await open(tester);
+    fail(_home);
+    commit(_home);
+    await tester.pump();
+    await session.load(Uri.parse(other));
+    fail(other, type: WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+    await session.reload();
+    await session.stop();
+    expect(session.state.error, WebErrorKind.certificate);
+
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['load $other']);
+  });
+
   testWidgets('a committed page that is not https is an error', (tester) async {
     final session = await open(tester);
     commit(_home);
@@ -290,6 +422,21 @@ void main() {
       fail(_home, type: type);
       expect(session.state.error, kind, reason: '$type');
     }
+  });
+
+  testWidgets('a lookup that failed without a network is offline', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    params().onReceivedError!(
+      controller(),
+      WebResourceRequest(url: WebUri(_home), isForMainFrame: true),
+      WebResourceError(
+        type: WebResourceErrorType.HOST_LOOKUP,
+        description: 'net::ERR_INTERNET_DISCONNECTED',
+      ),
+    );
+    expect(session.state.error, WebErrorKind.offline);
   });
 
   testWidgets('a bad certificate of another host changes nothing', (
@@ -721,6 +868,55 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('iOS: a download asks once and shows no error page', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    params().onLoadStart!(controller(), WebUri('https://a.test/f'));
+    await params().onDownloadStarting!(
+      controller(),
+      DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+    );
+    // WebKit then reports the load it turned into a download as failed.
+    params().onReceivedError!(
+      controller(),
+      WebResourceRequest(url: WebUri('https://a.test/f')),
+      WebResourceError(
+        type: WebResourceErrorType.UNKNOWN,
+        description:
+            'domain=WebKitErrorDomain, code=102, Frame load interrupted',
+      ),
+    );
+    expect(downloads, [Uri.parse('https://a.test/f')]);
+    expect(session.state.error, isNull);
+    expect(session.state.loading, isFalse);
+    expect('${session.state.url}', _home);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('iOS: the sound of the page is held in the background', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await open(tester);
+    background(tester);
+    await tester.pump();
+    expect(platform.log, ['media suspended true', 'media suspended false']);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('iOS: the app says why a page may use camera and photos', () {
+    // Without these iOS ends the app when "Take Photo or Video" is chosen for
+    // a file field, or "Save to Photos" on a picture.
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, contains('<key>NSCameraUsageDescription</key>'));
+    expect(plist, contains('<key>NSMicrophoneUsageDescription</key>'));
+    expect(plist, contains('<key>NSPhotoLibraryAddUsageDescription</key>'));
+  });
+
   testWidgets('removing the widget destroys the view', (tester) async {
     await open(tester);
     await tester.pumpWidget(const SizedBox());
@@ -747,16 +943,7 @@ void main() {
     await session.goBack();
     await session.stop();
     expect(session.state.loading, isFalse);
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
+    background(tester);
     expect(platform.log, ['goBack', 'stopLoading', 'pause', 'resume']);
   });
 

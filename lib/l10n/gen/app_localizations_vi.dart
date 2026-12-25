@@ -11506,6 +11506,147 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebClose => 'Đóng';
+
+  @override
+  String get pluginsWebReload => 'Tải lại';
+
+  @override
+  String get pluginsWebStop => 'Dừng tải';
+
+  @override
+  String get pluginsWebAddress => 'Địa chỉ trang';
+
+  @override
+  String pluginsWebAddressTap(String url) {
+    return 'Địa chỉ trang: $url, chạm để sửa';
+  }
+
+  @override
+  String get pluginsWebLoading => 'Đang tải trang';
+
+  @override
+  String get pluginsWebBadAddress => 'Địa chỉ không hợp lệ';
+
+  @override
+  String get pluginsWebHttpsOnly => 'Hilody chỉ mở trang https';
+
+  @override
+  String get pluginsWebBack => 'Quay lại';
+
+  @override
+  String get pluginsWebHome => 'Trang chủ · Sắp có';
+
+  @override
+  String get pluginsWebFailedTitle => 'Không mở được trang';
+
+  @override
+  String pluginsWebFailedBody(String host) {
+    return '$host không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.';
+  }
+
+  @override
+  String get pluginsWebOfflineTitle => 'Không có mạng.';
+
+  @override
+  String get pluginsWebOfflineBody =>
+      'Trang web cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.';
+
+  @override
+  String get pluginsWebUnsafeTitle => 'Kết nối không an toàn';
+
+  @override
+  String pluginsWebUnsafeBody(String host) {
+    return 'Chứng chỉ của $host không hợp lệ, nên Hilody không mở trang này.';
+  }
+
+  @override
+  String get pluginsWebUnavailableBody =>
+      'Máy không có Android System WebView, hoặc đã bị tắt.';
+
+  @override
+  String get pluginsWebOpenBrowser => 'Mở trong trình duyệt';
+
+  @override
+  String get pluginsWebOpenBrowserFailed => 'Không mở được trình duyệt';
+
+  @override
+  String get pluginsWebPageGone => 'Trang web gặp lỗi nên đã đóng';
+
+  @override
+  String get pluginsWebDialogBlock => 'Chặn hộp thoại';
+
+  @override
+  String get pluginsWebDialogClose => 'Đóng';
+
+  @override
+  String get pluginsWebDialogAccept => 'Đồng ý';
+
+  @override
+  String get pluginsWebDownloadTitle => 'Mở trong trình duyệt?';
+
+  @override
+  String pluginsWebDownloadBody(String host) {
+    return 'Hilody không tải tệp trong app. Mở link tải của $host bằng trình duyệt.';
+  }
+
+  @override
+  String get pluginsWebMenu => 'Tùy chọn';
+
+  @override
+  String get pluginsWebCopyLink => 'Chép link';
+
+  @override
+  String get pluginsWebLinkCopied => 'Đã chép link';
+
+  @override
+  String get pluginsWebShare => 'Chia sẻ link…';
+
+  @override
+  String get pluginsWebClear => 'Xoá dữ liệu trang web';
+
+  @override
+  String get pluginsWebClearTitle => 'Xoá dữ liệu trang web?';
+
+  @override
+  String get pluginsWebClearBody =>
+      'Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.';
+
+  @override
+  String get pluginsWebClearConfirm => 'Xoá';
+
+  @override
+  String get pluginsWebCleared => 'Đã xoá dữ liệu trang web';
+
+  @override
+  String get pluginsWebClearFailed => 'Không xoá được dữ liệu trang web';
+
+  @override
+  String get pluginsWebOpenInHilody => 'Mở trong Hilody';
+
+  @override
+  String get pluginsWebCannotOpen => 'Trang này không mở được trong Hilody';
+
+  @override
+  String get pluginsWebSourceLocked => 'Nguồn này đang bị khoá ở bản Free';
+
+  @override
+  String get pluginsWebPickTitle => 'Mở bằng plugin nào?';
+
+  @override
+  String pluginsWebPickCaption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count plugin đã cài nhận link này',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pluginsWebOpenInApp => 'Mở trong app';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

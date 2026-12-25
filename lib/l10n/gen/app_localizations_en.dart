@@ -12433,6 +12433,149 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebClose => 'Close';
+
+  @override
+  String get pluginsWebReload => 'Reload';
+
+  @override
+  String get pluginsWebStop => 'Stop loading';
+
+  @override
+  String get pluginsWebAddress => 'Page address';
+
+  @override
+  String pluginsWebAddressTap(String url) {
+    return 'Page address: $url, tap to edit';
+  }
+
+  @override
+  String get pluginsWebLoading => 'Loading the page';
+
+  @override
+  String get pluginsWebBadAddress => 'Not a valid address';
+
+  @override
+  String get pluginsWebHttpsOnly => 'Hilody opens https pages only';
+
+  @override
+  String get pluginsWebBack => 'Back';
+
+  @override
+  String get pluginsWebHome => 'Home · Coming soon';
+
+  @override
+  String get pluginsWebFailedTitle => 'Can’t open the page';
+
+  @override
+  String pluginsWebFailedBody(String host) {
+    return '$host is not answering. Try again later, or open it in the browser.';
+  }
+
+  @override
+  String get pluginsWebOfflineTitle => 'No network.';
+
+  @override
+  String get pluginsWebOfflineBody =>
+      'Web pages need a network. Music on this device still plays from the Library.';
+
+  @override
+  String get pluginsWebUnsafeTitle => 'Connection is not secure';
+
+  @override
+  String pluginsWebUnsafeBody(String host) {
+    return 'The certificate of $host is not valid, so Hilody does not open this page.';
+  }
+
+  @override
+  String get pluginsWebUnavailableBody =>
+      'Android System WebView is missing or turned off on this device.';
+
+  @override
+  String get pluginsWebOpenBrowser => 'Open in browser';
+
+  @override
+  String get pluginsWebOpenBrowserFailed => 'Couldn’t open the browser';
+
+  @override
+  String get pluginsWebPageGone => 'The web page hit an error and was closed';
+
+  @override
+  String get pluginsWebDialogBlock => 'Block dialogs';
+
+  @override
+  String get pluginsWebDialogClose => 'Close';
+
+  @override
+  String get pluginsWebDialogAccept => 'Accept';
+
+  @override
+  String get pluginsWebDownloadTitle => 'Open in browser?';
+
+  @override
+  String pluginsWebDownloadBody(String host) {
+    return 'Hilody does not download files in the app. Open the download link from $host in the browser.';
+  }
+
+  @override
+  String get pluginsWebMenu => 'Options';
+
+  @override
+  String get pluginsWebCopyLink => 'Copy link';
+
+  @override
+  String get pluginsWebLinkCopied => 'Link copied';
+
+  @override
+  String get pluginsWebShare => 'Share link…';
+
+  @override
+  String get pluginsWebClear => 'Clear website data';
+
+  @override
+  String get pluginsWebClearTitle => 'Clear website data?';
+
+  @override
+  String get pluginsWebClearBody =>
+      'Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.';
+
+  @override
+  String get pluginsWebClearConfirm => 'Clear';
+
+  @override
+  String get pluginsWebCleared => 'Website data cleared';
+
+  @override
+  String get pluginsWebClearFailed => 'Couldn’t clear website data';
+
+  @override
+  String get pluginsWebOpenInHilody => 'Open in Hilody';
+
+  @override
+  String get pluginsWebCannotOpen => 'Hilody cannot open this page';
+
+  @override
+  String get pluginsWebSourceLocked =>
+      'This source is locked in the Free version';
+
+  @override
+  String get pluginsWebPickTitle => 'Open with which plugin?';
+
+  @override
+  String pluginsWebPickCaption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count installed plugins take this link',
+      one: '$count installed plugin takes this link',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pluginsWebOpenInApp => 'Open in app';
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override
