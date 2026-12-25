@@ -423,8 +423,10 @@ the previous availability. Errors are reported through `DictStatus`.
     under the lines (not replacing them), the translation is a second bubble,
     every line is on the first side and the foot stands at 84 %; the two bubbles
     are one button for a screen reader. The bottom card shows the sung line
-    alone in one bubble (and its reply of one row), without the label from
-    160 % text on.
+    alone in one bubble (and its reply of one row, or the translation inside
+    the bubble when there is no room), without the label from 160 % text on.
+    It never shows a next line: a music-only stretch has the counting bubble,
+    a shorter empty line keeps the line just sung.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
   `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)
