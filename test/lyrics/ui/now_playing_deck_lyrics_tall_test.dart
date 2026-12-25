@@ -146,6 +146,25 @@ void main() {
     expect(tester.getSize(find.byKey(deckReplyKey)).height, 20 + 10);
   });
 
+  testWidgets('a card with no room for a reply keeps the translation in the '
+      'bubble', (tester) async {
+    await _pump(
+      tester,
+      96,
+      style: LyricsStyle.chat,
+      reply: true,
+      view: readyView({'Sung': 'Hát'}),
+    );
+    expect(find.byKey(deckReplyKey), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(deckBubbleKey),
+        matching: find.text('Hát'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('a chat card of 96 with a reading at ×$scale overflows '
         'nothing', (tester) async {

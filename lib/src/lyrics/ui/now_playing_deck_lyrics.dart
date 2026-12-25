@@ -401,14 +401,17 @@ class _SungState extends ConsumerState<_Sung> {
     const small = SungLineRow.deckReading;
     const extra = SungLineRow.deckTranslation;
     final scheme = Theme.of(context).colorScheme;
-    final reply = replies && translated != null ? translated : null;
+    final inner = widget.room - 2 * widget.bubbleTop;
+    final replyHeight = _replyGap + 2 * _replyPad + extra.heightIn(context);
+    // A card with no room for a second bubble keeps the translation inside.
+    final fits = main.heightIn(context) + replyHeight <= inner + 1e-6;
+    final reply = replies && fits ? translated : null;
     final under = reply == null && (translated != null || pending);
     final other = !replies && second;
     final ink = other ? scheme.onTertiary : scheme.onPrimary;
     final quiet = ink.withValues(alpha: .8);
-    final inner = widget.room - 2 * widget.bubbleTop;
     final trHeight = reply != null
-        ? _replyGap + 2 * _replyPad + extra.heightIn(context)
+        ? replyHeight
         : under
         ? extra.heightIn(context)
         : 0.0;
