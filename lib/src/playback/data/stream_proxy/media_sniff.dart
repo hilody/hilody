@@ -1,4 +1,7 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'proxy_limits.dart';
 
@@ -72,6 +75,8 @@ String contentTypeOf(String format) => switch (format) {
 /// playlist cannot hide behind a valid first frame. Only formats present in
 /// [allowed] are accepted; everything else is refused.
 ///
+/// [scan] carries the search over calls on the same growing head.
+///
 /// [scanPlaylists] false skips that scan, the slow part on a long tag. Only for
 /// bytes that passed it before and that the engine opens with a pinned format.
 SniffResult sniffMedia(
@@ -80,11 +85,12 @@ SniffResult sniffMedia(
   ProxyLimits limits = const ProxyLimits(),
   Set<String> allowed = pluginSniffFormats,
   bool scanPlaylists = true,
+  PlaylistScan? scan,
 }) {
   final complete = head.length >= total;
   var want = total < limits.markerScan ? total : limits.markerScan;
   if (head.length < want) return SniffNeedMore(want);
-  if (scanPlaylists && hasPlaylistMarker(head)) return _refused;
+  if (scanPlaylists && (scan ?? PlaylistScan()).finds(head)) return _refused;
 
   SniffResult accept(String format) =>
       allowed.contains(format) ? SniffFormat(format) : _refused;
@@ -105,8 +111,12 @@ SniffResult sniffMedia(
     while (offset < head.length && offset < padEnd && head[offset] == 0) {
       offset++;
     }
-    want = offset + 4;
-    if (head.length < want) return complete ? _refused : SniffNeedMore(want);
+    // Zeros to the end of the head: wait for the whole padding, not for each
+    // read of it.
+    want = offset == head.length && offset < padEnd ? padEnd + 4 : offset + 4;
+    if (head.length < offset + 4) {
+      return complete ? _refused : SniffNeedMore(want);
+    }
     if (_validFrame(head, offset)) return accept('mp3');
     if (_startsAt(head, offset, 0x66, 0x4C, 0x61, 0x43)) return accept('flac');
     if (_validAdts(head, offset)) return accept('aac');
@@ -243,11 +253,35 @@ bool _isFtyp(Uint8List b, int total) {
 
 /// Whether [head] holds a playlist marker (`#EXTM3U`, `#EXT-X-`, `ffconcat`,
 /// `[playlist]`). Also used by the HLS segment check.
-bool hasPlaylistMarker(Uint8List head) =>
-    _contains(head, _extm3u) ||
-    _contains(head, _extX) ||
-    _contains(head, _ffconcat) ||
-    _contains(head, _playlist, ignoreCase: true);
+bool hasPlaylistMarker(Uint8List head) => PlaylistScan().finds(head);
+
+/// The marker search over a head that grows: each call looks only at what is
+/// new, so the work stays in proportion to the bytes read. Keep one per head.
+class PlaylistScan {
+  /// Bytes searched by all instances.
+  @visibleForTesting
+  static int scannedBytes = 0;
+
+  var _seen = 0;
+
+  /// [head] must start with the bytes of the call before.
+  bool finds(Uint8List head) {
+    // Back far enough for a marker cut in two by the call before.
+    final from = math.max(0, _seen - _playlist.length + 1);
+    _seen = head.length;
+    scannedBytes += head.length - from;
+    for (var i = from; i < head.length; i++) {
+      final found = switch (head[i]) {
+        0x23 => _at(head, i, _extm3u) || _at(head, i, _extX), // #
+        0x66 => _at(head, i, _ffconcat), // f
+        0x5B => _at(head, i, _playlist, ignoreCase: true), // [
+        _ => false,
+      };
+      if (found) return true;
+    }
+    return false;
+  }
+}
 
 final _extm3u = '#EXTM3U'.codeUnits;
 final _extX = '#EXT-X-'.codeUnits;
@@ -256,16 +290,12 @@ final _playlist = '[playlist]'.codeUnits;
 
 int _lower(int c) => c >= 0x41 && c <= 0x5A ? c + 0x20 : c;
 
-/// Whether [needle] (lower case when [ignoreCase]) occurs in [bytes].
-bool _contains(Uint8List bytes, List<int> needle, {bool ignoreCase = false}) {
-  final last = bytes.length - needle.length;
-  for (var i = 0; i <= last; i++) {
-    var j = 0;
-    while (j < needle.length &&
-        (ignoreCase ? _lower(bytes[i + j]) : bytes[i + j]) == needle[j]) {
-      j++;
-    }
-    if (j == needle.length) return true;
+/// Whether [needle] (lower case when [ignoreCase]) starts at [at].
+bool _at(Uint8List b, int at, List<int> needle, {bool ignoreCase = false}) {
+  if (at + needle.length > b.length) return false;
+  for (var j = 0; j < needle.length; j++) {
+    final c = b[at + j];
+    if ((ignoreCase ? _lower(c) : c) != needle[j]) return false;
   }
-  return false;
+  return true;
 }

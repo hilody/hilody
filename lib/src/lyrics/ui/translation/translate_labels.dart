@@ -2,9 +2,16 @@ import '../../../../l10n/gen/app_localizations.dart';
 import 'translate_entry_state.dart';
 import 'translation_language_name.dart';
 
-/// "Đang dịch sang {ngôn ngữ}" / "Đang tắt": the ⋮ item's second line and the
-/// state part of the entry points' tooltips.
+/// "Đang dịch sang {ngôn ngữ}" / "Đang tắt", or what is missing to translate:
+/// the ⋮ item's second line and the state part of the entry points' tooltips.
 String translateStateText(AppLocalizations l10n, TranslateEntryState s) {
+  switch (s.missing) {
+    case TranslateMissing.plugin:
+      return l10n.lyricsTranslateNoPluginTitle;
+    case TranslateMissing.service:
+      return l10n.lyricsTranslateUnsetTitle;
+    case null:
+  }
   final target = s.target;
   return s.on && target != null
       ? l10n.lyricsTranslateMenuOn(translationLanguageName(l10n, target))

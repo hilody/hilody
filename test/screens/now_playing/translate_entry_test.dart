@@ -15,6 +15,7 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/track_translation_notifier.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/translation/modal/translate_body.dart';
@@ -92,6 +93,12 @@ class _FakeTranslation extends TrackTranslation {
     return ref.watch(source);
   }
 }
+
+const _service = TranslateService(
+  installId: 'google',
+  name: 'Google Translate',
+  ai: false,
+);
 
 const _ready = TranslationView(
   status: TranslationStatus.ready(),
@@ -619,7 +626,21 @@ void main() {
     testWidgets('the ⋮ item says "Translating into …" or "Off"', (
       tester,
     ) async {
-      final host = await open(tester);
+      final host = await pumpDesktopShell(
+        tester,
+        overrides: [
+          ..._Feed().overrides,
+          // With a service chosen; without one the item says what is missing.
+          translateServicesProvider.overrideWithValue(
+            const AsyncData(
+              TranslateServices(all: [_service], current: _service),
+            ),
+          ),
+        ],
+      );
+      host.container.read(nowPlayingPanelProvider.notifier).open();
+      await tester.pump();
+      await settleSlide(tester);
       await tester.tap(find.byIcon(KIcons.moreVert));
       await tester.pumpAndSettle();
       expect(find.text('Translate lyrics…'), findsOneWidget);

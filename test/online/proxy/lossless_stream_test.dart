@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:media_kit/media_kit.dart';
@@ -44,6 +45,27 @@ void main() {
         expect(got.body, body);
       });
     }
+
+    test('a tag over several chunks is served byte for byte', () async {
+      final body = concat([
+        id3Tag(10000, body: mp3Stream(10000)),
+        mp3Stream(8000),
+      ]);
+      final rig = await ProxyRig.start(
+        body: body,
+        limits: const ProxyLimits(
+          chunkBytes: 4096,
+          readBytes: 1024,
+          markerScan: 1024,
+          maxTagBytes: 16384,
+          minChunkProgress: 100,
+        ),
+      );
+      addTearDown(rig.close);
+      final url = rig.url();
+      expect((await rig.w.open(url))?.format, 'mp3');
+      expect((await rig.get(url)).body, body);
+    });
 
     for (final (name, body) in [
       ('HTML', concat([text('<html><body>gone</body></html>'), zeros(2000)])),

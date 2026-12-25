@@ -24,6 +24,7 @@ import 'desktop_sidebar.dart';
 import 'desktop_snack_bar_theme.dart';
 import 'desktop_song_info_key.dart';
 import 'leave_branch.dart';
+import 'mobile_shell.dart' show searchEntryShown;
 import 'nav_groups.dart';
 import 'desktop_top_bar.dart';
 import 'player_bar.dart';
@@ -122,7 +123,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     super.dispose();
   }
 
-  /// Ctrl+F / Ctrl+K open Search. A global key handler rather than a focus
+  /// Ctrl+F / Ctrl+K open Search (while [searchEntryShown]). A global key handler rather than a focus
   /// widget: it keeps working after focus moves (dialogs, text fields). It
   /// stays quiet while a dialog or sheet is on top. The check only sees
   /// modals on the root navigator (`showDialog` default, `showKSheet`); a modal
@@ -138,7 +139,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     }
     if (ModalRoute.of(context)?.isCurrent == false) return false;
     if (_onPanelKey(key)) return true;
-    if (key != LogicalKeyboardKey.keyF && key != LogicalKeyboardKey.keyK) {
+    if (!searchEntryShown ||
+        (key != LogicalKeyboardKey.keyF && key != LogicalKeyboardKey.keyK)) {
       return _onPlaybackKey(event);
     }
     // The page under Now Playing is hidden: no search from there.
@@ -211,7 +213,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       if (!DesktopHistoryInput.shellOwnsFocus(_historyNode)) return false;
-      DesktopHistoryInput.escBack(event, history, _closeNowPlaying);
+      DesktopHistoryInput.escBack(event, history, _closeOnEsc);
       return true;
     }
     if (!DesktopHistoryInput.shellHasFocus(_historyNode)) return false;
@@ -241,7 +243,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return ref.read(chatViewProvider.notifier).back();
   }
 
-  /// Back (Esc with no focus, the mouse Back button) steps the chat back
+  /// Esc closes the open Queue before what [_closeNowPlaying] takes.
+  bool _closeOnEsc() => _closeQueue() || _closeNowPlaying();
+
+  bool _closeQueue() {
+    if (ref.read(rightPanelProvider) != RightPanelKind.queue) return false;
+    ref.read(rightPanelProvider.notifier).close();
+    return true;
+  }
+
+  /// Back (Esc, the mouse Back button) steps the chat back
   /// first, then closes Now Playing, before it walks the history. True when
   /// it did.
   bool _closeNowPlaying() {
@@ -299,7 +310,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
               Expanded(
                 child: PageHeaderScope(
                   trailing: [
-                    if (!inSettings)
+                    if (searchEntryShown && !inSettings)
                       KIconButton(
                         icon: KIcons.search,
                         size: KIconSize.sm,
@@ -352,6 +363,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           history: widget.history,
           focusNode: _historyNode,
           interceptBack: _closeNowPlaying,
+          interceptEsc: _closeOnEsc,
           onKey: _onFocusedKey,
           child: LayoutBuilder(
             builder: (context, box) => Column(
@@ -387,7 +399,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             ),
                             // Covers the region above, player bar's place
                             // included; never the right panel.
-                            const DesktopNowPlayingOverlay(),
+                            DesktopNowPlayingOverlay(escFirst: _closeQueue),
                           ],
                         ),
                       ),
