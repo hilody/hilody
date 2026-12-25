@@ -513,9 +513,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
-  (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/
+  (`CloudAccountListPage`), `.../add` (the source's `accountPage`,
+  `CloudAccountFormPage` for the built-in ones; `AccountPrefill`/
   `openCloudAccountReAdd`), `.../:uid/folder` (`CloudFolderPickerPage`,
-  `FolderCloudPickerSource`, `afterAdd`), `.../:uid` (`CloudAccountFormPage` edit,
+  `FolderCloudPickerSource`, `afterAdd`), `.../:uid` (the source's `accountPage` to edit,
   `openCloudAccountPage`; probes use `checkingRepository`, 10 s route-cancel;
   `showCloudKindSheet` picks kind); detail routes `album/:uid/:id`
   (`CloudAlbumPage`), `artist/:uid/:id` (`CloudArtistPage`),
@@ -524,7 +525,7 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 - **Settings & First run:** `cloud_settings_section.dart` renders only with >= 1
   live `webdav` account (`cloud.useMeteredData` mobile-only,
   `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
-  opens `showCloudKindSheet` -> `CloudAccountFormPage`/`CloudFolderPickerPage` on
+  opens `showCloudKindSheet` -> the source's `accountPage`/`CloudFolderPickerPage` on
   `firstRunPath` (`/welcome`) via `state.extra` (`first_run_registration.dart`);
   any cloud account satisfies `FirstRunPage`'s gate.
 

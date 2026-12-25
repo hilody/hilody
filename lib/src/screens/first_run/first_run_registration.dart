@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
-import '../../online/ui/cloud/accounts/account_form_page.dart';
-import '../../online/ui/cloud/cloud_folder_picker_page.dart';
-
 import '../../extension/state/extension_registry.dart';
 import 'state/first_run_gate.dart';
 import 'ui/first_run_page.dart';
@@ -19,8 +16,9 @@ void registerFirstRun(ExtensionRegistry registry) {
       path: firstRunPath,
       pageBuilder: (_, state) {
         final extra = state.extra;
-        if (extra is CloudAccountFormPage || extra is CloudFolderPickerPage) {
-          return KDetailPage(key: state.pageKey, child: extra as Widget);
+        // The folder picker, or the account page a source registered.
+        if (extra is Widget) {
+          return KDetailPage(key: state.pageKey, child: extra);
         }
         return MaterialPage<void>(
           key: state.pageKey,
