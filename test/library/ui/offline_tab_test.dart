@@ -298,6 +298,32 @@ void main() {
     );
   }
 
+  testWidgets('desktop Back once leaves an album the gone list stood between', (
+    tester,
+  ) async {
+    final available = ValueNotifier(true);
+    await _pump(
+      tester,
+      fakeLocalCopiesUi(available),
+      width: 1280,
+      location: '/library/folders',
+    );
+    for (final location in [
+      '/library/albums',
+      '/library/offline',
+      '/library/albums',
+    ]) {
+      _router(tester).go(location);
+      await tester.pumpAndSettle();
+    }
+    available.value = false;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(KIcons.back));
+    await tester.pumpAndSettle();
+    expect(_location(tester), '/library/folders');
+    await unmountApp(tester);
+  });
+
   testWidgets('the sidebar row follows available on desktop', (tester) async {
     final available = ValueNotifier(false);
     await _pump(tester, fakeLocalCopiesUi(available), width: 1280);
