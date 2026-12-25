@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
 import '../layout/form_factor.dart';
+import '../theme/k_row_colors.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
@@ -612,9 +613,9 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
               child: KIconButtonScope(
                 child: InkWell(
                   customBorder: KInsetShape(KShape.of(corners), band),
-                  hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-                  focusColor: scheme.onSurface.withValues(alpha: 0.10),
-                  highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+                  hoverColor: KRowColors.hover(scheme.onSurface),
+                  focusColor: KRowColors.press(scheme.onSurface),
+                  highlightColor: KRowColors.press(scheme.onSurface),
                   onTap: active ? _runAction : null,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: minHeight),

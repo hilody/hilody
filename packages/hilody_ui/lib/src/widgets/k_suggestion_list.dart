@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../theme/k_row_colors.dart';
 import '../tokens/k_font.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_motion.dart';
@@ -368,8 +369,8 @@ class _Tappable extends StatelessWidget {
             // Taking focus would pull the cursor out of the field.
             canRequestFocus: false,
             borderRadius: radius,
-            hoverColor: layer.withValues(alpha: 0.08),
-            highlightColor: layer.withValues(alpha: 0.12),
+            hoverColor: KRowColors.hover(layer),
+            highlightColor: KRowColors.menuPress(layer),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: extent - 2 * gap),
               child: Padding(

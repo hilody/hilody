@@ -254,8 +254,8 @@ class SelectionRow extends StatelessWidget {
   /// A start button, not a choice: it does its thing when tapped. No check
   /// mark, no selected / checked semantics (pass `selected: false`), the
   /// [subtitle] is its detail ("còn 2:48"): under the title on touch shells,
-  /// on the same line to the right on desktop or when [dense] is true (the
-  /// dense 40 / 36 geometry).
+  /// on the same line to the right on desktop or when [dense] is true (both
+  /// use the 40 / 36 geometry).
   final bool action;
 
   /// Why an action row cannot be used: the row is dimmed, skipped by arrow
@@ -419,11 +419,11 @@ class SelectionRow extends StatelessWidget {
                 // M3 state layers (8 % hover, 10 % press/focus of onSurface),
                 // as the mockups draw them; the theme default (4 %) is too
                 // faint to see on surfaceContainerHighest menus.
-                hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-                focusColor: scheme.onSurface.withValues(alpha: 0.10),
+                hoverColor: KRowColors.hover(scheme.onSurface),
+                focusColor: KRowColors.press(scheme.onSurface),
                 highlightColor: locked
                     ? Colors.transparent
-                    : scheme.onSurface.withValues(alpha: 0.10),
+                    : KRowColors.press(scheme.onSurface),
                 autofocus: autofocus,
                 onTap: active ? onTap : null,
                 child: ConstrainedBox(
