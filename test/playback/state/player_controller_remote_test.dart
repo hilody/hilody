@@ -6,6 +6,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -106,6 +107,23 @@ void main() {
       expect(h.engine.remoteLoads, 3);
       expect(h.notices.whereType<TrackSkipped>(), isEmpty);
     });
+  });
+
+  test('a network mark goes when another song becomes current', () async {
+    final port = FakeRemotePlayback()
+      ..fallback = _failure(RemoteFailureKind.offline);
+    final h = await _make(port, remote: 2);
+    h.engine.failEveryRemoteLoad = true;
+    await h.play();
+    await _settle(h);
+    expect(
+      (await h.c.failures.first)[h.tracks[0]]?.kind,
+      PlayFailureKind.offline,
+    );
+
+    await h.c.next();
+    await _settle(h);
+    expect(await h.c.failures.first, isEmpty);
   });
 
   group('rate limit', () {
@@ -269,7 +287,7 @@ void main() {
   });
 
   group('track-level failures', () {
-    test('three in a row from one install pause that source as busy', () async {
+    test('three in a row stop at the third', () async {
       final port = FakeRemotePlayback()
         ..fallback = _failure(
           RemoteFailureKind.track,
@@ -287,7 +305,7 @@ void main() {
       expect(failed.first.sourceName, 'Zing');
       expect(failed.first.cause, RemoteFailureCause.linkRefused);
       expect(failed.first.code, '403');
-      expect(h.notices.last, isA<PausedSourceBusy>());
+      expect((h.notices.last as StoppedAtFailure).inRow, 3);
       expect(h.notices, hasLength(3));
       expect(h.c.queueState.current, 2);
       expect(h.c.intent, PlayIntent.paused);
@@ -581,7 +599,7 @@ void main() {
       expect(h.c.queueState.current, 2);
     });
 
-    test('three consecutive gone failures do not pause a good queue before a playable entry', () async {
+    test('three consecutive gone failures stop at the third', () async {
       final port = FakeRemotePlayback();
       final h = await _make(port, remote: 4);
       for (var i = 0; i < 3; i++) {
@@ -600,9 +618,9 @@ void main() {
       }
 
       expect(h.notices.whereType<PausedSourceBusy>(), isEmpty);
-      expect(h.c.intent, PlayIntent.playing);
-      expect(h.c.queueState.current, 3);
-      expect(h.notices.whereType<TrackFailed>().last.count, 3);
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.c.queueState.current, 2);
+      expect(h.notices.whereType<TrackFailed>().last.count, 2);
     });
 
     test('Next to a gone last entry keeps the named gone toast without QueueEnd hiding it', () async {
@@ -623,12 +641,34 @@ void main() {
       h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
       await _settle(h);
 
-      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.c.intent, PlayIntent.paused);
       expect(h.notices.whereType<QueueEnd>(), isEmpty);
-      expect(h.notices.last, isA<TrackFailed>());
-      final last = h.notices.last as TrackFailed;
+      expect(h.notices.last, isA<StoppedAtFailure>());
+      final last = h.notices.last as StoppedAtFailure;
       expect(last.title, 'Blinding Lights');
-      expect(last.cause, RemoteFailureCause.gone);
+      expect(last.failure.cause, RemoteFailureCause.gone);
+    });
+
+    test('two gone failures leave the good entry after them playing', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 3);
+      for (var i = 0; i < 2; i++) {
+        port.failures[h.remoteUri(i)] = _failure(
+          RemoteFailureKind.track,
+          cause: RemoteFailureCause.gone,
+          code: 'gone',
+        );
+      }
+      await h.play();
+      await _settle(h);
+      for (var i = 0; i < 2; i++) {
+        h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+        await _settle(h);
+      }
+
+      expect(h.notices.whereType<PausedSourceBusy>(), isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
+      expect(h.c.queueState.current, 2);
     });
 
     test('gone failure followed by a local missing file or another account uses neutral wording', () async {
@@ -1115,8 +1155,9 @@ void main() {
       await _settle(h);
 
       expect(h.notices, hasLength(2));
-      expect(h.notices.every((n) => n is TrackFailed), isTrue);
-      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.notices.first, isA<TrackFailed>());
+      expect(h.notices.last, isA<StoppedAtFailure>());
+      expect(h.c.intent, PlayIntent.paused);
       expect(h.engine.remoteLoads, 1);
     });
 

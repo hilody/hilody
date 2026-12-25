@@ -89,8 +89,8 @@ Future<void> _pressDelete(WidgetTester t) async {
 
 void main() {
   group('swipe in edit mode', () {
-    for (final (name, fraction) in [('left', -0.85), ('right', 0.85)]) {
-      pageTest('$name past 70 % removes the entry, with an Undo toast that '
+    for (final (name, fraction) in [('left', -0.5), ('right', 0.5)]) {
+      pageTest('$name past 40 % removes the entry, with an Undo toast that '
           'puts it back in the same place', (t) async {
         final (h, uid) = await _openEditing(t, _titles);
         final l10n = pageL10n(t);
@@ -109,11 +109,11 @@ void main() {
       });
     }
 
-    pageTest('below 70 % and a fling leave the entry where it is', (t) async {
+    pageTest('below 40 % and a fling leave the entry where it is', (t) async {
       final (h, uid) = await _openEditing(t, _titles);
       final width = t.getSize(tileOf('Bravo').first).width;
-      await _swipe(t, 'Bravo', -0.4);
-      await t.fling(find.text('Bravo'), Offset(-width * 0.4, 0), 4000);
+      await _swipe(t, 'Bravo', -0.3);
+      await t.fling(find.text('Bravo'), Offset(-width * 0.3, 0), 4000);
       await settlePlaylistPage(t);
       expect(find.text('Bravo'), findsOneWidget);
       expect(
