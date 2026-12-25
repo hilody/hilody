@@ -24,7 +24,7 @@ void main() {
     );
     await addAlbum(h, 'Blue', 'Zed', tracks: 1, genre: 'Pop');
     await addAlbum(h, 'Red', 'Zed', tracks: 1, genre: 'Rock');
-    await settle(tester);
+    await h.settle(tester);
     final tiles = find.byType(KColorTile);
     expect(tiles, findsNWidgets(2));
     expect(tester.getTopLeft(tiles.first).dy, tester.getTopLeft(tiles.last).dy);

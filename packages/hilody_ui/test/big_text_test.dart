@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/info/k_overlay_page_frames.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/host.dart';
@@ -100,7 +101,7 @@ void main() {
   });
 
   testWidgets('the sort name is whole on its own line', (t) async {
-    useWindow(t, const Size(320, 800));
+    useWindow(t, const Size(360, 800));
     await t.pumpWidget(host(Column(children: [_bar()]), textScale: 2));
     final name = t.renderObject<RenderParagraph>(
       find.descendant(

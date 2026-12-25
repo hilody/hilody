@@ -7,7 +7,11 @@ import 'support/detail_fixture.dart';
 import 'support/library_harness.dart';
 import 'support/ui_harness.dart';
 
-Future<void> _pump(WidgetTester tester, double width, double scale) async {
+Future<LibraryHarness> _pump(
+  WidgetTester tester,
+  double width,
+  double scale,
+) async {
   final h = await pumpLibrary(
     tester,
     initial: '/library/artists',
@@ -21,11 +25,9 @@ Future<void> _pump(WidgetTester tester, double width, double scale) async {
     ),
   );
   await addAlbum(h, 'Blue', 'Zed', tracks: 1);
-  await settle(tester);
+  await h.settle(tester);
+  return h;
 }
-
-Finder _painted(Finder chip) =>
-    find.descendant(of: chip, matching: find.byType(RichText));
 
 void main() {
   testWidgets('wide, 150 %: the count and the sort group share one line', (
@@ -37,14 +39,17 @@ void main() {
   });
 
   testWidgets('360 dp, 200 %: the album artist count is whole', (tester) async {
-    await _pump(tester, 360, 2);
+    final h = await _pump(tester, 360, 2);
     await tester.tap(find.byType(ListSortChip).first);
-    await settle(tester);
-    await tester.tap(find.text('Album artist').last);
-    await settle(tester);
-    final count = _painted(find.byType(ListSortChip).first);
+    await h.settle(tester);
+    await tester.tap(find.text('Album artists').last);
+    await h.settle(tester);
+    final count = find.descendant(
+      of: find.textContaining('1 album artist'),
+      matching: find.byType(RichText),
+    );
     expect(
-      tester.renderObject<RenderParagraph>(count.last).didExceedMaxLines,
+      tester.renderObject<RenderParagraph>(count).didExceedMaxLines,
       isFalse,
     );
     expect(tester.takeException(), isNull);
