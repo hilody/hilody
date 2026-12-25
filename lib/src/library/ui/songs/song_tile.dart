@@ -65,6 +65,8 @@ class SongTile extends ConsumerWidget {
     this.onUnavailableTap,
     this.onPlay,
     this.showRowMark = true,
+    this.detailError = false,
+    this.dimmed = false,
   });
 
   final TrackInfo info;
@@ -140,6 +142,14 @@ class SongTile extends ConsumerWidget {
   /// False leaves out the mark an extension draws before the third line (a
   /// list where every row would carry it).
   final bool showRowMark;
+
+  /// The third line in the error colour; the row is not dimmed and still
+  /// plays. A row that says why it cannot play ignores it.
+  final bool detailError;
+
+  /// Dims the row, which still answers a tap. A row that says why it cannot
+  /// play decides its own look.
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -297,7 +307,8 @@ class SongTile extends ConsumerWidget {
                       'rowMark',
                       () => rowMark(context, info.id.value),
                     ),
-              dimmed: !stoppedHere && block != null,
+              dimmed: block == null ? dimmed : !stoppedHere,
+              line3Error: detailError && block == null,
               broken: !stoppedHere && (block?.broken ?? false),
               line3Strong: stoppedHere,
               semanticsNote: rowSemanticsNote(
