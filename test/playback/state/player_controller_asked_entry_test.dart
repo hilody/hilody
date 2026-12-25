@@ -22,8 +22,7 @@ class _Unplayables implements PlayableResolver {
   @override
   Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async => {
     ...await inner.resolve(ids),
-    for (final id in ids)
-      if (answers[id] case final a?) id: a,
+    for (final id in ids) id: ?answers[id],
   };
 }
 
