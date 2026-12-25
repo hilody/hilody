@@ -51,6 +51,7 @@ void main() {
     Widget? underlay,
     VoidCallback? onTap,
     KSeekState state = _state,
+    double? loudness,
   }) => host(
     reduceMotion: reduce,
     Align(
@@ -64,6 +65,7 @@ void main() {
           child: KSeekSkinLayer(
             style: KSeekSkinStyle(skin: skin, colours: _colours),
             state: state,
+            loudness: loudness,
             playing: playing,
             animate: animate,
             underlay: underlay,
@@ -294,6 +296,41 @@ void main() {
       await tester.pumpWidget(layer(KSeekSkin(thumb: none), playing: true));
       await run(tester);
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a hop needs frames only with a waveform, and eases in when '
+        'it arrives late', (tester) async {
+      final hopping = KSpriteThumb(
+        image: still.image,
+        size: const Size(16, 16),
+        bounce: (amount: 6, seconds: 0.4),
+      );
+      final skin = KSeekSkin(thumb: hopping);
+      await tester.pumpWidget(layer(skin, playing: true));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(moves(tester), isEmpty);
+
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      // Nothing jumps on the frame it arrives.
+      expect(moves(tester), isEmpty);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(painter(tester).clock!.running, isTrue);
+      expect(painter(tester).clock!.energy, lessThan(0.5));
+      await run(tester);
+      expect(painter(tester).clock!.energy, 1);
+    });
+
+    testWidgets('a waveform starts no frames for a skin without the keys', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        layer(KSeekSkin(thumb: still), playing: true, loudness: 1),
+      );
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(moves(tester), isEmpty);
     });
 
     testWidgets('reduced motion and animate false leave it at rest', (

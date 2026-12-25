@@ -77,6 +77,9 @@ const double skinMaxBob = 6;
 const double skinMaxSway = 15;
 const double skinMinCycle = 1;
 const double skinMaxCycle = 8;
+const double skinMaxBounce = 6;
+const double skinMinBounceCycle = 0.3;
+const double skinMaxBounceCycle = 1;
 
 /// [size] of a particle held inside what a skin may draw: width 4..64,
 /// height 4..band.
@@ -109,15 +112,28 @@ typedef KSkinMotion = ({double amount, double seconds});
 
 /// [motion] held inside [maxAmount] and the cycle limits; null when nothing
 /// moves.
-KSkinMotion? capSkinMotion(KSkinMotion? motion, double maxAmount) {
+KSkinMotion? capSkinMotion(
+  KSkinMotion? motion,
+  double maxAmount, {
+  double minSeconds = skinMinCycle,
+  double maxSeconds = skinMaxCycle,
+}) {
   if (motion == null) return null;
   final (:amount, :seconds) = motion;
   if (!amount.isFinite || !seconds.isFinite || amount <= 0) return null;
   return (
     amount: math.min(amount, maxAmount),
-    seconds: seconds.clamp(skinMinCycle, skinMaxCycle),
+    seconds: seconds.clamp(minSeconds, maxSeconds),
   );
 }
+
+/// The hop of a thumb held inside its limits; null when it does not hop.
+KSkinMotion? capSkinBounce(KSkinMotion? bounce) => capSkinMotion(
+  bounce,
+  skinMaxBounce,
+  minSeconds: skinMinBounceCycle,
+  maxSeconds: skinMaxBounceCycle,
+);
 
 /// The marker of a skin at the playing position. The overlay places it:
 /// [paint] draws into [dst] (already capped and anchored).

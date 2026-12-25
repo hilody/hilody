@@ -129,6 +129,7 @@ void main() {
     double turn = 0,
     double slope = 0,
     Offset? head,
+    double? loudness,
   }) {
     final clock = SeekClock(tester)
       ..time = time
@@ -149,23 +150,32 @@ void main() {
       turn: turn,
       slope: slope,
       head: head,
+      loudness: loudness,
     ).paint(canvas, _band);
     return [
       for (final c in canvas.invocations)
         if (c.invocation.memberName == #translate ||
-            c.invocation.memberName == #rotate)
+            c.invocation.memberName == #rotate ||
+            c.invocation.memberName == #scale)
           (c.invocation.memberName, c.invocation.positionalArguments),
     ];
   }
 
-  KSpriteThumb moving({KSkinMotion? bob, KSkinMotion? sway, Offset? anchor}) =>
-      KSpriteThumb(
-        image: image,
-        size: const Size(16, 16),
-        anchor: anchor ?? const Offset(0.5, 0.5),
-        bob: bob,
-        sway: sway,
-      );
+  KSpriteThumb moving({
+    KSkinMotion? bob,
+    KSkinMotion? sway,
+    KSkinMotion? bounce,
+    double pulse = 0,
+    Offset? anchor,
+  }) => KSpriteThumb(
+    image: image,
+    bounce: bounce,
+    pulse: pulse,
+    size: const Size(16, 16),
+    anchor: anchor ?? const Offset(0.5, 0.5),
+    bob: bob,
+    sway: sway,
+  );
 
   test('loudness rises faster than it falls, on the clock it is given', () {
     final music = SkinLoudness()..advance(0, 0);
@@ -243,6 +253,52 @@ void main() {
     // A quarter of the cycle is the top; half the energy, half the way.
     final half = moves(tester, thumb, time: 0.5, energy: 0.5);
     expect(half.single.$2[1], closeTo(-1.25, 1e-9));
+  });
+
+  testWidgets('a hop goes up only, at its own pace, as high as it is loud', (
+    tester,
+  ) async {
+    final thumb = moving(bounce: (amount: 4, seconds: 0.4));
+    double dy(double time, {double? loudness = 0.5, double slope = 0}) {
+      final calls = moves(
+        tester,
+        thumb,
+        time: time,
+        loudness: loudness,
+        slope: slope,
+      );
+      if (calls.isEmpty) return 0;
+      expect(calls.single.$2[0], 0.0);
+      return calls.single.$2[1]! as double;
+    }
+
+    expect(dy(0.2), closeTo(-2, 1e-9));
+    expect(dy(0.4), closeTo(0, 1e-9));
+    expect(dy(0.6), closeTo(-2, 1e-9));
+    for (var t = 0.0; t <= 0.8; t += 0.03) {
+      expect(dy(t), lessThanOrEqualTo(0));
+    }
+    expect(dy(0.2, loudness: 1), closeTo(-4, 1e-9));
+    expect(dy(0.2, loudness: null), 0);
+    // Straight up, not across a bent track.
+    expect(dy(0.2, slope: math.pi / 6), closeTo(-2, 1e-9));
+    expect(moves(tester, thumb, time: 0.2, loudness: 1, energy: 0), isEmpty);
+    expect(
+      moves(tester, thumb, time: 0.2, loudness: 1, motion: false),
+      isEmpty,
+    );
+  });
+
+  testWidgets('a hop adds to a bob and is held to its limit', (tester) async {
+    final both = moves(
+      tester,
+      moving(bob: (amount: 2, seconds: 2), bounce: (amount: 99, seconds: 1)),
+      time: 0.5,
+      loudness: 1,
+    );
+    expect(both.single.$2[1], closeTo(-2 - skinMaxBounce, 1e-9));
+    expect(capSkinBounce((amount: 2, seconds: 0.1))!.seconds, 0.3);
+    expect(capSkinBounce((amount: 2, seconds: 5))!.seconds, 1);
   });
 
   testWidgets('sway turns about the anchor, on top of the turn', (

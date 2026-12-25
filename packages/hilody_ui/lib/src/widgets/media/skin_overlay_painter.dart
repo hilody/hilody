@@ -122,9 +122,18 @@ class SkinOverlayPainter extends CustomPainter {
               _wave(capSkinMotion(thumb.sway, skinMaxSway), time, 1) *
               math.pi /
               180;
+      // Up from where it stands and back, straight up on a bent track too.
+      final bounce = capSkinBounce(thumb.bounce);
+      final hop = bounce == null
+          ? 0.0
+          : strength *
+                music.weight *
+                music.level *
+                bounce.amount *
+                math.sin(math.pi * time / bounce.seconds).abs();
       // Each skipped at zero, so a still thumb paints exactly as without it.
-      if (lift != 0) {
-        canvas.translate(lift * math.sin(slope), -lift * math.cos(slope));
+      if (lift != 0 || hop != 0) {
+        canvas.translate(lift * math.sin(slope), -lift * math.cos(slope) - hop);
       }
       if (angle != 0) {
         final at = _head(size);
