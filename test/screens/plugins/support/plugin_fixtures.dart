@@ -8,6 +8,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/data/install/update_candidates.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
+import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/install/update_diff.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
@@ -16,6 +17,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_items_provider.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
 
 import '../../../database/support/test_db.dart';
@@ -171,6 +173,7 @@ class StoreFixture {
     this.alerts = const {},
     this.reviewIds = const [],
     this.updateAllCount = 0,
+    this.suggestions = const [],
     FakeStoreOps? ops,
   }) : ops = ops ?? FakeStoreOps() {
     this.ops.refreshAllResults ??= [
@@ -187,6 +190,9 @@ class StoreFixture {
   final List<String> reviewIds;
   final int updateAllCount;
   final FakeStoreOps ops;
+
+  /// The suggested repositories; a fake, so no page starts the download.
+  final List<SuggestedRepo> suggestions;
 
   late final AppDatabase _db = openTestDb();
 
@@ -240,6 +246,7 @@ class StoreFixture {
       repoViewsProvider.overrideWithValue(AsyncData(repos)),
       pluginIconProvider.overrideWith((ref, id) async => null),
       storeOpsProvider.overrideWithValue(ops),
+      suggestedReposProvider.overrideWith((ref) => Stream.value(suggestions)),
       pluginRestoreProvider.overrideWith((ref) async => const []),
     ];
   }

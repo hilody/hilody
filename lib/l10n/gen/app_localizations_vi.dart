@@ -11368,6 +11368,33 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsSuggestTitle => 'Gợi ý';
+
+  @override
+  String get pluginsSuggestCaption =>
+      'Hilody chỉ giới thiệu, không tự thêm repository nào.';
+
+  @override
+  String get pluginsSuggestByHilody => 'Của Hilody';
+
+  @override
+  String get pluginsSuggestThirdParty => 'Bên thứ ba';
+
+  @override
+  String get pluginsSuggestPlugins => 'Plugin';
+
+  @override
+  String get pluginsSuggestSkins => 'Skin';
+
+  @override
+  String get pluginsSuggestPluginsAndSkins => 'Plugin, skin';
+
+  @override
+  String pluginsSuggestAdd(String name) {
+    return 'Thêm repository $name';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

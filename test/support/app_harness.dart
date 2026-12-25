@@ -16,6 +16,7 @@ import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/platform/state/window_close_provider.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart';
@@ -92,6 +93,8 @@ Future<ProviderContainer> pumpHilodyApp(
         playback ?? FakePlaybackCommands(),
       ),
       nowPlayingProvider.overrideWith((ref) => Stream.value(nowPlaying)),
+      // No page may start the download of the suggestions.
+      suggestedReposProvider.overrideWith((ref) => Stream.value(const [])),
       firstRunRequired ?? firstRunRequiredProvider.overrideWithValue(false),
       ...overrides,
     ],

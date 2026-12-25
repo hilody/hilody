@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Size, Tristate;
 
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
@@ -18,6 +19,8 @@ import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
 import 'package:hilody/src/screens/plugins/updates/update_failures.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
+import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
 import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
@@ -670,6 +673,7 @@ void main() {
       'Repositories menu item opens shared RepositoriesPage with fromSkins',
       (tester) async {
         final fixture = SkinStoreFixture(
+          suggestions: builtInSuggestedRepos,
           repos: const [],
           items: [
             skinStoreItemOf(
@@ -691,7 +695,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(RepositoriesPage), findsOneWidget);
-        expect(find.byType(HilodySkinSuggestionRow), findsOneWidget);
+        expect(find.byKey(const ValueKey(hilodySkinsRepoUrl)), findsOneWidget);
+        expect(find.byType(RepoSuggestionRow), findsNWidgets(2));
       },
     );
   });

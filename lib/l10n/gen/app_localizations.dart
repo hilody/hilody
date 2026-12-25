@@ -16918,6 +16918,54 @@ abstract class AppLocalizations {
   /// **'None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics'**
   String pluginsDataSavedLyricsMisses(int count);
 
+  /// No description provided for @pluginsSuggestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get pluginsSuggestTitle;
+
+  /// No description provided for @pluginsSuggestCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody only suggests. It never adds a repository by itself.'**
+  String get pluginsSuggestCaption;
+
+  /// No description provided for @pluginsSuggestByHilody.
+  ///
+  /// In en, this message translates to:
+  /// **'By Hilody'**
+  String get pluginsSuggestByHilody;
+
+  /// No description provided for @pluginsSuggestThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Third party'**
+  String get pluginsSuggestThirdParty;
+
+  /// No description provided for @pluginsSuggestPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get pluginsSuggestPlugins;
+
+  /// No description provided for @pluginsSuggestSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins'**
+  String get pluginsSuggestSkins;
+
+  /// No description provided for @pluginsSuggestPluginsAndSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins, skins'**
+  String get pluginsSuggestPluginsAndSkins;
+
+  /// No description provided for @pluginsSuggestAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add repository {name}'**
+  String pluginsSuggestAdd(String name);
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

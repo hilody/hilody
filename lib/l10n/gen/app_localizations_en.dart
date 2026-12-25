@@ -12294,6 +12294,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsSuggestTitle => 'Suggested';
+
+  @override
+  String get pluginsSuggestCaption =>
+      'Hilody only suggests. It never adds a repository by itself.';
+
+  @override
+  String get pluginsSuggestByHilody => 'By Hilody';
+
+  @override
+  String get pluginsSuggestThirdParty => 'Third party';
+
+  @override
+  String get pluginsSuggestPlugins => 'Plugins';
+
+  @override
+  String get pluginsSuggestSkins => 'Skins';
+
+  @override
+  String get pluginsSuggestPluginsAndSkins => 'Plugins, skins';
+
+  @override
+  String pluginsSuggestAdd(String name) {
+    return 'Add repository $name';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override
