@@ -9,7 +9,9 @@ import 'package:flutter/widgets.dart';
 enum KLineSlot { leading, separator, text }
 
 /// [leading], then [separator] and [text] on one line. A [leading] of zero
-/// width takes no room and no separator. The separator is never read out.
+/// width takes no room and no separator. When less than a separator's width is
+/// left after the separator, neither it nor [text] is drawn; [text] is still
+/// read out. The separator is never read out.
 class KLeadingLine
     extends SlottedMultiChildRenderObjectWidget<KLineSlot, RenderBox> {
   const KLeadingLine({
@@ -44,12 +46,16 @@ class KLeadingLine
 class _RenderLeadingLine extends RenderBox
     with SlottedContainerRenderObjectMixin<KLineSlot, RenderBox> {
   bool _separated = false;
+  bool _textDrawn = false;
 
   Iterable<RenderBox> get _painted => [
     ?childForSlot(KLineSlot.leading),
     if (_separated) ?childForSlot(KLineSlot.separator),
-    ?childForSlot(KLineSlot.text),
+    if (_textDrawn) ?childForSlot(KLineSlot.text),
   ];
+
+  @override
+  bool paintsChild(RenderBox child) => _painted.contains(child);
 
   @override
   void performLayout() {
@@ -68,15 +74,20 @@ class _RenderLeadingLine extends RenderBox
     final max = constraints.maxWidth;
     final leading = measure(childForSlot(KLineSlot.leading), max);
     final separator = measure(childForSlot(KLineSlot.separator), max);
-    _separated = leading.width > 0 && childForSlot(KLineSlot.text) != null;
-    final start = leading.width + (_separated ? separator.width : 0);
+    final wanted = leading.width > 0 && childForSlot(KLineSlot.text) != null;
+    _separated = wanted && max - leading.width >= 2 * separator.width;
+    _textDrawn = _separated || !wanted;
+    final start = _separated ? leading.width + separator.width : 0.0;
+    // Text that is not drawn is laid out over the mark, inside the line, so a
+    // screen reader still gets it.
     final text = measure(childForSlot(KLineSlot.text), max - start);
     final height = [
       leading.height,
       text.height,
       if (_separated) separator.height,
     ].reduce(math.max);
-    size = constraints.constrain(Size(start + text.width, height));
+    final width = _textDrawn ? start + text.width : leading.width;
+    size = constraints.constrain(Size(width, height));
     void place(KLineSlot slot, double x) {
       final child = childForSlot(slot);
       if (child == null) return;
@@ -103,8 +114,9 @@ class _RenderLeadingLine extends RenderBox
 
   @override
   void visitChildrenForSemantics(RenderObjectVisitor visitor) {
-    for (final child in _painted) {
-      if (child != childForSlot(KLineSlot.separator)) visitor(child);
+    for (final slot in const [KLineSlot.leading, KLineSlot.text]) {
+      final child = childForSlot(slot);
+      if (child != null) visitor(child);
     }
   }
 }

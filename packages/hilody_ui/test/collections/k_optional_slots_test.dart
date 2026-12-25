@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/collections/k_optional_slots.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -54,6 +55,68 @@ void main() {
       contains('Offline'),
     );
     semantics.dispose();
+  });
+
+  for (final width in [220.0, 360.0, 412.0]) {
+    testWidgets('a long mark at 200% leaves no stray dot, width $width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          Center(
+            child: SizedBox(
+              width: width,
+              child: card(mark: const Text('Waiting to sign in again')),
+            ),
+          ),
+          textScale: 2,
+        ),
+      );
+      final line = tester.renderObject<RenderBox>(find.byType(KLeadingLine));
+      final box = line.localToGlobal(Offset.zero) & line.size;
+      final cardRight = tester.getRect(find.byType(KMediaCard)).right;
+      expect(box.right, lessThanOrEqualTo(cardRight));
+      final dot = tester.renderObject<RenderBox>(find.text(' · '));
+      final rest = tester.renderObject<RenderBox>(find.text('Divide'));
+      // Both or neither, and whatever is drawn stays in the line.
+      expect(line.paintsChild(rest), line.paintsChild(dot));
+      for (final finder in [
+        find.text('Waiting to sign in again'),
+        if (line.paintsChild(dot)) ...[find.text(' · '), find.text('Divide')],
+      ]) {
+        expect(tester.getRect(finder).right, lessThanOrEqualTo(box.right));
+      }
+      if (line.paintsChild(dot)) {
+        expect(
+          tester.getSize(find.text('Divide')).width,
+          greaterThanOrEqualTo(dot.size.width),
+        );
+      }
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.text('Perfect')).label,
+        contains('Divide'),
+      );
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('room for the dot alone draws no dot', (tester) async {
+    Widget sized(double width) =>
+        app(card(mark: SizedBox(width: width, height: 10)));
+    await tester.pumpWidget(sized(10));
+    final dot = tester.getSize(find.text(' · ')).width;
+    await tester.pumpWidget(sized(1000));
+    final full = tester.getSize(find.byType(KLeadingLine)).width;
+    final line = tester.renderObject<RenderBox>(find.byType(KLeadingLine));
+    for (final (left, drawn) in [(1.5 * dot, false), (2.5 * dot, true)]) {
+      await tester.pumpWidget(sized(full - left));
+      expect(
+        line.paintsChild(tester.renderObject(find.text(' · '))),
+        drawn,
+        reason: 'left=$left',
+      );
+    }
   });
 
   testWidgets('with an empty third line the mark stands alone', (tester) async {
