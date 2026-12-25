@@ -518,18 +518,32 @@ void main() {
 
   // The mobile shell stands its dock in the scaffold; the desktop one puts the
   // player bar in the notice's inset.
-  for (final (size, dock, inset) in [
-    (const Size(360, 320), 140.0, const EdgeInsets.fromLTRB(15, 5, 15, 8)),
-    (const Size(800, 200), 0.0, const EdgeInsets.fromLTRB(16, 0, 16, 88)),
+  // A system inset taller than the dock's own gap lifts the dock.
+  for (final (size, dock, inset, system) in [
+    (const Size(360, 320), 140.0, const EdgeInsets.fromLTRB(15, 5, 15, 8), 0.0),
+    (
+      const Size(360, 320),
+      156.0,
+      const EdgeInsets.fromLTRB(15, 5, 15, 8),
+      24.0,
+    ),
+    (
+      const Size(360, 320),
+      180.0,
+      const EdgeInsets.fromLTRB(15, 5, 15, 8),
+      48.0,
+    ),
+    (const Size(800, 200), 0.0, const EdgeInsets.fromLTRB(16, 0, 16, 88), 0.0),
   ]) {
     for (final actions in [0, 1, 2]) {
       testWidgets('a long message scrolls at ${size.width.round()}x'
-          '${size.height.round()} with 200 % text, $actions actions', (
-        tester,
-      ) async {
+          '${size.height.round()} with 200 % text, $actions actions, '
+          '${system.round()} dp system inset', (tester) async {
         tester.view
           ..physicalSize = size
-          ..devicePixelRatio = 1;
+          ..devicePixelRatio = 1
+          ..padding = FakeViewPadding(bottom: system)
+          ..viewPadding = FakeViewPadding(bottom: system);
         addTearDown(tester.view.reset);
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

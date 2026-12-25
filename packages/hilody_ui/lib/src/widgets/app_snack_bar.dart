@@ -254,8 +254,10 @@ class _PersistentSnackBarContent extends StatelessWidget {
   static const _verticalPadding = 14.0;
   static const _defaultThreshold = 0.25;
   // The content cannot see the shell's dock, so its tallest usual height
-  // (bottom bar, mini player, gaps) is kept free under the bar.
+  // (bottom bar, mini player, gaps) is kept free under the bar. A system
+  // inset taller than the gap already counted raises the dock by the rest.
   static const _dockRoom = 156.0;
+  static const _dockGap = 8.0;
   // The buttons' row and a line of the message to scroll.
   static const _minHeight = 100.0;
 
@@ -272,7 +274,10 @@ class _PersistentSnackBarContent extends StatelessWidget {
     final keyboard = view.viewInsets.bottom;
     final under = keyboard > 0
         ? keyboard + inset.bottom
-        : math.max(inset.bottom, _dockRoom);
+        : math.max(
+            inset.bottom,
+            _dockRoom + math.max(0, view.viewPadding.bottom - _dockGap),
+          );
     return math.max(
       _minHeight,
       MediaQuery.sizeOf(context).height -
