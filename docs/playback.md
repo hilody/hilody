@@ -40,7 +40,9 @@ UI imports `state/`, never `data/`.
   and `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
   `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources and blocked cloud
   sources never reach ports. `resolve` asks `cloudSourceBlockProvider` (through
-  `blockOf`) for each cloud row; only a new load asks.
+  `blockOf`) for each cloud row; only a new load asks. The controller keeps the
+  loaded entry playing when its source gets blocked (`_unlessPlaying`); any
+  reload asks again and skips it.
   Each `urlFor` call times out at 2 s and accepts only `Unplayable`
   (`remote`/`sourceRemoved`/`proLocked`) or a matching-origin `RemoteStream` on
   `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback

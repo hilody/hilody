@@ -20,8 +20,10 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody_source_api/hilody_source_api.dart' show CancelToken;
 import 'package:hilody_source_api/net.dart';
 
 import '../../database/support/test_db.dart';
@@ -145,7 +147,40 @@ void _scoped(String name, Future<void> Function(_App app) body) {
   });
 }
 
+/// An Ogg file as far as the format check reads.
+final _ogg = [...'OggS'.codeUnits, ...List.filled(4096, 0)];
+
 void main() {
+  _scoped('a song that plays reads to its end after a lock', (app) async {
+    app.server.files['s1'] = _ogg;
+    final id = await app.song('s1');
+    final uri = (await app.resolve(id) as RemoteStream).uri;
+    final cloud = app.container.read(cloudPlaybackProvider);
+    expect(
+      await cloud.openOptionsFor(uri, abandoned: Completer<void>().future),
+      isNotNull,
+    );
+
+    app.license.set(LicenseStatus.locked);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final response = await (await client.getUrl(uri)).close();
+    expect(
+      await response.fold<List<int>>([], (all, part) => all..addAll(part)),
+      _ogg,
+    );
+    final connection = cloud.connectionFor(cloud.lookup('$uri')!)!;
+    final chunk = await connection.opener.open(
+      connection.target,
+      100,
+      199,
+      cancel: CancelToken(),
+      deadline: const Duration(seconds: 5),
+    );
+    final open = chunk.fold((c) => c, (failure) => null) as ChunkOpen;
+    await open.handle.close();
+  });
+
   _scoped('a source locked and granted again, and one without a source', (
     app,
   ) async {

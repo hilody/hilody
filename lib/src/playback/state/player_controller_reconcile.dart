@@ -178,8 +178,10 @@ extension _Reconcile on PlayerController {
     var skipped = 0;
     while (true) {
       final item = _queue.currentItem!;
-      final resolved = await _playableAt(_queue.current!, cache);
+      var resolved = await _playableAt(_queue.current!, cache);
       if (_abandoned) return;
+      // Only here: not cached, and the next song is a new load.
+      resolved = _unlessPlaying(item.entryId, resolved);
       final bad = _bad.contains(item.entryId);
       if ((resolved is LocalFile || resolved is RemoteStream) && !bad) {
         playable = resolved;
@@ -421,6 +423,34 @@ extension _Reconcile on PlayerController {
     } else if (!wantPlay && _enginePlaying) {
       await _pauseEngine(engine);
     }
+  }
+
+  static bool _isBlocked(UnplayableReason reason) =>
+      reason == UnplayableReason.sourceNotRegistered ||
+      reason == UnplayableReason.sourceLocked;
+
+  /// [got] for the entry to play, except that a song already loaded plays on
+  /// from its own stream when its source got blocked meanwhile.
+  Playable _unlessPlaying(int entryId, Playable got) {
+    final token = _loaded;
+    if (got is! Unplayable ||
+        !_isBlocked(got.reason) ||
+        token == null ||
+        token.entryId != entryId ||
+        !_loadedOk ||
+        _forceReload) {
+      return got;
+    }
+    final copy = _copyOf[token];
+    if (copy != null) return copy;
+    final info = _remoteUri[token];
+    if (info == null) return got;
+    return RemoteStream(
+      info.uri,
+      info.durationMs,
+      origin: info.origin,
+      sourceName: info.sourceName,
+    );
   }
 
   /// The length a source gave for [p], if any.
