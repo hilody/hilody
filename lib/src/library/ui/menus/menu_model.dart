@@ -37,6 +37,7 @@ enum MenuItemId {
   playlist,
   favorite,
   library,
+  keepOffline,
   edit,
   select,
   ai,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_space.dart';
 import '../k_detail_title.dart';
 import '../k_gap.dart';
+import 'k_optional_slots.dart';
 import 'k_detail_layout.dart';
 import 'k_detail_line.dart';
 
@@ -36,6 +37,7 @@ class KDetailHero extends StatelessWidget {
     this.line3Leading,
     this.line3Semantics,
     this.description,
+    this.status,
     this.circle = false,
     this.framedCover = false,
   }) : assert(!(circle && framedCover), 'a round photo has no framed cover');
@@ -73,6 +75,10 @@ class KDetailHero extends StatelessWidget {
   /// Text under the row (narrow) or under the buttons (wide), usually a
   /// `KDetailDescription`.
   final Widget? description;
+
+  /// A line below the cover and the buttons, above [description]. It may draw
+  /// at zero height: no room is then kept for it.
+  final Widget? status;
 
   /// Round photo: no fade, drawn inside the circle.
   final bool circle;
@@ -203,6 +209,7 @@ class KDetailHero extends StatelessWidget {
                 Expanded(child: text),
               ],
             ),
+            if (status != null) KGapWhenDrawn(gap: KSpace.x3, child: status),
             if (description != null) ...[const KGap(KSpace.x3), description!],
           ],
         ),
@@ -248,6 +255,8 @@ class KDetailHero extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 text,
+                if (status != null)
+                  KGapWhenDrawn(gap: KSpace.x3, child: status),
                 if (description != null) ...[
                   const KGap(KSpace.x3),
                   description!,
@@ -328,6 +337,8 @@ class KDetailHero extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 text,
+                if (status != null)
+                  KGapWhenDrawn(gap: KSpace.x3, child: status),
                 if (description != null) ...[
                   const KGap(KSpace.x3),
                   description!,

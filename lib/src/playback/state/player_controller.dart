@@ -76,7 +76,6 @@ class PlayerController implements PlaybackCommands {
     Timer Function(Duration, void Function())? periodic,
     Random? random,
     this._keys = const KeyGen(),
-    this._undoWindow = const Duration(seconds: 4),
     this._focusTimeout = const Duration(seconds: 2),
     this._disposeBound = const Duration(seconds: 5),
     this._remote = const NoRemotePlayback(),
@@ -142,7 +141,6 @@ class PlayerController implements PlaybackCommands {
   final Timer Function(Duration, void Function()) _periodic;
   final Random _random;
   final KeyGen _keys;
-  final Duration _undoWindow;
   final Duration _focusTimeout;
   final Duration _disposeBound;
   final RemotePlayback _remote;
@@ -339,7 +337,6 @@ class PlayerController implements PlaybackCommands {
 
   // Undo.
   UndoToken? _undo;
-  int _undoAt = 0;
 
   // Outputs.
   final _now = ReplayStream<NowPlaying>(NowPlaying.none);
@@ -1401,8 +1398,8 @@ class PlayerController implements PlaybackCommands {
     return edit;
   }
 
-  /// Removes entries; the result undoes it for a few seconds. Null when
-  /// nothing matched.
+  /// Removes entries; the result undoes it until a newer removal or a new
+  /// queue. Null when nothing matched.
   Future<UndoToken?> remove(Set<int> entryIds) => _cmd(() async {
     final edit = await _removeNow(entryIds);
     return edit == null ? null : _remember(edit.undo);
@@ -1516,17 +1513,13 @@ class PlayerController implements PlaybackCommands {
 
   UndoToken? _remember(UndoToken? token) {
     _undo = token;
-    _undoAt = _nowMs();
     return token;
   }
 
-  /// Puts removed entries back; ignored after the undo window or when a newer
-  /// removal replaced [token].
+  /// Puts removed entries back; ignored when a newer removal or a new queue
+  /// replaced [token]. No time limit: the toast that offers it decides how long.
   Future<void> undo(UndoToken token) => _cmd(() async {
-    if (!identical(token, _undo) ||
-        _nowMs() - _undoAt > _undoWindow.inMilliseconds) {
-      return;
-    }
+    if (!identical(token, _undo)) return;
     final before = _queue.currentItem?.entryId;
     await _applyEdit(q.undo(_queue, token, _keys));
     if (_abandoned) return;

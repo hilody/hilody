@@ -19,6 +19,7 @@ class SelectionMenuData {
     this.kinds,
     this.titles = const [],
     this.covers = const [],
+    this.keep = const [],
   });
 
   final List<TrackId> ids;
@@ -35,6 +36,9 @@ class SelectionMenuData {
 
   /// Pictures of the first selected tracks, in selection order (at most 4).
   final List<TrackArt> covers;
+
+  /// Rows of the extension for the selection, in the save group.
+  final List<MenuItemSpec> keep;
 }
 
 /// Menu of the selected songs in the fixed group order.
@@ -89,19 +93,19 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       enabled: count > 0,
     ),
   ];
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          MenuItemSpec(
-            MenuItemId.favorite,
-            icon: data.allFavorite ? KIcons.heartFilled : KIcons.heart,
-            title: data.allFavorite
-                ? l10n.libraryFavoriteRemove
-                : l10n.libraryFavoriteAdd,
-            action: MenuAction.favorite(data.ids, on: !data.allFavorite),
-            enabled: count > 0,
-          ),
-        ];
+  final saveGroup = <MenuItemSpec>[
+    if (bar == null)
+      MenuItemSpec(
+        MenuItemId.favorite,
+        icon: data.allFavorite ? KIcons.heartFilled : KIcons.heart,
+        title: data.allFavorite
+            ? l10n.libraryFavoriteRemove
+            : l10n.libraryFavoriteAdd,
+        action: MenuAction.favorite(data.ids, on: !data.allFavorite),
+        enabled: count > 0,
+      ),
+    ...data.keep,
+  ];
   final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
 
   return MenuSpec(

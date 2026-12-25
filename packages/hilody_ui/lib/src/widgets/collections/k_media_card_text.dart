@@ -4,6 +4,7 @@ import '../../tokens/k_space.dart';
 import '../k_gap.dart';
 import '../pro_badge.dart';
 import '../k_skeleton_line.dart';
+import 'k_optional_slots.dart';
 
 /// Text sizes and line heights of a media card, shared by the text column and
 /// the card's height maths ([KMediaCard.extentOf]).
@@ -11,6 +12,9 @@ abstract final class KMediaCardMetrics {
   static const double titleSize = 15;
   static const double lineSize = 13;
   static const double lineHeight = 1.35;
+
+  /// Icon size of a mark before the third line.
+  static const double markIconSize = 14;
 
   /// Title style of a media card (also used by the mini player).
   static TextStyle? titleStyle(TextTheme t) => t.bodyLarge?.copyWith(
@@ -44,6 +48,7 @@ class KMediaCardText extends StatelessWidget {
     this.titleLines = 1,
     this.line2,
     this.line3,
+    this.line3Leading,
     this.loading = false,
     this.barColor,
     this.line3Color,
@@ -54,6 +59,10 @@ class KMediaCardText extends StatelessWidget {
   final int titleLines;
   final String? line2;
   final String? line3;
+
+  /// A small mark before [line3], then " · ". It may draw at zero size: the
+  /// line then looks as it does without it. Never takes a tap or focus.
+  final Widget? line3Leading;
 
   /// Draw placeholder bars instead of text (same line heights).
   final bool loading;
@@ -86,6 +95,40 @@ class KMediaCardText extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: base?.copyWith(color: color),
+          ),
+        ),
+      );
+    }
+
+    Widget marked(Widget mark, TextStyle? base) {
+      final style = base?.copyWith(color: line3Color ?? soft);
+      Text text(String value) => Text(
+        value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+      final rest = line3 == null || line3!.isEmpty ? null : line3;
+      return SizedBox(
+        height: KMediaCardMetrics.line(scaler, KMediaCardMetrics.lineSize),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          child: KLeadingLine(
+            leading: DefaultTextStyle.merge(
+              style: base?.copyWith(color: soft),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  size: KMediaCardMetrics.markIconSize,
+                  color: soft,
+                ),
+                child: IgnorePointer(child: ExcludeFocus(child: mark)),
+              ),
+            ),
+            separator: rest == null ? null : text(' · '),
+            text: rest == null ? null : text(rest),
           ),
         ),
       );
@@ -151,7 +194,10 @@ class KMediaCardText extends StatelessWidget {
     );
     // A row of one line only (no second or third line) centres its title on
     // the height of a full three-line block, like the cover beside it.
-    if (titleLines != 2 && line2 == null && line3 == null) {
+    if (titleLines != 2 &&
+        line2 == null &&
+        line3 == null &&
+        line3Leading == null) {
       return SizedBox(
         height:
             KMediaCardMetrics.line(scaler, KMediaCardMetrics.titleSize) +
@@ -170,7 +216,10 @@ class KMediaCardText extends StatelessWidget {
         titleRow,
         if (titleLines != 2)
           line(line2, KMediaCardMetrics.lineSize, lineStyle, soft),
-        line(line3, KMediaCardMetrics.lineSize, lineStyle, line3Color ?? soft),
+        if (line3Leading == null)
+          line(line3, KMediaCardMetrics.lineSize, lineStyle, line3Color ?? soft)
+        else
+          marked(line3Leading!, lineStyle),
       ],
     );
   }

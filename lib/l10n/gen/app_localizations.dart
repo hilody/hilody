@@ -260,6 +260,12 @@ abstract class AppLocalizations {
   /// **'This deletes Hilody\'s library data (scanned library, playlists, history), settings stored in the database, and installed plugins and skins, then restarts startup. Your music files on this device will not be affected.'**
   String get appDbRefusedConfirmBody;
 
+  /// No description provided for @appDbRefusedConfirmCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Music kept for offline listening will also be deleted.'**
+  String get appDbRefusedConfirmCopies;
+
   /// No description provided for @appDbRefusedConfirmButton.
   ///
   /// In en, this message translates to:

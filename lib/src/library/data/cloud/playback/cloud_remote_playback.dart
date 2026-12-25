@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -17,6 +16,7 @@ import '../../../../playback/data/stream_proxy/loopback_listener.dart';
 import '../../../../playback/data/stream_proxy/media_sniff.dart';
 import '../../../../playback/data/stream_proxy/network_wake.dart';
 import '../../../../playback/data/stream_proxy/playthrough.dart';
+import '../../../../playback/data/stream_proxy/playthrough_sniff.dart';
 import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../../../../playback/data/stream_proxy/proxy_routes.dart';
@@ -617,63 +617,19 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     }
     try {
       if (p.token.isCancelled) return const OpenFailed(null);
-      return await _sniffCloud(p, account.name, open, left);
-    } finally {
-      await open.handle.close();
-    }
-  }
-
-  Future<OpenOutcome> _sniffCloud(
-    _CloudPlaythrough p,
-    String name,
-    ChunkOpen open,
-    Duration Function() left,
-  ) async {
-    OpenFailed refused(ProxyRefusal why) => OpenFailed(
-      failureOfRefusal(why, origin: p.cloudOrigin, sourceName: name),
-    );
-    final builder = BytesBuilder();
-    final cap = limits.maxTagBytes + 2 * limits.markerScan;
-    while (true) {
-      final remaining = left();
-      if (remaining <= Duration.zero) return refused(ProxyRefusal.timeout);
-      final read = await open.handle.read(
-        maxBytes: limits.readBytes,
-        wait: remaining < limits.stall ? remaining : limits.stall,
-      );
-      if (p.token.isCancelled || p.closing) return const OpenFailed(null);
-      final UpstreamRead value;
-      switch (read) {
-        case Err(:final error):
-          return OpenFailed(error);
-        case Ok(value: final v):
-          value = v;
-      }
-      if (value.isIdle) return refused(ProxyRefusal.timeout);
-      builder.add(value.bytes);
-      final bytes = builder.toBytes();
-      final decision = sniffMedia(
-        bytes,
-        total: value.done ? bytes.length : open.total,
-        limits: limits,
+      final out = await sniffPlaythrough(
+        p,
+        account.name,
+        open,
+        opener,
+        limits,
+        left,
         allowed: cloudSniffFormats,
       );
-      switch (decision) {
-        case SniffFormat(:final format):
-          p.format = format;
-          p.total = open.total;
-          p.sequential = !open.handle.rangeHonoured;
-          p.target = open.target;
-          p.answerGen = 1;
-          p.setHead(bytes);
-          return const OpenDone();
-        case SniffRefused():
-          return refused(ProxyRefusal.formatUnsupported);
-        case SniffNeedMore():
-          if (value.done || bytes.length > cap) {
-            return refused(ProxyRefusal.formatUnsupported);
-          }
-      }
+      if (out is OpenDone) p.answerGen = 1;
+      return out;
+    } finally {
+      await open.handle.close();
     }
   }
 

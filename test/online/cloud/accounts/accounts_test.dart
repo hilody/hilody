@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' show removeSource;
@@ -28,6 +29,7 @@ import 'package:hilody/src/online/ui/cloud/accounts/account_status_band.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/shell/state/nav_history.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -128,6 +130,7 @@ void main() {
     bool scaffold = true,
     bool realSongCount = false,
     CloudAccountRepository? repoOverride,
+    LocalCopiesUi? localCopies,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -145,6 +148,7 @@ void main() {
     addTearDown(router.dispose);
     container = ProviderContainer(
       overrides: [
+        localCopiesUiProvider.overrideWithValue(localCopies),
         appDatabaseProvider.overrideWithValue(f.db),
         extensionRegistryProvider.overrideWithValue(
           ExtensionRegistry()..install(const [OnlineExtension()]),
@@ -282,6 +286,23 @@ void main() {
       expect(find.text('Kết nối được'), findsOneWidget);
     },
   );
+  for (final kind in ['subsonic', 'webdav']) {
+    testWidgets('Back after adding a $kind account skips the form', (t) async {
+      await start(t, kind: kind, target: null);
+      final history = NavHistory(router);
+      addTearDown(history.dispose);
+      await tap(t, 'Thêm tài khoản');
+      await fill(t);
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.selected, isNotNull);
+      while (history.canGoBack) {
+        history.back();
+        await t.pumpAndSettle();
+        expect(router.state.uri.path, isNot(endsWith('/add')));
+        expect(find.text('Kiểm tra và thêm'), findsNothing);
+      }
+    });
+  }
   for (final (failure, label) in [
     (SourceErrorKind.authFailed, 'Sai tên đăng nhập hoặc mật khẩu'),
     (SourceErrorKind.unreachable, 'Không kết nối được music.example.org'),
@@ -668,6 +689,25 @@ void main() {
       expect(find.textContaining('2 bài rời thư viện'), findsOneWidget);
     },
   );
+
+  testWidgets('delete dialog carries the line about the local copies', (
+    t,
+  ) async {
+    final uid = await f.add('subsonic');
+    await start(
+      t,
+      target: uid,
+      localCopies: LocalCopiesUi(
+        removalNote: (context, sourceUid) => Text('copies of $sourceUid'),
+      ),
+    );
+    await tap(t, 'Xoá tài khoản');
+    expect(find.text('copies of $uid'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('copies of $uid')).dy,
+      greaterThan(t.getTopLeft(find.textContaining('trên server')).dy),
+    );
+  });
 
   testWidgets('delete confirms retained songs and re-add omits password', (
     t,

@@ -99,7 +99,8 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
 - **Keys and undo:** `placeKeys` (`queue_keys.dart`) rekeys colliding
   neighbours instead of requesting an empty range. `remove`/`cleanup`
   (duplicates keep first; current always kept for its track) return an
-  `UndoToken` valid 4 s (latest only; dropped on replace). `undo` reuses a key
+  `UndoToken` with no time limit (latest only; dropped on replace and clear; the
+  toast that offers it decides how long). `undo` reuses a key
   only if free, handles shuffle flips, and restores current only if that
   removal took it out.
 - **Persistence (`queue_repository.dart`):** sole player writer of

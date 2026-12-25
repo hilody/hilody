@@ -8,7 +8,12 @@ import 'library_scale_fixture.dart';
 /// (or 1 / 0 for a single value) it produced, so a case that finds nothing is
 /// reported instead of timing an empty read.
 class BenchCase {
-  const BenchCase(this.id, this.run, {this.expectRows = true});
+  const BenchCase(
+    this.id,
+    this.run, {
+    this.expectRows = true,
+    this.timeCall = false,
+  });
 
   /// Stable id; a case that sends several statements gets `#1`, `#2`.
   final String id;
@@ -16,6 +21,10 @@ class BenchCase {
 
   /// False for a read that may legitimately return nothing.
   final bool expectRows;
+
+  /// Also prints how long the whole call takes (`BENCH call=`): its statements
+  /// and the Dart work around them.
+  final bool timeCall;
 }
 
 /// Targets found in the seeded data, so the same cases run at any size: a
@@ -33,6 +42,8 @@ class CasePicks {
     required this.composer,
     required this.albumKeys,
     required this.artistKeys,
+    required this.searchAlbumKeys,
+    required this.searchArtistKeys,
     required this.localTrackId,
     required this.remoteTrackId,
     required this.lookupIds,
@@ -52,6 +63,10 @@ class CasePicks {
   /// Encoded keys of 50 albums and 50 artists (the `...For` reads).
   final List<String> albumKeys;
   final List<String> artistKeys;
+
+  /// Up to 200 of each, for the search cards.
+  final List<String> searchAlbumKeys;
+  final List<String> searchArtistKeys;
   final int localTrackId;
   final int remoteTrackId;
 
@@ -113,13 +128,13 @@ Future<CasePicks> pickTargets(
       .customSelect(
         'SELECT DISTINCT t.album_artist_key AS a, t.album_title_key AS b '
         'FROM tracks t WHERE $local AND t.album_title_key IS NOT NULL '
-        'ORDER BY b, a LIMIT 50',
+        'ORDER BY b, a LIMIT 200',
       )
       .get();
   final artistRows = await db
       .customSelect(
         'SELECT DISTINCT x.artist_key AS k FROM track_artists x JOIN tracks t '
-        'ON t.id = x.track_id WHERE $local ORDER BY k LIMIT 49',
+        'ON t.id = x.track_id WHERE $local ORDER BY k LIMIT 200',
       )
       .get();
   final big = await group('track_artists', 'artist_key', 'count(*) DESC');
@@ -144,6 +159,13 @@ Future<CasePicks> pickTargets(
   final localId = await db
       .customSelect("SELECT id FROM tracks WHERE uid = 'l-$g'")
       .getSingle();
+  final allAlbumKeys = [
+    for (final r in albumRows)
+      AlbumKey(r.read<String>('a'), r.read<String>('b')).encode(),
+  ];
+  final allArtistKeys = [
+    for (final r in artistRows) ArtistKey(r.read<String>('k')).encode(),
+  ];
   return CasePicks(
     localSourceId: seeded.localSourceId,
     pluginSourceIds: seeded.pluginSourceIds,
@@ -162,14 +184,10 @@ Future<CasePicks> pickTargets(
     composer: ArtistKey(
       await group('track_composers', 'composer_key', 'count(*) DESC'),
     ),
-    albumKeys: [
-      for (final r in albumRows)
-        AlbumKey(r.read<String>('a'), r.read<String>('b')).encode(),
-    ],
-    artistKeys: [
-      ArtistKey(big).encode(),
-      for (final r in artistRows) ArtistKey(r.read<String>('k')).encode(),
-    ],
+    albumKeys: allAlbumKeys.take(50).toList(),
+    artistKeys: [ArtistKey(big).encode(), ...allArtistKeys.take(49)],
+    searchAlbumKeys: allAlbumKeys,
+    searchArtistKeys: allArtistKeys,
     localTrackId: localId.read<int>('id'),
     remoteTrackId: remoteId.read<int>('id'),
     lookupIds: _interleave(

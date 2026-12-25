@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -11,6 +12,12 @@ import 'proxy_limits.dart';
 import 'stream_cache.dart';
 import 'stream_renewal.dart';
 import 'upstream_opener.dart';
+
+/// Digest of a sniffed head. A head with a large cover takes hundreds of
+/// milliseconds, so from 1 MiB on it is hashed away from the UI isolate.
+Future<Digest> headDigestOf(Uint8List bytes) async => bytes.length < 1024 * 1024
+    ? sha256.convert(bytes)
+    : await Isolate.run(() => sha256.convert(bytes));
 
 /// How the shared open of a playthrough ended.
 sealed class OpenOutcome {
@@ -203,15 +210,16 @@ class Playthrough {
   Uint8List? get head => _head;
 
   /// Whether [bytes] are the bytes that were sniffed.
-  bool headMatches(Uint8List bytes) =>
+  Future<bool> headMatches(Uint8List bytes) async =>
       _headDigest != null &&
       bytes.length == headLength &&
-      sha256.convert(bytes) == _headDigest;
+      await headDigestOf(bytes) == _headDigest;
 
-  void setHead(Uint8List bytes) {
+  /// [digest] is [headDigestOf] of [bytes].
+  void setHead(Uint8List bytes, Digest digest) {
     _head = bytes;
     headLength = bytes.length;
-    _headDigest = sha256.convert(bytes);
+    _headDigest = digest;
     _headTimer?.cancel();
     _headTimer = clock.timer(limits.headKeep, releaseHead);
   }
