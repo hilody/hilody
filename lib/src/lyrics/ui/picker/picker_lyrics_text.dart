@@ -57,7 +57,8 @@ class _PickerLyricsTextState extends State<PickerLyricsText> {
       return;
     }
     _text = null;
-    widget.run(job).then((text) {
+    // A worker that fails leaves the parsing to this isolate.
+    widget.run(job).onError((_, _) => job()).then((text) {
       // Another result may be shown by now.
       if (mounted && identical(body, widget.body)) setState(() => _text = text);
     });
