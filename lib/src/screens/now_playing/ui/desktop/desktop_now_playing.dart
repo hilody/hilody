@@ -27,7 +27,11 @@ import 'now_playing_chrome.dart';
 /// seek bar); any key shows the hidden header. `L` and `T` work in every view:
 /// the modal and the setting do not depend on the lyrics being on screen.
 class DesktopNowPlaying extends ConsumerStatefulWidget {
-  const DesktopNowPlaying({super.key});
+  const DesktopNowPlaying({super.key, this.escFirst});
+
+  /// Offered an Esc before it closes this screen: true means something above
+  /// it (the Queue) took it.
+  final bool Function()? escFirst;
 
   @override
   ConsumerState<DesktopNowPlaying> createState() => _DesktopNowPlayingState();
@@ -76,7 +80,9 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
     }
     if (key == LogicalKeyboardKey.escape) {
       if (_textFieldFocused) return KeyEventResult.ignored;
-      if (KEscClaim.take(event)) _close();
+      if (KEscClaim.take(event) && !(widget.escFirst?.call() ?? false)) {
+        _close();
+      }
       return KeyEventResult.handled;
     }
     if (!volume &&

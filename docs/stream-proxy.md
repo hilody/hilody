@@ -144,7 +144,7 @@ Test seams: `onlineStreamingLocksProvider` and `onlineProxyLimitsProvider`.
      `stream.js` once with `fresh: true` inside the same deadline (`open_retry.dart`).
   3. **Sniff or HLS open:** progressive streams fetch the first chunk and run
      full-window sniff (`media_sniff.dart`: >= `markerScan` 64 KiB or EOF, ID3
-     skip up to `maxTagBytes` 1 MiB) deciding `mp3`, `mov`, `matroska`, `flac` (bare or behind ID3) or `ogg` from the bytes, whatever `mimeType` says.
+     skip up to `maxTagBytes` 16 MiB, going on into further chunks when the tag runs past the first) deciding `mp3`, `mov`, `matroska`, `flac` (bare or behind ID3) or `ogg` from the bytes, whatever `mimeType` says.
      `StreamContainer.hls` branches to `openHls` (below).
   4. **Check B:** re-check `LockGate`, install, `gen`, and not-ended
      synchronously before incrementing `refs`. Any failure is recorded in
@@ -283,7 +283,7 @@ All defaults live in `lib/src/playback/data/stream_proxy/proxy_limits.dart`:
 
 | Group | Defaults |
 |---|---|
-| Chunk & sniff | `chunkBytes` 8 MiB, `readBytes` 64 KiB, `markerScan` 64 KiB, `maxTagBytes` 1 MiB, `minChunkProgress` 256 KiB |
+| Chunk & sniff | `chunkBytes` 8 MiB, `readBytes` 64 KiB, `markerScan` 64 KiB, `maxTagBytes` 16 MiB, `minChunkProgress` 256 KiB |
 | Open & gate | `openDeadline` 41 s, `resolveDeadline` 26 s, `readyWait` 1.5 s, `gateReuse` 1 s, `gateTimeout` 2 s |
 | Body & server | `demandBudget` 40 s, `chunkHeadDeadline` 15 s, `stall` 15 s, `headKeep` 60 s, `serverIdle` 10 s, `maxConnections` 32, `maxBodies` 6, `maxBodiesPerUrl` 2, `maxRedirects` 3 |
 | Retry & memory | `reconnectDelay` 0.5 s -> `reconnectDelayCap` 4 s, `wakeTries` 3, `wakeMinWait` 1 s, `startLostAfter` 3 s, `failureTtl` 2 min, `failureCap` 256 |
