@@ -9,6 +9,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_search_controller.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../../../../library/ui/browse/page_layer_scope.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../../platform/domain/network_cost.dart';
 import '../../../../platform/state/network_cost_provider.dart';
@@ -62,10 +63,12 @@ class _CloudPageState extends ConsumerState<CloudPage> {
   final _accountButtonKey = GlobalKey();
   String _query = '';
   bool _reissueScheduled = false;
+  final _escLayer = FocusNode(debugLabel: 'cloud search layer');
 
   @override
   void dispose() {
     _search.dispose();
+    _escLayer.dispose();
     super.dispose();
   }
 
@@ -195,7 +198,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
             ? ref.read(cloudSyncProvider).status(viewed.uid)
             : const CloudSyncStatus(SyncPhase.idle));
 
-    return CloudPageHeader(
+    final page = CloudPageHeader(
       kind: kind,
       onSources: widget.onSources,
       sourcesFocus: widget.sourcesFocus,
@@ -231,6 +234,16 @@ class _CloudPageState extends ConsumerState<CloudPage> {
           ),
         ],
       ),
+    );
+    // Esc (and Back) clear the search before they leave the page.
+    return PageLayerScope(
+      active: _query.isNotEmpty,
+      closeTop: () {
+        _clearSearch();
+        return true;
+      },
+      focusNode: _escLayer,
+      child: page,
     );
   }
 
