@@ -9,7 +9,6 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
-import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
