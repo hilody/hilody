@@ -44,7 +44,10 @@ class HomeShelf<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final width = KLayout.shelfCard(FormFactor.of(context));
+    final width = KLayout.shelfCard(
+      FormFactor.of(context),
+      MediaQuery.textScalerOf(context),
+    );
     final footer = switch (kind) {
       HomeCardKind.song => KGridCard.footerExtent(
         scaler,

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -47,13 +48,14 @@ class PlaylistNameField extends StatelessWidget {
           onSubmitted: (_) {
             if (problem == null) onSubmitted?.call();
           },
-          decoration: InputDecoration(
-            labelText: l10n.playlistNameLabel,
-            counterText: l10n.plScreensCharCount(
+          decoration: kCountedDecoration(
+            context,
+            InputDecoration(labelText: l10n.playlistNameLabel),
+            counter: l10n.plScreensCharCount(
               graphemeLength(cleanPlaylistName(value.text)),
               playlistNameMaxLength,
             ),
-            errorText: switch (problem) {
+            error: switch (problem) {
               PlaylistNameProblem.empty => l10n.playlistNameEmpty,
               PlaylistNameProblem.tooLong => l10n.playlistNameTooLong,
               null => null,
@@ -90,15 +92,18 @@ class PlaylistDescriptionField extends StatelessWidget {
           maxLines: 6,
           keyboardType: TextInputType.multiline,
           textInputAction: TextInputAction.newline,
-          decoration: InputDecoration(
-            labelText: l10n.playlistDescriptionLabel,
-            hintText: l10n.playlistDescriptionHint,
-            alignLabelWithHint: true,
-            counterText: l10n.plScreensCharCount(
+          decoration: kCountedDecoration(
+            context,
+            InputDecoration(
+              labelText: l10n.playlistDescriptionLabel,
+              hintText: l10n.playlistDescriptionHint,
+              alignLabelWithHint: true,
+            ),
+            counter: l10n.plScreensCharCount(
               graphemeLength(cleanPlaylistDescription(value.text)),
               playlistDescriptionMaxLength,
             ),
-            errorText: isPlaylistDescriptionTooLong(value.text)
+            error: isPlaylistDescriptionTooLong(value.text)
                 ? l10n.playlistDescriptionTooLong
                 : null,
           ),

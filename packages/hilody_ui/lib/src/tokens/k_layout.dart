@@ -1,4 +1,7 @@
+import 'package:flutter/painting.dart';
+
 import '../layout/form_factor.dart';
+import '../layout/large_text.dart';
 
 /// Page and container sizes.
 abstract final class KLayout {
@@ -55,11 +58,20 @@ abstract final class KLayout {
   static const double shelfCardMobile = 128;
   static const double shelfCardDesktop = 150;
 
-  /// [shelfCardMobile] or [shelfCardDesktop] for [shell].
-  static double shelfCard(FormFactor shell) => switch (shell) {
-    FormFactor.mobile => shelfCardMobile,
-    FormFactor.desktop => shelfCardDesktop,
-  };
+  /// How much wider a `KGridCard` (shelf or grid) is from `kBigTextScale`.
+  static const double bigTextCardFactor = 1.25;
+
+  /// [shelfCardMobile] or [shelfCardDesktop] for [shell], times
+  /// [bigTextCardFactor] when [scaler] is big.
+  static double shelfCard(
+    FormFactor shell, [
+    TextScaler scaler = TextScaler.noScaling,
+  ]) =>
+      (isBigText(scaler) ? bigTextCardFactor : 1) *
+      switch (shell) {
+        FormFactor.mobile => shelfCardMobile,
+        FormFactor.desktop => shelfCardDesktop,
+      };
 
   /// Height of a compact text button placed inside content (e.g. "Xem thêm").
   static const double compactButton = 36;

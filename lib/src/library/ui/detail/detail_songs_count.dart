@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -42,10 +43,11 @@ class DetailSongsCount extends ConsumerWidget {
           : '${l10n.librarySongCount(shown)} · '
                 '${formatTotalDuration(l10n, length)}';
     }
+    final big = isBigText(MediaQuery.textScalerOf(context));
     return Text(
       text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: big ? null : 1,
+      overflow: big ? null : TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.labelLarge
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     );

@@ -39,6 +39,7 @@ List<Widget> genreGroupSlivers(
         mobileMinTileWidth: 150,
         desktopMinTileWidth: 200,
         tileAspect: 0,
+        widenForBigText: false,
         footerExtent: KColorTile.extentOf(scaler, textTheme),
         padding: EdgeInsets.fromLTRB(
           gutter,
@@ -87,6 +88,7 @@ List<Widget> genreListSkeletonSlivers(BuildContext context, String label) {
       mobileMinTileWidth: 150,
       desktopMinTileWidth: 200,
       tileAspect: 0,
+      widenForBigText: false,
       footerExtent: KColorTile.extentOf(scaler, textTheme),
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
       itemBuilder: (_, _) => const KColorTile.skeleton(),
