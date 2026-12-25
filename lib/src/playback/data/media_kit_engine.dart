@@ -184,6 +184,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     final now = value != 'yes';
     if (_disposed || now == _lastSounding) return;
     _lastSounding = now;
+    if (now) _tracker.markPlayed();
     if (!_sounding.isClosed) _sounding.add(now);
   }
 
