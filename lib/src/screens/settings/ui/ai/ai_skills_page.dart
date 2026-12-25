@@ -16,6 +16,7 @@ import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'skill_export_flow.dart';
 import 'skill_import_flow.dart';
+import 'skill_slash_switch.dart';
 
 final _log = Logger('settings.ai_skills');
 
@@ -140,7 +141,11 @@ class _SkillRow extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _SlashSwitch(skill: skill),
+            SkillSlashSwitch(
+              value: skill.showInSlash,
+              name: skill.name,
+              onChanged: (show) => _setShowInSlash(context, ref, show),
+            ),
             KMoreButton(
               tooltip: l10n.aiSetSkillMore(skill.name),
               onPressed: ({required viaKeyboard}) =>
@@ -150,6 +155,30 @@ class _SkillRow extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Done once the value is stored and the list has been read back.
+  Future<void> _setShowInSlash(
+    BuildContext context,
+    WidgetRef ref,
+    bool show,
+  ) async {
+    final failed = AppLocalizations.of(context).aiSetSkillWriteFailed;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    // Taken now: the row may be gone when the write ends.
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await ref.read(skillOpsProvider).toggleSlash(skill.id, show: show);
+    } on Object catch (e, st) {
+      // Without the error text: it can carry what the user wrote.
+      _log.warning('switching a skill failed: ${e.runtimeType}', null, st);
+      showAppSnackBarOn(messenger, failed);
+    }
+    try {
+      final _ = await container.refresh(aiSkillsProvider.future);
+    } on Object catch (e, st) {
+      _log.warning('reading the skills failed: ${e.runtimeType}', null, st);
+    }
   }
 
   String? _problem(AppLocalizations l10n) {
@@ -242,52 +271,4 @@ class _SkillRow extends ConsumerWidget {
       showAppSnackBarOn(messenger, l10n.aiSetSkillWriteFailed);
     }
   }
-}
-
-/// The "show in /" switch. It shows the value being written until the list has
-/// it, so a second tap made meanwhile switches back.
-class _SlashSwitch extends ConsumerStatefulWidget {
-  const _SlashSwitch({required this.skill});
-
-  final AiSkill skill;
-
-  @override
-  ConsumerState<_SlashSwitch> createState() => _SlashSwitchState();
-}
-
-class _SlashSwitchState extends ConsumerState<_SlashSwitch> {
-  bool? _writing;
-  int _writes = 0;
-
-  Future<void> _toggle(bool show) async {
-    final failed = AppLocalizations.of(context).aiSetSkillWriteFailed;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    setState(() => _writing = show);
-    _writes++;
-    try {
-      await ref.read(skillOpsProvider).toggleSlash(widget.skill.id, show: show);
-    } on Object catch (e, st) {
-      // Without the error text: it can carry what the user wrote.
-      _log.warning('switching a skill failed: ${e.runtimeType}', null, st);
-      showAppSnackBarOn(messenger, failed);
-    }
-    try {
-      if (mounted) {
-        final _ = await ref.refresh(aiSkillsProvider.future);
-      }
-    } on Object catch (e, st) {
-      _log.warning('reading the skills failed: ${e.runtimeType}', null, st);
-    }
-    if (--_writes == 0 && mounted) setState(() => _writing = null);
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    label: AppLocalizations.of(context).aiSetSkillSwitch(widget.skill.name),
-    child: KSwitch(
-      value: _writing ?? widget.skill.showInSlash,
-      onChanged: (show) => unawaited(_toggle(show)),
-    ),
-  );
 }

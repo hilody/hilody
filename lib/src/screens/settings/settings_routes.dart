@@ -7,6 +7,7 @@ import '../../ai/state/skill_ops.dart';
 import '../../ai/ui/ai_settings_link.dart';
 import '../../lyrics/ui/lyrics_settings_link.dart';
 import '../plugins/plugin_routes.dart';
+import '../skills/skill_routes.dart';
 import '../skins/skin_routes.dart';
 import 'ui/about/about_settings_page.dart';
 import 'state/ai_prompt_editor_guard.dart';
@@ -144,6 +145,7 @@ GoRoute buildSettingsRoute() => GoRoute(
           path: 'skills',
           pageBuilder: (_, s) => _page(s, const AiSkillsPage()),
           routes: [
+            buildSkillPageRoute(),
             GoRoute(
               path: 'new',
               pageBuilder: (_, s) => _page(
