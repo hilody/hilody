@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'playback_providers.dart';
+
 /// State of the Now Playing panel. It lives with the playback state
 /// (not in `shell/`) because the shell, the screens and the player bar all
 /// open and close it.
@@ -49,12 +51,32 @@ class NowPlayingPanelState {
 
 /// Opens and closes the Now Playing panel.
 class NowPlayingPanel extends Notifier<NowPlayingPanelState> {
+  ProviderSubscription<bool>? _awaited;
+
   @override
   NowPlayingPanelState build() => const NowPlayingPanelState();
 
   /// [animate] false jumps straight to fully open (restoring a state).
   void open({bool animate = true}) =>
       state = state.copyWith(open: true, queue: false, instant: !animate);
+
+  /// [open] for a song that was just started: the player publishes it a moment
+  /// after the start, and without a song the panel would close again.
+  void openForStarted() {
+    _awaited?.close();
+    _awaited = null;
+    if (ref.read(hasCurrentTrackProvider)) {
+      open();
+      return;
+    }
+    _awaited = ref.listen(hasCurrentTrackProvider, (_, has) {
+      if (!has) return;
+      _awaited?.close();
+      _awaited = null;
+      open();
+    });
+  }
+
   void openQueue() => state = state.copyWith(open: true, queue: true);
 
   /// Closes the panel; it no longer covers anything.
