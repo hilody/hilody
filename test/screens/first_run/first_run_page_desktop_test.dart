@@ -257,7 +257,14 @@ void main() {
       await tester.tap(switchOf(name));
       await tester.pumpAndSettle();
     }
-    expect(h.container.read(libraryTabsProvider).enabled, {LibraryTab.folders});
+    // Offline does not exist here, so its "on" in the settings keeps no other
+    // switch unlocked.
+    expect(switchOf('Offline'), findsNothing);
+    expect(
+      h.container.read(libraryTabsProvider).enabled,
+      contains(LibraryTab.offline),
+    );
+    expect(h.container.read(visibleLibraryTabsProvider), [LibraryTab.folders]);
     expect(tester.widget<KSwitch>(switchOf('Folders')).onChanged, isNull);
     expect(tester.widget<KSwitch>(switchOf('Songs')).onChanged, isNotNull);
   });
