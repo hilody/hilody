@@ -52,12 +52,13 @@ typedef _Rig = ({OverTabsRig tabs, _LinkBrowse browse, FakePlay play});
 Future<_Rig> _pump(
   WidgetTester tester, {
   OnlineCapabilities? capabilities,
+  bool wide = false,
 }) async {
   final browse = _LinkBrowse();
   final play = FakePlay();
   final tabs = await pumpOverTabs(
     tester,
-    wide: false,
+    wide: wide,
     browse: browse,
     capabilities:
         capabilities ??
@@ -144,6 +145,21 @@ void main() {
       await unmountApp(tester);
     });
   }
+
+  testWidgets('wide: Back from the opened album skips the link page', (
+    tester,
+  ) async {
+    final rig = await _pump(tester, wide: true);
+    await _open(tester, rig);
+    await _answer(tester, rig, OnlineCardKind.album);
+    expect(rig.tabs.pushed, [OnlineLocations.album(sourceId, 'id-1')]);
+
+    await rig.tabs.back();
+    expect(rig.tabs.base, _favorites);
+    expect(rig.tabs.pushed, isEmpty);
+    expect(rig.browse.answers, hasLength(1));
+    await unmountApp(tester);
+  });
 
   testWidgets('a track link plays once and leaves', (tester) async {
     final rig = await _pump(tester);
