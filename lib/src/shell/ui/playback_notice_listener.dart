@@ -17,6 +17,7 @@ import '../../playback/domain/remote_origin.dart';
 import '../../playback/domain/repeat_mode.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
+import '../../playback/ui/playback_settings_link.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
 import '../../library/state/scan_providers.dart';
@@ -93,6 +94,11 @@ class PlaybackNoticeListenerState
     final controller = ref.read(playerControllerProvider);
     _subscription = controller.notices.listen((notice) {
       if (!mounted) return;
+      // A pause while the app is away is not told when it is opened again.
+      if (notice is PausedForSilence &&
+          appHidden(WidgetsBinding.instance.lifecycleState)) {
+        return;
+      }
       if (notice is SourceSlow &&
           !slowNoticeStillUseful(
             lifecycle: WidgetsBinding.instance.lifecycleState,
@@ -105,7 +111,8 @@ class PlaybackNoticeListenerState
         _showSlow(notice);
         return;
       }
-      if (noticeStaysUntilDismissed(notice)) {
+      // A silence pause times out by itself, and also closes on Play.
+      if (noticeStaysUntilDismissed(notice) || notice is PausedForSilence) {
         _closeSkip();
         _showPause(notice);
         return;
@@ -265,12 +272,14 @@ bool slowNoticeStillUseful({
   required AppLifecycleState? lifecycle,
   required PlaybackLoading loading,
 }) {
-  final hidden =
-      lifecycle == AppLifecycleState.hidden ||
-      lifecycle == AppLifecycleState.paused ||
-      lifecycle == AppLifecycleState.detached;
-  return !hidden && loading.kind != LoadingKind.none;
+  return !appHidden(lifecycle) && loading.kind != LoadingKind.none;
 }
+
+/// Whether nothing of the app is on screen.
+bool appHidden(AppLifecycleState? lifecycle) =>
+    lifecycle == AppLifecycleState.hidden ||
+    lifecycle == AppLifecycleState.paused ||
+    lifecycle == AppLifecycleState.detached;
 
 /// Shows [notice] as a snack bar: its words, and its action when it has one.
 /// A rate-limit pause counts down in the bar and stays until the count ends.
@@ -331,7 +340,15 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
             };
     case NoticeAction.openSettings:
       final router = GoRouter.maybeOf(context);
-      if (notice is PausedNeedsConfig && router != null) {
+      if (notice is PausedForSilence && router != null) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        label = l10n.playbackNoticeSettings;
+        onAction = () {
+          container.read(nowPlayingPanelProvider.notifier).close();
+          // A settings page is a shell branch: `go`, it cannot be pushed.
+          router.go(playbackSilenceSettingsLocation);
+        };
+      } else if (notice is PausedNeedsConfig && router != null) {
         final container = ProviderScope.containerOf(context, listen: false);
         label = l10n.playbackNoticeOpenSettings;
         onAction = () {
@@ -413,7 +430,7 @@ NoticeAction? noticeAction(PlaybackNotice notice) => switch (notice) {
   PausedOffline() ||
   PausedSourceBusy() ||
   PausedRateLimited() => NoticeAction.retry,
-  PausedNeedsConfig() => NoticeAction.openSettings,
+  PausedNeedsConfig() || PausedForSilence() => NoticeAction.openSettings,
   RepeatCountDropped(:final apply) when apply != null =>
     NoticeAction.repeatCurrent,
   _ => null,
@@ -497,6 +514,7 @@ String noticeText(
     RepeatMode.all || RepeatMode.allShuffled => l10n.playbackNoticeRepeatAll,
   },
   RepeatCountDropped() => l10n.playbackNoticeRepeatDropped,
+  PausedForSilence() => l10n.playbackNoticePausedSilence,
   PausedOffline() => l10n.playbackNoticePausedOffline,
   PausedRateLimited() => rateLimitedSentence(l10n, notice, notice.remaining),
   PausedNeedsConfig(:final sourceName) => l10n.playbackNoticePausedNeedsConfig(
