@@ -444,6 +444,8 @@ void main() {
                 kind: 'subsonic',
                 name: name,
                 availability: availability,
+                block: null,
+                refreshesSongs: false,
               )),
             ),
         ];

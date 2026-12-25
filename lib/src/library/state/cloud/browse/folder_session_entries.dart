@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
-import 'cloud_browse_lookup.dart';
+import 'cloud_browse_services.dart';
 
 typedef _ParentListing = ({
   Map<String, BrowsedFolder> folders,

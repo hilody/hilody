@@ -27,7 +27,14 @@ void main() {
         vi,
         localSong(),
         null,
-        cloud: (uid: 'u', kind: 'subsonic', name: 'Nhà', availability: state),
+        cloud: (
+          uid: 'u',
+          kind: 'subsonic',
+          name: 'Nhà',
+          availability: state,
+          block: null,
+          refreshesSongs: false,
+        ),
         open: (_, _, _) {},
         reAdd: (_, _) {},
       )!;

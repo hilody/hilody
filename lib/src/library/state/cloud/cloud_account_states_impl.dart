@@ -8,11 +8,12 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'package:hilody_source_api/net.dart';
 
-import '../../../database/database.dart' show RemoteLibraryFolder;
+import '../../../database/database.dart' show RemoteLibraryFolder, SourceKind;
 import '../../../database/remote_library_folders.dart'
     show CloudAccountDeleteCounts, cloudAccountDeleteCounts;
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_visibility.dart';
+import '../../../extension/domain/cloud_source_block.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_info.dart';
@@ -170,9 +171,14 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   final repo = ref.read(cloudAccountRepositoryProvider);
   final current = sync.beginRetry(uid);
   final row = await repo.accounts.find(uid);
-  if (!current() || row == null || row.source.deletedAt != null) return;
-  SourceError? failure;
   final connections = repo.connections;
+  if (!current() ||
+      row == null ||
+      row.source.deletedAt != null ||
+      connections.blockOf(row.source.kind) != null) {
+    return;
+  }
+  SourceError? failure;
   StorageProvider? provider;
   try {
     provider = connections.openAccount(row.source);
@@ -281,28 +287,32 @@ class _AccountCheck implements StorageProvider, RemoteScanProvider {
 
 final _names = StreamProvider.autoDispose((ref) {
   final db = ref.watch(appDatabaseProvider);
-  return (db.select(
-    db.sources,
-  )..where((s) => s.kind.isIn(['webdav', 'subsonic']))).watch().map(
-    (rows) => {
-      for (final row in rows)
-        row.uid: (
-          kind: row.kind,
-          name: row.name,
-          removed: row.deletedAt != null,
-        ),
-    },
-  );
+  return (db.select(db.sources)
+        ..where((s) => s.kind.isNotIn([SourceKind.local, SourceKind.plugin])))
+      .watch()
+      .map(
+        (rows) => {
+          for (final row in rows)
+            row.uid: (
+              kind: row.kind,
+              name: row.name,
+              removed: row.deletedAt != null,
+            ),
+        },
+      );
 });
 
 /// Maps a cloud track's DB state ([removed], [gone]) and live sync [status] to
 /// [CloudAvailability], shared by list rows and song menu headers.
 CloudAvailability cloudAvailabilityOf({
   required bool removed,
+  required CloudSourceBlock? block,
   required bool gone,
   required CloudSyncStatus? status,
 }) => removed
     ? CloudAvailability.removed
+    : block != null
+    ? CloudAvailability.unusable
     : gone
     ? CloudAvailability.gone
     : switch (status?.phase) {
@@ -351,7 +361,15 @@ Future<CloudAccountState?> readCloudAccountState(
   if (uid == null) return null;
   final name = sourceName?.trim() ?? '';
   final kind = info.cloudSourceKind ?? '';
-  final status = sourceRemoved || info.cloudGone
+  // Without cloud set up there is no registry to ask.
+  CloudSourceBlock? block;
+  var refreshesSongs = false;
+  if (container.read(cloudAccountResolverProvider) != null) {
+    block = container.read(cloudSourceBlockProvider(kind));
+    final source = container.read(extensionRegistryProvider).cloudSource(kind);
+    refreshesSongs = source?.source.traits.refreshesSongs ?? false;
+  }
+  final status = sourceRemoved || block != null || info.cloudGone
       ? null
       : await readCloudSyncStatus(container, uid, limit: limit);
   return (
@@ -360,9 +378,12 @@ Future<CloudAccountState?> readCloudAccountState(
     name: name,
     availability: cloudAvailabilityOf(
       removed: sourceRemoved,
+      block: block,
       gone: info.cloudGone,
       status: status,
     ),
+    block: block,
+    refreshesSongs: refreshesSongs,
   );
 }
 
@@ -376,11 +397,23 @@ Override cloudAccountStatesOverride(
   final uid = identity.uid;
   final row = ref.watch(_names.select((async) => async.value?[uid]));
   if (row == null) return null;
-  final status = row.removed ? null : ref.watch(cloudStatusProvider(uid)).value;
+  final block = ref.watch(cloudSourceBlockProvider(row.kind));
+  final source = ref.watch(extensionRegistryProvider).cloudSource(row.kind);
+  final status = row.removed || block != null
+      ? null
+      : ref.watch(cloudStatusProvider(uid)).value;
   final availability = cloudAvailabilityOf(
     removed: row.removed,
+    block: block,
     gone: identity.gone,
     status: status,
   );
-  return (uid: uid, kind: row.kind, name: row.name, availability: availability);
+  return (
+    uid: uid,
+    kind: row.kind,
+    name: row.name,
+    availability: availability,
+    block: block,
+    refreshesSongs: source?.source.traits.refreshesSongs ?? false,
+  );
 });
