@@ -670,6 +670,7 @@ class _SungState extends ConsumerState<_Sung> {
                               translated,
                               color: quiet,
                               direction: rtl,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),

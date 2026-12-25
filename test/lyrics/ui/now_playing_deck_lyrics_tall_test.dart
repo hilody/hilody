@@ -238,6 +238,18 @@ void main() {
     expect(tester.getSize(find.byKey(deckBubbleKey)).height, 24 + 20 + 20);
   });
 
+  testWidgets('a long translation inside the bubble ends in "…"', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      160,
+      style: LyricsStyle.chat,
+      view: readyView({'Sung': _long}),
+    );
+    expect(_text(tester, _long).overflow, TextOverflow.ellipsis);
+  });
+
   testWidgets('a card with no room for a reply keeps the translation in the '
       'bubble', (tester) async {
     await _pump(
