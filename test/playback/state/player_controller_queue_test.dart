@@ -99,16 +99,17 @@ void main() {
     expect(one.engine.loads, hasLength(2));
   });
 
-  test('undo after the window, or of an older removal, does nothing', () async {
+  test('only the newest removal can be undone, however late', () async {
     await h.play();
     await h.settle();
     final first = await h.c.remove({entryAt(3)});
     final second = await h.c.remove({entryAt(3)});
     await h.c.undo(first!);
     expect(h.c.queueState.length, 4, reason: 'replaced by the newer removal');
+    // The toast starts its own countdown only after it has slid in.
     h.now += 5000;
     await h.c.undo(second!);
-    expect(h.c.queueState.length, 4, reason: 'window of 4 s is over');
+    expect(h.c.queueState.length, 5);
   });
 
   test(
@@ -137,6 +138,11 @@ void main() {
     await h.play(start: 1);
     await h.c.undo(token!);
     expect(h.c.queueState.length, 6, reason: 'the new queue is untouched');
+
+    final late = await h.c.remove({h.c.queueState.items.last.entryId});
+    await h.c.clearQueue();
+    await h.c.undo(late!);
+    expect(h.c.queueState.length, 0, reason: 'a cleared queue stays empty');
     expect(
       await QueueRepository(h.db).load(shuffled: false),
       h.c.queueState.items,
