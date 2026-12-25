@@ -563,10 +563,34 @@ void main() {
     expect(platform.views.single.disposed, isTrue);
   });
 
-  testWidgets('close waits no longer than a second', (tester) async {
+  testWidgets('a page stuck for a second has its render process ended', (
+    tester,
+  ) async {
     platform.finishesBlank = false;
     final session = await open(tester);
     unawaited(session.close());
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(platform.log.last, 'terminateRenderer 0');
+    // Not destroyed before the end is reported, so that someone hears it.
+    await tester.pump();
+    expect(platform.views.single.disposed, isFalse);
+
+    params().onRenderProcessGone!(
+      controller(),
+      RenderProcessGoneDetail(didCrash: false),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(platform.views.single.disposed, isTrue);
+  });
+
+  testWidgets('close does not wait for a render process that never reports', (
+    tester,
+  ) async {
+    platform.finishesBlank = false;
+    final session = await open(tester);
+    unawaited(session.close());
+    await tester.pump(const Duration(milliseconds: 1100));
     await tester.pump(const Duration(milliseconds: 1100));
     await tester.pump();
     expect(platform.views.single.disposed, isTrue);

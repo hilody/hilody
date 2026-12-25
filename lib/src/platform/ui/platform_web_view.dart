@@ -151,7 +151,16 @@ class WebViewSession extends ChangeNotifier {
         await _blank.future;
       }
 
-      await _quiet(() => blank().timeout(_blankLimit, onTimeout: () {}));
+      // A page that never gets to the empty one keeps the render process
+      // busy, and the next page would wait for it.
+      Future<void> end() async {
+        if (defaultTargetPlatform != TargetPlatform.android) return;
+        if (!await terminateRenderer(controller.params.id as int)) return;
+        // Reported while the view still has someone to hear it.
+        await _blank.future.timeout(_blankLimit, onTimeout: () {});
+      }
+
+      await _quiet(() => blank().timeout(_blankLimit, onTimeout: end));
     }
     _released = true;
     _controller = null;

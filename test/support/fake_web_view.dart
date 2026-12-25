@@ -25,6 +25,7 @@ class FakeWebViewPlatform extends InAppWebViewPlatform {
           call,
         ) async {
           platform.log.add('${call.method} ${call.arguments}');
+          if (call.method == 'terminateRenderer') return true;
           if (!platform.blocksFullscreen) {
             throw PlatformException(code: 'no_view');
           }
