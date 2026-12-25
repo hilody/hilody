@@ -233,7 +233,7 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
                           year: album.year,
                           songCount: album.songCount,
                           isPlaylist: false,
-                          songs: songs,
+                          loadSongs: () async => songs,
                           coverRef: album.coverRef,
                           viaKeyboard: viaKeyboard,
                         ),

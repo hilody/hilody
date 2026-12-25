@@ -132,14 +132,12 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
     );
   }
 
-  Future<void> _openMenu(
-    CloudArtistDetail detail, {
-    required bool viaKeyboard,
-  }) async {
+  /// The songs of every album, for a ⋮ row; null once the page is left.
+  Future<List<CloudSongItem>?> _menuSongs(CloudArtistDetail detail) async {
+    if (!mounted) return null;
     final cancel = _nextActionCancel();
-    final container = ProviderScope.containerOf(context, listen: false);
     final songs = await loadCloudArtistSongs(
-      container,
+      ProviderScope.containerOf(context, listen: false),
       context,
       kind: widget.kind,
       accountUid: widget.account.uid,
@@ -148,20 +146,24 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
       preferTopSongs: false,
       cancel: cancel,
     );
-    if (songs == null || cancel.isCancelled || !mounted) return;
-    await openCloudPageMenu(
-      context,
-      kind: widget.kind,
-      isArtist: true,
-      coverRef: detail.artist.coverRef,
-      viaKeyboard: viaKeyboard,
-      accountUid: widget.account.uid,
-      accountName: widget.account.name,
-      title: detail.artist.name,
-      isPlaylist: false,
-      songs: songs,
-    );
+    return cancel.isCancelled || !mounted ? null : songs;
   }
+
+  Future<void> _openMenu(
+    CloudArtistDetail detail, {
+    required bool viaKeyboard,
+  }) => openCloudPageMenu(
+    context,
+    kind: widget.kind,
+    isArtist: true,
+    coverRef: detail.artist.coverRef,
+    viaKeyboard: viaKeyboard,
+    accountUid: widget.account.uid,
+    accountName: widget.account.name,
+    title: detail.artist.name,
+    isPlaylist: false,
+    loadSongs: () => _menuSongs(detail),
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -202,7 +202,7 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
                           title: playlist.name,
                           songCount: playlist.songCount,
                           isPlaylist: true,
-                          songs: songs,
+                          loadSongs: () async => songs,
                           coverRef: playlist.coverRef,
                           viaKeyboard: viaKeyboard,
                         ),

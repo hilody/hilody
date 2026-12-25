@@ -1732,6 +1732,52 @@ void main() {
     },
   );
 
+  testWidgets('the artist ⋮ opens before any album is fetched', (tester) async {
+    var albumFetches = 0;
+    final album = Completer<Result<CloudAlbumDetail, SourceError>>();
+    final browse = _FakeDetailBrowse(
+      onArtist: (id) async => const Ok(
+        CloudArtistDetail(
+          artist: CloudArtistCard(
+            accountUid: 'sub-1',
+            id: 'ar-slow',
+            name: 'Slow Artist',
+            albumCount: 1,
+          ),
+          albums: [
+            CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'Album 1',
+              artist: 'Slow Artist',
+            ),
+          ],
+        ),
+      ),
+      onAlbum: (id) {
+        albumFetches++;
+        return album.future;
+      },
+    );
+    await _pumpDetailRoute(
+      tester,
+      initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-slow'),
+      browse: browse,
+    );
+
+    await tester.tap(byIconButton('Tùy chọn khác').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Thêm vào playlist…'), findsOneWidget);
+    expect(albumFetches, 0);
+
+    await tester.tap(find.text('Lưu thành playlist mới'));
+    await tester.pump();
+    expect(albumFetches, 1);
+
+    album.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'reopening a saved Subsonic playlist shows cached songs at once, refreshes in background, and adds new server songs to Library',
     (tester) async {
