@@ -3,6 +3,7 @@ import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/platform/domain/storage_volumes.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -60,6 +61,30 @@ void main() {
     await addLibraryTrack(h.db, source: h.sourceId, locator: 'a.flac');
     await h.settle(tester);
     expect(find.text('Library is empty'), findsNothing);
+    expect(find.byType(KListSortFilterBar), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('Try again reads it again', (tester) async {
+    var reads = 0;
+    await pumpLibrary(
+      tester,
+      initial: '/library/albums',
+      overrides: [
+        songCountProvider.overrideWith(
+          (ref, scope) => ++reads == 1
+              ? Stream<int>.error(StateError('boom'))
+              : Stream.value(1),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Could not load the list'), findsOneWidget);
+    expect(find.byType(KListSortFilterBar), findsNothing);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load the list'), findsNothing);
     expect(find.byType(KListSortFilterBar), findsOneWidget);
     await unmountApp(tester);
   });
