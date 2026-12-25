@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -418,6 +419,56 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     expect(platform.log, ['goBack', 'stopLoading', 'pause', 'resume']);
+  });
+
+  group('clearing data', () {
+    const channel = MethodChannel('hilody/web_data');
+    void native(WidgetTester tester, Object? Function() reply) => tester
+        .binding
+        .defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          platform.log.add(call.method);
+          return reply();
+        });
+
+    testWidgets('destroys the view first', (tester) async {
+      native(tester, () => true);
+      final session = await open(tester);
+      await settle(tester, session.closeAndClearData());
+      expect(platform.log, [
+        'stopLoading',
+        'load about:blank',
+        'dispose',
+        'clear',
+      ]);
+    });
+
+    testWidgets('falls back to the package; no cookie is not a failure', (
+      tester,
+    ) async {
+      native(tester, () => false);
+      platform.cookiesRemoved = false;
+      final session = await open(tester);
+      await settle(tester, session.closeAndClearData());
+      expect(platform.log.sublist(3), [
+        'clear',
+        'deleteAllCookies',
+        'deleteAllData',
+        'clearAllCache',
+      ]);
+    });
+
+    testWidgets('reports a failure', (tester) async {
+      native(tester, () => throw PlatformException(code: 'failed'));
+      final session = await open(tester);
+      await settle(
+        tester,
+        expectLater(
+          session.closeAndClearData(),
+          throwsA(isA<PlatformException>()),
+        ),
+      );
+    });
   });
 
   testWidgets('the web page exists on Android and iOS', (tester) async {

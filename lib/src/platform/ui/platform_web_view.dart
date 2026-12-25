@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:logging/logging.dart';
 
+import '../data/web_data_channel.dart';
 import '../domain/web_view.dart';
 
 final _log = Logger('platform.web_view');
@@ -90,6 +91,13 @@ class WebViewSession extends ChangeNotifier {
   /// empty page first: a render process that dies while the view is being
   /// destroyed takes the app with it.
   Future<void> close() => _closing ??= _close();
+
+  /// [close], then removes every site's cookies and stored data. Throws when
+  /// the data could not be removed.
+  Future<void> closeAndClearData() async {
+    await close();
+    await _clearWebData();
+  }
 
   Future<void> _close({bool viewGone = false}) async {
     _closeSignal.complete();
@@ -442,6 +450,19 @@ class _PlatformWebViewState extends State<PlatformWebView> {
     listenable: widget.session,
     builder: (context, _) => widget.session._build(context),
   );
+}
+
+/// Removes every site's cookies and stored data. The platform side does all of
+/// it at once; where it cannot, the package removes what it can reach.
+Future<void> _clearWebData() async {
+  if (await clearWebsiteData()) return;
+  // False here only means there was no cookie.
+  await PlatformCookieManager(const PlatformCookieManagerCreationParams())
+      .deleteAllCookies();
+  await PlatformWebStorageManager(
+    const PlatformWebStorageManagerCreationParams(),
+  ).deleteAllData();
+  await PlatformInAppWebViewController.static().clearAllCache();
 }
 
 WebUri _web(Uri url) => WebUri(url.toString());
