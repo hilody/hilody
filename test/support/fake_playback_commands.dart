@@ -15,7 +15,7 @@ final class PlayTracksCall extends PlayCall {
     required this.shuffle,
     required this.context,
   });
-  final int startIndex;
+  final int? startIndex;
   final bool shuffle;
   final PlayContext context;
 }
@@ -40,12 +40,12 @@ class FakePlaybackCommands implements PlaybackCommands {
   @override
   Future<bool> playTracks(
     List<TrackId> tracks, {
-    int startIndex = 0,
+    int? startIndex,
     bool shuffle = false,
     required PlayContext context,
   }) async {
     if (tracks.isEmpty) throw ArgumentError.value(tracks, 'tracks', 'is empty');
-    RangeError.checkValidIndex(startIndex, tracks, 'startIndex');
+    RangeError.checkValidIndex(startIndex ?? 0, tracks, 'startIndex');
     calls.add(
       PlayTracksCall(
         List.of(tracks),

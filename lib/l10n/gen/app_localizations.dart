@@ -1906,6 +1906,18 @@ abstract class AppLocalizations {
   /// **'Skipped “{title}” and {others} more: can\'t play'**
   String playbackNoticeSkippedLockedMany(String title, String others);
 
+  /// No description provided for @playbackNoticeSkippedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: no network'**
+  String playbackNoticeSkippedOffline(String title);
+
+  /// No description provided for @playbackNoticeSkippedOfflineMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: no network'**
+  String playbackNoticeSkippedOfflineMany(String title, String others);
+
   /// No description provided for @playbackSoundTitle.
   ///
   /// In en, this message translates to:

@@ -36,7 +36,7 @@ Future<bool> playIds(
   List<TrackId> ids,
   PlayContext context, {
   bool shuffle = false,
-  int startIndex = 0,
+  int? startIndex,
   Random? random,
 }) async {
   if (ids.isEmpty) return false;

@@ -93,7 +93,7 @@ void main() {
     await pumpTab(tester, readyPage(loadedFlat(songs(5))), play: play);
     await tester.tap(byIconButton('Phát'));
     await tester.pump();
-    expect(play.calls.single.tapped, 0);
+    expect(play.calls.single.tapped, isNull);
     expect(play.shuffles, [false]);
   });
 

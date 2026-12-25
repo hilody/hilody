@@ -92,7 +92,7 @@ Future<void> playCloudSongs(
   required List<CloudSongItem> items,
   required PlayContext playContext,
   String? listKey,
-  int startIndex = 0,
+  int? startIndex,
   bool shuffle = false,
 }) async {
   final l10n = AppLocalizations.of(context);
@@ -112,7 +112,7 @@ Future<void> playCloudSongs(
     final ids = await writer.ensureTrack(
       accountUid,
       items,
-      priorityIndex: startIndex,
+      priorityIndex: startIndex ?? 0,
     );
     if (!requests.isNewest(request)) return;
     if (listKey != null && ids.length == items.length) {

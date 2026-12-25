@@ -128,7 +128,7 @@ void main() {
       await _answer(tester, rig, detailOk(tracks: ['a', 'b']));
       final play = rig.commands.calls.whereType<PlayTracksCall>().single;
       expect(play.shuffle, isFalse);
-      expect(play.startIndex, 0);
+      expect(play.startIndex, isNull);
       expect(play.context.kind, PlayContextKind.album);
       expect(play.context.label, 'After Hours · Audius');
       expect(rig.writer.written.single, ['a', 'b']);
