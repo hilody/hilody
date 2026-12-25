@@ -969,6 +969,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackUndo => 'Undo';
 
   @override
+  String get playbackRowFileMissing => 'File not found';
+
+  @override
+  String get playbackRowFileUnreadable => 'Couldn’t read the file';
+
+  @override
+  String playbackRowSourceNoAnswer(String source) {
+    return '$source hasn’t answered';
+  }
+
+  @override
+  String get playbackRowRemoved => 'Removed from the library';
+
+  @override
+  String get playbackRowNoPermission => 'No permission to read music';
+
+  @override
   String get playbackRowPlay => 'Play this track';
 
   @override

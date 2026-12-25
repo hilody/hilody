@@ -284,6 +284,9 @@ tappable or focusable; on a plain row its icon is `primary` and an error is
 `error`, on a row `KMediaRowHighlight.of` reports as current or selected both
 take the row's text colour) and `KDetailHero.status` (a line above the description
 that keeps room only when it has a height).
+`KMediaCard.line3Strong` (`KGridCard.detailStrong` on a grid card) draws the
+third line bold in the title ink: why the current song stopped, on a row that is
+not dimmed. `KTimeRow.detailsColor` colours the middle text alone.
 
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,
 Artists, Genres, Folders, and detail views); short or chronological views
