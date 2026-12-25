@@ -242,7 +242,6 @@ abstract final class KIcons {
   static const IconData dateModified = FluentIcons.calendar_edit_24_regular;
   static const IconData sortName = FluentIcons.text_sort_ascending_24_regular;
   static const IconData stats = FluentIcons.data_trending_24_regular;
-  static const IconData trend = FluentIcons.arrow_trending_lines_24_regular;
 
   /// "Start radio": songs like this one.
   static const IconData startRadio = FluentIcons.sound_wave_circle_24_regular;
