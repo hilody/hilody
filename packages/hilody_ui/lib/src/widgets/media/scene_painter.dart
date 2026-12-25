@@ -17,7 +17,6 @@ class ScenePainter extends CustomPainter {
     required this.restTint,
     required this.progress,
     required this.seekable,
-    required this.devicePixelRatio,
   });
 
   final KSeekScene scene;
@@ -28,7 +27,6 @@ class ScenePainter extends CustomPainter {
 
   /// False: the rest picture only.
   final bool seekable;
-  final double devicePixelRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -48,28 +46,20 @@ class ScenePainter extends CustomPainter {
         canvas.drawRect(Offset.zero & size, paint);
         return;
       }
+      // One layer and one draw of the picture, so the soft edge has no seam.
+      // drawPaint has no edge of its own that could leave a sliver.
       final x = size.width * progress;
-      // The two pieces share one edge on a device pixel, without
-      // anti-aliasing: two half covered pixels would leave a faint line.
-      final join = math.max(
-        0.0,
-        ((x - _fade / 2) * devicePixelRatio).roundToDouble() / devicePixelRatio,
-      );
-      paint.isAntiAlias = false;
-      canvas.drawRect(Rect.fromLTRB(0, 0, join, size.height), paint);
-      final edge = Rect.fromLTRB(
-        join,
+      final shown = Rect.fromLTRB(
+        0,
         0,
         math.min(size.width, x + _fade / 2),
         size.height,
       );
       canvas
-        ..saveLayer(edge, Paint())
-        ..drawRect(edge, paint)
-        ..drawRect(
-          edge,
+        ..saveLayer(shown, Paint())
+        ..drawRect(shown, paint)
+        ..drawPaint(
           Paint()
-            ..isAntiAlias = false
             ..blendMode = BlendMode.dstIn
             ..shader = ui.Gradient.linear(
               Offset(x - _fade / 2, 0),
@@ -126,6 +116,5 @@ class ScenePainter extends CustomPainter {
       old.scene.tileWidth != scene.tileWidth ||
       old.restTint != restTint ||
       old.progress != progress ||
-      old.seekable != seekable ||
-      old.devicePixelRatio != devicePixelRatio;
+      old.seekable != seekable;
 }

@@ -18,9 +18,10 @@ import 'skin_particles.dart';
 /// glow pass itself). The
 /// layer clips to its own box (the band) so a glow, a particle or a thumb
 /// never leaves it. A scene skin draws its pictures instead of a straight
-/// [track], across the band: they do not move with the baseline. [underlay] (the ★ fallback of a waveform bar) sits below
-/// and is not moved. [inset] is the room each side of the time axis in this
-/// box (0 when the host's box is already the inner one).
+/// [track], across the band: they do not move with the baseline. [underlay]
+/// (the ★ fallback of a waveform bar) sits below and is not moved. [inset] is
+/// the room each side of the time axis in this box (0 when the host's box is
+/// already the inner one).
 ///
 /// With [animate] false (a preview card that is not the chosen one) or
 /// reduced motion the thumb shows its paused frame, no particle drops and no
@@ -150,9 +151,6 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                         restTint: colours.sceneRest,
                         progress: widget.state.progress.clamp(0.0, 1.0),
                         seekable: widget.state.seekable,
-                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
-                          context,
-                        ),
                       ),
                     ),
                   ),

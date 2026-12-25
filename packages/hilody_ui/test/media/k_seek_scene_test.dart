@@ -353,6 +353,9 @@ void main() {
       expect(paints, 0);
       await tester.pumpWidget(layer(skin, playing: true, progress: 0.6));
       expect(paints, 1);
+      // A rebuild that changes nothing.
+      await tester.pumpWidget(layer(skin, playing: true, progress: 0.6));
+      expect(paints, 1);
     } finally {
       debugOnProfilePaint = null;
     }
