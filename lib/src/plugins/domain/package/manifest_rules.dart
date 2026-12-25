@@ -85,7 +85,10 @@ String? readRegexp(Object? value) {
 /// wildcard entry does not count).
 Uri? readWebPage(Object? value, List<String> hosts) {
   if (value == null) return null;
-  if (value is! String || value.length > maxWebPageLength) {
+  // `Uri` reads `\` as `/`; the checks below read the text.
+  if (value is! String ||
+      value.length > maxWebPageLength ||
+      value.contains(r'\')) {
     invalid('metadata.webPage');
   }
   final allowed = hosts.toSet();
@@ -106,7 +109,7 @@ Uri? readWebPage(Object? value, List<String> hosts) {
   return Uri.parse(value);
 }
 
-final _atInAuthority = RegExp('//[^/?#]*@');
+final _atInAuthority = RegExp('^[^/?#]*//[^/?#]*@');
 
 /// Key of the host-defined free-text note of an `ai-translate` plugin (the
 /// user's own instruction). It is a `text` input that holds prose.

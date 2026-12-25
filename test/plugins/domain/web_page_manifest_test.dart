@@ -33,6 +33,21 @@ void main() {
     );
   });
 
+  test('an @ after the host is part of the page address', () {
+    for (final url in const [
+      'https://music.example.com//@artist',
+      'https://music.example.com/#//@me',
+      'https://music.example.com/r?next=https://u@x.com/',
+    ]) {
+      expect(webPage(url), url);
+    }
+  });
+
+  test('a backslash is refused', () {
+    refused(r'https:\\music.example.com:443/');
+    refused(r'https:\\@music.example.com/');
+  });
+
   test('only text is taken', () {
     refused(1);
     refused(['https://music.example.com/']);
