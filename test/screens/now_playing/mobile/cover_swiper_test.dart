@@ -711,4 +711,16 @@ void main() {
       expect(events, isEmpty);
     });
   });
+
+  testWidgets('reduced motion sends the skip once, at the release', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events, still: true));
+    await tester.drag(find.byType(CoverSwiper), const Offset(-100, 0));
+    await tester.pump();
+    expect(events, ['next']);
+    await _settle(tester);
+    expect(events, ['next']);
+  });
 }

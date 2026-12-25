@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tokens/k_motion.dart';
 import 'flat_effects_painter.dart';
 import 'flat_geometry.dart';
 import 'k_seek_frozen_time.dart';
@@ -183,12 +184,13 @@ class _KFlatSeekTrackState extends State<KFlatSeekTrack>
     }
     // The played part slides to its target over the same 120 ms as the track
     // grows (the plain bar always did); the thumb jumps.
+    final grow = KMotion.duration(context, KFlatSeekTrack.growDuration);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: state.progress),
-      duration: KFlatSeekTrack.growDuration,
+      duration: grow,
       builder: (context, played, _) => TweenAnimationBuilder<double>(
         tween: Tween<double>(end: thickness),
-        duration: KFlatSeekTrack.growDuration,
+        duration: grow,
         builder: (context, animated, _) => SizedBox.expand(
           child: CustomPaint(
             painter: FlatSeekPainter(

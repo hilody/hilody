@@ -144,6 +144,21 @@ void main() {
     expect(byFastScrollBubble(), findsNothing);
   });
 
+  testWidgets('a click on the track jumps with animations off', (tester) async {
+    final h = await openDesktop(
+      tester,
+      sections: groupsOf(1000),
+      reduceMotion: true,
+    );
+    final g = await tester.startGesture(
+      const Offset(1296, 700),
+      kind: PointerDeviceKind.mouse,
+    );
+    await g.up();
+    await tester.pump();
+    expect(h.scroll.offset, h.scroll.position.viewportDimension);
+  });
+
   testWidgets('200 % text and reduced motion lay out clean', (tester) async {
     final h = await openDesktop(
       tester,

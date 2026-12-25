@@ -159,6 +159,11 @@ abstract final class KMotion {
   /// text start is away from the left edge).
   static const double marqueeFade = 20;
 
+  /// [duration], or none when the platform or the app turns animations off.
+  /// Flutter's implicit animations do not read `disableAnimations`.
+  static Duration duration(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+
   /// Animation style for a route a helper opens (dialog, sheet, popover):
   /// none when the platform or the app turns animations off, else null (the
   /// route's own default). Flutter routes do not read `disableAnimations`.
