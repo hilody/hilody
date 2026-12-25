@@ -368,12 +368,6 @@ abstract class AppLocalizations {
   /// **'Search your music'**
   String get searchFieldLabel;
 
-  /// No description provided for @searchShowAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Show all'**
-  String get searchShowAll;
-
   /// No description provided for @searchAll.
   ///
   /// In en, this message translates to:

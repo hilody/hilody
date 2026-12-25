@@ -165,9 +165,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchFieldLabel => 'Search your music';
 
   @override
-  String get searchShowAll => 'Show all';
-
-  @override
   String get searchAll => 'All';
 
   @override

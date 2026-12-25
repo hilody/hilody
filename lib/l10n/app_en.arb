@@ -94,7 +94,6 @@
   "downloadFailed": "Download failed. Check your network and try again.",
   "searchFieldHint": "Search songs, albums, artists",
   "searchFieldLabel": "Search your music",
-  "searchShowAll": "Show all",
   "searchAll": "All",
   "searchNoResults": "Nothing found for “{query}”.",
   "@searchNoResults": {
