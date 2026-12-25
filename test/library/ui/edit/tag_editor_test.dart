@@ -34,6 +34,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/test_cloud_connections.dart';
 import '../support/library_harness.dart';
 
@@ -1701,6 +1702,48 @@ void main() {
     await tester.tap(own);
     await _io(tester);
     expect(await _editsOf(tester, h, id), isNotNull);
+  });
+
+  testWidgets('a refused clipboard never says the path was copied', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'denied');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _open(tester, h, [id]);
+    final copy = byIconButton('Copy path');
+    await tester.scrollUntilVisible(
+      copy,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(copy);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNotNull);
+    expect(find.text('Could not copy'), findsOneWidget);
+    expect(find.text('Path copied'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('labels sit inside their fields; full path; down arrow', (

@@ -353,6 +353,30 @@ void main() {
       expect(copied, 'the answer');
     });
 
+    testWidgets('a refused clipboard is said', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            throw PlatformException(code: 'denied');
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [_user(1, 'my question')]);
+      await tester.tap(byIconButton('Copy').first);
+      await tester.pump();
+      expect(tester.takeException(), isNotNull);
+      expect(find.text('Could not copy'), findsOneWidget);
+    });
+
     testWidgets('plugin switch divider shown', (tester) async {
       final setup = await pumpChatList(tester);
       await setup.setMessages(tester, [

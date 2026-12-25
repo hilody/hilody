@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -228,14 +227,12 @@ class MenuActionRunner {
 
   /// Copies [text] to the clipboard and shows the "Copied" snackbar.
   Future<void> _copyText(String text) async {
-    final done = await _guard(
-      'copying text',
-      _l10n.libraryMenuCopyFailed,
-      () => Clipboard.setData(ClipboardData(text: text)),
+    await copyText(
+      _context,
+      text,
+      done: _l10n.libraryMenuCopied,
+      failed: _l10n.libraryMenuCopyFailed,
     );
-    if (done && _context.mounted) {
-      showAppSnackBar(_context, _l10n.libraryMenuCopied);
-    }
   }
 
   /// Runs [body]; a failure is logged and shown as [message]. True when it

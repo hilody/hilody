@@ -1,13 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/chat_view/time_format.dart';
-
-final _log = Logger('ai.message_footer');
 
 /// Tells the footer time of a message that the pointer is over the message
 /// (desktop): the time then shows its date too.
@@ -100,16 +96,6 @@ class _MessageTimeState extends State<MessageTime> {
   }
 }
 
-/// Copies [text] to the clipboard. A failure is logged and left at that: a
-/// clipboard that refuses is the system's business, not worth a message.
-Future<void> copyMessageText(String text) async {
-  try {
-    await Clipboard.setData(ClipboardData(text: text));
-  } on PlatformException catch (e, s) {
-    _log.warning('clipboard refused the text', e, s);
-  }
-}
-
 /// The [Sao chép] button of a message footer.
 class MessageCopyButton extends StatelessWidget {
   const MessageCopyButton({super.key, this.text = '', this.textBuilder});
@@ -128,7 +114,12 @@ class MessageCopyButton extends StatelessWidget {
     tooltip: AppLocalizations.of(context).aiChatCopy,
     onPressed: () async {
       final build = textBuilder;
-      await copyMessageText(build == null ? text : await build());
+      final failed = AppLocalizations.of(context).libraryMenuCopyFailed;
+      final copied = build == null ? text : await build();
+      // Silent when it works; only a refusal is said. The copy happens even
+      // if the row has gone meanwhile: copyText checks before it speaks.
+      // ignore: use_build_context_synchronously
+      await copyText(context, copied, failed: failed);
     },
   );
 }
