@@ -135,7 +135,13 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// Scrolls so the current line (the first before any) sits at the anchor.
   void reveal({required bool animate}) => _reveal(animate: animate);
 
-  void _reveal({required bool animate, bool approached = false}) {
+  /// [approached]: a jump has brought the line close. [footed]: that jump was
+  /// already put right, so no further one is.
+  void _reveal({
+    required bool animate,
+    bool approached = false,
+    bool footed = false,
+  }) {
     if (_pulling?.value == true) {
       _pendingAnimation = animate && (_pendingAnimation ?? true);
       return;
@@ -147,11 +153,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     final instant = !animate || MediaQuery.disableAnimationsOf(context);
     final object = _renderOf(index);
     if (object == null) {
-      _revealUnbuilt(
-        index,
-        instant: instant || approached,
-        settled: approached,
-      );
+      _revealUnbuilt(index, instant: instant || approached, footed: footed);
       return;
     }
     final position = scroll.position;
@@ -189,7 +191,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   void _revealUnbuilt(
     int index, {
     required bool instant,
-    required bool settled,
+    required bool footed,
   }) {
     var jumpTo = index;
     if (!instant) {
@@ -213,9 +215,9 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       if (paused) return;
       if (!instant) {
         _reveal(animate: true, approached: true);
-      } else if (anchorsFoot && !settled) {
+      } else if (anchorsFoot && !footed) {
         // The jump put a point of the line at the anchor, not its foot.
-        _reveal(animate: false, approached: true);
+        _reveal(animate: false, approached: true, footed: true);
       }
     });
   }

@@ -537,6 +537,25 @@ void main() {
       expect(tester.getRect(row(79)).bottom, closeTo(360, 1));
     });
 
+    testWidgets('a far seek over tall lines still stands the foot', (
+      tester,
+    ) async {
+      final long = syncedLyrics(80, text: (i) => 'Line $i ${'word ' * 30}');
+      host = LyricsUiHost(line: 5);
+      await chat(tester, long, line: 5);
+      host.setLine(60);
+      await settleScroll(tester);
+      await settleScroll(tester);
+      final rect = tester.getRect(
+        find.ancestor(
+          of: find.textContaining('Line 60 '),
+          matching: find.byType(LyricsLine),
+        ),
+      );
+      expect(rect.height, greaterThan(800 * .3));
+      expect(rect.bottom, closeTo(foot, 1));
+    });
+
     testWidgets('a line taller than the room keeps its top at 12 %', (
       tester,
     ) async {
