@@ -19,9 +19,8 @@ extension _Events on PlayerController {
           }
         }
         _loadedOk = true;
-        _failuresInRow = 0;
-        _firstGone = null;
-        _trackFails = null;
+        _endFailRun();
+        if (_trackOfEntry(token.entryId) case final id?) _mark(id, null);
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
         _thaw();
@@ -138,6 +137,7 @@ extension _Events on PlayerController {
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     _syncRepeatOwner(notify: natural && !sleep && skip == null);
+    _movedUnasked = true;
     final handed = token == _handedNext;
     final handedLength = handed ? _handedDurationMs : null;
     _loaded = token;
@@ -179,9 +179,8 @@ extension _Events on PlayerController {
       }
     }
     if (skip != null) {
-      final title = await _titles.titleOf(skip.track);
+      await _noteSkipped(skip);
       if (_abandoned) return;
-      _notice(TrackSkipped(title, skip.reason, skip.count));
     }
     if (!handed) await _publishRowLength(token);
   }
@@ -252,7 +251,9 @@ extension _Events on PlayerController {
     }
     final remote = _remoteUri[token];
     if (remote != null) return _onRemoteFailed(token, remote, code);
-    await _skipFailed(token, notice: TrackFailed.new);
+    final failure = await _fileFailureOf(token);
+    if (_abandoned) return;
+    await _failAt(token, failure);
   }
 
   /// A local copy did not open: its entry plays from the stream instead. No
@@ -284,99 +285,6 @@ extension _Events on PlayerController {
       _startAt = _position;
     }
     _forceReload = true;
-  }
-
-  /// Records and emits a track-level failure notice, grouping consecutive
-  /// gone failures under the first skipped title (or neutral wording when
-  /// origins mix).
-  void _emitTrackFailureNotice(
-    int entryId,
-    TrackFailed built, {
-    RemoteOrigin? origin,
-  }) {
-    final PlaybackNotice emitted;
-    if (built.cause == RemoteFailureCause.gone &&
-        built.sourceName != null &&
-        origin != null) {
-      final prev = _firstGone;
-      if (prev == null) {
-        _firstGone = (
-          title: built.title,
-          origin: origin,
-          sourceName: built.sourceName,
-          entryIds: {entryId},
-        );
-        emitted = built;
-      } else {
-        prev.entryIds.add(entryId);
-        if (prev.origin == origin && prev.sourceName != null) {
-          emitted = TrackFailed(
-            prev.title,
-            sourceName: prev.sourceName,
-            cause: built.cause,
-            code: built.code,
-            count: prev.entryIds.length,
-            retry: built.retry,
-          );
-        } else {
-          // Mixed origins keep the first skipped title with neutral wording.
-          _firstGone = (
-            title: prev.title,
-            origin: null,
-            sourceName: null,
-            entryIds: prev.entryIds,
-          );
-          emitted = TrackSkipped(
-            prev.title,
-            UnplayableReason.missing,
-            prev.entryIds.length,
-          );
-        }
-      }
-    } else {
-      _firstGone = null;
-      emitted = built;
-    }
-    _notice(emitted);
-  }
-
-  /// The track-level failure path: one [TrackFailed] notice, the entry is
-  /// marked bad and the queue moves on (the same for files and remote tracks).
-  Future<void> _skipFailed(
-    EngineToken token, {
-    RemoteOrigin? origin,
-    required TrackFailed Function(String title) notice,
-  }) async {
-    final item = _queue.items.where((i) => i.entryId == token.entryId);
-    final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
-    if (_abandoned) return;
-    _emitTrackFailureNotice(token.entryId, notice(title), origin: origin);
-    _failuresInRow++;
-    _bad.add(token.entryId);
-    if (_failuresInRow >= _queue.length) {
-      _intent = PlayIntent.stopped;
-      return;
-    }
-    if (token == _handedNext) {
-      // mpv left the current and could not open the next: it is empty. Make
-      // the failed entry current; the reconcile skips it and loads the one
-      // after it.
-      _makeHandedNextCurrent(token);
-      return;
-    }
-    if (token == _loaded) {
-      final i = await _stepIndex(auto: false);
-      if (_abandoned) return;
-      if (i == null) {
-        _intent = PlayIntent.stopped;
-        return;
-      }
-      _jump(i, user: false, notifyRepeatDrop: false);
-      final next = _handedNext;
-      if (next != null && next.entryId == _queue.currentItem?.entryId) {
-        _pairedFailureToken = next;
-      }
-    }
   }
 
   Future<void> _onEnded() async {

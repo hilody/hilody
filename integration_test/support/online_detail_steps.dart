@@ -2,7 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/menus/more_button.dart';
 import 'package:hilody/src/online/ui/detail/online_artist_page.dart';
+import 'package:hilody/src/online/ui/detail/detail_hero_actions.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +60,17 @@ Finder iconTip(String tip) => find.byWidgetPredicate(
       (w is KIconButton && w.tooltip == tip) ||
       (w is IconButton && w.tooltip == tip),
 );
+
+/// Opens the ⋮ of the page's hero (the rows have their own).
+Future<void> openPageMenu(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(DetailHeroActions),
+      matching: find.byType(LibraryMoreButton),
+    ),
+  );
+  await pumpFor(tester, 600);
+}
 
 Finder get songRows => find.byType(OnlineCardRow);
 

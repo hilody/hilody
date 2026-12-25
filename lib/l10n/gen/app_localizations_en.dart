@@ -1146,6 +1146,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSkippedUnreadable(String title) {
+    return 'Skipped “$title”: Hilody can’t read the file yet';
+  }
+
+  @override
+  String playbackNoticeSkippedUnreadableMany(String title, String others) {
+    return 'Skipped “$title” and $others more: Hilody can’t read the files yet';
+  }
+
+  @override
+  String get playbackNoticeNextSong => 'Next song';
+
+  @override
+  String get playbackNoticeRescan => 'Scan again';
+
+  @override
+  String playbackNoticeStoppedMissing(String title) {
+    return 'Can’t find the file of “$title”.';
+  }
+
+  @override
+  String playbackNoticeStoppedUnreadable(String title) {
+    return 'Hilody can’t read the file of “$title” yet.';
+  }
+
+  @override
+  String get playbackNoticeStoppedRow =>
+      '3 songs in a row couldn’t play: paused.';
+
+  @override
+  String get playbackNoticeStoppedRowMissing =>
+      '3 files in a row weren’t found: paused.';
+
+  @override
   String playbackNoticeSkippedRemoved(String title) {
     return 'Skipped “$title”: its plugin was removed';
   }
@@ -1508,6 +1542,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackEqHeadphonesRetry => 'Retry';
+
+  @override
+  String get playbackNoticePausedSilence => 'Paused because the sound is off';
+
+  @override
+  String get playbackNoticeSettings => 'Settings';
 
   @override
   String get libraryTabSongs => 'Songs';
@@ -4318,6 +4358,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistPickerNewHint => 'Created when you press Add';
+
+  @override
+  String playlistPickerEmpty(String button) {
+    return 'No playlists yet. Press “$button” above to create one.';
+  }
 
   @override
   String get playlistPickerHasThis => 'has this song';
@@ -8560,6 +8605,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savedQueueRemoveFailed => 'Couldn\'t remove the missing songs';
+
+  @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Playing · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Paused · $songs';
+  }
 
   @override
   String get lyricsLabelTagSynced => 'Lyrics in tag · Synced';
@@ -15770,16 +15825,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineTabsScrollForward => 'Scroll tabs forward';
 
   @override
-  String get onlineKindRadio => 'Radio';
-
-  @override
   String get onlineAddTo => 'Add to…';
 
   @override
-  String get onlineCopyLink => 'Copy link';
+  String get onlinePageRadio => 'Start radio';
 
   @override
-  String get onlineLinkCopied => 'Link copied';
+  String onlinePageRadioHint(String title, String source) {
+    return 'Songs like “$title” on $source';
+  }
+
+  @override
+  String get onlineArtistShuffle => 'Shuffle';
 
   @override
   String get onlineMenuCopyLink => 'Copy link';
@@ -16451,6 +16508,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String cloudGone(Object name) {
     return 'No longer on $name';
+  }
+
+  @override
+  String cloudUnsupported(Object name) {
+    return 'Not supported in this version · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'This version of Hilody doesn’t support the account “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'This version of Hilody doesn’t support this type of account.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'The account “$name” needs Hilody Pro.';
   }
 
   @override

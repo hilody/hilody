@@ -200,7 +200,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Connection recovery:** a successful stream open, online browse or retry
   clears the account's stale unreachable status immediately. Dimmed unreachable
   songs still attempt playback on tap, swipe, grid card, and queue row. Offline,
-  login, removed and gone rows keep their existing actions.
+  login, removed and gone rows keep their existing actions. An `unusable` row
+  (`cloudTrackBlock`) says why (not in this build, or needs Hilody Pro) in the
+  secondary colour and has no button; a removed account of such a source is not
+  offered "Add again". A gone row is checked again on a tap only when its source
+  `refreshesSongs`.
 
 ## Playback, play touch, and lyrics
 
@@ -226,8 +230,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
   logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
-  and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
-  throttle. For rows of a source that `hasFileNames`, missing `cover_key` with a
+  and tapping a dimmed gone row (`cloudGoneRetryProvider`) share this
+  throttle. A blocked source (`cloudSourceBlockProvider`) is asked for no song
+  and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
@@ -295,8 +300,8 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   non-ReplayGain `extra_tags` keys inside the transaction, `SourceError.trackGone`
   (Subsonic code 70) -> `cloud_gone`,
   keeps membership/ratings/status, notifies `TrackNameTable` updates and
-  resolves affected album grouping on write). A `trackGone` stream error in
-  `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
+  resolves affected album grouping on write). A `trackGone` stream error of a
+  source that `refreshesSongs`, in `CloudRemotePlayback`, also marks the track `cloud_gone` before failing open
   or mid-stream so the row dims immediately while staying in the Library.
 
 ## WebDAV adapter and range tags
@@ -491,8 +496,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `OnlineLibraryLocators.read` (`cloudLibraryLocatorsProvider` in
   `cloud_play.dart`): adding calls `browseTrackWriterProvider.addToLibrary` with
   a plain toast, removing runs `removeFromLibraryAndSay`. On Subsonic album and
-  playlist card menus (`openCloudCardMenu`) and detail "Add to…" menus
-  (`openCloudAddToMenu`), `cloud_saved_actions.dart` reads saved state via
+  playlist card menus (`openCloudCardMenu`) and the detail page ⋮
+  (`openCloudPageMenu`, the same rows without radio and link rows), `cloud_saved_actions.dart` reads saved state via
   `savedItemsProvider.savedRemoteIds` (`menuLoadLimit` timeout; errors or
   timeouts omit the row and log type only): unsaved saves via
   `browseTrackWriterProvider.saveItem` + `saveItemAndSay` (deduped, cap

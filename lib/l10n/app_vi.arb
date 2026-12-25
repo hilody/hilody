@@ -706,6 +706,45 @@
       }
     }
   },
+  "playbackNoticeSkippedUnreadable": "Bỏ qua “{title}”: Hilody chưa đọc được tệp",
+  "@playbackNoticeSkippedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedUnreadableMany": "Bỏ qua “{title}” và {others} bài nữa: Hilody chưa đọc được tệp",
+  "@playbackNoticeSkippedUnreadableMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeNextSong": "Bài kế",
+  "playbackNoticeRescan": "Quét lại",
+  "playbackNoticeStoppedMissing": "Không tìm thấy tệp của “{title}”.",
+  "@playbackNoticeStoppedMissing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedUnreadable": "Hilody chưa đọc được tệp “{title}”.",
+  "@playbackNoticeStoppedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRow": "3 bài liền không phát được: đã tạm dừng.",
+  "playbackNoticeStoppedRowMissing": "3 bài liền không tìm thấy tệp: đã tạm dừng.",
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {
@@ -988,6 +1027,8 @@
   "playbackEqHeadphonesFetching": "Đang tải số…",
   "playbackEqHeadphonesFailed": "Không tải được số của tai nghe này.",
   "playbackEqHeadphonesRetry": "Thử lại",
+  "playbackNoticePausedSilence": "Đã tạm dừng vì tắt tiếng",
+  "playbackNoticeSettings": "Cài đặt",
   "libraryTabSongs": "Bài hát",
   "libraryTabAlbums": "Album",
   "libraryShelfSeeAll": "Xem tất cả",
@@ -2736,6 +2777,14 @@
   "playlistPickerNewConfirm": "Thêm vào danh sách",
   "playlistPickerNewBadge": "Mới",
   "playlistPickerNewHint": "Tạo khi bấm Thêm",
+  "playlistPickerEmpty": "Chưa có playlist nào. Bấm “{button}” ở trên để tạo.",
+  "@playlistPickerEmpty": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPickerHasThis": "đã có bài này",
   "playlistPickerHasSome": "đã có {have} / {total} bài",
   "@playlistPickerHasSome": {
@@ -6024,6 +6073,22 @@
     }
   },
   "savedQueueRemoveFailed": "Không bỏ được các bài không còn",
+  "savedQueueLivePlaying": "Đang phát · {songs}",
+  "@savedQueueLivePlaying": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueueLivePaused": "Tạm dừng · {songs}",
+  "@savedQueueLivePaused": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsLabelTagSynced": "Lời trong tag · Đồng bộ",
   "lyricsLabelTagPlain": "Lời trong tag · Thường",
   "lyricsLabelLrcSynced": "Tệp .lrc · Đồng bộ",
@@ -12046,10 +12111,20 @@
   "onlineTabsForwardTooltip": "Tab sau",
   "onlineTabsScrollBack": "Cuộn tab lùi",
   "onlineTabsScrollForward": "Cuộn tab tới",
-  "onlineKindRadio": "Radio",
   "onlineAddTo": "Thêm vào…",
-  "onlineCopyLink": "Sao chép liên kết",
-  "onlineLinkCopied": "Đã chép liên kết",
+  "onlinePageRadio": "Phát radio",
+  "onlinePageRadioHint": "Bài giống “{title}” trên {source}",
+  "@onlinePageRadioHint": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineArtistShuffle": "Ngẫu nhiên",
   "onlineMenuCopyLink": "Sao chép link",
   "onlineMenuLinkCopied": "Đã chép link",
   "onlineSourceLine": "Từ {source} · plugin {source}",
@@ -12411,6 +12486,10 @@
   "cloudSignIn": "Đăng nhập",
   "cloudNetwork": "Cần mạng",
   "cloudGone": "Không còn trên {name}",
+  "cloudUnsupported": "Bản này không hỗ trợ · {name}",
+  "cloudUnsupportedTap": "Bản Hilody này không hỗ trợ tài khoản “{name}”.",
+  "cloudUnsupportedKind": "Bản Hilody này không hỗ trợ loại tài khoản này.",
+  "cloudNeedsProTap": "Tài khoản “{name}” cần Hilody Pro.",
   "cloudTags": "Chưa đọc tag",
   "cloudTrackId": "Mã bài",
   "cloudTagsHint": "Tên bài lấy từ tên tệp. Nghệ sĩ, album, bìa và thời lượng có sau khi Hilody đọc tag của tệp trên {name}.",

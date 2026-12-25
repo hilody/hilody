@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
 import '../../extension/domain/local_copies.dart';
+import '../../extension/state/extension_providers.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/remote_covers.dart'
     show DoneRemoteCoverLoad, remoteCoverOfTrack;
@@ -16,8 +17,10 @@ import '../data/db_track_title_lookup.dart';
 import '../data/play_log_writer.dart';
 import '../data/remote_duration_writer.dart';
 import '../data/local_copy_resolver.dart';
+import '../data/local_file_check_io.dart';
 import '../data/playable_resolver.dart';
 import '../data/queue_repository.dart';
+import '../domain/local_file_check.dart';
 import '../domain/playable.dart';
 import '../domain/playback_focus.dart';
 import '../domain/remote_duration_store.dart';
@@ -73,6 +76,9 @@ final playableResolverProvider = Provider<PlayableResolver>((ref) {
   final inner = LocalPlayableResolver(
     db,
     remote: ref.read(remotePlaybackProvider),
+    // Read, not watched: the resolver lives as long as the app.
+    blockOf: (kind) =>
+        ref.mounted ? ref.read(cloudSourceBlockProvider(kind)) : null,
   );
   final copies = ref.watch(localCopiesProvider);
   if (copies == null) return inner;
@@ -90,6 +96,10 @@ final playLogWriterProvider = Provider<PlayLogWriter>(
 
 final remoteDurationStoreProvider = Provider<RemoteDurationStore>(
   (ref) => RemoteDurationWriter(ref.watch(appDatabaseProvider)),
+);
+
+final localFileCheckProvider = Provider<LocalFileCheck>(
+  (ref) => checkLocalFile,
 );
 
 final trackTitleLookupProvider = Provider<TrackTitleLookup>(

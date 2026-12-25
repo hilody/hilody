@@ -1,0 +1,40 @@
+import 'playback_notice.dart';
+
+/// What kind of thing stopped a song from playing.
+enum PlayFailureKind {
+  fileMissing,
+  fileUnreadable,
+  gone,
+  format,
+  refused,
+  busy,
+  offline,
+}
+
+/// Why a song could not play; [sourceName] is set for a song of a source.
+final class PlayFailure {
+  const PlayFailure(this.kind, {this.sourceName, this.code, this.cause});
+
+  final PlayFailureKind kind;
+  final String? sourceName;
+
+  /// Short code such as `403` (never a URL or host).
+  final String? code;
+
+  /// The source's own reason; the words of a refusal depend on it.
+  final RemoteFailureCause? cause;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlayFailure &&
+      other.kind == kind &&
+      other.sourceName == sourceName &&
+      other.code == code &&
+      other.cause == cause;
+
+  @override
+  int get hashCode => Object.hash(kind, sourceName, code, cause);
+
+  @override
+  String toString() => 'PlayFailure(${kind.name}, $code)';
+}

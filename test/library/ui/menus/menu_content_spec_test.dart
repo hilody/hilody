@@ -68,7 +68,8 @@ int _groupBucket(MenuItemId id) => switch (id) {
   MenuItemId.lyrics ||
   MenuItemId.select ||
   MenuItemId.ai ||
-  MenuItemId.playlistAskAi => 3,
+  MenuItemId.playlistAskAi ||
+  MenuItemId.playlistEdit => 3,
   MenuItemId.goTo || MenuItemId.copy => 4,
   MenuItemId.advanced => 5,
   MenuItemId.playlistRemove || MenuItemId.removeFromQueue => 6,

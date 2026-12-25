@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -364,6 +367,46 @@ void main() {
     }
   }
 
+  for (final order in [
+    ['Quét lại', 'Bài kế'],
+    ['Bài kế', 'Quét lại'],
+    ['Quét lại', 'Close'],
+    ['Close', 'Bài kế'],
+  ]) {
+    testWidgets('only the first of quick taps counts: $order', (tester) async {
+      final calls = <String>[];
+      final messenger = await _pumpMessenger(tester);
+      final shown = showAppSnackBarOn(
+        messenger,
+        'Removed',
+        actionLabel: 'Quét lại',
+        onAction: () => calls.add('Quét lại'),
+        secondActionLabel: 'Bài kế',
+        onSecondAction: () => calls.add('Bài kế'),
+        onClosedWithoutAction: () => calls.add('Close'),
+        persistent: true,
+      );
+      SnackBarClosedReason? reason;
+      unawaited(shown.closed.then((r) => reason = r));
+      await tester.pumpAndSettle();
+      for (final label in order) {
+        await tester.tap(
+          label == 'Close' ? find.byType(KIconButton) : _button(label),
+          warnIfMissed: false,
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      expect(calls, [order.first]);
+      expect(
+        reason,
+        order.first == 'Close'
+            ? SnackBarClosedReason.dismiss
+            : SnackBarClosedReason.action,
+      );
+    });
+  }
+
   for (final size in [const Size(360, 640), const Size(640, 360)]) {
     testWidgets('two actions fit at ${size.width.round()}x'
         '${size.height.round()} with 200 % text', (tester) async {
@@ -398,6 +441,201 @@ void main() {
       }
       expect((Offset.zero & size).intersect(surface), surface);
     });
+  }
+
+  for (final actions in [0, 1, 2]) {
+    testWidgets('screen readers read a bar that stays, $actions actions', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final messenger = await _pumpMessenger(tester);
+      showAppSnackBarOn(
+        messenger,
+        'Paused message',
+        actionLabel: actions > 0 ? 'Retry' : null,
+        onAction: actions > 0 ? () {} : null,
+        secondActionLabel: actions > 1 ? 'Next' : null,
+        onSecondAction: actions > 1 ? () {} : null,
+        persistent: true,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.semantics.byPredicate(
+          (node) =>
+              node.flagsCollection.isLiveRegion &&
+              node.label == 'Paused message',
+        ),
+        findsOne,
+      );
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('closePersistentSnackBar takes only a persistent bar on screen', (
+    tester,
+  ) async {
+    final messenger = await _pumpMessenger(tester);
+    expect(closePersistentSnackBar(messenger), isFalse);
+    showAppSnackBarOn(messenger, 'Toast');
+    await tester.pumpAndSettle();
+    expect(closePersistentSnackBar(messenger), isFalse, reason: '4 s toast');
+    var closed = 0;
+    showAppSnackBarOn(
+      messenger,
+      'Stays',
+      onClosedWithoutAction: () => closed++,
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    expect(closePersistentSnackBar(messenger), isTrue);
+    expect(closePersistentSnackBar(messenger), isFalse, reason: 'leaving');
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsNothing);
+    expect(closed, 1);
+    expect(closePersistentSnackBar(messenger), isFalse);
+  });
+
+  testWidgets('a swiped away bar leaves nothing for Esc to close', (
+    tester,
+  ) async {
+    final messenger = await _pumpMessenger(tester);
+    showAppSnackBarOn(messenger, 'Stays', persistent: true);
+    await tester.pumpAndSettle();
+    await tester.fling(find.text('Stays'), const Offset(0, 100), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsNothing);
+    expect(closePersistentSnackBar(messenger), isFalse);
+  });
+
+  testWidgets('Esc with the focus on a button of the bar closes it and '
+      'claims the press', (tester) async {
+    final messenger = await _pumpMessenger(tester);
+    var action = 0;
+    showAppSnackBarOn(
+      messenger,
+      'Stays',
+      actionLabel: 'Retry',
+      onAction: () => action++,
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('Retry'))).requestFocus();
+    await tester.pump();
+    var later = 0;
+    bool goBack(KeyEvent event) {
+      if (event is KeyDownEvent) KEscClaim.later(event, () => later++);
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(goBack);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(goBack));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsNothing);
+    expect(action, 0);
+    expect(later, 0);
+  });
+
+  testWidgets('an Esc claimed by someone else leaves the bar', (tester) async {
+    final messenger = await _pumpMessenger(tester);
+    showAppSnackBarOn(
+      messenger,
+      'Stays',
+      actionLabel: 'Retry',
+      onAction: () {},
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('Retry'))).requestFocus();
+    await tester.pump();
+    bool claim(KeyEvent event) {
+      if (event is KeyDownEvent) KEscClaim.take(event);
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(claim);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(claim));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsOneWidget);
+  });
+
+  // The mobile shell stands its dock in the scaffold; the desktop one puts the
+  // player bar in the notice's inset.
+  // A system inset taller than the dock's own gap lifts the dock.
+  for (final (size, dock, inset, system) in [
+    (const Size(360, 320), 140.0, const EdgeInsets.fromLTRB(15, 5, 15, 8), 0.0),
+    (
+      const Size(360, 320),
+      156.0,
+      const EdgeInsets.fromLTRB(15, 5, 15, 8),
+      24.0,
+    ),
+    (
+      const Size(360, 320),
+      180.0,
+      const EdgeInsets.fromLTRB(15, 5, 15, 8),
+      48.0,
+    ),
+    (const Size(800, 200), 0.0, const EdgeInsets.fromLTRB(16, 0, 16, 88), 0.0),
+  ]) {
+    for (final actions in [0, 1, 2]) {
+      testWidgets('a long message scrolls at ${size.width.round()}x'
+          '${size.height.round()} with 200 % text, $actions actions, '
+          '${system.round()} dp system inset', (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1
+          ..padding = FakeViewPadding(bottom: system)
+          ..viewPadding = FakeViewPadding(bottom: system);
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        late ScaffoldMessengerState messenger;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              snackBarTheme: SnackBarThemeData(insetPadding: inset),
+            ),
+            home: Builder(
+              builder: (context) {
+                messenger = ScaffoldMessenger.of(context);
+                return Scaffold(bottomNavigationBar: SizedBox(height: dock));
+              },
+            ),
+          ),
+        );
+        final message = 'Không tìm thấy tệp của ${'Đường về nhà ' * 4}.';
+        showAppSnackBarOn(
+          messenger,
+          message,
+          actionLabel: actions > 0 ? 'Lại' : null,
+          onAction: actions > 0 ? () {} : null,
+          secondActionLabel: actions > 1 ? 'Kế' : null,
+          onSecondAction: actions > 1 ? () {} : null,
+          persistent: true,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final surface = tester.getRect(_surface);
+        expect(surface.top, greaterThanOrEqualTo(0));
+        for (final finder in [
+          if (actions > 0) _button('Lại'),
+          if (actions > 1) _button('Kế'),
+          find.byType(KIconButton),
+        ]) {
+          final rect = tester.getRect(finder);
+          expect(surface.intersect(rect), rect);
+        }
+        final scroll = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scroll.position.maxScrollExtent, greaterThan(0));
+      });
+    }
   }
 }
 

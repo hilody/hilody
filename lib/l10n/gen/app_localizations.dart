@@ -1714,6 +1714,54 @@ abstract class AppLocalizations {
   /// **'{source} is slow to answer, still loading…'**
   String playbackNoticeSourceSlow(String source);
 
+  /// No description provided for @playbackNoticeSkippedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: Hilody can’t read the file yet'**
+  String playbackNoticeSkippedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeSkippedUnreadableMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: Hilody can’t read the files yet'**
+  String playbackNoticeSkippedUnreadableMany(String title, String others);
+
+  /// No description provided for @playbackNoticeNextSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Next song'**
+  String get playbackNoticeNextSong;
+
+  /// No description provided for @playbackNoticeRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get playbackNoticeRescan;
+
+  /// No description provided for @playbackNoticeStoppedMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find the file of “{title}”.'**
+  String playbackNoticeStoppedMissing(String title);
+
+  /// No description provided for @playbackNoticeStoppedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t read the file of “{title}” yet.'**
+  String playbackNoticeStoppedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeStoppedRow.
+  ///
+  /// In en, this message translates to:
+  /// **'3 songs in a row couldn’t play: paused.'**
+  String get playbackNoticeStoppedRow;
+
+  /// No description provided for @playbackNoticeStoppedRowMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'3 files in a row weren’t found: paused.'**
+  String get playbackNoticeStoppedRowMissing;
+
   /// No description provided for @playbackNoticeSkippedRemoved.
   ///
   /// In en, this message translates to:
@@ -2319,6 +2367,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get playbackEqHeadphonesRetry;
+
+  /// No description provided for @playbackNoticePausedSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused because the sound is off'**
+  String get playbackNoticePausedSilence;
+
+  /// No description provided for @playbackNoticeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get playbackNoticeSettings;
 
   /// No description provided for @libraryTabSongs.
   ///
@@ -5479,6 +5539,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Created when you press Add'**
   String get playlistPickerNewHint;
+
+  /// No description provided for @playlistPickerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet. Press “{button}” above to create one.'**
+  String playlistPickerEmpty(String button);
 
   /// No description provided for @playlistPickerHasThis.
   ///
@@ -11213,6 +11279,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t remove the missing songs'**
   String get savedQueueRemoveFailed;
+
+  /// No description provided for @savedQueueLivePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing · {songs}'**
+  String savedQueueLivePlaying(String songs);
+
+  /// No description provided for @savedQueueLivePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · {songs}'**
+  String savedQueueLivePaused(String songs);
 
   /// No description provided for @lyricsLabelTagSynced.
   ///
@@ -21763,29 +21841,29 @@ abstract class AppLocalizations {
   /// **'Scroll tabs forward'**
   String get onlineTabsScrollForward;
 
-  /// No description provided for @onlineKindRadio.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio'**
-  String get onlineKindRadio;
-
   /// No description provided for @onlineAddTo.
   ///
   /// In en, this message translates to:
   /// **'Add to…'**
   String get onlineAddTo;
 
-  /// No description provided for @onlineCopyLink.
+  /// No description provided for @onlinePageRadio.
   ///
   /// In en, this message translates to:
-  /// **'Copy link'**
-  String get onlineCopyLink;
+  /// **'Start radio'**
+  String get onlinePageRadio;
 
-  /// No description provided for @onlineLinkCopied.
+  /// No description provided for @onlinePageRadioHint.
   ///
   /// In en, this message translates to:
-  /// **'Link copied'**
-  String get onlineLinkCopied;
+  /// **'Songs like “{title}” on {source}'**
+  String onlinePageRadioHint(String title, String source);
+
+  /// No description provided for @onlineArtistShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get onlineArtistShuffle;
 
   /// No description provided for @onlineMenuCopyLink.
   ///
@@ -22752,6 +22830,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No longer on {name}'**
   String cloudGone(Object name);
+
+  /// No description provided for @cloudUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supported in this version · {name}'**
+  String cloudUnsupported(Object name);
+
+  /// No description provided for @cloudUnsupportedTap.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support the account “{name}”.'**
+  String cloudUnsupportedTap(Object name);
+
+  /// No description provided for @cloudUnsupportedKind.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support this type of account.'**
+  String get cloudUnsupportedKind;
+
+  /// No description provided for @cloudNeedsProTap.
+  ///
+  /// In en, this message translates to:
+  /// **'The account “{name}” needs Hilody Pro.'**
+  String cloudNeedsProTap(Object name);
 
   /// No description provided for @cloudTags.
   ///

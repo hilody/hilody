@@ -1057,6 +1057,40 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSkippedUnreadable(String title) {
+    return 'Bỏ qua “$title”: Hilody chưa đọc được tệp';
+  }
+
+  @override
+  String playbackNoticeSkippedUnreadableMany(String title, String others) {
+    return 'Bỏ qua “$title” và $others bài nữa: Hilody chưa đọc được tệp';
+  }
+
+  @override
+  String get playbackNoticeNextSong => 'Bài kế';
+
+  @override
+  String get playbackNoticeRescan => 'Quét lại';
+
+  @override
+  String playbackNoticeStoppedMissing(String title) {
+    return 'Không tìm thấy tệp của “$title”.';
+  }
+
+  @override
+  String playbackNoticeStoppedUnreadable(String title) {
+    return 'Hilody chưa đọc được tệp “$title”.';
+  }
+
+  @override
+  String get playbackNoticeStoppedRow =>
+      '3 bài liền không phát được: đã tạm dừng.';
+
+  @override
+  String get playbackNoticeStoppedRowMissing =>
+      '3 bài liền không tìm thấy tệp: đã tạm dừng.';
+
+  @override
   String playbackNoticeSkippedRemoved(String title) {
     return 'Bỏ qua “$title”: plugin đã gỡ';
   }
@@ -1413,6 +1447,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackEqHeadphonesRetry => 'Thử lại';
+
+  @override
+  String get playbackNoticePausedSilence => 'Đã tạm dừng vì tắt tiếng';
+
+  @override
+  String get playbackNoticeSettings => 'Cài đặt';
 
   @override
   String get libraryTabSongs => 'Bài hát';
@@ -3932,6 +3972,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playlistPickerNewHint => 'Tạo khi bấm Thêm';
+
+  @override
+  String playlistPickerEmpty(String button) {
+    return 'Chưa có playlist nào. Bấm “$button” ở trên để tạo.';
+  }
 
   @override
   String get playlistPickerHasThis => 'đã có bài này';
@@ -7753,6 +7798,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get savedQueueRemoveFailed => 'Không bỏ được các bài không còn';
+
+  @override
+  String savedQueueLivePlaying(String songs) {
+    return 'Đang phát · $songs';
+  }
+
+  @override
+  String savedQueueLivePaused(String songs) {
+    return 'Tạm dừng · $songs';
+  }
 
   @override
   String get lyricsLabelTagSynced => 'Lời trong tag · Đồng bộ';
@@ -14567,16 +14622,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineTabsScrollForward => 'Cuộn tab tới';
 
   @override
-  String get onlineKindRadio => 'Radio';
-
-  @override
   String get onlineAddTo => 'Thêm vào…';
 
   @override
-  String get onlineCopyLink => 'Sao chép liên kết';
+  String get onlinePageRadio => 'Phát radio';
 
   @override
-  String get onlineLinkCopied => 'Đã chép liên kết';
+  String onlinePageRadioHint(String title, String source) {
+    return 'Bài giống “$title” trên $source';
+  }
+
+  @override
+  String get onlineArtistShuffle => 'Ngẫu nhiên';
 
   @override
   String get onlineMenuCopyLink => 'Sao chép link';
@@ -15232,6 +15289,25 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String cloudGone(Object name) {
     return 'Không còn trên $name';
+  }
+
+  @override
+  String cloudUnsupported(Object name) {
+    return 'Bản này không hỗ trợ · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'Bản Hilody này không hỗ trợ tài khoản “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'Bản Hilody này không hỗ trợ loại tài khoản này.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'Tài khoản “$name” cần Hilody Pro.';
   }
 
   @override

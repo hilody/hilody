@@ -5,6 +5,9 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody/src/shell/ui/desktop_sidebar.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
@@ -80,6 +83,52 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
       expect(_location(tester), isNot(_songs));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+    });
+  }
+
+  // With the focus left in Now Playing, its own Esc handler answers, not the
+  // shell's global one.
+  for (final (nowPlaying, focused) in [
+    (false, false),
+    (true, false),
+    (true, true),
+  ]) {
+    testWidgets('Esc closes a notice that stays before the Queue'
+        '${nowPlaying ? ' and Now Playing' : ''}'
+        '${focused ? ', focus in Now Playing' : ''}', (tester) async {
+      final c = await pumpHilodyApp(tester, width: 1280, height: 800);
+      await _go(tester, '/library/albums');
+      await _go(tester, _songs);
+      c.read(rightPanelProvider.notifier).show(RightPanelKind.queue);
+      if (nowPlaying) c.read(nowPlayingPanelProvider.notifier).open();
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
+      showAppSnackBarOn(
+        ScaffoldMessenger.of(
+          tester.element(find.byType(DesktopSidebar, skipOffstage: false)),
+        ),
+        'Stays',
+        persistent: true,
+      );
+      await tester.pumpAndSettle();
+      if (!focused) FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
+      expect(find.text('Stays'), findsNothing);
+      expect(c.read(rightPanelProvider), RightPanelKind.queue);
+      expect(c.read(nowPlayingPanelProvider).open, nowPlaying);
+      expect(_location(tester), _songs);
+
+      // The notice is gone: the next Esc is the Queue's again.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
+      expect(c.read(rightPanelProvider), RightPanelKind.closed);
+      expect(c.read(nowPlayingPanelProvider).open, nowPlaying);
+      expect(_location(tester), _songs);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 6));

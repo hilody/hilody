@@ -36,4 +36,29 @@ void main() {
       expect(after.last.cloudGone, isFalse);
     },
   );
+
+  test('every cloud kind has an account identity, a plugin row none', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final cloud = await addSource(db, kind: 'telegram', root: '');
+    final plugin = await addSource(db, kind: SourceKind.plugin, root: 'i');
+    final infos = await loadTrackInfos(db, [
+      TrackId(await addTrack(db, cloud, locator: 'a.mp3')),
+      TrackId(
+        await addTrack(db, plugin, locator: 'p', status: TrackStatus.remote),
+      ),
+    ]);
+    final source = await (db.select(
+      db.sources,
+    )..where((s) => s.id.equals(cloud))).getSingle();
+    expect(
+      (infos.first.cloudSourceUid, infos.first.cloudSourceKind),
+      (source.uid, 'telegram'),
+    );
+    expect(infos.first.remote, isNull);
+    expect(
+      (infos.last.cloudSourceUid, infos.last.cloudSourceKind),
+      (null, null),
+    );
+  });
 }

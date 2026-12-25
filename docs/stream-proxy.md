@@ -255,7 +255,9 @@ appear on the loopback wire).
 - **Open, sniff, serving (`cloud_remote_playback.dart`, `cloud_route_handler.dart`):**
   refuses stale-port URLs after fallback rebind (`serverDown`); queries
   `(locator, size_bytes, status, scan_error)` once (missing/`cloud_gone`/other
-  status -> `track`/`gone`); sniffs first chunk with `sniffMedia` +
+  status -> `track`/`gone`); a missing provider is `sourceRemoved` when the
+  account is gone or its source is not registered, `badAnswer` when the source
+  is misconfigured, else `authRequired`; sniffs first chunk with `sniffMedia` +
   `cloudSniffFormats` (`mp3`/`mov`/`flac`/`ogg`/`wav`/`aiff`/`ape`/`wv`/`dsf`/`aac`;
   ID3 skip also checks `flac`/`aac`; when the tag states too small a size, three
   chained layer III frames within 4 KiB after it count as `mp3`, for plugin

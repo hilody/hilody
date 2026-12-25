@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 
 import '../../support/blocked_source_support.dart';
@@ -50,6 +53,120 @@ void main() {
       );
     });
   }
+  TrackBlock cloudBlock(
+    CloudAvailability availability, {
+    CloudSourceBlock? block,
+    bool refreshesSongs = false,
+    AppLocalizations? l10n,
+    void Function(TrackId, String)? retryGone,
+  }) => trackBlockOf(
+    l10n ?? vi,
+    localSong(),
+    null,
+    cloud: (
+      uid: 'u',
+      kind: 'third-cloud',
+      name: 'Nhà',
+      availability: availability,
+      block: block,
+      refreshesSongs: refreshesSongs,
+    ),
+    open: (_, _, _) {},
+    reAdd: (_, _) {},
+    retryGone: retryGone,
+  )!;
+
+  const notRegistered = CloudSourceBlock.notRegistered;
+  const locked = CloudSourceBlock.locked;
+  for (final (state, why, line, message, action) in [
+    (
+      CloudAvailability.unusable,
+      notRegistered,
+      'Bản này không hỗ trợ · Nhà',
+      'Bản Hilody này không hỗ trợ tài khoản “Nhà”.',
+      null,
+    ),
+    (
+      CloudAvailability.unusable,
+      locked,
+      'Cần Hilody Pro · Nhà',
+      'Tài khoản “Nhà” cần Hilody Pro.',
+      null,
+    ),
+    (
+      CloudAvailability.removed,
+      null,
+      'Đã xoá tài khoản · Nhà',
+      'Nhà đã bị xoá',
+      'Thêm lại',
+    ),
+    (
+      CloudAvailability.removed,
+      notRegistered,
+      'Đã xoá tài khoản · Nhà',
+      'Bản Hilody này không hỗ trợ loại tài khoản này.',
+      null,
+    ),
+    (
+      CloudAvailability.removed,
+      locked,
+      'Đã xoá tài khoản · Nhà',
+      'Nhà đã bị xoá',
+      null,
+    ),
+  ]) {
+    test('${state.name} with block ${why?.name}', () {
+      final block = cloudBlock(state, block: why);
+      expect((block.line, block.message), (line, message));
+      expect(block.actionLabel, action);
+      expect(block.action == null, action == null);
+      expect(block.broken, isFalse);
+      expect(block.blocksPlayback, isTrue);
+    });
+  }
+
+  test('English words the blocked cloud states', () {
+    final unknown = cloudBlock(
+      CloudAvailability.unusable,
+      block: notRegistered,
+      l10n: en,
+    );
+    expect(
+      (unknown.line, unknown.message),
+      (
+        'Not supported in this version · Nhà',
+        'This version of Hilody doesn’t support the account “Nhà”.',
+      ),
+    );
+    expect(
+      cloudBlock(CloudAvailability.unusable, block: locked, l10n: en).message,
+      'The account “Nhà” needs Hilody Pro.',
+    );
+    expect(
+      cloudBlock(
+        CloudAvailability.removed,
+        block: notRegistered,
+        l10n: en,
+      ).message,
+      'This version of Hilody doesn’t support this type of account.',
+    );
+  });
+
+  test('a gone row is checked again only where songs can be refreshed', () {
+    final asked = <String>[];
+    void retry(TrackId id, String uid) => asked.add(uid);
+    cloudBlock(
+      CloudAvailability.gone,
+      refreshesSongs: true,
+      retryGone: retry,
+    ).onBlockedTap!();
+    expect(asked, ['u']);
+    expect(
+      cloudBlock(CloudAvailability.gone, retryGone: retry).onBlockedTap,
+      isNull,
+    );
+  });
+
   group('trackBlockOf', () {
     test('a song that plays has no block', () {
       expect(

@@ -166,9 +166,7 @@ void main() {
       expect(removals.calls, 0);
     });
 
-    testWidgets('a swipe either way past 70 % removes; less springs back', (
-      tester,
-    ) async {
+    testWidgets('a swipe past 40 % removes; less springs back', (tester) async {
       final removals = _Removals();
       await _pump(tester, edit: ValueNotifier(_edit(removals)));
       final card = find.byType(KMediaCard);
@@ -179,7 +177,8 @@ void main() {
       expect(removals.calls, 0);
       expect(tester.getTopLeft(card), home);
 
-      await tester.drag(card, const Offset(-340, 0));
+      final width = tester.getSize(card).width;
+      await tester.drag(card, Offset(-width * 0.5, 0));
       await tester.pumpAndSettle();
       expect(removals.calls, 1);
     });

@@ -140,6 +140,23 @@ void main() {
     expect(h.reader.stats, isEmpty);
   });
 
+  for (final reason in [
+    UnplayableReason.sourceNotRegistered,
+    UnplayableReason.sourceLocked,
+  ]) {
+    test(
+      'a song of a blocked source ($reason) keeps its lyrics order',
+      () async {
+        final id = await h.addTrackRow('a.flac');
+        h.resolver.answers[id] = Unplayable(reason);
+        final sub = await watch(id);
+        final read = await h.container.read(localLyricsReadProvider(id).future);
+        expect(read.unavailable, isNull);
+        expect(sub.read(), isNot(isA<LyricsUnavailable>()));
+      },
+    );
+  }
+
   test('an unknown track is unavailable', () async {
     h.resolver.answers[const TrackId(777)] = const Unplayable(
       UnplayableReason.unknownTrack,

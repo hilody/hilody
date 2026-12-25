@@ -17,17 +17,21 @@ import '../../playback/domain/remote_origin.dart';
 import '../../playback/domain/repeat_mode.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
+import '../../playback/ui/playback_settings_link.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
+import '../../library/state/scan_providers.dart';
+import '../../playback/domain/play_failure.dart';
 import 'playback_loading_announcer.dart';
 import 'repeat_notice_toast.dart';
 
 typedef OpenCloudAccount = void Function(String kind, String uid);
 
-final openCloudAccountProvider = Provider.family<OpenCloudAccount, GoRouter>(
-  (ref, router) =>
-      (kind, uid) => router.go('/online'),
-);
+final openCloudAccountProvider = Provider.autoDispose
+    .family<OpenCloudAccount, GoRouter>(
+      (ref, router) =>
+          (kind, uid) => router.go('/online'),
+    );
 
 final _log = Logger('PlaybackNotice');
 
@@ -66,6 +70,10 @@ class PlaybackNoticeListenerState
   /// load ends.
   _TrackedBar? _slowBar;
 
+  /// The last "skipped" bar, closed before a newer one or the stop notice:
+  /// bars that queue up behind it would otherwise show for their full time.
+  _TrackedBar? _skipBar;
+
   /// A pausing notice bar, kept until dismissed, acted on, replaced, or
   /// playback starts again.
   _TrackedBar? _pauseBar;
@@ -87,6 +95,11 @@ class PlaybackNoticeListenerState
     final controller = ref.read(playerControllerProvider);
     _subscription = controller.notices.listen((notice) {
       if (!mounted) return;
+      // A pause while the app is away is not told when it is opened again.
+      if (notice is PausedForSilence &&
+          appHidden(WidgetsBinding.instance.lifecycleState)) {
+        return;
+      }
       if (notice is SourceSlow &&
           !slowNoticeStillUseful(
             lifecycle: WidgetsBinding.instance.lifecycleState,
@@ -99,11 +112,17 @@ class PlaybackNoticeListenerState
         _showSlow(notice);
         return;
       }
-      if (noticeStaysUntilDismissed(notice)) {
+      // A silence pause times out by itself, and also closes on Play.
+      if (noticeStaysUntilDismissed(notice) || notice is PausedForSilence) {
+        _closeSkip();
         _showPause(notice);
         return;
       }
       _pauseBar = null;
+      if (notice is TrackSkipped || notice is TrackFailed) {
+        _showSkip(notice);
+        return;
+      }
       showPlaybackNotice(context, notice);
     });
     // The wait it tells about is over (sound came, pause, stop): hide it.
@@ -179,6 +198,29 @@ class PlaybackNoticeListenerState
     if (bar != null && mounted) bar.end();
   }
 
+  void _showSkip(PlaybackNotice notice) {
+    _closeSkip();
+    late final _TrackedBar skip;
+    final controller = _showStandardNotice(
+      context,
+      notice,
+      wrapContent: (text) => Builder(
+        builder: (_) {
+          skip.reachedScreen();
+          return text;
+        },
+      ),
+    );
+    skip = _TrackedBar(controller);
+    _skipBar = skip;
+  }
+
+  void _closeSkip() {
+    final bar = _skipBar;
+    _skipBar = null;
+    if (bar != null && mounted) bar.end();
+  }
+
   void _showPause(PlaybackNotice notice) {
     final player = ref.read(playerControllerProvider);
     final entryId = player.queueState.currentItem?.entryId;
@@ -231,12 +273,14 @@ bool slowNoticeStillUseful({
   required AppLifecycleState? lifecycle,
   required PlaybackLoading loading,
 }) {
-  final hidden =
-      lifecycle == AppLifecycleState.hidden ||
-      lifecycle == AppLifecycleState.paused ||
-      lifecycle == AppLifecycleState.detached;
-  return !hidden && loading.kind != LoadingKind.none;
+  return !appHidden(lifecycle) && loading.kind != LoadingKind.none;
 }
+
+/// Whether nothing of the app is on screen.
+bool appHidden(AppLifecycleState? lifecycle) =>
+    lifecycle == AppLifecycleState.hidden ||
+    lifecycle == AppLifecycleState.paused ||
+    lifecycle == AppLifecycleState.detached;
 
 /// Shows [notice] as a snack bar: its words, and its action when it has one.
 /// A rate-limit pause counts down in the bar and stays until the count ends.
@@ -286,7 +330,6 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
     case NoticeAction.retry:
       label = l10n.playbackNoticeRetry;
       final retry = switch (notice) {
-        TrackFailed(:final retry) => retry,
         PausedOffline(:final retry) => retry,
         PausedSourceBusy(:final retry) => retry,
         _ => null,
@@ -298,18 +341,35 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
             };
     case NoticeAction.openSettings:
       final router = GoRouter.maybeOf(context);
-      if (notice is PausedNeedsConfig && router != null) {
+      if (notice is PausedForSilence && router != null) {
         final container = ProviderScope.containerOf(context, listen: false);
-        label = l10n.playbackNoticeOpenSettings;
+        label = l10n.playbackNoticeSettings;
         onAction = () {
           container.read(nowPlayingPanelProvider.notifier).close();
-          switch (notice.origin) {
-            case PluginOrigin(:final installId):
-              unawaited(router.push<void>(PluginPaths.plugin(installId)));
-            case CloudOrigin(:final kind, :final sourceUid):
-              container.read(openCloudAccountProvider(router))(kind, sourceUid);
-          }
+          // A settings page is a shell branch: `go`, it cannot be pushed.
+          router.go(playbackSilenceSettingsLocation);
         };
+      } else if (notice is PausedNeedsConfig && router != null) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final VoidCallback? open = switch (notice.origin) {
+          PluginOrigin(:final installId) => () => unawaited(
+            router.push<void>(PluginPaths.plugin(installId)),
+          ),
+          CloudOrigin(kind: final kind?, :final sourceUid) =>
+            () => container.read(openCloudAccountProvider(router))(
+              kind,
+              sourceUid,
+            ),
+          // A gone account has no page to open.
+          CloudOrigin() => null,
+        };
+        if (open != null) {
+          label = l10n.playbackNoticeOpenSettings;
+          onAction = () {
+            container.read(nowPlayingPanelProvider.notifier).close();
+            open();
+          };
+        }
       } else if (notice is PausedNeedsConfig) {
         // Shown without its action: there is no router to open the page with.
         _log.warning('needs-config notice without a router: no action shown');
@@ -319,6 +379,19 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
         label = l10n.playbackNoticeRepeatThis;
         onAction = () => unawaited(_runUndo(apply));
       }
+    case NoticeAction.next:
+      if (notice case StoppedAtFailure(:final next)) {
+        label = l10n.playbackNoticeNextSong;
+        onAction = next;
+      }
+    case NoticeAction.rescan:
+      final container = ProviderScope.containerOf(context, listen: false);
+      label = l10n.playbackNoticeRescan;
+      onAction = () => unawaited(
+        _runUndo(
+          () async => container.read(libraryScanCommandsProvider).rescan(),
+        ),
+      );
     case null:
       break;
   }
@@ -343,23 +416,31 @@ Future<void> _runUndo(Future<void> Function() undo) async {
 }
 
 /// What the action button of a snack bar does.
-enum NoticeAction { retry, openSettings, repeatCurrent }
+enum NoticeAction { retry, openSettings, repeatCurrent, next, rescan }
 
 /// Whether [notice] pauses playback and stays on screen with a close icon
 /// until tapped, dismissed, or playback starts again.
 bool noticeStaysUntilDismissed(PlaybackNotice notice) => switch (notice) {
-  PausedOffline() || PausedSourceBusy() || PausedNeedsConfig() => true,
-  TrackFailed(:final retry) when retry != null => true,
+  PausedOffline() ||
+  PausedSourceBusy() ||
+  PausedNeedsConfig() ||
+  StoppedAtFailure() => true,
   _ => false,
 };
 
 /// The action [notice] offers, or null (local notices have none).
 NoticeAction? noticeAction(PlaybackNotice notice) => switch (notice) {
-  TrackFailed(:final retry) when retry != null => NoticeAction.retry,
+  // One button until the snack bar takes two: playing on comes first.
+  StoppedAtFailure(:final next) when next != null => NoticeAction.next,
+  StoppedAtFailure(:final inRow, :final allMissing, :final failure)
+      when inRow >= 3
+          ? allMissing
+          : failure.kind == PlayFailureKind.fileMissing =>
+    NoticeAction.rescan,
   PausedOffline() ||
   PausedSourceBusy() ||
   PausedRateLimited() => NoticeAction.retry,
-  PausedNeedsConfig() => NoticeAction.openSettings,
+  PausedNeedsConfig() || PausedForSilence() => NoticeAction.openSettings,
   RepeatCountDropped(:final apply) when apply != null =>
     NoticeAction.repeatCurrent,
   _ => null,
@@ -385,6 +466,14 @@ String rateLimitedSentence(
       )
     : l10n.playbackNoticePauseEnded(notice.sourceName);
 
+/// Longest song title a notice shows.
+const _titleLimit = 40;
+
+/// [title] cut by whole characters, so an emoji or an accent is never split.
+String _short(String title) => title.characters.length > _titleLimit
+    ? '${title.characters.take(_titleLimit)}…'
+    : title;
+
 /// Words for [notice].
 String noticeText(
   AppLocalizations l10n,
@@ -396,17 +485,34 @@ String noticeText(
     reason: UnplayableReason.sourceRemoved,
   )
       when count > 1 =>
-    l10n.playbackNoticeSkippedRemovedMany(title, '${count - 1}'),
+    l10n.playbackNoticeSkippedRemovedMany(_short(title), '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.sourceRemoved) =>
-    l10n.playbackNoticeSkippedRemoved(title),
+    l10n.playbackNoticeSkippedRemoved(_short(title)),
   TrackSkipped(:final title, :final count, reason: UnplayableReason.proLocked)
       when count > 1 =>
-    l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}'),
+    l10n.playbackNoticeSkippedLockedMany(_short(title), '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.proLocked) =>
-    l10n.playbackNoticeSkippedLocked(title),
-  TrackSkipped(:final title, :final count) when count > 1 =>
-    l10n.playbackNoticeSkippedMany(title, '${count - 1}'),
-  TrackSkipped(:final title) => l10n.playbackNoticeSkipped(title),
+    l10n.playbackNoticeSkippedLocked(_short(title)),
+  TrackSkipped(:final title, :final count, :final reason) => switch (reason) {
+    UnplayableReason.missing ||
+    UnplayableReason.noMount ||
+    UnplayableReason.unknownTrack =>
+      count > 1
+          ? l10n.playbackNoticeSkippedMany(_short(title), '${count - 1}')
+          : l10n.playbackNoticeSkipped(_short(title)),
+    UnplayableReason.cue =>
+      count > 1
+          ? l10n.playbackNoticeSkippedUnreadableMany(
+              _short(title),
+              '${count - 1}',
+            )
+          : l10n.playbackNoticeSkippedUnreadable(_short(title)),
+    // Different reasons, or one with no words of its own.
+    _ =>
+      count > 1
+          ? l10n.playbackNoticeSkippedLockedMany(_short(title), '${count - 1}')
+          : l10n.playbackNoticeSkippedLocked(_short(title)),
+  },
   TrackFailed() => _failedText(l10n, notice),
   FirstTrack() => l10n.playbackNoticeFirstTrack,
   QueueEnd() => l10n.playbackNoticeQueueEnd,
@@ -418,6 +524,7 @@ String noticeText(
     RepeatMode.all || RepeatMode.allShuffled => l10n.playbackNoticeRepeatAll,
   },
   RepeatCountDropped() => l10n.playbackNoticeRepeatDropped,
+  PausedForSilence() => l10n.playbackNoticePausedSilence,
   PausedOffline() => l10n.playbackNoticePausedOffline,
   PausedRateLimited() => rateLimitedSentence(l10n, notice, notice.remaining),
   PausedNeedsConfig(:final sourceName) => l10n.playbackNoticePausedNeedsConfig(
@@ -427,24 +534,61 @@ String noticeText(
     sourceName,
   ),
   SourceSlow(:final sourceName) => l10n.playbackNoticeSourceSlow(sourceName),
+  StoppedAtFailure() => _stoppedText(l10n, notice),
 };
+
+String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
+  if (n.inRow >= 3) {
+    return n.allMissing
+        ? l10n.playbackNoticeStoppedRowMissing
+        : l10n.playbackNoticeStoppedRow;
+  }
+  final f = n.failure;
+  return switch (f.kind) {
+    PlayFailureKind.fileMissing => l10n.playbackNoticeStoppedMissing(
+      _short(n.title),
+    ),
+    PlayFailureKind.fileUnreadable => l10n.playbackNoticeStoppedUnreadable(
+      _short(n.title),
+    ),
+    _ => _failedText(
+      l10n,
+      TrackFailed(
+        n.title,
+        sourceName: f.sourceName,
+        cause: f.cause ?? RemoteFailureCause.other,
+        code: f.code,
+      ),
+    ),
+  };
+}
 
 String _failedText(AppLocalizations l10n, TrackFailed n) {
   final source = n.sourceName;
   final code = n.code;
+  final title = _short(n.title);
   return switch (n.cause) {
+    null when n.count > 1 => l10n.playbackNoticeSkippedUnreadableMany(
+      title,
+      '${n.count - 1}',
+    ),
+    null => l10n.playbackNoticeSkippedUnreadable(title),
+    RemoteFailureCause.linkRefused ||
+    RemoteFailureCause.formatUnsupported ||
+    RemoteFailureCause.other when n.count > 1 =>
+      l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
     RemoteFailureCause.linkRefused when source != null && code != null =>
-      l10n.playbackNoticeFailedLink(n.title, source, code),
+      l10n.playbackNoticeFailedLink(title, source, code),
     RemoteFailureCause.formatUnsupported when source != null =>
-      l10n.playbackNoticeFailedFormat(n.title, source),
+      l10n.playbackNoticeFailedFormat(title, source),
     RemoteFailureCause.gone when source != null && n.count > 1 =>
-      l10n.playbackNoticeFailedGoneMany(n.title, '${n.count - 1}', source),
+      l10n.playbackNoticeFailedGoneMany(title, '${n.count - 1}', source),
     RemoteFailureCause.gone when source != null =>
-      l10n.playbackNoticeFailedGone(n.title, source),
+      l10n.playbackNoticeFailedGone(title, source),
     RemoteFailureCause.linkRefused || RemoteFailureCause.other
         when code != null =>
-      l10n.playbackNoticeFailedCode(n.title, code),
-    _ => l10n.playbackNoticeFailed(n.title),
+      l10n.playbackNoticeFailedCode(title, code),
+    _ => l10n.playbackNoticeFailed(title),
   };
 }
 

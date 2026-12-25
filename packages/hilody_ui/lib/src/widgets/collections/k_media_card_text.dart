@@ -46,6 +46,7 @@ class KMediaCardText extends StatelessWidget {
     required this.soft,
     this.titleLabel,
     this.titleLines = 1,
+    this.titleWraps = false,
     this.line2,
     this.line3,
     this.line3Leading,
@@ -57,6 +58,10 @@ class KMediaCardText extends StatelessWidget {
   final String title;
   final String? titleLabel;
   final int titleLines;
+
+  /// See [KMediaCard.titleWraps].
+  final bool titleWraps;
+
   final String? line2;
   final String? line3;
 
@@ -157,6 +162,37 @@ class KMediaCardText extends StatelessWidget {
 
     final lineStyle = KMediaCardMetrics.lineStyle(textTheme);
     final titleStyle = KMediaCardMetrics.titleStyle(textTheme);
+    if (titleWraps && titleLines == 1 && line3 == null) {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: title,
+              style: DefaultTextStyle.of(context).style.merge(titleStyle),
+            ),
+            maxLines: 1,
+            textScaler: scaler,
+            textDirection: Directionality.of(context),
+          )..layout(maxWidth: box.maxWidth);
+          final short = painter.didExceedMaxLines;
+          painter.dispose();
+          // The second line moves down to the third, so nothing is lost and
+          // the card keeps its height.
+          return KMediaCardText(
+            title: title,
+            titleLabel: titleLabel,
+            titleLines: short ? 2 : 1,
+            line2: short ? null : line2,
+            line3: short ? line2 : null,
+            line3Leading: line3Leading,
+            barColor: barColor,
+            ink: ink,
+            soft: soft,
+            line3Color: line3Color,
+          );
+        },
+      );
+    }
     // A two-line title takes the room of a title and a second line.
     final twoLineHeight =
         KMediaCardMetrics.line(scaler, KMediaCardMetrics.titleSize) +

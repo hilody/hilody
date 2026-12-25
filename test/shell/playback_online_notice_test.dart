@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
@@ -23,6 +24,18 @@ PausedRateLimited _limited({
   pauseLength: length,
   remaining: remaining,
   retry: retry ?? () {},
+);
+
+StoppedAtFailure _stopped({void Function()? next}) => StoppedAtFailure(
+  'Song',
+  const PlayFailure(
+    PlayFailureKind.refused,
+    sourceName: 'Audius',
+    code: '403',
+    cause: RemoteFailureCause.linkRefused,
+  ),
+  inRow: 1,
+  next: next,
 );
 
 /// A hand-moved wall clock for the countdown.
@@ -208,10 +221,8 @@ void main() {
     test('only online notices with something to do carry an action', () {
       expect(noticeAction(const TrackFailed('Song')), isNull);
       expect(noticeAction(const FirstTrack()), isNull);
-      expect(
-        noticeAction(TrackFailed('Song', retry: () {})),
-        NoticeAction.retry,
-      );
+      expect(noticeAction(_stopped()), isNull);
+      expect(noticeAction(_stopped(next: () {})), NoticeAction.next);
       expect(noticeAction(PausedOffline(retry: () {})), NoticeAction.retry);
       expect(noticeAction(_limited()), NoticeAction.retry);
       expect(
@@ -243,10 +254,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(
-        noticeStaysUntilDismissed(TrackFailed('Song', retry: () {})),
-        isTrue,
-      );
+      expect(noticeStaysUntilDismissed(_stopped()), isTrue);
       expect(noticeStaysUntilDismissed(const TrackFailed('Song')), isFalse);
       expect(noticeStaysUntilDismissed(const SourceSlow('Audius')), isFalse);
       expect(noticeStaysUntilDismissed(_limited()), isFalse);
@@ -272,12 +280,12 @@ void main() {
       tester,
     ) async {
       await _show(tester, const TrackFailed('Song'));
-      expect(find.text('Could not play “Song”'), findsOneWidget);
+      expect(find.textContaining('Skipped “Song”'), findsOneWidget);
       expect(find.byType(SnackBarAction), findsNothing);
       expect(find.bySemanticsLabel('Close'), findsNothing);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      expect(find.text('Could not play “Song”'), findsNothing);
+      expect(find.textContaining('Skipped “Song”'), findsNothing);
     });
 
     testWidgets('pausing notices stay past 10 s and close on close button', (
@@ -287,13 +295,7 @@ void main() {
         PausedOffline(retry: () {}),
         PausedSourceBusy(sourceName: 'Audius', retry: () {}),
         const PausedNeedsConfig(sourceName: 'Audius', installId: 'a'),
-        TrackFailed(
-          'Song',
-          sourceName: 'Audius',
-          cause: RemoteFailureCause.linkRefused,
-          code: '403',
-          retry: () {},
-        ),
+        _stopped(next: () {}),
       ]) {
         await _show(tester, notice);
         await tester.pump(const Duration(seconds: 10));
@@ -330,21 +332,10 @@ void main() {
       expect(calls, 1);
     });
 
-    testWidgets('a failed track offers retry when the emitter gave one', (
-      tester,
-    ) async {
+    testWidgets('a stop offers the next song, once', (tester) async {
       var calls = 0;
-      await _show(
-        tester,
-        TrackFailed(
-          'Song',
-          sourceName: 'Audius',
-          cause: RemoteFailureCause.linkRefused,
-          code: '403',
-          retry: () => calls++,
-        ),
-      );
-      await tester.tap(find.text('Retry'));
+      await _show(tester, _stopped(next: () => calls++));
+      await tester.tap(find.text('Next song'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -371,6 +362,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('plugin aud 1'), findsOneWidget);
       expect(container.read(nowPlayingPanelProvider).open, isFalse);
+    });
+
+    testWidgets('a cloud account without a kind has no page to open', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        const PausedNeedsConfig(
+          sourceName: 'Navidrome',
+          origin: CloudOrigin('uid'),
+        ),
+      );
+      expect(
+        find.text('Navidrome needs setting up before it can play.'),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('a cloud account opens by kind and uid, then is let go', (
+      tester,
+    ) async {
+      final opened = <(String, String)>[];
+      final container = ProviderContainer(
+        overrides: [
+          openCloudAccountProvider.overrideWith(
+            (ref, router) =>
+                (kind, uid) => opened.add((kind, uid)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await _show(
+        tester,
+        container: container,
+        const PausedNeedsConfig(
+          sourceName: 'Navidrome',
+          origin: CloudOrigin('uid', kind: 'subsonic'),
+        ),
+      );
+      final router = GoRouter.of(tester.element(find.text('show')));
+      await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+      expect(opened, [('subsonic', 'uid')]);
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      expect(container.exists(openCloudAccountProvider(router)), isFalse);
     });
 
     testWidgets('countdown: disabled, ticks, enables, then closes', (

@@ -36,15 +36,20 @@ UI imports `state/`, never `data/`.
 - **Playable resolver (`playable_resolver.dart`):** `LocalPlayableResolver`
   joins `tracks`/`sources`/`source_mounts` in 500-id chunks. `remoteRefOf`
   selects live plugin rows (`remote`/`plugin` -> `PluginOrigin`) and live cloud
-  rows (`present`/`remote`, `webdav`/`subsonic`, excluding `#\d+` CUE and
-  `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
-  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources never reach ports.
+  rows (`present`/`remote`, any `SourceKind.isCloud` kind, excluding `#\d+` CUE
+  and `scan_error == 'cloud_gone'` -> `CloudOrigin` carrying `trackId` in
+  `RemoteTrackRef` so `urlFor` avoids SQL); deleted sources and blocked cloud
+  sources never reach ports. `resolve` asks `cloudSourceBlockProvider` (through
+  `blockOf`) for each cloud row; only a new load asks. The controller keeps the
+  loaded entry playing when its source gets blocked (`_unlessPlaying`); any
+  reload asks again and skips it.
   Each `urlFor` call times out at 2 s and accepts only `Unplayable`
   (`remote`/`sourceRemoved`/`proLocked`) or a matching-origin `RemoteStream` on
   `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback
   (`decidePlayable`): missing row (`unknownTrack`), deleted source (`remote` for
-  tombstoned `webdav`/`subsonic`, else `removedSource`), cloud
-  `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
+  tombstoned cloud sources, else `removedSource`), blocked cloud source
+  (`sourceNotRegistered`/`sourceLocked`, no origin, so no local copy plays),
+  cloud `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
   `#\d+` (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else
   `LocalFile` with raw locator bytes. `RemoteStream.toString` hides the URI.
 - **Remote routing (`routed_remote_playback.dart`):** `lib/hilody.dart` binds
@@ -202,6 +207,10 @@ via `audioEngineFactoryProvider`.
   (`media_kit_engine_speed.dart`) writes `file-local-options/speed` in `on_load`
   after pinning; 10 s init watchdog, 5 s `dispose` cap (skips `unobserveProperty`
   if init never finished).
+- **The next waits for the current:** the engine appends the next entry only
+  once the current file has opened (it has a length, or reached its end).
+  Otherwise mpv would go on by itself from a file that cannot open, and the
+  next would be heard before the failure is handled.
 - **Command errors:** `pause` and `setVolume` failures reach the caller; other
   engine commands log and go on.
 
@@ -216,6 +225,7 @@ stale events and repeat-one loops.
 |---|---|
 | `player_controller_cut.dart` | Remote cut detection, jump-ahead seek check, 3-cut busy bound, start-lost |
 | `player_controller_events.dart` | Engine events (`EngineLoaded`/`Advanced`/`Failed`/`Ended`/`Seeked`) |
+| `player_controller_failure.dart` | Why a song failed (`failures` stream), grouped skip notices, stop after failures |
 | `player_controller_loading.dart` | `PlaybackLoading` (`none`/`opening`/`stalled`), 0.5 s grace, 10 s `SourceSlow`, pause-while-loading |
 | `player_controller_play_fade.dart` | Play/pause fade state machine, `_outVolume`, immediate-pause settle |
 | `player_controller_reconcile.dart` | Coalesced reconcile (50-entry window, skip loop, `load`/`setNext`, `_halt`) |
@@ -227,8 +237,13 @@ stale events and repeat-one loops.
 | `player_controller_sleep_fade.dart` | Sleep fade ramp (50 ms ticks), command-prologue cancel, volume restore |
 | `player_controller_silence.dart` | Pause-at-volume-0 hold (`silenceHeld`) and bounded resume |
 
-- **Remote failures:** `track` emits `TrackFailed` and skips (3 consecutive per
-  install without `EngineLoaded` -> `busy`); `sourceRemoved`/`proLocked`
+- **Songs that fail to open:** a local file is asked about after the failure
+  (`LocalFileCheck`, 2 s; gone or unreadable). The song is skipped and told in
+  one notice per run of skips. After 3 failures in a row, or when no untried
+  entry is left, playback rests `paused` at 0:00 on the last one
+  (`StoppedAtFailure`) until the user acts. Songs the library already knows
+  are unplayable are passed over without counting.
+- **Remote failures:** `track` skips as above; `sourceRemoved`/`proLocked`
   re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->
   `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
   60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
@@ -282,7 +297,9 @@ stale events and repeat-one loops.
   settles system audio 600 ms (immediate for own volume); zero/mute pauses
   without fade (`silenceHeld`) and resumes on the same output within
   `playback.resume_after_silence_min` (output change or hidden-return audible
-  reading clears hold).
+  reading clears hold). The controller sends `PausedForSilence`;
+  `PlaybackNoticeListener` shows it with a Settings action
+  (`?section=silence`), closes it on Play and drops it while the app is hidden.
 - **ReplayGain (`replay_gain_sync.dart`, `mpv_replay_gain.dart`):** sends
   `replaygain-preamp`, `replaygain-clip`, `replaygain` on its **own serial
   queue** after mpv starts. Mode `off` matches `engineDefault` (no mpv calls).

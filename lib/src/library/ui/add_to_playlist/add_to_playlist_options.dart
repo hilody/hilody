@@ -41,7 +41,7 @@ class AddToPlaylistPickerContent {
   final AppLocalizations l10n;
   final AddToPlaylistRequest request;
 
-  /// The "new playlist" row takes focus when the picker opens.
+  /// The "new playlist" button takes focus when the picker opens.
   final bool autofocusNew;
   final int _distinct;
   final PickerRows _rows;
@@ -84,7 +84,7 @@ class AddToPlaylistPickerContent {
   /// Title, `Thêm vào playlist`.
   Widget get title => Text(
     l10n.playlistPickerTitle,
-    maxLines: 1,
+    maxLines: 2,
     overflow: TextOverflow.ellipsis,
   );
 
@@ -106,7 +106,21 @@ class AddToPlaylistPickerContent {
   /// threshold.
   MultiSelectionFilter? get filter => filterHint == null
       ? null
-      : MultiSelectionFilter(hint: filterHint!, matcher: foldedMatcher);
+      : MultiSelectionFilter(
+          hint: filterHint!,
+          matcher: foldedMatcher,
+          noMatch: l10n.playlistFilterNoMatch,
+        );
+
+  /// Shown under Favorites while there is no playlist to list.
+  Widget get emptyNote => Builder(
+    builder: (context) => Text(
+      l10n.playlistPickerEmpty(l10n.playlistPickerNew),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
 
   String get cancelLabel => l10n.playlistCancel;
 
@@ -161,7 +175,7 @@ class AddToPlaylistPickerContent {
 
   /// "Playlist mới…": asks a name and returns the pending option (ticked by
   /// the picker), or null when the dialog is cancelled.
-  MultiSelectionAction<String> get leadingAction => MultiSelectionAction(
+  MultiSelectionAction<String> get headerAction => MultiSelectionAction(
     autofocus: autofocusNew,
     title: Text(l10n.playlistPickerNew),
     onPressed: _addPending,

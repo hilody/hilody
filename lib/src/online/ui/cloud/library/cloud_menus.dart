@@ -8,7 +8,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show ScaffoldMessenger, ScaffoldMessengerState;
+    show Navigator, ScaffoldMessenger, ScaffoldMessengerState;
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/extension_providers.dart';
@@ -30,6 +30,7 @@ import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../../library/ui/menus/menu_renderer.dart';
 import '../../../../library/ui/menus/song_menu_header.dart';
+import '../../../../library/ui/router_top_location.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
@@ -37,10 +38,9 @@ import '../../../../playback/ui/track_block.dart';
 import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../../state/actions/online_save_playlist.dart'
     show savedPlaylistName;
-import '../../menus/online_add_to_menu.dart'
-    show OnlineAddToActions, buildOnlineAddToMenu;
 import '../../menus/online_menu_footer.dart'
     show menuPageWithFooter, onlineQueueButton;
+import '../../menus/online_page_menu.dart';
 import '../../menus/online_menu_present.dart' show readMenuFavorite;
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../../menus/online_save_flow.dart'
@@ -626,8 +626,10 @@ Future<void> openCloudCardMenu(
   }, viaKeyboard: viaKeyboard);
 }
 
-/// Opens the "Add to…" menu on a cloud album, artist, or playlist detail hero.
-Future<void> openCloudAddToMenu(
+/// Opens the ⋮ of a cloud album, artist or playlist page: at once. [loadSongs]
+/// runs when a row that needs the songs is chosen; null means it failed (and
+/// said so) or the page was left.
+Future<void> openCloudPageMenu(
   BuildContext context, {
   CloudKind? kind,
   required String accountUid,
@@ -638,7 +640,10 @@ Future<void> openCloudAddToMenu(
   int? year,
   int? songCount,
   required bool isPlaylist,
-  required List<CloudSongItem> songs,
+  bool isArtist = false,
+  String? coverRef,
+  String? albumArtist,
+  required Future<List<CloudSongItem>?> Function() loadSongs,
   bool viaKeyboard = false,
 }) {
   final savedKind = kind != null && remoteId != null
@@ -650,67 +655,118 @@ Future<void> openCloudAddToMenu(
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    final bool? savedState = savedRef != null
-        ? await tryReadCloudSaved(container, savedRef, log: _log)
-        : null;
-    final spec = buildOnlineAddToMenu(
-      l10n: l10n,
-      title: title,
+    final isAlbum = !isArtist && !isPlaylist;
+    final (localCoverKey, savedState) = await (
+      kind == null
+          ? Future<String?>.value()
+          : _tryResolveLocalCoverKey(
+              container,
+              CloudBrowseCoverRequest(
+                kind: kind.name,
+                uid: accountUid,
+                cardPx: 0,
+                coverRef: coverRef,
+                albumTitle: isAlbum ? title : null,
+                albumArtist: isAlbum ? albumArtist : null,
+              ),
+            ),
+      savedRef != null
+          ? tryReadCloudSaved(container, savedRef, log: _log)
+          : Future<bool?>.value(),
+    ).wait;
+    final trimmedCover = coverRef?.trim();
+    final line = artistLine?.trim() ?? '';
+    final spec = buildOnlinePageMenu(
+      l10n,
+      header: MenuHeader(
+        image: isArtist
+            ? MenuImage.artist
+            : isPlaylist
+            ? MenuImage.playlist
+            : MenuImage.album,
+        title: title,
+        subtitle: line.isEmpty ? null : line,
+        note: accountName,
+        art: TrackArt.local(coverKey: localCoverKey, seed: remoteId ?? title),
+        leadingBuilder:
+            kind == null ||
+                localCoverKey != null ||
+                trimmedCover == null ||
+                trimmedCover.isEmpty
+            ? null
+            : (_, side) => CloudCover(
+                kind: kind,
+                accountUid: accountUid,
+                coverRef: trimmedCover,
+                placeholderSeed: remoteId ?? title,
+                dimension: side,
+                radius: BorderRadius.circular(12),
+                circle: isArtist,
+                placeholderIcon: isArtist
+                    ? KIcons.artists
+                    : isPlaylist
+                    ? KIcons.playlists
+                    : null,
+                albumTitle: isAlbum ? title : null,
+                albumArtist: isAlbum ? albumArtist : null,
+              ),
+      ),
+      sourceName: accountName,
       saved: savedState ?? false,
-      actions: OnlineAddToActions(
-        queue: (ctx) => _queueSongs(
-          container,
-          ctx,
-          runner,
-          accountUid: accountUid,
-          songs: songs,
-          next: false,
-        ),
-        playNext: (ctx) => _queueSongs(
-          container,
-          ctx,
-          runner,
-          accountUid: accountUid,
-          songs: songs,
-          next: true,
-        ),
-        library: savedState != null && savedRef != null
-            ? (ctx) => savedState
-                  ? unsaveItemAndSay(
-                      ctx,
-                      savedRef,
-                      name: title,
-                      container: container,
-                    )
-                  : saveCloudSongsToLibrary(
+      library: savedState != null && savedRef != null
+          ? (ctx) => savedState
+                ? unsaveItemAndSay(
+                    ctx,
+                    savedRef,
+                    name: title,
+                    container: container,
+                  )
+                : loadSongs().then((songs) async {
+                    if (songs == null || !ctx.mounted) return;
+                    await saveCloudSongsToLibrary(
                       container,
                       ctx,
                       accountUid: accountUid,
                       savedKind: savedKind!,
                       remoteId: remoteId!,
                       title: title,
-                      artistLine: artistLine?.trim() ?? '',
+                      artistLine: line,
                       year: year,
                       declaredSongCount: songCount,
                       songs: songs,
-                    )
-            : null,
-        playlist: (ctx) => _addToPlaylist(
+                    );
+                  })
+          : null,
+      playlist: (ctx) async {
+        final menuRoute = topRouteOf(Navigator.of(root, rootNavigator: true));
+        final songs = await loadSongs();
+        // The menu was closed while the songs loaded: no picker.
+        if (songs == null ||
+            !ctx.mounted ||
+            (menuRoute != null &&
+                (!menuRoute.isActive || !menuRoute.isCurrent))) {
+          return false;
+        }
+        return _addToPlaylist(
           container,
           ctx,
           accountUid: accountUid,
           songs: songs,
           label: title,
+        );
+      },
+      save: (ctx) => guardOnlinePlaylistSave(
+        container,
+        (
+          accountUid: accountUid,
+          kind: kind,
+          isPlaylist: isPlaylist,
+          remoteId: remoteId ?? 'title:$title',
         ),
-        save: (ctx) => guardOnlinePlaylistSave(
-          container,
-          (
-            accountUid: accountUid,
-            kind: kind,
-            isPlaylist: isPlaylist,
-            remoteId: remoteId ?? 'title:$title',
-          ),
-          () => _saveAsNewPlaylist(
+        () async {
+          final songs = await loadSongs();
+          if (songs == null || !ctx.mounted) return;
+          await _saveAsNewPlaylist(
             container,
             ctx,
             accountUid: accountUid,
@@ -718,18 +774,35 @@ Future<void> openCloudAddToMenu(
             title: title,
             isPlaylist: isPlaylist,
             songs: songs,
-          ),
-        ),
+          );
+        },
       ),
     );
-    return (renderMenu(spec, l10n, runner), runner);
+    return (
+      menuPageWithFooter(
+        renderMenu(spec, l10n, runner),
+        onlinePageFooter(l10n, ({required next}) async {
+          final songs = await loadSongs();
+          if (songs == null || !root.mounted) return;
+          await _queueSongs(
+            container,
+            root,
+            runner,
+            accountUid: accountUid,
+            songs: songs,
+            next: next,
+          );
+        }),
+      ),
+      runner,
+    );
   }, viaKeyboard: viaKeyboard);
 }
 
 /// Collects playable songs for an artist, capped at [maxPagedRows] unique
 /// tracks. When [preferTopSongs] is true (default, for ▶ / ⤮), returns
 /// [detail.topSongs] when non-empty, falling back to [detail.albums]. When
-/// [preferTopSongs] is false (for "Thêm vào…"), fetches songs across all
+/// [preferTopSongs] is false (for the page's ⋮), fetches songs across all
 /// [detail.albums] and appends any remaining [detail.topSongs]. Shows a
 /// contextual toast on error or empty results.
 Future<List<CloudSongItem>?> loadCloudArtistSongs(
