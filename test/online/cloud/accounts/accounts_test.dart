@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' show removeSource;
@@ -129,6 +130,7 @@ void main() {
     bool scaffold = true,
     bool realSongCount = false,
     CloudAccountRepository? repoOverride,
+    LocalCopiesUi? localCopies,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -146,6 +148,7 @@ void main() {
     addTearDown(router.dispose);
     container = ProviderContainer(
       overrides: [
+        localCopiesUiProvider.overrideWithValue(localCopies),
         appDatabaseProvider.overrideWithValue(f.db),
         extensionRegistryProvider.overrideWithValue(
           ExtensionRegistry()..install(const [OnlineExtension()]),
@@ -686,6 +689,25 @@ void main() {
       expect(find.textContaining('2 bài rời thư viện'), findsOneWidget);
     },
   );
+
+  testWidgets('delete dialog carries the line about the local copies', (
+    t,
+  ) async {
+    final uid = await f.add('subsonic');
+    await start(
+      t,
+      target: uid,
+      localCopies: LocalCopiesUi(
+        removalNote: (context, sourceUid) => Text('copies of $sourceUid'),
+      ),
+    );
+    await tap(t, 'Xoá tài khoản');
+    expect(find.text('copies of $uid'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('copies of $uid')).dy,
+      greaterThan(t.getTopLeft(find.textContaining('trên server')).dy),
+    );
+  });
 
   testWidgets('delete confirms retained songs and re-add omits password', (
     t,
