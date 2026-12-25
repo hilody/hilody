@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../now_playing_seek_controls.dart';
+import '../now_playing_seek_slot.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_title_row.dart';
 
-/// The seek band's touch height, and the header's.
+/// The least height the seek band takes, and the header's height.
 const double _row = kMinInteractiveDimension;
 
 /// The play disc sideways.
@@ -61,43 +64,54 @@ class NowPlayingSideColumn extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface,
           onPressed: onPressed,
         );
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        KPanelFade(
-          progress: panelProgress,
-          fadeInStart: KPanelFeel.detailFadeInStart,
-          child: SizedBox(
-            height: _row,
-            child: Row(
-              children: [
-                button(KIcons.collapse, l10n.playbackMinimize, onClose),
-                const Spacer(),
-                button(KIcons.lyrics, l10n.playbackLyricsCard, onLyrics),
-                button(KIcons.queue, l10n.playbackNavQueue, onQueue),
-                button(KIcons.moreVert, l10n.playbackMore, onMore),
-              ],
+    // Spare height goes to the band first, so a scene that fills it does not lie
+    // under the times.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final spare = constraints.maxHeight - heightFor(context);
+        final band = (_row + math.max(0.0, spare)).clamp(
+          _row,
+          nowPlayingSeekSlotHeight,
+        );
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            KPanelFade(
+              progress: panelProgress,
+              fadeInStart: KPanelFeel.detailFadeInStart,
+              child: SizedBox(
+                height: _row,
+                child: Row(
+                  children: [
+                    button(KIcons.collapse, l10n.playbackMinimize, onClose),
+                    const Spacer(),
+                    button(KIcons.lyrics, l10n.playbackLyricsCard, onLyrics),
+                    button(KIcons.queue, l10n.playbackNavQueue, onQueue),
+                    button(KIcons.moreVert, l10n.playbackMore, onMore),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-        title,
-        // A fixed size: the time lays out again on every playback tick, and
-        // that stops here.
-        SizedBox(
-          width: double.infinity,
-          height: _row + nowPlayingTimeBlockHeight(context),
-          child: NowPlayingSeekControls(
-            slotHeight: _row,
-            discSize: _disc,
-            panelProgress: panelProgress,
-            // The gap to the cover and the right margin are this wide.
-            skinBleed: KSpace.x4,
-            onFormat: onFormat,
-            controls: const SizedBox.shrink(),
-          ),
-        ),
-        NowPlayingControls(discSize: _disc, flight: flight, onSkip: onSkip),
-      ],
+            title,
+            // A fixed size: the time lays out again on every playback tick, and
+            // that stops here.
+            SizedBox(
+              width: double.infinity,
+              height: band + nowPlayingTimeBlockHeight(context),
+              child: NowPlayingSeekControls(
+                slotHeight: band,
+                discSize: _disc,
+                panelProgress: panelProgress,
+                // The gap to the cover and the right margin are this wide.
+                skinBleed: KSpace.x4,
+                onFormat: onFormat,
+                controls: const SizedBox.shrink(),
+              ),
+            ),
+            NowPlayingControls(discSize: _disc, flight: flight, onSkip: onSkip),
+          ],
+        );
+      },
     );
   }
 }
