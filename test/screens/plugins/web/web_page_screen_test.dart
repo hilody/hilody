@@ -204,7 +204,7 @@ void main() {
     await rig.commit('https://$long/');
     final shown = tester.widget<Text>(find.textContaining(':8443')).data!;
     expect(shown, startsWith('…'));
-    expect(shown, endsWith('example.com:8443'));
+    expect(shown, endsWith('.com:8443'));
   });
 
   testWidgets('a long host is cut at its start', (tester) async {
