@@ -126,6 +126,21 @@ void main() {
       expect(search.configChanged, 0);
     });
 
+    testWidgets('the same settings read again keep the waiting retry', (
+      tester,
+    ) async {
+      final (h, search) = await openResults(
+        tester,
+        failed(OnlineFailureKind.authFailed),
+      );
+      final data = PluginConfigData(values: {'key': 1});
+      _status(h, AsyncData(configStatus(data: data)));
+      await tester.pump(const Duration(milliseconds: 300));
+      _status(h, AsyncData(configStatus(data: data)));
+      await tester.pump(const Duration(seconds: 2));
+      expect(search.configChanged, 1);
+    });
+
     testWidgets('a new query drops the waiting retry', (tester) async {
       final container = ProviderContainer(
         overrides: [
