@@ -447,7 +447,8 @@ the previous availability. Errors are reported through `DictStatus`.
     larger jump, a press of play or a wait for sound it stands until a later
     report. A timer moves it about 30 times a second, only while the watched
     range is being played, the app is shown and the place's tickers are on.
-  - Unsung text is at 65 % (80 % over the cover and in the accent colour). Furigana is swept with its
+  - Unsung text is at 65 % (80 % over the cover, in the accent colour and in a
+    chat bubble). Furigana is swept with its
     base text; the reading line under it follows `readingSweep` (segment
     alignment), so a reading without segments is not swept. Both are at full
     `onSurface` once sung. With "replace line" the small original and reading

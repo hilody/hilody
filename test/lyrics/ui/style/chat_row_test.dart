@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -319,6 +321,33 @@ void main() {
         reason: 'line $to',
       );
     }
+  });
+
+  testWidgets('a glide that ended off its place is put right without a jolt', (
+    tester,
+  ) async {
+    await openTranslatedLate(tester);
+    for (final to in [8, 30]) {
+      host.setLine(to);
+      await glideFrames(tester, 40);
+      await settleScroll(tester);
+    }
+    host.setLine(20);
+    double foot() => tester.getRect(_bubble(_row(20))).bottom;
+    final feet = <double>[];
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (_bubble(_row(20)).evaluate().isNotEmpty) feet.add(foot());
+    }
+    final steps = [
+      for (var i = 1; i < feet.length; i++) (feet[i] - feet[i - 1]).abs(),
+    ];
+    // Once the glide has slowed down, nothing jumps any more.
+    final slow = steps.indexWhere((step) => step < 2, 5);
+    expect(slow, isNonNegative);
+    expect(steps.skip(slow).reduce(math.max), lessThan(20));
+    expect(feet.last, closeTo(576, 2));
+    await settleScroll(tester);
   });
 
   testWidgets('a finger put down during a glide keeps the lines where they '

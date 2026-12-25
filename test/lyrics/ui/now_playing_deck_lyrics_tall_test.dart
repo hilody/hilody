@@ -193,6 +193,8 @@ void main() {
       expect(sung.unsung, 0.8);
       expect(sung.position, isNotNull);
       expect(tester.widget<KTextSweep>(sweepOf('utatta')).unsung, 0.8);
+      // Dimmed by the sweep alone, not by its own colour too.
+      expect(_text(tester, 'utatta').style!.color!.a, 1);
       expect(sweepOf('Hát'), findsNothing);
     });
   }

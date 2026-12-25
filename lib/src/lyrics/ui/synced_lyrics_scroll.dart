@@ -195,11 +195,12 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   }
 
   /// Rows laid out during a glide can be taller or shorter than estimated, and
-  /// the glide still ends where it was first aimed: put the line right, once.
+  /// the glide still ends where it was first aimed: glide on to the right
+  /// place, until nothing is left to correct.
   void _settle(int generation) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || paused || generation != _scrollGeneration) return;
-      _reveal(animate: false, approached: true);
+      _reveal(animate: true, approached: true);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
