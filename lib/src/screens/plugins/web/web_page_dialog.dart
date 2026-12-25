@@ -67,7 +67,7 @@ class _WebPageDialogState extends State<WebPageDialog> {
                 : message,
           ),
           if (kind == WebDialogKind.prompt)
-            // reuse-ok: raw-text-field: a page's prompt has no label or hint, and KTextFieldRow requires one
+            // a page's prompt has no label or hint, and KTextFieldRow requires one
             TextField(
               controller: _input,
               autofocus: true,
