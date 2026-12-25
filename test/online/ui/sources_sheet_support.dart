@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/cloud/cloud_accounts_query.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/online/state/source/online_source_prefs_provider.dart';
@@ -25,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../plugins/domain/plugin_test_support.dart';
 import '../../screens/plugins/support/page_fixtures.dart';
+import '../../support/cloud_kinds.dart';
 import '../../support/memory_settings_store.dart';
 import 'online_ui_support.dart' show configStatus, pluginPageRoutes;
 
@@ -163,6 +166,7 @@ Future<SheetEnv> pumpSheet(
   bool disableAnimations = false,
   bool loading = false,
   List<CloudAccountView> cloudAccounts = const [],
+  ExtensionRegistry? registry,
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -183,6 +187,9 @@ Future<SheetEnv> pumpSheet(
   final rows = _Rows(_manifests(sources));
   final container = ProviderContainer(
     overrides: [
+      extensionRegistryProvider.overrideWithValue(
+        registry ?? testCloudRegistry,
+      ),
       settingsStoreProvider.overrideWithValue(settings),
       installedPluginsProvider.overrideWith(
         (ref) => loading ? const Stream.empty() : installed.stream,

@@ -291,7 +291,8 @@ Future<void> openCloudSongMenu(
           cloudFavoriteLocatorsProvider(accountUid),
           song.locator,
         ),
-        kind == CloudKind.subsonic
+        // The songs of a scanned source come and go with their library folder.
+        !kind.traits.scansIntoLibrary
             ? _tryReadInLibrary(container, accountUid, song.locator)
             : Future<bool?>.value(),
       ).wait;

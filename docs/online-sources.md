@@ -241,7 +241,7 @@ tiles, top result, menus).
   `home` is ready, `OnlineSearchRoot` otherwise, `NoSourcePage` when empty;
   `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
 - **Sources sheet (`ui/sheet/`):** two chips, `music` and `cloud` (`CloudRows`:
-  tappable `Subsonic / Navidrome` and `WebDAV`, dimmed Coming Soon Pro rows for
+  one tappable row per registered cloud source, dimmed Coming Soon Pro rows for
   Drive/Dropbox/OneDrive); opens on cloud when `online.cloudKind` is set.
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves
   `plugins.streamingSlot` untouched); `SheetActions.pick` clears

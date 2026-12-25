@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/screens/first_run/first_run_registration.dart';
 
+import '../../support/cloud_kinds.dart';
 import '../../support/memory_settings_store.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,7 @@ void main() {
       settings: MemorySettingsStore()..write('app.language', 'vi'),
       android: true,
       overrides: [
+        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
         cloudAccountsProvider.overrideWith(
           (_) => Stream.value([
             (
@@ -81,6 +84,7 @@ void main() {
       settings: MemorySettingsStore()..write('app.language', 'vi'),
       android: true,
       overrides: [
+        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
         cloudAccountsProvider.overrideWith(
           (_) => Stream.value([
             (

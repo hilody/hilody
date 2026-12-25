@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody/src/database/database.dart' hide CoverColors, SavedItems;
@@ -45,6 +46,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
@@ -362,6 +364,7 @@ Future<_DetailEnv> _pumpDetailRoute(
   var now = DateTime.utc(2026, 12, 20);
   final container = ProviderContainer(
     overrides: [
+      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
       appDatabaseProvider.overrideWithValue(db),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
@@ -398,7 +401,7 @@ Future<_DetailEnv> _pumpDetailRoute(
         path: '/online',
         builder: (_, _) => const Scaffold(body: Text('online-root')),
         routes: [
-          ...cloudRoutes(),
+          ...cloudRoutes(testCloudRegistry),
           GoRoute(
             path: 'other',
             builder: (_, _) => const Scaffold(body: Text('other-page')),

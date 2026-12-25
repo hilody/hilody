@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/text/text_fold.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
@@ -92,7 +93,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     final view = ref.watch(onlineSourcesProvider).value;
     final rows = view?.rows ?? const <SourceRowData>[];
     final count = _chip == _Chip.cloud
-        ? cloudRowCount
+        ? cloudRowCount(ref.read(extensionRegistryProvider))
         : (view == null ? null : rows.length);
     final empty = view != null && rows.isEmpty;
     return Column(

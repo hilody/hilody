@@ -1,10 +1,23 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/data/cloud/cloud_accounts_query.dart';
+import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/online/state/source/cloud_kind_setting.dart';
+import 'package:hilody/src/online/ui/sheet/cloud_rows.dart';
 import 'package:hilody/src/online/ui/sheet/online_sources_sheet.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_cloud_source.dart';
 import '../../support/hilody_ui_finders.dart';
+import '../../support/memory_settings_store.dart';
 import '../ui/sources_sheet_support.dart';
 
 CloudAccountView _account(String uid, String kind, String name) => (
@@ -162,4 +175,93 @@ void main() {
       handle.dispose();
     },
   );
+
+  testWidgets(
+    'a third registered source has its row before the announced ones',
+    (tester) async {
+      final registry = _withThirdSource();
+      final l10n = lookupAppLocalizations(const Locale('vi'));
+      await pumpSheet(
+        tester,
+        // Six plugins, so the sheet shows its filter.
+        sources: [for (var i = 0; i < 6; i++) TestSource('id-$i', 'Plugin $i')],
+        registry: registry,
+        height: 1200,
+      );
+      await tester.tap(find.text('open sheet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đám mây'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(l10n.onlineSourcesCount(6), findRichText: true),
+        findsOneWidget,
+      );
+      expect(rowOrder(tester, ['Google Drive', 'Third cloud', 'WebDAV']), [
+        'WebDAV',
+        'Third cloud',
+        'Google Drive',
+      ]);
+      final row = find.byKey(const ValueKey('cloud-kind-fake-cloud'));
+      expect(
+        find.descendant(of: row, matching: find.text('Third hint')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byIcon(KIcons.placeholder)),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), 'third');
+      await tester.pumpAndSettle();
+      expect(find.text('Third cloud'), findsOneWidget);
+      expect(find.text('WebDAV'), findsNothing);
+      expect(find.text('Google Drive'), findsNothing);
+    },
+  );
+
+  testWidgets('a tap on a registered source hands its kind over', (
+    tester,
+  ) async {
+    final picked = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          extensionRegistryProvider.overrideWithValue(_withThirdSource()),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          pluginStreamingUnlockedProvider.overrideWithValue(false),
+          cloudAccountsProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: CloudRows(
+              folded: '',
+              empty: const SizedBox.shrink(),
+              onPickKind: (kind) => picked.add(kind.name),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Third cloud'));
+    expect(picked, ['fake-cloud']);
+  });
 }
+
+ExtensionRegistry _withThirdSource() => ExtensionRegistry()
+  ..install(const [OnlineExtension()])
+  ..addCloudSource(
+    CloudSourceEntry(
+      source: FakeCloudSource(FakeCloudServer()),
+      name: (_) => 'Third cloud',
+      shortName: (_) => 'Third',
+      icon: KIcons.placeholder,
+      hint: (_) => 'Third hint',
+      emptyText: (_) => 'No account',
+      accountPage: (_, {uid, prefill, setupPath}) => const SizedBox.shrink(),
+    ),
+  );

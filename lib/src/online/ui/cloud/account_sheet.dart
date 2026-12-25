@@ -70,7 +70,7 @@ Future<void> showCloudAccountSheet(
     anchor: anchor,
     anchorAlign: KAnchorAlign.end,
     panelWidth: desktopCloudAccountPanelWidth,
-    title: Text(l10n.cloudAccountSheetTitle(kind.shortTitle)),
+    title: Text(l10n.cloudAccountSheetTitle(kind.shortTitle(context))),
     selected: viewedUid,
     options: [
       for (final account in top)

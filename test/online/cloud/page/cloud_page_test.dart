@@ -7,11 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
-import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
 import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
@@ -24,6 +24,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/cloud_kinds.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -213,6 +214,7 @@ Future<_Env> _pumpRoot(
 
   final container = ProviderContainer(
     overrides: [
+      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
@@ -460,7 +462,7 @@ void main() {
       env.accounts.add([added, initial]);
       await env.container
           .read(cloudAccountPrefsProvider.notifier)
-          .select(CloudKind.subsonic.name, 'sub-2');
+          .select(subsonicKind.name, 'sub-2');
       await tester.pumpAndSettle();
 
       expect(find.text('Tìm trên Gonic Server'), findsOneWidget);
@@ -490,7 +492,7 @@ void main() {
     final webdavButton = tester.widget<KIconButton>(
       byIconButton('Nguồn: WebDAV'),
     );
-    expect(webdavButton.icon, CloudKind.webdav.icon);
+    expect(webdavButton.icon, webdavKind.icon);
   });
 
   testWidgets('200% text scale and dark theme do not overflow', (tester) async {

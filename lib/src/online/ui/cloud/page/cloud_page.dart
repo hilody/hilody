@@ -40,7 +40,7 @@ final cloudNetworkLevelProvider = StreamProvider.autoDispose<NetworkCostLevel>((
 ///
 /// Renders the shared chrome (header, search bar, account switcher, empty /
 /// offline / account-error / server-busy states) and selects the content body
-/// statically from [CloudKind.primaryBrowseView].
+/// statically from the source's traits.
 class CloudPage extends ConsumerStatefulWidget {
   const CloudPage({
     super.key,
@@ -70,7 +70,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
   }
 
   NotifierProvider<CloudSearchController, CloudSearchState>
-  get _searchProvider => switch (widget.kind.primaryBrowseView) {
+  get _searchProvider => switch (widget.kind.traits.browseView) {
     CloudBrowseView.library => cloudLibrarySearchProvider(widget.kind.name),
     CloudBrowseView.folder => cloudFolderSearchProvider(widget.kind.name),
   };
@@ -257,7 +257,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       );
     }
     final syncBusy = status.phase == SyncPhase.rateLimited;
-    final content = switch (kind.primaryBrowseView) {
+    final content = switch (kind.traits.browseView) {
       CloudBrowseView.library => LibraryCloudBody(
         kind: kind,
         account: viewed,

@@ -10,7 +10,6 @@ import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
-import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/library/ui/folders/folder_locations.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/album_menu.dart';
@@ -46,6 +45,7 @@ import 'package:material_ui/material_ui.dart' show Locale;
 
 import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
+import '../../../support/cloud_kinds.dart';
 
 /// Canonical group order bucket index for any root row id.
 int _groupBucket(MenuItemId id) => switch (id) {
@@ -197,7 +197,7 @@ MenuSpec _cloudBrowseSong({
   String? artistId = 'ar-1',
 }) => buildCloudSongMenu(
   l10n: l10n,
-  kind: CloudKind.subsonic,
+  kind: subsonicKind,
   accountUid: 'nav-1',
   accountName: 'Navidrome',
   song: CloudSongItem(

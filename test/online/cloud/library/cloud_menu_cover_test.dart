@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
 import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
@@ -17,6 +19,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/cloud_kinds.dart';
+import '../../../support/fake_cloud_source.dart';
 
 class _GatedLocators implements OnlineLibraryLocators {
   _GatedLocators(this.gate);
@@ -45,6 +49,8 @@ Future<void> _openMoonMenu(
   WidgetTester tester,
   Stream<Set<String>> favorites, {
   Future<void>? library,
+  CloudKind? kind,
+  ExtensionRegistry? registry,
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -52,6 +58,9 @@ Future<void> _openMoonMenu(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        extensionRegistryProvider.overrideWithValue(
+          registry ?? testCloudRegistry,
+        ),
         appDatabaseProvider.overrideWithValue(db),
         localLibraryCoverKeyLookupProvider.overrideWithValue(
           (_, {cancel}) async => null,
@@ -82,7 +91,7 @@ Future<void> _openMoonMenu(
   unawaited(
     openCloudSongMenu(
       hostContext,
-      kind: CloudKind.subsonic,
+      kind: kind ?? subsonicKind,
       accountUid: 'sub-1',
       accountName: 'Navidrome',
       song: _moon,
@@ -92,6 +101,32 @@ Future<void> _openMoonMenu(
 }
 
 void main() {
+  testWidgets('a source that does not scan offers to add the song', (
+    tester,
+  ) async {
+    final registry = ExtensionRegistry()
+      ..addCloudSource(fakeCloudEntry(FakeCloudServer()));
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      registry: registry,
+      kind: cloudKindOf(registry, 'fake-cloud'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+  });
+
+  testWidgets('a scanned source offers no add to library', (tester) async {
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      kind: webdavKind,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(KMenuActionBar), findsOneWidget);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+  });
+
   testWidgets('an unreadable favourite state dims the heart of the menu', (
     tester,
   ) async {
@@ -158,6 +193,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            extensionRegistryProvider.overrideWithValue(testCloudRegistry),
             appDatabaseProvider.overrideWithValue(db),
             localLibraryCoverKeyLookupProvider.overrideWithValue(
               (_, {cancel}) async => null,
@@ -196,7 +232,7 @@ void main() {
 
       final songFuture = openCloudSongMenu(
         hostContext,
-        kind: CloudKind.subsonic,
+        kind: subsonicKind,
         accountUid: 'sub-1',
         accountName: 'Navidrome',
         song: song,
@@ -213,7 +249,7 @@ void main() {
 
       final cardFuture = openCloudCardMenu(
         hostContext,
-        kind: CloudKind.subsonic,
+        kind: subsonicKind,
         accountUid: 'sub-1',
         accountName: 'Navidrome',
         id: 'al-1',
@@ -247,6 +283,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            extensionRegistryProvider.overrideWithValue(testCloudRegistry),
             appDatabaseProvider.overrideWithValue(db),
             localLibraryCoverKeyLookupProvider.overrideWithValue(
               (_, {cancel}) async => null,
@@ -280,7 +317,7 @@ void main() {
 
       final songFuture = openCloudSongMenu(
         hostContext,
-        kind: CloudKind.subsonic,
+        kind: subsonicKind,
         accountUid: 'sub-1',
         accountName: 'Navidrome',
         song: song,

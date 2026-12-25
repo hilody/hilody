@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/membership/saved_item_writes.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
@@ -24,7 +25,6 @@ import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
     show menuLoadLimit;
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
-import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart'
     show cloudLibraryLocatorsProvider;
@@ -43,6 +43,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
+import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/hilody_ui_finders.dart';
 import '../../../support/icon_button_finders.dart';
@@ -370,6 +371,7 @@ Future<_Env> _pumpSubsonic(
 
   final container = ProviderContainer(
     overrides: [
+      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
       appDatabaseProvider.overrideWithValue(db),
       if (libraryLocators != null)
         cloudLibraryLocatorsProvider.overrideWithValue(libraryLocators),
@@ -421,12 +423,12 @@ Future<_Env> _pumpSubsonic(
         path: '/online',
         builder: (_, _) => Scaffold(
           body: CloudPage(
-            kind: CloudKind.subsonic,
+            kind: subsonicKind,
             onSources: () {},
             sourcesFocus: sourcesFocus,
           ),
         ),
-        routes: useRealDetailRoutes ? cloudRoutes() : const [],
+        routes: useRealDetailRoutes ? cloudRoutes(testCloudRegistry) : const [],
       ),
       if (!useRealDetailRoutes)
         GoRoute(
