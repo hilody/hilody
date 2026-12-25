@@ -324,6 +324,28 @@ void main() {
     expect(w.copies.broken, isEmpty);
   });
 
+  test('without a network, passes to the next kept track', () async {
+    final port = _CloudPort();
+    final w = await _make({0, 3}, port: port, count: 4);
+    await w.h.play();
+    await _settle(w.h);
+    await _opens(w.h);
+    final next = w.h.engine.nexts.last!.token;
+    port.fallback = const RemoteFailure(
+      RemoteFailureKind.offline,
+      origin: CloudOrigin('u1', kind: SourceKind.subsonic),
+      sourceName: 'Cloud',
+    );
+    w.h.engine.emit(EngineAdvanced(next));
+    await _settle(w.h);
+    w.h.engine.emit(EngineFailed(next, 'gone'));
+    await _settle(w.h);
+
+    expect(w.h.c.queueState.current, 3);
+    expect(w.h.engine.loads.last.format, 'flac');
+    expect((w.h.notices.single as TrackSkipped).count, 2);
+  });
+
   test('a new map with new objects for every copy reloads nothing', () async {
     final w = await _make({0, 1});
     await w.h.play();

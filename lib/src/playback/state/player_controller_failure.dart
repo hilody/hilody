@@ -13,6 +13,7 @@ enum _SkipGroup {
   gone,
   refused,
   format,
+  offline,
 }
 
 /// One entry that was passed over.
@@ -90,6 +91,11 @@ class _SkipRun {
       cause: cause,
       code: code,
       count: entryIds.length,
+    ),
+    _SkipGroup.offline => TrackSkipped(
+      title,
+      UnplayableReason.offline,
+      entryIds.length,
     ),
   };
 }
@@ -196,6 +202,7 @@ extension _Failure on PlayerController {
         final i = await _stepIndex(auto: false);
         if (_abandoned || i == null) return;
         _jump(i);
+        _pickedEntry = null;
         _intent = PlayIntent.playing;
       }).then<void>(
         (_) {},
@@ -265,6 +272,7 @@ extension _Failure on PlayerController {
       UnplayableReason.proLocked ||
       UnplayableReason.sourceNotRegistered ||
       UnplayableReason.sourceLocked => _SkipGroup.locked,
+      UnplayableReason.offline => _SkipGroup.offline,
     },
     reason: reason,
     cause: null,

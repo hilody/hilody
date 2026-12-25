@@ -361,6 +361,10 @@ class PlayerController implements PlaybackCommands {
   /// engine really gets there.
   List<_Skip>? _handedSkip;
 
+  /// The entry the user chose to hear (not by Next): without a network it
+  /// pauses there instead of being passed over.
+  int? _pickedEntry;
+
   // Undo.
   UndoToken? _undo;
 
@@ -834,6 +838,7 @@ class PlayerController implements PlaybackCommands {
       repeat: _queue.repeat,
     );
     _context = context;
+    _pickedEntry = _queue.currentItem?.entryId;
     _intent = PlayIntent.playing;
     _undo = null;
     _repeatRevision++;
@@ -945,6 +950,7 @@ class PlayerController implements PlaybackCommands {
     _stopLoadOf = null;
     _liftUserBlocks();
     _silenceHold = null;
+    _pickedEntry = _queue.currentItem?.entryId;
     _intent = PlayIntent.playing;
     // Only a user's Play fades in; the jump above (a queue that ran out)
     // already started another entry.
@@ -1004,6 +1010,7 @@ class PlayerController implements PlaybackCommands {
       return;
     }
     _jump(i);
+    _pickedEntry = null;
   });
 
   /// Always the previous entry; at the first one, back to the start.
@@ -1065,7 +1072,13 @@ class PlayerController implements PlaybackCommands {
     }
     _pairedFailureToken = null;
     _silenceHold = null;
+    final moved = index != _queue.current;
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
+    if (user) {
+      _pickedEntry = _queue.currentItem?.entryId;
+    } else if (moved) {
+      _pickedEntry = null;
+    }
     // Another entry never fades in.
     _disarmPlayFade();
     _rewind();
@@ -1102,7 +1115,9 @@ class PlayerController implements PlaybackCommands {
   );
 
   Future<void> _seekTo(Duration target) async {
-    if (_queue.currentItem == null) return;
+    final current = _queue.currentItem;
+    if (current == null) return;
+    _pickedEntry = current.entryId;
     await _settlePlayFade();
     if (_abandoned) return;
     var p = target < Duration.zero ? Duration.zero : target;

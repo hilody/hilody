@@ -250,6 +250,14 @@ stale events and repeat-one loops.
   -> `PausedSourceBusy`; `offline` blocks all remote entries (`PausedOffline`).
   User transport lifts `offline`/`busy`/`needsConfig`. Remote entries never
   auto-open while paused or blocked.
+- **Without a network:** where a remote failure would pause with
+  `PausedOffline` while playing, the player goes on at the next entry that
+  resolves to a `LocalFile` (a file or a local copy; in play order, wrapping
+  under repeat all) and tells the entries passed over in one
+  `TrackSkipped(offline)` notice, outside the count of 3 failures. It pauses as
+  before when no such entry is left, under repeat one, or on a song the user
+  chose (play, pick a row, open a queue, Previous, seek; not Next). No offline
+  state is kept, so the next remote entry after that file is tried again.
 - **Cut, stall, jump, start-lost:** early remote end short by > `max(5 s, 1 %)`
   (or unknown duration) with a `failureOf` record is a cut (no `TrackEnd` or
   repeat/sleep decrement; 3 track cuts -> `busy`). A 1 s monotonic ticker

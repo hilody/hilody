@@ -36,6 +36,10 @@ enum UnplayableReason {
 
   /// The cloud source needs Hilody Pro.
   sourceLocked,
+
+  /// No network and no file on this device. The player's own: no resolver
+  /// answers it.
+  offline,
 }
 
 /// What the engine may be given for one track.

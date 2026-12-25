@@ -1111,6 +1111,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSkippedOffline(String title) {
+    return 'Bỏ qua “$title”: không có mạng';
+  }
+
+  @override
+  String playbackNoticeSkippedOfflineMany(String title, String others) {
+    return 'Bỏ qua “$title” và $others bài nữa: không có mạng';
+  }
+
+  @override
   String get playbackSoundTitle => 'Âm thanh';
 
   @override

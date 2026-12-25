@@ -488,6 +488,11 @@ String noticeText(
     l10n.playbackNoticeSkippedRemovedMany(_short(title), '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.sourceRemoved) =>
     l10n.playbackNoticeSkippedRemoved(_short(title)),
+  TrackSkipped(:final title, :final count, reason: UnplayableReason.offline)
+      when count > 1 =>
+    l10n.playbackNoticeSkippedOfflineMany(_short(title), '${count - 1}'),
+  TrackSkipped(:final title, reason: UnplayableReason.offline) =>
+    l10n.playbackNoticeSkippedOffline(_short(title)),
   TrackSkipped(:final title, :final count, reason: UnplayableReason.proLocked)
       when count > 1 =>
     l10n.playbackNoticeSkippedLockedMany(_short(title), '${count - 1}'),

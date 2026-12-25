@@ -453,6 +453,25 @@
       }
     }
   },
+  "playbackNoticeSkippedOffline": "Skipped “{title}”: no network",
+  "@playbackNoticeSkippedOffline": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedOfflineMany": "Skipped “{title}” and {others} more: no network",
+  "@playbackNoticeSkippedOfflineMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
   "playbackSoundTitle": "Sound",
   "playbackSoundSystemVolume": "System volume {percent} %",
   "@playbackSoundSystemVolume": {
