@@ -131,5 +131,21 @@
       }
     }
   },
-  "savedQueueRemoveFailed": "Không bỏ được các bài không còn"
+  "savedQueueRemoveFailed": "Không bỏ được các bài không còn",
+  "savedQueueLivePlaying": "Đang phát · {songs}",
+  "@savedQueueLivePlaying": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueueLivePaused": "Tạm dừng · {songs}",
+  "@savedQueueLivePaused": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  }
 }

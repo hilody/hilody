@@ -24,7 +24,7 @@ double _sheetOpacity(WidgetTester tester, Finder sheetFinder) {
   return opacities.fold<double>(1.0, (acc, o) => acc * o.opacity);
 }
 
-Future<void> _openPlaylistMenuAdvanced(
+Future<void> _openPlaylistMenu(
   WidgetTester t,
   PlaylistUiHarness h,
   String uid,
@@ -34,14 +34,25 @@ Future<void> _openPlaylistMenuAdvanced(
   await pumpLiveUntil(
     t,
     () => find.text(l10n.libraryMenuAdvanced).evaluate().isNotEmpty,
-    what: 'playlist menu Advanced row',
+    what: 'playlist menu',
   );
+  await t.pumpAndSettle();
+}
+
+Future<void> _openPlaylistMenuAdvanced(
+  WidgetTester t,
+  PlaylistUiHarness h,
+  String uid,
+) async {
+  final l10n = h.l10n(t);
+  await _openPlaylistMenu(t, h, uid);
+  await t.ensureVisible(find.text(l10n.libraryMenuAdvanced));
   await t.pumpAndSettle();
   await t.tap(find.text(l10n.libraryMenuAdvanced));
   await t.pumpAndSettle();
   await pumpLiveUntil(
     t,
-    () => find.text(l10n.playlistMenuEdit).evaluate().isNotEmpty,
+    () => find.text(l10n.playlistMenuDuplicate).evaluate().isNotEmpty,
     what: 'playlist Advanced sub-menu',
   );
 }
@@ -50,7 +61,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
   uiTest(
-    'mobile: Edit playlist opens fullscreen over menu; Cancel/Back returns to Advanced, Save closes all',
+    'mobile: Edit playlist, in the main menu, opens fullscreen over it; Cancel/Back returns, Save closes all',
     (t) async {
       final h = await PlaylistUiHarness.pump(t, width: _mobileWidth);
       final l10n = h.l10n(t);
@@ -59,22 +70,21 @@ void main() {
             h.fixture.repo.createPlaylist(name: 'Road Trip', tracks: const []),
       ))!;
 
-      await _openPlaylistMenuAdvanced(t, h, uid);
+      await _openPlaylistMenu(t, h, uid);
       final sheets = find.byType(BottomSheet);
-      expect(sheets, findsNWidgets(2));
+      expect(sheets, findsOneWidget);
 
-      // Open Edit playlist from Advanced: menu stays underneath the fullscreen form.
+      // Open Edit playlist: menu stays underneath the fullscreen form.
       await t.tap(find.text(l10n.playlistMenuEdit));
       await t.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Road Trip'), findsOneWidget);
-      // Both menu sheets remain alive beneath the fullscreen edit route.
-      expect(find.byType(BottomSheet, skipOffstage: false), findsNWidgets(2));
+      expect(find.byType(BottomSheet, skipOffstage: false), findsOneWidget);
 
-      // Back closes only Edit playlist, returning to the Advanced sub-sheet.
+      // Back closes only Edit playlist, returning to the menu.
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
-      expect(sheets, findsNWidgets(2));
+      expect(sheets, findsOneWidget);
       expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
 
       // Reopen Edit playlist, rename and Save: closes Edit AND the menu stack.
@@ -161,7 +171,7 @@ void main() {
         () => h.fixture.repo.createPlaylist(name: 'Desk', tracks: const []),
       ))!;
 
-      await _openPlaylistMenuAdvanced(t, h, uid);
+      await _openPlaylistMenu(t, h, uid);
       expect(_dimBarriers(t), hasLength(1));
 
       // 1. Edit playlist: Type B stacked dialog over menu.
@@ -178,6 +188,10 @@ void main() {
       expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
 
       // 2. Duplicate playlist: Type B stacked dialog over menu; Confirm closes both.
+      await t.ensureVisible(find.text(l10n.libraryMenuAdvanced));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.libraryMenuAdvanced));
+      await t.pumpAndSettle();
       await t.tap(find.text(l10n.playlistMenuDuplicate));
       await t.pumpAndSettle();
       expect(find.text(l10n.plScreensDuplicateConfirm), findsOneWidget);
@@ -186,7 +200,7 @@ void main() {
       await t.tap(find.text(l10n.plScreensDuplicateConfirm));
       await pumpLiveUntil(
         t,
-        () => find.text(l10n.playlistMenuEdit).evaluate().isEmpty,
+        () => find.text(l10n.playlistMenuDuplicate).evaluate().isEmpty,
         what: 'desktop menu closed after Duplicate confirm',
       );
       await t.pumpAndSettle();

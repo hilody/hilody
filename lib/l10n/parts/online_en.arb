@@ -343,10 +343,16 @@
   "onlineTabsForwardTooltip": "Next tab",
   "onlineTabsScrollBack": "Scroll tabs back",
   "onlineTabsScrollForward": "Scroll tabs forward",
-  "onlineKindRadio": "Radio",
   "onlineAddTo": "Add to…",
-  "onlineCopyLink": "Copy link",
-  "onlineLinkCopied": "Link copied",
+  "onlinePageRadio": "Start radio",
+  "onlinePageRadioHint": "Songs like “{title}” on {source}",
+  "@onlinePageRadioHint": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "source": {"type": "String"}
+    }
+  },
+  "onlineArtistShuffle": "Shuffle",
   "onlineMenuCopyLink": "Copy link",
   "onlineMenuLinkCopied": "Link copied",
   "onlineSourceLine": "From {source} · {source} plugin",

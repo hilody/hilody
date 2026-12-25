@@ -1,3 +1,4 @@
+import 'play_failure.dart';
 import 'playable.dart';
 import 'repeat_mode.dart';
 import 'remote_origin.dart';
@@ -7,11 +8,12 @@ sealed class PlaybackNotice {
   const PlaybackNotice();
 }
 
-/// [count] entries were skipped in a row; [title] and [reason] are the first.
+/// [count] entries were skipped in a row; [title] is the first. A null
+/// [reason] means they could not play for different reasons.
 class TrackSkipped extends PlaybackNotice {
   const TrackSkipped(this.title, this.reason, this.count);
   final String title;
-  final UnplayableReason reason;
+  final UnplayableReason? reason;
   final int count;
 }
 
@@ -32,9 +34,8 @@ enum RemoteFailureCause {
 }
 
 /// The engine could not play [title]. Without [cause] it is a local file
-/// failure. With one, [sourceName] names the source and [code] is a short code
-/// such as `403` (never a host, URL or plugin message). The emitter supplies
-/// [retry] when trying the same track again makes sense.
+/// that cannot be read. With one, [sourceName] names the source and [code] is
+/// a short code such as `403` (never a host, URL or plugin message).
 class TrackFailed extends PlaybackNotice {
   const TrackFailed(
     this.title, {
@@ -42,14 +43,12 @@ class TrackFailed extends PlaybackNotice {
     this.cause,
     this.code,
     this.count = 1,
-    this.retry,
   });
   final String title;
   final String? sourceName;
   final RemoteFailureCause? cause;
   final String? code;
   final int count;
-  final void Function()? retry;
 }
 
 /// Playback paused at the same entry because a source or the network failed,
@@ -113,6 +112,24 @@ class SourceSlow extends PlaybackNotice {
   final String sourceName;
 }
 
+/// Playback stopped on [title] because songs failed to open: [inRow] in a
+/// row ([allMissing] = every one because its file is gone). [next] plays on;
+/// null when no untried song is left.
+class StoppedAtFailure extends PlaybackPaused {
+  const StoppedAtFailure(
+    this.title,
+    this.failure, {
+    required this.inRow,
+    this.allMissing = false,
+    this.next,
+  });
+  final String title;
+  final PlayFailure failure;
+  final int inRow;
+  final bool allMissing;
+  final void Function()? next;
+}
+
 /// Previous at the first entry.
 class FirstTrack extends PlaybackNotice {
   const FirstTrack();
@@ -126,6 +143,12 @@ class QueueEnd extends PlaybackNotice {
 /// Play with nothing queued.
 class QueueEmpty extends PlaybackNotice {
   const QueueEmpty();
+}
+
+/// The player paused by itself because nothing could be heard any more (a
+/// volume of 0 or a mute).
+class PausedForSilence extends PlaybackNotice {
+  const PausedForSilence();
 }
 
 /// The system refused audio focus; playback stays paused.

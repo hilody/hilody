@@ -233,7 +233,7 @@ void main() {
     tester,
   ) async {
     final h = await _open(tester);
-    await tester.tap(find.byTooltip(_l10n.libraryPlay));
+    await tester.tap(find.byIcon(KIcons.play));
     await tester.pump();
     await tester.tap(find.byTooltip(_l10n.libraryShuffle));
     await tester.pump();
@@ -263,15 +263,14 @@ void main() {
         ),
       ],
     );
-    for (final label in [_l10n.libraryPlay, _l10n.libraryShuffle]) {
+    // ▶ carries its word, ⤮ is named by its tooltip.
+    for (final button in [
+      find.byIcon(KIcons.play),
+      find.byTooltip(_l10n.libraryShuffle),
+    ]) {
       expect(
-        tester.getSemantics(find.byTooltip(label)),
-        isSemantics(
-          tooltip: label,
-          isButton: true,
-          hasEnabledState: true,
-          isEnabled: false,
-        ),
+        tester.getSemantics(button),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
       );
     }
     handle.dispose();

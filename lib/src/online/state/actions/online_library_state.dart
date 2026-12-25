@@ -174,3 +174,25 @@ Future<({SavedRef? ref, bool saved})> readOnlineSavedStateOrUnsaved(
     return (ref: null, saved: false);
   }
 }
+
+/// Whether the album or playlist (kind, remote id) of install (first) is in the
+/// library, live; false for any other kind.
+final onlineSavedProvider = StreamProvider.autoDispose
+    .family<bool, (String installId, OnlineCardKind kind, String remoteId)>((
+      ref,
+      key,
+    ) {
+      final (installId, kind, remoteId) = key;
+      final savedKind = savedItemKindOf(kind);
+      final row = ref.watch(installedPluginProvider(installId)).value;
+      if (savedKind == null ||
+          row == null ||
+          row.kind != PluginKind.streaming.wire) {
+        return Stream.value(false);
+      }
+      return ref.watch(savedItemsProvider).watchSaved((
+        sourceUid: pluginSourceUid(row, installId),
+        kind: savedKind,
+        remoteId: remoteId,
+      ));
+    });

@@ -77,14 +77,16 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     `RightPanelHost` stays interactive while desktop Now Playing covers the left
     region (`PanelSurface` in `lib/src/extension/` is unused legacy code).
   - Below threshold width in the left region, `DesktopSidebar` forces rail mode
-    and dims its toggle. Across mobile/desktop resizes, `AppShell` hands chat
+    and dims its toggle. `SidebarBottomFade` fades the last 32 dp of the desktop
+    list while there is more below and scrolls the keyboard focus above it. Across mobile/desktop resizes, `AppShell` hands chat
     between right panel and `/chat` (`chat_host_shell.dart`) and keeps
     `chatPageLocationProvider` synced (`nowPlayingPath` when mobile Now Playing
     is open).
   - Global desktop keys (`desktop_history_input.dart`,
     `desktop_playback_keys.dart`, `desktop_song_info_key.dart`): `Alt+Left/Right`
-    and mouse Back/Forward walk `NavHistory`; `Esc` closes the Queue, then Now
-    Playing (`interceptEsc`; the mouse Back button skips the Queue,
+    and mouse Back/Forward walk `NavHistory`; `Esc` closes a persistent
+    notice, then the Queue, then Now Playing (`interceptEsc`; the mouse Back
+    button skips the notice and the Queue,
     `interceptBack`); `Ctrl+F`/`Ctrl+K` search is off while the Search page is
     empty (`searchEntryShown`), and while Now Playing covers it; `M`,
     `[`/`]`, `Ctrl+R`, `Ctrl+S` control mute, speed, repeat, and shuffle when no
@@ -97,8 +99,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
   `openCloudAccountProvider(router)` (default `router.go('/online')`;
   `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
+  A newer skip notice, or the stop notice, ends the skip bar before it, so
+  bars never queue up behind each other. Song titles are cut at 40 characters.
   Pausing notices (`PausedOffline`, `PausedSourceBusy`, `PausedNeedsConfig`,
-  `TrackFailed` with `retry`) use `showAppSnackBarOn(persistent: true)` (Fluent
+  `StoppedAtFailure` with "next song" or "scan again") use `showAppSnackBarOn(persistent: true)` (Fluent
   close icon, no timeout) and close when `PlayerController.nowPlaying` resumes
   (`playing` flips true), moves to another entry, or empties the queue.
   `RepeatNoticeToast` replaces visible repeat toasts without calling

@@ -1920,28 +1920,28 @@ void main() {
         useRealDetailRoutes: true,
       );
 
-      // Open Thêm vào… -> "Thư viện" before "Playlist của bạn…", no saved subtitle.
-      await tester.tap(byIconButton('Thêm vào…'));
+      // Open the ⋮: Library before the playlist row, not saved yet.
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Thư viện'), findsOneWidget);
-      expect(find.text('Playlist của bạn…'), findsOneWidget);
-      expect(find.text('Đã lưu · chạm để bỏ khỏi thư viện'), findsNothing);
+      expect(find.text('Thêm vào thư viện'), findsOneWidget);
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
       expect(
-        tester.getTopLeft(find.text('Thư viện')).dy,
-        lessThan(tester.getTopLeft(find.text('Playlist của bạn…')).dy),
+        tester.getTopLeft(find.text('Thêm vào thư viện')).dy,
+        lessThan(tester.getTopLeft(find.text('Thêm vào playlist…')).dy),
       );
 
       // Save from Thêm vào… -> reopen shows saved subtitle.
-      await tester.tap(find.text('Thư viện'));
+      await tester.tap(find.text('Thêm vào thư viện'));
       await tester.pumpAndSettle();
       expect(find.text('Đã thêm 1 bài vào thư viện'), findsOneWidget);
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Đã lưu · chạm để bỏ khỏi thư viện'), findsOneWidget);
+      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
 
-      // Un-save from Thêm vào….
-      await tester.tap(find.text('Thư viện'));
+      // Un-save from the ⋮.
+      await tester.tap(find.text('Bỏ khỏi thư viện'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Bỏ 1 bài'));
       await tester.pumpAndSettle();
@@ -1963,10 +1963,10 @@ void main() {
         initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-1'),
         useRealDetailRoutes: true,
       );
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Playlist của bạn…'), findsOneWidget);
-      expect(find.text('Thư viện'), findsNothing);
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
     },
@@ -2140,7 +2140,7 @@ void main() {
       );
 
       // Save as new playlist -> both songs in Library; Undo removes only newSong.
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -2161,7 +2161,7 @@ void main() {
       );
 
       // Save again, delete playlist manually before tapping Undo -> reports failure and keeps songs.
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -2250,10 +2250,10 @@ void main() {
         useRealDetailRoutes: true,
       );
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Playlist của bạn…'), findsOneWidget);
-      expect(find.text('Thư viện'), findsNothing);
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
     },
@@ -2603,13 +2603,13 @@ void main() {
         buildWriter: (db) => gatedWriter = _GatedPlaylistWriter(db, writeGate),
       );
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
       expect(gatedWriter.saveAsNewPlaylistCalls, 1);
 
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Lưu thành playlist mới'));
       await tester.pumpAndSettle();
@@ -2685,9 +2685,9 @@ void main() {
       );
       var rows = await albumEnv.db.select(albumEnv.db.tracks).get();
       expect(rows.map((t) => t.locator), ['mm-al-1']);
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Thư viện'), findsNothing);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
 
@@ -2732,9 +2732,9 @@ void main() {
       );
       rows = await plEnv.db.select(plEnv.db.tracks).get();
       expect(rows.map((t) => t.locator), ['mm-pl-1']);
-      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Thư viện'), findsNothing);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
 

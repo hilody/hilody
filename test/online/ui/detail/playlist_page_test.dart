@@ -169,7 +169,7 @@ void main() {
       await tester.tap(find.text('Spotify'));
       await tester.pump();
       expect(h.location, '/online/source/$sourceId/playlist/pl-1');
-      await tester.tap(find.byTooltip(_l10n.libraryPlay));
+      await tester.tap(find.byIcon(KIcons.play));
       await tester.pump();
       expect(h.play.calls.single.tapped, 0);
       expect(h.play.calls.single.cards, hasLength(4));
@@ -306,7 +306,7 @@ void main() {
         ],
       );
       expect(find.text('Gợi ý'), findsOneWidget);
-      await tester.tap(find.byTooltip(_l10n.libraryPlay));
+      await tester.tap(find.byIcon(KIcons.play));
       await tester.pump();
       expect(h.play.calls.single.cards, hasLength(2));
     });
