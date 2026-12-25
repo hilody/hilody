@@ -487,6 +487,16 @@ void main() {
       }
       expect(find.text('Phát radio'), findsNothing);
       expect(find.text('Sao chép link'), findsNothing);
+      // The header cover asks for the local copy first, as a card menu does.
+      expect(
+        env.coverRequests.any(
+          (r) =>
+              r.cardPx == 0 &&
+              r.albumTitle == 'After Hours' &&
+              r.albumArtist == 'The Weeknd',
+        ),
+        isTrue,
+      );
       await tester.tapAt(const Offset(2, 2));
       await tester.pumpAndSettle();
 

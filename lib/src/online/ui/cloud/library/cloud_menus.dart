@@ -636,6 +636,7 @@ Future<void> openCloudPageMenu(
   required bool isPlaylist,
   bool isArtist = false,
   String? coverRef,
+  String? albumArtist,
   required Future<List<CloudSongItem>?> Function() loadSongs,
   bool viaKeyboard = false,
 }) {
@@ -648,9 +649,25 @@ Future<void> openCloudPageMenu(
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    final bool? savedState = savedRef != null
-        ? await tryReadCloudSaved(container, savedRef, log: _log)
-        : null;
+    final isAlbum = !isArtist && !isPlaylist;
+    final (localCoverKey, savedState) = await (
+      kind == null
+          ? Future<String?>.value()
+          : _tryResolveLocalCoverKey(
+              container,
+              CloudBrowseCoverRequest(
+                kind: kind.name,
+                uid: accountUid,
+                cardPx: 0,
+                coverRef: coverRef,
+                albumTitle: isAlbum ? title : null,
+                albumArtist: isAlbum ? albumArtist : null,
+              ),
+            ),
+      savedRef != null
+          ? tryReadCloudSaved(container, savedRef, log: _log)
+          : Future<bool?>.value(),
+    ).wait;
     final trimmedCover = coverRef?.trim();
     final line = artistLine?.trim() ?? '';
     final spec = buildOnlinePageMenu(
@@ -664,9 +681,12 @@ Future<void> openCloudPageMenu(
         title: title,
         subtitle: line.isEmpty ? null : line,
         note: accountName,
-        art: TrackArt.local(coverKey: null, seed: remoteId ?? title),
+        art: TrackArt.local(coverKey: localCoverKey, seed: remoteId ?? title),
         leadingBuilder:
-            kind == null || trimmedCover == null || trimmedCover.isEmpty
+            kind == null ||
+                localCoverKey != null ||
+                trimmedCover == null ||
+                trimmedCover.isEmpty
             ? null
             : (_, side) => CloudCover(
                 kind: kind,
@@ -676,6 +696,13 @@ Future<void> openCloudPageMenu(
                 dimension: side,
                 radius: BorderRadius.circular(12),
                 circle: isArtist,
+                placeholderIcon: isArtist
+                    ? KIcons.artists
+                    : isPlaylist
+                    ? KIcons.playlists
+                    : null,
+                albumTitle: isAlbum ? title : null,
+                albumArtist: isAlbum ? albumArtist : null,
               ),
       ),
       sourceName: accountName,
