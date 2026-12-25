@@ -1,3 +1,5 @@
+import '../layout/text_input_focus.dart';
+
 import 'dart:async' show FutureOr, unawaited;
 
 import 'package:flutter/services.dart';
@@ -224,10 +226,7 @@ class _KFabMenuState extends State<KFabMenu>
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
-      return false;
-    }
+    if (textInputFocused()) return false;
     if (!_ownsDismissal || !KEscClaim.take(event)) return false;
     return _dismiss();
   }

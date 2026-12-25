@@ -5,7 +5,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../playback/state/player_controller.dart';
 import '../../playback/state/volume_controls.dart';
-import 'desktop_history_input.dart';
 
 /// Seek step of the arrow keys.
 const desktopSeekStep = Duration(seconds: 5);
@@ -61,7 +60,7 @@ bool handleDesktopPlaybackKey(
   if (key == LogicalKeyboardKey.space && KIconButton.ownsPrimaryFocus()) {
     return false;
   }
-  if (DesktopHistoryInput.textFieldFocused()) return false;
+  if (textInputFocused()) return false;
   if (key == LogicalKeyboardKey.keyM) {
     if (event is KeyDownEvent) unawaited(volume.toggleMute());
     return true;
