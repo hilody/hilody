@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_motion.dart';
 
-/// A 4 dp progress bar for a dialog (a paged save): [value] from 0 to 1, or
+/// A progress bar, 4 dp thick unless [thickness] says otherwise: [value] from 0 to 1, or
 /// null while the total is unknown. [error] paints the bar in the error colour
 /// (the work stopped). [semanticLabel] names it for screen readers, which also
-/// hear the value.
+/// hear the value. Without [semanticLabel] the text next to the bar names the
+/// work, and only the value is read.
 ///
 /// With reduced motion a changing [value] jumps; an unknown total shows a
 /// still, partly filled bar instead of the running one. An unknown total that
@@ -15,12 +16,14 @@ class KProgressBar extends StatelessWidget {
     super.key,
     this.value,
     this.error = false,
-    required this.semanticLabel,
+    this.semanticLabel,
+    this.thickness = height,
   }) : assert(value == null || (value >= 0 && value <= 1));
 
   final double? value;
   final bool error;
-  final String semanticLabel;
+  final String? semanticLabel;
+  final double thickness;
 
   /// Fill of the still bar shown for an unknown total under reduced motion.
   static const double stillFill = 0.3;
@@ -36,8 +39,8 @@ class KProgressBar extends StatelessWidget {
     final shown = v ?? (still ? stillFill : null);
     Widget indicator(double? fill) => LinearProgressIndicator(
       value: fill,
-      minHeight: height,
-      borderRadius: BorderRadius.circular(height / 2),
+      minHeight: thickness,
+      borderRadius: BorderRadius.circular(thickness / 2),
       backgroundColor: scheme.secondaryContainer,
       color: error ? scheme.error : scheme.primary,
     );
@@ -52,7 +55,7 @@ class KProgressBar extends StatelessWidget {
     return Semantics(
       label: semanticLabel,
       value: v == null ? null : '${(v * 100).round()}%',
-      container: true,
+      container: semanticLabel != null,
       child: ExcludeSemantics(child: bar),
     );
   }

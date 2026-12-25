@@ -1,38 +1,11 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../library/ui/leave_page.dart';
 import 'online_locations.dart';
 
-/// Takes the online page of [context] off the screen: back to the page below
-/// it in its own navigator, or to the online root when nothing is below (a
-/// page opened by a link). It never asks the app router to pop: that pops
-/// whatever is on top of the app, which may be another tab's page or a dialog.
-void leaveOnlinePage(BuildContext context) {
-  final navigator = Navigator.of(context);
-  if (navigator.canPop()) {
-    navigator.pop();
-  } else {
-    GoRouter.of(context).go(OnlineLocations.root);
-  }
-}
-
-/// Whether the page of [context] is the one on screen and can leave now:
-/// shown (not in a hidden tab, not under another page) and the current route
-/// of its navigator and of every navigator around it (no dialog, sheet, menu
-/// or page above the shell on top of it), with no back gesture running.
-bool onlinePageCanLeave(BuildContext context) {
-  if (!TickerMode.valuesOf(context).enabled) return false;
-  BuildContext? at = context;
-  while (at != null) {
-    final route = ModalRoute.of(at);
-    if (route == null) return true;
-    final navigator = route.navigator;
-    if (navigator == null || !route.isCurrent) return false;
-    if (navigator.userGestureInProgress) return false;
-    at = navigator.context;
-  }
-  return true;
-}
+/// [leavePage] for an online page: the online root when nothing is below.
+void leaveOnlinePage(BuildContext context) =>
+    leavePage(context, fallback: OnlineLocations.root);
 
 /// A page with nothing of its own to show (its plugin is gone, its link is
 /// not usable, or it only passes on to another page): leaves once, as soon as
@@ -73,7 +46,7 @@ class _OnlineLeaveAfterFrameState extends State<OnlineLeaveAfterFrame> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checking = false;
       if (!mounted || _left) return;
-      if (!onlinePageCanLeave(context)) {
+      if (!pageCanLeave(context)) {
         _checkAfterFrame();
         return;
       }

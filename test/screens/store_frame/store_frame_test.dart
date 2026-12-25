@@ -634,4 +634,26 @@ void main() {
       expect(r2.left, closeTo(r0.left, 0.5));
     });
   });
+
+  testWidgets('all repositories offline show the no-network icon', (
+    tester,
+  ) async {
+    RepoView repo(int id, String errorKind) => RepoView(
+      id: id,
+      name: 'Repo $id',
+      url: 'https://r$id.example.com/p.json',
+      pluginCount: 0,
+      errorKind: errorKind,
+    );
+    await _pumpFrame(
+      tester,
+      child: StoreRepoBanner(
+        repos: [repo(1, 'network'), repo(2, 'timeout')],
+        onRetryAll: () {},
+        onRetryRepo: (_) {},
+      ),
+    );
+    expect(find.byIcon(KIcons.offlineNetwork), findsOneWidget);
+    expect(find.text('No network connection'), findsOneWidget);
+  });
 }

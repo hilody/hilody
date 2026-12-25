@@ -156,7 +156,7 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
             l10n.onlineDetailSongCount(playlist.songCount ?? songs.length),
           ].join(' · ');
 
-          void play({int startIndex = 0, bool shuffle = false}) => unawaited(
+          void play({int? startIndex, bool shuffle = false}) => unawaited(
             playCloudSongs(
               ProviderScope.containerOf(context, listen: false),
               context,

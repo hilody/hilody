@@ -336,8 +336,8 @@ void main() {
     });
 
     for (final repeat in [RepeatMode.off, RepeatMode.all]) {
-      test('[online, online, local] with repeat ${repeat.name}: the local '
-          'song never becomes current', () async {
+      test('[online, online, local] with repeat ${repeat.name}: a song '
+          'nobody chose passes on to the local one, once', () async {
         await make(remote: 2, locals: 1);
         await h.c.setRepeat(repeat);
         await open();
@@ -350,14 +350,14 @@ void main() {
         expect(h.c.queueState.current, 1);
         port.lost[h.remoteUri(1)] = _failure(RemoteFailureKind.offline);
         await h.advanceStall(_s(1));
-        expect(h.c.queueState.current, 1);
-        expect(h.notices.whereType<PausedOffline>(), hasLength(1));
-        expect(h.c.intent, PlayIntent.paused);
-        expect(h.settings.read(positionMsSetting.key), 0);
+        await h.advanceStall(_s(5));
+        expect(h.c.queueState.current, 2);
+        expect(h.c.intent, PlayIntent.playing);
+        expect(h.notices.whereType<PausedOffline>(), isEmpty);
+        expect(h.notices.whereType<TrackSkipped>().single.count, 1);
         expect(
           h.engine.loads.where((l) => l.path.endsWith('.mp3')),
-          isEmpty,
-          reason: 'the local song was loaded',
+          hasLength(1),
         );
       });
     }

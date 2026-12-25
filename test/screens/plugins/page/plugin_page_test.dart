@@ -7,7 +7,10 @@ import 'package:hilody/src/plugins/state/alerts_provider.dart';
 import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/store_items_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/plugins/page/plugin_page.dart';
 import 'package:hilody/src/screens/plugins/page/plugin_page_header.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
 
 import '../../../support/icon_button_finders.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
@@ -291,6 +294,31 @@ void main() {
       });
     });
   }
+
+  testWidgets('removing a plugin never closes the page the user moved to', (
+    tester,
+  ) async {
+    final ops = _GatedOps();
+    final h = await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: pagePath,
+      overrides: pageOverrides(AsyncData(pageData()), ops: ops),
+    );
+    await tester.tap(byIconButton('Remove Demo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pump();
+    unawaited(h.router.push<void>(SettingsPaths.root));
+    await tester.pumpAndSettle();
+    ops.gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsRootPage), findsOneWidget);
+    expect(find.byType(PluginPage, skipOffstage: false), findsOneWidget);
+    h.router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(PluginPage, skipOffstage: false), findsNothing);
+  });
 
   testWidgets('a row of the store opens the page of that plugin', (
     tester,

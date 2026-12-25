@@ -541,7 +541,7 @@ void main() {
       final rows = await env.db.select(env.db.tracks).get();
       expect(rows.map((r) => r.locator), containsAll(['t-1', 't-2']));
       final call = env.commands.calls.single as PlayTracksCall;
-      expect(call.startIndex, 0);
+      expect(call.startIndex, isNull);
       expect(call.shuffle, isFalse);
       expect(call.tracks, hasLength(2));
     },

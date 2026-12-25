@@ -153,10 +153,10 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                     type: MaterialType.transparency,
                     child: InkWell(
                       customBorder: KInsetShape(KShape.of(radius), band),
-                      hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                      hoverColor: KRowColors.hover(scheme.onSurface),
                       // Keyboard focus is the ring around the visible shape.
                       focusColor: const Color(0x00000000),
-                      highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+                      highlightColor: KRowColors.press(scheme.onSurface),
                       autofocus: widget.autofocus,
                       canRequestFocus: active,
                       onFocusChange: (v) => setState(() => _focused = v),

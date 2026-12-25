@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,10 +8,13 @@ import 'package:hilody/src/ai/state/ai_settings_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/ai_prompt_editor_guard.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_prompts_page.dart';
+import 'package:hilody/src/screens/settings/ui/ai/prompt_editor_page.dart';
+import 'package:hilody/src/screens/settings/ui/root/settings_root_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../../../support/icon_button_finders.dart';
+import '../../../support/memory_settings_store.dart';
 import '../support/settings_host.dart' show SettingsHarness;
 import 'ai_settings_host.dart';
 
@@ -37,6 +42,17 @@ String _top(SettingsHarness h) =>
 Future<void> _makeDirty(WidgetTester tester) async {
   await tester.enterText(_labelField, 'Changed label');
   await tester.pump();
+}
+
+/// Holds a write until [gate] completes.
+class _GatedStore extends MemorySettingsStore {
+  Completer<void>? gate;
+
+  @override
+  Future<void> write(String key, Object? value) async {
+    await gate?.future;
+    await super.write(key, value);
+  }
 }
 
 void main() {
@@ -103,6 +119,44 @@ void main() {
     expect(list.last.label, 'Mine');
     expect(find.text('New prompt'), findsNothing);
     expect(find.text('Saved “Mine”'), findsOneWidget);
+  });
+
+  testWidgets('saving never closes the page the user moved to', (tester) async {
+    final store = _GatedStore();
+    final h = await openAiSettings(
+      tester,
+      location: SettingsPaths.aiPromptNew,
+      size: const Size(400, 4000),
+      store: store,
+    );
+    await tester.enterText(_labelField, 'Mine');
+    await tester.enterText(_bodyField, 'Play {{now_playing}}');
+    await tester.pump();
+    store.gate = Completer<void>();
+    await tester.tap(find.widgetWithText(KModalButton, 'Save'));
+    await tester.pump();
+    unawaited(h.router.push<void>(SettingsPaths.root));
+    await tester.pumpAndSettle();
+    store.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsRootPage), findsOneWidget);
+    h.router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(AiPromptEditorPage, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('saving an edited prompt leaves without asking to discard', (
+    tester,
+  ) async {
+    await _open(tester, SettingsPaths.aiPrompt(0));
+    await _makeDirty(tester);
+    await tester.tap(find.widgetWithText(KModalButton, 'Save'));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Discard changes?'), findsNothing);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Edit prompt'), findsNothing);
   });
 
   group('discard', () {
