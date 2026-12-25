@@ -25,4 +25,37 @@ void main() {
       isSemantics(isButton: true, isEnabled: false, label: 'Del'),
     );
   });
+
+  testWidgets('working stays red', (tester) async {
+    var taps = 0;
+    Widget button(bool busy) => host(
+      Center(
+        child: KDestructiveButton(
+          busy: busy,
+          onPressed: () => taps++,
+          child: const Text('Delete all'),
+        ),
+      ),
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(button(false));
+    final size = tester.getSize(find.byType(FilledButton));
+    await tester.pumpWidget(button(true));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(FilledButton)), size);
+    final material = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Material),
+      ),
+    );
+    expect(
+      material.color,
+      Theme.of(tester.element(find.byType(KDestructiveButton)))
+          .colorScheme
+          .error,
+    );
+    await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+    expect(taps, 0);
+  });
 }

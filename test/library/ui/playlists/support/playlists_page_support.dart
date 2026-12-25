@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
@@ -95,6 +96,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
   ExtensionRegistry? registry,
   bool asRoot = false,
   Widget Function(Widget page)? wrap,
+  List<Override> overrides = const [],
 }) async {
   final h = await PlaylistUiHarness.pump(
     t,
@@ -112,6 +114,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
       playbackCommandsProvider.overrideWithValue(
         playback ?? FakePlaybackCommands(),
       ),
+      ...overrides,
     ],
   );
   _containers.add(h.container);

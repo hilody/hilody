@@ -477,6 +477,55 @@ void main() {
     expect(_text(tester, .genre), 'ind');
   });
 
+  Future<void> genreSuggestions(WidgetTester tester) async {
+    final h = await pumpLibrary(tester, width: _desktop);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await tester.tap(_field(.genre));
+    await _type(tester, .genre, 'ind');
+    await tester.pump(const Duration(milliseconds: 200));
+    await h.settle(tester);
+    expect(find.text('Indie', findRichText: true), findsWidgets);
+  }
+
+  Future<void> compose(WidgetTester tester) async {
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'ind',
+        selection: TextSelection.collapsed(offset: 3),
+        composing: TextRange(start: 0, end: 3),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets("the number pad's Enter picks the highlighted name", (
+    tester,
+  ) async {
+    await genreSuggestions(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await tester.pump();
+    expect(_text(tester, .genre), 'Indie');
+  });
+
+  testWidgets('Enter while composing does not pick a name', (tester) async {
+    await genreSuggestions(tester);
+    await compose(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(_text(tester, .genre), 'ind');
+    expect(find.text('Indie', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('Esc while composing keeps the list', (tester) async {
+    await genreSuggestions(tester);
+    await compose(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Indie', findRichText: true), findsWidgets);
+    expect(find.text('Edit song info'), findsOneWidget);
+  });
+
   testWidgets('a late suggestion answer follows the newer text', (
     tester,
   ) async {
@@ -682,6 +731,28 @@ void main() {
     await _io(tester);
     expect(service.calls, 3);
     expect(await _editsOf(tester, h, id), {TrackEditField.title: 'Mine'});
+  });
+
+  testWidgets('Save keeps its size and says it is saving', (tester) async {
+    late LibraryHarness h;
+    final service = _Service(() => _realService(h.db));
+    h = await pumpLibrary(
+      tester,
+      width: _desktop,
+      overrides: [trackEditsServiceProvider.overrideWithValue(service)],
+    );
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .title, 'Mine');
+    service.hold = Completer<void>();
+    final button = find.ancestor(of: _save, matching: find.byType(Tooltip));
+    final size = tester.getSize(button);
+    await tester.tap(_save);
+    await tester.pump();
+    expect(tester.getSize(button), size);
+    expect(find.bySemanticsLabel(RegExp(r'^Saving$')), findsOneWidget);
+    service.hold!.complete();
+    await _io(tester);
   });
 
   testWidgets('left out songs are said, at opening and after saving', (

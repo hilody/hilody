@@ -98,7 +98,7 @@ void main() {
       await _scrollToEnd(tester);
       final retry = find.descendant(
         of: find.byType(KInlineNotice),
-        matching: find.text('Retry'),
+        matching: find.text('Try again'),
       );
       await tester.ensureVisible(retry);
       await tester.pump();
@@ -145,7 +145,7 @@ void main() {
       store
         ..failWith = null
         ..albumKeys = _albumKeys(2);
-      await tester.tap(find.widgetWithText(KErrorAction, 'Retry'));
+      await tester.tap(find.widgetWithText(KErrorAction, 'Try again'));
       await tester.pumpAndSettle();
       expect(find.byType(AlbumCard), findsNWidgets(2));
       await _end(tester, container);

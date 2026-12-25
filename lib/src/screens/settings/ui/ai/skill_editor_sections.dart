@@ -38,10 +38,7 @@ class SkillLoadCard extends StatelessWidget {
           )
         else
           SetupRowFrame(
-            leading: const SizedBox.square(
-              dimension: KIconSize.xs,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            leading: const KSpinner(size: KIconSize.xs),
             title: Text(l10n.aiSetSkillsLoading),
           ),
       ],

@@ -58,6 +58,7 @@ Future<HistoryHarness> pumpMostPlayed(
   Locale locale = const Locale('vi'),
   FakeHistoryStore? store,
   bool settle = true,
+  bool animations = true,
   List<Override> overrides = const [],
 }) {
   final fake = store ?? FakeHistoryStore();
@@ -77,6 +78,7 @@ Future<HistoryHarness> pumpMostPlayed(
     locale: locale,
     store: fake,
     settle: settle,
+    animations: animations,
     overrides: [
       historyClockProvider.overrideWithValue(() => testToday),
       ...overrides,

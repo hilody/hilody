@@ -176,14 +176,21 @@ class SkinPreviewPanel extends StatelessWidget {
   }
 
   Widget _actionButtons(AppLocalizations l10n) {
+    String updateLabel() => l10n.skinsPreviewUpdateTo(
+      data.updateVersion ?? (data.version ?? 1) + 1,
+    );
     if (busyAction) {
-      return FilledButton(
+      return KMainButton(
+        busy: true,
         onPressed: null,
-        child: Text(
-          data.hasUpdate
-              ? l10n.skinsPreviewUpdating
-              : l10n.skinsPreviewInstalling,
-        ),
+        label: data.hasUpdate
+            ? updateLabel()
+            : data.isInstalled
+            ? l10n.skinsPreviewUse
+            : l10n.skinsPreviewInstallAndUse,
+        busyLabel: data.hasUpdate
+            ? l10n.skinsPreviewUpdating
+            : l10n.skinsPreviewInstalling,
       );
     }
     if (!data.isInstalled) {
@@ -200,11 +207,7 @@ class SkinPreviewPanel extends StatelessWidget {
         children: [
           FilledButton(
             onPressed: () => onUpdateInstalled(installId, data.name),
-            child: Text(
-              l10n.skinsPreviewUpdateTo(
-                data.updateVersion ?? (data.version ?? 1) + 1,
-              ),
-            ),
+            child: Text(updateLabel()),
           ),
           if (data.inUse)
             FilledButton.tonal(

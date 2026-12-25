@@ -4,11 +4,10 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KEscClaim;
+import 'package:hilody_ui/hilody_ui.dart' show KEscClaim, textInputFocused;
 
 import '../../state/browse/selection_providers.dart';
 import '../selection/selection_back.dart' show rootModalOpen;
-import '../selection/selection_shortcuts.dart' show textFieldHasFocus;
 
 /// Back and Esc of a list, detail or playlist page: while a layer of the page
 /// is open ([active]: edit mode, the filter), one Back or one Esc closes the
@@ -145,7 +144,7 @@ class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
-        textFieldHasFocus() ||
+        textInputFocused() ||
         rootModalOpen(context)) {
       return KeyEventResult.ignored;
     }

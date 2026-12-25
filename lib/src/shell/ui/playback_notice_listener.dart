@@ -186,6 +186,7 @@ class PlaybackNoticeListenerState
         },
       ),
     );
+    if (controller == null) return;
     slow = _TrackedBar(controller);
     _slowBar = slow;
     unawaited(
@@ -214,6 +215,7 @@ class PlaybackNoticeListenerState
         },
       ),
     );
+    if (controller == null) return;
     skip = _TrackedBar(controller);
     _skipBar = skip;
   }
@@ -241,6 +243,7 @@ class PlaybackNoticeListenerState
         },
       ),
     );
+    if (controller == null) return;
     pause = _TrackedBar(controller, entryId: entryId);
     _pauseBar = pause;
     unawaited(
@@ -319,7 +322,7 @@ void showPlaybackNotice(
   _showStandardNotice(context, notice);
 }
 
-ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
   BuildContext context,
   PlaybackNotice notice, {
   bool Function()? canRetry,

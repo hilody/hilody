@@ -403,13 +403,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
     child: Row(
       spacing: KSpace.x3,
       children: [
-        SizedBox.square(
-          dimension: KIconSize.sm,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            value: MediaQuery.disableAnimationsOf(context) ? 0.3 : null,
-          ),
-        ),
+        const KSpinner(),
         Expanded(
           child: Text(
             l10n.tagEditLookupSearching,

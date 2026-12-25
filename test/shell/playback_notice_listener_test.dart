@@ -523,7 +523,7 @@ void main() {
       host.h.engine.failEveryRemoteLoad = false;
       await tester.pump(const Duration(seconds: 10));
       expect(find.text(busyText), findsOneWidget);
-      await host.tap(tester, find.text('Retry'));
+      await host.tap(tester, find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text(busyText), findsNothing);
       expect(host.h.c.intent.name, 'playing');
@@ -580,7 +580,7 @@ void main() {
       expect(host.h.c.queueState.currentItem!.entryId, isNot(firstEntry));
       expect(host.h.c.intent.name, 'paused');
       expect(find.text(busyText), findsNothing);
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('Retry tapped while leaving after Next does not play the new '
@@ -590,8 +590,8 @@ void main() {
       final firstEntry = host.h.c.queueState.currentItem!.entryId;
       await host.run(tester, host.h.c.next);
       await settleIo(tester);
-      if (find.text('Retry').evaluate().isNotEmpty) {
-        await tester.tap(find.text('Retry'));
+      if (find.text('Try again').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Try again'));
         await host.run(tester, () async {});
       }
       await tester.pumpAndSettle();
@@ -658,7 +658,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('This is the first track'), findsOneWidget);
         expect(find.text(busyText), findsNothing);
-        expect(find.text('Retry'), findsNothing);
+        expect(find.text('Try again'), findsNothing);
         await tester.pump(const Duration(seconds: 10));
         await tester.pumpAndSettle();
         expect(find.text(busyText), findsNothing);

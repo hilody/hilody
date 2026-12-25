@@ -88,6 +88,7 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
         actionLabel: actionLabel,
         onAction: onAction,
       );
+      if (shown == null) return;
       // A newer toast replaces this one and keeps the strip up.
       shown.closed.then((_) {
         if (mounted && mine == _latest) setState(() => _toastUp = false);

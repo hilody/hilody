@@ -238,7 +238,7 @@
   "aiSetHistLoading": "Reading chat history…",
   "aiSetHistErrorTitle": "Could not read chat history",
   "aiSetHistErrorDesc": "The count and size are not available. Delete all still works.",
-  "aiSetHistRetry": "Retry",
+  "aiSetHistRetry": "Try again",
   "aiSetHistCount": "{count, plural, one{{count} conversation · {size} MB} other{{count} conversations · {size} MB}}",
   "@aiSetHistCount": {
     "placeholders": {

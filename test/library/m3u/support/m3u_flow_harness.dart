@@ -18,6 +18,7 @@ import 'package:hilody/src/library/state/m3u/m3u_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hilody/src/library/ui/m3u/m3u_import_progress_card.dart';
@@ -202,6 +203,7 @@ class M3uFlowHarness {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp.router(
+          theme: buildHilodyTheme(brightness: Brightness.light),
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

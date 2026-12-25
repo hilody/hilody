@@ -1374,7 +1374,7 @@ void main() {
     final indicator = t.widget<CircularProgressIndicator>(
       find.byType(CircularProgressIndicator),
     );
-    expect(indicator.value, 0.25);
+    expect(indicator.value, KSpinner.stillFill);
     await tap(t, 'Huỷ');
     f.delay!.complete();
     await t.pumpAndSettle();

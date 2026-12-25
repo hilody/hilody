@@ -2214,7 +2214,7 @@ void main() {
         expect(
           find.descendant(
             of: _cardByTitle('Flaky'),
-            matching: find.widgetWithText(TextButton, 'Retry'),
+            matching: find.widgetWithText(TextButton, 'Try again'),
           ),
           findsOneWidget,
         );
@@ -2222,7 +2222,7 @@ void main() {
         expect(
           find.descendant(
             of: _cardByTitle('MissingPkg'),
-            matching: find.widgetWithText(TextButton, 'Retry'),
+            matching: find.widgetWithText(TextButton, 'Try again'),
           ),
           findsNothing,
         );
@@ -2231,7 +2231,7 @@ void main() {
         final readsBefore = assetReads;
         final retryBtn = find.descendant(
           of: _cardByTitle('Flaky'),
-          matching: find.widgetWithText(TextButton, 'Retry'),
+          matching: find.widgetWithText(TextButton, 'Try again'),
         );
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
@@ -2357,7 +2357,7 @@ void main() {
 
         final retryA = find.descendant(
           of: _cardByTitle('FlakyA'),
-          matching: find.widgetWithText(TextButton, 'Retry'),
+          matching: find.widgetWithText(TextButton, 'Try again'),
         );
         await tester.ensureVisible(retryA);
         await tester.tap(retryA);
@@ -2446,7 +2446,7 @@ void main() {
 
         final retryBtn = find.descendant(
           of: _cardByTitle('Crasher'),
-          matching: find.widgetWithText(TextButton, 'Retry'),
+          matching: find.widgetWithText(TextButton, 'Try again'),
         );
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
@@ -2534,7 +2534,7 @@ void main() {
 
         final retryBtn = find.descendant(
           of: _cardByTitle('Crasher'),
-          matching: find.widgetWithText(TextButton, 'Retry'),
+          matching: find.widgetWithText(TextButton, 'Try again'),
         );
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
@@ -2620,7 +2620,7 @@ void main() {
         // before the first completes.
         final retryBtn = find.descendant(
           of: _cardByTitle('Overlap'),
-          matching: find.widgetWithText(TextButton, 'Retry'),
+          matching: find.widgetWithText(TextButton, 'Try again'),
         );
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);

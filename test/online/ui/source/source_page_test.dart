@@ -102,6 +102,7 @@ void main() {
     await tester.ensureVisible(find.text('Tab 5'));
     await tester.pump();
     await tester.tap(find.text('Tab 5'));
+    await tester.pump(); // selects the tab, jumps after the frame
     await tester.pump();
     expect(h.page.selects, [5]);
     expect(_rows(5), findsWidgets);
@@ -161,6 +162,7 @@ void main() {
         .position!
         .value;
     await tester.tap(find.text('Tab 2'));
+    await tester.pump(); // selects the tab
     await tester.pump(); // starts the page animation
     await tester.pump(const Duration(milliseconds: 60));
     expect(bar(), inExclusiveRange(0, 2));
@@ -177,6 +179,7 @@ void main() {
         .position!
         .value;
     await tester.tap(find.text('Tab 2'));
+    await tester.pump(); // selects the tab
     await tester.pump(); // starts the page animation
     await tester.pump(const Duration(milliseconds: 30));
     expect(bar(), inExclusiveRange(0, 0.5));
@@ -195,6 +198,7 @@ void main() {
         .position!
         .value;
     await tester.tap(find.text('Tab 2'));
+    await tester.pump(); // selects the tab
     await tester.pump(); // starts the page animation
     await tester.pump(const Duration(milliseconds: 60));
     expect(bar(), inExclusiveRange(0.5, 1.5));
@@ -269,9 +273,12 @@ void main() {
     await tester.pump();
     final before = offset();
     expect(before, greaterThan(0));
+    // Each tap selects in one frame and jumps after it.
     await tester.tap(find.text('Tab 1'));
     await tester.pump();
+    await tester.pump();
     await tester.tap(find.text('Tab 0'));
+    await tester.pump();
     await tester.pump();
     expect(offset(), before);
   });

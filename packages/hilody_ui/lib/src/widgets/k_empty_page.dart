@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import 'k_empty.dart';
 import 'page_header.dart';
@@ -23,9 +22,7 @@ class KEmptyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gutter = FormFactor.of(context) == FormFactor.desktop
-        ? KLayout.gutterDesktop
-        : KLayout.gutterMobile;
+    final gutter = KLayout.gutterOf(context);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

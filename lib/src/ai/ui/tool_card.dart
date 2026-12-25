@@ -215,15 +215,9 @@ class _ToolCardState extends ConsumerState<ToolCard> {
                           if (running)
                             Padding(
                               padding: const EdgeInsets.all(KSpace.x2),
-                              child: SizedBox.square(
-                                dimension: 18,
-                                // With animations off a still arc stands for
-                                // "working"; the title says it too.
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  value: instant ? 0.3 : null,
-                                ),
-                              ),
+                              // With animations off a still arc stands for
+                              // "working"; the title says it too.
+                              child: const KSpinner(size: 18, strokeWidth: 2.5),
                             )
                           else
                             AnimatedRotation(

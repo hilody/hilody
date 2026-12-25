@@ -9,10 +9,10 @@ class SectionSpinner extends StatelessWidget {
   const SectionSpinner({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
-    child: SizedBox.square(
-      dimension: KSpace.x6,
-      child: CircularProgressIndicator(strokeWidth: 2),
+  Widget build(BuildContext context) => Center(
+    child: KSpinner(
+      size: KSpace.x6,
+      label: AppLocalizations.of(context).cloudLoading,
     ),
   );
 }
