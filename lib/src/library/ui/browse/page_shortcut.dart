@@ -12,7 +12,11 @@ bool pageTakesKeys(BuildContext context) =>
     context.mounted &&
     TickerMode.getValuesNotifier(context).value.enabled &&
     ModalRoute.isCurrentOf(context) != false &&
-    !rootModalOpen(context) &&
+    // A page on the root navigator itself is not a modal over the pages, and
+    // the line above already sees what covers it.
+    (Navigator.maybeOf(context) ==
+            Navigator.maybeOf(context, rootNavigator: true) ||
+        !rootModalOpen(context)) &&
     !ProviderScope.containerOf(
       context,
       listen: false,
