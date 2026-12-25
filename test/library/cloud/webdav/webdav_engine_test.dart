@@ -30,6 +30,7 @@ import '../../../storage/webdav/server.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 import '../fixture.dart';
+import '../../../support/test_cloud_connections.dart';
 
 void main() {
   late Fixture fixture;
@@ -574,7 +575,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(fixture.db),
           appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
           cloudServicesProvider.overrideWithValue((
-            factory: fixture.repo.factory,
+            connections: fixture.repo.connections,
             decode: (locator, _) async => fail('unexpected prefix decoder'),
             saveCover: (_) async => fail('unexpected cover fetch'),
             metered: () => false,
@@ -1135,7 +1136,7 @@ void main() {
         appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudServicesProvider.overrideWithValue((
-          factory: (kind, address, user, {password, storedAuth}) => provider,
+          connections: testCloudConnections((kind, request) => provider),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => 'unused',
           metered: () => false,

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
 
 import '../support/async_settle.dart';
 import 'support/test_db.dart';
@@ -65,6 +66,7 @@ void main() {
       account: 'acc',
       configJson: '{"a":1}',
       credentialRef: 'ref',
+      scansIntoLibrary: false,
     );
     final src = await (db.select(
       db.sources,
@@ -147,7 +149,55 @@ void main() {
     expect(await status('p.flac'), TrackStatus.present);
   });
 
+  test('removing a cloud account of any kind keeps only held songs', () async {
+    final cloud = await addSource(db, kind: 'third', name: 'Cloud');
+    await addMount(db, cloud, root: '/cloud');
+    final held = await addTrack(db, cloud, locator: 'held');
+    await addTrack(db, cloud, locator: 'loose');
+    await addTrack(db, cloud, locator: 'saved', status: TrackStatus.remote);
+    await db.customStatement('UPDATE tracks SET in_library = 1');
+    final favorites = await addPlaylist(db, kind: PlaylistKind.favorites);
+    await addEntry(db, favorites, held, sortKey: 'a0');
+
+    await removeSource(db, cloud, 50);
+
+    expect(await status('held'), TrackStatus.remote);
+    expect(await status('loose'), TrackStatus.hidden);
+    final saved = await (db.select(
+      db.tracks,
+    )..where((t) => t.locator.equals('saved'))).getSingle();
+    expect(saved.inLibrary, 0);
+    expect(await status('r'), TrackStatus.remote);
+  });
+
+  test('a revived source that scans brings back only its folders', () async {
+    final cloud = await addSource(db, kind: 'third', name: 'Cloud');
+    await addMount(db, cloud, root: '/cloud');
+    await addRemoteLibraryFolder(db, cloud, 'in', 'in', 1);
+    await addTrack(db, cloud, locator: 'in/a');
+    await addTrack(db, cloud, locator: 'out/b');
+    await removeSource(db, cloud, 50);
+
+    await reviveSource(
+      db,
+      cloud,
+      60,
+      name: 'Cloud',
+      account: null,
+      configJson: '{}',
+      credentialRef: null,
+      scansIntoLibrary: true,
+    );
+
+    expect(await status('in/a'), TrackStatus.missing);
+    expect(await status('out/b'), TrackStatus.hidden);
+  });
+
   test('remote rows are untouched by every helper', () async {
+    await db.customStatement(
+      'UPDATE tracks SET in_library = 1 WHERE id = ?',
+      [remoteTrack],
+    );
     await setMountEnabled(db, plugin, false, 51);
     await setMountEnabled(db, plugin, true, 52);
     await removeSource(db, plugin, 50);
@@ -159,12 +209,14 @@ void main() {
       account: null,
       configJson: '{}',
       credentialRef: null,
+      scansIntoLibrary: false,
     );
     await unhideTracks(db, plugin, 54);
     final row = await (db.select(
       db.tracks,
     )..where((t) => t.id.equals(remoteTrack))).getSingle();
     expect(row.status, TrackStatus.remote);
+    expect(row.inLibrary, 1);
     expect(row.updatedAt, 1000);
     expect(row.missingSince, isNull);
   });
@@ -191,6 +243,7 @@ void main() {
       account: null,
       configJson: '{}',
       credentialRef: null,
+      scansIntoLibrary: false,
     );
     await until(() => seen.length >= 3, what: 'the emission after revival');
     expect(seen, [0, 2, 0]);

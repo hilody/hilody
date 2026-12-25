@@ -762,6 +762,23 @@ void main() {
         expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
       },
     );
+
+    testWidgets('a change while the menu is still loading shows on the bar', (
+      tester,
+    ) async {
+      final rig = MenuRig()..copyableGate = Completer<bool>();
+      await rig.pump(tester, _row(_song()));
+      await tester.tap(find.byIcon(KIcons.moreVert));
+      await tester.pump();
+      await tester.pump();
+      rig.setFavorites({_cardId});
+      await tester.pump();
+      expect(find.byType(KMenuActionBar), findsNothing);
+
+      rig.copyableGate!.complete(true);
+      await settleMenu(tester);
+      expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
+    });
   });
 
   testWidgets(

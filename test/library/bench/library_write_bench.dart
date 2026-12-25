@@ -261,6 +261,7 @@ Future<List<BenchRecord>> _sourceRemoval(
     account: null,
     configJson: '{}',
     credentialRef: null,
+    scansIntoLibrary: false,
   );
   // Bringing a source back marks its rows `missing` until the next scan sees
   // them; put them back to `present` (not timed) so every run hides the rows

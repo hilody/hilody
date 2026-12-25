@@ -32,7 +32,7 @@ import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.d
 import 'package:hilody/src/library/state/cloud/browse/folder_session_entries.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
-    show StorageProvider, cloudStorageProvider;
+    show StorageProvider, cloudServicesProvider, cloudStorageProvider;
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/domain/app_paths.dart';
@@ -43,6 +43,7 @@ import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
+import '../../../support/test_cloud_connections.dart';
 
 final class _SelectCounter extends QueryInterceptor {
   int selects = 0;
@@ -3497,7 +3498,7 @@ void main() {
         var writerSettled = false;
         unawaited(
           Future<void>.sync(
-            () => writerContainer.read(browseTrackWriterProvider).clientFor!(
+            () => writerContainer.read(browseTrackWriterProvider).providerFor!(
               'sub-hung',
             ),
           ).then(
@@ -3534,8 +3535,24 @@ void main() {
       final address =
           (SourceAddress.parse('https://reload.example.test') as Ok).value
               as SourceAddress;
-      final validProvider = SubsonicProvider(
-        SubsonicClient.login(http, address, 'alice', 'secret'),
+      final connections = testCloudConnections(
+        (_, _) => SubsonicProvider(
+          SubsonicClient.login(http, address, 'alice', 'secret'),
+        ),
+        http: http,
+      );
+      final validProvider = connections.openAccount(
+        const Source(
+          id: 1,
+          uid: 'sub-reload',
+          kind: 'subsonic',
+          name: 'Reload',
+          account: 'alice',
+          root: 'https://reload.example.test',
+          configJson: '{"auth":{"mode":"token"}}',
+          addedAt: 0,
+          updatedAt: 0,
+        ),
       );
 
       var attempts = 0;
@@ -3544,6 +3561,12 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           networkCostProvider.overrideWithValue(networkCost),
+          cloudServicesProvider.overrideWithValue((
+            connections: connections,
+            decode: (_, _) async => throw UnimplementedError(),
+            saveCover: (_) async => throw UnimplementedError(),
+            metered: () => false,
+          )),
           cloudStorageProvider('sub-reload').overrideWith((ref) async {
             attempts++;
             if (attempts == 1) {

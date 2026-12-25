@@ -20,11 +20,6 @@ final _log = Logger('online.favorite_button');
 /// before the button believes the database again.
 const _agreeLimit = Duration(seconds: 2);
 
-bool? _memberOf(AsyncValue<Set<String>> state, String cardId) {
-  if (state.hasError || !state.hasValue) return null;
-  return state.requireValue.contains(cardId);
-}
-
 /// The ♥ of an online song row: filled when the track is in Favorites. A press
 /// writes the track's row and flips the favourite; the button shows the value
 /// it asked for until the favourites stream agrees (or the write fails and it
@@ -56,7 +51,7 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
   int _writeNo = 0;
   Timer? _agree;
 
-  bool? get _member => _memberOf(
+  bool? get _member => favoriteMemberOf(
     ref.read(onlineFavoriteLocatorsProvider(widget.installId)),
     widget.card.id,
   );
@@ -87,11 +82,11 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
   Widget build(BuildContext context) {
     final member = ref.watch(
       onlineFavoriteLocatorsProvider(widget.installId)
-          .select((s) => _memberOf(s, widget.card.id)),
+          .select((s) => favoriteMemberOf(s, widget.card.id)),
     );
     ref.listen(
       onlineFavoriteLocatorsProvider(widget.installId)
-          .select((s) => _memberOf(s, widget.card.id)),
+          .select((s) => favoriteMemberOf(s, widget.card.id)),
       (_, now) {
         final intended = _intended;
         if (intended == null) return;

@@ -125,6 +125,7 @@ Future<PairedDump> writePairedDump(
         account: null,
         configJson: '{}',
         credentialRef: null,
+        scansIntoLibrary: false,
       ),
     });
     ChainStep queue(List<int> ids) =>

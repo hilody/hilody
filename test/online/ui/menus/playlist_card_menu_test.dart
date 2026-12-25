@@ -251,6 +251,41 @@ void main() {
       expect(find.text(_en.libraryAddedManyToLibrary(2)), findsOneWidget);
     });
 
+    testWidgets('an owner given only as a list of names is shown and saved', (
+      tester,
+    ) async {
+      const card = OnlineCard(
+        kind: OnlineCardKind.playlist,
+        id: 'duets',
+        title: 'Duets',
+        artists: [
+          CardRef(name: 'Dua Lipa'),
+          CardRef(name: 'Elton John'),
+        ],
+      );
+      const owner = 'Dua Lipa, Elton John';
+      final (rig, _) = await _pump(
+        tester,
+        host: const Center(
+          child: SizedBox(
+            width: 180,
+            height: 260,
+            child: OnlineCardTile(card: card, listKey: _listKey),
+          ),
+        ),
+      );
+      await tester.longPress(find.text(card.title));
+      await settleMenu(tester);
+      // The card behind the menu, and the header of the menu.
+      expect(find.text(owner), findsNWidgets(2));
+
+      await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+      await tester.pump();
+      rig.client.details.single.answer(detailOk(tracks: ['a'], head: false));
+      await tester.pumpAndSettle();
+      expect(rig.writer.savedItems.single.snapshot.artistLine, owner);
+    });
+
     testWidgets('paged playlist opens Add to library dialog, loads and saves', (
       tester,
     ) async {

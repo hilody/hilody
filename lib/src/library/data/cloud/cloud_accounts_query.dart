@@ -24,7 +24,7 @@ class CloudAccountsQuery {
           db.sourceMounts,
           db.sourceMounts.sourceId.equalsExp(db.sources.id),
         ),
-      ])..where(db.sources.kind.isIn([SourceKind.subsonic, SourceKind.webdav]));
+      ])..where(db.sources.kind.isNotIn([SourceKind.local, SourceKind.plugin]));
 
   CloudAccount _read(TypedResult row) => (
     source: row.readTable(db.sources),

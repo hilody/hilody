@@ -380,8 +380,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `buildAll: true`, scrolls/pulses `KRevealTarget` once `revealReady` and settle
   complete). `AiPromptEditorPage` installs `onExit` via `promptEditorGuardProvider`.
 - **Root (`settings_root_page.dart`):** four `SetupCard` blocks plus
-  `extensionRegistryProvider.settingsSections`, `appEditionProvider`
-  (`AppEdition.free` default, overridden by Pro), audio permission alert,
+  `extensionRegistryProvider.settingsSections` (`SettingsSlot.end` blocks after
+  them; `SettingsSlot.edition` rows replace the Hilody Pro row above About),
+  `appEditionProvider` (follows the license), audio permission alert,
   plugin attention dot (`pluginAlertsProvider`/`updatesProvider`), and
   `watchPluginRestore(ref)` (`lib/src/screens/plugins/common/restore_trigger.dart`).
 - **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,

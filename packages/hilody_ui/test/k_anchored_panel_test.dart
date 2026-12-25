@@ -68,6 +68,41 @@ void main() {
     expect(kAnchorRectOf(null), isNull);
   });
 
+  group('system bars', () {
+    Future<Rect> open(
+      WidgetTester tester, {
+      required Alignment alignment,
+      double panelHeight = 100,
+    }) async {
+      tester.view.physicalSize = const Size(800, 390);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 30, right: 48);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        app(alignment: alignment, panelHeight: panelHeight),
+      );
+      await tester.tap(find.byKey(key));
+      await tester.pumpAndSettle();
+      return tester.getRect(find.byKey(const ValueKey('panel')));
+    }
+
+    testWidgets('the panel stays left of a side navigation bar', (
+      tester,
+    ) async {
+      final panel = await open(tester, alignment: Alignment.topRight);
+      expect(panel.right, lessThanOrEqualTo(800 - 48));
+    });
+
+    testWidgets('the panel stays under the status bar', (tester) async {
+      final panel = await open(
+        tester,
+        alignment: const Alignment(0, 0.5),
+        panelHeight: 232,
+      );
+      expect(panel.top, greaterThanOrEqualTo(30));
+    });
+  });
+
   group('a panel taller than the room under its anchor', () {
     Future<void> open(WidgetTester tester, {required bool stayBelow}) async {
       tester.view.physicalSize = const Size(800, 400);

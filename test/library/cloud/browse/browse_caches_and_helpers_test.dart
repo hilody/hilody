@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_cover_cache.dart';
-import 'package:hilody/src/library/data/cloud/browse/browse_for.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
 import 'package:hilody/src/library/data/cloud/browse/local_library_cover_lookup.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
@@ -20,9 +19,11 @@ import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
+import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 
@@ -1108,7 +1109,7 @@ void main() {
     );
   });
 
-  group('browseFor', () {
+  group('browse', () {
     late SourceHttpClient http;
 
     setUp(() {
@@ -1128,18 +1129,32 @@ void main() {
         WebDavClient(http, address, 'alice', 'secret'),
       );
 
-      final subBrowse = browseFor(subsonic, 'sub-uid-1');
+      final subBrowse = const SubsonicSource().browse(subsonic, 'sub-uid-1');
       expect(subBrowse, isA<LibraryCloudBrowse>());
       expect(subBrowse, isA<SubsonicLibraryBrowse>());
       expect((subBrowse as SubsonicLibraryBrowse).accountUid, 'sub-uid-1');
 
-      final davBrowse = browseFor(webdav, 'dav-uid-1');
+      final davBrowse = const WebDavSource().browse(webdav, 'dav-uid-1');
       expect(davBrowse, isA<FolderCloudBrowse>());
       expect(davBrowse, isA<WebDavFolderBrowse>());
       expect((davBrowse as WebDavFolderBrowse).accountUid, 'dav-uid-1');
 
-      expect(browseFor(_UnsupportedProvider(), 'other-uid'), isNull);
-      expect(() => browseFor(subsonic, ''), throwsArgumentError);
+      expect(
+        const SubsonicSource().browse(_UnsupportedProvider(), 'other-uid'),
+        isNull,
+      );
+      expect(
+        const WebDavSource().browse(_UnsupportedProvider(), 'other-uid'),
+        isNull,
+      );
+      expect(
+        () => const SubsonicSource().browse(subsonic, ''),
+        throwsArgumentError,
+      );
+      expect(
+        () => const WebDavSource().browse(webdav, ''),
+        throwsArgumentError,
+      );
     });
   });
 

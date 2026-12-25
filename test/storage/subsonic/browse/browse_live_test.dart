@@ -2,7 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/state/subsonic_provider_factory.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 
@@ -28,13 +29,16 @@ void main() {
 
       setUpAll(() async {
         addTearDown(http.close);
-        final provider = createSubsonicProvider(
-          client: http,
-          address: SourceAddress.parse(env['${server}_URL']!)
-              .fold((v) => v, (e) => throw e),
-          username: env['${server}_USER']!,
-          password: env['${server}_PASSWORD']!,
-        );
+        final provider = const SubsonicSource().open(
+          CloudOpenRequest(
+            http: http,
+            root: SourceAddress.parse(env['${server}_URL']!)
+                .fold((v) => v, (e) => throw e)
+                .toString(),
+            user: env['${server}_USER']!,
+            password: env['${server}_PASSWORD']!,
+          ),
+        ) as SubsonicProvider;
         _ok(await provider.connect(cancel: cancel));
         browse = SubsonicLibraryBrowse(provider, accountUid: server);
       });

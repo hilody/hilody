@@ -1,11 +1,20 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
+import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show cloudServicesOverride, retryCloudAccount;
@@ -24,6 +33,7 @@ import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import '../../database/support/test_db.dart' show addTrack;
 import '../../support/memory_settings_store.dart';
 import 'fixture.dart';
+import '../../support/test_cloud_connections.dart';
 
 class _Cost extends NetworkCostHolder {
   @override
@@ -125,6 +135,64 @@ class _CancellingSync implements AccountSync {
       inner.requestFull(uid, keys: keys);
 }
 
+/// A source that scans, of a kind the app knows nothing about.
+class _ScanOnly implements CloudSource {
+  _ScanOnly(this.provider);
+  final Fixture provider;
+  int opens = 0;
+  CloudSourceBlock? block;
+
+  late final connections = CloudConnections(
+    http: SourceHttpClient(),
+    sourceOf: (kind) => kind == this.kind ? this : null,
+    blockOf: (_) => block,
+  );
+
+  @override
+  String get kind => 'scan-only';
+  @override
+  CloudSourceTraits get traits => const CloudSourceTraits(
+    browseView: CloudBrowseView.folder,
+    savesCollections: false,
+    scansIntoLibrary: true,
+    hasFileNames: true,
+    refreshesSongs: false,
+  );
+  @override
+  Result<String, SourceAddressError> normalizeRoot(String input) => Ok(input);
+  @override
+  bool sameServer(String rootA, String rootB) => rootA == rootB;
+  @override
+  Object? browse(StorageProvider provider, String accountUid) => null;
+  @override
+  StorageProvider open(CloudOpenRequest request) {
+    opens++;
+    return provider;
+  }
+}
+
+/// An account of [kind] with a mount and one library folder, the whole account.
+Future<int> _account(AppDatabase db, String kind) async {
+  final id = await db
+      .into(db.sources)
+      .insert(
+        SourcesCompanion.insert(
+          uid: kind,
+          kind: kind,
+          name: kind,
+          root: const Value('root'),
+          configJson: const Value('{"auth":{"token":"t"}}'),
+          addedAt: 0,
+          updatedAt: 0,
+        ),
+      );
+  await db
+      .into(db.sourceMounts)
+      .insert(SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0));
+  await addRemoteLibraryFolder(db, id, '', '', 0);
+  return id;
+}
+
 void main() {
   late Fixture f;
   late String uid;
@@ -133,10 +201,14 @@ void main() {
   var created = 0, read = 0, maintenance = 0, made = 0;
   var metered = false;
   late ReadCloudTags reader;
-  Future<void> setup(Fixture fixture, {String kind = 'webdav'}) async {
+  Future<void> setup(
+    Fixture fixture, {
+    String kind = 'webdav',
+    CloudConnections? opener,
+  }) async {
     f = fixture;
     addTearDown(f.db.close);
-    uid = await f.add(kind);
+    if (opener == null) uid = await f.add(kind);
     f.probes[''] = const ScanProbe(caps: caps);
     f.files[''] = [
       for (var i = 0; i < 8; i++)
@@ -145,14 +217,17 @@ void main() {
     created = read = maintenance = made = 0;
     metered = false;
     reader = (t, _) async => TagRead(path: t.locator);
+    final connections =
+        opener ??
+        testCloudConnections((kind, request) {
+          created++;
+          expect(request.password, isNull);
+          expect(request.storedAuth, {'password': 'secret'});
+          return f;
+        });
     sync = CloudSyncController(
       f.db,
-      (kind, address, user, {password, storedAuth}) {
-        created++;
-        expect(password, isNull);
-        expect(storedAuth, {'password': 'secret'});
-        return f;
-      },
+      () => connections,
       (p) {
         made++;
         return EnrichRunner(f.db, (t, c) {
@@ -166,7 +241,7 @@ void main() {
         maintenance++;
       },
     );
-    repo = CloudAccountRepository(f.db, sync.factory, sync, f);
+    repo = CloudAccountRepository(f.db, sync.connections(), sync, f);
     addTearDown(sync.dispose);
   }
 
@@ -222,12 +297,43 @@ void main() {
     });
   }
 
+  test('the factory refuses a kind no source registered', () {
+    final container = ProviderContainer(
+      overrides: [
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
+        networkCostProvider.overrideWithValue(_Cost()),
+        cloudServicesOverride(
+          limiter: HostLimiter(),
+          decode: (_, _) => throw UnimplementedError(),
+          saveCover: (_) => throw UnimplementedError(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final connections = container.read(cloudServicesProvider).connections;
+    expect(
+      () => connections.openCheck('other', root: 'http://a.example'),
+      throwsA(
+        isA<CloudSourceBlocked>().having(
+          (e) => e.reason,
+          'reason',
+          CloudSourceBlock.notRegistered,
+        ),
+      ),
+    );
+  });
+
   test('cloud services follow platform network cost without a UI override', () {
     final cost = _Cost();
     addTearDown(cost.dispose);
     final container = ProviderContainer(
       overrides: [
         networkCostProvider.overrideWithValue(cost),
+        extensionRegistryProvider.overrideWithValue(
+          ExtensionRegistry()..install(const [OnlineExtension()]),
+        ),
         cloudServicesOverride(
           limiter: HostLimiter(),
           decode: (_, _) => throw UnimplementedError(),
@@ -250,7 +356,7 @@ void main() {
       final fixture = Fixture();
       addTearDown(fixture.db.close);
       CloudServices services() => (
-        factory: fixture.repo.factory,
+        connections: fixture.repo.connections,
         decode: (locator, _) async => TagRead(path: locator),
         saveCover: (_) async => 'key',
         metered: () => false,
@@ -294,6 +400,89 @@ void main() {
       expect(sync.status(uid).pending, 0);
     },
   );
+  test('the schedule starts nothing for an unknown source', () async {
+    await setup(Fixture());
+    final id = await f.db
+        .into(f.db.sources)
+        .insert(
+          SourcesCompanion.insert(
+            uid: 'other',
+            kind: 'other',
+            name: 'other',
+            root: const Value(''),
+            addedAt: 0,
+            updatedAt: 0,
+          ),
+        );
+    await f.db
+        .into(f.db.sourceMounts)
+        .insert(SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0));
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(sync.status('other').phase, SyncPhase.idle);
+  });
+  Future<_ScanOnly> scanOnly() async {
+    final fixture = Fixture();
+    final source = _ScanOnly(fixture);
+    await setup(fixture, opener: source.connections);
+    await _account(f.db, source.kind);
+    return source;
+  }
+
+  Future<List<Track>> songs() => f.db.select(f.db.tracks).get();
+
+  test('the schedule scans any source that scans', () async {
+    await scanOnly();
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(await songs(), hasLength(8));
+    expect(sync.status('scan-only').count, 8);
+  });
+  test('a locked source is left alone in the background', () async {
+    final source = await scanOnly();
+    await sync.scheduled();
+    await sync.whenIdle();
+    source.block = CloudSourceBlock.locked;
+    f.files['']!.add(const RemoteEntry(locator: 'new', name: 'new'));
+    final before = sync.status('scan-only');
+    final opens = source.opens;
+    await sync.scheduled();
+    sync.requestFull('scan-only');
+    await sync.whenIdle();
+    await sync.whenIdle('scan-only');
+    expect(source.opens, opens);
+    expect(sync.status('scan-only'), same(before));
+    expect(await songs(), hasLength(8));
+    source.block = null;
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(await songs(), hasLength(9));
+  });
+  test('a manual scan of a locked source says why', () async {
+    final source = await scanOnly();
+    await sync.scheduled();
+    await sync.whenIdle();
+    source.block = CloudSourceBlock.locked;
+    final before = sync.status('scan-only');
+    await expectLater(
+      sync.fullRescan('scan-only'),
+      throwsA(isA<CloudSourceBlocked>()),
+    );
+    expect(sync.status('scan-only'), same(before));
+  });
+  test('a kind without a source keeps its songs', () async {
+    await setup(Fixture());
+    final id = await _account(f.db, 'gone');
+    await addTrack(f.db, id, locator: 'here.mp3');
+    await addTrack(f.db, id, locator: 'saved.mp3', status: TrackStatus.remote);
+    await f.db.customStatement('UPDATE tracks SET in_library=1');
+    final before = await songs();
+    await sync.scheduled();
+    await sync.whenIdle();
+    await runTrackGc(f.db, now: DateTime.utc(2100).millisecondsSinceEpoch);
+    expect(await songs(), before);
+    expect(created, 0);
+  });
   test('scheduled errors leave other accounts running', () async {
     await setup(Fixture());
     await f.repo.addLibraryFolder(uid, '');
@@ -525,7 +714,7 @@ void main() {
     final token = CancelToken();
     final cancellingRepo = CloudAccountRepository(
       f.db,
-      sync.factory,
+      sync.connections(),
       _CancellingSync(sync, token.cancel),
       f,
     );
@@ -556,7 +745,7 @@ void main() {
       final token = CancelToken();
       final cancellingRepo = CloudAccountRepository(
         f.db,
-        sync.factory,
+        sync.connections(),
         _CancellingSync(sync, token.cancel),
         f,
       );
@@ -632,7 +821,7 @@ void main() {
           MemorySettingsStore()..write('cloud.fullRescanInterval', 'launch'),
         ),
         cloudServicesProvider.overrideWithValue((
-          factory: sync.factory,
+          connections: sync.connections(),
           decode: (locator, _) async => TagRead(path: locator),
           saveCover: (_) async => 'key',
           metered: () => cost.current != NetworkCostLevel.unmetered,
@@ -691,7 +880,7 @@ void main() {
     final token = CancelToken();
     final cancellingRepo = CloudAccountRepository(
       f.db,
-      controller.factory,
+      controller.connections(),
       _CancellingSync(controller, token.cancel),
       f,
     );
@@ -833,7 +1022,7 @@ void main() {
       final entered = Completer<void>();
       final lateSync = CloudSyncController(
         f.db,
-        sync.factory,
+        sync.connections,
         (_) => _LateProgressRunner(f.db, reader, entered),
         network: () =>
             const CloudNetwork(metered: false, useMeteredData: false),
@@ -929,19 +1118,20 @@ void main() {
     );
     var slowScans = 0;
     var fastScans = 0;
+    final connections = testCloudConnections((kind, request) {
+      if (request.root!.contains('fast')) {
+        fastScans++;
+        return FakeScanProvider(
+          files: {'': const []},
+          probes: {'': const ScanProbe(caps: caps)},
+        );
+      }
+      slowScans++;
+      return slow;
+    });
     final serialSync = CloudSyncController(
       f.db,
-      (kind, address, user, {password, storedAuth}) {
-        if (address.toString().contains('fast')) {
-          fastScans++;
-          return FakeScanProvider(
-            files: {'': const []},
-            probes: {'': const ScanProbe(caps: caps)},
-          );
-        }
-        slowScans++;
-        return slow;
-      },
+      () => connections,
       (p) => EnrichRunner(f.db, reader),
       network: () => const CloudNetwork(metered: false, useMeteredData: false),
       interval: () => const Duration(days: 1),
@@ -1003,7 +1193,7 @@ void main() {
     fixture.fullAt = clock;
     final timedSync = CloudSyncController(
       f.db,
-      sync.factory,
+      sync.connections,
       (p) => EnrichRunner(f.db, reader),
       network: () => const CloudNetwork(metered: false, useMeteredData: false),
       interval: () => const Duration(days: 1),
@@ -1051,7 +1241,7 @@ void main() {
 
     final realRepo = CloudAccountRepository(
       f.db,
-      controller.factory,
+      controller.connections(),
       controller,
       f,
     );

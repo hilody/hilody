@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
+import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
+
+import '../domain/license.dart';
 
 /// Entry of the navigation (sidebar on desktop and mobile, plus the bottom bar
 /// on mobile below 600 dp wide).
@@ -110,13 +113,27 @@ class NavItem {
           (location == childPrefix || location.startsWith('$childPrefix/')));
 }
 
-/// Block on the Settings page.
+/// Where the root page of Settings draws a [SettingsSection].
+enum SettingsSlot {
+  /// A block of its own, after the blocks of the app.
+  end,
+
+  /// A row of the last block, above About. When any section uses this slot,
+  /// the app leaves out its own Hilody Pro row.
+  edition,
+}
+
+/// Block or row on the Settings page. An [SettingsSlot.edition] section builds
+/// exactly one row.
 class SettingsSection {
   const SettingsSection({
     required this.id,
     required this.order,
     required this.builder,
+    this.slot = SettingsSlot.end,
   });
+
+  final SettingsSlot slot;
 
   final String id;
   final int order;
@@ -280,3 +297,42 @@ typedef StartupHook = Future<void> Function(StartupContext context);
 /// hooks after it. That covers its synchronous part only: a hook that starts
 /// async work handles the errors of that work itself.
 typedef AppStartHook = void Function(ProviderContainer container);
+
+/// Builds the add page ([uid] null) or the edit page of an account. [prefill]
+/// is an `AccountPrefill` of the library module, which this module cannot name.
+/// [setupPath] is set while the first run is open.
+typedef CloudAccountPageBuilder = Widget Function(
+  BuildContext context, {
+  String? uid,
+  Object? prefill,
+  String? setupPath,
+});
+
+/// A cloud source and how the app shows it.
+class CloudSourceEntry {
+  const CloudSourceEntry({
+    required this.source,
+    required this.name,
+    required this.shortName,
+    required this.icon,
+    required this.hint,
+    required this.emptyText,
+    required this.accountPage,
+    this.requiredFeature,
+  });
+
+  final CloudSource source;
+  final String Function(BuildContext context) name;
+  final String Function(BuildContext context) shortName;
+  final IconData icon;
+
+  /// The line under the name where the user picks a source.
+  final String Function(BuildContext context) hint;
+
+  /// The text of the page while there is no account.
+  final String Function(BuildContext context) emptyText;
+  final CloudAccountPageBuilder accountPage;
+
+  /// Null = free.
+  final ProFeature? requiredFeature;
+}

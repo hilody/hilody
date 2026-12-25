@@ -309,6 +309,9 @@ class MenuRig {
 
   OnlineCapabilities capabilities;
   bool copyable;
+
+  /// Holds the link check until completed, to keep the menu from opening.
+  Completer<bool>? copyableGate;
   final writer = CountingWriter();
   final libraryLocators = FakeLibraryLocators();
   final savedItems = FakeSavedItems();
@@ -352,7 +355,9 @@ class MenuRig {
     libraryMembershipProvider.overrideWithValue(membership),
     onlineTrackWriterProvider.overrideWithValue(customWriter ?? writer),
     favoritesControllerProvider.overrideWithValue(favorites),
-    copyableLinkProvider.overrideWith((ref, key) async => copyable),
+    copyableLinkProvider.overrideWith(
+      (ref, key) => copyableGate?.future ?? Future.value(copyable),
+    ),
     linkOpenerProvider.overrideWithValue(opener),
     playbackCommandsProvider.overrideWithValue(commands),
     nowPlayingProvider.overrideWith((ref) => const Stream.empty()),

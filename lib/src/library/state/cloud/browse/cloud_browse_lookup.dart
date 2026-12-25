@@ -5,13 +5,11 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/network_cost_provider.dart';
-import '../../../../storage/data/subsonic/subsonic_provider.dart';
-import '../../../../storage/data/webdav/webdav_provider.dart';
 import '../../../data/cloud/browse/account_browse_runner.dart';
-import '../../../data/cloud/browse/browse_for.dart';
 import '../../../data/cloud/browse/browse_session_cache.dart';
 import '../../../data/cloud/browse/browse_track_writer.dart';
 import '../../../data/cloud/browse/folder_browse_service.dart';
@@ -206,14 +204,17 @@ final viewedCloudAccountProvider = Provider.family<CloudAccountView?, String>((
 });
 
 /// Resolves the browse capability adapter for an account via
-/// `cloudStorageProvider(uid)` and [browseFor], mapping missing/removed
+/// `cloudStorageProvider(uid)` and the connections, mapping missing/removed
 /// accounts at the lookup boundary to [SourceErrorKind.notFound].
 final cloudBrowseLookupProvider = Provider<CloudBrowseLookup>((ref) {
   final storageLookup = OneShotStorageLookup(ref);
   return (uid, cancel) async {
     try {
       final storage = await storageLookup.resolve(uid, cancel: cancel);
-      return browseFor(storage, uid);
+      // shortcut: [storage] may be given back by now, which is fine while no
+      // source closes its provider. Keep the subscription until the browse
+      // ends before adding a source that does.
+      return ref.read(cloudServicesProvider).connections.browse(storage);
     } catch (error) {
       final unwrapped = error is ProviderException ? error.exception : error;
       if (unwrapped is SourceError) throw unwrapped;
@@ -398,15 +399,9 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   return BrowseTrackWriter(
     db,
     covers: covers,
-    clientFor: (uid) async {
-      final storage = await storageLookup.resolve(uid);
-      return storage is SubsonicProvider ? storage.client : null;
-    },
     webDavCovers: webDavCovers,
-    webDavProviderFor: (uid) async {
-      final storage = await storageLookup.resolve(uid);
-      return storage is WebDavProvider ? storage : null;
-    },
+    providerFor: storageLookup.resolve,
+    traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
     onNoWebDavLrc: lyricsMisses.mark,
     onWebDavLrcUpdated: lyricsMisses.clearLocator,
     readRules: () => ref.read(currentReadRulesProvider),

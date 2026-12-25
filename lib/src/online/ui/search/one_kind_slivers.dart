@@ -7,7 +7,7 @@ import '../../../library/ui/collections/album_tile.dart'
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
 import '../../state/search/online_search_state.dart';
-import '../rows/online_card_open.dart' show PlayCard;
+import '../rows/online_card_open.dart' show PlayCard, onlineCardKey;
 import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
 import '../rows/online_card_tile.dart';
 import '../rows/online_card_row.dart';
@@ -52,7 +52,7 @@ List<Widget> oneKindSlivers(
         itemExtent: KMediaCard.extentOf(scaler),
         delegate: SliverChildBuilderDelegate(
           (_, i) => OnlineCardRow(
-            key: ValueKey(cards[i].id),
+            key: onlineCardKey(cards[i]),
             card: cards[i],
             listKey: listKey,
             // The row decides by kind: only a track plays.

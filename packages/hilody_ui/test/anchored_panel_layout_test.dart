@@ -17,7 +17,7 @@ void main() {
     test('keeps the old child height limit', () {
       final box = AnchoredPanelLayout(
         anchor,
-        bottomInset: 10,
+        system: const EdgeInsets.only(bottom: 10),
       ).getConstraintsForChild(BoxConstraints.loose(window));
       expect(box.maxHeight, 600 - 32 - 10);
     });
@@ -33,7 +33,7 @@ void main() {
     test('limits the child to the room under the anchor', () {
       final box = AnchoredPanelLayout(
         anchor,
-        bottomInset: 10,
+        system: const EdgeInsets.only(bottom: 10),
         stayBelow: true,
       ).getConstraintsForChild(BoxConstraints.loose(window));
       // 600 - 16 (edge) - 10 (inset) - (340 + 4) (anchor bottom and gap).
@@ -97,6 +97,54 @@ void main() {
 
     test('no room on either side: below, moved up as far as needed', () {
       expect(top(AnchoredPanelSide(), 500), 720 - 16 - 500);
+    });
+  });
+
+  group('system insets', () {
+    const screen = Size(873, 393);
+    const system = EdgeInsets.only(top: 30, right: 48);
+    const panel = Size(230, 228);
+
+    Offset place(Rect at, {EdgeInsets insets = system, Size child = panel}) =>
+        AnchoredPanelLayout(
+          at,
+          system: insets,
+        ).getPositionForChild(screen, child);
+
+    test('keeps clear of a bar on the right', () {
+      expect(place(const Rect.fromLTWH(717, 100, 100, 40)).dx, 591);
+    });
+
+    test('keeps clear of a bar on the left', () {
+      final pos = place(
+        const Rect.fromLTWH(0, 100, 100, 40),
+        insets: const EdgeInsets.only(left: 48),
+      );
+      expect(pos.dx, 52);
+    });
+
+    test('does not flip over the status bar', () {
+      expect(place(const Rect.fromLTWH(600, 255, 100, 40)).dy, 149);
+    });
+
+    test('the tallest child starts under the status bar', () {
+      const at = Rect.fromLTWH(600, 100, 100, 40);
+      final box = AnchoredPanelLayout(
+        at,
+        system: system,
+      ).getConstraintsForChild(BoxConstraints.loose(screen));
+      expect(box.maxHeight, 343);
+      expect(place(at, child: const Size(230, 343)).dy, 34);
+    });
+
+    test('a change of insets relayouts', () {
+      expect(
+        AnchoredPanelLayout(
+          anchor,
+          system: system,
+        ).shouldRelayout(AnchoredPanelLayout(anchor)),
+        isTrue,
+      );
     });
   });
 

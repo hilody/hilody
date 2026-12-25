@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
+import '../domain/cloud_source_block.dart';
 import '../domain/license.dart';
 import 'extension_registry.dart';
 
@@ -9,6 +11,10 @@ final extensionRegistryProvider = Provider<ExtensionRegistry>(
   (ref) =>
       throw UnimplementedError('extensionRegistryProvider must be overridden'),
 );
+
+/// What the registered source of [kind] can do; null when there is none.
+CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>
+    ref.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;
 
 final licenseServiceProvider = Provider<LicenseService>(
   (ref) => ref.watch(extensionRegistryProvider).licenseService,
@@ -82,3 +88,16 @@ final proFeatureStatusProvider = Provider.family<LicenseStatus, ProFeature>((
   ref.onDispose(sub.cancel);
   return status;
 });
+
+/// The one answer to "can this build use sources of this kind now".
+final cloudSourceBlockProvider = Provider.autoDispose
+    .family<CloudSourceBlock?, String>((ref, kind) {
+      final entry = ref.watch(extensionRegistryProvider).cloudSource(kind);
+      if (entry == null) return CloudSourceBlock.notRegistered;
+      final feature = entry.requiredFeature;
+      if (feature == null) return null;
+      return switch (ref.watch(proFeatureStatusProvider(feature))) {
+        LicenseStatus.granted => null,
+        LicenseStatus.locked => CloudSourceBlock.locked,
+      };
+    });

@@ -18,6 +18,7 @@ class ExtensionRegistry {
   final _topBarActions = <TopBarAction>[];
   final _panelSurfaces = <PanelSurface>[];
   final _songDetailSections = <SongDetailSection>[];
+  final _cloudSources = <CloudSourceEntry>[];
   final _startupHooks = <StartupHook>[];
   final _appStartHooks = <AppStartHook>[];
   final _flushHooks = <FlushHook>[];
@@ -54,6 +55,16 @@ class ExtensionRegistry {
   /// registration order.
   List<SongDetailSection> get songDetailSections =>
       _byOrder(_songDetailSections, (s) => s.order);
+
+  /// Cloud sources in registration order.
+  List<CloudSourceEntry> get cloudSources => List.unmodifiable(_cloudSources);
+
+  CloudSourceEntry? cloudSource(String kind) {
+    for (final entry in _cloudSources) {
+      if (entry.source.kind == kind) return entry;
+    }
+    return null;
+  }
 
   /// The surface registered under [id], or null.
   PanelSurface? panelSurface(String id) {
@@ -98,6 +109,29 @@ class ExtensionRegistry {
       throw StateError('Duplicate route path "${route.path}"');
     }
     _routes.add(route);
+  }
+
+  /// Adds [route] below the registered top-level route at [parent], so it
+  /// opens inside the same tab. The path of [route] is one segment relative to
+  /// [parent]; deeper pages go into its own `routes`.
+  /// Throws [StateError] when nothing is registered at [parent] (register it
+  /// first) or it already has a child with this path. The parent must have
+  /// been made with its own `routes` list.
+  void addChildRoute(String parent, GoRoute route) {
+    if (route.path.contains('/')) {
+      throw StateError('Child route "${route.path}" must be one segment');
+    }
+    final host = _routes
+        .whereType<GoRoute>()
+        .where((r) => r.path == parent)
+        .firstOrNull;
+    if (host == null) {
+      throw StateError('No route at "$parent" to add "${route.path}" to');
+    }
+    if (host.routes.any((r) => r is GoRoute && r.path == route.path)) {
+      throw StateError('Duplicate route path "$parent/${route.path}"');
+    }
+    host.routes.add(route);
   }
 
   void addNavItem(NavItem item) {
@@ -166,6 +200,19 @@ class ExtensionRegistry {
       throw StateError('Duplicate song detail section id "${section.id}"');
     }
     _songDetailSections.add(section);
+  }
+
+  /// Throws [StateError] for a repeated kind, and for `local` and `plugin`:
+  /// `sources.kind` uses those two for sources that are not in the cloud.
+  void addCloudSource(CloudSourceEntry entry) {
+    final kind = entry.source.kind;
+    if (kind == 'local' || kind == 'plugin') {
+      throw StateError('Cloud source kind "$kind" is reserved');
+    }
+    if (cloudSource(kind) != null) {
+      throw StateError('Duplicate cloud source kind "$kind"');
+    }
+    _cloudSources.add(entry);
   }
 
   void addStartupHook(StartupHook hook) => _startupHooks.add(hook);

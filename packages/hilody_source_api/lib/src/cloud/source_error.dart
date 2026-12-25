@@ -15,7 +15,12 @@ enum SourceErrorKind {
 
 /// Keep server addresses, credentials and raw exception messages out of errors.
 final class SourceError implements Exception {
-  const SourceError(this.kind, {this.statusCode, this.retryAfter});
+  const SourceError(
+    this.kind, {
+    this.statusCode,
+    this.retryAfter,
+    this.trackGone = false,
+  });
 
   factory SourceError.fromNetwork(SourceNetError error) => SourceError(
     switch (error.kind) {
@@ -47,4 +52,9 @@ final class SourceError implements Exception {
   final SourceErrorKind kind;
   final int? statusCode;
   final Duration? retryAfter;
+
+  /// Only with [SourceErrorKind.notFound]: the source itself says the item no
+  /// longer exists. A bare 404 can also come from a proxy in front of it. The
+  /// app marks the song as lost and keeps it in the Library.
+  final bool trackGone;
 }
