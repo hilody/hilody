@@ -69,11 +69,11 @@ void main() {
         ...translationOverrides(),
         if (reading)
           lyricsReadingProvider.overrideWith(
-            (ref, key) => const AsyncData(
+            (ref, key) => AsyncData(
               LyricsReading(
-                source: InlineReadingSource(),
+                source: const InlineReadingSource(),
                 language: 'ja',
-                byText: {'one two': _reading},
+                byText: const {'one two': _reading},
               ),
             ),
           ),

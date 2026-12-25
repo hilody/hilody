@@ -114,6 +114,8 @@ void main() {
     await _pumpSwept(
       tester,
       current: true,
+      // A replaced original shows no furigana.
+      replace: false,
       ruby: const [RubySpan(start: 0, end: 2, text: 'よぞら')],
     );
     await tester.pumpAndSettle();
