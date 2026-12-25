@@ -48,6 +48,9 @@ class MpvPlaylistTracker {
   int? get nextMpvId => _next?.mpvId;
   int? get currentMpvId => _current?.mpvId;
 
+  /// Whether the current entry's file has opened (false without one).
+  bool get currentLoaded => _current?.loaded ?? false;
+
   /// Forgets everything (a new load replaces the playlist).
   void reset() {
     _current = null;

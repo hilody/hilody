@@ -13,6 +13,7 @@ import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/data/queue_repository.dart';
 import 'package:hilody/src/playback/data/start_guard.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/local_file_check.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_focus.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -136,6 +137,9 @@ class Harness {
 
     /// Replaces the queue repository (tests hold DB writes open with it).
     QueueRepository Function(AppDatabase db)? makeRepo,
+
+    /// Asked about a local file that failed to open; null = it is there.
+    LocalFileCheck? fileCheck,
   }) async {
     final db = openTestDb();
     final ids = <TrackId>[];
@@ -186,6 +190,7 @@ class Harness {
     h._systemVolume = systemVolume;
     h._makeListens = makeListens;
     h._makeRepo = makeRepo;
+    h._fileCheck = fileCheck;
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -200,6 +205,7 @@ class Harness {
   bool _systemVolume = false;
   ListenRecorder Function(Harness h)? _makeListens;
   QueueRepository Function(AppDatabase db)? _makeRepo;
+  LocalFileCheck? _fileCheck;
 
   late final SongSpeedStore _songSpeeds;
   AudioEngine? _playbackEngine;
@@ -241,6 +247,7 @@ class Harness {
       stallTicker: stallTicker.call,
       loadingTimer: loadingTicker.call,
       monotonicMs: () => stallMs,
+      fileCheck: _fileCheck ?? (_) async => LocalFileState.found,
     );
     c.notices.listen(notices.add);
   }

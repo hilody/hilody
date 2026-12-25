@@ -7,6 +7,7 @@ import 'package:hilody/src/library/data/browse/menu_queries.dart';
 import 'package:hilody/src/library/data/home/home_repository.dart';
 import 'package:hilody/src/library/data/library_overview_query.dart';
 import 'package:hilody/src/library/data/scan/library_counts.dart';
+import 'package:hilody/src/library/data/search/library_search_query.dart';
 import 'package:hilody/src/library/data/search/track_lookup_query.dart';
 import 'package:hilody/src/library/data/search/track_search_query.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
@@ -203,6 +204,58 @@ List<BenchCase> browseCases(AppDatabase db, CasePicks p) {
       'trackSearch.rare',
       () async => (await TrackSearchQuery(db).searchTracks(p.rareToken)).total,
     ),
+    ..._searchCases(db, p),
+  ];
+}
+
+/// The search screen's reads. The seeded names have no Japanese, Chinese or
+/// Korean text, so the `cjk` cases find nothing; they scan all the same.
+List<BenchCase> _searchCases(AppDatabase db, CasePicks p) {
+  final search = LibrarySearchQuery(db);
+  return [
+    for (final (name, query) in [
+      ('oneLetter', 't'),
+      ('twoLetters', 'lo'),
+      ('common', 'love'),
+      ('rare', p.rareToken),
+      ('cjk', '愛'),
+    ]) ...[
+      BenchCase(
+        'librarySearch.songs.$name',
+        () async => (await search.songs(query))!.length,
+        expectRows: name != 'cjk',
+        timeCall: true,
+      ),
+      // Album and artist names of the fixture need not hold the song words.
+      BenchCase(
+        'librarySearch.albums.$name',
+        () async => (await search.albums(query))!.total,
+        expectRows: false,
+        timeCall: true,
+      ),
+      BenchCase(
+        'librarySearch.artists.$name',
+        () async => (await search.artists(query))!.total,
+        expectRows: false,
+        timeCall: true,
+      ),
+    ],
+    for (final n in [20, 200]) ...[
+      BenchCase(
+        'librarySearch.albumCards.$n',
+        () async =>
+            (await search.albumCards(p.searchAlbumKeys.take(n).toList()))
+                .length,
+        timeCall: true,
+      ),
+      BenchCase(
+        'librarySearch.artistCards.$n',
+        () async =>
+            (await search.artistCards(p.searchArtistKeys.take(n).toList()))
+                .length,
+        timeCall: true,
+      ),
+    ],
   ];
 }
 

@@ -111,10 +111,18 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     `maxTimeTagsPerRow = 100`, `maxLyricsTextChars = 1 << 20` (synced and plain
     capped separately). Recognizes standard meta tags (`[offset:ms]` shifts all
     times, clamping below zero to zero). Stacked time tags duplicate the line;
-    enhanced-LRC word tags (`<mm:ss.xx>`) populate `LyricLine.words` on the
-    first tag copy only and are stripped from display text. Returns synced
+    enhanced-LRC word tags (`<mm:ss.xx>`) are stripped from display text and
+    populate `LyricLine.words` on the first tag copy only. Returns synced
     lyrics (stably sorted) iff at least one timed line has non-empty text;
     otherwise returns trimmed plain lines or `null`.
+  - `lyricWordsOf` (`lyric_words.dart`): builds `LyricWord {start, end, from,
+    to}` after `[offset:]` and sorting; `from`/`to` are UTF-16 offsets into the
+    line text, without the blanks around the word. A blank piece between two
+    tags only ends the word before it. A last word with no closing tag ends at
+    the next later line, at most 1 s after it starts. The line has no words
+    (followed line by line) when a tag goes back in time, the first word starts
+    at or after the next line, every tag is before the line time, there is one
+    word with no closing tag, or more than 200 words.
 - **Sidecar `.lrc` reading (`lib/src/lyrics/data/lrc_file_read.dart`):**
   Stats regular files only (never opens FIFOs/dirs), enforces `lrcMaxBytes = 1 MiB`
   on stat and read (`read(maxBytes + 1)`), bounds both by `lrcReadTimeout = 5 s`.
