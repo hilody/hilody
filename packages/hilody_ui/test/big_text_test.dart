@@ -155,4 +155,43 @@ void main() {
     );
     expect(find.text('3 / 40'), findsNothing);
   });
+
+  testWidgets('a dimmed + menu pill keeps a solid ground', (t) async {
+    final menu = KFabMenuController();
+    addTearDown(menu.dispose);
+    await pump(
+      t,
+      1.0,
+      KFabMenu(
+        controller: menu,
+        openTooltip: 'o',
+        closeTooltip: 'c',
+        items: const [
+          KFabMenuItem(icon: KIcons.add, label: 'Soon', enabled: false),
+        ],
+        child: const SizedBox.expand(),
+      ),
+    );
+    menu.open();
+    await t.pumpAndSettle();
+    final scheme = Theme.of(t.element(find.text('Soon'))).colorScheme;
+    final ground = t.widget<Material>(
+      find
+          .ancestor(of: find.text('Soon'), matching: find.byType(Material))
+          .first,
+    );
+    expect(ground.color, scheme.surfaceContainerHighest);
+    expect(
+      t.widget<Text>(find.text('Soon')).style!.color,
+      scheme.onSurface.withValues(alpha: 0.38),
+    );
+    // Nothing fades the whole pill, ground included.
+    expect(
+      find.ancestor(
+        of: find.text('Soon'),
+        matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity < 1),
+      ),
+      findsNothing,
+    );
+  });
 }
