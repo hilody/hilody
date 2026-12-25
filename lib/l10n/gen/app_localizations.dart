@@ -356,6 +356,72 @@ abstract class AppLocalizations {
   /// **'Download failed. Check your network and try again.'**
   String get downloadFailed;
 
+  /// No description provided for @searchFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search songs, albums, artists'**
+  String get searchFieldHint;
+
+  /// No description provided for @searchFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your music'**
+  String get searchFieldLabel;
+
+  /// No description provided for @searchShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get searchShowAll;
+
+  /// No description provided for @searchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchAll;
+
+  /// No description provided for @searchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found for “{query}”.'**
+  String searchNoResults(String query);
+
+  /// No description provided for @searchNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try fewer words or type less.'**
+  String get searchNoResultsHint;
+
+  /// No description provided for @searchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search'**
+  String get searchFailed;
+
+  /// No description provided for @searchAlbumsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search albums'**
+  String get searchAlbumsFailed;
+
+  /// No description provided for @searchArtistsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search artists'**
+  String get searchArtistsFailed;
+
+  /// No description provided for @searchAlbumsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} albums. Add a word to narrow the results.'**
+  String searchAlbumsCapped(int shown, int total);
+
+  /// No description provided for @searchArtistsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} artists. Add a word to narrow the results.'**
+  String searchArtistsCapped(int shown, int total);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

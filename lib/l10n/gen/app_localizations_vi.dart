@@ -157,6 +157,45 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadFailed => 'Không tải được. Kiểm tra mạng rồi thử lại.';
 
   @override
+  String get searchFieldHint => 'Tìm bài hát, album, nghệ sĩ';
+
+  @override
+  String get searchFieldLabel => 'Tìm trong nhạc của bạn';
+
+  @override
+  String get searchShowAll => 'Hiển thị tất cả';
+
+  @override
+  String get searchAll => 'Tất cả';
+
+  @override
+  String searchNoResults(String query) {
+    return 'Không tìm thấy “$query”.';
+  }
+
+  @override
+  String get searchNoResultsHint => 'Thử bớt từ hoặc gõ ngắn hơn.';
+
+  @override
+  String get searchFailed => 'Không tìm được';
+
+  @override
+  String get searchAlbumsFailed => 'Không tìm được album';
+
+  @override
+  String get searchArtistsFailed => 'Không tìm được nghệ sĩ';
+
+  @override
+  String searchAlbumsCapped(int shown, int total) {
+    return 'Đang hiện $shown album đầu trong $total album. Thêm từ để thu hẹp kết quả.';
+  }
+
+  @override
+  String searchArtistsCapped(int shown, int total) {
+    return 'Đang hiện $shown nghệ sĩ đầu trong $total nghệ sĩ. Thêm từ để thu hẹp kết quả.';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

@@ -159,6 +159,45 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download failed. Check your network and try again.';
 
   @override
+  String get searchFieldHint => 'Search songs, albums, artists';
+
+  @override
+  String get searchFieldLabel => 'Search your music';
+
+  @override
+  String get searchShowAll => 'Show all';
+
+  @override
+  String get searchAll => 'All';
+
+  @override
+  String searchNoResults(String query) {
+    return 'Nothing found for “$query”.';
+  }
+
+  @override
+  String get searchNoResultsHint => 'Try fewer words or type less.';
+
+  @override
+  String get searchFailed => 'Couldn\'t search';
+
+  @override
+  String get searchAlbumsFailed => 'Couldn\'t search albums';
+
+  @override
+  String get searchArtistsFailed => 'Couldn\'t search artists';
+
+  @override
+  String searchAlbumsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total albums. Add a word to narrow the results.';
+  }
+
+  @override
+  String searchArtistsCapped(int shown, int total) {
+    return 'Showing the first $shown of $total artists. Add a word to narrow the results.';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

@@ -24,6 +24,7 @@ import 'desktop_sidebar.dart';
 import 'desktop_snack_bar_theme.dart';
 import 'desktop_song_info_key.dart';
 import 'leave_branch.dart';
+import '../../screens/search/state/search_focus.dart';
 import 'mobile_shell.dart' show searchEntryShown;
 import 'nav_groups.dart';
 import 'desktop_top_bar.dart';
@@ -262,7 +263,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return true;
   }
 
-  void _openSearch() => _leaveThen(() => context.go(_searchPath));
+  void _openSearch() => _leaveThen(() {
+    context.go(_searchPath);
+    ref.read(searchFocusProvider.notifier).bump();
+  });
 
   Widget _leftRegion(
     AppLocalizations l10n,

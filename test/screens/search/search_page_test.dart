@@ -1,0 +1,169 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/search/library_search.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+
+import '../../support/fake_playback_commands.dart';
+import 'search_test_support.dart';
+
+void main() {
+  testWidgets('one read after 150 ms; the old results stay meanwhile', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester);
+    for (final text in ['a', 'ab', 'abc']) {
+      await tester.enterText(h.field, text);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(h.search.calls, isEmpty);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpAndSettle();
+    expect(h.search.calls, ['abc']);
+    expect(find.text('Song 2'), findsOneWidget);
+
+    final slow = h.search.heldSongs['slow'] = Completer<List<TrackId>>();
+    await h.type('slow');
+    expect(find.text('Song 2'), findsOneWidget);
+    // A newer query answers first; the late one does not replace it.
+    await h.type('none');
+    expect(find.text('Không tìm thấy “none”.'), findsOneWidget);
+    slow.complete(h.search.ids);
+    await tester.pumpAndSettle();
+    expect(find.text('Không tìm thấy “none”.'), findsOneWidget);
+    expect(find.text('Song 2'), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('songs show before albums, without the old cards', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester);
+    await h.type('one');
+    expect(find.text('Album one'), findsOneWidget);
+    expect(find.text('Album 1'), findsWidgets);
+
+    final albums = h.search.heldAlbums = Completer<LibraryKeyMatches>();
+    await tester.enterText(h.field, 'two');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Album one'), findsNothing);
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(find.widgetWithText(KChip, 'Album'), findsOneWidget);
+    expect(
+      tester.widget<KChip>(find.widgetWithText(KChip, 'Album')).enabled,
+      isFalse,
+    );
+    albums.complete(LibraryKeyMatches.empty);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(KChip, 'Album 0'), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('a row plays every match; select all sees only shown songs', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester, songs: 8);
+    await h.type('song');
+    expect(find.text('Song 5'), findsOneWidget);
+    expect(find.text('Song 6'), findsNothing);
+    expect(h.container.read(activeTrackListProvider), isNull);
+    // Typing alone records nothing.
+    expect(h.history, isEmpty);
+
+    await tester.tap(find.text('Song 2'));
+    await tester.pumpAndSettle();
+    final call = h.playback.calls.single as PlayTracksCall;
+    expect(call.tracks, h.search.ids);
+    expect(call.startIndex, 1);
+    expect(call.context.label, 'Tìm kiếm');
+    expect(h.history, ['song']);
+
+    await tester.tap(find.widgetWithText(KChip, 'Bài hát 8'));
+    await tester.pumpAndSettle();
+    expect(find.text('Song 6'), findsOneWidget);
+    expect(h.container.read(activeTrackListProvider), h.search.ids);
+    await h.end();
+  });
+
+  testWidgets('Enter and opening an album record the query', (tester) async {
+    final h = await pumpSearch(tester);
+    await h.type('first');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(h.history, ['first']);
+    await h.type('second');
+    await tester.tap(find.text('Album second'));
+    await tester.pumpAndSettle();
+    expect(h.history, ['second', 'first']);
+    await h.end();
+  });
+
+  testWidgets('a failed song read shows at once; Thử lại reads again', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester);
+    h.search.failSongs = true;
+    await h.type('x');
+    expect(find.text('Không tìm được'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 40));
+    expect(h.search.songReads('x'), 1);
+    h.search.failSongs = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Song 1'), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('failed albums leave the songs', (tester) async {
+    final h = await pumpSearch(tester);
+    h.search.failAlbums = true;
+    await h.type('x');
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(find.text('Không tìm được album'), findsOneWidget);
+    h.search.failAlbums = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Album x'), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('200 % text at 320 dp with a long query fits', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final h = await pumpSearch(tester, width: 320, location: '/search/find');
+    await h.type('song ${'w' * 500}');
+    expect(tester.takeException(), isNull);
+    await h.type('none ${'w' * 500}');
+    expect(tester.takeException(), isNull);
+    await h.end();
+  });
+
+  testWidgets('mobile root: five recent searches, then the search screen', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester, width: 400, location: '/search/find');
+    for (final q in ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']) {
+      await h.type(q);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
+    // Enter drops the focus on mobile.
+    expect(h.fieldFocus.hasFocus, isFalse);
+    await tester.tap(find.byIcon(KIcons.back));
+    await tester.pumpAndSettle();
+    expect(find.text('q2'), findsOneWidget);
+    expect(find.text('q1'), findsNothing);
+    expect(find.text('Xoá tất cả'), findsNothing);
+    await tester.tap(find.text('q3'));
+    await tester.pumpAndSettle();
+    expect(h.field, findsOneWidget);
+    expect(h.search.calls.last, 'q3');
+    expect(h.fieldFocus.hasFocus, isFalse);
+    expect(h.history.first, 'q3');
+    await h.end();
+  });
+}
