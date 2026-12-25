@@ -89,9 +89,16 @@ void main() {
     });
   }
 
-  for (final nowPlaying in [false, true]) {
+  // With the focus left in Now Playing, its own Esc handler answers, not the
+  // shell's global one.
+  for (final (nowPlaying, focused) in [
+    (false, false),
+    (true, false),
+    (true, true),
+  ]) {
     testWidgets('Esc closes a notice that stays before the Queue'
-        '${nowPlaying ? ' and Now Playing' : ''}', (tester) async {
+        '${nowPlaying ? ' and Now Playing' : ''}'
+        '${focused ? ', focus in Now Playing' : ''}', (tester) async {
       final c = await pumpHilodyApp(tester, width: 1280, height: 800);
       await _go(tester, '/library/albums');
       await _go(tester, _songs);
@@ -106,7 +113,7 @@ void main() {
         persistent: true,
       );
       await tester.pumpAndSettle();
-      FocusManager.instance.primaryFocus?.unfocus();
+      if (!focused) FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);

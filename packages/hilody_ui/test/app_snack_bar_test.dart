@@ -495,6 +495,18 @@ void main() {
     expect(closePersistentSnackBar(messenger), isFalse);
   });
 
+  testWidgets('a swiped away bar leaves nothing for Esc to close', (
+    tester,
+  ) async {
+    final messenger = await _pumpMessenger(tester);
+    showAppSnackBarOn(messenger, 'Stays', persistent: true);
+    await tester.pumpAndSettle();
+    await tester.fling(find.text('Stays'), const Offset(0, 100), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsNothing);
+    expect(closePersistentSnackBar(messenger), isFalse);
+  });
+
   testWidgets('Esc with the focus on a button of the bar closes it and '
       'claims the press', (tester) async {
     final messenger = await _pumpMessenger(tester);
