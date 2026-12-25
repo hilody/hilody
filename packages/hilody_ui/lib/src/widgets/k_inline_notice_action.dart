@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import 'k_busy_label.dart';
 import 'k_error_action.dart';
 
 /// One text (or prominent) action of a `KInlineNotice`, with the semantics of
@@ -52,15 +52,7 @@ class KInlineNoticeAction extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isBusy = primary && busy;
     final isProminent = primary && prominent;
-    final child = isBusy
-        ? SizedBox.square(
-            dimension: KIconSize.xs,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: isProminent ? scheme.onPrimary : foreground,
-            ),
-          )
-        : Text(label);
+    final child = KBusyLabel(busy: isBusy, child: Text(label));
     final onPressed = isBusy ? null : onTap;
     final Widget button = primary && error
         ? KErrorAction(
@@ -74,14 +66,19 @@ class KInlineNoticeAction extends StatelessWidget {
             onPressed: onPressed,
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, KLayout.compactButton),
+              disabledBackgroundColor: isBusy ? scheme.primary : null,
+              disabledForegroundColor: isBusy ? scheme.onPrimary : null,
             ),
             child: child,
           )
         : TextButton(
             onPressed: onPressed,
-            style: filled
-                ? TextButton.styleFrom(foregroundColor: foreground)
-                : null,
+            style: TextButton.styleFrom(
+              foregroundColor: filled ? foreground : null,
+              disabledForegroundColor: isBusy
+                  ? (filled ? foreground : scheme.primary)
+                  : null,
+            ),
             child: child,
           );
     return Semantics(

@@ -8,6 +8,7 @@ import '../tokens/k_space.dart';
 import 'collections/k_filter_field.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
+import 'k_main_button.dart';
 import 'k_modal_close_once.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_discard_guard.dart';
@@ -277,7 +278,6 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
     final picks = view.picks;
     final canGo = picks.isNotEmpty && (widget.canConfirm?.call(picks) ?? true);
     final label = widget.confirmLabel?.call(picks) ?? '';
-    final scheme = Theme.of(context).colorScheme;
     final modalBusy = _busy || KBusyModalScope.of(context);
     Widget buildRow(BuildContext context, int i) => buildMultiEntry<T>(
       context,
@@ -336,18 +336,11 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
                 onPressed: modalBusy ? null : () => requestModalClose(),
                 child: Text(widget.cancelLabel ?? ''),
               ),
-              FilledButton(
+              KMainButton(
                 focusNode: _confirmFocus,
-                // Busy: disabled for the semantics and the keyboard, but it
-                // keeps the filled look under the progress ring.
+                label: label,
+                busy: _busy,
                 onPressed: canGo && !modalBusy ? _confirm : null,
-                style: _busy
-                    ? FilledButton.styleFrom(
-                        disabledBackgroundColor: scheme.primary,
-                        disabledForegroundColor: scheme.onPrimary,
-                      )
-                    : null,
-                child: _busy ? BusyButtonLabel(label: label) : Text(label),
               ),
             ],
           );
