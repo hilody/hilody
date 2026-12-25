@@ -1,5 +1,5 @@
+import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
-import '../../domain/contract/link_port.dart';
 
 /// The install an upstream request is made for: what the judge needs and
 /// the names a failure carries. An install's view supplies one.

@@ -1,5 +1,5 @@
+import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
-import '../contract/link_port.dart';
 
 /// A pasted link after the shape check, bound to the install it is for.
 /// [normalized] is both the string checked and the string sent.
