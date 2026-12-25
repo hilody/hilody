@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/online/data/link/link_pattern_match.dart';
@@ -46,6 +47,25 @@ class _LinkBrowse extends InstantBrowse {
   }
 }
 
+/// Fails only once a test opens [gate].
+class _SlowPlay extends FakePlay {
+  final gate = Completer<void>();
+
+  @override
+  Future<OnlinePlayResult> playFrom(
+    String installId,
+    String sourceName,
+    List<OnlineCard> cards,
+    int tapped, {
+    bool shuffle = false,
+    OnlinePlayPage? page,
+    void Function(Map<String, TrackId> idsByCard)? onUpserted,
+  }) async {
+    await gate.future;
+    return OnlinePlayResult.failed;
+  }
+}
+
 typedef _Rig = ({OverTabsRig tabs, _LinkBrowse browse, FakePlay play});
 
 /// The app on Favorites (a tab other than Trực tuyến).
@@ -53,9 +73,10 @@ Future<_Rig> _pump(
   WidgetTester tester, {
   OnlineCapabilities? capabilities,
   bool wide = false,
+  FakePlay? player,
 }) async {
   final browse = _LinkBrowse();
-  final play = FakePlay();
+  final play = player ?? FakePlay();
   final tabs = await pumpOverTabs(
     tester,
     wide: wide,
@@ -175,11 +196,15 @@ void main() {
   testWidgets('a track that does not play says so after leaving', (
     tester,
   ) async {
-    final rig = await _pump(tester);
-    rig.play.result = OnlinePlayResult.failed;
+    final player = _SlowPlay();
+    final rig = await _pump(tester, player: player);
     await _open(tester, rig);
     await _answer(tester, rig, OnlineCardKind.track);
     expect(_linkPage, findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+
+    player.gate.complete();
+    await _frames(tester);
     expect(find.byType(SnackBar), findsOneWidget);
     await unmountApp(tester);
   });
