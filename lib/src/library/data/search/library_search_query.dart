@@ -229,12 +229,13 @@ class LibrarySearchQuery implements LibrarySearch {
   }) async {
     final folded = capSearchQuery(searchForm(query));
     final match = ftsPrefixQuery(folded, columns: _songColumns);
-    if (match == null) return const [];
+    final words = _words(folded).toList();
+    if (match == null || words.isEmpty) return const [];
     bool dropped() => stillWanted != null && !stillWanted();
 
     if (dropped()) return null;
     if (_needsSubstring(folded)) {
-      final ids = await _ids(librarySubstringSongsQuery(folded.split(' ')));
+      final ids = await _ids(librarySubstringSongsQuery(words));
       return dropped() ? null : [for (final id in ids) TrackId(id)];
     }
     final probe = await _ids(librarySongIdsQuery(match, limit: rankLimit + 1));
@@ -265,9 +266,9 @@ class LibrarySearchQuery implements LibrarySearch {
       folded,
       columns: ['album_search', 'album_artist_search'],
     );
-    if (match == null) return LibraryKeyMatches.empty;
+    final words = _words(folded).toList();
+    if (match == null || words.isEmpty) return LibraryKeyMatches.empty;
     final anywhere = _needsSubstring(folded);
-    final words = anywhere ? folded.split(' ') : _words(folded).toList();
     bool dropped() => stillWanted != null && !stillWanted();
 
     if (dropped()) return null;
@@ -311,9 +312,9 @@ class LibrarySearchQuery implements LibrarySearch {
   }) async {
     final folded = capSearchQuery(searchForm(query));
     final match = ftsPrefixQuery(folded, columns: ['artist_search']);
-    if (match == null) return LibraryKeyMatches.empty;
+    final words = _words(folded).toList();
+    if (match == null || words.isEmpty) return LibraryKeyMatches.empty;
     final anywhere = _needsSubstring(folded);
-    final words = anywhere ? folded.split(' ') : _words(folded).toList();
     bool dropped() => stillWanted != null && !stillWanted();
 
     if (dropped()) return null;

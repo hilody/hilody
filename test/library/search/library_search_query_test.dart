@@ -332,10 +332,23 @@ void main() {
       expect(await songs('晴'), [early, late, artist]);
     });
 
-    test('%, _ and quotes are plain text', () async {
-      final id = await add("夜 100%_'");
-      await add('夜 100');
-      expect(await songs("夜 %_'"), [id]);
+    test('punctuation only separates words', () async {
+      final id = await add('晴天', artists: ['周杰伦'], album: '叶惠美');
+      for (final q in ['周杰伦 - 晴天', '周杰伦, 晴天', '『晴天』', "晴天 %_'"]) {
+        expect(await songs(q), [id], reason: q);
+      }
+      expect((await search.artists('『杰伦』'))!.total, 1);
+      expect((await search.albums('周杰伦 - 叶惠美'))!.total, 1);
+    });
+
+    test('a query without a letter or digit finds nothing', () async {
+      await add('⺀', artists: ['⺀'], album: '⺀');
+      // A Han radical is a symbol, so it is no word.
+      for (final q in ['⺀', '「」、。']) {
+        expect(await songs(q), isEmpty, reason: q);
+        expect((await search.albums(q))!.total, 0, reason: q);
+        expect((await search.artists(q))!.total, 0, reason: q);
+      }
     });
   });
 
