@@ -88,7 +88,10 @@ void main() {
 
     test('lib has files to look at', () {
       expect(libFiles.length, greaterThan(30));
-      expect(packages, containsAll(['hilody_source_api', 'hilody_subsonic']));
+      expect(
+        packages,
+        containsAll(['hilody_source_api', 'hilody_subsonic', 'hilody_webdav']),
+      );
     });
 
     test('nothing installs a global HttpOverrides', () {

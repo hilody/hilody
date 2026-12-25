@@ -29,7 +29,7 @@ targets, GTK 3, and libmpv for Linux) comes from `flake.nix`:
 
 ```bash
 nix develop            # or: direnv allow
-flutter pub get        # resolves app, packages/hilody_ui, packages/hilody_source_api, packages/hilody_subsonic, rust_builder
+flutter pub get        # resolves app, packages/hilody_ui, packages/hilody_source_api, packages/hilody_subsonic, packages/hilody_webdav, rust_builder
 ```
 
 Run commands inside that shell (or prefix with `nix develop -c`). Android
@@ -45,6 +45,7 @@ flutter test test/path/to/file_test.dart       # targeted unit/widget tests
 (cd packages/hilody_ui && flutter test)        # design system tests
 (cd packages/hilody_source_api && flutter test) # source contracts and network tests
 (cd packages/hilody_subsonic && flutter test)  # Subsonic source
+(cd packages/hilody_webdav && flutter test)    # WebDAV source
 (cd tool/architecture_lint && dart test)       # architecture gate tests
 dart run tool/merge_arb.dart && flutter gen-l10n
 flutter pub run build_runner build --delete-conflicting-outputs
@@ -101,6 +102,7 @@ Built on CI only as an unsigned IPA for sideloading
 | `packages/hilody_ui/` | Design system (tokens, theme, widgets); imports nothing from the app |
 | `packages/hilody_source_api/` | Source contracts and shared helpers; imports nothing from the app |
 | `packages/hilody_subsonic/` | Subsonic source; imports nothing from the app |
+| `packages/hilody_webdav/` | WebDAV source; imports nothing from the app |
 | `packages/hilody_extensions/` | Bundled extension list (empty in the public repository) |
 | `rust/` | Cargo workspace: `hilody_media`, `hilody_plugin_runtime`, `hilody_text`, `hilody_bridge` |
 | `rust_builder/` | Vendored cargokit glue building `hilody_bridge` ([rust_builder/README.md](rust_builder/README.md)) |

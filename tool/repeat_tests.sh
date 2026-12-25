@@ -40,7 +40,7 @@ DEFAULT_RUNNERS=4
 MAX_RUNNERS=10
 MAX_PER_RUNNER=5
 DEFAULT_TIMEOUT=10m   # per run; MAX_PER_RUNNER x this + setup must stay under the job timeout (60 min)
-source_packages=(hilody_source_api hilody_subsonic)
+source_packages=(hilody_source_api hilody_subsonic hilody_webdav)
 PATH_RE="^(packages/($(IFS='|'; echo "${source_packages[*]}"))/)?test/"'[A-Za-z0-9_./-]+_test\.dart$'
 
 die() { echo "::error::$*" >&2; exit 1; }

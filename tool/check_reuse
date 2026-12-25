@@ -82,7 +82,7 @@ RULES
 
 # Packages under the same rules: a scope that names hilody_source_api covers
 # all of them.
-source_packages=(hilody_source_api hilody_subsonic)
+source_packages=(hilody_source_api hilody_subsonic hilody_webdav)
 with_source_packages() {
   local t p toks=() out=()
   # read, not word splitting: a scope such as lib/src/*/ui/* must not glob.

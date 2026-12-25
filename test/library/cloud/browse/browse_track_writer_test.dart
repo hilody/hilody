@@ -39,14 +39,13 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody_subsonic/testing.dart';
-import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_webdav/testing.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
+import 'package:hilody_webdav/testing.dart' as dav_server;
 
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
-import '../../../storage/webdav/server.dart' as dav_server;
 import '../fixture.dart';
 
 import '../../../support/test_cloud_connections.dart';
@@ -2274,7 +2273,7 @@ void main() {
 
       final browse = WebDavFolderBrowse(
         WebDavProvider(
-          await dav_server.serve((req) async {
+          await dav_server.serve(addTearDown, (req) async {
             req.response.statusCode = 207;
             req.response.write(
               dav_server.multi(

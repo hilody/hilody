@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/webdav/propfind_parser.dart';
+import 'package:hilody_webdav/src/propfind_parser.dart';
 
 void main() {
   final root = Uri.parse('http://localhost');

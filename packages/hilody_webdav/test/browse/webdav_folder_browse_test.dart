@@ -2,15 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/library/domain/cloud/remote_revision.dart';
-import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_webdav/src/browse/webdav_folder_browse.dart';
+import 'package:hilody_webdav/src/testing/server.dart';
+import 'package:hilody_webdav/src/webdav_client.dart';
+import 'package:hilody_webdav/src/webdav_provider.dart';
 import 'package:logging/logging.dart';
-
-import '../server.dart';
 
 T _ok<T>(Result<T, SourceError> result) => result.fold(
   (v) => v,
@@ -65,7 +63,9 @@ void main() {
 
   test('exposes FolderCloudBrowse only and rejects server search', () async {
     final browse = WebDavFolderBrowse(
-      WebDavProvider(await serve((req) async => req.response.close())),
+      WebDavProvider(
+        await serve(addTearDown, (req) async => req.response.close()),
+      ),
     );
     expect(browse, isA<FolderCloudBrowse>());
     expect(browse, isNot(isA<LibraryCloudBrowse>()));
@@ -82,7 +82,7 @@ void main() {
     String? requestedDepth;
     final browse = WebDavFolderBrowse(
       WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           calls++;
           requestedPath = req.uri.path;
           requestedDepth = req.headers.value('depth');
@@ -155,13 +155,13 @@ void main() {
       etag: 'e1',
       modifiedAt: HttpDate.parse('Fri, 11 Dec 2026 15:33:55 GMT'),
     );
-    expect(page.files.first.revision, remoteRevision(expectedEntry));
+    expect(page.files.first.revision, encodeRemoteRevision(expectedEntry));
   });
 
   test('decodes percent-encoded spaces and unicode hrefs', () async {
     final browse = WebDavFolderBrowse(
       WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           req.response.statusCode = 207;
           req.response.write(
             multi(
@@ -186,7 +186,7 @@ void main() {
     var calls = 0;
     final browse = WebDavFolderBrowse(
       WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           calls++;
           req.response.statusCode = 207;
           req.response.write(multi(item('Empty/')));
@@ -204,7 +204,7 @@ void main() {
 
   test('Nextcloud fixtures populate child counts in one request', () async {
     final withCountsXml = File(
-      'test/storage/webdav/browse/fixtures/nextcloud-propfind-depth1-with-counts.xml',
+      'test/fixtures/webdav/nextcloud-propfind-depth1-with-counts.xml',
     ).readAsStringSync();
     var calls = 0;
     final browse = WebDavFolderBrowse(
@@ -226,7 +226,7 @@ void main() {
     expect(page.files, isEmpty);
 
     final musicXml = File(
-      'test/storage/webdav/browse/fixtures/nextcloud-propfind-depth1-music.xml',
+      'test/fixtures/webdav/nextcloud-propfind-depth1-music.xml',
     ).readAsStringSync();
     final musicBrowse = WebDavFolderBrowse(
       WebDavProvider(
@@ -253,8 +253,7 @@ void main() {
     test(
       '$fixture parses files with null folder counts in one request',
       () async {
-        final xml = File('test/storage/webdav/browse/fixtures/$fixture')
-            .readAsStringSync();
+        final xml = File('test/fixtures/webdav/$fixture').readAsStringSync();
         var calls = 0;
         final browse = WebDavFolderBrowse(
           WebDavProvider(
@@ -281,7 +280,7 @@ void main() {
     () async {
       final browse = WebDavFolderBrowse(
         WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             req.response.statusCode = 207;
             req.response.write(multi(item('') + item('Albums/')));
             await req.response.close();
@@ -303,7 +302,7 @@ void main() {
     ]) {
       final browse = WebDavFolderBrowse(
         WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             req.response.statusCode = status;
             await req.response.close();
           }),
@@ -454,7 +453,7 @@ void main() {
     () async {
       final browse = WebDavFolderBrowse(
         WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             req.response.statusCode = 207;
             req.response.write(
               multi(

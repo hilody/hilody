@@ -2,15 +2,13 @@ import 'dart:io';
 import 'dart:math' show min;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
-import 'package:hilody_subsonic/hilody_subsonic.dart';
-
-import 'server.dart';
+import 'package:hilody_webdav/src/browse/webdav_folder_browse.dart';
+import 'package:hilody_webdav/src/testing/server.dart';
+import 'package:hilody_webdav/src/webdav_provider.dart';
+import 'package:hilody_webdav/src/webdav_source.dart';
 
 const _bytes = [1, 2, 3, 4, 5, 6, 7, 8];
 const _source = WebDavSource();
@@ -59,14 +57,14 @@ void main() {
         'uid',
       ),
     );
-    expect(_source.browse(const SubsonicSource().open(request), 'uid'), isNull);
+    expect(_source.browse(FakeScanProvider(files: const {}), 'uid'), isNull);
     expect(() => _source.browse(provider, ''), throwsArgumentError);
   });
 
   for (final honoured in [true, false]) {
     test('openRange keeps the contract, range honoured: $honoured', () async {
       var ranges = 0;
-      final client = await serve((r) async {
+      final client = await serve(addTearDown, (r) async {
         r.response.headers.contentType = ContentType('audio', 'mpeg');
         final range = RegExp(r'^bytes=(\d+)-(\d*)$')
             .firstMatch(r.headers.value('range') ?? '');

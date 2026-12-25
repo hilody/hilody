@@ -1,7 +1,7 @@
 # Cloud sources
 
 Read when changing user-source HTTP (`packages/hilody_source_api/lib/src/net/`), Subsonic/WebDAV
-adapters (`packages/hilody_subsonic/`, `lib/src/storage/data/webdav/`), cloud accounts, sync, range
+adapters (`packages/hilody_{subsonic,webdav}/`), cloud accounts, sync, range
 tags, cloud playback/lyrics, cloud browse (`lib/src/library/{domain,data,state}/cloud/`),
 or cloud UI (`lib/src/online/ui/cloud/`, `Settings › Library › Cloud`, first run).
 Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
@@ -132,7 +132,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `SubsonicSource` and `WebDavSource`
-  (`packages/hilody_subsonic/`, `lib/src/storage/data/webdav/`) build the providers
+  (`packages/hilody_subsonic/`, `packages/hilody_webdav/`) build the providers
   and their browse adapters.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
@@ -314,7 +314,7 @@ Code: `packages/hilody_subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 ## WebDAV adapter and range tags
 
-Code: `lib/src/storage/data/webdav/`,
+Code: `packages/hilody_webdav/`,
 `lib/src/library/{domain,data}/cloud/{range_tags,webdav}/`.
 
 Root Depth 0 probes resource type, mtime, size, etag, ownCloud file ID, Nextcloud

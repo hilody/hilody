@@ -24,9 +24,9 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/cover_providers.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_webdav/testing.dart' show item, multi;
 
 import '../../database/support/test_db.dart';
-import '../../storage/webdav/server.dart' show item, multi;
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';

@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_caps_probe.dart';
+import 'package:hilody_webdav/src/testing/server.dart';
+import 'package:hilody_webdav/src/webdav_caps_probe.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
-
-import 'server.dart';
 
 void main() {
   for (final server in ['nextcloud', 'rclone', 'apache', 'nginx']) {
@@ -17,7 +16,7 @@ void main() {
             compressed = server == 'rclone',
             etag = server != 'nginx';
         final depths = <String>[];
-        final client = await serve((req) async {
+        final client = await serve(addTearDown, (req) async {
           final res = req.response;
           expect(
             req.headers.value('authorization'),
@@ -98,7 +97,7 @@ void main() {
   }
   test('stalled PROPFIND and range release the only scan slot', () async {
     var calls = 0;
-    final client = await serve((req) async {
+    final client = await serve(addTearDown, (req) async {
       await req.drain<void>();
       final res = req.response;
       res.statusCode = req.method == 'GET' ? 206 : 207;

@@ -1,14 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
+import 'package:hilody_webdav/src/testing/server.dart';
+import 'package:hilody_webdav/src/webdav_provider.dart';
+import 'package:hilody_webdav/src/webdav_source.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
-
-import 'server.dart';
 
 T unwrap<T>(Result<T, SourceError> result) => switch (result) {
   Ok(:final value) => value,
@@ -48,7 +47,7 @@ void main() {
   test('a cancelled listing never certifies its folder', () async {
     final token = CancelToken();
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response..statusCode = 207;
         res.write('<multistatus>${item("")}');
         for (var i = 0; i < 600; i++) {
@@ -86,7 +85,7 @@ void main() {
   });
   test('rclone infinity streams 55k allprop files across albums', () async {
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         expect(req.headers.value('depth'), 'infinity');
         final res = req.response..statusCode = 207;
         res.write('<multistatus>${item("")}');
@@ -122,7 +121,7 @@ void main() {
       addTearDown(sub.cancel);
       final depths = <String>[];
       final p = WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           final depth = req.headers.value('depth')!;
           depths.add(depth);
           req.response.statusCode = 207;
@@ -155,7 +154,7 @@ void main() {
 
   test('optional infinity and empty range errors allow connecting', () async {
     final p = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final depth = req.headers.value('depth');
         req.response.statusCode = depth == 'infinity'
             ? 507
@@ -191,7 +190,7 @@ void main() {
       [254, 255, 0, 233],
     ]) {
       final p = WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           req.response.add(bytes);
           await req.response.close();
         }),
@@ -206,7 +205,7 @@ void main() {
         .listen((e) => logs.add('${e.message} ${e.error}'));
     addTearDown(sub.cancel);
     final p = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         req.response.statusCode = 401;
         req.response.write(req.headers.value('authorization'));
         await req.response.close();
@@ -257,7 +256,7 @@ void main() {
   ]) {
     test('connect maps $status $challenge', () async {
       final provider = WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           await req.drain<void>();
           req.response.statusCode = status;
           req.response.headers.set('www-authenticate', challenge);
@@ -270,7 +269,7 @@ void main() {
   }
   test('probe file uses Depth 0 and preserves not found', () async {
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         expect(req.method, 'PROPFIND');
         expect(req.headers.value('depth'), '0');
         expect(req.uri.path, '/dav/t.mp3');
@@ -286,7 +285,7 @@ void main() {
   });
   test('folders, credentials, range and BOM lyrics', () async {
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final res = req.response;
         if (req.method == 'PROPFIND') {
           res.statusCode = 207;
@@ -346,7 +345,7 @@ void main() {
     final calls = <String>[];
     final sidecars = <String>[];
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         final depth = req.headers.value('depth');
         calls.add('$depth ${req.uri.path}');
         req.response.statusCode = 207;
@@ -421,7 +420,7 @@ void main() {
     test('infinity $n only completes after a clean bounded document', () async {
       var attempts = 0;
       final provider = WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           expect(
             req.headers.value('depth'),
             n == 20000 && attempts++ > 0 ? '1' : 'infinity',
@@ -464,7 +463,7 @@ void main() {
   test('one probe per root with missing limited to the absent root', () async {
     final requests = <String>[];
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         requests.add('${req.headers.value("depth")} ${req.uri.path}');
         final absent = req.uri.path.endsWith('gone');
         req.response.statusCode = absent ? 404 : 207;
@@ -494,7 +493,7 @@ void main() {
 
   test('only an explicitly rebased root permits a parent path', () async {
     final provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         expect(req.uri.path, '/other');
         req.response.statusCode = 207;
         req.response.write(
@@ -516,7 +515,7 @@ void main() {
     'a different resource returning 404 cannot remove the requested root',
     () async {
       final provider = WebDavProvider(
-        await serve((req) async {
+        await serve(addTearDown, (req) async {
           req.response.statusCode = 207;
           req.response.write(
             multi(

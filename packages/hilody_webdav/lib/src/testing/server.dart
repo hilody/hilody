@@ -1,11 +1,13 @@
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 
+import '../webdav_client.dart';
+
+/// [addTearDown] is the test's own: the server is closed after the test.
 Future<WebDavClient> serve(
+  void Function(Future<void> Function() close) addTearDown,
   Future<void> Function(HttpRequest) handle, {
   int scanSlots = 1,
   Duration idle = const Duration(seconds: 2),

@@ -20,10 +20,8 @@ import 'package:hilody_source_api/testing.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody_subsonic/testing.dart';
 import 'package:hilody_subsonic/hilody_subsonic.dart';
-import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_webdav/testing.dart';
+import 'package:hilody_webdav/hilody_webdav.dart';
 
 import '../../../database/support/test_db.dart';
 

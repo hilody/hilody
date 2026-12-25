@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_subsonic/hilody_subsonic.dart';
+import 'package:hilody_webdav/hilody_webdav.dart';
 
 /// Connections whose sources are the real Subsonic and WebDAV ones, except
 /// that [open] builds the provider.
