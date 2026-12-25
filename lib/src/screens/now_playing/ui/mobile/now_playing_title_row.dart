@@ -31,6 +31,7 @@ class NowPlayingTitleRow extends StatelessWidget {
     required this.trackId,
     this.onTap,
     this.onMore,
+    this.heart = false,
   });
 
   final FlightSource flight;
@@ -46,9 +47,12 @@ class NowPlayingTitleRow extends StatelessWidget {
   /// Tap on the two-line text block (excluding ♥); null leaves it inert.
   final VoidCallback? onTap;
 
-  /// The ⋮ button, there with or without a song. Null draws neither ♥ nor ⋮:
-  /// the round cover keeps them in its column.
+  /// The ⋮ button, there with or without a song. Null draws no ⋮, and no ♥
+  /// without [heart]: the round cover keeps them in its column.
   final VoidCallback? onMore;
+
+  /// Draws the ♥ even without the ⋮ (sideways, where the ⋮ is in the header).
+  final bool heart;
 
   /// Height of the two reserved lines at the current text scale, never under
   /// the ⋮ button's touch target.
@@ -186,7 +190,7 @@ class NowPlayingTitleRow extends StatelessWidget {
               child: riding,
             ),
           ),
-          if (trackId != null && onMore != null)
+          if (trackId != null && (heart || onMore != null))
             // Centred vertically on the two-line block; never sets the height.
             KPanelFade(
               progress: panelProgress,

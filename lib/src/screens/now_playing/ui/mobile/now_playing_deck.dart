@@ -39,6 +39,7 @@ class NowPlayingDeck extends ConsumerStatefulWidget {
     super.key,
     required this.onQueue,
     required this.onInfo,
+    this.page,
     this.row,
     this.lyricsPage = false,
     this.onOpenLyrics,
@@ -46,6 +47,10 @@ class NowPlayingDeck extends ConsumerStatefulWidget {
 
   final VoidCallback onQueue;
   final VoidCallback onInfo;
+
+  /// The page the user swiped to, kept by the owner while the deck is gone;
+  /// null keeps it in the deck.
+  final ValueNotifier<String?>? page;
 
   /// Height of the card's row; null is the compact one.
   final double? row;
@@ -63,14 +68,22 @@ class NowPlayingDeck extends ConsumerStatefulWidget {
 
 class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
   /// The page the user swiped to; null before that.
-  String? _page;
+  late final _own = ValueNotifier<String?>(null);
+  ValueNotifier<String?> get _picked => widget.page ?? _own;
+
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
   final _tap = LyricTap();
 
   /// A page of the deck, so it never asks the deck to leave the one the user
   /// chose: the lyrics come back where they were left.
   String get _shown {
-    if (widget.lyricsPage) return _page ?? _lyricsPage;
-    final page = _page;
+    if (widget.lyricsPage) return _picked.value ?? _lyricsPage;
+    final page = _picked.value;
     return page == null || page == _lyricsPage ? _nextPage : page;
   }
 
@@ -113,7 +126,7 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
         if (widget.lyricsPage) _lyrics(l10n),
       ],
       page: _shown,
-      onChanged: (id) => setState(() => _page = id),
+      onChanged: (id) => setState(() => _picked.value = id),
       fallback: _nextPage,
       bottomInset: MediaQuery.viewPaddingOf(context).bottom,
       previousLabel: l10n.playbackDeckPreviousPage,

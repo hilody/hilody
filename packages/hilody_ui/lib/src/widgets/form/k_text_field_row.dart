@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
+import '../../layout/large_text.dart';
+import 'k_counted_decoration.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
@@ -158,6 +160,24 @@ class KTextFieldRow extends StatelessWidget {
     spec.onStepped(text);
   }
 
+  /// The error here replaces the footer and its counter. At big text the
+  /// counter stays, on its own line under the error.
+  InputDecoration _counted(BuildContext context, InputDecoration base) {
+    final max = maxLength;
+    final l10n = MaterialLocalizations.of(context);
+    final big = isBigText(MediaQuery.textScalerOf(context));
+    final shown = error;
+    return kCountedDecoration(
+      context,
+      base,
+      error: shown == null || shown.isEmpty ? null : shown,
+      counter: max == null || !big || shown == null || shown.isEmpty
+          ? null
+          : '${l10n.formatDecimal(controller.text.characters.length)}'
+                ' / ${l10n.formatDecimal(max)}',
+    );
+  }
+
   Widget _field(
     BuildContext context,
     KNumberSpec? spec, {
@@ -214,83 +234,85 @@ class KTextFieldRow extends StatelessWidget {
           : theme.textTheme.bodyLarge?.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
-      decoration: InputDecoration(
-        labelText: text != null && !isRequired ? text : null,
-        label: text != null && isRequired
-            ? Text.rich(
-                TextSpan(
-                  text: text,
-                  children: [
-                    TextSpan(
-                      text: ' *',
-                      style: TextStyle(color: scheme.error),
-                    ),
-                  ],
+      decoration: _counted(
+        context,
+        InputDecoration(
+          labelText: text != null && !isRequired ? text : null,
+          label: text != null && isRequired
+              ? Text.rich(
+                  TextSpan(
+                    text: text,
+                    children: [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ],
+                  ),
+                )
+              : null,
+          alignLabelWithHint: lines != null,
+          hintText: hint,
+          // Hint only while focused: the floating label owns the empty box.
+          floatingLabelBehavior: FloatingLabelBehavior.auto,
+          // Replaces the helper line; an empty error would still reserve it.
+          helperText: hasError || footer ? null : helper,
+          helper: hasError || !footer
+              ? null
+              : KTextFieldFooter(
+                  controller: controller,
+                  maxLength: maxLength,
+                  helper: helper,
+                  warning: warning,
                 ),
-              )
-            : null,
-        alignLabelWithHint: lines != null,
-        hintText: hint,
-        // Hint only while focused: the floating label owns the empty box.
-        floatingLabelBehavior: FloatingLabelBehavior.auto,
-        // Replaces the helper line; an empty error would still reserve it.
-        helperText: hasError || footer ? null : helper,
-        helper: hasError || !footer
-            ? null
-            : KTextFieldFooter(
-                controller: controller,
-                maxLength: maxLength,
-                helper: helper,
-                warning: warning,
-              ),
-        helperMaxLines: obscure ? 24 : 6,
-        // Our own counter lives in the footer; hide the framework's.
-        counterText: '',
-        errorText: hasError ? error : null,
-        errorMaxLines: 3,
-        isDense: false,
-        filled: false,
-        constraints: BoxConstraints(minHeight: dense ? denseHeight : height),
-        contentPadding: dense
-            ? const EdgeInsets.symmetric(
-                horizontal: KSpace.x4,
-                vertical: KSpace.x3,
-              )
-            : null,
-        suffixIcon: spec != null
-            ? _stepButtons(spec)
-            : !obscure
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(end: KSpace.x1),
-                child: KIconButton(
-                  icon: visible ? KIcons.eyeOff : KIcons.eye,
-                  tooltip: visible
-                      ? visibilityLabels!.hide
-                      : visibilityLabels!.show,
-                  onPressed: enabled ? toggle : null,
+          helperMaxLines: obscure ? 24 : 6,
+          // Our own counter lives in the footer; hide the framework's.
+          counterText: '',
+          errorMaxLines: 3,
+          isDense: false,
+          filled: false,
+          constraints: BoxConstraints(minHeight: dense ? denseHeight : height),
+          contentPadding: dense
+              ? const EdgeInsets.symmetric(
+                  horizontal: KSpace.x4,
+                  vertical: KSpace.x3,
+                )
+              : null,
+          suffixIcon: spec != null
+              ? _stepButtons(spec)
+              : !obscure
+              ? null
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(end: KSpace.x1),
+                  child: KIconButton(
+                    icon: visible ? KIcons.eyeOff : KIcons.eye,
+                    tooltip: visible
+                        ? visibilityLabels!.hide
+                        : visibilityLabels!.show,
+                    onPressed: enabled ? toggle : null,
+                  ),
                 ),
-              ),
-        suffixIconConstraints: const BoxConstraints(),
-        border: border(scheme.outline),
-        enabledBorder: border(
-          bad
-              ? scheme.error
-              : soft
-              ? scheme.tertiary
-              : scheme.outline,
+          suffixIconConstraints: const BoxConstraints(),
+          border: border(scheme.outline),
+          enabledBorder: border(
+            bad
+                ? scheme.error
+                : soft
+                ? scheme.tertiary
+                : scheme.outline,
+          ),
+          disabledBorder: border(scheme.outlineVariant),
+          focusedBorder: border(
+            bad
+                ? scheme.error
+                : soft
+                ? scheme.tertiary
+                : scheme.primary,
+            2,
+          ),
+          errorBorder: border(scheme.error),
+          focusedErrorBorder: border(scheme.error, 2),
         ),
-        disabledBorder: border(scheme.outlineVariant),
-        focusedBorder: border(
-          bad
-              ? scheme.error
-              : soft
-              ? scheme.tertiary
-              : scheme.primary,
-          2,
-        ),
-        errorBorder: border(scheme.error),
-        focusedErrorBorder: border(scheme.error, 2),
       ),
       mouseCursor: enabled ? SystemMouseCursors.text : SystemMouseCursors.basic,
     );

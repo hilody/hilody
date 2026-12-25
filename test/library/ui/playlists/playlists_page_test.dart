@@ -331,6 +331,7 @@ void main() {
               body: CustomScrollView(
                 slivers: [
                   KStickyBarSliver(
+                    grow: isBigText(scaler),
                     height: playlistsBarHeight(scaler, filterOpen: true),
                     child: PlaylistsListBar(
                       countText: '3 playlists',

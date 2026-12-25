@@ -1,5 +1,6 @@
 import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:flutter/widgets.dart' show IconData;
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/gen/app_localizations.dart';
@@ -45,7 +46,7 @@ class OnlineExtension implements HilodyExtension {
           path: '/online',
           builder: (_, _) => const OnlinePage(),
           routes: [
-            ...cloudRoutes(),
+            ...cloudRoutes(registry),
             ...onlineSearchRoutes(),
             ...onlineDetailRoutes(),
             ...onlineSeeAllRoutes(),
@@ -55,8 +56,9 @@ class OnlineExtension implements HilodyExtension {
       )
       ..addCloudSource(
         _cloudEntry(
-          CloudKind.subsonic,
           const SubsonicSource(),
+          shortName: 'Subsonic',
+          icon: KIcons.musicServer,
           name: (l) => l.onlineSourcesCloudSubsonic,
           hint: (l) => l.onlineSourcesCloudSubsonicDesc,
           emptyText: (l) => l.cloudEmptySubsonicDesc,
@@ -64,8 +66,9 @@ class OnlineExtension implements HilodyExtension {
       )
       ..addCloudSource(
         _cloudEntry(
-          CloudKind.webdav,
           const WebDavSource(),
+          shortName: 'WebDAV',
+          icon: KIcons.cloud,
           name: (l) => l.onlineSourcesCloudWebdav,
           hint: (l) => l.onlineSourcesCloudWebdavDesc,
           emptyText: (l) => l.cloudEmptyWebdavDesc,
@@ -75,22 +78,27 @@ class OnlineExtension implements HilodyExtension {
 }
 
 CloudSourceEntry _cloudEntry(
-  CloudKind kind,
   CloudSource source, {
+  required String shortName,
+  required IconData icon,
   required String Function(AppLocalizations l) name,
   required String Function(AppLocalizations l) hint,
   required String Function(AppLocalizations l) emptyText,
-}) => CloudSourceEntry(
-  source: source,
-  name: (c) => name(AppLocalizations.of(c)),
-  shortName: (_) => kind.shortTitle,
-  icon: kind.icon,
-  hint: (c) => hint(AppLocalizations.of(c)),
-  emptyText: (c) => emptyText(AppLocalizations.of(c)),
-  accountPage: (_, {uid, prefill, setupPath}) => CloudAccountFormPage(
-    kind: kind,
-    uid: uid,
-    prefill: prefill as AccountPrefill?,
-    setupPath: setupPath,
-  ),
-);
+}) {
+  // The account page takes the entry it belongs to.
+  late final CloudSourceEntry entry;
+  return entry = CloudSourceEntry(
+    source: source,
+    name: (c) => name(AppLocalizations.of(c)),
+    shortName: (_) => shortName,
+    icon: icon,
+    hint: (c) => hint(AppLocalizations.of(c)),
+    emptyText: (c) => emptyText(AppLocalizations.of(c)),
+    accountPage: (_, {uid, prefill, setupPath}) => CloudAccountFormPage(
+      kind: CloudKind(entry),
+      uid: uid,
+      prefill: prefill as AccountPrefill?,
+      setupPath: setupPath,
+    ),
+  );
+}

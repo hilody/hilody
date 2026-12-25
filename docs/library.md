@@ -265,8 +265,13 @@ trio). Readers always use stored columns and never recompute keys. Changing
 ## Browse queries, caching, sections, and search
 
 - **Tabs, sorts, artist roles:** `LibraryTab` (`songs`, `albums`, `artists`,
-  `genres`, `languages`, `folders`) drives mobile sub-tabs (`library.tabs`,
-  `libraryTabsProvider`); desktop sidebar always lists all six in default order.
+  `genres`, `languages`, `folders`, `offline`) drives mobile sub-tabs
+  (`library.tabs`, `libraryTabsProvider`); desktop sidebar lists them in default
+  order. `offline` exists only while `offlineTabShownProvider` is true (an
+  extension draws `libraryPage` and reports `available`): what is on screen comes
+  from `visibleLibraryTabsProvider` / `existingLibraryTabsProvider`, never from
+  `LibraryTabsConfig.visible`. A list whose tab goes away while on screen moves
+  to the first visible one.
   Per-list sort/view lives in `library.list_views` (`libraryListViewsProvider`);
   detail pages keep session overrides in `detailSortOverridesProvider` /
   `detailSortProvider`. **Artists tab role switcher:** `artistTabRoleProvider`
@@ -424,7 +429,11 @@ trio). Readers always use stored columns and never recompute keys. Changing
     track is a cloud one, with a 2 s limit (a slow or failing port adds no
     row). `SongTile` draws `rowMark` before the third line (not on a row that
     cannot play), and playlist and album pages draw `headerLine` under the
-    buttons. The account removal dialog carries `removalNote`.
+    buttons. The account removal dialog carries `removalNote`. While
+    `available` is true (`localCopiesAvailableProvider`) the app also draws
+    `libraryPage` (Offline tab), `homeShelf` (after Recently played) and
+    `settingsBlock` (Settings › Library, under the cloud block, section
+    `offline`).
   - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
     `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
   - `removeRows` (`menu_items.dart`): single builder shared by song, album,
@@ -581,7 +590,7 @@ keys: [library-scan.md](library-scan.md)):
 
 | Key | Provider | Default / rules |
 |---|---|---|
-| `library.tabs` | `libraryTabsProvider` | All 6 `LibraryTab` values enabled; cannot disable last tab |
+| `library.tabs` | `libraryTabsProvider` | All `LibraryTab` values enabled; cannot disable last tab |
 | `library.list_views` | `libraryListViewsProvider` | Per-`BrowseList` sort/view and `FolderView` |
 | `library.compact_folders` | `compactFoldersProvider` | `true` (merge single-subfolder chains in Folders rows) |
 | `library.artist_tab_role` | `artistTabRoleProvider` | `ArtistRole.artist` (`artist`, `albumArtist`, `composer`) |

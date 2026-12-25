@@ -42,6 +42,7 @@ import 'now_playing_arc_column.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_cover.dart';
 import 'now_playing_deck.dart';
+import 'now_playing_side_column.dart';
 import 'now_playing_title_row.dart';
 import 'now_playing_turntable.dart';
 import 'queue_strip.dart' show nowPlayingFlightLook;
@@ -126,6 +127,12 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   /// Keeps the deck's page when it moves between pinned and scrolled.
   final _deckKey = GlobalKey();
+
+  /// The page of the bottom deck, kept while the sideways page has no deck.
+  final _deckPage = ValueNotifier<String?>(null);
+
+  /// Whether the last build was the sideways page.
+  bool _sideways = false;
 
   /// Set while records show, so that they may turn.
   final _records = ValueNotifier(false);
@@ -225,6 +232,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   void dispose() {
     _topCovered.dispose();
     _records.dispose();
+    _deckPage.dispose();
     _swipe.dispose();
     super.dispose();
   }
@@ -302,22 +310,24 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       fadeOutEnd: KPanelFeel.queueLyricFadeOutEnd,
       child: NowPlayingLyricLine.underTitle(onOpenLyrics: widget.onOpenLyrics),
     );
-    Widget titleRow(VoidCallback? onMore) => SwipeNeighbours(
-      swipe: _swipe,
-      builder: (context, previous, next) => NowPlayingTitleRow(
-        flight: widget.flight,
-        settled: widget.settled,
-        panelProgress: widget.panelProgress,
-        swipe: _swipe,
-        previous: previous,
-        next: next,
-        title: info?.title ?? '',
-        artist: info?.artist,
-        trackId: trackId,
-        onMore: onMore,
-        onTap: openInfo,
-      ),
-    );
+    Widget titleRow(VoidCallback? onMore, {bool heart = false}) =>
+        SwipeNeighbours(
+          swipe: _swipe,
+          builder: (context, previous, next) => NowPlayingTitleRow(
+            flight: widget.flight,
+            settled: widget.settled,
+            panelProgress: widget.panelProgress,
+            swipe: _swipe,
+            previous: previous,
+            next: next,
+            title: info?.title ?? '',
+            artist: info?.artist,
+            trackId: trackId,
+            onMore: onMore,
+            heart: heart,
+            onTap: openInfo,
+          ),
+        );
     final soundBar = [
       const SizedBox(height: NowPlayingSoundBar.gap),
       // Reaches past the column of the page on both sides.
@@ -376,6 +386,40 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 PlaybackWaveformSeekBar(arc: geometry, onArcOut: onOut),
             coverFlying: widget.flight.hidden,
             panelProgress: widget.panelProgress,
+          );
+    final sideLayout = nowPlayingSideLayout(
+      context,
+      columnHeight: NowPlayingSideColumn.heightFor(context),
+      bleed: kind == NowPlayingCoverKind.bleed,
+    );
+    if (_sideways != (sideLayout != null)) {
+      _sideways = sideLayout != null;
+      // The tree around the cover changes shape, which drops the finger of a
+      // swipe without a release.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _swipe.cancel(this.context);
+      });
+    }
+    // The status bar stands over picture and ground alike: the theme's tone.
+    final sideScrim = Theme.of(context).brightness == Brightness.dark
+        ? Colors.black
+        : Colors.white;
+    final side = sideLayout == null
+        ? null
+        : NowPlayingSideParts(
+            layout: sideLayout,
+            scrim: sideScrim,
+            column: NowPlayingSideColumn(
+              flight: widget.flight,
+              panelProgress: widget.panelProgress,
+              onClose: widget.onClose,
+              onLyrics: widget.onOpenLyrics,
+              onQueue: widget.onQueue,
+              onMore: openMenu,
+              onFormat: openFormat,
+              onSkip: holdForSkip,
+              title: titleRow(null, heart: true),
+            ),
           );
     // What a page with a picture to the top does about the bar.
     void reportTop(bool dark) => _report(
@@ -456,7 +500,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         // The deck runs under the bottom bar; the page counts it once, from
         // `viewPadding`, which a keyboard does not take away.
         body: SafeArea(
-          top: !bleed,
+          // Sideways the page counts its margins itself.
+          top: !bleed && side == null,
+          left: side == null,
+          right: side == null,
           bottom: false,
           child: holdPointers(
             child: _wrapBody(
@@ -467,6 +514,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 bleed: bleed,
                 arc: round,
                 turntable: turntable,
+                side: side,
                 scrim: scrim,
                 lyricsSideUp: lyricsSideUp,
                 topCovered: _topCovered,
@@ -477,12 +525,18 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   // Its lyrics side is dark whatever the cover.
                   final dark = twoSided && lyricsSideUp;
                   final arc = NowPlayingBleed.maybeOf(context)?.arc;
+                  final sideBleed = side?.layout.bleed ?? false;
                   widget.flight.look = nowPlayingFlightLook(
                     Theme.of(context).textTheme,
-                    bleed: bleed && arc == null,
+                    bleed: sideBleed || (bleed && arc == null),
+                    fadeAxis: sideBleed ? Axis.horizontal : Axis.vertical,
                     arc: arc,
                     album: disc ? KDiscCover.albumSide(budget) : null,
-                    shade: !overPicture
+                    // Without it a flight decodes at the window's width.
+                    decodeSize: side?.layout.cover.width,
+                    shade: sideBleed
+                        ? (topInset > 0 ? sideScrim : null)
+                        : !overPicture
                         ? null
                         : dark
                         ? Colors.black
@@ -492,7 +546,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   // The lyrics side covers the record.
                   _showRecords(disc && !dark);
                   reportTop(dark);
-                  return _CoverHandle(
+                  final Widget handle = _CoverHandle(
                     onClose: widget.onClose,
                     twoSided: twoSided,
                     onOpenLyrics: widget.onOpenLyrics,
@@ -506,6 +560,21 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                       disc: disc,
                       panelProgress: widget.panelProgress,
                     ),
+                  );
+                  if (side == null) return handle;
+                  // A swiped cover must not pass over the column. The square
+                  // box reaches its margin past the cover, the gap to the
+                  // column is narrower; the half-window picture ends there.
+                  return ClipRect(
+                    clipper: _SideSwipeClip(
+                      _swipe,
+                      inset: side.layout.bleed
+                          ? 0
+                          : NowPlayingCoverBox.sideMargin / 2 -
+                                (side.layout.column.left -
+                                    side.layout.cover.right),
+                    ),
+                    child: handle,
                   );
                 },
                 lineHeight: NowPlayingLyricLine.heightFor(
@@ -581,6 +650,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   fadeInStart: KPanelFeel.tilesFadeInStart,
                   child: _Padded(
                     child: NowPlayingDeck(
+                      page: _deckPage,
                       row: row,
                       onQueue: widget.onQueue ?? () {},
                       onInfo: () => openInfo?.call(),
@@ -686,6 +756,30 @@ class _CoverHandle extends ConsumerWidget {
       child: child,
     ),
   );
+}
+
+/// Cuts a swiped cover [inset] short of its box's right edge; a cover at rest
+/// keeps its shadow.
+class _SideSwipeClip extends CustomClipper<Rect> {
+  _SideSwipeClip(this.swipe, {required this.inset}) : super(reclip: swipe);
+
+  final CoverSwipe swipe;
+  final double inset;
+
+  /// Past any shadow, so that the other edges cut nothing.
+  static const double _free = 1000;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -_free,
+    -_free,
+    swipe.distance == 0 ? size.width + _free : size.width - inset,
+    size.height + _free,
+  );
+
+  @override
+  bool shouldReclip(_SideSwipeClip old) =>
+      old.swipe != swipe || old.inset != inset;
 }
 
 class _Padded extends StatelessWidget {

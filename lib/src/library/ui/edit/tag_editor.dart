@@ -634,6 +634,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
         header: true,
         child: Text(
           _title,
+          textScaler: pageTitleScaler(context),
           style: titleStyle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

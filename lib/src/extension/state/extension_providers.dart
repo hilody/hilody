@@ -34,6 +34,22 @@ Widget? drawLocalCopies(String name, Widget Function() draw) {
   }
 }
 
+/// Whether the local copies have something to show: false without an
+/// extension and while reading `available` fails, so a broken or disposed
+/// value never breaks a page. Follows the value while the app runs.
+final localCopiesAvailableProvider = Provider<bool>((ref) {
+  final available = ref.watch(localCopiesUiProvider)?.available;
+  if (available == null) return false;
+  try {
+    available.addListener(ref.invalidateSelf);
+    ref.onDispose(() => available.removeListener(ref.invalidateSelf));
+    return available.value;
+  } on Object catch (e) {
+    _uiLog.warning('available failed: ${e.runtimeType}');
+    return false;
+  }
+});
+
 /// What the registered source of [kind] can do; null when there is none.
 CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>
     ref.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;

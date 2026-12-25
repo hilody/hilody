@@ -57,11 +57,9 @@ class _OnlineSourceRootState extends ConsumerState<OnlineSourceRoot> {
 
   @override
   Widget build(BuildContext context) {
-    final cloudKindName = ref.watch(cloudKindSettingProvider);
-    final cloudKind = cloudKindName == null
-        ? null
-        : CloudKind.values.asNameMap()[cloudKindName];
-    if (cloudKind != null) {
+    final cloudSource = ref.watch(activeCloudSourceProvider);
+    if (cloudSource != null) {
+      final cloudKind = CloudKind(cloudSource);
       return CloudPage(
         key: ValueKey(cloudKind),
         kind: cloudKind,

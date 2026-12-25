@@ -341,6 +341,6 @@ void main() {
       expect(find.byType(NowPlayingSoundBar), findsOneWidget);
       expect(_page(tester).maxScrollExtent, greaterThan(0));
       expect(tester.takeException(), isNull);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 }
