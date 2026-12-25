@@ -183,11 +183,13 @@ SkinStyleOrigin skinOrigin(spec.SeekbarSpec seekbar) {
         locked: {if (thumbLock != null) 'thumb'},
         reasons: {'thumb': ?thumbLock},
       );
-    case spec.FlatTrack():
+    // A scene is drawn on the flat bar; its line only shows as the fallback.
+    case spec.FlatTrack() || spec.SceneTrack():
+      final line = track is spec.FlatTrack ? track : const spec.FlatTrack();
       final options = FlatSeekOptions(
-        thickness: track.thickness,
-        stroke: track.stroke,
-        thumb: thumbLock == null ? track.thumb : SeekThumb.none,
+        thickness: line.thickness,
+        stroke: line.stroke,
+        thumb: thumbLock == null ? line.thumb : SeekThumb.none,
         effect: FlatEffect.off,
       );
       return SkinStyleOrigin._(

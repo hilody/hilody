@@ -23,7 +23,7 @@ SeekPaintMode ownFillModeOf(spec.SeekbarSpec seekbar) =>
         spec.FlatColor.solid => SeekPaintMode.solid,
         spec.FlatColor.grad => SeekPaintMode.gradient,
       },
-      spec.SquigTrack() => SeekPaintMode.solid,
+      spec.SquigTrack() || spec.SceneTrack() => SeekPaintMode.solid,
       spec.StrandsTrack(:final color) => switch (color) {
         spec.StrandsColor.solid => SeekPaintMode.solid,
         spec.StrandsColor.grad => SeekPaintMode.gradient,

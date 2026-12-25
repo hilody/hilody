@@ -34,6 +34,25 @@ spec.SeekbarSpec _spec(
 );
 
 void main() {
+  test('a scene is a flat style that can be the fallback', () {
+    const style = InstalledSkinSeekStyle(
+      installId: 'scene',
+      name: 'Scene',
+      version: 1,
+      sha256: '00',
+      revision: 1,
+      spec: spec.SeekbarSpec(
+        track: spec.SceneTrack(
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileWidth: 128,
+        ),
+      ),
+    );
+    expect(style.base, SeekBarStyle.flat);
+    expect(style.canBeFallback, isTrue);
+  });
+
   group('hasOwnColours counts only #hex', () {
     const hex = spec.SkinRgbColor(0xff00aa);
     const role = spec.SkinRoleColor(spec.SkinRole.primary);
