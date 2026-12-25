@@ -61,48 +61,25 @@ class PlayShuffleButtons extends StatelessWidget {
   /// A filled button with [label]; on a [oneLine] row with no room for the
   /// word, a round filled icon button.
   Widget _filled(
-    BuildContext context,
     IconData icon,
     String label,
     String tooltip,
     VoidCallback? onPressed,
   ) {
-    Widget button = FilledButton.icon(
+    if (oneLine) {
+      return KFitLabelButton(
+        icon: icon,
+        label: label,
+        tooltip: tooltip,
+        onPressed: onPressed,
+      );
+    }
+    final button = FilledButton.icon(
       onPressed: onPressed,
-      // Tighter than M3's 16 / 24: a 360 dp phone leaves 180 dp beside the
-      // cover, and the word should still fit there.
-      style: oneLine
-          ? FilledButton.styleFrom(
-              padding: const EdgeInsetsDirectional.only(start: 14, end: 16),
-            )
-          : null,
       icon: Icon(icon),
       label: Text(label, maxLines: 1, softWrap: false),
     );
-    if (tooltip != label) button = Tooltip(message: tooltip, child: button);
-    if (!oneLine) return button;
-    final style = Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final text = TextPainter(
-          text: TextSpan(text: label, style: style),
-          textScaler: scaler,
-          textDirection: Directionality.of(context),
-        )..layout();
-        // Padding, glyph and gap around the word: 14 + 18 + 8 + 16.
-        final needed = text.width + 56;
-        text.dispose();
-        if (needed <= constraints.maxWidth) return button;
-        return KIconButton.yieldSpace(
-          child: IconButton.filled(
-            tooltip: tooltip,
-            onPressed: onPressed,
-            icon: Icon(icon),
-          ),
-        );
-      },
-    );
+    return tooltip == label ? button : Tooltip(message: tooltip, child: button);
   }
 
   @override
@@ -129,7 +106,7 @@ class PlayShuffleButtons extends StatelessWidget {
       ] else ...[
         if (!shuffleOnly)
           if (labelled)
-            _filled(context, KIcons.play, playLabel, playLabel, onPlay)
+            _filled(KIcons.play, playLabel, playLabel, onPlay)
           else
             KIconButton.yieldSpace(
               child: IconButton.filled(
@@ -139,13 +116,7 @@ class PlayShuffleButtons extends StatelessWidget {
               ),
             ),
         if (shuffleOnly && labelled && shuffleLabel != null)
-          _filled(
-            context,
-            KIcons.shuffle,
-            shuffleLabel!,
-            l10n.libraryShuffle,
-            onShuffle,
-          )
+          _filled(KIcons.shuffle, shuffleLabel!, l10n.libraryShuffle, onShuffle)
         else
           KIconButton.yieldSpace(
             child: shuffleOnly

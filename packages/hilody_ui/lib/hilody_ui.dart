@@ -67,6 +67,7 @@ export 'src/widgets/k_esc_claim.dart';
 export 'src/widgets/k_focus_ring.dart';
 export 'src/widgets/k_modal_esc_scope.dart';
 export 'src/widgets/k_gap.dart';
+export 'src/widgets/k_fit_label_button.dart';
 export 'src/widgets/k_help_icon.dart';
 export 'src/widgets/k_icon_button.dart';
 export 'src/widgets/k_hold_repeat.dart';
