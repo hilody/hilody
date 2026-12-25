@@ -63,6 +63,13 @@ const Map<String, String> androidAudioOutput = {
   // mono first song from making the rest mono.
   'gapless-audio': 'yes',
   'audio-channels': 'stereo',
+  // On start AudioTrack takes two blocks of up to 150 ms at once; from mpv's
+  // default 200 ms queue the second one came out padded with silence. Written
+  // the way mpv prints it back.
+  'audio-buffer': '0.300000',
+  // For the fall back to OpenSL ES, which would keep the first song's rate for
+  // all; AudioTrack takes the phone's own.
+  'audio-samplerate': '48000',
 };
 
 /// Reads/writes mpv properties; the media_kit player in production.
