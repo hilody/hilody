@@ -397,6 +397,41 @@ void main() {
     });
   }
 
+  testWidgets('a second resize while the line is put back is honoured', (
+    tester,
+  ) async {
+    final height = ValueNotifier(800.0);
+    addTearDown(height.dispose);
+    host = LyricsUiHost(line: 4);
+    await host.pump(
+      tester,
+      ValueListenableBuilder(
+        valueListenable: height,
+        builder: (_, h, _) => Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: h,
+            child: _view(syncedLyrics(80), height: h),
+          ),
+        ),
+      ),
+    );
+    await settleScroll(tester);
+    await tester.drag(_list, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    final before = read(tester).text;
+    // One frame apart, as late system insets are.
+    for (final next in [320.0, 280.0]) {
+      height.value = next;
+      await tester.pump();
+    }
+    await tester.pump();
+    await tester.pump();
+    final after = read(tester);
+    expect(after.text, before);
+    expect(after.away, lessThanOrEqualTo(2));
+  });
+
   testWidgets('animations off: the line jumps and nothing keeps running', (
     tester,
   ) async {

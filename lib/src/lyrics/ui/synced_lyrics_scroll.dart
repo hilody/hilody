@@ -65,6 +65,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// is about to put it back.
   int? _readingLine;
   bool _restoring = false;
+  bool _resizedAgain = false;
   bool _noting = false;
 
   /// Number of lines in the list.
@@ -240,28 +241,42 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// reading.
   void keepPlaceAfterLayout() {
     if (!paused) return revealAfterLayout();
-    if (_restoring || _readingLine == null) return;
+    if (_readingLine == null) return;
+    if (_restoring) {
+      // System insets can reach the page a frame after the turn.
+      _resizedAgain = true;
+      return;
+    }
     _restoring = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+  }
+
+  /// Jumps back to the line read, once more when the size changed meanwhile.
+  void _restore() {
+    _resizedAgain = false;
+    if (!mounted) return;
+    if (!paused || !scroll.hasClients || !listController.isAttached) {
+      _restoring = false;
+      return;
+    }
+    final generation = ++_scrollGeneration;
+    scrollingItself = true;
+    listController.jumpToItem(
+      index: _readingLine!.clamp(0, lineCount - 1),
+      scrollController: scroll,
+      alignment: lyricsAnchor,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!paused || !scroll.hasClients || !listController.isAttached) {
-        _restoring = false;
-        return;
+      if (mounted && generation == _scrollGeneration && _resizedAgain) {
+        return _restore();
       }
-      final generation = ++_scrollGeneration;
-      scrollingItself = true;
-      listController.jumpToItem(
-        index: _readingLine!.clamp(0, lineCount - 1),
-        scrollController: scroll,
-        alignment: lyricsAnchor,
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _restoring = false;
-        if (!mounted || generation != _scrollGeneration) return;
-        scrollingItself = false;
-        updateDirection();
-      });
+      _restoring = false;
+      if (!mounted || generation != _scrollGeneration) return;
+      scrollingItself = false;
+      updateDirection();
     });
+    // A jump that moves nothing asks for no frame of its own.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// Sets [locateSide] from where the current line would sit at the anchor
