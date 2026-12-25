@@ -9,8 +9,9 @@ abstract interface class PlaybackCommands {
   /// Replaces the queue with [tracks] (new entries, in order) and starts
   /// `tracks[startIndex]`, a song the user chose. A null [startIndex] starts
   /// at the first one without a choice (Play all). [shuffle] = queue order
-  /// shuffled, the started track first, never a choice. Throws [ArgumentError] (no state change) when [tracks] is
-  /// empty or [startIndex] is out of range.
+  /// shuffled, the started track first, never a choice. Throws
+  /// [ArgumentError] (no state change) when [tracks] is empty or [startIndex]
+  /// is out of range.
   ///
   /// Returns false, changing nothing, when every song is an online one whose
   /// source cannot play it (the player says why with one notice): the running
