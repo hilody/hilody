@@ -400,9 +400,9 @@ extension _Recheck on PlayerController {
       _cmd(reconcile: false, keepsSleepFade: true, () async {
         final ids = [
           for (final MapEntry(:key, :value) in _failures.value.entries)
-            if (value.kind == PlayFailureKind.fileMissing ||
-                value.kind == PlayFailureKind.fileUnreadable)
-              key,
+            // An unreadable file was on the disk when it failed: seeing it
+            // again says nothing new.
+            if (value.kind == PlayFailureKind.fileMissing) key,
         ];
         if (ids.isEmpty) return;
         final current = _queue.currentItem?.trackId;

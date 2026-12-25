@@ -98,6 +98,21 @@ void main() {
     expect(h.engine.loads, hasLength(loads));
   });
 
+  test('a file that could not be read keeps its reason', () async {
+    final h = await Harness.create(tracks: 2);
+    addTearDown(h.close);
+    await h.playUnasked();
+    await h.settle();
+    h.engine.emit(EngineFailed(h.loadedToken, 'could not open the file'));
+    await h.settle();
+
+    await h.c.recheckFiles();
+    await h.settle();
+
+    final mark = (await h.c.failures.first)[h.tracks.first];
+    expect(mark?.kind, PlayFailureKind.fileUnreadable);
+  });
+
   test('a finished scan asks the player again, only once it exists', () async {
     for (final created in [false, true]) {
       final scans = StreamController<ScanStatus>.broadcast();
