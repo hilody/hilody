@@ -537,6 +537,15 @@ void main() {
       expect(ended(), hasLength(1));
     });
 
+    tail('takes longer at a slower speed', (tester) async {
+      mpv.props['speed'] = '0.5';
+      await endWith(heardMs: 179700);
+      await wait(tester, 400);
+      expect(ended(), isEmpty);
+      await wait(tester, 300);
+      expect(ended(), hasLength(1));
+    });
+
     tail('is not waited for longer than the limit', (tester) async {
       await endWith(heardMs: 100000);
       await wait(tester, 700);
