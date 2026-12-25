@@ -145,7 +145,8 @@ final translateEntryProvider = Provider.autoDispose<TranslateEntryState>((ref) {
     on: true,
     working: status is StatusLoading,
     failed: status is StatusFailed,
-    missing: missing,
+    // A translation on screen (a saved one too) says nothing is missing.
+    missing: view.map.isEmpty ? missing : null,
     target: target,
     installId: hasCopy ? installId : null,
     pluginName: hasCopy ? plugin.name : null,
