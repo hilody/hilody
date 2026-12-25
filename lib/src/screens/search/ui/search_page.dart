@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/browse/song_scope.dart';
 import '../../../library/state/browse/song_list_providers.dart';
+import '../../../library/ui/browse/library_list_scaffold.dart'
+    show libraryGutter;
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../online/ui/online_root/recent_search_list.dart';
 import '../search_routes.dart';
@@ -46,7 +48,10 @@ class SearchPage extends ConsumerWidget {
         ref.watch(songCountProvider(const SongScope.all())).value == 0;
     return Column(
       children: [
-        PageHeader(title: l10n.navSearch),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+          child: PageHeader(title: l10n.navSearch),
+        ),
         if (emptyLibrary)
           Expanded(
             child: KEmpty(
