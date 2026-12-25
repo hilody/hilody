@@ -62,4 +62,9 @@ void main() {
       expect(cards.every((c) => c.onTap != null), isTrue);
     }
   });
+
+  test('an extension reaches the account page and the local day', () {
+    expect(openCloudAccountPage, isNotNull);
+    expect(localDayProvider, isNotNull);
+  });
 }
