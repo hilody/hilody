@@ -184,6 +184,21 @@ void main() {
       expect(stops(h), isEmpty);
     });
 
+    test('Play on a song that had opened: a later failure skips it', () async {
+      final h = await make();
+      await h.play();
+      await h.settle();
+      await opens(h);
+      await h.c.pause();
+      await h.settle();
+      await h.c.play();
+      await h.settle();
+      await fail(h);
+      expect(stops(h), isEmpty);
+      expect(h.notices.whereType<TrackFailed>(), hasLength(1));
+      expect(h.c.queueState.current, 1);
+    });
+
     test('sound coming back asks for nothing', () async {
       final h = await make();
       await h.playUnasked();
