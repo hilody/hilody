@@ -498,11 +498,13 @@ void main() {
       required int line,
       double height = 800,
       double size = 25,
+      double textScale = 1,
     }) async {
       await host.pump(
         tester,
         _view(lyrics, style: LyricsStyle.chat, height: height, size: size),
         size: Size(400, height),
+        textScale: textScale,
       );
       await settleScroll(tester);
       await settleScroll(tester);
@@ -575,6 +577,15 @@ void main() {
           .position;
       // A shown row with its time above is under 110.
       expect(position.maxScrollExtent, lessThan(100 * 110 + 800));
+    });
+
+    testWidgets("a larger text size of the device keeps the sung line's "
+        'foot', (tester) async {
+      final lyrics = syncedLyrics(80);
+      host = LyricsUiHost(line: 40);
+      await chat(tester, lyrics, line: 40);
+      await chat(tester, lyrics, line: 40, textScale: 2);
+      expect(tester.getRect(row(40)).bottom, closeTo(foot, 1));
     });
 
     testWidgets('a line taller than the room keeps its top at 12 %', (

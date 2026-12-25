@@ -136,6 +136,18 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     revealAfterLayout();
   }
 
+  TextScaler? _textScaler;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scaler = MediaQuery.textScalerOf(context);
+    // A chat line anchored by its foot can grow out of the view; the plain
+    // list stays as it is.
+    if (_chat && _textScaler != null && _textScaler != scaler) reanchor();
+    _textScaler = scaler;
+  }
+
   @override
   void didUpdateWidget(SyncedLyricsView oldWidget) {
     super.didUpdateWidget(oldWidget);
