@@ -34,6 +34,9 @@ Additional platform helpers:
   (`webViewSupportedProvider`). The app depends on the `flutter_inappwebview_*`
   platform packages, not the umbrella package, so Linux builds carry no WebView.
   The main frame opens `https` only; sub-frames also `data:`, `blob:`, `about:`.
+  A form posted to `http` is not asked about on Android: that it loads nothing
+  relies on the app not allowing cleartext traffic (no `usesCleartextTraffic`,
+  no network security config that permits it), so do not turn that on.
   Screen state and typed addresses are plain Dart in
   `lib/src/platform/domain/web_view.dart`. `close()` loads `about:blank` (at
   most 1 s) before the view is destroyed, because a render process that dies

@@ -242,6 +242,28 @@ void main() {
     expect(platform.log, contains('reload'));
   });
 
+  testWidgets('a committed page that is not https is an error', (tester) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    commit('http://evil.test/');
+    await tester.pump();
+    expect(session.state.url, isNull);
+    expect(session.state.error, WebErrorKind.other);
+    expect('${session.state.errorUrl}', 'http://evil.test/');
+    expect(session.state.loading, isFalse);
+  });
+
+  test('a session starts at an https address only', () {
+    for (final url in ['http://a.test/', 'file:///etc/hosts', 'data:,x']) {
+      expect(
+        () => WebViewSession(url: Uri.parse(url)),
+        throwsArgumentError,
+        reason: url,
+      );
+    }
+  });
+
   testWidgets('each kind of failure', (tester) async {
     final session = await open(tester);
     final kinds = {

@@ -19,9 +19,14 @@ final _log = Logger('platform.web_view');
 /// after it takes the view out of the tree.
 class WebViewSession extends ChangeNotifier {
   WebViewSession({required Uri url, this.onDialog, this.onDownload})
-    : assert(url.isScheme('https')),
-      _target = url,
-      _state = const WebViewState(loading: true);
+    : _target = url,
+      _state = const WebViewState(loading: true) {
+    // Not an assert: a release build must not load it either. No URL in the
+    // message, it can end up in a log.
+    if (!isAllowedWebNavigation(url, mainFrame: true)) {
+      throw ArgumentError.value(url.scheme, 'url', 'not an https address');
+    }
+  }
 
   /// Shows a dialog of the page; without it every dialog is cancelled.
   final Future<WebDialogAnswer> Function(WebDialog dialog)? onDialog;
@@ -230,10 +235,18 @@ class WebViewSession extends ChangeNotifier {
 
   Future<void> _history(Uri url, {required bool committed}) async {
     final controller = _controller;
-    if (closed || controller == null || !url.isScheme('https')) return;
+    if (closed || controller == null) return;
+    final secure = url.isScheme('https');
+    if (!secure && !committed) return;
     final shown = _state.url;
     var next = _state;
-    if (committed) {
+    if (!secure) {
+      // A form posted to http is not asked about. What is on screen now is not
+      // the old page, so its address must go.
+      _committed = true;
+      _errorCommitted = true;
+      next = WebViewState(error: WebErrorKind.other, errorUrl: url);
+    } else if (committed) {
       _committed = true;
       _target = url;
       _rejectedHost = null;
