@@ -51,7 +51,13 @@ class _AccountPage extends ConsumerWidget {
           child: const Text('Save'),
         ),
       ],
-      children: [for (final account in accounts) Text(account.name)],
+      children: [
+        for (final account in accounts)
+          TextButton(
+            onPressed: () => deleteAccount(context, ref, account),
+            child: Text(account.name),
+          ),
+      ],
     );
   }
 }

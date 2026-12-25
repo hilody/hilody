@@ -142,6 +142,8 @@ export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
 export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
+export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
+    show deleteAccount;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [
