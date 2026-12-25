@@ -276,6 +276,8 @@ void main() {
               kind: SourceKind.webdav,
               name: 'Rclone',
               availability: availability,
+              block: null,
+              refreshesSongs: false,
             ),
           ),
           const MenuOrigin.list(),

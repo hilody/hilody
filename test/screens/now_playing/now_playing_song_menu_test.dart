@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_now_playing_page.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
@@ -290,6 +291,7 @@ void main() {
       extra: [
         _infoAs(cloudSourceUid: 'cloud-1'),
         cloudAccountResolverProvider.overrideWithValue((_, _) => null),
+        cloudSourceBlockProvider.overrideWith((ref, kind) => null),
         cloudStatusProvider.overrideWith(
           (ref, uid) => StreamController<CloudSyncStatus>().stream,
         ),

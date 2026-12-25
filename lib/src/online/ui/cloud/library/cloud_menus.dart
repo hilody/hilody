@@ -331,9 +331,12 @@ Future<void> openCloudSongMenu(
         name: accountName,
         availability: cloudAvailabilityOf(
           removed: false,
+          block: null,
           gone: false,
           status: cloudStatus,
         ),
+        block: null,
+        refreshesSongs: false,
       ));
       final spec = buildCloudSongMenu(
         l10n: l10n,
