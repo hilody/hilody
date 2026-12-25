@@ -51,7 +51,8 @@ List<Widget> detailHeroTrailing(
   Widget button(String tooltip, IconData icon, VoidCallback? onPressed) =>
       KIconButton(tooltip: tooltip, icon: icon, onPressed: onPressed);
   return [
-    if (onRadio != null) button(l10n.onlineKindRadio, KIcons.trend, onRadio),
+    if (onRadio != null)
+      button(l10n.onlineKindRadio, KIcons.startRadio, onRadio),
     button(l10n.onlineAddTo, KIcons.playlistAdd, onAddTo),
     if (onCopyLink != null)
       button(l10n.onlineCopyLink, KIcons.installLink, onCopyLink),
