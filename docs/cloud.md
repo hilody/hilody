@@ -198,7 +198,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Connection recovery:** a successful stream open, online browse or retry
   clears the account's stale unreachable status immediately. Dimmed unreachable
   songs still attempt playback on tap, swipe, grid card, and queue row. Offline,
-  login, removed and gone rows keep their existing actions.
+  login, removed and gone rows keep their existing actions. An `unusable` row
+  (`cloudTrackBlock`) says why (not in this build, or needs Hilody Pro) in the
+  secondary colour and has no button; a removed account of such a source is not
+  offered "Add again". A gone row is checked again on a tap only when its source
+  `refreshesSongs`.
 
 ## Playback, play touch, and lyrics
 
@@ -224,7 +228,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
   logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
-  and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
+  and tapping a dimmed gone row (`cloudGoneRetryProvider`) share this
   throttle. A blocked source (`cloudSourceBlockProvider`) is asked for no song
   and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
   stored `cover_src`,

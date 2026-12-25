@@ -22747,6 +22747,30 @@ abstract class AppLocalizations {
   /// **'No longer on {name}'**
   String cloudGone(Object name);
 
+  /// No description provided for @cloudUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supported in this version · {name}'**
+  String cloudUnsupported(Object name);
+
+  /// No description provided for @cloudUnsupportedTap.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support the account “{name}”.'**
+  String cloudUnsupportedTap(Object name);
+
+  /// No description provided for @cloudUnsupportedKind.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support this type of account.'**
+  String get cloudUnsupportedKind;
+
+  /// No description provided for @cloudNeedsProTap.
+  ///
+  /// In en, this message translates to:
+  /// **'The account “{name}” needs Hilody Pro.'**
+  String cloudNeedsProTap(Object name);
+
   /// No description provided for @cloudTags.
   ///
   /// In en, this message translates to:
