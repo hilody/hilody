@@ -196,7 +196,8 @@ TrackBlock? cloudTrackBlock(
   CloudReAdd? reAdd,
   CloudGoneRetry? retryGone,
 }) {
-  final (:uid, :kind, :name, :availability) = account;
+  final (:uid, :kind, :name, :availability, block: _, refreshesSongs: _) =
+      account;
   if (availability == CloudAvailability.available) return null;
   final line = switch (availability) {
     CloudAvailability.removed => l.cloudRemoved(name),

@@ -297,6 +297,63 @@ void main() {
     });
   }
 
+  testWidgets('retry leaves a source this build cannot use alone', (t) async {
+    final http = SourceHttpClient();
+    addTearDown(http.close);
+    await t.runAsync(() async {
+      await setup(
+        Fixture(),
+        opener: CloudConnections(
+          http: http,
+          sourceOf: (_) => null,
+          blockOf: (_) => CloudSourceBlock.notRegistered,
+        ),
+      );
+      // Added by hand: no repository adds a kind without a source.
+      uid = 'gone';
+      final id = await f.db
+          .into(f.db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: uid,
+              kind: 'nope',
+              name: 'server',
+              root: const Value('http://a.example'),
+              addedAt: 0,
+              updatedAt: 0,
+            ),
+          );
+      await f.db
+          .into(f.db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(id), addedAt: 0),
+          );
+    });
+    late WidgetRef ref;
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudSyncProvider.overrideWithValue(sync),
+          cloudAccountRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: Consumer(
+          builder: (_, r, _) {
+            ref = r;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await t.runAsync(() async {
+      sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+      final before = sync.status(uid);
+      expect(before.phase, SyncPhase.failed);
+      await retryCloudAccount(ref, uid);
+      expect(f.connects, 0);
+      expect(sync.status(uid), same(before));
+    });
+  });
+
   test('the factory refuses a kind no source registered', () {
     final container = ProviderContainer(
       overrides: [

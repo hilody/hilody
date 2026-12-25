@@ -6,8 +6,9 @@ import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart'
 import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
 import 'package:hilody/src/library/data/cloud/browse/library_browse_service.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
-import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_detail_controller.dart';
+import 'package:hilody/src/library/state/cloud/browse/viewed_cloud_account.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 

@@ -30,7 +30,7 @@ import 'package:hilody/src/library/domain/cloud/remote_revision.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
-import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
+import 'package:hilody/src/library/state/cloud/browse/browse_track_writer_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
