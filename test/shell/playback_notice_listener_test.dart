@@ -448,7 +448,7 @@ void main() {
         remoteTracks: 1,
         remote: remote,
       );
-      await host.run(tester, () => host.h.play(start: 1));
+      await host.run(tester, () => host.h.playUnasked(start: 1));
       await host.run(
         tester,
         () async =>
@@ -1069,7 +1069,9 @@ void main() {
         final host = await pumpWithPlayer(
           tester,
           const PlaybackNoticeListener(child: Text('page')),
+          play: false,
         );
+        await host.run(tester, host.h.playUnasked);
         await tester.pump();
         await host.run(tester, () => host.h.c.setRepeatTimes(2));
         await host.run(
