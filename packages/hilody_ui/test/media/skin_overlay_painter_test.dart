@@ -628,6 +628,8 @@ void main() {
     List<Offset> born({
       required bool overBar,
       double vy = 20,
+      (double, double)? vyRange,
+      bool live = false,
       double baseline = 0.5,
       double progress = 0.5,
       Offset? head,
@@ -637,8 +639,10 @@ void main() {
       KSkinEmitter? emitter,
     }) {
       final particles = pool ?? SkinParticles();
-      final clock = SeekClock.frozen(3);
-      SkinOverlayPainter(
+      final clock = live
+          ? (SeekClock(const TestVSync())..energy = 1)
+          : SeekClock.frozen(3);
+      final painter = SkinOverlayPainter(
         skin: KSeekSkin(
           baseline: baseline,
           emitter:
@@ -649,7 +653,7 @@ void main() {
                 rate: rate,
                 life: const (3, 3),
                 velocityX: const (0, 0),
-                velocityY: (vy * 1e-9, vy * 1e-9),
+                velocityY: vyRange ?? (vy * 1e-9, vy * 1e-9),
                 overBar: overBar,
               ),
         ),
@@ -663,7 +667,12 @@ void main() {
         particles: particles,
         clock: clock,
         head: head,
-      ).paint(_Canvas(), Size(width, 72));
+      );
+      // A live clock steps the particles once per display frame.
+      for (var i = 0; i < (live ? 170 : 1); i++) {
+        if (live) clock.time += 1 / 60;
+        painter.paint(_Canvas(), Size(width, 72));
+      }
       clock.dispose();
       return [
         for (var i = 0; i < particles.count; i++)
@@ -688,6 +697,28 @@ void main() {
           }
           expect(at.map((p) => p.dx).reduce(math.min), lessThan(40));
           expect(at.map((p) => p.dx).reduce(math.max), greaterThan(260));
+        }
+      }
+    });
+
+    test('spread across the width while the song plays too', () {
+      final at = born(overBar: true, live: true);
+      expect(at.length, greaterThan(30));
+      expect(at.map((p) => p.dx).reduce(math.min), lessThan(40));
+      expect(at.map((p) => p.dx).reduce(math.max), greaterThan(260));
+      for (final p in at) {
+        expect(p.dx, inInclusiveRange(6, 294));
+        expect(p.dy, closeTo(0, 1e-4));
+      }
+    });
+
+    test('with speeds both ways come from the edge of the mean', () {
+      for (final (range, edge) in [
+        ((-3e-9, 1e-9), 72.0),
+        ((-1e-9, 3e-9), 0.0),
+      ]) {
+        for (final p in born(overBar: true, vyRange: range)) {
+          expect(p.dy, closeTo(edge, 1e-4));
         }
       }
     });
