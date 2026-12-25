@@ -376,7 +376,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (onRetry != null)
-          TextButton(onPressed: onRetry, child: Text(l10n.tagEditLookupRetry)),
+          KErrorAction(label: l10n.tagEditLookupRetry, onPressed: onRetry),
       ],
     ),
   );

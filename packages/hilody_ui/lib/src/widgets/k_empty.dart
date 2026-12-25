@@ -43,7 +43,8 @@ class KEmpty extends StatelessWidget {
   /// wrapping when the width is short.
   final List<Widget> actions;
 
-  /// The message is a live region: a screen reader reads it when it appears
+  /// The title and message are live regions: a screen reader reads them when
+  /// they appear
   /// (a state the page reaches by itself, like a failed load).
   final bool announce;
 
@@ -85,10 +86,13 @@ class KEmpty extends StatelessWidget {
         children: [
           Icon(icon, size: KIconSize.hero, color: scheme.onSurfaceVariant),
           if (title != null)
-            Text(
-              title!,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
+            Semantics(
+              liveRegion: announce,
+              child: Text(
+                title!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
           if (message != null)
             Semantics(liveRegion: announce, child: _message(context, scheme)),

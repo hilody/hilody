@@ -96,7 +96,11 @@ class CloudAccountListPage extends ConsumerWidget {
           KEmpty(
             icon: kind.icon,
             message: l.cloudEmpty(kind.shortTitle(context)),
-            action: FilledButton.tonal(onPressed: add, child: Text(l.cloudAdd)),
+            action: FilledButton.icon(
+              onPressed: add,
+              icon: const Icon(KIcons.add),
+              label: Text(l.cloudAdd),
+            ),
           )
         else
           SetupCard(

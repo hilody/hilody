@@ -261,6 +261,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.widgetWithText(KErrorAction, 'Try again'), findsOneWidget);
     await tester.tap(find.text('Try again'));
     expect(commands.rescans, 1);
   });

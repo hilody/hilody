@@ -33,22 +33,20 @@ class OnlineFailureView extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final source = sourceName;
     // A live region: a screen reader is told when the skeleton becomes this.
-    return Semantics(
-      liveRegion: true,
-      child: KEmpty(
-        icon: source == null ? onlineOfflineIcon : onlineServerDownIcon,
-        title: source == null
-            ? l10n.onlineOfflineTitle
-            : _busy
-            ? l10n.onlineBusyTitle(source)
-            : l10n.onlineServerDownTitle(source),
-        message: source == null
-            ? l10n.onlineOfflineMessage
-            : _busy
-            ? l10n.onlineBusyMessage
-            : l10n.onlineServerDownMessage,
-        actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
-      ),
+    return KEmpty(
+      announce: true,
+      icon: source == null ? onlineOfflineIcon : onlineServerDownIcon,
+      title: source == null
+          ? l10n.onlineOfflineTitle
+          : _busy
+          ? l10n.onlineBusyTitle(source)
+          : l10n.onlineServerDownTitle(source),
+      message: source == null
+          ? l10n.onlineOfflineMessage
+          : _busy
+          ? l10n.onlineBusyMessage
+          : l10n.onlineServerDownMessage,
+      actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
     );
   }
 }
