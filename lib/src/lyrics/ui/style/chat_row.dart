@@ -127,8 +127,8 @@ class _ChatRowState extends State<ChatRow> {
       onTapHint: l10n.lyricsSeekHint(formatClock(widget.line.time)),
       child: KFocusRing(
         focused: _focused,
-        radius: radius,
-        // The 2 dp ring stands 3 dp away from the bubble.
+        // The 2 dp ring stands 3 dp away from the bubble, round with it.
+        radius: radius + const BorderRadius.all(Radius.circular(5)),
         inset: 5,
         child: AnimatedContainer(
           key: chatBubbleKey,
@@ -153,11 +153,13 @@ class _ChatRowState extends State<ChatRow> {
               focusColor: Colors.transparent,
               hoverColor: ink.withValues(alpha: .08),
               highlightColor: ink.withValues(alpha: .16),
-              splashColor: ink.withValues(alpha: .16),
+              // A ripple on top would double the pressed tint.
+              splashFactory: NoSplash.splashFactory,
               child: Padding(
+                // 16 by 10 with the border.
                 padding: const EdgeInsets.symmetric(
-                  horizontal: KSpace.x4,
-                  vertical: 10,
+                  horizontal: KSpace.x4 - 1.5,
+                  vertical: 10 - 1.5,
                 ),
                 child: Theme(
                   data: theme.copyWith(
