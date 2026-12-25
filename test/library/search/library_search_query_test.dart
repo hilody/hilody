@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/library/data/search/library_search_query.dart';
+import 'package:hilody/src/library/domain/search/track_search.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
@@ -251,6 +252,27 @@ void main() {
       );
       expect((await search.albums('gone'))!.total, 0);
       expect((await search.artists('ghost'))!.total, 0);
+    });
+
+    test('a song without an album still gives its artist only', () async {
+      await add('x', artists: ['Ann']);
+      expect((await search.albums('ann'))!.total, 0);
+      expect((await search.artists('ann'))!.total, 1);
+    });
+
+    test('words past the cap are dropped', () async {
+      final words = [for (var i = 0; i < trackSearchMaxWords; i++) 'w$i'];
+      final text = words.join(' ');
+      await add(text, album: text, artists: [text]);
+      final q = '$text zzz';
+      expect(await songs(q), hasLength(1));
+      expect((await search.albums(q))!.total, 1);
+      expect((await search.artists(q))!.total, 1);
+    });
+
+    test('a singer is matched by the start of their name words', () async {
+      await add('Duet', artists: ['Alan', 'Malan']);
+      expect((await search.artists('alan'))!.keys, [artist('Alan')]);
     });
 
     test('keys are capped, the total is not', () async {

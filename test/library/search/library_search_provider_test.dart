@@ -168,6 +168,35 @@ void main() {
     expect(songs.read().value, [const TrackId(2)]);
   });
 
+  test('an unchanged result is not given again', () async {
+    final src = await addSource(db);
+    var given = 0;
+    container.listen(librarySearchSongsProvider('a'), (_, _) => given++);
+    await settle();
+    expect(given, 1);
+    await addTrack(db, src, locator: 'x');
+    await settle();
+    expect(fake.calls, ['songs a', 'songs a']);
+    expect(given, 1);
+  });
+
+  for (final table in ['track_artists', 'track_album_artists']) {
+    test('a write to $table alone reads again', () async {
+      final id = await addTrack(db, await addSource(db), locator: 'x');
+      listen(librarySearchSongsProvider('a'));
+      await settle();
+      await db.customInsert(
+        'INSERT INTO $table (track_id, artist_key, artist_name, position) '
+        "VALUES ($id, 'k', 'K', 0)",
+        updates: {
+          table == 'track_artists' ? db.trackArtists : db.trackAlbumArtists,
+        },
+      );
+      await settle();
+      expect(fake.calls, ['songs a', 'songs a']);
+    });
+  }
+
   test('cards read only as many keys as asked', () async {
     listen(librarySearchAlbumCardsProvider((query: 'a', limit: 20)));
     await settle();
