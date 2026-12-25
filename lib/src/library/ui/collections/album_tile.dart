@@ -97,9 +97,17 @@ class AlbumTile extends ConsumerWidget {
     super.key,
     required this.album,
     this.origin = const MenuOrigin.list(),
+    this.detailLine,
+    this.detailAction,
   });
 
   final AlbumSummary album;
+
+  /// Third line in place of the usual one.
+  final String? detailLine;
+
+  /// A button before the ⋮.
+  final Widget? detailAction;
 
   /// The page the tile is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -116,10 +124,12 @@ class AlbumTile extends ConsumerWidget {
           unknown: l10n.libraryInfoUnknownArtist,
           variousArtists: l10n.libraryVariousArtists,
         ),
-        line3: l10n.libraryAlbumStats(
-          album.trackCount,
-          minutesOf(album.durationMs),
-        ),
+        line3:
+            detailLine ??
+            l10n.libraryAlbumStats(
+              album.trackCount,
+              minutesOf(album.durationMs),
+            ),
         leading: AlbumCover(
           itemKey: album.key,
           coverKey: album.coverKey,
@@ -129,9 +139,12 @@ class AlbumTile extends ConsumerWidget {
         ),
         onAction: () => _play(ref, context),
         actionLabel: l10n.libraryPlayAlbum,
-        trailing: LibraryMoreButton(
-          onPressed: ({required viaKeyboard}) =>
-              _menu(context, album, origin, viaKeyboard: viaKeyboard),
+        trailing: withRowAction(
+          detailAction,
+          LibraryMoreButton(
+            onPressed: ({required viaKeyboard}) =>
+                _menu(context, album, origin, viaKeyboard: viaKeyboard),
+          ),
         ),
         onTap: () => _open(context, album),
       ),

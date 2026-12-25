@@ -122,6 +122,35 @@ export 'src/playback/domain/track_bytes.dart';
 export 'src/playback/state/playback_data_providers.dart'
     show trackBytesProvider;
 
+// What the Offline tab, the Home shelf and the Settings block of an extension
+// are built from. Filter field, shelf, cards and notices come from hilody_ui.
+export 'src/library/domain/browse/browse_items.dart' show AlbumSummary;
+export 'src/library/domain/library_tabs.dart' show LibraryTab;
+export 'src/library/domain/playlists/playlist_models.dart' show PlaylistSummary;
+export 'src/library/state/home/home_store_provider.dart' show homeStoreProvider;
+export 'src/library/state/playlists/playlist_providers.dart'
+    show playlistsProvider;
+export 'src/library/ui/browse/day_header_bar.dart' show DayHeaderBar;
+export 'src/library/ui/browse/library_list_scaffold.dart'
+    show libraryBarGutter, libraryGutter, libraryRowGutter;
+export 'src/library/ui/browse/play_shuffle_buttons.dart'
+    show PlayShuffleButtons;
+export 'src/library/ui/collections/album_tile.dart' show AlbumTile;
+export 'src/library/ui/history/history_labels.dart' show historyDayLabel;
+export 'src/library/ui/history/history_line_metrics.dart'
+    show HistoryLineMetrics;
+export 'src/library/ui/library_locations.dart' show LibraryLocations;
+export 'src/library/ui/library_settings_links.dart'
+    show librarySettingsOfflineLocation;
+export 'src/library/ui/playlists/list/playlist_tile.dart' show PlaylistTile;
+export 'src/library/ui/selection/selection_inset.dart'
+    show SelectionInsetSliver;
+export 'src/library/ui/songs/song_tile.dart' show SongTile;
+export 'src/media/domain/play_context.dart';
+export 'src/media/domain/track_id.dart' show TrackId;
+export 'src/media/domain/track_info.dart' show TrackInfo;
+export 'src/screens/home/ui/home_shelf.dart' show HomeCardKind, HomeShelf;
+
 // What the account page of an extension's cloud source needs.
 export 'src/library/data/cloud/cloud_account_repository.dart'
     show

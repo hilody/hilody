@@ -14,9 +14,20 @@ import 'playlist_play.dart';
 /// when there is none). ▶ plays the playlist in its saved order and is off
 /// for an empty one; ⋮ and long press open the menu.
 class PlaylistTile extends ConsumerWidget {
-  const PlaylistTile({super.key, required this.playlist});
+  const PlaylistTile({
+    super.key,
+    required this.playlist,
+    this.detailLine,
+    this.detailAction,
+  });
 
   final PlaylistSummary playlist;
+
+  /// Third line in place of the usual one.
+  final String? detailLine;
+
+  /// A button before the ⋮.
+  final Widget? detailAction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +49,7 @@ class PlaylistTile extends ConsumerWidget {
       child: KMediaCard(
         title: playlist.name,
         line2: playlistStatsLine(l10n, playlist),
-        line3: line3,
+        line3: detailLine ?? line3,
         leading: PlaylistCover(
           uid: playlist.uid,
           autoCovers: playlist.autoCovers,
@@ -48,9 +59,15 @@ class PlaylistTile extends ConsumerWidget {
         onAction: () => playPlaylist(ref, context, playlist),
         actionEnabled: playlist.trackCount > 0,
         actionLabel: l10n.plScreensPlay,
-        trailing: LibraryMoreButton(
-          onPressed: ({required viaKeyboard}) =>
-              openPlaylistListMenu(context, playlist, viaKeyboard: viaKeyboard),
+        trailing: withRowAction(
+          detailAction,
+          LibraryMoreButton(
+            onPressed: ({required viaKeyboard}) => openPlaylistListMenu(
+              context,
+              playlist,
+              viaKeyboard: viaKeyboard,
+            ),
+          ),
         ),
         onTap: () => openPlaylistPage(context, playlist),
       ),
