@@ -1,0 +1,161 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_sung_line.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'lyric_playback.dart';
+import 'lyrics_ui_host.dart';
+import 'translation/translation_ui_host.dart';
+
+const _words = Lyrics(
+  lines: [
+    LyricLine(
+      Duration.zero,
+      'one two',
+      words: [
+        LyricWord(Duration.zero, Duration(seconds: 2), 0, 3),
+        LyricWord(Duration(seconds: 2), Duration(seconds: 4), 4, 7),
+      ],
+    ),
+    LyricLine(Duration(seconds: 4), 'next line'),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
+const _reading = LineReading(
+  text: 'wan tsu',
+  segments: [ReadingSegment(srcStart: 0, srcEnd: 7, readStart: 0, readEnd: 7)],
+);
+
+void main() {
+  late LyricPlayback playback;
+
+  /// The widget [build] makes, the song playing inside the first line.
+  Future<void> open(
+    WidgetTester tester,
+    Widget child, {
+    Lyrics lyrics = _words,
+    bool reading = false,
+    TranslationView? view,
+    bool replace = false,
+    bool disableAnimations = false,
+  }) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback.playing.value = true;
+    playback.report(500);
+    final host = LyricsUiHost(
+      lyrics: LyricsShown(lyrics),
+      line: 0,
+      extra: [
+        ...playback.overrides,
+        ...translationOverrides(),
+        if (reading)
+          lyricsReadingProvider.overrideWith(
+            (ref, key) => const AsyncData(
+              LyricsReading(
+                source: InlineReadingSource(),
+                language: 'ja',
+                byText: {'one two': _reading},
+              ),
+            ),
+          ),
+      ],
+    );
+    await host.pump(
+      tester,
+      Align(alignment: Alignment.topCenter, child: child),
+      disableAnimations: disableAnimations,
+    );
+    if (view != null) {
+      host.container.read(viewBox.notifier).set(view);
+      await turnTranslationOn(host.container, replace: replace);
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  KTextSweep? sweepOf(WidgetTester tester, String text) => tester
+      .widgetList<KTextSweep>(
+        find.ancestor(of: find.text(text), matching: find.byType(KTextSweep)),
+      )
+      .firstOrNull;
+
+  Color colorOf(WidgetTester tester, String text) =>
+      tester.widget<Text>(find.text(text)).style!.color!;
+
+  Color onSurface(WidgetTester tester) =>
+      Theme.of(tester.element(find.byType(Scaffold))).colorScheme.onSurface;
+
+  bool scheduled() => SchedulerBinding.instance.transientCallbackCount > 0;
+
+  Widget sungLine({bool underTitle = false, Lyrics lyrics = _words}) =>
+      SungLine(
+        trackId: const TrackId(1),
+        lyrics: lyrics,
+        translationSize: TranslationSize.medium,
+        underTitle: underTitle,
+      );
+
+  for (final (underTitle, unsung) in [(false, 0.8), (true, 0.65)]) {
+    testWidgets('the line and its reading are swept, underTitle $underTitle', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        sungLine(underTitle: underTitle),
+        reading: true,
+        view: readyView({'one two': 'một hai'}),
+      );
+      expect(sweepOf(tester, 'one two')!.unsung, unsung);
+      expect(sweepOf(tester, 'one two')!.position, isNotNull);
+      expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+      expect(colorOf(tester, 'wan tsu'), onSurface(tester));
+      expect(sweepOf(tester, 'một hai'), isNull);
+    });
+  }
+
+  testWidgets('a replacing translation: the small original is swept', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      sungLine(),
+      reading: true,
+      view: readyView({'one two': 'một hai'}),
+      replace: true,
+    );
+    expect(sweepOf(tester, 'one two')!.unsung, 0.65);
+    expect(colorOf(tester, 'one two'), onSurface(tester));
+    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+    expect(sweepOf(tester, 'một hai'), isNull);
+  });
+
+  testWidgets('line times only: nothing is wrapped', (tester) async {
+    final lyrics = syncedLyrics(3);
+    await open(tester, sungLine(lyrics: lyrics), lyrics: lyrics);
+    expect(find.text('Line 0'), findsOneWidget);
+    expect(find.byType(KTextSweep), findsNothing);
+    // The line's fade has had its time.
+    await tester.pump(const Duration(seconds: 1));
+    expect(scheduled(), isFalse);
+  });
+
+  testWidgets('with animations off nothing is swept', (tester) async {
+    await open(tester, sungLine(), reading: true, disableAnimations: true);
+    expect(find.byType(KTextSweep), findsNothing);
+    expect(colorOf(tester, 'wan tsu'), isNot(onSurface(tester)));
+    expect(scheduled(), isFalse);
+  });
+}
