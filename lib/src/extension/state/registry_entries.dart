@@ -197,7 +197,8 @@ class LocalCopiesUi {
 
   /// The state mark on the row of track [trackId]. Always returns a widget:
   /// it listens to the extension's own state and draws at zero size when it
-  /// has nothing to show.
+  /// has nothing to show. Inside the widget, `KMediaRowHighlight.of` says
+  /// whether the row is highlighted.
   final Widget Function(BuildContext context, int trackId)? rowMark;
 
   /// The line under the title of a playlist or an album. Same rule as [rowMark].
