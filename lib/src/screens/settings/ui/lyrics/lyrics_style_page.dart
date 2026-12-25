@@ -90,7 +90,7 @@ class LyricsStylePage extends ConsumerWidget {
           ],
         ),
         if (selected == LyricsStyle.chat)
-          SetupSection(
+          SetupCard(
             children: [
               KSwitchRow(
                 title: Text(l10n.lyricsStyleReply),
