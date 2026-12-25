@@ -206,6 +206,7 @@ void main() {
   testWidgets('failed: the reason on the row, and a second tap tries again', (
     tester,
   ) async {
+    final handle = tester.ensureSemantics();
     final ops = FakeStoreOps()
       ..onAdd = (_) => const RepoAddFailed(RepoError.network);
     await _pump(tester, const [_hilody], ops: ops);
@@ -217,6 +218,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(SnackBar), findsNothing);
+    expect(tester.getSemantics(reason).flagsCollection.isLiveRegion, isTrue);
 
     final gate = Completer<void>();
     ops.addGate = gate.future;
@@ -226,6 +228,7 @@ void main() {
     expect(ops.added, hasLength(2));
     gate.complete();
     await tester.pumpAndSettle();
+    handle.dispose();
   });
 
   testWidgets('keyboard: the row keeps the focus, then the first left has it', (
