@@ -17,7 +17,7 @@ final viewedCloudAccountUidProvider = Provider.family<String?, String>((
   ];
   if (kindUids.isEmpty) return null;
   return ref.watch(cloudAccountPrefsProvider).viewing(kind, kindUids);
-});
+}, isAutoDispose: true);
 
 /// Currently viewed [CloudAccountView] for [kind], or null when none is live.
 final viewedCloudAccountProvider = Provider.family<CloudAccountView?, String>((
@@ -32,4 +32,4 @@ final viewedCloudAccountProvider = Provider.family<CloudAccountView?, String>((
     if (account.uid == uid) return account;
   }
   return null;
-});
+}, isAutoDispose: true);

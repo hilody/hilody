@@ -47,6 +47,9 @@ final browseSessionCacheProvider = Provider<BrowseSessionCache>((ref) {
 
 /// One [AccountBrowseRunner] per cloud kind. Switching the viewed account
 /// cancels in-flight calls for the previous account immediately.
+// Not auto-disposed, and neither are the two services below: they hold which
+// cached pages are valid, so a disposed service would ask the server again
+// for every list, and show none while offline. One entry per kind.
 final accountBrowseRunnerProvider =
     Provider.family<AccountBrowseRunner, String>((ref, kind) {
       final auth = ref.watch(cloudBrowseAuthProvider);

@@ -387,9 +387,9 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   (`CloudSearchController`, 300 ms debounce; offline local filter via
   `filterListedFolderEntries` when `!supportsServerSearch`; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
-  `autoDispose` and cancel `CancelToken` on dispose. Core families in
-  `cloud_browse_services.dart` and `viewed_cloud_account.dart` remain plain
-  keep-alive `Provider.family`.
+  `autoDispose` and cancel `CancelToken` on dispose. So are the families in
+  `viewed_cloud_account.dart`; the three in `cloud_browse_services.dart` stay
+  keep-alive, because they hold which cached pages are valid.
   `LibraryBrowseService`/`FolderBrowseService` guard per-`(uid, target)` page
   generations (`BrowseSessionCache`: 64/kind LRU). `FolderBrowseController` tracks
   `FolderTrailEntry` (`open`/`openFromSearch`/`back`/`jumpTo`/`loadMore`/`refresh`),
