@@ -416,8 +416,10 @@ void main() {
           ? SeekClock.frozen(3)
           : (SeekClock(tester)..energy = 1);
       addTearDown(clock.dispose);
-      for (var i = 0; i < (frozen ? 1 : 80); i++) {
-        if (!frozen) clock.time += 0.05;
+      // One display frame a step: at 0.05 s a rate of 20 already drops one
+      // every time, and going over the cap would look the same.
+      for (var i = 0; i < (frozen ? 1 : 240); i++) {
+        if (!frozen) clock.time += 1 / 60;
         SkinOverlayPainter(
           skin: skin,
           thumbTint: null,
