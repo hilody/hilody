@@ -2041,11 +2041,8 @@ void main() {
       await controller.dispose();
     });
 
-    await controller.playTracks([
-      t0,
-      t1,
-      t2,
-    ], context: const PlayContext(PlayContextKind.songs));
+    // A list nobody asked a song of: the gone ones are skipped, not stopped on.
+    await controller.playTracksForTool([t0, t1, t2], contextLabel: 'test');
     await until(
       () =>
           controller.queueState.current == 2 &&

@@ -219,7 +219,7 @@ void main() {
   test('a stream that fails too is skipped as usual, without looping on the '
       'copy', () async {
     final w = await _make({0});
-    await w.h.play();
+    await w.h.playUnasked();
     await _settle(w.h);
     w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
     await _settle(w.h);

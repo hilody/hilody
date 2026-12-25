@@ -1100,7 +1100,10 @@ void main() {
     final host = await pumpWithPlayer(
       tester,
       const PlaybackNoticeListener(child: Text('page')),
+      play: false,
     );
+    // An unasked song: its failure is skipped, so a skip bar comes first.
+    await host.run(tester, host.h.playUnasked);
     await tester.pump();
     Future<void> fail() async {
       host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));

@@ -268,7 +268,7 @@ void main() {
         port.failures[h.remoteUri(0)] = _failure(
           RemoteFailureKind.sourceRemoved,
         );
-        await h.play();
+        await h.playUnasked();
         await _settle(h);
         h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
         await _settle(h);
@@ -326,7 +326,7 @@ void main() {
         RemoteFailureKind.track,
         cause: RemoteFailureCause.gone,
       );
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
 
       // First gone track fails -> emits TrackFailed(title: Shape of You, count: 1).
@@ -407,11 +407,7 @@ void main() {
       );
       addTearDown(h.close);
 
-      await h.c.playTracks([
-        t0,
-        t1,
-        t2,
-      ], context: const PlayContext(PlayContextKind.songs));
+      await h.c.playTracksForTool([t0, t1, t2], contextLabel: 'test');
       await _settle(h);
       h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
       await _settle(h);
@@ -609,7 +605,7 @@ void main() {
           code: 'gone',
         );
       }
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
 
       for (var i = 0; i < 3; i++) {
@@ -772,11 +768,11 @@ void main() {
       addTearDown(h.close);
 
       // 1. Account A gone + local missing -> neutral TrackSkipped, never blames Navidrome.
-      await h.c.playTracks([
+      await h.c.playTracksForTool([
         subA0,
         localMissing,
         playable,
-      ], context: const PlayContext(PlayContextKind.songs));
+      ], contextLabel: 'test');
       await _settle(h);
       h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
       await _settle(h);
@@ -789,11 +785,11 @@ void main() {
       // 2. Account A gone + Account B gone (even with identical display name
       //    'Navidrome') -> neutral TrackSkipped, keeping the first title.
       h.notices.clear();
-      await h.c.playTracks([
+      await h.c.playTracksForTool([
         subA1,
         subB0,
         playable,
-      ], context: const PlayContext(PlayContextKind.songs));
+      ], contextLabel: 'test');
       await _settle(h);
       h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
       await _settle(h);
@@ -874,12 +870,7 @@ void main() {
       );
       addTearDown(h.close);
 
-      await h.c.playTracks([
-        t0,
-        t1,
-        t2,
-        t3,
-      ], context: const PlayContext(PlayContextKind.songs));
+      await h.c.playTracksForTool([t0, t1, t2, t3], contextLabel: 'test');
       await _settle(h);
       final loaded = h.loadedToken;
       final handedNext = h.engine.nexts.last!.token;
@@ -901,7 +892,7 @@ void main() {
       final port = FakeRemotePlayback()
         ..fallback = _failure(RemoteFailureKind.track, code: '500');
       final h = await _make(port, remote: 8);
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
 
       Future<void> failLoaded() async {
@@ -925,7 +916,7 @@ void main() {
       () async {
         final port = FakeRemotePlayback();
         final h = await _make(port, remote: 3);
-        await h.play();
+        await h.playUnasked();
         await _settle(h);
         h.engine.emit(
           EngineFailed(
@@ -1103,7 +1094,7 @@ void main() {
     test('failed and handed next both gone: one skip for both', () async {
       final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2, locals: 1);
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
       final cur = h.engine.loads.single.token;
       final next = h.engine.nexts.last!.token;
@@ -1151,7 +1142,7 @@ void main() {
         ..fallback = _failure(RemoteFailureKind.track, code: '500');
       final h = await _make(port, remote: 2);
       h.engine.failEveryRemoteLoad = true;
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
 
       expect(h.notices, hasLength(2));
@@ -1175,7 +1166,7 @@ void main() {
       );
       final gate = Completer<void>();
       h.engine.loadGate = gate.future;
-      await h.play();
+      await h.playUnasked();
       await pumpEventQueue();
       final first = h.engine.loads.single.token;
       final second = h.engine.nexts.last!.token;
