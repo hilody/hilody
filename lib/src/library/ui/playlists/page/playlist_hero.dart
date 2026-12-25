@@ -5,6 +5,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
+import '../../../../extension/state/registry_entries.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../../state/browse/detail_expand_providers.dart';
 import '../../browse/library_labels.dart';
@@ -54,6 +56,7 @@ class PlaylistHero extends ConsumerWidget {
       detailDescriptionExpandedProvider.select((s) => s.contains(pageKey)),
     );
     final description = summary.description;
+    final headerLine = ref.watch(localCopiesUiProvider)?.headerLine;
     return KDetailHero(
       framedCover: true,
       coverBuilder: (context, side, radius) => PlaylistCover(
@@ -110,6 +113,18 @@ class PlaylistHero extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+      status: headerLine?.call(
+        context,
+        KeepTarget(
+          trackIds: [
+            for (final id in {for (final e in detail.entries) e.info.id})
+              id.value,
+          ],
+          kind: 'playlist',
+          key: uid,
+          title: playlistDisplayName(l10n, summary),
+        ),
       ),
       description: summary.isFavorites || description.trim().isEmpty
           ? null
