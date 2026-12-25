@@ -90,9 +90,11 @@ class _AiHistorySectionState extends ConsumerState<AiHistorySection> {
     try {
       await session.deleteAll();
     } on Object catch (e, st) {
-      // Only logged: no message reaches the user (a known gap). The numbers
-      // above reload from the store and show what is left.
+      // The numbers above reload from the store and show what is left.
       _log.warning('deleting all conversations failed', e, st);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.libraryActionFailed);
+      }
       return;
     } finally {
       if (mounted) setState(() => _deleting = false);
