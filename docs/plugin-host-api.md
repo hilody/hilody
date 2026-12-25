@@ -252,13 +252,14 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
 | `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
 | `metadata.name` | Required cleaned string 1-80 code points |
-| `metadata.version` | Required int `1..2147483647` |
+| `metadata.version` | Required int `1..1000000` |
 | `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
 | `metadata.author` | Optional cleaned string `<= 80` in app |
 | `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
 | `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
+| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2000 chars, no userinfo (no `@` before the path), no written port (`:443` included); host must be a plain entry of `metadata.hosts` (a `*.` entry does not count). Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `metadata` (`song`), `ai-chat` (`chat`) |
 | `lyrics` | Optional object `{romanized?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). Advisory for listing only; the host still accepts romanized/ruby output when omitted |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |

@@ -6,6 +6,7 @@ import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/spectrum.dart';
+import 'package:hilody/src/playback/state/equalizer_editor.dart';
 import 'package:hilody/src/playback/state/equalizer_sync.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/spectrum_providers.dart';
@@ -101,6 +102,9 @@ Future<void> settle(WidgetTester tester) async {
   await settleIo(tester);
   await tester.pump(const Duration(milliseconds: 500));
 }
+
+/// The finger stays where it is until its drag is heard.
+Future<void> rest(WidgetTester tester) => tester.pump(EqualizerEditor.restTime);
 
 final _graph = find.byWidgetPredicate(
   (w) => w is CustomPaint && w.painter is EqualizerGraphPainter,

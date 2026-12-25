@@ -1,6 +1,6 @@
+import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../contract/contract_limits.dart';
-import '../contract/link_port.dart';
 
 /// Query parameter names (lower case) that carry a credential or a signature.
 /// A link with one of them is never stored.

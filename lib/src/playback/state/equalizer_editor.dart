@@ -54,25 +54,37 @@ class EqualizerLive {
       Object.hash(comparing, draft == null ? null : Object.hashAll(draft!));
 }
 
-/// Drags and the hold-to-compare button: heard at once through
+/// Drags and the hold-to-compare button: heard through
 /// [EqualizerSync.preview], saved only on release. Disposed with the page, so
 /// whatever was only previewed is gone when the page closes.
 class EqualizerEditor extends Notifier<EqualizerLive> {
+  /// A drag is heard once the finger rests this long, or is lifted: every
+  /// change of the filter makes a small tick, so not each step is sent.
+  static const restTime = Duration(milliseconds: 300);
+
   late EqualizerSync _sync;
+  Timer? _rest;
 
   @override
   EqualizerLive build() {
     final sync = _sync = ref.watch(equalizerSyncProvider);
-    ref.onDispose(() => sync.preview(null));
+    ref.onDispose(() {
+      _rest?.cancel();
+      sync.preview(null);
+    });
     return const EqualizerLive();
   }
 
   EqualizerState get _saved => ref.read(equalizerProvider);
 
-  /// Levels on the way to being saved, heard at once.
+  /// Levels on the way to being saved, heard after [restTime] without a new one.
   void drag(List<double> gains) {
     state = EqualizerLive(draft: List.unmodifiable(gains));
-    _sync.preview(equalizerWith(_saved, preset: null, gains: gains));
+    _rest?.cancel();
+    _rest = Timer(
+      restTime,
+      () => _sync.preview(equalizerWith(_saved, preset: null, gains: gains)),
+    );
   }
 
   /// Saves the dragged levels. The preset is dropped even when they are back
@@ -85,6 +97,7 @@ class EqualizerEditor extends Notifier<EqualizerLive> {
 
   /// Saves [next]; the engine follows the store. No draft survives it.
   void write(EqualizerState next) {
+    _rest?.cancel();
     state = const EqualizerLive();
     if (next == _saved) {
       _sync.preview(null);
@@ -97,6 +110,7 @@ class EqualizerEditor extends Notifier<EqualizerLive> {
   /// Hears the sound without the equalizer while [on].
   void compare(bool on) {
     if (state.comparing == on) return;
+    _rest?.cancel();
     state = EqualizerLive(comparing: on);
     _sync.preview(
       on ? equalizerWith(_saved, preset: _saved.preset, enabled: false) : null,
@@ -106,6 +120,7 @@ class EqualizerEditor extends Notifier<EqualizerLive> {
   /// Drops everything not saved (the app left the foreground, the system took
   /// the pointer).
   void cancel() {
+    _rest?.cancel();
     state = const EqualizerLive();
     _sync.preview(null);
   }

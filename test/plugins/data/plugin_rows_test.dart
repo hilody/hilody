@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -335,6 +337,22 @@ void main() {
       final broken = row.copyWith(manifestJson: '{not json', updatedAt: 9999);
       expect(rows.manifestOf(broken), isNull);
     });
+
+    test(
+      'a stored bad web page is dropped, the manifest still reads',
+      () async {
+        final row = await installed();
+        for (final bad in ['', '/abc', 'http://music.example.com/']) {
+          final stored = row.copyWith(
+            manifestJson: jsonEncode(withMeta((m) => m['webPage'] = bad)),
+            updatedAt: row.updatedAt + 1 + bad.length,
+          );
+          final manifest = rows.manifestOf(stored);
+          expect(manifest?.name, 'Demo', reason: bad);
+          expect(manifest?.webPage, isNull, reason: bad);
+        }
+      },
+    );
   });
 
   group('transactions', () {

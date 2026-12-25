@@ -100,7 +100,7 @@ void main() {
 
     band = await dragUp(tester, dotOf(tester, 5), 6 * phonePixelsPerDb);
     compare = await tester.startGesture(tester.getCenter(_compare));
-    await tester.pump();
+    await rest(tester);
     expect(host.heard.gains[5], 6);
     await compare.up();
     await band.up();
@@ -229,6 +229,7 @@ void main() {
     final host = await openEqualizer(tester, size: _tall, state: _on(start));
     final bass = tester.getCenter(find.byType(KKnob).first);
     var drag = await turnKnob(tester, bass, 30 * KKnob.pixelsPerUnit);
+    await rest(tester);
     expect(host.heard.gains.sublist(0, 4), [12, 12, 12, 12]);
     await drag.moveBy(const Offset(-29 * KKnob.pixelsPerUnit, 0));
     await tester.pump();
