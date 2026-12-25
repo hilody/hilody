@@ -140,6 +140,14 @@ class EqualizerUserPreset {
   int get hashCode => Object.hash(id, name, Object.hashAll(gains));
 }
 
+/// Start of the id of the preset made from a chosen headphone; there is one at
+/// most. Its name is the headphone's, so it may be longer than
+/// [equalizerPresetNameMax] or repeat another preset's.
+const String equalizerHeadphoneIdPrefix = 'headphone:';
+
+bool isHeadphonePreset(String? id) =>
+    id != null && id.startsWith(equalizerHeadphoneIdPrefix);
+
 enum EqualizerNameProblem { empty, tooLong, taken }
 
 /// Why [name] cannot be the name of a user preset next to [others] (leave the

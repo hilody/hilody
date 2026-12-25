@@ -1366,6 +1366,51 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackEqPresetNight => 'Nghe đêm';
 
   @override
+  String get playbackEqHeadphones => 'Chỉnh theo tai nghe';
+
+  @override
+  String get playbackEqHeadphonesDesc =>
+      'Chọn kiểu tai nghe, app tự đặt 10 dải cho cân';
+
+  @override
+  String get playbackEqHeadphonesIntro =>
+      'App đặt 10 dải để bù chỗ thừa, chỗ thiếu của tai nghe. Dữ liệu đo: AutoEq.';
+
+  @override
+  String get playbackEqHeadphonesSearch => 'Tìm tai nghe';
+
+  @override
+  String get playbackEqHeadphonesLoading => 'Đang tải danh sách tai nghe…';
+
+  @override
+  String get playbackEqHeadphonesOffline =>
+      'Cần mạng để tải danh sách tai nghe.';
+
+  @override
+  String playbackEqHeadphonesNone(String query) {
+    return 'Không có “$query”. Thử tên ngắn hơn, hoặc chọn một preset.';
+  }
+
+  @override
+  String get playbackEqHeadphonesInEar => 'Trong tai';
+
+  @override
+  String get playbackEqHeadphonesOverEar => 'Chụp tai';
+
+  @override
+  String get playbackEqHeadphonesEarbud => 'Nhét tai';
+
+  @override
+  String get playbackEqHeadphonesFetching => 'Đang tải số…';
+
+  @override
+  String get playbackEqHeadphonesFailed =>
+      'Không tải được số của tai nghe này.';
+
+  @override
+  String get playbackEqHeadphonesRetry => 'Thử lại';
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override

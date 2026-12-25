@@ -93,6 +93,10 @@ void deleteEqualizerPreset(BuildContext context, EqualizerUserPreset preset) {
       container.read(equalizerDragsProvider).cancel();
       final now = [...container.read(equalizerPresetsProvider)];
       if (now.any((p) => p.id == preset.id)) return;
+      // There is one headphone preset: the restored one replaces a later pick.
+      if (isHeadphonePreset(preset.id)) {
+        now.removeWhere((p) => isHeadphonePreset(p.id));
+      }
       now.insert(at.clamp(0, now.length), preset);
       unawaited(container.read(equalizerPresetsProvider.notifier).set(now));
       final state = container.read(equalizerProvider);

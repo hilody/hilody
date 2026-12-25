@@ -15,6 +15,7 @@ import 'equalizer_labels.dart';
 import 'equalizer_now_row.dart';
 import 'equalizer_preset_actions.dart';
 import 'equalizer_presets.dart';
+import 'headphone_page.dart';
 
 /// Everything under the header: graph card, quick knobs, presets and the
 /// automatic volume. Dimmed and out of reach while the equalizer is off.
@@ -358,6 +359,7 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
           padding: EdgeInsets.only(top: KSpace.x5, bottom: KSpace.x1),
           child: Divider(height: 1),
         ),
+        _headphones(context, presets, preset, gutter),
         _autoVolume(context, state, gains, gutter),
         const KGap(KSpace.x5),
       ],
@@ -435,6 +437,39 @@ class _EqualizerBodyState extends ConsumerState<EqualizerBody> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Opens the headphone page. Its second line names the headphone while its
+  /// preset is in use.
+  Widget _headphones(
+    BuildContext context,
+    List<EqualizerUserPreset> presets,
+    String? selected,
+    double gutter,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final inUse = isHeadphonePreset(selected)
+        ? presets.where((p) => p.id == selected).firstOrNull
+        : null;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: SetupRowFrame(
+          horizontalPadding: gutter,
+          leading: const Icon(KIcons.outputDevice),
+          title: Text(l10n.playbackEqHeadphones),
+          subtitle: Text(inUse?.name ?? l10n.playbackEqHeadphonesDesc),
+          trailing: Icon(
+            KIcons.chevronRight,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          onTap: () {
+            _cancelGesture();
+            unawaited(showHeadphones(context));
+          },
         ),
       ),
     );
