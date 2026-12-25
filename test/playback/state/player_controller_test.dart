@@ -352,6 +352,104 @@ void main() {
         expect(p.position, const Duration(seconds: 120, milliseconds: 400));
       });
 
+      Future<Duration> tickAt(int ms) async {
+        h.engine.tickPosition(Duration(milliseconds: ms));
+        await h.settle();
+        return (await h.c.position.first).position;
+      }
+
+      Future<void> finishSeek() async {
+        gate.complete();
+        await seek;
+        await h.settle();
+      }
+
+      // An output with latency reports the target, then slightly less.
+      for (final (name, to) in [
+        ('forward', 120000),
+        ('back', 4000),
+        ('a little back', 9500),
+        ('near the end', 199500),
+      ]) {
+        test('$name: nothing behind the target after arriving', () async {
+          await startSeek(Duration(milliseconds: to));
+          await finishSeek();
+          expect(await tickAt(to), Duration(milliseconds: to));
+          expect(await tickAt(to - 1), Duration(milliseconds: to));
+          expect(await tickAt(to - 400), Duration(milliseconds: to));
+          expect(await tickAt(to + 100), Duration(milliseconds: to + 100));
+          // Passed: ticks count again.
+          expect(await tickAt(to + 50), Duration(milliseconds: to + 50));
+        });
+      }
+
+      test('a leftover past a short seek back keeps the guard', () async {
+        await startSeek(const Duration(milliseconds: 9500));
+        await finishSeek();
+        await tickAt(10020);
+        expect(await tickAt(9500), const Duration(milliseconds: 9500));
+        expect(await tickAt(9499), const Duration(milliseconds: 9500));
+      });
+
+      test('a second seek guards its own target', () async {
+        await startSeek(const Duration(seconds: 120));
+        await finishSeek();
+        await tickAt(120000);
+        await h.c.seek(const Duration(seconds: 60));
+        expect(await tickAt(120000), const Duration(seconds: 60));
+        expect(await tickAt(60000), const Duration(seconds: 60));
+        expect(await tickAt(59999), const Duration(seconds: 60));
+      });
+
+      test('a seek to zero passes zero and what follows', () async {
+        await startSeek(Duration.zero);
+        await finishSeek();
+        expect(await tickAt(0), Duration.zero);
+        expect(await tickAt(100), const Duration(milliseconds: 100));
+      });
+
+      test('the deadline ends the guard after arriving', () async {
+        await startSeek(const Duration(seconds: 120));
+        await finishSeek();
+        await tickAt(120000);
+        h.now += 3500;
+        expect(await tickAt(119999), const Duration(milliseconds: 119999));
+      });
+
+      test('a seek while paused still guards after a late Play', () async {
+        await startSeek(const Duration(seconds: 1));
+        await finishSeek();
+        await tickAt(1000);
+        await tickAt(1100);
+        await h.c.pause();
+        await h.c.seek(const Duration(seconds: 60));
+        h.now += 10000;
+        await h.c.play();
+        await h.settle();
+        expect(await tickAt(59800), const Duration(seconds: 60));
+      });
+
+      test('a seek that lands late is still guarded', () async {
+        await startSeek(const Duration(seconds: 120));
+        await finishSeek();
+        h.now += 3500;
+        expect(await tickAt(120000), const Duration(seconds: 120));
+        expect(await tickAt(119800), const Duration(seconds: 120));
+      });
+
+      test('the next song is not held to the old target', () async {
+        await startSeek(const Duration(seconds: 120));
+        await finishSeek();
+        await tickAt(120000);
+        await h.c.next();
+        await h.settle();
+        h.engine.emit(
+          EngineLoaded(h.loadedToken, const Duration(seconds: 200)),
+        );
+        await h.settle();
+        expect(await tickAt(500), const Duration(milliseconds: 500));
+      });
+
       test('a seek that never lands does not freeze the position', () async {
         await startSeek(const Duration(seconds: 120));
         gate.complete();
