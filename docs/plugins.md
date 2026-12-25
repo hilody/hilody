@@ -137,6 +137,13 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   removed mid-fetch is not written back. Removing a repository deletes only its
   row; installed plugins keep `repo_url` / `repo_slug` and stop getting updates
   (`InstallFailure.repoRemoved`).
+- **Suggested repositories (`SuggestedRepoList`, `suggestedReposProvider`).**
+  A list read from `suggestedReposUrl` (at most 64 KiB, 20 usable entries, only
+  public `https` addresses): the kept copy in the cache folder or the two
+  built-in entries first, then the network's. An entry is hidden once its
+  address is added, or an address in its `coveredBy` is added or still has a
+  plugin installed. "By Hilody" is decided by the address alone. Nothing is
+  ever added by itself.
 
 ## Storage, write queue, and lifecycle
 

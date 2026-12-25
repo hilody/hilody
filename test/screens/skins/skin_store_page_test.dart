@@ -17,12 +17,11 @@ import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
-import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
-import 'package:hilody/src/screens/plugins/updates/update_failures.dart';
 import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
+import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
-import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
+import 'package:hilody/src/screens/plugins/updates/update_failures.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -460,18 +459,19 @@ void main() {
 
   group('empty store with Hilody suggestion', () {
     testWidgets(
-      'empty store shows Add repository button, dashed Hilody skin row below it, and adds via normal path',
+      'empty store shows Add repository button, only the skin suggestion below '
+      'it, and adds via normal path',
       (tester) async {
-        final fixture = SkinStoreFixture(repos: const [], items: const []);
+        final fixture = SkinStoreFixture(suggestions: builtInSuggestedRepos);
         await pumpSkinStore(tester, fixture);
 
         expect(find.text('No repository yet'), findsOneWidget);
         final addBtn = find.widgetWithText(OutlinedButton, 'Add repository');
-        final suggestion = find.byType(HilodySkinSuggestionRow);
+        final suggestion = find.byType(RepoSuggestionRow);
         expect(addBtn, findsOneWidget);
         expect(suggestion, findsOneWidget);
         expect(find.text('Hilody skin'), findsOneWidget);
-        expect(find.text('Suggestion · skins made by Hilody'), findsOneWidget);
+        expect(find.textContaining('add the suggestion'), findsOneWidget);
 
         // Suggestion row sits strictly BELOW [Add repository].
         expect(
@@ -494,19 +494,43 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
 
-        // Tapping suggestion calls normal add path with official URL + SnackBar.
         await tester.tap(suggestion);
         await tester.pumpAndSettle();
         expect(fixture.storeOps.added, [hilodySkinsRepoUrl]);
-        expect(find.text('Added Hilody repository.'), findsOneWidget);
       },
     );
+
+    testWidgets('no suggestion: the body does not point below', (tester) async {
+      await pumpSkinStore(tester, SkinStoreFixture());
+      expect(
+        find.text(
+          'Skins come from repositories: lists published by skin makers. '
+          'Add a repository you trust.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Suggested'), findsNothing);
+    });
+
+    testWidgets('a plugins-only repository: no repository with skins', (
+      tester,
+    ) async {
+      await pumpSkinStore(
+        tester,
+        SkinStoreFixture(
+          repos: const [
+            RepoView(id: 1, name: 'Plugins', url: 'a', pluginCount: 3),
+          ],
+        ),
+      );
+      expect(find.text('No repository with skins yet'), findsOneWidget);
+    });
 
     testWidgets('empty repositories still lists installed skins below', (
       tester,
     ) async {
       final fixture = SkinStoreFixture(
-        repos: const [],
+        suggestions: builtInSuggestedRepos,
         items: [
           skinStoreItemOf(
             2,
@@ -522,7 +546,7 @@ void main() {
       await pumpSkinStore(tester, fixture);
 
       expect(find.text('No repository yet'), findsOneWidget);
-      expect(find.byType(HilodySkinSuggestionRow), findsOneWidget);
+      expect(find.byType(RepoSuggestionRow), findsOneWidget);
       expect(find.text('Installed (1)'), findsOneWidget);
       expect(find.text('Neon'), findsOneWidget);
     });

@@ -101,7 +101,7 @@ Repositories share one catalog JSON (`plugin_repos.catalog_json`) that may carry
 `data` (plugins) and/or `skins` (`catalog_skin_entry.dart`,
 `catalog_skin_parser.dart`). The official skins repository is
 `hilodySkinsRepoUrl` (`lib/src/plugins/state/skins/skin_ops.dart`), suggested on
-the empty Skin Store and empty Repositories page (`HilodySkinSuggestionRow`).
+the empty Skin Store and the Repositories page (`RepoSuggestions`).
 
 Each `skins[]` entry declares `id`, `version`, `schema`, `name`, `author`,
 `description`, `parts` (1–8 names matching `skinPartNamePattern`; currently

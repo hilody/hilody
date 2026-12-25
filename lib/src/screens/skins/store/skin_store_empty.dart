@@ -1,21 +1,31 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/catalog/suggested_repo.dart';
+import '../../../plugins/state/store_ops.dart';
+import '../../../plugins/state/suggested_repos_provider.dart';
 import '../../plugins/repos/add_repository_dialog.dart';
-import '../common/hilody_skin_suggestion_row.dart';
+import '../../plugins/repos/repo_suggestions.dart';
 
-/// Empty-repository block of the skin store: icon, "Chưa có repository nào",
-/// explanation, [Thêm repository], and below the button the full-width dashed
-/// "Hilody skin" suggestion row. Installed skins remain listed below it.
-class SkinNoRepositoryCard extends StatelessWidget {
+/// Empty-repository block of the skin store: icon, "Chưa có repository nào"
+/// (another title when there are repositories, none with skins), explanation,
+/// [Thêm repository], and below the button the suggested repositories that
+/// hold skins. Installed skins remain listed below it.
+class SkinNoRepositoryCard extends ConsumerWidget {
   const SkinNoRepositoryCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final added = ref.watch(repoViewsProvider).value?.isNotEmpty ?? false;
+    final suggestions = [
+      for (final repo in ref.watch(repoSuggestionsProvider))
+        if (repo.kinds.contains(SuggestedRepoKind.skin)) repo,
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.x4),
       child: Column(
@@ -31,7 +41,7 @@ class SkinNoRepositoryCard extends StatelessWidget {
           const KGap(KSpace.x3),
           Center(
             child: Text(
-              l10n.pluginsNoRepoTitle,
+              added ? l10n.skinsNoRepoWithSkins : l10n.pluginsNoRepoTitle,
               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
@@ -41,7 +51,9 @@ class SkinNoRepositoryCard extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: KLayout.dialog),
               child: Text(
-                l10n.skinsNoRepoBody,
+                suggestions.isEmpty
+                    ? l10n.skinsNoRepoBodyAlone
+                    : l10n.skinsNoRepoBody,
                 style: text.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -56,8 +68,10 @@ class SkinNoRepositoryCard extends StatelessWidget {
               child: Text(l10n.pluginsAddRepository),
             ),
           ),
-          const KGap(KSpace.x4),
-          const HilodySkinSuggestionRow(),
+          if (suggestions.isNotEmpty) ...[
+            const KGap(KSpace.x4),
+            RepoSuggestions(repos: suggestions),
+          ],
         ],
       ),
     );

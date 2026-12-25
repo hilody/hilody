@@ -373,22 +373,6 @@
   "@skinsNoRepoBody": {
     "description": "Explanation shown when the skin store has no skin repositories."
   },
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "@skinsSuggestHilodyTitle": {
-    "description": "Title of the dashed suggestion row to add the official Hilody skin repository."
-  },
-  "skinsSuggestHilodySubtitle": "Suggestion · skins made by Hilody",
-  "@skinsSuggestHilodySubtitle": {
-    "description": "Subtitle of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsSuggestHilodySemantics": "Add Hilody skin repository",
-  "@skinsSuggestHilodySemantics": {
-    "description": "Accessible label of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsAddedHilodyRepo": "Added Hilody repository.",
-  "@skinsAddedHilodyRepo": {
-    "description": "SnackBar after adding the Hilody skin repository from the suggestion row."
-  },
   "skinsPreviewTitle": "Preview",
   "@skinsPreviewTitle": {
     "description": "Page title of the skin preview screen."
@@ -1037,5 +1021,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "No repository with skins yet",
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
 }

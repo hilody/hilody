@@ -1366,5 +1366,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "pluginsNoRepoWithPlugins": "Chưa có repository nào có plugin"
 }

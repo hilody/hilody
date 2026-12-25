@@ -11395,6 +11395,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsNoRepoWithPlugins => 'Chưa có repository nào có plugin';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override
@@ -15801,18 +15804,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.';
 
   @override
-  String get skinsSuggestHilodyTitle => 'Hilody skin';
-
-  @override
-  String get skinsSuggestHilodySubtitle => 'Gợi ý · skin do Hilody làm';
-
-  @override
-  String get skinsSuggestHilodySemantics => 'Thêm repository Hilody skin';
-
-  @override
-  String get skinsAddedHilodyRepo => 'Đã thêm repository Hilody.';
-
-  @override
   String get skinsPreviewTitle => 'Xem thử';
 
   @override
@@ -16175,4 +16166,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String skinsPreviewExportBrokenAsset(String asset) {
     return 'Skin này có tệp hỏng ($asset), không xuất được.';
   }
+
+  @override
+  String get skinsNoRepoWithSkins => 'Chưa có repository nào có skin';
+
+  @override
+  String get skinsNoRepoBodyAlone =>
+      'Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin.';
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart' show Locale, Size;
-import 'package:material_ui/material_ui.dart' show ThemeData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +18,7 @@ import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
+import 'package:material_ui/material_ui.dart' show ThemeData;
 
 import '../../../database/support/test_db.dart';
 import '../../settings/support/settings_host.dart';

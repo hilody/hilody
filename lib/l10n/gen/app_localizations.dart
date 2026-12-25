@@ -16966,6 +16966,12 @@ abstract class AppLocalizations {
   /// **'Add repository {name}'**
   String pluginsSuggestAdd(String name);
 
+  /// No description provided for @pluginsNoRepoWithPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with plugins yet'**
+  String get pluginsNoRepoWithPlugins;
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:
@@ -23599,30 +23605,6 @@ abstract class AppLocalizations {
   /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.'**
   String get skinsNoRepoBody;
 
-  /// Title of the dashed suggestion row to add the official Hilody skin repository.
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody skin'**
-  String get skinsSuggestHilodyTitle;
-
-  /// Subtitle of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Suggestion · skins made by Hilody'**
-  String get skinsSuggestHilodySubtitle;
-
-  /// Accessible label of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Hilody skin repository'**
-  String get skinsSuggestHilodySemantics;
-
-  /// SnackBar after adding the Hilody skin repository from the suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Added Hilody repository.'**
-  String get skinsAddedHilodyRepo;
-
   /// Page title of the skin preview screen.
   ///
   /// In en, this message translates to:
@@ -24168,6 +24150,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This skin has a broken file ({asset}), so it can\'t be exported.'**
   String skinsPreviewExportBrokenAsset(String asset);
+
+  /// No description provided for @skinsNoRepoWithSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with skins yet'**
+  String get skinsNoRepoWithSkins;
+
+  /// No description provided for @skinsNoRepoBodyAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust.'**
+  String get skinsNoRepoBodyAlone;
 }
 
 class _AppLocalizationsDelegate
