@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
@@ -243,14 +244,47 @@ void main() {
     expect(t.testTextInput.isVisible, isTrue);
   });
 
-  pageTest('200 % text: the list bar stays as tall as its content', (t) async {
+  pageTest('200 % text: the count is whole, the sort group under it and a '
+      'jump lands under the bar', (t) async {
     final h = await pumpPlaylistPage(
       t,
       uid: PlaylistUids.favorites,
       textScale: 2,
     );
-    await seedFavorites(t, h, ['One']);
+    await seedFavorites(t, h, [for (var i = 10; i < 40; i++) 'Song $i']);
     await settlePlaylistPage(t);
-    expect(t.getSize(find.byType(KListSortFilterBar)).height, 40);
+    final count = find.descendant(
+      of: find.descendant(
+        of: find.byType(KListSortFilterBar),
+        matching: find.textContaining('30 songs'),
+      ),
+      matching: find.byType(RichText),
+    );
+    expect(t.renderObject<RenderParagraph>(count).didExceedMaxLines, isFalse);
+    expect(
+      t
+          .getTopLeft(
+            find.descendant(
+              of: find.byType(KListSortFilterBar),
+              matching: find.byType(KTonalToggleButton),
+            ),
+          )
+          .dy,
+      greaterThanOrEqualTo(t.getBottomLeft(count).dy),
+    );
+    final scroller = t.widget<KFastScroller>(find.byType(KFastScroller));
+    final controller = scroller.controller;
+    controller.jumpTo(
+      scroller.targets.offsetOf(8, controller.position.maxScrollExtent)!,
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    final bar = t.getRect(find.byType(KListSortFilterBar));
+    expect(bar.height, greaterThan(40));
+    final tops = [
+      for (final e in find.byType(KMediaCard).evaluate())
+        t.getTopLeft(find.byWidget(e.widget)).dy,
+    ];
+    expect(tops, contains(moreOrLessEquals(bar.bottom, epsilon: 1)));
   });
 }

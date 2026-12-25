@@ -77,7 +77,7 @@ class CloudAccountListPage extends ConsumerWidget {
     };
     void add() => context.push('${kind.accountsPath}/add');
     return CloudAccountPage(
-      title: kind.shortTitle,
+      title: kind.shortTitle(context),
       subtitle: l.cloudAccounts(rows.length),
       actions: [
         KIconButton(icon: KIcons.add, tooltip: l.cloudAdd, onPressed: add),
@@ -95,7 +95,7 @@ class CloudAccountListPage extends ConsumerWidget {
         else if (rows.isEmpty)
           KEmpty(
             icon: kind.icon,
-            message: l.cloudEmpty(kind.shortTitle),
+            message: l.cloudEmpty(kind.shortTitle(context)),
             action: FilledButton.tonal(onPressed: add, child: Text(l.cloudAdd)),
           )
         else

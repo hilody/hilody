@@ -2440,6 +2440,12 @@ abstract class AppLocalizations {
   /// **'Folders'**
   String get libraryTabFolders;
 
+  /// No description provided for @libraryTabOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get libraryTabOffline;
+
   /// No description provided for @libraryNavFavorites.
   ///
   /// In en, this message translates to:

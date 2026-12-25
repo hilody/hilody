@@ -39,7 +39,10 @@ List<Widget> shelfSlivers(
   String? onlyLabel,
 }) {
   final l10n = AppLocalizations.of(context);
-  final width = KLayout.shelfCard(FormFactor.of(context));
+  final width = KLayout.shelfCard(
+    FormFactor.of(context),
+    MediaQuery.textScalerOf(context),
+  );
   final scaler = MediaQuery.textScalerOf(context);
   final queue = shelfTracks(section);
   final footer = onlineCardFooterExtent(scaler, section.cards);

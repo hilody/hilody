@@ -611,5 +611,5 @@ void main() {
     expect(_row(tester).height, 164);
     expect(tester.takeException(), isNull);
     await _finish(tester);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

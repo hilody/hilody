@@ -61,6 +61,7 @@ class ChatHistoryHeader extends ConsumerWidget {
             Expanded(
               child: Text(
                 l10n.aiChatHistoryTitle,
+                textScaler: pageTitleScaler(context),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: style,

@@ -1,6 +1,7 @@
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/large_text.dart';
 import '../../theme/k_row_colors.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
@@ -9,8 +10,9 @@ import 'k_media_card_frame.dart'
     show KMediaCardCoverCheck, KMediaPlayingStripe, kMediaTitle;
 
 /// Tile of an album or artist grid: a square cover (or a round photo) as wide
-/// as the tile, a title and a subtitle under it. Both texts take one line, so
-/// every tile of a grid is [footerExtent] taller than it is wide (give that to
+/// as the tile, a title and a subtitle under it. Both texts take one line (the
+/// title up to two from `kBigTextScale`), so every tile of a grid is
+/// [footerExtent] taller than it is wide (give that to
 /// `KCollectionGrid.footerExtent`).
 ///
 /// [filled] draws the album card: a faint `onSurface` fill with rounded
@@ -151,14 +153,15 @@ class KGridCard extends StatelessWidget {
     bool filled = false,
     bool detail = false,
   }) {
+    final titleLines = isBigText(scaler) ? 2 : 1;
     if (!filled) {
       return _gap +
-          _lineExtent(scaler, _titleSize, _lineHeight) +
+          _lineExtent(scaler, _titleSize, _lineHeight) * titleLines +
           _lineExtent(scaler, _subtitleSize, _lineHeight);
     }
     // Top inset + cover = tile width - filledInset; then gap, lines, bottom.
     return _gap +
-        _lineExtent(scaler, _titleSize, _filledTitleHeight) +
+        _lineExtent(scaler, _titleSize, _filledTitleHeight) * titleLines +
         _lineExtent(scaler, _subtitleSize, _filledSubtitleHeight) *
             (detail ? 2 : 1) +
         _filledBottom -
@@ -211,6 +214,7 @@ class KGridCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: scheme.onSurface,
                 ),
+                maxLines: isBigText(MediaQuery.textScalerOf(context)) ? 2 : 1,
               ),
               _line(
                 context,
@@ -337,6 +341,10 @@ class KGridCard extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: titleInk,
                                 ),
+                                maxLines:
+                                    isBigText(MediaQuery.textScalerOf(context))
+                                    ? 2
+                                    : 1,
                               ),
                             ),
                             // The error ink goes by slot: the two lines can
@@ -385,25 +393,33 @@ class KGridCard extends StatelessWidget {
     BuildContext context,
     String text,
     TextAlign align,
-    TextStyle? style,
-  ) => SizedBox(
-    width: double.infinity,
-    height: style == null
-        ? null
-        : _lineExtent(
-            MediaQuery.textScalerOf(context),
-            style.fontSize!,
-            style.height!,
-          ),
-    child: Text(
+    TextStyle? style, {
+    int maxLines = 1,
+  }) {
+    final line = Text(
       text,
-      maxLines: 1,
+      maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       textAlign: align,
       style: style,
       strutStyle: style == null
           ? null
           : StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-    ),
-  );
+    );
+    if (style == null) return SizedBox(width: double.infinity, child: line);
+    final extent = _lineExtent(
+      MediaQuery.textScalerOf(context),
+      style.fontSize!,
+      style.height!,
+    );
+    // A short title of two allowed lines takes one, so the subtitle follows.
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: maxLines == 1 ? extent : 0,
+        maxHeight: extent * maxLines,
+      ),
+      child: line,
+    );
+  }
 }

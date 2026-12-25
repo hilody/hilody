@@ -24,10 +24,8 @@ class CloudEmptyAccountsView extends StatelessWidget {
     return KEmpty(
       aboveDock: true,
       icon: kind.icon,
-      title: l10n.cloudEmpty(kind.shortTitle),
-      message: kind == CloudKind.subsonic
-          ? l10n.cloudEmptySubsonicDesc
-          : l10n.cloudEmptyWebdavDesc,
+      title: l10n.cloudEmpty(kind.shortTitle(context)),
+      message: kind.entry.emptyText(context),
       actions: [
         FilledButton.icon(
           onPressed: onAddAccount,
@@ -136,7 +134,7 @@ class CloudServerBusyNotice extends StatelessWidget {
       child: KInlineNotice(
         icon: KIcons.duration,
         title: l10n.cloudServerBusyTitle(accountName),
-        message: kind.primaryBrowseView == CloudBrowseView.library
+        message: kind.traits.browseView == CloudBrowseView.library
             ? l10n.cloudServerBusyLibraryMessage
             : l10n.cloudServerBusyFolderMessage,
       ),

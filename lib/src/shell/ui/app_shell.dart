@@ -9,6 +9,10 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
+import '../../library/domain/library_tabs.dart';
+import '../../library/state/library_tabs_providers.dart';
+import '../../library/ui/library_browse_registration.dart';
+import '../../library/ui/library_locations.dart';
 import '../../library/ui/saved_queues/live_queue_row.dart';
 import '../../platform/domain/system_accent.dart';
 import '../../platform/state/app_wallpaper_seed.dart';
@@ -89,13 +93,39 @@ class _AppShellState extends ConsumerState<AppShell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final router = GoRouter.of(context);
-    _history ??= NavHistory(router);
+    if (_history == null) {
+      _history = NavHistory(router);
+      ref.listenManual(offlineTabShownProvider, (_, shown) {
+        _history!.gone = shown ? null : _offlineLocation;
+        if (!shown) _leaveGoneTab();
+      }, fireImmediately: true);
+    }
     if (!identical(router, _router)) {
       _router?.routerDelegate.removeListener(_onRoute);
       _router = router..routerDelegate.addListener(_onRoute);
       _syncChatPageLocation();
     }
   }
+
+  static final _offlineLocation = LibraryLocations.list(LibraryTab.offline);
+
+  /// Moves off the Offline list when its tab is gone, only while it is the top
+  /// page of the whole app: under another page, the chat included, it waits for
+  /// the route change that uncovers it. Checked after the frame.
+  void _leaveGoneTab() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final router = _router;
+      if (!mounted || router == null || !_onOfflineList(router)) return;
+      if (ref.read(offlineTabShownProvider)) return;
+      router.go(
+        LibraryLocations.list(ref.read(visibleLibraryTabsProvider).first),
+      );
+    });
+  }
+
+  bool _onOfflineList(GoRouter router) =>
+      router.routerDelegate.currentConfiguration.last.matchedLocation ==
+      _offlineLocation;
 
   /// Tells the chat which page it covers (desktop: the page beside the
   /// panel, live; phone: `nowPlayingPath` while the player panel is open, else
@@ -121,6 +151,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final router = _router;
     if (!mounted || router == null) return;
     _syncChatPageLocation();
+    if (_onOfflineList(router)) _leaveGoneTab();
     if (FormFactor.of(context) == FormFactor.desktop && chatPageOnTop(router)) {
       _chatToPanel();
     }
@@ -208,6 +239,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, _) {
       _syncChatPageLocation(mobile: mobile);
     });
+    // The Offline list is in the sidebar only while its tab exists.
+    final offline = ref.watch(offlineTabShownProvider);
+    final navItems = [
+      for (final i in registry.navItems)
+        if (offline || i.id != libraryNavId(LibraryTab.offline)) i,
+    ];
     return AiPlayContextLabelSync(
       child: PlaybackNoticeListener(
         key: _notices,
@@ -223,13 +260,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: switch (FormFactor.of(context)) {
             FormFactor.desktop => DesktopShell(
               navigationShell: widget.navigationShell,
-              items: registry.navItems,
+              items: navItems,
               history: _history!,
             ),
             FormFactor.mobile => MobileShell(
               navigationShell: widget.navigationShell,
               items: registry.branchNavItems,
-              sidebarItems: registry.navItems,
+              sidebarItems: navItems,
             ),
           },
         ),

@@ -272,6 +272,7 @@ Widget fastScrollGrid({
   double footerExtent = 0,
   double spacing = KSpace.x3,
   EdgeInsets padding = const EdgeInsets.symmetric(horizontal: KSpace.x4),
+  bool widenForBigText = true,
 }) => KFastScrollTarget(
   controller: target,
   sliver: KCollectionGrid(
@@ -284,6 +285,7 @@ Widget fastScrollGrid({
     footerExtent: footerExtent,
     spacing: spacing,
     padding: padding,
+    widenForBigText: widenForBigText,
     itemBuilder: (context, i) =>
         KFastScrollRowFocus(index: i, child: itemBuilder(context, i)),
   ),

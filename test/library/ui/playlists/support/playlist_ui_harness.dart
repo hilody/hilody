@@ -52,6 +52,7 @@ class PlaylistUiHarness {
     bool disableAnimations = false,
     double textScale = 1,
     TextScaler? textScaler,
+    Locale locale = const Locale('en'),
     List<Override> overrides = const [],
     SettingsStore? settings,
   }) async {
@@ -111,8 +112,11 @@ class PlaylistUiHarness {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp.router(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          locale: locale,
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
           builder: (context, child) => MediaQuery(

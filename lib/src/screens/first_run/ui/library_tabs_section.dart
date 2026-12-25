@@ -11,7 +11,7 @@ import 'setup_mode.dart';
 
 final _log = Logger('screens.first_run');
 
-/// The six library tabs: switch each on or off, drag to reorder. The last
+/// The library tabs: switch each on or off, drag to reorder. The last
 /// enabled tab cannot be switched off. In [SetupMode.settings] the caption
 /// also says where tabs show on this shell.
 class LibraryTabsSection extends ConsumerWidget {
@@ -24,6 +24,7 @@ class LibraryTabsSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final config = ref.watch(libraryTabsProvider);
     final notifier = ref.read(libraryTabsProvider.notifier);
+    final tabs = ref.watch(existingLibraryTabsProvider);
     final settingsHint = FormFactor.of(context) == FormFactor.desktop
         ? l10n.settingsLibraryTabsHintDesktop
         : l10n.settingsLibraryTabsHintMobile;
@@ -39,7 +40,7 @@ class LibraryTabsSection extends ConsumerWidget {
           dragLabel: l10n.scanSetupTabDrag,
           lockedLabel: l10n.scanSetupTabLocked,
           items: [
-            for (final tab in config.order)
+            for (final tab in tabs)
               ReorderableToggleItem(
                 value: tab,
                 title: Text(libraryTabLabel(l10n, tab)),
@@ -47,7 +48,12 @@ class LibraryTabsSection extends ConsumerWidget {
                 switchLabel: l10n.scanSetupTabShow(libraryTabLabel(l10n, tab)),
               ),
           ],
-          onReorder: (from, to) => notifier.reorder(from, to),
+          // The rows leave out a tab that does not exist now; the stored
+          // order holds it, so move by the rows' own places in that order.
+          onReorder: (from, to) => notifier.reorder(
+            config.order.indexOf(tabs[from]),
+            config.order.indexOf(tabs[to]),
+          ),
           onToggle: (tab, on) async {
             try {
               await notifier.setEnabled(tab, on);
