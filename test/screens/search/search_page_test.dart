@@ -349,4 +349,28 @@ void main() {
       await h.end();
     });
   }
+
+  testWidgets('a late album shelf does not move the list', (tester) async {
+    tester.view.physicalSize = const Size(1280, 500);
+    tester.view.devicePixelRatio = 1;
+    final h = await pumpSearch(tester, songs: 8);
+    tester.view.physicalSize = const Size(1280, 500);
+    final albums = h.search.heldAlbums = Completer<LibraryKeyMatches>();
+    await tester.enterText(h.field, 'song');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    await tester.pump();
+    double offset() => tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!
+        .offset;
+    await tester.drag(find.text('Song 3'), const Offset(0, -150));
+    await tester.pump(const Duration(seconds: 1));
+    final before = offset();
+    expect(before, greaterThan(0));
+    albums.complete(LibraryKeyMatches(const [], 0));
+    await tester.pumpAndSettle();
+    expect(offset(), before);
+    await h.end();
+  });
 }
