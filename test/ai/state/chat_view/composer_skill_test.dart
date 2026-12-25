@@ -7,15 +7,18 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 
 import '../../../support/async_settle.dart';
 import '../../domain/tools/fake_tool_env.dart';
+import '../../support/store_skill_packs.dart';
 import '../chat_harness.dart';
 
 class _GatedStore extends ConversationStore {
@@ -300,6 +303,32 @@ void main() {
     watchActive();
     expect(await activeName(), isNull);
   });
+
+  test(
+    'an installed skill is chosen, followed and gone once removed',
+    () async {
+      final rows = t.container.read(storeSkillRowsProvider);
+      await rows.insert(storeSkillPack());
+      final id = storeSkillInstallId(storeSkillRepo, 'run');
+      watchActive();
+      choices().choose(openId(), SkillChoice.skill(id));
+      expect(await activeName(), 'Running');
+      await t.sendAndWait('hi');
+
+      // The chip follows the sent message once the choice is forgotten.
+      choices().remove(openId());
+      await pumpEventQueue();
+      expect(await activeName(), 'Running');
+
+      await rows.update(storeSkillPack(version: 2), fromVersion: 1);
+      await t.sendAndWait('again');
+      expect(jsonEncode(t.engine.inputs.last['messages']), contains('v2'));
+
+      await rows.delete(id);
+      await pumpEventQueue();
+      expect(await activeName(), isNull);
+    },
+  );
 
   test('a loading skill is not no skill and the send waits', () async {
     await pick('DJ');

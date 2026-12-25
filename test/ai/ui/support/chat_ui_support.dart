@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
@@ -426,6 +427,17 @@ final fakeSkillsProvider = NotifierProvider<FakeSkills, List<AiSkill>>(
   FakeSkills.new,
 );
 
+/// The installed repository skills of every chat screen test.
+class FakeStoreSkills extends Notifier<List<StoreSkill>> {
+  @override
+  List<StoreSkill> build() => const [];
+
+  void set(List<StoreSkill> skills) => state = skills;
+}
+
+final fakeStoreSkillsProvider =
+    NotifierProvider<FakeStoreSkills, List<StoreSkill>>(FakeStoreSkills.new);
+
 /// Reads the skill of the latest user message of a conversation (below
 /// `beforeSeq` when given); a test overrides it to answer, or to hold.
 final fakeLatestSkillProvider =
@@ -443,7 +455,9 @@ List<Override> chatUiOverrides({
 }) => [
   chatSessionProvider.overrideWith(() => session),
   aiSkillsProvider.overrideWith((ref) async => ref.watch(fakeSkillsProvider)),
-  storeSkillsProvider.overrideWith((ref) async => const []),
+  storeSkillsProvider.overrideWith(
+    (ref) async => ref.watch(fakeStoreSkillsProvider),
+  ),
   latestUserSkillProvider.overrideWith(
     (ref, key) => ref.watch(fakeLatestSkillProvider)(key.$1, key.$2),
   ),

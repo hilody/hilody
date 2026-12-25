@@ -21,12 +21,26 @@ final aiSkillsProvider = FutureProvider<List<AiSkill>>((ref) async {
   final store = ref.watch(aiSkillStoreProvider);
   final sub = store.changes.listen((_) => ref.invalidateSelf());
   ref.onDispose(() => unawaited(sub.cancel()));
-  final skills = await store.all();
-  return skills..sort((a, b) {
-    final byFold = foldDiacritics(a.name).compareTo(foldDiacritics(b.name));
-    // List.sort is not stable: "Lời" and "Lối" would swap places.
-    return byFold != 0 ? byFold : a.name.compareTo(b.name);
-  });
+  return (await store.all())..sort(_byName);
+}, retry: (_, _) => null);
+
+int _byName(AiSkill a, AiSkill b) {
+  final byFold = foldDiacritics(a.name).compareTo(foldDiacritics(b.name));
+  // List.sort is not stable: "Lời" and "Lối" would swap places.
+  return byFold != 0 ? byFold : a.name.compareTo(b.name);
+}
+
+/// The skills the chat offers: the user's and the installed ones, by name. An
+/// error of either list is an error: an unread list is not an empty one.
+final chatSkillsProvider = FutureProvider<List<AiSkill>>((ref) async {
+  // Both watched before the first wait.
+  final lists = await Future.wait([
+    ref.watch(aiSkillsProvider.future),
+    ref
+        .watch(storeSkillsProvider.future)
+        .then((installed) => [for (final s in installed) s.skill]),
+  ]);
+  return [...lists.first, ...lists.last]..sort(_byName);
 }, retry: (_, _) => null);
 
 /// How many skills there are, installed ones included, and how many of the
