@@ -25,6 +25,7 @@ class HomeShelf<T> extends StatelessWidget {
     required this.onSeeAll,
     required this.card,
     this.below,
+    this.gutter,
   });
 
   final String title;
@@ -39,6 +40,9 @@ class HomeShelf<T> extends StatelessWidget {
 
   /// Under the title (the Mới thêm chips).
   final Widget? below;
+
+  /// Side padding inside the scrolling row; null: the page gutter.
+  final double? gutter;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +66,9 @@ class HomeShelf<T> extends StatelessWidget {
         itemCount: loaded?.length ?? 0,
         itemWidth: width,
         height: width + footer,
-        padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+        padding: EdgeInsets.symmetric(
+          horizontal: gutter ?? libraryGutter(context),
+        ),
         onSeeAll: onSeeAll,
         seeAllTooltip: l10n.libraryShelfSeeAll,
         seeAllLabel: l10n.onlineSeeAllOf(title),

@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/screens/home/ui/home_shelf.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_playback_commands.dart';
 import 'search_test_support.dart';
@@ -164,6 +168,24 @@ void main() {
     expect(h.search.calls.last, 'q3');
     expect(h.fieldFocus.hasFocus, isFalse);
     expect(h.history.first, 'q3');
+    await h.end();
+  });
+
+  testWidgets('desktop: shelves stop where the song rows do', (tester) async {
+    final h = await pumpSearch(tester, width: 1400);
+    h.search.albumCount = 30;
+    h.search.artistCount = 30;
+    await h.type('song');
+    final row = tester.getRect(find.byType(SongTile).first);
+    for (final shelf in [
+      find.byType(HomeShelf<AlbumSummary>),
+      find.byType(HomeShelf<ArtistSummary>),
+    ]) {
+      final cards = tester.getRect(
+        find.descendant(of: shelf, matching: find.byType(Scrollable)).first,
+      );
+      expect((cards.left, cards.right), (row.left, row.right));
+    }
     await h.end();
   });
 }

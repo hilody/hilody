@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,8 @@ class FakeSearch implements LibrarySearch {
   Completer<LibraryKeyMatches>? heldAlbums;
   bool failSongs = false;
   bool failAlbums = false;
+  int albumCount = 1;
+  int artistCount = 0;
 
   int songReads(String query) => calls.where((c) => c == query).length;
 
@@ -44,14 +47,20 @@ class FakeSearch implements LibrarySearch {
   }) async {
     if (failAlbums) throw StateError('albums');
     return heldAlbums?.future ??
-        LibraryKeyMatches([AlbumKey('a', query).encode()], 1);
+        LibraryKeyMatches([
+          for (var i = 0; i < min(albumCount, librarySearchCardLimit); i++)
+            AlbumKey('a', i == 0 ? query : '$query $i').encode(),
+        ], albumCount);
   }
 
   @override
   Future<LibraryKeyMatches?> artists(
     String query, {
     bool Function()? stillWanted,
-  }) async => LibraryKeyMatches.empty;
+  }) async => LibraryKeyMatches([
+    for (var i = 0; i < min(artistCount, librarySearchCardLimit); i++)
+      ArtistKey('$query $i').encode(),
+  ], artistCount);
 
   @override
   Future<List<AlbumSummary>> albumCards(List<String> keys) async => [
@@ -69,7 +78,17 @@ class FakeSearch implements LibrarySearch {
   ];
 
   @override
-  Future<List<ArtistSummary>> artistCards(List<String> keys) async => const [];
+  Future<List<ArtistSummary>> artistCards(List<String> keys) async => [
+    for (final key in keys)
+      ArtistSummary(
+        key: key,
+        name: 'Artist ${ArtistKey.decode(key)!.key}',
+        trackCount: 1,
+        albumCount: 1,
+        durationMs: 1000,
+        coverKey: null,
+      ),
+  ];
 }
 
 class SearchHost {

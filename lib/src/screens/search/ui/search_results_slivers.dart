@@ -206,6 +206,7 @@ class SearchResults {
           ),
           songs(limit: _allSongRows),
           _shelf(
+            context,
             l10n,
             _albums,
             name: l10n.libraryTabAlbums,
@@ -216,6 +217,7 @@ class SearchResults {
             card: (a) => AlbumCard(album: a, onOpened: onUsed),
           ),
           _shelf(
+            context,
             l10n,
             _artists,
             name: l10n.libraryTabArtists,
@@ -299,6 +301,7 @@ class SearchResults {
   }
 
   Widget _shelf<T>(
+    BuildContext context,
     AppLocalizations l10n,
     _Cards<T> cards, {
     required String name,
@@ -315,15 +318,24 @@ class SearchResults {
     }
     if (cards.total == 0) return const SliverToBoxAdapter();
     final loading = cards.total == null || cards.rows == null;
-    return SliverToBoxAdapter(
-      child: HomeShelf<T>(
-        title: loading ? name : '$name ${cards.total}',
-        kind: cardKind,
-        rows: loading ? null : cards.rows,
-        loading: loading,
-        emptyText: null,
-        onSeeAll: loading ? null : onSeeAll,
-        card: (context, rows, i) => card(rows[i]),
+    // Desktop: the cards stop where the song rows do, inside the column's
+    // gutter. Mobile rows are full width, so the shelf is too.
+    final inset = FormFactor.of(context) == FormFactor.desktop
+        ? libraryGutter(context)
+        : 0.0;
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      sliver: SliverToBoxAdapter(
+        child: HomeShelf<T>(
+          gutter: inset > 0 ? 0 : null,
+          title: loading ? name : '$name ${cards.total}',
+          kind: cardKind,
+          rows: loading ? null : cards.rows,
+          loading: loading,
+          emptyText: null,
+          onSeeAll: loading ? null : onSeeAll,
+          card: (context, rows, i) => card(rows[i]),
+        ),
       ),
     );
   }
