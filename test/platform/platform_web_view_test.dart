@@ -908,11 +908,13 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('iOS: the app says why a page may use the camera', () {
-    // Without these iOS ends the app when "Take Photo or Video" is chosen.
+  test('iOS: the app says why a page may use camera and photos', () {
+    // Without these iOS ends the app when "Take Photo or Video" is chosen for
+    // a file field, or "Save to Photos" on a picture.
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     expect(plist, contains('<key>NSCameraUsageDescription</key>'));
     expect(plist, contains('<key>NSMicrophoneUsageDescription</key>'));
+    expect(plist, contains('<key>NSPhotoLibraryAddUsageDescription</key>'));
   });
 
   testWidgets('removing the widget destroys the view', (tester) async {

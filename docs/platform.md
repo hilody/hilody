@@ -124,7 +124,9 @@ Key iOS configuration and lifecycle invariants:
   `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` (exposes the
   Hilody folder in the Files app), `NSPhotoLibraryUsageDescription`,
   `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` (the file field of
-  an in-app web page offers "Take Photo or Video"; without them iOS ends the app),
+  an in-app web page offers "Take Photo or Video"),
+  `NSPhotoLibraryAddUsageDescription` ("Save to Photos" on a picture of the page;
+  without these three iOS ends the app),
   and `NSLocalNetworkUsageDescription` (LAN user sources; refusal surfaces as
   `unreachable`).
 - `lib/hilody_ios_start.dart` (`recoverOldDatabase`) protects user music in

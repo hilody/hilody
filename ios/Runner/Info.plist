@@ -34,6 +34,8 @@
 	<string>Trang web bạn mở trong Hilody dùng camera khi bạn chọn chụp ảnh hoặc quay video để tải lên.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Trang web bạn mở trong Hilody dùng micro khi bạn chọn quay video để tải lên.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Hilody lưu ảnh vào thư viện khi bạn chọn lưu một ảnh từ trang web đang mở.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Hilody cho phép bạn chọn ảnh từ thư viện để làm ảnh bìa nghệ sĩ hoặc album.</string>
 	<key>NSLocalNetworkUsageDescription</key>
