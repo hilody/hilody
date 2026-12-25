@@ -232,6 +232,9 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+        // The page leaves a frame after the dialog is gone.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
 
         expect(fixture.skinOps.removedIds, [neon.installId]);
         expect(find.byType(SkinPreviewPage), findsNothing);
