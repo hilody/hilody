@@ -88,11 +88,11 @@ void main() {
   });
 
   group('desktop is unchanged', () {
-    testWidgets('no bottom bar, no magnifier while Search is empty; Settings '
-        'at the sidebar foot', (tester) async {
+    testWidgets('no bottom bar; Search stays in the top bar and Settings at '
+        'the sidebar foot', (tester) async {
       await pumpHilodyApp(tester, width: 1400, height: 900);
       expect(bottomBar(), findsNothing);
-      expect(byIconButton('Search'), findsNothing);
+      expect(byIconButton('Search'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
     });
   });
