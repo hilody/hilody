@@ -233,6 +233,31 @@ void main() {
     expect(rig.screenOpen, isFalse);
   });
 
+  testWidgets('the address is shown before the page arrives', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+
+    expect(find.textContaining('example.com'), findsOneWidget);
+    expect(byIconButton('Hilody cannot open this page'), findsOneWidget);
+  });
+
+  testWidgets('a bad certificate of another host changes nothing', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    await rig.view.params.onReceivedServerTrustAuthRequest!(
+      rig.view.controller,
+      ServerTrustChallenge(
+        protectionSpace: URLProtectionSpace(host: 'pictures.test'),
+      ),
+    );
+    await rig.settle();
+
+    expect(find.text('Connection is not secure'), findsNothing);
+  });
+
   testWidgets('■ and a blocked intent link show no error page', (tester) async {
     final rig = WebRig(tester);
     await rig.open();
@@ -264,7 +289,14 @@ void main() {
     await rig.open();
     await rig.commit(homeUrl);
 
-    for (final name in ['Close', 'Reload', 'Back', 'Home · Coming soon']) {
+    for (final name in [
+      'Close',
+      'Reload',
+      'Back',
+      'Home · Coming soon',
+      'Hilody cannot open this page',
+      'Options',
+    ]) {
       expect(byIconButton(name), findsOneWidget, reason: name);
     }
   });
