@@ -39,7 +39,7 @@ void main() {
     final again = container();
     expect(again.read(libraryTabsProvider).order.first, LibraryTab.folders);
     await expectLater(
-      c.read(libraryTabsProvider.notifier).reorder(0, 6),
+      c.read(libraryTabsProvider.notifier).reorder(0, 7),
       throwsRangeError,
     );
   });
@@ -80,6 +80,7 @@ void main() {
         LibraryTab.artists,
         LibraryTab.genres,
         LibraryTab.languages,
+        LibraryTab.offline,
       ]);
       expect(config.visible, [LibraryTab.albums]);
     },
@@ -97,6 +98,38 @@ void main() {
     });
     expect(future.visible, contains(LibraryTab.folders));
     expect(future.visible, isNot(contains(LibraryTab.genres)));
+  });
+
+  test(
+    'without an extension a stored configuration shows the six tabs',
+    () async {
+      await store.write('library.tabs', {
+        'order': [
+          'songs',
+          'albums',
+          'artists',
+          'genres',
+          'languages',
+          'folders',
+        ],
+        'disabled': <String>[],
+      });
+      final c = container();
+      expect(
+        c.read(visibleLibraryTabsProvider),
+        LibraryTab.values.sublist(0, 6),
+      );
+      expect(c.read(existingLibraryTabsProvider), hasLength(6));
+    },
+  );
+
+  test('songs shows when the only enabled tab does not exist', () async {
+    final c = container();
+    final n = c.read(libraryTabsProvider.notifier);
+    for (final t in LibraryTab.values) {
+      if (t != LibraryTab.offline) await n.setEnabled(t, false);
+    }
+    expect(c.read(visibleLibraryTabsProvider), [LibraryTab.songs]);
   });
 
   test('decode: empty or absent enabled enables all; non-map is rejected', () {

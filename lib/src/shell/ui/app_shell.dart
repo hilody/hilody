@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../library/domain/library_tabs.dart';
+import '../../library/state/library_tabs_providers.dart';
+import '../../library/ui/library_browse_registration.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
@@ -205,6 +208,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, _) {
       _syncChatPageLocation(mobile: mobile);
     });
+    // The Offline list is in the sidebar only while its tab exists.
+    final offline = ref.watch(offlineTabShownProvider);
+    final navItems = [
+      for (final i in registry.navItems)
+        if (offline || i.id != libraryNavId(LibraryTab.offline)) i,
+    ];
     return AiPlayContextLabelSync(
       child: PlaybackNoticeListener(
         key: _notices,
@@ -212,13 +221,13 @@ class _AppShellState extends ConsumerState<AppShell> {
         child: switch (FormFactor.of(context)) {
           FormFactor.desktop => DesktopShell(
             navigationShell: widget.navigationShell,
-            items: registry.navItems,
+            items: navItems,
             history: _history!,
           ),
           FormFactor.mobile => MobileShell(
             navigationShell: widget.navigationShell,
             items: registry.branchNavItems,
-            sidebarItems: registry.navItems,
+            sidebarItems: navItems,
           ),
         },
       ),

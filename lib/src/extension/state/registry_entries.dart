@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+
 import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
@@ -189,6 +191,10 @@ class LocalCopiesUi {
     this.rowMark,
     this.headerLine,
     this.removalNote,
+    this.libraryPage,
+    this.homeShelf,
+    this.settingsBlock,
+    this.available,
   });
 
   /// Menu rows for [target], worded in [locale]; empty = no row.
@@ -207,6 +213,20 @@ class LocalCopiesUi {
   /// The line in the dialog that removes the account [sourceUid]. Same rule
   /// as [rowMark].
   final Widget Function(BuildContext context, String sourceUid)? removalNote;
+
+  /// The body of the Offline tab of the Library; the app draws the page header
+  /// and the tab row above it.
+  final WidgetBuilder? libraryPage;
+
+  /// The shelf of Home, right after Recently played.
+  final WidgetBuilder? homeShelf;
+
+  /// The block of Settings › Library, under the cloud block.
+  final WidgetBuilder? settingsBlock;
+
+  /// Whether there is anything to show at the three places above. Read at any
+  /// time, so it must never wait or throw; null or false draws none of them.
+  final ValueListenable<bool>? available;
 }
 
 /// What the user points at. The app builds it; the extension only reads it.

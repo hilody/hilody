@@ -33,7 +33,7 @@ double libraryRowGutter(BuildContext context) =>
 double libraryBarGutter(BuildContext context) =>
     libraryRowGutter(context) + KMediaCard.sidePadding;
 
-/// Frame of one of the six list pages.
+/// Frame of one of the list pages.
 ///
 /// A root page: [PageHeader] without a back button, so the shell's header
 /// scope shows its own slots. Mobile adds the sub-tab row (tap or a drag of
@@ -78,7 +78,7 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
   void initState() {
     super.initState();
     final previous = ref.read(lastLibraryTabProvider);
-    final visible = ref.read(libraryTabsProvider).visible;
+    final visible = ref.read(visibleLibraryTabsProvider);
     final from = previous == null ? -1 : visible.indexOf(previous);
     final to = visible.indexOf(widget.tab);
     if (from >= 0 && to >= 0 && from != to) {
@@ -111,11 +111,29 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     if (tab != widget.tab) context.go(LibraryLocations.list(tab));
   }
 
+  /// Moves off a list that no longer exists, once it is the page on screen: a
+  /// `go` from behind another tab or a pushed page would pull the user back.
+  /// Coming back to the list rebuilds it, which calls this again.
+  void _leave(LibraryTab to) {
+    if (!TickerMode.valuesOf(context).enabled) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final top = GoRouter.of(context)
+          .routerDelegate
+          .currentConfiguration
+          .last
+          .matchedLocation;
+      if (top == LibraryLocations.list(widget.tab)) {
+        context.go(LibraryLocations.list(to));
+      }
+    });
+  }
+
   void _swipeEnd() {
     final distance = _drag;
     _drag = 0;
     if (distance.abs() <= _swipeDistance) return;
-    final visible = ref.read(libraryTabsProvider).visible;
+    final visible = ref.read(visibleLibraryTabsProvider);
     final index = visible.indexOf(widget.tab);
     if (index < 0) return;
     // Dragging left reveals the next tab.
@@ -129,7 +147,12 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final gutter = libraryGutter(context);
-    final visible = ref.watch(libraryTabsProvider.select((c) => c.visible));
+    final visible = ref.watch(visibleLibraryTabsProvider);
+    // The Offline list has its own empty state, and goes away with its tab.
+    final offline = widget.tab == LibraryTab.offline;
+    if (offline && !ref.watch(offlineTabShownProvider)) {
+      _leave(visible.first);
+    }
     final total = ref.watch(songCountProvider(const SongScope.all()));
     final scanning = ref.watch(
       scanStatusProvider.select((s) => s.value is ScanRunning),
@@ -137,7 +160,9 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final empty = total.value == 0 && !scanning;
 
     Widget body;
-    if (empty) {
+    if (offline) {
+      body = widget.child;
+    } else if (empty) {
       body = const LibraryEmptyState();
     } else if (total.hasError && !total.hasValue) {
       body = Center(

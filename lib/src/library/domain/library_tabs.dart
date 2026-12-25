@@ -1,7 +1,10 @@
 import 'package:collection/collection.dart';
 
 /// The sub-lists of the Library page.
-enum LibraryTab { songs, albums, artists, genres, languages, folders }
+///
+/// [offline] is shown only while the local copies have something to show, so
+/// read the tabs on screen from `visibleLibraryTabsProvider`, not [LibraryTabsConfig.visible].
+enum LibraryTab { songs, albums, artists, genres, languages, folders, offline }
 
 /// Order and visibility of the library tabs. Immutable; [order] holds every
 /// tab exactly once and at least one tab is enabled. The constructor is not
