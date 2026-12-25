@@ -37,6 +37,7 @@ final _favorites = _opt('Favorites', 'Yêu thích');
 /// query it is given lands in [queries].
 MultiSelectionFilter _filter([List<String>? queries]) => MultiSelectionFilter(
   hint: 'Filter',
+  noMatch: 'No match',
   matcher: (query) {
     queries?.add(query);
     return (text) => text.toLowerCase().contains(query.toLowerCase());
@@ -53,7 +54,7 @@ Widget _opener(
   List<SelectionOption<String>>? options,
   List<SelectionOption<String>> pinned = const [],
   Set<String> initial = const {},
-  MultiSelectionAction<String>? leadingAction,
+  MultiSelectionAction<String>? headerAction,
   MultiSelectionFilter? filter,
   Future<bool> Function(Set<String>)? confirm,
   Duration? confirmTimeout = const Duration(seconds: 10),
@@ -72,7 +73,7 @@ Widget _opener(
       options: options ?? _options,
       pinned: pinned,
       initial: initial,
-      leadingAction: leadingAction,
+      headerAction: headerAction,
       filter: filter,
       selectAllLabel: selectAllLabel,
       selectedCountLabel: selectAllLabel == null ? null : (n, t) => '$n / $t',
@@ -98,7 +99,7 @@ Future<_Run> _show(
   List<SelectionOption<String>>? options,
   List<SelectionOption<String>> pinned = const [],
   Set<String> initial = const {},
-  MultiSelectionAction<String>? leadingAction,
+  MultiSelectionAction<String>? headerAction,
   MultiSelectionFilter? filter,
   Future<bool> Function(Set<String>)? confirm,
   Duration? confirmTimeout = const Duration(seconds: 10),
@@ -119,7 +120,7 @@ Future<_Run> _show(
         options: options,
         pinned: pinned,
         initial: initial,
-        leadingAction: leadingAction,
+        headerAction: headerAction,
         filter: filter,
         confirm: confirm,
         confirmTimeout: confirmTimeout,
@@ -148,7 +149,13 @@ bool _checked(WidgetTester tester, String text) =>
         .state ==
     KCheckState.on;
 
-Finder get _confirmButton => find.byType(FilledButton);
+Finder get _confirmButton =>
+    find.byWidgetPredicate((w) => w.runtimeType == FilledButton);
+
+Finder get _button => find.ancestor(
+  of: find.text('New playlist'),
+  matching: find.bySubtype<ButtonStyleButton>(),
+);
 
 bool _confirmEnabled(WidgetTester tester) =>
     tester.widget<FilledButton>(_confirmButton).onPressed != null;
@@ -274,30 +281,33 @@ void main() {
   });
 
   group('row order', () {
-    testWidgets('pinned, divider, action, added row, options', (tester) async {
-      final created = <String>[];
-      await _show(
-        tester,
-        pinned: [_favorites],
-        leadingAction: _action(created),
-      );
-      await tester.tap(find.text('New playlist'));
-      await tester.pumpAndSettle();
-      final ys = [
-        _y(tester, _row('Favorites')),
-        _y(tester, find.byType(Divider)),
-        _y(tester, find.text('New playlist')),
-        _y(tester, _row('New0')),
-        _y(tester, _row('Rock')),
-      ];
-      expect(ys, orderedEquals([...ys]..sort()));
-      expect(ys.toSet().length, ys.length);
-      expect(_checked(tester, 'New0'), isTrue, reason: 'inserted, selected');
-    });
+    testWidgets(
+      'button in the header, then pinned, divider, added row, options',
+      (tester) async {
+        final created = <String>[];
+        await _show(
+          tester,
+          pinned: [_favorites],
+          headerAction: _action(created),
+        );
+        await tester.tap(find.text('New playlist'));
+        await tester.pumpAndSettle();
+        final ys = [
+          _y(tester, find.text('New playlist')),
+          _y(tester, _row('Favorites')),
+          _y(tester, find.byType(Divider)),
+          _y(tester, _row('New0')),
+          _y(tester, _row('Rock')),
+        ];
+        expect(ys, orderedEquals([...ys]..sort()));
+        expect(ys.toSet().length, ys.length);
+        expect(_checked(tester, 'New0'), isTrue, reason: 'inserted, selected');
+      },
+    );
 
     testWidgets('a second added row goes above the first', (tester) async {
       final created = <String>[];
-      await _show(tester, leadingAction: _action(created));
+      await _show(tester, headerAction: _action(created));
       await tester.tap(find.text('New playlist'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('New playlist'));
@@ -309,7 +319,7 @@ void main() {
     testWidgets('an action that returns null adds nothing', (tester) async {
       await _show(
         tester,
-        leadingAction: MultiSelectionAction<String>(
+        headerAction: MultiSelectionAction<String>(
           title: const Text('New playlist'),
           onPressed: (_) async => null,
         ),
@@ -319,9 +329,9 @@ void main() {
       expect(find.byType(SelectionRow), findsNWidgets(3));
     });
 
-    testWidgets('the action row is a button without a mark', (tester) async {
+    testWidgets('the header action is a button', (tester) async {
       final handle = tester.ensureSemantics();
-      await _show(tester, leadingAction: _action([]));
+      await _show(tester, headerAction: _action([]));
       expect(
         tester.getSemantics(find.text('New playlist')),
         isSemantics(
@@ -337,7 +347,7 @@ void main() {
     });
 
     testWidgets('no divider without a pinned row', (tester) async {
-      await _show(tester, leadingAction: _action([]));
+      await _show(tester, headerAction: _action([]));
       expect(find.byType(Divider), findsNothing);
     });
 
@@ -500,7 +510,119 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pumpAndSettle();
       expect(find.byType(SelectionRow), findsNothing);
+      expect(find.text('No match'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no match also shows once Favorites is hidden too', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        filter: _filter(),
+        pinned: [_favorites],
+        headerAction: _action([]),
+      );
+      await tester.enterText(find.byType(TextField), 'thích');
+      await tester.pumpAndSettle();
+      expect(find.text('No match'), findsNothing, reason: 'Favorites shows');
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(find.text('No match'), findsOneWidget);
+    });
+  });
+
+  group('header action', () {
+    final many = [for (var i = 0; i < 30; i++) _opt('Item $i', 'Item $i')];
+
+    testWidgets('stays put while the list scrolls', (tester) async {
+      await _show(tester, options: many, headerAction: _action([]));
+      final before = tester.getRect(_button);
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(_row('Item 0'), findsNothing, reason: 'the list did scroll');
+      expect(
+        tester.getRect(_button).top -
+            tester.getRect(find.byType(BottomSheet)).top,
+        before.top - 320,
+      );
+      expect(_button.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a created row clears the filter and scrolls to the top', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        size: _desktop,
+        options: many,
+        filter: _filter(),
+        headerAction: _action([]),
+      );
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.enterText(find.byType(TextField), 'Item 2');
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.tap(_button);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(_row('New0').hitTestable(), findsOneWidget);
+      expect(_checked(tester, 'New0'), isTrue);
+    });
+
+    testWidgets('is off while confirm runs', (tester) async {
+      final gate = Completer<bool>();
+      await _show(
+        tester,
+        confirm: (_) => gate.future,
+        headerAction: _action([]),
+      );
+      bool enabled() =>
+          tester.widget<ButtonStyleButton>(_button).onPressed != null;
+      await tester.tap(_row('Rock'));
+      await tester.pump();
+      expect(enabled(), isTrue);
+      await tester.tap(find.text('Add 1'));
+      await tester.pump();
+      expect(enabled(), isFalse);
+      gate.complete(false);
+      await tester.pumpAndSettle();
+      expect(enabled(), isTrue);
+    });
+
+    testWidgets('Tab goes button, close, filter, first row', (tester) async {
+      await _show(
+        tester,
+        size: _desktop,
+        filter: _filter(),
+        headerAction: _action([]),
+      );
+      bool focused(Finder f) {
+        final context = FocusManager.instance.primaryFocus!.context!;
+        final targets = f.evaluate().toSet();
+        var found = targets.contains(context);
+        context.visitAncestorElements((e) {
+          found = found || targets.contains(e);
+          return !found;
+        });
+        return found;
+      }
+
+      for (final target in [
+        _button,
+        byIconButton('Close'),
+        find.byType(TextField),
+        _row('Rock'),
+      ]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focused(target), isTrue, reason: '$target');
+      }
     });
   });
 
@@ -710,13 +832,13 @@ void main() {
         options: [playlist('Rock'), playlist('Jazz')],
         filter: _filter(),
         initial: {'Jazz'},
-        leadingAction: MultiSelectionAction(
+        headerAction: MultiSelectionAction(
           title: const Text('New playlist'),
           onPressed: (_) async => playlist('Chill'),
         ),
       );
       final before = tester.getRect(sheet).height;
-      expect(before, 456);
+      expect(before, 428);
       await tester.tap(find.text('New playlist'));
       await tester.pumpAndSettle();
       final after = tester.getRect(sheet).height;
@@ -728,30 +850,22 @@ void main() {
       expect(await run.result, {'Jazz', 'Chill'});
     });
 
-    testWidgets('mobile: cover and add tile align with title', (tester) async {
+    testWidgets('mobile: cover aligns with title, button with the edge', (
+      tester,
+    ) async {
       await _show(
         tester,
         options: [playlist('Rock')],
         initial: {'Rock'},
-        leadingAction: _action([]),
+        headerAction: _action([]),
       );
       final left = tester.getRect(find.text('Add to playlist')).left;
       final cover = tester
           .getRect(find.byKey(const ValueKey('cover Rock')))
           .left;
-      final tile = tester
-          .getRect(
-            find
-                .ancestor(
-                  of: find.byIcon(KIcons.add),
-                  matching: find.byType(DecoratedBox),
-                )
-                .first,
-          )
-          .left;
 
-      expect(tile, left);
       expect(cover, left);
+      expect(tester.getRect(_button).right, _phone.width - KSpace.x6);
       // The tint and the tap area still run from edge to edge.
       final row = tester.getRect(find.byType(KMediaCard));
       expect((row.left, row.right), (0, tester.view.physicalSize.width));
@@ -905,7 +1019,7 @@ void main() {
           textScale: 2,
           filter: _filter(),
           pinned: [_favorites],
-          leadingAction: _action([]),
+          headerAction: _action([]),
           title: const Text(
             'Thêm vào danh sách phát với một cái tên thật là dài dòng',
           ),
@@ -1006,7 +1120,7 @@ void main() {
     await _show(
       tester,
       options: [_opt('Rock', 'Rock')],
-      leadingAction: _action([]),
+      headerAction: _action([]),
       askDiscard: (_) async {
         asks++;
         return false;
@@ -1042,7 +1156,7 @@ void main() {
                 context,
                 title: const Text('Add to playlist'),
                 options: _options,
-                leadingAction: _action(created),
+                headerAction: _action(created),
                 onChanged: seen.add,
               ),
               child: const Text('open'),

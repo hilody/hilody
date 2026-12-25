@@ -22,8 +22,9 @@ export 'multi_selection_parts.dart' show MultiSelectionAction;
 /// `showMultiSelectionPicker` are thin frames around it.
 ///
 /// Row order: [banner], select-all, [pinned] rows, a divider (only while a
-/// pinned row is visible and a row follows), the [leadingAction] row, rows
-/// added by that action (newest first), [options], the empty note, [listFooter].
+/// pinned row is visible and a row or the empty note follows), rows added by the
+/// [headerAction] button of the header (newest first), [options], the empty
+/// note or the filter's no-match line, [listFooter].
 ///
 /// Picks are never pruned: a pick whose option is filtered out, reloaded away
 /// or disabled is kept and comes back with the option, but select-all, the
@@ -49,7 +50,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
     this.minSelectedNote,
     this.onChanged,
     this.initial = const {},
-    this.leadingAction,
+    this.headerAction,
     this.filter,
     this.confirm,
     this.confirmTimeout,
@@ -97,7 +98,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
   final String Function(Set<T> selected)? confirmLabel;
   final String? cancelLabel;
   final Set<T> initial;
-  final MultiSelectionAction<T>? leadingAction;
+  final MultiSelectionAction<T>? headerAction;
   final MultiSelectionFilter? filter;
   final Future<bool> Function(Set<T> selected)? confirm;
   final Duration? confirmTimeout;
@@ -132,6 +133,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
   final TextEditingController _filter = TextEditingController();
   final GlobalKey _filterKey = GlobalKey();
   final FocusNode _confirmFocus = FocusNode(debugLabel: 'confirm');
+  final ScrollController _scroll = ScrollController();
   String _query = '';
   bool _busy = false;
   bool _actionRunning = false;
@@ -152,6 +154,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
   @override
   void dispose() {
     _filter.dispose();
+    _scroll.dispose();
     _confirmFocus.dispose();
     super.dispose();
   }
@@ -163,7 +166,6 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
     chosen: _chosen,
     query: _query,
     filter: widget.filter,
-    action: widget.leadingAction,
     hasBanner: widget.banner != null,
     hasEmptyNote: widget.emptyNote != null,
     hasListFooter: widget.listFooter != null,
@@ -203,7 +205,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
   }
 
   Future<void> _runAction() async {
-    final action = widget.leadingAction;
+    final action = widget.headerAction;
     if (action == null || _actionRunning || _busy) return;
     setState(() => _actionRunning = true);
     SelectionOption<T>? created;
@@ -221,7 +223,12 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
         _added.insert(0, option);
       }
       _chosen.add(option.value);
+      // A typed filter could hide the new row: show the whole list, from the
+      // top.
+      _filter.clear();
+      _query = '';
     });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     if (widget.onChanged != null) {
       final after = {..._view().picks};
       final changed =
@@ -277,10 +284,8 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
       listFooter: widget.listFooter,
       index: i,
       busy: modalBusy,
-      actionBusy: _actionRunning,
       onToggle: _toggle,
       onToggleAll: _toggleAll,
-      onAction: _runAction,
       dense: widget.dense,
     );
     // A media row carries its own gap below.
@@ -293,6 +298,8 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
       busy: modalBusy,
       title: widget.title,
       subtitle: widget.subtitle,
+      action: widget.headerAction,
+      onAction: modalBusy || _actionRunning ? null : _runAction,
     );
     final filterField = widget.filter == null
         ? null
@@ -350,6 +357,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
           const padding = EdgeInsets.symmetric(vertical: KSpace.x2);
           final content = compact
               ? CustomScrollView(
+                  controller: _scroll,
                   shrinkWrap: true,
                   slivers: [
                     SliverToBoxAdapter(child: header),
@@ -375,6 +383,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
                     ?filterField,
                     Flexible(
                       child: ListView.separated(
+                        controller: _scroll,
                         shrinkWrap: true,
                         padding: padding,
                         itemCount: view.entries.length,

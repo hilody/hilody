@@ -27,7 +27,8 @@ void Function(BuildContext) _open(
       subtitle: c.subtitle,
       options: c.options,
       pinned: c.pinned,
-      leadingAction: c.leadingAction,
+      headerAction: c.headerAction,
+      emptyNote: c.emptyNote,
       filter: c.filter,
       footerNote: c.footerNote,
       cancelLabel: c.cancelLabel,
@@ -101,35 +102,44 @@ Future<void> _expand(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('order: Favorites, divider, new, playlists newest first; '
-      'no select-all', (tester) async {
-    final s = await _fixture(tester);
-    final c = await _content(tester, s);
-    final opened = _Opened();
-    await pumpOpener(tester, onOpen: _open(c, opened));
-    await openIt(tester);
-    await _expand(tester);
+  testWidgets(
+    'order: new in the header, Favorites, divider, playlists newest first; '
+    'no select-all',
+    (tester) async {
+      final s = await _fixture(tester);
+      final c = await _content(tester, s);
+      final opened = _Opened();
+      await pumpOpener(tester, onOpen: _open(c, opened));
+      await openIt(tester);
+      await _expand(tester);
 
-    final order = ['Favorites', 'New playlist…', 'List 2', 'List 1', 'List 0'];
-    final ys = [for (final t in order) _y(tester, find.text(t))];
-    expect(ys, [...ys]..sort(), reason: 'rows are in this order');
-    expect(find.byType(Divider), findsOneWidget);
-    expect(find.textContaining('Select all'), findsNothing);
-    expect(find.byType(KFilterField), findsNothing);
-    expect(
-      find.text(c.l10n.playlistPickerFavoritesHint),
-      findsNothing,
-      reason: 'the Favorites hint is not a visible line',
-    );
-    expect(c.pinned.single.hint, c.l10n.playlistPickerFavoritesHint);
-    // Favorites row uses the automatic cover, not the heart tile.
-    expect(find.byIcon(KIcons.heartFilled), findsNothing);
-    expect(c.options.every((o) => o.hint == null), isTrue);
-    expect(find.text('Add to playlist'), findsOneWidget);
-    expect(find.text('3 songs · Album'), findsOneWidget);
-  });
+      final order = [
+        'New playlist…',
+        'Favorites',
+        'List 2',
+        'List 1',
+        'List 0',
+      ];
+      final ys = [for (final t in order) _y(tester, find.text(t))];
+      expect(ys, [...ys]..sort(), reason: 'rows are in this order');
+      expect(find.byType(Divider), findsOneWidget);
+      expect(find.textContaining('Select all'), findsNothing);
+      expect(find.byType(KFilterField), findsNothing);
+      expect(
+        find.text(c.l10n.playlistPickerFavoritesHint),
+        findsNothing,
+        reason: 'the Favorites hint is not a visible line',
+      );
+      expect(c.pinned.single.hint, c.l10n.playlistPickerFavoritesHint);
+      // Favorites row uses the automatic cover, not the heart tile.
+      expect(find.byIcon(KIcons.heartFilled), findsNothing);
+      expect(c.options.every((o) => o.hint == null), isTrue);
+      expect(find.text('Add to playlist'), findsOneWidget);
+      expect(find.text('3 songs · Album'), findsOneWidget);
+    },
+  );
 
-  testWidgets('no playlists: Favorites, divider, new only', (tester) async {
+  testWidgets('no playlists: Favorites, divider, note', (tester) async {
     final s = await _fixture(tester, playlists: 0);
     final c = await _content(tester, s);
     await pumpOpener(tester, onOpen: _open(c, _Opened()));
@@ -139,6 +149,16 @@ void main() {
     expect(find.text('New playlist…'), findsOneWidget);
     expect(find.byType(Divider), findsOneWidget);
     expect(find.byType(KFilterField), findsNothing);
+    final note = find.text(
+      'No playlists yet. Press “New playlist…” above to create one.',
+    );
+    expect(_y(tester, note), greaterThan(_y(tester, find.byType(Divider))));
+    // A playlist named here replaces the note.
+    await tester.tap(find.text('New playlist…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(c.l10n.playlistPickerNewConfirm));
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
   });
 
   testWidgets('source playlist is hidden; Favorites as source hides the pin', (
@@ -554,6 +574,39 @@ void main() {
   });
 
   group('layout', () {
+    for (final locale in ['en', 'vi']) {
+      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('header fits 360 x 800 ($locale x$scale)', (tester) async {
+          final s = await _fixture(tester, playlists: 0);
+          final c = await _content(tester, s, locale: locale);
+          await pumpOpener(
+            tester,
+            onOpen: _open(c, _Opened()),
+            size: const Size(360, 800),
+            locale: locale,
+            textScale: scale,
+          );
+          await openIt(tester);
+          expect(tester.takeException(), isNull);
+          final button = tester.getRect(
+            find.ancestor(
+              of: find.text(c.l10n.playlistPickerNew),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            ),
+          );
+          final subtitle = tester.getRect(find.textContaining('Album'));
+          expect(button.left, greaterThanOrEqualTo(0));
+          expect(button.right, lessThanOrEqualTo(360));
+          if (scale == 1) {
+            expect(button.left, greaterThan(subtitle.right));
+          } else {
+            expect(button.top, greaterThanOrEqualTo(subtitle.bottom));
+            expect(button.left, KSpace.x6);
+          }
+        });
+      }
+    }
+
     for (final (label, size, scale, brightness, reduce) in [
       ('phone 1.5', phone, 1.5, Brightness.light, false),
       ('phone 2.0 dark', phone, 2.0, Brightness.dark, false),
