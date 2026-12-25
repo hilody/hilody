@@ -99,6 +99,7 @@ class WebAddressBar extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   label: l10n.pluginsWebAddress,
+                  // reuse-ok: raw-text-field: a borderless line inside the 40 dp address pill; both shared fields draw their own box
                   child: TextField(
                     controller: controller,
                     autofocus: true,
