@@ -133,7 +133,8 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                     capSkinMotion(thumb.sway, skinMaxSway) != null ||
                     // These move only with a waveform.
                     (widget.loudness != null &&
-                        capSkinBounce(thumb.bounce) != null))));
+                        (capSkinBounce(thumb.bounce) != null ||
+                            thumb.pulse > 0)))));
     (_liveClock ??= SeekClock(this)).configure(
       target: needsTime && widget.playing ? 1 : 0,
       usesTime: needsTime,

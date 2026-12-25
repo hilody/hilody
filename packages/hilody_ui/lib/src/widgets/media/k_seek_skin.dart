@@ -80,6 +80,7 @@ const double skinMaxCycle = 8;
 const double skinMaxBounce = 6;
 const double skinMinBounceCycle = 0.3;
 const double skinMaxBounceCycle = 1;
+const double skinMaxPulse = 0.4;
 
 /// [size] of a particle held inside what a skin may draw: width 4..64,
 /// height 4..band.

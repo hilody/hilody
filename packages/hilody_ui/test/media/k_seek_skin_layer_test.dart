@@ -322,6 +322,22 @@ void main() {
       expect(painter(tester).clock!.energy, 1);
     });
 
+    testWidgets('a pulse needs frames only with a waveform', (tester) async {
+      final skin = KSeekSkin(
+        thumb: KSpriteThumb(
+          image: still.image,
+          size: const Size(16, 16),
+          pulse: 0.3,
+        ),
+      );
+      await tester.pumpWidget(layer(skin, playing: true));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      await run(tester);
+      expect(painter(tester).clock!.running, isTrue);
+    });
+
     testWidgets('a waveform starts no frames for a skin without the keys', (
       tester,
     ) async {

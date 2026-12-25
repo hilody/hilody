@@ -301,6 +301,32 @@ void main() {
     expect(capSkinBounce((amount: 2, seconds: 5))!.seconds, 1);
   });
 
+  testWidgets('a pulse is full size on the loudest beat, never larger, about '
+      'the anchor', (tester) async {
+    final thumb = moving(pulse: 0.3, anchor: const Offset(0.1, 0.9));
+    double scale(double time, double? loudness) {
+      final calls = moves(tester, thumb, time: time, loudness: loudness);
+      if (calls.isEmpty) return 1;
+      expect(calls.map((c) => c.$1), [#translate, #scale, #translate]);
+      expect(calls.first.$2, [150.0, 36.0]);
+      expect(calls.last.$2, [-150.0, -36.0]);
+      return calls[1].$2[0]! as double;
+    }
+
+    // sin(7.5 t) is 1 here.
+    const beat = math.pi / 15;
+    expect(scale(beat, 1), closeTo(1, 1e-9));
+    expect(scale(1, 0), closeTo(0.7, 1e-9));
+    expect(scale(1, null), 1);
+    for (var t = 0.0; t <= 2; t += 0.02) {
+      expect(scale(t, 1), inInclusiveRange(0.7, 1));
+    }
+    expect(moves(tester, thumb, time: 1, loudness: 0, energy: 0), isEmpty);
+    expect(moves(tester, thumb, time: 1, loudness: 0, motion: false), isEmpty);
+    final asked = moves(tester, moving(pulse: 5), time: 1, loudness: 0);
+    expect(asked[1].$2[0], closeTo(1 - skinMaxPulse, 1e-9));
+  });
+
   testWidgets('sway turns about the anchor, on top of the turn', (
     tester,
   ) async {

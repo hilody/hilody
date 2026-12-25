@@ -7,6 +7,7 @@ import 'k_seek_skin.dart';
 import 'seek_clock.dart';
 import 'skin_loudness.dart';
 import 'skin_particles.dart';
+import 'strands_envelope.dart' show strandsDotBeat;
 
 final Paint _particlePaint = Paint()..filterQuality = FilterQuality.medium;
 
@@ -122,6 +123,13 @@ class SkinOverlayPainter extends CustomPainter {
               _wave(capSkinMotion(thumb.sway, skinMaxSway), time, 1) *
               math.pi /
               180;
+      // Full size on the loudest beat and smaller from there, so it never
+      // outgrows its box.
+      final scale =
+          1 -
+          thumb.pulse.clamp(0.0, skinMaxPulse) *
+              music.weight *
+              (strength - strandsDotBeat(music.level, time, energy: strength));
       // Up from where it stands and back, straight up on a bent track too.
       final bounce = capSkinBounce(thumb.bounce);
       final hop = bounce == null
@@ -135,12 +143,12 @@ class SkinOverlayPainter extends CustomPainter {
       if (lift != 0 || hop != 0) {
         canvas.translate(lift * math.sin(slope), -lift * math.cos(slope) - hop);
       }
-      if (angle != 0) {
+      if (angle != 0 || scale != 1) {
         final at = _head(size);
-        canvas
-          ..translate(at.dx, at.dy)
-          ..rotate(angle)
-          ..translate(-at.dx, -at.dy);
+        canvas.translate(at.dx, at.dy);
+        if (angle != 0) canvas.rotate(angle);
+        if (scale != 1) canvas.scale(scale);
+        canvas.translate(-at.dx, -at.dy);
       }
       thumb.paint(
         canvas,
