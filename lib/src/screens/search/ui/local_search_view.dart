@@ -126,6 +126,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   }
 
   void _fill(String q) {
+    // Drops the query still being read: its results are not for this text.
+    _apply('');
     _setText(q);
     _field.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {

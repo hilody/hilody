@@ -245,4 +245,18 @@ void main() {
     expect(find.text('Album song'), findsOneWidget);
     await h.end();
   });
+
+  testWidgets('↖ drops the query still being read', (tester) async {
+    final h = await pumpSearch(tester);
+    await h.container.read(searchHistoryProvider.notifier).record('abc');
+    final slow = h.search.heldSongs['slow'] = Completer<List<TrackId>>();
+    await h.type('slow');
+    await tester.tap(find.byIcon(onlineFillQueryIcon));
+    await tester.pumpAndSettle();
+    slow.complete(h.search.ids);
+    await tester.pumpAndSettle();
+    expect(find.text('Song 1'), findsNothing);
+    expect(find.byIcon(onlineFillQueryIcon), findsOneWidget);
+    await h.end();
+  });
 }
