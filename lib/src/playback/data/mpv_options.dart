@@ -50,6 +50,21 @@ const Map<String, String> mpvExpected = {
   'audio-pitch-correction': 'yes',
 };
 
+/// Audio output on Android, over media_kit's `ao=opensles`: OpenSL ES does not
+/// report the delay after its queue, so the position ran ahead of the sound.
+/// AudioTrack reports it. It takes float only when asked and fed float: without
+/// both, 24 bit files (`s32`) and the equalizer (`doublep`) drop to 16 bit.
+const Map<String, String> androidAudioOutput = {
+  'ao': 'audiotrack,opensles',
+  'audio-format': 'float',
+  'audiotrack-pcm-float': 'yes',
+  // AudioTrack runs at the phone's own rate for every song, so one output
+  // serves them all: reopening it between two rates left gaps. Stereo keeps a
+  // mono first song from making the rest mono.
+  'gapless-audio': 'yes',
+  'audio-channels': 'stereo',
+};
+
 /// Reads/writes mpv properties; the media_kit player in production.
 abstract interface class MpvProperties {
   Future<void> set(String name, String value);
@@ -82,10 +97,14 @@ abstract interface class MpvConsole implements MpvProperties {
   Future<void> command(List<String> args);
 }
 
-/// Applies [mpvOptions] and warns about every [mpvExpected] value that did not
-/// stick. Returns the properties that differ (for tests and the smoke test).
-Future<Map<String, String>> applyMpvOptions(MpvProperties mpv) async {
-  for (final e in mpvOptions.entries) {
+/// Applies [mpvOptions] and [output] ([androidAudioOutput] or nothing) and
+/// warns about every [mpvExpected] or [output] value that did not stick.
+/// Returns the properties that differ (for tests and the smoke test).
+Future<Map<String, String>> applyMpvOptions(
+  MpvProperties mpv, {
+  Map<String, String> output = const {},
+}) async {
+  for (final e in {...mpvOptions, ...output}.entries) {
     try {
       await mpv.set(e.key, e.value);
     } on Object catch (err) {
@@ -93,7 +112,7 @@ Future<Map<String, String>> applyMpvOptions(MpvProperties mpv) async {
     }
   }
   final wrong = <String, String>{};
-  for (final e in mpvExpected.entries) {
+  for (final e in {...mpvExpected, ...output}.entries) {
     String actual;
     try {
       actual = await mpv.get(e.key);
