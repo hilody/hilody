@@ -34,6 +34,7 @@ class SongMenuData {
     this.openLyrics,
     this.online,
     this.cloud,
+    this.keep = const [],
   });
 
   final TrackInfo info;
@@ -64,6 +65,9 @@ class SongMenuData {
   /// Cloud account state of a cloud track (available, gone, needsLogin,
   /// offline, unreachable, removed); null for local and plugin songs.
   final CloudAccountState? cloud;
+
+  /// Rows of the extension for this song, in the save group.
+  final List<MenuItemSpec> keep;
 }
 
 /// Menu of a song in the fixed group order.
@@ -97,6 +101,7 @@ MenuSpec buildSongMenu(
       liveLyricsLabel: data.liveLyricsLabel,
       openLyrics: data.openLyrics,
       useActionBar: useActionBar,
+      keep: data.keep,
     );
   }
 
@@ -235,6 +240,7 @@ MenuSpec buildSongMenu(
         excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
       ),
     ],
+    ...data.keep,
   ];
   final itemGroup = <MenuItemSpec>[
     if (!lyricsRow.soon) lyricsRow,
@@ -358,7 +364,9 @@ MenuSpec withSongPageRows(
       switch (item.id) {
         case MenuItemId.favorite:
           if (favoriteRow) saveRows.add(item);
-        case MenuItemId.playlist || MenuItemId.library:
+        case MenuItemId.playlist ||
+            MenuItemId.library ||
+            MenuItemId.keepOffline:
           saveRows.add(item);
         case MenuItemId.lyrics:
           itemRows.add(item);

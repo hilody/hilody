@@ -38,6 +38,7 @@
   "appDbRefusedDeleteAction": "Delete data and start over",
   "appDbRefusedConfirmTitle": "Delete data and start over?",
   "appDbRefusedConfirmBody": "This deletes Hilody's library data (scanned library, playlists, history), settings stored in the database, and installed plugins and skins, then restarts startup. Your music files on this device will not be affected.",
+  "appDbRefusedConfirmCopies": "Music kept for offline listening will also be deleted.",
   "appDbRefusedConfirmButton": "Delete and start over",
   "appDbRefusedCancelButton": "Cancel",
   "appDbRefusedDeleteFailed": "Could not delete the database files. Try again or check file permissions.",

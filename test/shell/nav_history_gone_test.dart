@@ -171,6 +171,24 @@ void main() {
     expect(_place(), '/');
   });
 
+  testWidgets('pushReplacement takes the entry of the page it replaces', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _go(tester, '/a');
+    await _push(tester, '/a/p');
+    _router.pushReplacement<void>('/c');
+    await tester.pumpAndSettle();
+    await _back(tester);
+    expect(_place(), '/a');
+    await _forward(tester);
+    expect(
+      _router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/c',
+    );
+    expect(_history.canGoForward, isFalse);
+  });
+
   testWidgets('the entry limit holds when a page closes', (tester) async {
     await _restoredPageOverOtherPlace(tester);
     for (var i = 0; i < 60; i++) {

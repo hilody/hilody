@@ -22,6 +22,7 @@ MenuSpec buildFavoritesMenu(
   MenuEnv env, {
   required bool onOwnPage,
   required bool desktop,
+  List<MenuItemSpec> keep = const [],
   required DateTime today,
 }) {
   final l10n = env.l10n;
@@ -86,9 +87,10 @@ MenuSpec buildFavoritesMenu(
     playlistPlayContext(l10n, summary),
     own: onOwnPage,
   );
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [playlistCopyToRow(detail, l10n)];
+  final saveGroup = <MenuItemSpec>[
+    if (bar == null) playlistCopyToRow(detail, l10n),
+    ...keep,
+  ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
   return MenuSpec(
