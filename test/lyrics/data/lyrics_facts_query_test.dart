@@ -7,8 +7,10 @@ import 'package:hilody/src/lyrics/data/lyrics_facts_query.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_facts.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/test_cloud_connections.dart';
 
 void main() {
   late AppDatabase db;
@@ -24,7 +26,11 @@ void main() {
   /// Collects the emissions of the stream for [id].
   (List<LyricsFacts?>, Future<void> Function()) collect(TrackId id) {
     final seen = <LyricsFacts?>[];
-    final sub = watchLyricsFacts(db, id).listen(seen.add);
+    final sub = watchLyricsFacts(
+      db,
+      id,
+      traitsOf: testTraitsOf,
+    ).listen(seen.add);
     return (seen, sub.cancel);
   }
 
@@ -55,7 +61,11 @@ void main() {
         ],
         updates: {db.tracks},
       );
-      return (await watchLyricsFacts(db, track).first)!.languageTag;
+      return (await watchLyricsFacts(
+        db,
+        track,
+        traitsOf: testTraitsOf,
+      ).first)!.languageTag;
     }
 
     expect(await tag('jpn', 0), 'jpn');
@@ -156,7 +166,8 @@ void main() {
       );
     }
 
-    Future<LyricsFacts?> first(TrackId id) => watchLyricsFacts(db, id).first;
+    Future<LyricsFacts?> first(TrackId id) =>
+        watchLyricsFacts(db, id, traitsOf: testTraitsOf).first;
 
     test('a local track has none', () async {
       expect((await first(track))!.item, isNull);
@@ -177,7 +188,11 @@ void main() {
     test('a removed source has none, and it is emitted when it goes', () async {
       final id = await remote('abc123');
       final seen = <LyricsFacts?>[];
-      final sub = watchLyricsFacts(db, id).listen(seen.add);
+      final sub = watchLyricsFacts(
+        db,
+        id,
+        traitsOf: testTraitsOf,
+      ).listen(seen.add);
       await pumpEventQueue();
       expect(seen.last!.item, isNotNull);
       await db.customUpdate(
@@ -194,6 +209,78 @@ void main() {
       final b = (await first(await remote('b')))!;
       expect(a.readKey, b.readKey);
       expect(a.item, isNot(b.item));
+    });
+  });
+
+  group('a cloud item', () {
+    /// Two sources of their own, without and with file names, beside the real
+    /// ones.
+    CloudSourceTraits? traitsOf(String kind) => switch (kind) {
+      'x-ids' || 'x-files' => CloudSourceTraits(
+        browseView: CloudBrowseView.values.first,
+        savesCollections: false,
+        scansIntoLibrary: false,
+        hasFileNames: kind == 'x-files',
+        refreshesSongs: false,
+      ),
+      _ => testTraitsOf(kind),
+    };
+
+    Future<LyricsFacts> factsOf(
+      String kind,
+      String status, {
+      String? lrc,
+    }) async {
+      final source = await addSource(db, kind: kind);
+      final id = await addTrack(
+        db,
+        source,
+        locator: 'a/song.flac',
+        status: status,
+      );
+      if (lrc != null) {
+        await db
+            .into(db.trackDetails)
+            .insert(
+              TrackDetailsCompanion.insert(
+                trackId: Value(id),
+                lrcLocator: Value(lrc),
+              ),
+            );
+      }
+      return (await watchLyricsFacts(
+        db,
+        TrackId(id),
+        traitsOf: traitsOf,
+      ).first)!;
+    }
+
+    for (final status in [TrackStatus.remote, TrackStatus.present]) {
+      test('without file names asks by the song, $status', () async {
+        final facts = await factsOf('x-ids', status);
+        expect(facts.cloudItem?.locator, 'a/song.flac');
+      });
+
+      test('without file names asks by the recorded file, $status', () async {
+        final facts = await factsOf('x-ids', status, lrc: 'b/other.lrc');
+        expect(facts.cloudItem?.locator, 'b/other.lrc');
+      });
+
+      test('is none for a kind without a source, $status', () async {
+        final facts = await factsOf('x-gone', status, lrc: 'a/song.lrc');
+        expect(facts.cloudItem, isNull);
+        expect((facts.title, facts.lrcLocator), ('Title', 'a/song.lrc'));
+      });
+    }
+
+    test('with file names asks for the file next to a browsed song', () async {
+      final facts = await factsOf('x-files', TrackStatus.remote);
+      expect(facts.cloudItem?.locator, 'a/song.lrc');
+    });
+
+    test('with file names asks nothing for a scanned song', () async {
+      final facts = await factsOf('x-files', TrackStatus.present);
+      expect(facts.cloudItem, isNull);
     });
   });
 }

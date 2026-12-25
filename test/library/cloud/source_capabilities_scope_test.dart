@@ -6,19 +6,24 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart' show cloudSubsonicRefreshOverride;
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
+import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/lyrics/state/lyrics_facts_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -198,6 +203,81 @@ void main() {
     expect(app.endpoints.where((e) => e == 'getSong.view'), hasLength(1));
     watch.close();
   });
+
+  _scoped('the tag editor asks a WebDAV song', SourceKind.webdav, (app) async {
+    final id = await addTrack(
+      app.db,
+      app.sourceId,
+      locator: 'a.mp3',
+      title: 'a',
+    );
+    await app.db.customStatement('UPDATE tracks SET in_library = 1');
+    final data = await app.container.read(tagEditorStoreProvider).load([
+      TrackId(id),
+    ]);
+    final song = data.songs.single;
+    expect((song.hasFileName, song.unread), (true, true));
+  });
+
+  _scoped(
+    'taking back a lost value asks a Subsonic song again',
+    SourceKind.subsonic,
+    (app) async {
+      final id = await addTrack(
+        app.db,
+        app.sourceId,
+        locator: 's1',
+        status: TrackStatus.remote,
+      );
+      await app.db.customStatement(
+        "UPDATE tracks SET in_library = 1, revision = 'r'",
+      );
+      final track = await app.db.select(app.db.tracks).getSingle();
+      await upsertTrackEdit(
+        app.db,
+        trackUid: track.uid,
+        edits: TrackEdits({TrackEditField.comment: 'Mine'}),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 1,
+      );
+      await app.container.read(trackEditsServiceProvider).save([
+        TrackEditOp(TrackId(id), unlock: {TrackEditField.comment}),
+      ]);
+      expect((await app.db.select(app.db.tracks).getSingle()).revision, isNull);
+    },
+  );
+
+  _scoped('song details of a WebDAV song', SourceKind.webdav, (app) async {
+    final id = await addTrack(app.db, app.sourceId, locator: 'a.mp3');
+    for (final provider in [
+      songDetailsProvider(TrackId(id)),
+      songCardDetailsProvider(TrackId(id)),
+    ]) {
+      final watch = app.container.listen(provider, (_, _) {});
+      final details = (await app.container.read(provider.future))!;
+      expect((details.path, details.cloudTagsPending), ('a.mp3', true));
+      watch.close();
+    }
+  });
+
+  for (final (kind, status, expected) in [
+    (SourceKind.subsonic, TrackStatus.present, 's1'),
+    (SourceKind.webdav, TrackStatus.remote, 'a/b.lrc'),
+  ]) {
+    _scoped('lyrics facts of a $kind song', kind, (app) async {
+      final id = await addTrack(
+        app.db,
+        app.sourceId,
+        locator: kind == SourceKind.subsonic ? 's1' : 'a/b.mp3',
+        status: status,
+      );
+      final provider = lyricsFactsProvider(TrackId(id));
+      final watch = app.container.listen(provider, (_, _) {});
+      final facts = (await app.container.read(provider.future))!;
+      expect(facts.cloudItem?.locator, expected);
+      watch.close();
+    });
+  }
 
   _scoped('lyrics of a Subsonic song are not a sidecar', SourceKind.subsonic, (
     app,

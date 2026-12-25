@@ -40,6 +40,7 @@ Future<UiHost> pumpPlayerPanel(
   List<RouteBase> shellRoutes = const [],
   List<RouteBase> rootRoutes = const [],
   List<Override> overrides = const [],
+  ExtensionRegistry? registry,
 }) async {
   final routes = <RouteBase>[
     StatefulShellRoute.indexedStack(
@@ -105,7 +106,9 @@ Future<UiHost> pumpPlayerPanel(
     textScale: textScale,
     play: play,
     overrides: [
-      extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+      extensionRegistryProvider.overrideWithValue(
+        registry ?? ExtensionRegistry(),
+      ),
       ...overrides,
     ],
   );

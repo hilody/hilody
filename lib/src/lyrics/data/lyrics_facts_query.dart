@@ -13,7 +13,11 @@ import 'lyrics_choice_store.dart';
 /// or its choice change; `null` for an unknown track. Equal values are not
 /// emitted twice. Playability and the audio path are not here: they come only
 /// from the playback resolver.
-Stream<LyricsFacts?> watchLyricsFacts(AppDatabase db, TrackId id) {
+Stream<LyricsFacts?> watchLyricsFacts(
+  AppDatabase db,
+  TrackId id, {
+  required CloudSourceTraits? Function(String kind) traitsOf,
+}) {
   return db
       .customSelect(
         'SELECT t.revision AS revision, d.lrc_locator AS lrc_locator, '
@@ -64,7 +68,7 @@ Stream<LyricsFacts?> watchLyricsFacts(AppDatabase db, TrackId id) {
                 },
                 languageTag: row.readNullable<String>('language_tag'),
                 item: _itemOf(row),
-                cloudItem: _cloudItemOf(row),
+                cloudItem: _cloudItemOf(row, traitsOf),
               ),
       )
       .distinct();
@@ -87,12 +91,15 @@ SourceItem? _itemOf(QueryRow row) {
   );
 }
 
-/// The cloud lyrics target of a live Subsonic or WebDAV row (`present` or
-/// `remote`). Scanned WebDAV (`present`) rows only yield an item when
-/// `track_details.lrc_locator` is already known so no speculative requests are
-/// sent; unscanned browsed WebDAV (`remote`) rows fall back to the sibling
-/// `<stem>.lrc` path when `lrc_locator` has not been recorded yet.
-CloudLyricsItem? _cloudItemOf(QueryRow row) {
+/// The cloud lyrics target of a live row (`present` or `remote`) of a cloud
+/// source. A source with file names asks for a `.lrc` file: the one the scan
+/// recorded, or for a song only browsed (`remote`) the `<stem>.lrc` next to it,
+/// so a scanned song without a file sends no request. A source without file
+/// names is asked by the song itself.
+CloudLyricsItem? _cloudItemOf(
+  QueryRow row,
+  CloudSourceTraits? Function(String kind) traitsOf,
+) {
   if (row.readNullable<int>('source_deleted_at') != null) return null;
   final status = row.readNullable<String>('status');
   if (status != TrackStatus.present && status != TrackStatus.remote) {
@@ -101,41 +108,24 @@ CloudLyricsItem? _cloudItemOf(QueryRow row) {
   final uid = row.readNullable<String>('source_uid');
   if (uid == null || uid.isEmpty) return null;
   final kind = row.readNullable<String>('source_kind');
-  if (kind == SourceKind.subsonic) {
-    final locator = row.readNullable<String>('locator');
-    if (locator == null || locator.isEmpty) return null;
-    return CloudLyricsItem(
-      sourceUid: uid,
-      kind: kind!,
-      locator: locator,
-      revision: row.readNullable<String>('revision'),
-    );
-  }
-  if (kind == SourceKind.webdav) {
-    final lrc = row.readNullable<String>('lrc_locator');
-    if (lrc != null && lrc.isNotEmpty) {
-      return CloudLyricsItem(
-        sourceUid: uid,
-        kind: kind!,
-        locator: lrc,
-        revision: row.readNullable<String>('lrc_revision'),
-      );
-    }
-    if (status == TrackStatus.remote) {
-      final locator = row.readNullable<String>('locator');
-      final derived = locator == null || locator.isEmpty
-          ? null
-          : derivedWebDavLrcLocator(locator);
-      if (derived != null) {
-        return CloudLyricsItem(
-          sourceUid: uid,
-          kind: kind!,
-          locator: derived,
-          revision: row.readNullable<String>('revision'),
-        );
-      }
-    }
+  if (kind == null || kind == SourceKind.local || kind == SourceKind.plugin) {
     return null;
   }
-  return null;
+  final traits = traitsOf(kind);
+  if (traits == null) return null;
+  CloudLyricsItem item(String locator, String revisionColumn) =>
+      CloudLyricsItem(
+        sourceUid: uid,
+        kind: kind,
+        locator: locator,
+        revision: row.readNullable<String>(revisionColumn),
+      );
+  final lrc = row.readNullable<String>('lrc_locator');
+  if (lrc != null && lrc.isNotEmpty) return item(lrc, 'lrc_revision');
+  final locator = row.readNullable<String>('locator');
+  if (locator == null || locator.isEmpty) return null;
+  if (!traits.hasFileNames) return item(locator, 'revision');
+  if (status != TrackStatus.remote) return null;
+  final derived = derivedWebDavLrcLocator(locator);
+  return derived == null ? null : item(derived, 'revision');
 }
