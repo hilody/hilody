@@ -451,6 +451,103 @@ void main() {
     expect(dropped(5, loudness: 1, frozen: true), dropped(5, frozen: true));
   });
 
+  testWidgets('a frozen picture is warmed up again when the loudness changes '
+      'its rate', (tester) async {
+    final skin = KSeekSkin(
+      emitter: KSkinEmitter(
+        image: image,
+        size: const Size(6, 6),
+        rate: 5,
+        followMusic: true,
+      ),
+    );
+    final clock = SeekClock.frozen(3);
+    addTearDown(clock.dispose);
+    List<double> dropped(SkinParticles pool, double loudness) {
+      SkinOverlayPainter(
+        skin: skin,
+        thumbTint: null,
+        emitterTint: null,
+        progress: 0.5,
+        inset: 0,
+        playing: true,
+        motion: true,
+        showThumb: true,
+        particles: pool,
+        clock: clock,
+        loudness: loudness,
+      ).paint(_Canvas(), _band);
+      return pool.data.toList();
+    }
+
+    final pool = SkinParticles();
+    dropped(pool, 0);
+    expect(dropped(pool, 1), dropped(SkinParticles(), 1));
+  });
+
+  testWidgets('a frozen picture hops at once, a late waveform from nothing', (
+    tester,
+  ) async {
+    final skin = KSeekSkin(thumb: moving(bounce: (amount: 4, seconds: 0.4)));
+    // The top of a hop.
+    List<Object?> hop(SeekClock clock) {
+      addTearDown(clock.dispose);
+      final music = SkinLoudness()..advance(0.2, null);
+      final canvas = TestRecordingCanvas();
+      SkinOverlayPainter(
+        skin: skin,
+        thumbTint: null,
+        emitterTint: null,
+        progress: 0.5,
+        inset: 0,
+        playing: true,
+        motion: true,
+        showThumb: true,
+        particles: SkinParticles(),
+        clock: clock,
+        loudness: 1,
+        music: music,
+      ).paint(canvas, _band);
+      return [
+        for (final c in canvas.invocations)
+          if (c.invocation.memberName == #translate)
+            c.invocation.positionalArguments,
+      ];
+    }
+
+    expect(hop(SeekClock.frozen(0.2)), [
+      [0.0, -4.0],
+    ]);
+    // Playing, at full energy: the waveform has had no time to ease in.
+    expect(
+      hop(
+        SeekClock(tester)
+          ..time = 0.2
+          ..energy = 1,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('a new loudness repaints', () {
+    final skin = KSeekSkin(thumb: moving(pulse: 0.3));
+    final particles = SkinParticles();
+    SkinOverlayPainter at(double loudness) => SkinOverlayPainter(
+      skin: skin,
+      thumbTint: null,
+      emitterTint: null,
+      progress: 0.5,
+      inset: 0,
+      playing: false,
+      motion: true,
+      showThumb: true,
+      particles: particles,
+      loudness: loudness,
+    );
+    expect(at(0.5).shouldRepaint(at(0.5)), isFalse);
+    expect(at(1).shouldRepaint(at(0.5)), isTrue);
+  });
+
   testWidgets('particles: capped at 60, inside the box at max size, stopped '
       'by reduced motion', (tester) async {
     final skin = KSeekSkin(
