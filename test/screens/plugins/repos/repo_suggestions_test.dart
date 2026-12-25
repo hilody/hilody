@@ -9,7 +9,6 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
-import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -232,6 +231,21 @@ void main() {
     list.value = const [_other, _third];
     await tester.pumpAndSettle();
     expect(_focusIn(_other), isTrue);
+  });
+
+  testWidgets('keyboard: the top row on screen, not the first built', (
+    tester,
+  ) async {
+    final list = await _pump(tester, const [_hilody, _other]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(_focusIn(_hilody), isTrue);
+    list.value = const [_third, _hilody, _other];
+    await tester.pumpAndSettle();
+    expect(_focusIn(_hilody), isTrue);
+    list.value = const [_third, _other];
+    await tester.pumpAndSettle();
+    expect(_focusIn(_third), isTrue);
   });
 
   testWidgets('screen reader: one button that says it all', (tester) async {

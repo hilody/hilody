@@ -33,7 +33,10 @@ class _RepoSuggestionsState extends State<RepoSuggestions> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Still there: another row went, or the list was only loaded again.
       if (!mounted || (focused?.context?.mounted ?? false)) return;
-      _rows.traversalDescendants.firstOrNull?.requestFocus();
+      // The top one on screen: the nodes are in the order the rows were built.
+      final rows = _rows.traversalDescendants.toList()
+        ..sort((a, b) => a.rect.top.compareTo(b.rect.top));
+      rows.firstOrNull?.requestFocus();
     });
   }
 
