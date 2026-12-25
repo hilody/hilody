@@ -170,9 +170,7 @@ class CloudPlayTouch {
       return;
     }
     if (_disposed || source == null) return;
-    if (source.kind == SourceKind.local || source.kind == SourceKind.plugin) {
-      return;
-    }
+    if (!SourceKind.isCloud(source.kind)) return;
     await _maybeTouch(source.uid);
     if (_disposed) return;
     if (traitsOf(source.kind)?.refreshesSongs ?? false) {
@@ -343,8 +341,11 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
   StorageProvider? providerFor(String uid) =>
       sessions.providerFor(uid).fold<StorageProvider?>((p) => p, (_) => null);
+  // A blocked source is not asked for a song or a cover.
   CloudSourceTraits? traitsOf(String kind) =>
-      ref.mounted ? cloudSourceTraitsOf(ref, kind) : null;
+      ref.mounted && ref.read(cloudSourceBlockProvider(kind)) == null
+      ? cloudSourceTraitsOf(ref, kind)
+      : null;
   final refresher = SubsonicSongRefresh(
     db,
     providerFor: providerFor,

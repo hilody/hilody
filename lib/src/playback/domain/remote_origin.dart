@@ -19,9 +19,12 @@ final class PluginOrigin extends RemoteOrigin {
 }
 
 final class CloudOrigin extends RemoteOrigin {
-  const CloudOrigin(this.sourceUid, {this.kind = 'webdav'});
+  const CloudOrigin(this.sourceUid, {this.kind});
   final String sourceUid;
-  final String kind;
+
+  /// `sources.kind`. Null only in a failure of an account that is gone or not
+  /// read yet; an origin that can play always has it.
+  final String? kind;
 
   @override
   bool operator ==(Object other) =>

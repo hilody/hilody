@@ -3974,6 +3974,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playlistPickerNewHint => 'Tạo khi bấm Thêm';
 
   @override
+  String playlistPickerEmpty(String button) {
+    return 'Chưa có playlist nào. Bấm “$button” ở trên để tạo.';
+  }
+
+  @override
   String get playlistPickerHasThis => 'đã có bài này';
 
   @override
@@ -15284,6 +15289,25 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String cloudGone(Object name) {
     return 'Không còn trên $name';
+  }
+
+  @override
+  String cloudUnsupported(Object name) {
+    return 'Bản này không hỗ trợ · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'Bản Hilody này không hỗ trợ tài khoản “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'Bản Hilody này không hỗ trợ loại tài khoản này.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'Tài khoản “$name” cần Hilody Pro.';
   }
 
   @override

@@ -175,7 +175,8 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     `LyricsLookupPaused`.
   - `localLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is strictly local
     (zero network work) and re-runs only when `LyricsFacts.readKey` changes.
-    Any `RemoteStream` or transient `UnplayableReason.remote` returns an empty
+    Any `RemoteStream`, transient `UnplayableReason.remote` or blocked cloud source
+    (`sourceNotRegistered`/`sourceLocked`) returns an empty
     `LocalLyricsRead()` so cloud file lyrics, online cache, and lookup proceed;
     truly unplayable tracks return `LocalLyricsRead.unavailable(reason)`.
   - `cloudLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is a separate

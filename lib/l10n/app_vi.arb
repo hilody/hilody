@@ -2777,6 +2777,14 @@
   "playlistPickerNewConfirm": "Thêm vào danh sách",
   "playlistPickerNewBadge": "Mới",
   "playlistPickerNewHint": "Tạo khi bấm Thêm",
+  "playlistPickerEmpty": "Chưa có playlist nào. Bấm “{button}” ở trên để tạo.",
+  "@playlistPickerEmpty": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPickerHasThis": "đã có bài này",
   "playlistPickerHasSome": "đã có {have} / {total} bài",
   "@playlistPickerHasSome": {
@@ -12478,6 +12486,10 @@
   "cloudSignIn": "Đăng nhập",
   "cloudNetwork": "Cần mạng",
   "cloudGone": "Không còn trên {name}",
+  "cloudUnsupported": "Bản này không hỗ trợ · {name}",
+  "cloudUnsupportedTap": "Bản Hilody này không hỗ trợ tài khoản “{name}”.",
+  "cloudUnsupportedKind": "Bản Hilody này không hỗ trợ loại tài khoản này.",
+  "cloudNeedsProTap": "Tài khoản “{name}” cần Hilody Pro.",
   "cloudTags": "Chưa đọc tag",
   "cloudTrackId": "Mã bài",
   "cloudTagsHint": "Tên bài lấy từ tên tệp. Nghệ sĩ, album, bìa và thời lượng có sau khi Hilody đọc tag của tệp trên {name}.",
