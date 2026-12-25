@@ -71,6 +71,59 @@ void main() {
     });
   }
 
+  group('a local path with a known format', () {
+    const copy = '/data/offline/7.flac';
+
+    Future<HookOutcome> runCopy(String format, [List<String>? accepted]) =>
+        runRemoteLoadHook(
+          mpv: mpv,
+          slots: slots,
+          onCode: (t, c) => codes.add((t, c)),
+          onAccepted: (path, token) => accepted?.add(path),
+          formatOf: (path) => path == copy ? format : null,
+        );
+
+    test('gets the two pins of a cloud stream, read back', () async {
+      mpv.props['path'] = copy;
+      final accepted = <String>[];
+      expect(await runCopy('flac', accepted), HookOutcome.local);
+      expect(mpv.sets, [
+        ('file-local-options/demuxer-lavf-format', 'flac'),
+        ('file-local-options/demuxer-lavf-o', 'protocol_whitelist=[none]'),
+      ]);
+      expect(mpv.gets.where((g) => g != 'path'), [
+        'file-local-options/demuxer-lavf-format',
+        'file-local-options/demuxer-lavf-o',
+      ]);
+      expect(accepted, [copy]);
+    });
+
+    test('a format outside the cloud list is refused', () async {
+      mpv.props['path'] = copy;
+      final accepted = <String>[];
+      expect(await runCopy('matroska', accepted), HookOutcome.refused);
+      expectRefused();
+      expect(mpv.sets.map((s) => s.$1), ['stream-open-filename']);
+      expect(accepted, isEmpty);
+    });
+
+    test('pins that do not stick are refused', () async {
+      mpv = FakeMpvConsole(accepted: {'stream-open-filename'})
+        ..props['path'] = copy;
+      final accepted = <String>[];
+      expect(await runCopy('flac', accepted), HookOutcome.refused);
+      expectRefused();
+      expect(accepted, isEmpty);
+    });
+
+    test('a path without a format is left alone', () async {
+      mpv.props['path'] = '/music/a.flac';
+      expect(await runCopy('flac'), HookOutcome.local);
+      expect(mpv.sets, isEmpty);
+      expect(mpv.gets, ['path']);
+    });
+  });
+
   test('an unreadable path is refused, nothing pinned', () async {
     expect(await run(), HookOutcome.refused);
     expectRefused();

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
@@ -14,6 +16,7 @@ import 'package:hilody/src/playback/ui/queue/queue_row_hooks.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/blocked_source_support.dart';
+import '../../support/fake_local_copies.dart';
 import 'queue_test_support.dart';
 
 /// Rows: 0 and 1 played, 2 current, 3-5 upcoming.
@@ -54,6 +57,7 @@ void main() {
     CloudAvailability availability = CloudAvailability.removed,
     void Function(String)? reAdd,
     QueueRowSelection? selection,
+    LocalCopies? copies,
   }) async {
     player = _Player();
     container = await pumpFakeQueue(
@@ -63,6 +67,7 @@ void main() {
       loader: _Infos(),
       overrides: [
         ...blockedSourceOverrides(),
+        if (copies != null) localCopiesProvider.overrideWithValue(copies),
         if (reAdd != null) ...[
           cloudAccountResolverProvider.overrideWithValue(
             (_, _) => (
@@ -90,6 +95,21 @@ void main() {
   ) async {
     await pump(t, availability: CloudAvailability.unreachable, reAdd: (_) {});
     expect(_card(t, 'Song 5').dimmed, isTrue);
+    await t.tap(find.text('Song 5').first);
+    await t.pump();
+    expect(player.played, [6]);
+  });
+
+  testWidgets('an offline cloud row with a local copy plays on tap', (t) async {
+    await pump(
+      t,
+      availability: CloudAvailability.offline,
+      reAdd: (_) {},
+      copies: FakeLocalCopies()
+        ..ready = {5: const LocalCopyFile(fileName: '5.flac', format: 'flac')},
+    );
+    expect(_card(t, 'Song 5').dimmed, isFalse);
+    expect(_card(t, 'Song 1').dimmed, isTrue);
     await t.tap(find.text('Song 5').first);
     await t.pump();
     expect(player.played, [6]);

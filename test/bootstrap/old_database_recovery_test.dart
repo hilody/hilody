@@ -335,6 +335,7 @@ void main() {
       'plugins/x/plugin.json',
       'plugin-logs/x.log',
       'skins/x/skin.json',
+      'offline/1.flac',
     ];
     for (final f in files) {
       File('${paths.dataDir.path}/$f')

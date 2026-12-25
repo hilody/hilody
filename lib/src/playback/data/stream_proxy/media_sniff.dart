@@ -71,16 +71,20 @@ String contentTypeOf(String format) => switch (format) {
 /// marker scan covers every byte of [head], tag bytes included, so a
 /// playlist cannot hide behind a valid first frame. Only formats present in
 /// [allowed] are accepted; everything else is refused.
+///
+/// [scanPlaylists] false skips that scan, the slow part on a long tag. Only for
+/// bytes that passed it before and that the engine opens with a pinned format.
 SniffResult sniffMedia(
   Uint8List head, {
   required int total,
   ProxyLimits limits = const ProxyLimits(),
   Set<String> allowed = pluginSniffFormats,
+  bool scanPlaylists = true,
 }) {
   final complete = head.length >= total;
   var want = total < limits.markerScan ? total : limits.markerScan;
   if (head.length < want) return SniffNeedMore(want);
-  if (hasPlaylistMarker(head)) return _refused;
+  if (scanPlaylists && hasPlaylistMarker(head)) return _refused;
 
   SniffResult accept(String format) =>
       allowed.contains(format) ? SniffFormat(format) : _refused;

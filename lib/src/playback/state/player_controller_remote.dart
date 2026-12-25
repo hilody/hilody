@@ -84,12 +84,19 @@ extension _Remote on PlayerController {
       );
       return EngineMedia.remote(token, p.uri.toString(), speed: speed);
     }
-    return EngineMedia(token, (p as LocalFile).path, speed: speed);
+    if (p is LocalCopy) _copyOf[token] = p;
+    return EngineMedia(
+      token,
+      (p as LocalFile).path,
+      speed: speed,
+      format: p is LocalCopy ? p.format : null,
+    );
   }
 
-  /// Forgets remote tokens the engine no longer has.
+  /// Forgets remote and copy tokens the engine no longer has.
   void _pruneRemote() {
     _remoteUri.removeWhere((t, _) => t != _loaded && t != _handedNext);
+    _copyOf.removeWhere((t, _) => t != _loaded && t != _handedNext);
   }
 
   /// mpv could not open the handed-over next [token]: forget the hand-off and

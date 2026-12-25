@@ -13,6 +13,8 @@ import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
+import '../../../playback/state/playback_data_providers.dart';
+import '../../../playback/ui/track_block.dart' show shownWithCopy;
 import '../../data/browse/detail_queries.dart';
 import '../../data/browse/album_artist_queries.dart';
 import '../../data/browse/menu_queries.dart';
@@ -173,6 +175,13 @@ Future<MenuSpec> songMenuSpec(
       );
     }
   }
+  final cloud = await readCloudAccountState(
+    container,
+    info,
+    sourceName: links.sourceName,
+    sourceRemoved: links.sourceRemoved,
+    limit: env.optionalLimit ?? const Duration(milliseconds: 500),
+  );
   return buildSongMenu(
     SongMenuData(
       info: info,
@@ -188,13 +197,16 @@ Future<MenuSpec> songMenuSpec(
         links,
         limit: env.optionalLimit,
       ),
-      cloud: await readCloudAccountState(
-        container,
-        info,
-        sourceName: links.sourceName,
-        sourceRemoved: links.sourceRemoved,
-        limit: env.optionalLimit ?? const Duration(milliseconds: 500),
-      ),
+      cloud: cloud == null
+          ? null
+          : shownWithCopy(
+              cloud,
+              container
+                      .read(localCopiesProvider)
+                      ?.ready
+                      .containsKey(info.id.value) ??
+                  false,
+            ),
       openLyrics:
           openLyrics ??
           (entry == null
