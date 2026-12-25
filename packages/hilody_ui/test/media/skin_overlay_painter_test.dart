@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/media/seek_clock.dart';
+import 'package:hilody_ui/src/widgets/media/skin_loudness.dart';
+import 'package:hilody_ui/src/widgets/media/skin_loudness.dart';
 import 'package:hilody_ui/src/widgets/media/skin_overlay_painter.dart';
 import 'package:hilody_ui/src/widgets/media/skin_particles.dart';
 import 'package:material_ui/material_ui.dart';
@@ -165,6 +167,66 @@ void main() {
         sway: sway,
       );
 
+  test('loudness rises faster than it falls, on the clock it is given', () {
+    final music = SkinLoudness()..advance(0, 0);
+    music.advance(0.1, 1);
+    expect(music.level, closeTo(1 - math.exp(-1), 1e-9));
+    final up = music.level;
+    music.advance(0.2, 0);
+    expect(music.level, closeTo(up * math.exp(-0.25), 1e-9));
+  });
+
+  test('a waveform that arrives late eases in, a lost one eases out', () {
+    final music = SkinLoudness()..advance(0, null);
+    expect(music.weight, 0);
+    music.advance(0.05, 0.8);
+    expect(music.level, 0.8);
+    expect(music.weight, inExclusiveRange(0, 1));
+    final arrived = music.weight;
+    music.advance(0.1, null);
+    expect(music.level, 0.8);
+    expect(music.weight, inExclusiveRange(0, arrived));
+  });
+
+  test('the first call and a frozen picture go straight to the loudness', () {
+    final music = SkinLoudness()..advance(3, 0.5);
+    expect((music.level, music.weight), (0.5, 1.0));
+    music.advance(3, null, snap: true);
+    expect(music.weight, 0);
+    music.advance(3, 1, snap: true);
+    expect((music.level, music.weight), (1.0, 1.0));
+  });
+
+  test('loudness rises faster than it falls, on the clock it is given', () {
+    final music = SkinLoudness()..advance(0, 0);
+    music.advance(0.1, 1);
+    expect(music.level, closeTo(1 - math.exp(-1), 1e-9));
+    final up = music.level;
+    music.advance(0.2, 0);
+    expect(music.level, closeTo(up * math.exp(-0.25), 1e-9));
+  });
+
+  test('a waveform that arrives late eases in, a lost one eases out', () {
+    final music = SkinLoudness()..advance(0, null);
+    expect(music.weight, 0);
+    music.advance(0.05, 0.8);
+    expect(music.level, 0.8);
+    expect(music.weight, inExclusiveRange(0, 1));
+    final arrived = music.weight;
+    music.advance(0.1, null);
+    expect(music.level, 0.8);
+    expect(music.weight, inExclusiveRange(0, arrived));
+  });
+
+  test('the first call and a frozen picture go straight to the loudness', () {
+    final music = SkinLoudness()..advance(3, 0.5);
+    expect((music.level, music.weight), (0.5, 1.0));
+    music.advance(3, null, snap: true);
+    expect(music.weight, 0);
+    music.advance(3, 1, snap: true);
+    expect((music.level, music.weight), (1.0, 1.0));
+  });
+
   testWidgets('bob reaches its dp each side and no further', (tester) async {
     final thumb = moving(bob: (amount: 2.5, seconds: 2));
     var low = 0.0;
@@ -257,23 +319,30 @@ void main() {
     }
   });
 
-  test('particles drop from the resting position, not from a bobbing thumb', () {
-    List<double> dropped(KSkinMotion? bob) {
-      final pool = SkinParticles();
-      painter(
-        KSeekSkin(
-          thumb: moving(bob: bob),
-          emitter: KSkinEmitter(image: image, size: const Size(6, 6), rate: 20),
-        ),
-        particles: pool,
-        clock: SeekClock.frozen(3.3),
-      ).paint(_Canvas(), _band);
-      expect(pool.count, greaterThan(0));
-      return pool.data.toList();
-    }
+  test(
+    'particles drop from the resting position, not from a bobbing thumb',
+    () {
+      List<double> dropped(KSkinMotion? bob) {
+        final pool = SkinParticles();
+        painter(
+          KSeekSkin(
+            thumb: moving(bob: bob),
+            emitter: KSkinEmitter(
+              image: image,
+              size: const Size(6, 6),
+              rate: 20,
+            ),
+          ),
+          particles: pool,
+          clock: SeekClock.frozen(3.3),
+        ).paint(_Canvas(), _band);
+        expect(pool.count, greaterThan(0));
+        return pool.data.toList();
+      }
 
-    expect(dropped((amount: 6, seconds: 2)), dropped(null));
-  });
+      expect(dropped((amount: 6, seconds: 2)), dropped(null));
+    },
+  );
 
   testWidgets('particles: capped at 60, inside the box at max size, stopped '
       'by reduced motion', (tester) async {

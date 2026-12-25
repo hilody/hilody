@@ -236,9 +236,10 @@ void main() {
       },
     );
 
-    test('bob and sway reach the thumb, image and Lottie', () async {
+    test('the motion keys reach the thumb and particles', () async {
       const bob = (amount: 2.5, seconds: 2.6);
       const sway = (amount: 6.0, seconds: 3.2);
+      const bounce = (amount: 3.0, seconds: 0.4);
       final sprite = skinOf(
         const spec.SeekbarSpec(
           track: spec.FlatTrack(),
@@ -250,11 +251,14 @@ void main() {
             anchorY: 0.5,
             bob: bob,
             sway: sway,
+            bounce: bounce,
+            pulse: 0.3,
           ),
         ),
         DecodedSkin(thumb: image),
       ).thumb!;
       expect((sprite.bob, sprite.sway), (bob, sway));
+      expect((sprite.bounce, sprite.pulse), (bounce, 0.3));
       final lottie = skinOf(
         const spec.SeekbarSpec(
           track: spec.FlatTrack(),
@@ -266,6 +270,8 @@ void main() {
             anchorY: 0.5,
             bob: bob,
             sway: sway,
+            bounce: bounce,
+            pulse: 0.3,
           ),
         ),
         DecodedSkin(
@@ -276,6 +282,27 @@ void main() {
         ),
       ).thumb!;
       expect((lottie.bob, lottie.sway), (bob, sway));
+      expect((lottie.bounce, lottie.pulse), (bounce, 0.3));
+      final emitter = skinOf(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          emitter: spec.SeekbarEmitter(
+            image: 'assets/e.png',
+            width: 4,
+            height: 4,
+            rate: 2,
+            lifeMin: 1,
+            lifeMax: 1,
+            velocityXMin: 0,
+            velocityXMax: 0,
+            velocityYMin: 0,
+            velocityYMax: 0,
+            followMusic: true,
+          ),
+        ),
+        DecodedSkin(emitter: image),
+      ).emitter!;
+      expect(emitter.followMusic, isTrue);
     });
 
     test('a missing, disposed or Lottie image leaves its decor out', () async {

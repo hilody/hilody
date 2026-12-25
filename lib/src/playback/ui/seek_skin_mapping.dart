@@ -71,6 +71,8 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             tint: _colourOf(thumb.tint),
             bob: thumb.bob,
             sway: thumb.sway,
+            bounce: thumb.bounce,
+            pulse: thumb.pulse,
           )
         : thumb is spec.LottieThumb && decoded.lottie != null
         ? decoded.lottie!.configured(
@@ -82,6 +84,8 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             pausedFrame: thumb.pausedFrame,
             bob: thumb.bob,
             sway: thumb.sway,
+            bounce: thumb.bounce,
+            pulse: thumb.pulse,
           )
         : null,
     emitter: emitter != null && emitterImage != null
@@ -95,6 +99,7 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             velocityY: (emitter.velocityYMin, emitter.velocityYMax),
             spin: (emitter.spinMin, emitter.spinMax),
             fade: emitter.fade,
+            followMusic: emitter.followMusic,
           )
         : null,
   );

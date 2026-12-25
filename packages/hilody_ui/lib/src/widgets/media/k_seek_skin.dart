@@ -135,6 +135,12 @@ abstract interface class KSkinThumb {
   KSkinMotion? get bob;
   KSkinMotion? get sway;
 
+  /// Hops at its own pace, as high as the music is loud; null is none.
+  KSkinMotion? get bounce;
+
+  /// 0..0.4: the share of its size the thumb loses when quiet.
+  double get pulse;
+
   /// Tint role / colour; null keeps the pixels.
   KSkinColor? get tint;
 
@@ -188,6 +194,8 @@ class KSpriteThumb implements KSkinThumb {
     this.tint,
     this.bob,
     this.sway,
+    this.bounce,
+    this.pulse = 0,
   }) : frames = frames.clamp(1, skinMaxFrames),
        fps = fps.clamp(1, skinMaxFps),
        pausedFrame = pausedFrame < 0 ? 0 : pausedFrame;
@@ -206,6 +214,10 @@ class KSpriteThumb implements KSkinThumb {
   final KSkinMotion? bob;
   @override
   final KSkinMotion? sway;
+  @override
+  final KSkinMotion? bounce;
+  @override
+  final double pulse;
 
   @override
   bool get animated => frames > 1;
@@ -258,6 +270,7 @@ class KSkinEmitter {
     this.velocityY = (-20, -10),
     this.spin = (0, 0),
     this.fade = true,
+    this.followMusic = false,
   });
 
   final ui.Image image;
@@ -277,6 +290,9 @@ class KSkinEmitter {
   /// Degrees per second.
   final (double, double) spin;
   final bool fade;
+
+  /// [rate] scales with the loudness.
+  final bool followMusic;
 }
 
 /// The two pictures of one tile of a scene skin, repeated over the bar: [rest]
@@ -333,6 +349,12 @@ class KSeekSkin {
   /// A scene whose pictures are not decoded yet: a straight bar draws no
   /// track, so it never jumps from a line to the scene.
   final bool scenePending;
+
+  /// Whether any of it follows the loudness, so the bar needs a waveform.
+  bool get followsMusic =>
+      (thumb?.bounce?.amount ?? 0) > 0 ||
+      (thumb?.pulse ?? 0) > 0 ||
+      (emitter?.followMusic ?? false);
 
   double get safeBaseline => baseline.clamp(skinBaselineMin, skinBaselineMax);
   double get safeGlow => glow.clamp(0, skinGlowMax);

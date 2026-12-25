@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_skin.dart';
 import 'seek_clock.dart';
+import 'skin_loudness.dart';
 import 'skin_particles.dart';
 
 final Paint _particlePaint = Paint()..filterQuality = FilterQuality.medium;
@@ -32,6 +33,8 @@ class SkinOverlayPainter extends CustomPainter {
     this.head,
     this.turn = 0,
     this.slope = 0,
+    this.loudness,
+    this.music,
   }) : super(repaint: clock);
 
   final KSeekSkin skin;
@@ -66,6 +69,12 @@ class SkinOverlayPainter extends CustomPainter {
   /// Slope of the track at the position: a bob moves across it.
   final double slope;
 
+  /// Loudness 0..1 at the position; null without a waveform.
+  final double? loudness;
+
+  /// Eases [loudness] across frames; null takes it as it is.
+  final SkinLoudness? music;
+
   Offset _head(Size size) =>
       head ??
       Offset(
@@ -94,6 +103,8 @@ class SkinOverlayPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final time = clock?.time ?? 0;
     final energy = clock?.energy ?? (playing && motion ? 1 : 0);
+    final music = (this.music ?? SkinLoudness())
+      ..advance(time, loudness, snap: clock?.isFrozen ?? false);
     final emitter = skin.emitter;
     if (emitter != null) _particles(canvas, size, emitter, time, energy);
     final thumb = skin.thumb;
@@ -206,6 +217,7 @@ class SkinOverlayPainter extends CustomPainter {
       old.head != head ||
       old.turn != turn ||
       old.slope != slope ||
+      old.loudness != loudness ||
       old.inset != inset ||
       old.playing != playing ||
       old.motion != motion ||

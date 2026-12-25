@@ -108,7 +108,65 @@ InstalledSkinSeekStyle _skin(
   unreadable: unreadable,
 );
 
+const _followingFlatSpec = SeekbarSpec(
+  track: FlatTrack(),
+  thumb: SpriteThumb(
+    image: 'assets/flat.png',
+    width: 16,
+    height: 16,
+    anchorX: 0.5,
+    anchorY: 0.5,
+    pulse: 0.3,
+  ),
+);
+
 void main() {
+  testWidgets('a flat skin reads the waveform only when it follows the music', (
+    tester,
+  ) async {
+    for (final (seekbar, reads) in [
+      (_flatSkinSpec, false),
+      (_followingFlatSpec, true),
+    ]) {
+      var watched = 0;
+      final skin = _skin(
+        4,
+        name: 'Flat',
+        spec: seekbar,
+        readAsset: (_) async => pngBytes(16, 16),
+      );
+      await tester.pumpWidget(const SizedBox());
+      final host = await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        seekStyles: FakeInstalledSeekStyles([skin]),
+        overrides: [
+          _fourMinutes,
+          waveformProvider.overrideWith((ref) async* {
+            watched++;
+            final now = await ref.watch(nowPlayingProvider.future);
+            yield WaveformView(
+              entryId: now.entryId,
+              levels: _levels,
+              durationMs: 240000,
+              status: WaveformStatus.ready,
+            );
+          }),
+          seekSkinLoaderProvider.overrideWithValue(FakeCodecFactory().loader()),
+        ],
+      );
+      await host.container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(SkinSeekStyle(skin.installId));
+      await settleIo(tester);
+      final bar = tester.widget<KFlatStyledSeekBar>(
+        find.byType(KFlatStyledSeekBar),
+      );
+      expect(watched > 0, reads);
+      expect(bar.levels, reads ? _levels : null);
+    }
+  });
+
   testWidgets(
     'Now Playing resolves a skin:<installId> ref, decodes its assets, and falls back when unreadable',
     (tester) async {

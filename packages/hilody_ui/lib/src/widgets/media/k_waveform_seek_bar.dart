@@ -12,6 +12,7 @@ import 'k_seek_skin_layer.dart';
 import 'k_seek_time_bubble.dart';
 import 'seek_feedback.dart';
 import 'seek_look.dart';
+import 'skin_loudness.dart';
 import 'waveform_band.dart';
 import 'waveform_bars.dart';
 import 'waveform_phase.dart';
@@ -407,6 +408,13 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
                 inset: bleed + seekInset,
                 playing: widget.playing,
                 animate: widget.animateSkin,
+                loudness: skinLoudnessAt(
+                  style,
+                  widget.levels,
+                  progress: state.progress,
+                  duration: widget.duration,
+                  levelsDuration: widget.levelsDuration,
+                ),
                 underlay: fade > 0
                     ? Opacity(
                         key: waveformFallbackKey,

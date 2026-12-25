@@ -262,6 +262,14 @@ class _SpyThumb implements KSkinThumb {
   @override
   KSkinMotion? get sway => inner.sway;
   @override
+  KSkinMotion? get bounce => inner.bounce;
+  @override
+  double get pulse => inner.pulse;
+  @override
+  KSkinMotion? get bounce => inner.bounce;
+  @override
+  double get pulse => inner.pulse;
+  @override
   KSkinColor? get tint => null;
   @override
   Map<String, KSkinColor> get recolor => inner.recolor;

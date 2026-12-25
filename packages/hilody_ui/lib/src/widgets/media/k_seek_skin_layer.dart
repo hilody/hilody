@@ -5,6 +5,7 @@ import 'k_seek_skin.dart';
 import 'k_seek_state.dart';
 import 'scene_painter.dart';
 import 'seek_clock.dart';
+import 'skin_loudness.dart';
 import 'skin_overlay_painter.dart';
 import 'skin_particles.dart';
 
@@ -39,6 +40,7 @@ class KSeekSkinLayer extends StatefulWidget {
     this.head,
     this.turn = 0,
     this.slope = 0,
+    this.loudness,
   });
 
   final KSeekSkinStyle style;
@@ -61,6 +63,10 @@ class KSeekSkinLayer extends StatefulWidget {
   /// Slope of the track at [head]: a bob moves across it.
   final double slope;
 
+  /// Loudness 0..1 at the position (see [skinLoudnessAt]); null without a
+  /// waveform.
+  final double? loudness;
+
   @override
   State<KSeekSkinLayer> createState() => _KSeekSkinLayerState();
 }
@@ -71,6 +77,7 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
   SeekClock? _frozenClock;
   double? _frozenTime;
   final SkinParticles _particles = SkinParticles();
+  final SkinLoudness _music = SkinLoudness();
 
   SeekClock get _clock => _frozenClock ?? (_liveClock ??= SeekClock(this));
 
@@ -191,6 +198,8 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                             head: widget.head,
                             turn: widget.turn,
                             slope: widget.slope,
+                            loudness: widget.loudness,
+                            music: _music,
                             playing: widget.playing,
                             motion: motion,
                             showThumb: widget.state.seekable,

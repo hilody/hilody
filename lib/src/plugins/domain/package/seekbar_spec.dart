@@ -310,4 +310,11 @@ class SeekbarSpec {
   final double glow;
   final SeekbarThumb? thumb;
   final SeekbarEmitter? emitter;
+
+  /// Whether the thumb hops or pulses, or the particles follow the loudness:
+  /// the bar then needs the waveform whatever its track is.
+  bool get followsMusic =>
+      (thumb?.bounce?.amount ?? 0) > 0 ||
+      (thumb?.pulse ?? 0) > 0 ||
+      (emitter?.followMusic ?? false);
 }
