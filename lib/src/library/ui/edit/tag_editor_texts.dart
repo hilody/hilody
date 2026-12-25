@@ -24,9 +24,9 @@ String tagSourceKindName(BuildContext context, String kind) =>
     ).read(extensionRegistryProvider).cloudSource(kind)?.shortName(context) ??
     kind;
 
-/// File name; a plugin song has none, so its title.
+/// File name; a song without one (plugin, Subsonic) goes by its title.
 String tagSongName(EditorSong s) =>
-    s.type == .plugin ? s.info.title : s.relPath.split('/').last;
+    s.hasFileName ? s.relPath.split('/').last : s.info.title;
 
 /// Why songs were left out, as one line; null when none was.
 String? tagSkippedLine(AppLocalizations l10n, Iterable<TrackEditSkip> skipped) {
