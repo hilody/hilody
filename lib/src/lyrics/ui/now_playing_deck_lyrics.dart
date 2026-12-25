@@ -6,9 +6,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
+import '../domain/lyric_stanzas.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
+import '../domain/lyrics_style.dart';
 import '../domain/translation/translation_status.dart';
+import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
@@ -26,9 +29,26 @@ const double _top = 11;
 const double _side = 14;
 const double _labelHeight = 13 / 11;
 
+/// Finds the bubbles of the chat style (tests read them).
+const Key deckBubbleKey = ValueKey('deck-bubble');
+const Key deckReplyKey = ValueKey('deck-reply');
+
+/// Room beside and above the words in a bubble; large text takes less above.
+const double _bubbleSide = 14;
+const double _bubbleTop = 10;
+const double _bigBubbleTop = 4;
+
+/// Room above and below the words of a reply bubble, and the gap over it.
+const double _replyPad = 5;
+const double _replyGap = KSpace.x1;
+
+/// From this text scale on, the chat bubble takes the label's room.
+const double _bigText = 1.6;
+
 /// The deck's lyrics page with a tall row: the line being sung on up to two
 /// lines with its reading and translation, then as many next lines, dimmed, as
-/// there is room for; or the state in words with its action under it. The whole
+/// there is room for (in the chat style, one bubble with the sung line and no
+/// next lines); or the state in words with its action under it. The whole
 /// page is one tap target, so the action only looks like a button. It draws to
 /// [size] and cuts nothing.
 class DeckLyrics extends ConsumerWidget {
@@ -58,12 +78,19 @@ class DeckLyrics extends ConsumerWidget {
     );
     final lyrics = playing.lyrics;
     final id = playing.trackId;
+    final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
+    final chat = synced && ref.watch(lyricsStyleProvider) == LyricsStyle.chat;
+    final big = scaler.scale(10) >= 10 * _bigText;
+    final labelled = !(chat && big);
     final room =
         size.height -
         _top -
         // A line is laid out on whole pixels.
-        (scaler.scale(label.fontSize!) * _labelHeight - 1e-6).ceilToDouble() -
-        KSpace.x1;
+        (labelled
+            ? (scaler.scale(label.fontSize!) * _labelHeight - 1e-6)
+                      .ceilToDouble() +
+                  KSpace.x1
+            : 0);
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -78,21 +105,25 @@ class DeckLyrics extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: _top),
-          Text(
-            AppLocalizations.of(context).playbackLyricsCard,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-            style: label,
-          ),
-          const SizedBox(height: KSpace.x1),
-          if (lyrics is LyricsShown && lyrics.lyrics.synced && id != null)
+          if (labelled) ...[
+            Text(
+              AppLocalizations.of(context).playbackLyricsCard,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: label,
+            ),
+            const SizedBox(height: KSpace.x1),
+          ],
+          if (synced)
             _Sung(
               trackId: id,
               lyrics: lyrics.lyrics,
               room: room,
               width: size.width - 2 * _side,
               visible: visible,
+              chat: chat,
+              bubbleTop: big ? _bigBubbleTop : _bubbleTop,
             )
           else if (state.text.isNotEmpty)
             // The action is laid out first; the sentence takes what is left.
@@ -154,8 +185,12 @@ class _Sung extends ConsumerStatefulWidget {
     required this.room,
     required this.width,
     required this.visible,
+    required this.chat,
+    required this.bubbleTop,
   });
 
+  final bool chat;
+  final double bubbleTop;
   final TrackId trackId;
   final Lyrics lyrics;
   final double room;
@@ -170,6 +205,20 @@ class _SungState extends ConsumerState<_Sung> {
   /// The translation last seen on the shown page: the request is let go while
   /// another page shows, and a new one starts with nothing.
   ({TrackId id, TranslationView view})? _held;
+
+  /// Which lines the chat style puts on the second side.
+  ({Lyrics of, List<bool> sides})? _sides;
+
+  bool _second(int index) {
+    var sides = _sides;
+    if (sides == null || !identical(sides.of, widget.lyrics)) {
+      sides = _sides = (
+        of: widget.lyrics,
+        sides: chatSides(lyricStanzas(widget.lyrics.lines)),
+      );
+    }
+    return sides.sides[index];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +267,27 @@ class _SungState extends ConsumerState<_Sung> {
     const main = SungLineRow.line;
     const small = SungLineRow.deckReading;
     const extra = SungLineRow.deckTranslation;
+    if (widget.chat && sung != null) {
+      return TranslationPresence(
+        trackId: trackId,
+        active: visible && layout != null,
+        child: _bubble(
+          context,
+          second: _second(index),
+          replies:
+              layout != null &&
+              !layout.replace &&
+              ref.watch(lyricsChatReplyProvider),
+          original: original!,
+          readingText: readingText,
+          translated: translated,
+          pending: shown.pending,
+          replace: replace,
+          rtl: rtl,
+          locale: locale,
+        ),
+      );
+    }
     final others =
         (readingText == null ? 0.0 : small.heightIn(context)) +
         (translated == null && !shown.pending ? 0.0 : extra.heightIn(context));
@@ -307,6 +377,151 @@ class _SungState extends ConsumerState<_Sung> {
               color: scheme.onSurface.withValues(alpha: 0.4),
               locale: locale,
             ),
+        ],
+      ),
+    );
+  }
+
+  /// The chat style: the sung line in a bubble of its side, with its reading
+  /// and translation, or the translation as a reply under it. What does not
+  /// fit the room is left out, the reading first.
+  Widget _bubble(
+    BuildContext context, {
+    required bool second,
+    required bool replies,
+    required String original,
+    required String? readingText,
+    required String? translated,
+    required bool pending,
+    required bool replace,
+    required TextDirection? rtl,
+    required Locale? locale,
+  }) {
+    const main = SungLineRow.line;
+    const small = SungLineRow.deckReading;
+    const extra = SungLineRow.deckTranslation;
+    final scheme = Theme.of(context).colorScheme;
+    final reply = replies && translated != null ? translated : null;
+    final under = reply == null && (translated != null || pending);
+    final other = !replies && second;
+    final ink = other ? scheme.onTertiary : scheme.onPrimary;
+    final quiet = ink.withValues(alpha: .8);
+    final inner = widget.room - 2 * widget.bubbleTop;
+    final trHeight = reply != null
+        ? _replyGap + 2 * _replyPad + extra.heightIn(context)
+        : under
+        ? extra.heightIn(context)
+        : 0.0;
+    final showTr = main.heightIn(context) + trHeight <= inner + 1e-6;
+    var others = showTr ? trHeight : 0.0;
+    final showReading =
+        readingText != null &&
+        main.heightIn(context) + others + small.heightIn(context) <=
+            inner + 1e-6;
+    if (showReading) others += small.heightIn(context);
+    final mainLines = others + 2 * main.heightIn(context) <= inner + 1e-6
+        ? 2
+        : 1;
+    Widget mainText(String text, {TextDirection? direction, Locale? locale}) =>
+        main.deckText(
+          context,
+          text,
+          color: ink,
+          maxLines: mainLines,
+          direction: direction,
+          locale: locale,
+          overflow: TextOverflow.ellipsis,
+        );
+
+    Widget shell(
+      Key key,
+      Color fill,
+      BorderRadius radius,
+      double pad,
+      Widget child,
+    ) => DecoratedBox(
+      key: key,
+      decoration: BoxDecoration(color: fill, borderRadius: radius),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: _bubbleSide, vertical: pad),
+        child: child,
+      ),
+    );
+
+    return SizedBox(
+      height: widget.room,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: shell(
+              deckBubbleKey,
+              other ? scheme.tertiary : scheme.primary,
+              const BorderRadius.all(Radius.circular(18))
+                  .copyWith(topLeft: const Radius.circular(6)),
+              widget.bubbleTop,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (replace && showTr)
+                    small.deckText(
+                      context,
+                      original,
+                      color: quiet,
+                      locale: locale,
+                    )
+                  else
+                    mainText(original, locale: locale),
+                  if (showReading)
+                    small.deckText(context, readingText, color: quiet),
+                  if (under && showTr)
+                    if (translated == null)
+                      SizedBox(
+                        height: extra.heightIn(context),
+                        width: widget.width / 2,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TranslationPlaceholder(
+                            style: extra.styleOf(context, quiet),
+                            centered: false,
+                          ),
+                        ),
+                      )
+                    else if (replace)
+                      mainText(translated, direction: rtl)
+                    else
+                      extra.deckText(
+                        context,
+                        translated,
+                        color: quiet,
+                        direction: rtl,
+                      ),
+                ],
+              ),
+            ),
+          ),
+          if (reply != null && showTr) ...[
+            const SizedBox(height: _replyGap),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: shell(
+                deckReplyKey,
+                scheme.tertiaryContainer,
+                const BorderRadius.all(Radius.circular(14)),
+                _replyPad,
+                extra.deckText(
+                  context,
+                  reply,
+                  color: scheme.onTertiaryContainer,
+                  direction: rtl,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
