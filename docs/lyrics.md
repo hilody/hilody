@@ -404,6 +404,20 @@ the previous availability. Errors are reported through `DictStatus`.
     reveals until release.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`):** a synced view
+  whose lines have word times sweeps its current line (`KTextSweep` around the
+  text it already draws), on the lyrics screen, the desktop tab and the cover.
+  Lines without word times are built as before; reduced motion sweeps nothing.
+  - `LyricClock` runs the reported position on by the playback speed, at most
+    1 s past a report. It never goes back for a difference under 300 ms; after
+    a larger jump, a press of play or a wait for sound it stands until a later
+    report. It ticks only while the watched range is being played.
+  - Unsung text is at 65 % (80 % over the cover). Furigana is swept with its
+    base text; the reading line under it follows `readingSweep` (segment
+    alignment), so a reading without segments is not swept. Both are at full
+    `onSurface` once sung. With "replace line" the small original and reading
+    are swept, the translation is not.
+  - A right to left line is laid out right to left and keeps its side.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
   `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)
