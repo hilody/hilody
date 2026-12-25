@@ -89,7 +89,7 @@ void main() {
         expect(find.text('Alpha'), findsNothing);
         final before = builds;
         h.answer = null;
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
         expect(builds, before + 1);
         expect(find.text('Alpha'), findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
           findsOneWidget,
         );
         h.answer = null;
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
         expect(reads, 2);
         expect(find.text('Alpha'), findsOneWidget);

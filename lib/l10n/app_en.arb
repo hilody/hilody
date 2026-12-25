@@ -667,7 +667,7 @@
     }
   },
   "playbackQueueEmpty": "The queue is empty",
-  "playbackNoticeRetry": "Retry",
+  "playbackNoticeRetry": "Try again",
   "playbackNoticeOpenSettings": "Open settings",
   "playbackNoticeFailedLink": "Could not play “{title}”: {source} returned no stream link ({code})",
   "@playbackNoticeFailedLink": {
@@ -1134,7 +1134,7 @@
   "playbackEqHeadphonesEarbud": "Earbud",
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
-  "playbackEqHeadphonesRetry": "Retry",
+  "playbackEqHeadphonesRetry": "Try again",
   "playbackNoticePausedSilence": "Paused because the sound is off",
   "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
@@ -1522,7 +1522,7 @@
       }
     }
   },
-  "libraryRetry": "Retry",
+  "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
   "libraryNotFoundTitle": "Not found",
@@ -7835,7 +7835,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -11589,7 +11589,7 @@
   "aiSetHistLoading": "Reading chat history…",
   "aiSetHistErrorTitle": "Could not read chat history",
   "aiSetHistErrorDesc": "The count and size are not available. Delete all still works.",
-  "aiSetHistRetry": "Retry",
+  "aiSetHistRetry": "Try again",
   "aiSetHistCount": "{count, plural, one{{count} conversation · {size} MB} other{{count} conversations · {size} MB}}",
   "@aiSetHistCount": {
     "placeholders": {
@@ -12170,7 +12170,7 @@
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",
-  "onlineRetry": "Retry",
+  "onlineRetry": "Try again",
   "onlineRetryIn": "Retry in {time}",
   "@onlineRetryIn": {
     "placeholders": {

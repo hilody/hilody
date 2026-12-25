@@ -100,7 +100,7 @@ void main() {
       );
       expect(find.text('13 plugins'), findsOneWidget);
       expect(find.text('Last load failed: network error'), findsOneWidget);
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       expect(fixture.ops.refreshed, [2]);
       expect(
         find.text(
@@ -180,7 +180,7 @@ void main() {
     ) async {
       await pumpPlugins(tester, _fixture(), location: _path);
       await tester.longPress(byIconButton('Remove repository Broken'));
-      await tester.longPress(find.text('Retry'));
+      await tester.longPress(find.text('Try again'));
       await tester.tap(
         byIconButton('Remove repository Broken'),
         buttons: kSecondaryButton,

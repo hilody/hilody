@@ -382,7 +382,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
         expect(ops.prepared, hasLength(2));
         expect(find.text('Install Demo?'), findsOneWidget);
@@ -545,7 +545,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
         expect(ops.prepared, hasLength(2));
       });
