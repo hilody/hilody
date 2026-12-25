@@ -15519,6 +15519,32 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cloudRootFolder => 'Thư mục gốc';
 
   @override
+  String get cloudUnsupportedAccounts => 'Tài khoản không hỗ trợ';
+
+  @override
+  String get cloudUnsupportedAccount => 'Tài khoản không hỗ trợ';
+
+  @override
+  String get cloudUnsupportedListIntro =>
+      'Bản Hilody này không hỗ trợ các loại tài khoản dưới đây. Bài của chúng vẫn được giữ.';
+
+  @override
+  String get cloudUnsupportedIntro =>
+      'Bản Hilody này không hỗ trợ loại tài khoản này. Bài của nó vẫn được giữ. Thông tin đăng nhập còn trong máy cho tới khi bạn xoá tài khoản.';
+
+  @override
+  String cloudStoredKind(String kind) {
+    return 'Loại: $kind';
+  }
+
+  @override
+  String get cloudDeleting => 'Đang xoá…';
+
+  @override
+  String get cloudRetainedUnsupported =>
+      'Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài.';
+
+  @override
   String get skinsStoreButton => 'Cửa hàng';
 
   @override

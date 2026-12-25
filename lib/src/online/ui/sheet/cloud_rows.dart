@@ -9,7 +9,9 @@ import '../../../foundation/text/text_fold.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../state/source/cloud_kind_setting.dart';
+import '../cloud/accounts/unsupported_accounts.dart';
 import '../cloud/cloud_kinds.dart';
+import '../cloud/cloud_routes.dart';
 
 /// A service that is announced but not built yet: a dim "Coming soon" row,
 /// with a Pro label until Pro is unlocked.
@@ -45,6 +47,7 @@ class CloudRows extends ConsumerWidget {
     required this.folded,
     required this.empty,
     required this.onPickKind,
+    required this.onOpen,
   });
 
   final String folded;
@@ -53,6 +56,9 @@ class CloudRows extends ConsumerWidget {
   final Widget empty;
 
   final ValueChanged<CloudKind> onPickKind;
+
+  /// Opens a page, by its location.
+  final ValueChanged<String> onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,15 +72,19 @@ class CloudRows extends ConsumerWidget {
     }
     bool matches(String name) =>
         folded.isEmpty || foldDiacritics(name).contains(folded);
+    final registry = ref.watch(extensionRegistryProvider);
     final sources = [
-      for (final e in ref.watch(extensionRegistryProvider).cloudSources)
+      for (final e in registry.cloudSources)
         if (matches(e.name(context))) e,
     ];
     final soon = [
       for (final c in _soon)
         if (matches(c.name(l10n))) c,
     ];
-    if (sources.isEmpty && soon.isEmpty) return empty;
+    final unsupported = unsupportedAccounts(registry, accounts);
+    final showUnsupported =
+        unsupported.isNotEmpty && matches(l10n.cloudUnsupportedAccounts);
+    if (sources.isEmpty && soon.isEmpty && !showUnsupported) return empty;
     return Column(
       children: [
         for (final e in sources)
@@ -85,6 +95,33 @@ class CloudRows extends ConsumerWidget {
             count: counts[e.source.kind] ?? 0,
           ),
         for (final c in soon) _soonRow(l10n, c, unlocked),
+        if (showUnsupported) ...[
+          ExcludeSemantics(
+            child: Divider(
+              height: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          SelectionRow.action(
+            key: const ValueKey('cloud-unsupported'),
+            opensMore: true,
+            leading: const Icon(KIcons.cloudDismiss),
+            title: Text(
+              l10n.cloudUnsupportedAccounts,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(l10n.cloudAccountCount(unsupported.length)),
+            onTap: () => onOpen(
+              unsupported.length == 1
+                  ? cloudAccountPath(
+                      unsupported.single.kind,
+                      unsupported.single.uid,
+                    )
+                  : cloudUnsupportedAccountsPath,
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -874,6 +874,10 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.bySemanticsLabel(RegExp('cho tới khi bạn thêm lại tài khoản này')),
+      findsOneWidget,
+    );
     await t.tap(
       find.descendant(
         of: find.byType(KDestructiveButton),
@@ -1765,6 +1769,10 @@ void main() {
         find.bySemanticsLabel(
           RegExp(RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ')),
         ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('cho tới khi bạn thêm lại tài khoản này')),
         findsOneWidget,
       );
       await t.tap(

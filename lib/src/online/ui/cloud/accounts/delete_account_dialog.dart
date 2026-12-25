@@ -15,8 +15,11 @@ final _log = Logger('cloud.delete_account');
 Future<void> deleteAccount(
   BuildContext context,
   WidgetRef ref,
-  CloudAccountView account,
-) async {
+  CloudAccountView account, {
+
+  /// Runs when the user has confirmed, before anything is written.
+  VoidCallback? onConfirmed,
+}) async {
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   final CloudAccountDeleteCounts counts;
@@ -40,11 +43,15 @@ Future<void> deleteAccount(
   final leaving = source != null && !source.traits.scansIntoLibrary
       ? l.cloudSubLeaving(n)
       : l.cloudLeaving(n);
+  // An account without a source cannot be added again.
+  final retained = source == null
+      ? l.cloudRetainedUnsupported
+      : l.cloudRetained;
   final body = total == 0
       ? l.cloudNone
       : leavingCount == 0
-      ? l.cloudRetained
-      : '$leaving. ${l.cloudRetained}';
+      ? retained
+      : '$leaving. $retained';
   if (!await confirmAction(
         context,
         title: l.cloudDeleteTitle(account.name),
@@ -74,6 +81,7 @@ Future<void> deleteAccount(
       !context.mounted) {
     return;
   }
+  onConfirmed?.call();
   final nav = Navigator.of(context);
   final route = ModalRoute.of(context);
   // The account disappears on commit. Preference pruning may still be

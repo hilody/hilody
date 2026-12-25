@@ -23149,6 +23149,48 @@ abstract class AppLocalizations {
   /// **'Root folder'**
   String get cloudRootFolder;
 
+  /// No description provided for @cloudUnsupportedAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported accounts'**
+  String get cloudUnsupportedAccounts;
+
+  /// No description provided for @cloudUnsupportedAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported account'**
+  String get cloudUnsupportedAccount;
+
+  /// No description provided for @cloudUnsupportedListIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support the types of account below. Their songs are kept.'**
+  String get cloudUnsupportedListIntro;
+
+  /// No description provided for @cloudUnsupportedIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support this type of account. Its songs are kept. The sign-in details stay on this device until you delete the account.'**
+  String get cloudUnsupportedIntro;
+
+  /// No description provided for @cloudStoredKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Type: {kind}'**
+  String cloudStoredKind(String kind);
+
+  /// No description provided for @cloudDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting…'**
+  String get cloudDeleting;
+
+  /// No description provided for @cloudRetainedUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked songs and songs in playlists stay, dimmed. History keeps song titles.'**
+  String get cloudRetainedUnsupported;
+
   /// Text button at the right of the seek bar style section heading that opens the skin store.
   ///
   /// In en, this message translates to:
