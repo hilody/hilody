@@ -187,12 +187,11 @@ void main() {
   });
 
   group('a file that reports no length', () {
-    test('that reached its end opened, and the next one follows', () {
+    test('that reached its end without a sound failed', () {
       t.registerNext(tok(2), 11);
-      expect(kinds(t.onSnapshot(snap(id: 10, count: 2, eof: true))), [
-        'loaded:1',
-      ]);
+      expect(t.onSnapshot(snap(id: 10, count: 2, eof: true)), isEmpty);
       expect(kinds(t.onSnapshot(snap(pos: 1, id: 11, count: 2))), [
+        'failed:1',
         'advanced:2.1',
       ]);
     });

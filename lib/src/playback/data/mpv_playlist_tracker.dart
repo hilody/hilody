@@ -82,8 +82,9 @@ class MpvPlaylistTracker {
 
   /// Sound came out of the current entry: it did open, whether or not its
   /// file reports a length.
-  // shortcut: an entry reached without a gap is not marked (sound never
-  // stops in between); mark it from the position if a cut one is seen.
+  // shortcut: an entry reached without a gap is not marked (sound never stops
+  // in between), so one without a length is called unreadable when it is left,
+  // even after it played to its end; mark it from the position if one is seen.
   void markPlayed() => _current?.played = true;
 
   /// Whether mpv sits at the end of the current entry with a next one
@@ -143,12 +144,6 @@ class MpvPlaylistTracker {
     if (id != cur.mpvId) return out; // stale entry: not ours any more
 
     _maybeLoaded(s, out);
-    // A file without a length has opened once it reaches its end. The end
-    // itself is left to a later snapshot, after a held next was appended.
-    if (s.eofReached && !cur.loaded) {
-      _load(cur, out);
-      return out;
-    }
     // A seek back from the end re-arms the end report.
     if (!s.eofReached) _endedReported = false;
     if (s.eofReached && _next == null && cur.loaded && !_endedReported) {
