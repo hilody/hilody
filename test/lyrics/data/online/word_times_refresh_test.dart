@@ -44,7 +44,7 @@ void main() {
     entry = 1;
     offline = false;
     refresh = WordTimesRefresh(
-      client: LyricsRunClient(runner, run: inline),
+      client: () => LyricsRunClient(runner, run: inline),
       cache: cache,
       backoff: backoff,
       plugins: () => ['a', 'b'],

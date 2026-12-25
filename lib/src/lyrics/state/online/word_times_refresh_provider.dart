@@ -31,7 +31,7 @@ final playingEntryIdProvider = Provider<int?>((ref) {
 final wordTimesRefreshProvider = Provider<WordTimesRefresh>((ref) {
   final ms = ref.read(lyricsClockProvider);
   final refresh = WordTimesRefresh(
-    client: ref.watch(lyricsRunClientProvider),
+    client: () => ref.read(lyricsRunClientProvider),
     cache: ref.watch(onlineCacheStoreProvider),
     backoff: ref.watch(onlineBackoffProvider),
     plugins: () => [

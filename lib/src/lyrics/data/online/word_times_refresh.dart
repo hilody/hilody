@@ -54,7 +54,8 @@ class WordTimesRefresh {
     _unlisten = listenEntry(_onEntry);
   }
 
-  final LyricsRunClient _client;
+  /// Asked for only when a search runs: it needs the plugin runtime.
+  final LyricsRunClient Function() _client;
   final OnlineCacheStore _cache;
   final OnlineBackoff _backoff;
 
@@ -173,7 +174,7 @@ class WordTimesRefresh {
         continue;
       }
       final result = await runOnlineLookup(
-        client: _client,
+        client: _client(),
         installId: installId,
         target: target,
         rejected: rejected,
