@@ -1,8 +1,7 @@
-import 'package:go_router/go_router.dart';
-
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';

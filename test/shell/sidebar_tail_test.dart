@@ -1,11 +1,11 @@
-import 'package:hilody/src/shell/ui/sidebar_bottom_fade.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/sleep_timer_state.dart';
-import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+import 'package:hilody/src/shell/ui/mobile_sidebar.dart';
+import 'package:hilody/src/shell/ui/sidebar_bottom_fade.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 

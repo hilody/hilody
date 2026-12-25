@@ -1,17 +1,17 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_tile.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/queue_state.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/queue_view_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
-import 'package:hilody/src/library/ui/saved_queues/saved_queue_tile.dart';
-import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';
