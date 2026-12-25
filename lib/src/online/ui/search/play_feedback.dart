@@ -8,9 +8,9 @@ import '../../state/search/online_play.dart';
 
 /// Plays the card at [index] of [queue] ([page]: the album, playlist or
 /// artist page it is on, if any) and tells the user when it did not
-/// work. The messenger and texts are taken before the first await; [mounted]
+/// work. True when it plays now. The messenger and texts are taken before the first await; [mounted]
 /// says whether the page is still there when the rows are written.
-Future<void> playOnlineCard(
+Future<bool> playOnlineCard(
   BuildContext context,
   WidgetRef ref, {
   required String installId,
@@ -40,4 +40,5 @@ Future<void> playOnlineCard(
   if (result == OnlinePlayResult.refused || result == OnlinePlayResult.failed) {
     showAppSnackBarOn(messenger, failedText);
   }
+  return result == OnlinePlayResult.played;
 }

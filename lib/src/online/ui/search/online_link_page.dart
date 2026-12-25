@@ -10,6 +10,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../../../library/ui/selection/selection_inset.dart';
+import '../../../playback/state/now_playing_panel.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../domain/contract/online_card.dart';
 import '../../domain/failure/online_failure.dart';
@@ -121,7 +122,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     query: widget.linkKey.text,
   ));
 
-  Future<void> _play(OnlineCard card) => playOnlineCard(
+  Future<bool> _play(OnlineCard card) => playOnlineCard(
     context,
     ref,
     installId: widget.linkKey.installId,
@@ -139,7 +140,13 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     final id = widget.linkKey.installId;
     if (card.kind == OnlineCardKind.track) {
       return (context) {
-        unawaited(_play(card));
+        // Taken now: this page is gone by the time the song plays.
+        final panel = ref.read(nowPlayingPanelProvider.notifier);
+        unawaited(
+          _play(card).then((plays) {
+            if (plays) panel.openForStarted();
+          }),
+        );
         leaveOnlinePage(context);
       };
     }
