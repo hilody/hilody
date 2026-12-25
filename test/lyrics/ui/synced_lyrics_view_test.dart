@@ -358,42 +358,44 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a turn while the user scrolls keeps the line they read', (
-    tester,
-  ) async {
-    await open(tester, syncedLyrics(80));
-    await tester.drag(_list, const Offset(0, -900));
-    await tester.pumpAndSettle();
-    // The line whose reveal point is nearest the anchor of a [height] view.
-    String read() {
-      final list = tester.getRect(_list);
-      final lines = find.byType(LyricsLine).evaluate().map((e) {
-        final line = find.byWidget(e.widget);
-        final rect = tester.getRect(line);
-        return (
-          away: (rect.top + .4 * rect.height - list.top - .4 * list.height)
-              .abs(),
-          text: tester
-              .widget<Text>(
-                find.descendant(of: line, matching: find.byType(Text)).first,
-              )
-              .data!,
-        );
-      }).toList()..sort((a, b) => a.away.compareTo(b.away));
-      return lines.first.text;
-    }
+  // The line whose reveal point is nearest the anchor, and how far off it is.
+  ({String text, double away}) read(WidgetTester tester) {
+    final list = tester.getRect(_list);
+    final lines = find.byType(LyricsLine).evaluate().map((e) {
+      final line = find.byWidget(e.widget);
+      final rect = tester.getRect(line);
+      return (
+        away: (rect.top + .4 * rect.height - list.top - .4 * list.height).abs(),
+        text: tester
+            .widget<Text>(
+              find.descendant(of: line, matching: find.byType(Text)).first,
+            )
+            .data!,
+      );
+    }).toList()..sort((a, b) => a.away.compareTo(b.away));
+    return (text: lines.first.text, away: lines.first.away);
+  }
 
-    final before = read();
-    await host.pump(
-      tester,
-      _view(syncedLyrics(80), height: 320, size: 22),
-      size: const Size(400, 320),
-    );
-    await tester.pump();
-    await tester.pump();
-    expect(read(), before);
-    expect(_back, findsOneWidget);
-  });
+  for (final distance in [300.0, 700.0, 1100.0, 1500.0]) {
+    testWidgets('a turn after scrolling $distance keeps the line read at the '
+        'anchor', (tester) async {
+      await open(tester, syncedLyrics(80));
+      await tester.drag(_list, Offset(0, -distance));
+      await tester.pumpAndSettle();
+      final before = read(tester).text;
+      await host.pump(
+        tester,
+        _view(syncedLyrics(80), height: 320, size: 22),
+        size: const Size(400, 320),
+      );
+      await tester.pump();
+      await tester.pump();
+      final after = read(tester);
+      expect(after.text, before);
+      expect(after.away, lessThanOrEqualTo(2));
+      expect(_back, findsOneWidget);
+    });
+  }
 
   testWidgets('animations off: the line jumps and nothing keeps running', (
     tester,
