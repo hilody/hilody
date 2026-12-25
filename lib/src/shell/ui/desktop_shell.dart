@@ -211,7 +211,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       if (!DesktopHistoryInput.shellOwnsFocus(_historyNode)) return false;
-      DesktopHistoryInput.escBack(event, history, _closeNowPlaying);
+      DesktopHistoryInput.escBack(event, history, _closeOnEsc);
       return true;
     }
     if (!DesktopHistoryInput.shellHasFocus(_historyNode)) return false;
@@ -241,7 +241,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return ref.read(chatViewProvider.notifier).back();
   }
 
-  /// Back (Esc with no focus, the mouse Back button) steps the chat back
+  /// Esc closes the open Queue before what [_closeNowPlaying] takes.
+  bool _closeOnEsc() => _closeQueue() || _closeNowPlaying();
+
+  bool _closeQueue() {
+    if (ref.read(rightPanelProvider) != RightPanelKind.queue) return false;
+    ref.read(rightPanelProvider.notifier).close();
+    return true;
+  }
+
+  /// Back (Esc, the mouse Back button) steps the chat back
   /// first, then closes Now Playing, before it walks the history. True when
   /// it did.
   bool _closeNowPlaying() {
@@ -352,6 +361,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           history: widget.history,
           focusNode: _historyNode,
           interceptBack: _closeNowPlaying,
+          interceptEsc: _closeOnEsc,
           onKey: _onFocusedKey,
           child: LayoutBuilder(
             builder: (context, box) => Column(
@@ -387,7 +397,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             ),
                             // Covers the region above, player bar's place
                             // included; never the right panel.
-                            const DesktopNowPlayingOverlay(),
+                            DesktopNowPlayingOverlay(escFirst: _closeQueue),
                           ],
                         ),
                       ),
