@@ -66,10 +66,10 @@ class DecodedSkin {
   }
 }
 
-/// The one decode path: the scene tiles, the sprite thumb and the emitter image
-/// of [spec] from [assets] (bare file names), at [dpr]. A Lottie thumb is checked against the
-/// Lottie rules and parsed by the loader (the bytes go to hilody_ui). Stops and disposes what it decoded when
-/// [isCancelled] turns true.
+/// The one decode path: the scene tiles, the sprite thumb and the emitter
+/// image of [spec] from [assets] (bare file names), at [dpr]. A Lottie thumb is
+/// checked against the Lottie rules and parsed by the loader (the bytes go to
+/// hilody_ui). Stops and disposes what it decoded when [isCancelled] turns true.
 Future<DecodedSkin?> decodeSkin(
   SeekbarSpec spec,
   Map<String, Uint8List> assets,
