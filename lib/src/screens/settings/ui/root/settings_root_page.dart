@@ -28,10 +28,12 @@ class SettingsRootPage extends ConsumerWidget {
     final permission = ref.watch(mediaPermissionStateProvider).value;
     final musicMissing = permission != null && permission.audioBlocked;
     final sections = ref.watch(extensionRegistryProvider).settingsSections;
-    final editionRows = [
+    List<SettingsSection> inSlot(SettingsSlot slot) => [
       for (final s in sections)
-        if (s.slot == SettingsSlot.edition) s,
+        if (s.slot == slot) s,
     ];
+    final editionRows = inSlot(SettingsSlot.edition);
+    final integrationRows = inSlot(SettingsSlot.integrations);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     watchPluginRestore(ref);
     // A loading or failing database shows no dot: only a known problem does.
@@ -98,13 +100,16 @@ class SettingsRootPage extends ConsumerWidget {
               value: Text(l10n.settingsRootAiDesc),
               onTap: () => context.push(SettingsPaths.ai),
             ),
-            SoonRow(
-              icon: KIcons.integrations,
-              title: Text(l10n.settingsRootIntegrations),
-              desc: desktop
-                  ? l10n.settingsRootIntegrationsDescDesktop
-                  : l10n.settingsRootIntegrationsDescMobile,
-            ),
+            if (integrationRows.isEmpty)
+              SoonRow(
+                icon: KIcons.integrations,
+                title: Text(l10n.settingsRootIntegrations),
+                desc: desktop
+                    ? l10n.settingsRootIntegrationsDescDesktop
+                    : l10n.settingsRootIntegrationsDescMobile,
+              )
+            else
+              for (final row in integrationRows) row.builder(context),
           ],
         ),
         SetupCard(

@@ -122,10 +122,14 @@ enum SettingsSlot {
   /// A row of the last block, above About. When any section uses this slot,
   /// the app leaves out its own Hilody Pro row.
   edition,
+
+  /// A row where the Integrations row is. When any section uses this slot, the
+  /// app leaves out its own row.
+  integrations,
 }
 
-/// Block or row on the Settings page. An [SettingsSlot.edition] section builds
-/// exactly one row.
+/// Block or row on the Settings page. A section of a slot other than
+/// [SettingsSlot.end] builds exactly one row.
 class SettingsSection {
   const SettingsSection({
     required this.id,

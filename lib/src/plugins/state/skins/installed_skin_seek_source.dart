@@ -30,6 +30,7 @@ class InstalledSeekbarSkinRecord {
     required this.spec,
     required this.readAsset,
     required this.readPreview,
+    required this.readManifest,
     required this.unreadableReason,
     required this.previewLight,
     required this.previewDark,
@@ -46,6 +47,7 @@ class InstalledSeekbarSkinRecord {
   final SeekbarSpec? spec;
   final SkinFileBytesReader? readAsset;
   final SkinFileBytesReader? readPreview;
+  final Future<Uint8List?> Function()? readManifest;
   final SkinUnreadableReason? unreadableReason;
   final String? previewLight;
   final String? previewDark;
@@ -87,12 +89,15 @@ List<InstalledSeekbarSkinRecord> buildInstalledSeekbarSkinRecords(
 
     SkinFileBytesReader? readAsset;
     SkinFileBytesReader? readPreview;
+    Future<Uint8List?> Function()? readManifest;
     if (unreadableReason == null && validDir) {
       final dir = packageDir;
       readAsset = (name) =>
           files.readAssetAt(installId, dir, name, timeout: readTimeout);
       readPreview = (relPath) =>
           files.readPreviewAt(installId, dir, relPath, timeout: readTimeout);
+      readManifest = () =>
+          files.readManifestAt(installId, dir, timeout: readTimeout);
     }
 
     records.add(
@@ -107,6 +112,7 @@ List<InstalledSeekbarSkinRecord> buildInstalledSeekbarSkinRecords(
         spec: manifest?.seekbar,
         readAsset: readAsset,
         readPreview: readPreview,
+        readManifest: readManifest,
         unreadableReason: unreadableReason,
         previewLight: manifest?.seekbarPreview.light,
         previewDark: manifest?.seekbarPreview.dark,
