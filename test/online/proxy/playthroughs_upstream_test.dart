@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/stream_proxy/media_sniff.dart';
+import 'package:hilody/src/playback/data/stream_proxy/playthrough.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
@@ -213,9 +216,19 @@ void main() {
       w.manual.advance(const Duration(seconds: 61));
       expect(p.head, isNull);
       expect(p.headLength, length);
-      expect(p.headMatches(bytes), isTrue);
+      expect(await p.headMatches(bytes), isTrue);
       bytes[0] ^= 1;
-      expect(p.headMatches(bytes), isFalse);
+      expect(await p.headMatches(bytes), isFalse);
+    });
+
+    test('hashing a large head lets the event loop run', () async {
+      w = await ProxyWorld.start();
+      final bytes = Uint8List(2 * 1024 * 1024)..[7] = 1;
+      var ticked = false;
+      Timer.run(() => ticked = true);
+      final digest = await headDigestOf(bytes);
+      expect(ticked, isTrue);
+      expect(digest, sha256.convert(bytes));
     });
 
     test('close leaves no timer and no open connection', () async {

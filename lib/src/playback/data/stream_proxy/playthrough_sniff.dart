@@ -69,11 +69,13 @@ Future<OpenOutcome> sniffPlaythrough(
         );
         switch (decision) {
           case SniffFormat(:final format):
+            final digest = await headDigestOf(bytes);
+            if (p.token.isCancelled || p.closing) return const OpenFailed(null);
             p.format = format;
             p.total = open.total;
             p.sequential = !open.handle.rangeHonoured;
             p.target = open.target;
-            p.setHead(bytes);
+            p.setHead(bytes, digest);
             return const OpenDone();
           case SniffRefused():
             return refused(ProxyRefusal.formatUnsupported);
