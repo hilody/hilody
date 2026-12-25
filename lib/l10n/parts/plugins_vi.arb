@@ -222,14 +222,11 @@
       }
     }
   },
-  "pluginsRepoCounts": "{plugins} · {skins}",
-  "@pluginsRepoCounts": {
+  "pluginsRepoSkillCount": "{count, plural, other{{count} skill}}",
+  "@pluginsRepoSkillCount": {
     "placeholders": {
-      "plugins": {
-        "type": "String"
-      },
-      "skins": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },

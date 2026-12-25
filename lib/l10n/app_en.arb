@@ -7901,14 +7901,11 @@
       }
     }
   },
-  "pluginsRepoCounts": "{plugins} · {skins}",
-  "@pluginsRepoCounts": {
+  "pluginsRepoSkillCount": "{count, plural, one{1 skill} other{{count} skills}}",
+  "@pluginsRepoSkillCount": {
     "placeholders": {
-      "plugins": {
-        "type": "String"
-      },
-      "skins": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },

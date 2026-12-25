@@ -15125,11 +15125,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 skin} other{{count} skins}}'**
   String pluginsRepoSkinCount(int count);
 
-  /// No description provided for @pluginsRepoCounts.
+  /// No description provided for @pluginsRepoSkillCount.
   ///
   /// In en, this message translates to:
-  /// **'{plugins} · {skins}'**
-  String pluginsRepoCounts(String plugins, String skins);
+  /// **'{count, plural, one{1 skill} other{{count} skills}}'**
+  String pluginsRepoSkillCount(int count);
 
   /// No description provided for @pluginsRepoLastError.
   ///

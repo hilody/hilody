@@ -11059,8 +11059,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsRepoCounts(String plugins, String skins) {
-    return '$plugins · $skins';
+  String pluginsRepoSkillCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills',
+      one: '1 skill',
+    );
+    return '$_temp0';
   }
 
   @override

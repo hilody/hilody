@@ -1,9 +1,11 @@
 import '../package/manifest_parser.dart' show supportedApiVersion;
 import '../package/package_limits.dart';
 import '../package/plugin_kind.dart';
+import '../skills/catalog_skill_entry.dart';
 import '../skins/catalog_skin_entry.dart';
 
 export '../package/plugin_kind.dart';
+export '../skills/catalog_skill_entry.dart';
 export '../skins/catalog_skin_entry.dart';
 
 /// Format features of a package this app can handle, as a catalog entry's
@@ -105,7 +107,7 @@ class CatalogEntry {
 }
 
 /// A parsed catalog: its display [name] and [author], the usable plugin
-/// [entries] and skin [skins], and how many of each were dropped.
+/// [entries], skin [skins] and [skills], and how many of each were dropped.
 class Catalog {
   const Catalog({
     required this.name,
@@ -115,6 +117,9 @@ class Catalog {
     this.skins = const [],
     this.droppedSkins = 0,
     this.skinsDropReason,
+    this.skills = const [],
+    this.newerSkills = const [],
+    this.droppedSkills = 0,
   });
 
   final String name;
@@ -131,4 +136,13 @@ class Catalog {
   /// Non-null when the entire `skins` section was dropped (for example wrong
   /// type or more than [maxCatalogEntries] entries).
   final CatalogSkinsDropReason? skinsDropReason;
+
+  /// Usable skills from the root `skills` array.
+  final List<CatalogSkillEntry> skills;
+
+  /// Skills listed with a schema newer than [supportedSkillSchema].
+  final List<NewerCatalogSkill> newerSkills;
+
+  /// Count of invalid, duplicate, or dropped skill entries.
+  final int droppedSkills;
 }

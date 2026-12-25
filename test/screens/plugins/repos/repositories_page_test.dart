@@ -520,11 +520,28 @@ void main() {
             pluginCount: 0,
             skinCount: 28,
           ),
+          RepoView(
+            id: 3,
+            name: 'All Three',
+            url: 'https://a.example.org/p.json',
+            pluginCount: 3,
+            skinCount: 2,
+            skillCount: 4,
+          ),
+          RepoView(
+            id: 4,
+            name: 'Skills',
+            url: 'https://k.example.org/skills.json',
+            pluginCount: 0,
+            skillCount: 4,
+          ),
         ],
       );
       await pumpPlugins(tester, fixture, location: _path);
       expect(find.text('3 plugins · 5 skins'), findsOneWidget);
       expect(find.text('28 skins'), findsOneWidget);
+      expect(find.text('3 plugins · 2 skins · 4 skills'), findsOneWidget);
+      expect(find.text('4 skills'), findsOneWidget);
     });
 
     testWidgets('add dialog SnackBar shows both plugin and skin counts', (

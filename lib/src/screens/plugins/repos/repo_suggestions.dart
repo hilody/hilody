@@ -134,6 +134,7 @@ class _RepoSuggestionRowState extends ConsumerState<RepoSuggestionRow> {
                 l10n,
                 added?.pluginCount ?? 0,
                 added?.skinCount ?? 0,
+                added?.skillCount ?? 0,
               ),
               added?.name ?? repo.name,
             ),

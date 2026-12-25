@@ -21,7 +21,7 @@ class EncodedCatalog {
 }
 
 /// Encodes [catalog] into the text kept in `plugin_repos.catalog_json`:
-/// parsed plugin `data` and skin `skins` written back in the catalog wire
+/// parsed plugin `data`, skin `skins` and `skills` written back in the catalog wire
 /// format with every reference already absolute, so it reads the same
 /// whatever address the catalog was fetched from (a redirect changes what a
 /// relative path resolves against).
@@ -29,8 +29,8 @@ class EncodedCatalog {
 /// An entry of an unknown type is written with the type `unknown`: it stays
 /// listed as "needs a newer app".
 ///
-/// If the encoded UTF-8 bytes exceed [maxCatalogBytes] (1 MiB) and `skins` is
-/// non-empty, `skins` is dropped so `data` stays within the cap, and
+/// If the encoded UTF-8 bytes exceed [maxCatalogBytes] (1 MiB), `skills` is
+/// dropped first. If they still do and `skins` is non-empty, `skins` is dropped so `data` stays within the cap, and
 /// [EncodedCatalog.skinsDroppedReason] records
 /// [CatalogSkinsDropReason.encodedTooLarge].
 EncodedCatalog encodeCatalogChecked(Catalog catalog) {
@@ -38,10 +38,35 @@ EncodedCatalog encodeCatalogChecked(Catalog catalog) {
     'metadata': {'name': catalog.name, 'author': catalog.author},
     'data': [for (final e in catalog.entries) _encodeEntry(e)],
   };
-  if (catalog.skins.isEmpty) {
-    if (catalog.skinsDropReason != null) {
-      base[catalogSkinsDroppedKey] = catalog.skinsDropReason!.name;
+  if (catalog.skins.isEmpty && catalog.skinsDropReason != null) {
+    base[catalogSkinsDroppedKey] = catalog.skinsDropReason!.name;
+  }
+  final skills = [
+    for (final s in catalog.skills) _encodeSkill(s),
+    for (final s in catalog.newerSkills) {'id': s.id, 'schema': s.schema},
+  ];
+  if (skills.isNotEmpty) {
+    final all = jsonEncode({
+      ...base,
+      if (catalog.skins.isNotEmpty)
+        'skins': [for (final s in catalog.skins) _encodeSkin(s)],
+      'skills': skills,
+    });
+    final byteCount = utf8.encode(all).length;
+    if (byteCount <= maxCatalogBytes) {
+      return EncodedCatalog(
+        json: all,
+        skinsDroppedReason: catalog.skins.isEmpty
+            ? catalog.skinsDropReason
+            : null,
+      );
     }
+    _log.warning(
+      'Stored catalog exceeded $maxCatalogBytes bytes ($byteCount B); '
+      'dropped ${skills.length} skill(s).',
+    );
+  }
+  if (catalog.skins.isEmpty) {
     return EncodedCatalog(
       json: jsonEncode(base),
       skinsDroppedReason: catalog.skinsDropReason,
@@ -86,6 +111,19 @@ Map<String, Object?> _encodeEntry(CatalogEntry e) => {
   if (e.features.isNotEmpty) 'features': e.features,
   if (e.sha256 != null) 'sha256': e.sha256,
   if (e.size != null) 'size': e.size,
+};
+
+Map<String, Object?> _encodeSkill(CatalogSkillEntry s) => {
+  'id': s.id,
+  'schema': supportedSkillSchema,
+  'version': s.version,
+  'name': s.name,
+  'description': s.description,
+  if (s.author.isNotEmpty) 'author': s.author,
+  'tools': s.tools,
+  'path': s.path.toString(),
+  'size': s.size,
+  'sha256': s.sha256,
 };
 
 Map<String, Object?> _encodeSkin(CatalogSkinEntry s) => {
