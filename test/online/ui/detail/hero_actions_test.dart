@@ -11,6 +11,7 @@ import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/state/actions/online_radio.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
+import 'package:hilody/src/online/ui/detail/detail_hero_actions.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -45,6 +46,17 @@ class _FakeRadio implements OnlineRadio {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A page of another kind of thing only: a hero, but nothing to play.
+const _shelfOnly = [
+  PageSection(
+    title: 'Album',
+    layout: SectionLayout.shelf,
+    cards: [
+      OnlineCard(kind: OnlineCardKind.album, id: 'al1', title: 'Dawn FM'),
+    ],
+  ),
+];
+
 class _Rig {
   _Rig({this.copyable = true});
 
@@ -63,6 +75,7 @@ class _Rig {
     int rows = 3,
     List<OnlineCard>? tracks,
     DetailHeader head = _head,
+    List<PageSection> sections = const [],
     double width = 412,
   }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -91,6 +104,7 @@ class _Rig {
       tester,
       answerWith(
         head: head,
+        sections: sections,
         tracks: tracks ?? [for (var i = 0; i < rows; i++) albumSong(i)],
       ),
     );
@@ -160,9 +174,18 @@ void main() {
 
   testWidgets('no track loaded: only the link rows', (tester) async {
     final r = _Rig();
-    await r.open(tester, rows: 0);
-    // A page with nothing on it draws no hero at all.
-    expect(find.byTooltip(_l10n.libraryShuffle), findsNothing);
+    await r.open(tester, rows: 0, sections: _shelfOnly);
+    await _openMenu(tester);
+    expect(_row(_l10n.onlineMenuCopyLink), findsOneWidget);
+    expect(_row(_l10n.onlineSaveAsNewPlaylist), findsNothing);
+    expect(_row(_l10n.libraryMenuPlayNext), findsNothing);
+  });
+
+  testWidgets('no track and no row to offer: no ⋮', (tester) async {
+    final r = _Rig(copyable: false);
+    await r.open(tester, rows: 0, sections: _shelfOnly);
+    expect(find.byType(DetailHeroActions), findsOneWidget);
+    expect(byIconButton(_l10n.libraryMenuMore), findsNothing);
   });
 
   testWidgets('radio starts from the first loaded track of this source', (

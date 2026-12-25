@@ -10,6 +10,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart'
     show libraryGutter;
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/actions/online_copy_link.dart';
 import '../../state/browse/browse_queue.dart' show browseListRows;
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
@@ -81,6 +82,11 @@ class _DetailBodyState extends ConsumerState<DetailBody>
     final canRadio =
         (ref.watch(onlineCapabilitiesProvider(installId))?.related ?? false) &&
         radioSeed != null;
+    // The link rows exist only for a link that may be copied: without them a
+    // page with no track would open an empty ⋮.
+    bool copyable() =>
+        webUrl != null &&
+        (ref.watch(copyableLinkProvider((installId, webUrl))).value ?? false);
     return KDetailLayout(
       header: DetailHero(
         detailKey: detailKey,
@@ -93,9 +99,8 @@ class _DetailBodyState extends ConsumerState<DetailBody>
           canPlay: cards.isNotEmpty,
           onPlay: () => playAll(shuffle: false),
           onShuffle: () => playAll(shuffle: true),
-          onMenu: cards.isEmpty && webUrl == null
-              ? null
-              : (context, {required viaKeyboard}) => unawaited(
+          onMenu: cards.isNotEmpty || copyable()
+              ? (context, {required viaKeyboard}) => unawaited(
                   openOnlinePageMenu(
                     context,
                     detailKey: detailKey,
@@ -105,7 +110,8 @@ class _DetailBodyState extends ConsumerState<DetailBody>
                     onRadio: canRadio ? () => startRadio(radioSeed) : null,
                     viaKeyboard: viaKeyboard,
                   ),
-                ),
+                )
+              : null,
         ),
       ),
       slivers: [
