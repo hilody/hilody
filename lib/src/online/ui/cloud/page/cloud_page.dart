@@ -237,7 +237,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     );
     // Esc (and Back) clear the search before they leave the page.
     return PageLayerScope(
-      active: _query.isNotEmpty,
+      active: _query.trim().isNotEmpty,
       closeTop: () {
         _clearSearch();
         return true;
