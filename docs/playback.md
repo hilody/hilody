@@ -201,6 +201,10 @@ via `audioEngineFactoryProvider`.
   (`media_kit_engine_speed.dart`) writes `file-local-options/speed` in `on_load`
   after pinning; 10 s init watchdog, 5 s `dispose` cap (skips `unobserveProperty`
   if init never finished).
+- **The next waits for the current:** the engine appends the next entry only
+  once the current file has opened (it has a length, or reached its end).
+  Otherwise mpv would go on by itself from a file that cannot open, and the
+  next would be heard before the failure is handled.
 - **Command errors:** `pause` and `setVolume` failures reach the caller; other
   engine commands log and go on.
 
@@ -215,6 +219,7 @@ stale events and repeat-one loops.
 |---|---|
 | `player_controller_cut.dart` | Remote cut detection, jump-ahead seek check, 3-cut busy bound, start-lost |
 | `player_controller_events.dart` | Engine events (`EngineLoaded`/`Advanced`/`Failed`/`Ended`/`Seeked`) |
+| `player_controller_failure.dart` | Why a song failed (`failures` stream), grouped skip notices, stop after failures |
 | `player_controller_loading.dart` | `PlaybackLoading` (`none`/`opening`/`stalled`), 0.5 s grace, 10 s `SourceSlow`, pause-while-loading |
 | `player_controller_play_fade.dart` | Play/pause fade state machine, `_outVolume`, immediate-pause settle |
 | `player_controller_reconcile.dart` | Coalesced reconcile (50-entry window, skip loop, `load`/`setNext`, `_halt`) |
@@ -226,8 +231,13 @@ stale events and repeat-one loops.
 | `player_controller_sleep_fade.dart` | Sleep fade ramp (50 ms ticks), command-prologue cancel, volume restore |
 | `player_controller_silence.dart` | Pause-at-volume-0 hold (`silenceHeld`) and bounded resume |
 
-- **Remote failures:** `track` emits `TrackFailed` and skips (3 consecutive per
-  install without `EngineLoaded` -> `busy`); `sourceRemoved`/`proLocked`
+- **Songs that fail to open:** a local file is asked about after the failure
+  (`LocalFileCheck`, 2 s; gone or unreadable). The song is skipped and told in
+  one notice per run of skips. After 3 failures in a row, or when no untried
+  entry is left, playback rests `paused` at 0:00 on the last one
+  (`StoppedAtFailure`) until the user acts. Songs the library already knows
+  are unplayable are passed over without counting.
+- **Remote failures:** `track` skips as above; `sourceRemoved`/`proLocked`
   re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->
   `PausedNeedsConfig`; `rateLimited` pauses until wall-clock `untilMs` (default
   60 s, clamped to announced length, clock-lifted only); `busy`/`options-timeout`
