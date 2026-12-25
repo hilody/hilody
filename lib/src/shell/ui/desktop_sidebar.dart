@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../extension/state/registry_entries.dart';
 import 'nav_groups.dart';
+import 'sidebar_bottom_fade.dart';
 import 'sidebar_list.dart';
 import 'sidebar_tail.dart';
 
 /// Sidebar: 240 dp with labels, 72 dp rail with icons only. One scrolling list:
 /// the nav items (a divider between the order bands in ARCHITECTURE.md), then
-/// theme, sleep timer and the footer items (Settings).
+/// theme, sleep timer and the footer items (Settings). Its bottom fades while
+/// there is more below.
 ///
 /// The content is laid out at the width it is going to have and only clipped
 /// while the width animates, so nothing overflows mid-change and the scroll
@@ -60,20 +62,22 @@ class DesktopSidebar extends StatelessWidget {
         alignment: Alignment.centerLeft,
         minWidth: width,
         maxWidth: width,
-        child: SidebarList(
-          items: main,
-          rowBuilder: row,
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.x3,
-            KSpace.x3,
-            KSpace.x3,
-            KSpace.x2,
-          ),
-          tail: SidebarTail(
-            footer: footer,
+        child: SidebarBottomFade(
+          child: SidebarList(
+            items: main,
             rowBuilder: row,
-            expanded: expanded,
-            leadingInset: KSpace.x3,
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x3,
+              KSpace.x3,
+              KSpace.x3,
+              KSpace.x2,
+            ),
+            tail: SidebarTail(
+              footer: footer,
+              rowBuilder: row,
+              expanded: expanded,
+              leadingInset: KSpace.x3,
+            ),
           ),
         ),
       ),

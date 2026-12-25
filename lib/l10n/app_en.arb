@@ -1065,6 +1065,8 @@
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
   "playbackEqHeadphonesRetry": "Retry",
+  "playbackNoticePausedSilence": "Paused because the sound is off",
+  "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
   "libraryTabAlbums": "Albums",
   "libraryShelfSeeAll": "See all",
@@ -6136,6 +6138,22 @@
     }
   },
   "savedQueueRemoveFailed": "Couldn't remove the missing songs",
+  "savedQueueLivePlaying": "Playing · {songs}",
+  "@savedQueueLivePlaying": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
+  "savedQueueLivePaused": "Paused · {songs}",
+  "@savedQueueLivePaused": {
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsLabelTagSynced": "Lyrics in tag · Synced",
   "lyricsLabelTagPlain": "Lyrics in tag · Plain",
   "lyricsLabelLrcSynced": "LRC file · Synced",
@@ -12421,10 +12439,20 @@
   "onlineTabsForwardTooltip": "Next tab",
   "onlineTabsScrollBack": "Scroll tabs back",
   "onlineTabsScrollForward": "Scroll tabs forward",
-  "onlineKindRadio": "Radio",
   "onlineAddTo": "Add to…",
-  "onlineCopyLink": "Copy link",
-  "onlineLinkCopied": "Link copied",
+  "onlinePageRadio": "Start radio",
+  "onlinePageRadioHint": "Songs like “{title}” on {source}",
+  "@onlinePageRadioHint": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineArtistShuffle": "Shuffle",
   "onlineMenuCopyLink": "Copy link",
   "onlineMenuLinkCopied": "Link copied",
   "onlineSourceLine": "From {source} · {source} plugin",

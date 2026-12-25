@@ -188,26 +188,25 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
                 canPlay: songs.isNotEmpty,
                 onPlay: () => play(),
                 onShuffle: () => play(shuffle: true),
-                trailing: detailHeroTrailing(
-                  context,
-                  onAddTo: songs.isEmpty
-                      ? null
-                      : () => unawaited(
-                          openCloudAddToMenu(
-                            context,
-                            kind: kind,
-                            accountUid: accountUid,
-                            accountName: accountName,
-                            remoteId: playlist.id == playlistId
-                                ? playlistId
-                                : null,
-                            title: playlist.name,
-                            songCount: playlist.songCount,
-                            isPlaylist: true,
-                            songs: songs,
-                          ),
+                onMenu: songs.isEmpty
+                    ? null
+                    : (context, {required viaKeyboard}) => unawaited(
+                        openCloudPageMenu(
+                          context,
+                          kind: kind,
+                          accountUid: accountUid,
+                          accountName: accountName,
+                          remoteId: playlist.id == playlistId
+                              ? playlistId
+                              : null,
+                          title: playlist.name,
+                          songCount: playlist.songCount,
+                          isPlaylist: true,
+                          loadSongs: () async => songs,
+                          coverRef: playlist.coverRef,
+                          viaKeyboard: viaKeyboard,
                         ),
-                ),
+                      ),
               ),
             ),
             slivers: [
