@@ -1,4 +1,4 @@
-/// Whether the file of a song that failed to open is still there.
-enum LocalFileState { found, missing }
+/// Why the file of a song may have failed to open.
+enum LocalFileState { found, missing, noPermission }
 
 typedef LocalFileCheck = Future<LocalFileState> Function(String path);
