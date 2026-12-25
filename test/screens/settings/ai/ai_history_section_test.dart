@@ -191,7 +191,7 @@ void main() {
       findsOneWidget,
     );
     final first = reads;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(reads, greaterThan(first));
 

@@ -7,18 +7,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
+import '../../../plugins/state/suggested_repos_provider.dart';
 import '../../settings/ui/settings_scaffold.dart';
-import '../../skins/common/hilody_skin_suggestion_row.dart';
 import '../../skins/skin_paths.dart';
 import '../plugin_paths.dart';
 import 'add_repository_dialog.dart';
 import 'remove_repository_dialog.dart';
+import 'repo_suggestions.dart';
 import 'repository_row.dart';
 
 /// Repository: the repositories the user added, a refresh button in the
 /// header and a floating button to add one. Shared by Kho plugin and Cửa hàng
-/// skin; when [fromSkins] is true, ← returns to Cửa hàng skin and the empty
-/// list offers the dashed "Hilody skin" suggestion row below the empty card.
+/// skin; when [fromSkins] is true, ← returns to Cửa hàng skin. Below the list,
+/// from either store, the suggested repositories that are left to add.
 class RepositoriesPage extends ConsumerWidget {
   const RepositoriesPage({super.key, this.fromSkins = false});
 
@@ -29,6 +30,7 @@ class RepositoriesPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final repos = ref.watch(repoViewsProvider);
+    final suggestions = ref.watch(repoSuggestionsProvider);
     final ops = ref.read(storeOpsProvider);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
@@ -75,8 +77,7 @@ class RepositoriesPage extends ConsumerWidget {
                     ),
                 ],
               ),
-            if (fromSkins && rows.isEmpty && repos.hasValue)
-              const HilodySkinSuggestionRow(),
+            if (suggestions.isNotEmpty) RepoSuggestions(repos: suggestions),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

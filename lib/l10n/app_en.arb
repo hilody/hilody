@@ -94,7 +94,6 @@
   "downloadFailed": "Download failed. Check your network and try again.",
   "searchFieldHint": "Search songs, albums, artists",
   "searchFieldLabel": "Search your music",
-  "searchShowAll": "Show all",
   "searchAll": "All",
   "searchNoResults": "Nothing found for “{query}”.",
   "@searchNoResults": {
@@ -668,7 +667,7 @@
     }
   },
   "playbackQueueEmpty": "The queue is empty",
-  "playbackNoticeRetry": "Retry",
+  "playbackNoticeRetry": "Try again",
   "playbackNoticeOpenSettings": "Open settings",
   "playbackNoticeFailedLink": "Could not play “{title}”: {source} returned no stream link ({code})",
   "@playbackNoticeFailedLink": {
@@ -1154,7 +1153,7 @@
   "playbackEqHeadphonesEarbud": "Earbud",
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
-  "playbackEqHeadphonesRetry": "Retry",
+  "playbackEqHeadphonesRetry": "Try again",
   "playbackNoticePausedSilence": "Paused because the sound is off",
   "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
@@ -1542,7 +1541,7 @@
       }
     }
   },
-  "libraryRetry": "Retry",
+  "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
   "libraryNotFoundTitle": "Not found",
@@ -7855,7 +7854,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -9033,6 +9032,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Suggested",
+  "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
+  "pluginsSuggestByHilody": "By Hilody",
+  "pluginsSuggestThirdParty": "Third party",
+  "pluginsSuggestPlugins": "Plugins",
+  "pluginsSuggestSkins": "Skins",
+  "pluginsSuggestPluginsAndSkins": "Plugins, skins",
+  "pluginsSuggestAdd": "Add repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet",
   "pluginsWebClose": "Close",
   "pluginsWebReload": "Reload",
   "pluginsWebStop": "Stop loading",
@@ -11669,7 +11684,7 @@
   "aiSetHistLoading": "Reading chat history…",
   "aiSetHistErrorTitle": "Could not read chat history",
   "aiSetHistErrorDesc": "The count and size are not available. Delete all still works.",
-  "aiSetHistRetry": "Retry",
+  "aiSetHistRetry": "Try again",
   "aiSetHistCount": "{count, plural, one{{count} conversation · {size} MB} other{{count} conversations · {size} MB}}",
   "@aiSetHistCount": {
     "placeholders": {
@@ -12250,7 +12265,7 @@
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",
-  "onlineRetry": "Retry",
+  "onlineRetry": "Try again",
   "onlineRetryIn": "Retry in {time}",
   "@onlineRetryIn": {
     "placeholders": {
@@ -13547,22 +13562,6 @@
   "@skinsNoRepoBody": {
     "description": "Explanation shown when the skin store has no skin repositories."
   },
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "@skinsSuggestHilodyTitle": {
-    "description": "Title of the dashed suggestion row to add the official Hilody skin repository."
-  },
-  "skinsSuggestHilodySubtitle": "Suggestion · skins made by Hilody",
-  "@skinsSuggestHilodySubtitle": {
-    "description": "Subtitle of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsSuggestHilodySemantics": "Add Hilody skin repository",
-  "@skinsSuggestHilodySemantics": {
-    "description": "Accessible label of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsAddedHilodyRepo": "Added Hilody repository.",
-  "@skinsAddedHilodyRepo": {
-    "description": "SnackBar after adding the Hilody skin repository from the suggestion row."
-  },
   "skinsPreviewTitle": "Preview",
   "@skinsPreviewTitle": {
     "description": "Page title of the skin preview screen."
@@ -14211,5 +14210,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "No repository with skins yet",
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
 }

@@ -25,7 +25,7 @@ class PlaylistEditSave {
   final PlaylistSummary summary;
 
   void _toast(String message) {
-    if (messenger.mounted) showAppSnackBarOn(messenger, message);
+    showAppSnackBarOn(messenger, message);
   }
 
   /// Writes the changes; true when the dialog should close.

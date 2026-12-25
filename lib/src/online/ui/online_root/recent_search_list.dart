@@ -21,9 +21,6 @@ class RecentSearchList extends ConsumerWidget {
     required this.sourceName,
     required this.onOpen,
     required this.onFill,
-    this.limit,
-    this.onShowAll,
-    this.showAllLabel,
     this.emptyIcon,
     this.emptyMessage,
     this.onLeaveRows,
@@ -32,12 +29,6 @@ class RecentSearchList extends ConsumerWidget {
   final String sourceName;
   final ValueChanged<String> onOpen;
   final ValueChanged<String> onFill;
-
-  /// Rows shown; null: all. With it set, the heading has no "Clear all" but
-  /// [onShowAll] (labelled [showAllLabel]) when there are more.
-  final int? limit;
-  final VoidCallback? onShowAll;
-  final String? showAllLabel;
 
   /// Replace the source's invitation of an empty history.
   final IconData? emptyIcon;
@@ -65,15 +56,10 @@ class RecentSearchList extends ConsumerWidget {
       children: [
         _Heading(
           l10n.onlineRecentTitle,
-          actionLabel: limit == null
-              ? l10n.onlineClearAll
-              : entries.length > limit!
-              ? showAllLabel
-              : null,
-          destructive: limit == null,
-          onAction: limit == null ? () => _clearAll(context, ref) : onShowAll,
+          actionLabel: l10n.onlineClearAll,
+          onAction: () => _clearAll(context, ref),
         ),
-        for (final q in entries.take(limit ?? entries.length))
+        for (final q in entries)
           QueryRow(
             key: ValueKey(q),
             icon: KIcons.history,
@@ -95,12 +81,11 @@ class RecentSearchList extends ConsumerWidget {
     final focus = FocusManager.instance.primaryFocus;
     final row = focus?.context?.findAncestorWidgetOfExactType<QueryRow>();
     if (row?.query != q) return;
-    final shown = entries.take(limit ?? entries.length).toList();
-    if (shown.length == 1) {
+    if (entries.length == 1) {
       onLeaveRows!();
     } else {
       focus!.focusInDirection(
-        q == shown.last ? TraversalDirection.up : TraversalDirection.down,
+        q == entries.last ? TraversalDirection.up : TraversalDirection.down,
       );
     }
   }
@@ -153,21 +138,16 @@ final _log = Logger('online.history');
 void _logWriteFailed(Object e) =>
     _log.warning('recent searches not saved: ${e.runtimeType}');
 
-/// Title left, its action ("Clear all", "Show all") right, one row of at least 48 dp. Both share the
+/// Title left, "Clear all" right, one row of at least 48 dp. Both share the
 /// width when it is short (200 % text on 320 dp): the title ellipsizes and
 /// the button label wraps to a second line, so nothing overflows.
 class _Heading extends StatelessWidget {
-  const _Heading(
-    this.text, {
-    required this.actionLabel,
-    required this.destructive,
-    required this.onAction,
-  }) : super(key: const ValueKey('online-recent-heading'));
+  const _Heading(this.text, {required this.actionLabel, required this.onAction})
+    : super(key: const ValueKey('online-recent-heading'));
 
   final String text;
-  final String? actionLabel;
-  final bool destructive;
-  final VoidCallback? onAction;
+  final String actionLabel;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -195,16 +175,13 @@ class _Heading extends StatelessWidget {
                 ),
               ),
             ),
-            if (actionLabel case final label?)
-              Flexible(
-                child: TextButton(
-                  style: destructive
-                      ? TextButton.styleFrom(foregroundColor: scheme.error)
-                      : null,
-                  onPressed: onAction,
-                  child: Text(label, textAlign: TextAlign.center),
-                ),
+            Flexible(
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: scheme.error),
+                onPressed: onAction,
+                child: Text(actionLabel, textAlign: TextAlign.center),
               ),
+            ),
           ],
         ),
       ),

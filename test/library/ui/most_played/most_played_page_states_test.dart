@@ -288,11 +288,52 @@ void main() {
     });
   });
 
+  testWidgets('a stale list\'s bar stands still with animations off and is '
+      'named', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final store = FakeHistoryStore();
+    final h = await pumpMostPlayed(
+      tester,
+      store: store,
+      top: topList([topEntry(1)]),
+      animations: false,
+    );
+    final gate = Completer<void>();
+    store.topGate = gate;
+    h.container
+        .read(mostPlayedRangeProvider.notifier)
+        .set(
+          h.container
+              .read(mostPlayedRangeProvider)
+              .withPreset(MostPlayedPreset.days7),
+        );
+    await settleIo(tester, rounds: 1);
+    // Would never return with the bar animating.
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Đang tải…'), findsOneWidget);
+    gate.complete();
+    await settleIo(tester, rounds: 1);
+    semantics.dispose();
+  });
+
   testWidgets('a failed read says so and keeps the chips', (tester) async {
     final store = _FailingStore();
     await pumpMostPlayed(tester, store: store);
     expect(find.text('Không tải được danh sách'), findsOneWidget);
     expect(find.byType(KChip), findsWidgets);
+  });
+
+  testWidgets('Try again reads it again', (tester) async {
+    final store = _FailingStore()..topAnswer = topList([topEntry(1)]);
+    await pumpMostPlayed(tester, store: store);
+    store.fail = false;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Không tải được danh sách'), findsOneWidget);
+
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tải được danh sách'), findsNothing);
+    expect(find.text('Song 1'), findsOneWidget);
   });
 
   testWidgets('a failed read states no totals', (tester) async {

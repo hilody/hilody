@@ -368,12 +368,6 @@ abstract class AppLocalizations {
   /// **'Search your music'**
   String get searchFieldLabel;
 
-  /// No description provided for @searchShowAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Show all'**
-  String get searchShowAll;
-
   /// No description provided for @searchAll.
   ///
   /// In en, this message translates to:
@@ -1715,7 +1709,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackNoticeRetry;
 
   /// No description provided for @playbackNoticeOpenSettings.
@@ -2497,7 +2491,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackEqHeadphonesRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackEqHeadphonesRetry;
 
   /// No description provided for @playbackNoticePausedSilence.
@@ -3229,7 +3223,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get libraryRetry;
 
   /// No description provided for @libraryPermissionMissing.
@@ -14978,7 +14972,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get pluginsRetry;
 
   /// No description provided for @pluginsOfflineTitle.
@@ -17061,6 +17055,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics'**
   String pluginsDataSavedLyricsMisses(int count);
+
+  /// No description provided for @pluginsSuggestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get pluginsSuggestTitle;
+
+  /// No description provided for @pluginsSuggestCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody only suggests. It never adds a repository by itself.'**
+  String get pluginsSuggestCaption;
+
+  /// No description provided for @pluginsSuggestByHilody.
+  ///
+  /// In en, this message translates to:
+  /// **'By Hilody'**
+  String get pluginsSuggestByHilody;
+
+  /// No description provided for @pluginsSuggestThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Third party'**
+  String get pluginsSuggestThirdParty;
+
+  /// No description provided for @pluginsSuggestPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get pluginsSuggestPlugins;
+
+  /// No description provided for @pluginsSuggestSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins'**
+  String get pluginsSuggestSkins;
+
+  /// No description provided for @pluginsSuggestPluginsAndSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins, skins'**
+  String get pluginsSuggestPluginsAndSkins;
+
+  /// No description provided for @pluginsSuggestAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add repository {name}'**
+  String pluginsSuggestAdd(String name);
+
+  /// No description provided for @pluginsNoRepoWithPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with plugins yet'**
+  String get pluginsNoRepoWithPlugins;
 
   /// No description provided for @pluginsWebClose.
   ///
@@ -20536,7 +20584,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetHistRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get aiSetHistRetry;
 
   /// No description provided for @aiSetHistCount.
@@ -21628,7 +21676,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get onlineRetry;
 
   /// No description provided for @onlineRetryIn.
@@ -23953,30 +24001,6 @@ abstract class AppLocalizations {
   /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.'**
   String get skinsNoRepoBody;
 
-  /// Title of the dashed suggestion row to add the official Hilody skin repository.
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody skin'**
-  String get skinsSuggestHilodyTitle;
-
-  /// Subtitle of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Suggestion · skins made by Hilody'**
-  String get skinsSuggestHilodySubtitle;
-
-  /// Accessible label of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Hilody skin repository'**
-  String get skinsSuggestHilodySemantics;
-
-  /// SnackBar after adding the Hilody skin repository from the suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Added Hilody repository.'**
-  String get skinsAddedHilodyRepo;
-
   /// Page title of the skin preview screen.
   ///
   /// In en, this message translates to:
@@ -24522,6 +24546,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This skin has a broken file ({asset}), so it can\'t be exported.'**
   String skinsPreviewExportBrokenAsset(String asset);
+
+  /// No description provided for @skinsNoRepoWithSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with skins yet'**
+  String get skinsNoRepoWithSkins;
+
+  /// No description provided for @skinsNoRepoBodyAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust.'**
+  String get skinsNoRepoBodyAlone;
 }
 
 class _AppLocalizationsDelegate

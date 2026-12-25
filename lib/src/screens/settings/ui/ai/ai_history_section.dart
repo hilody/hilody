@@ -153,10 +153,7 @@ class _StatsRow extends ConsumerWidget {
         leading: const Icon(KIcons.history),
         title: Row(
           children: [
-            const SizedBox.square(
-              dimension: KIconSize.xs,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const KSpinner(size: KIconSize.xs),
             const KGap(KSpace.x2),
             Flexible(child: Text(l10n.aiSetHistLoading)),
           ],
