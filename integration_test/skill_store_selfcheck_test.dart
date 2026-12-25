@@ -98,8 +98,10 @@ void main() {
       await settle();
       router.go(SkillPaths.page(installId));
       await app.pumpUntil(
-        () => find.text(l10n().aiSetStoreFoot).evaluate().isNotEmpty,
-        what: 'the instructions of $installId',
+        () =>
+            find.byType(SkillPage).evaluate().isNotEmpty &&
+            find.text(l10n().aiSetStoreToolsTitle).evaluate().isNotEmpty,
+        what: 'the read file of $installId',
       );
       await settle();
     }
