@@ -441,6 +441,70 @@ void main() {
       expect((Offset.zero & size).intersect(surface), surface);
     });
   }
+
+  // The mobile shell stands its dock in the scaffold; the desktop one puts the
+  // player bar in the notice's inset.
+  for (final (size, dock, inset) in [
+    (const Size(360, 320), 140.0, const EdgeInsets.fromLTRB(15, 5, 15, 8)),
+    (const Size(800, 200), 0.0, const EdgeInsets.fromLTRB(16, 0, 16, 88)),
+  ]) {
+    for (final actions in [0, 1, 2]) {
+      testWidgets('a long message scrolls at ${size.width.round()}x'
+          '${size.height.round()} with 200 % text, $actions actions', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        late ScaffoldMessengerState messenger;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              snackBarTheme: SnackBarThemeData(insetPadding: inset),
+            ),
+            home: Builder(
+              builder: (context) {
+                messenger = ScaffoldMessenger.of(context);
+                return Scaffold(bottomNavigationBar: SizedBox(height: dock));
+              },
+            ),
+          ),
+        );
+        final message = 'Không tìm thấy tệp của ${'Đường về nhà ' * 4}.';
+        showAppSnackBarOn(
+          messenger,
+          message,
+          actionLabel: actions > 0 ? 'Lại' : null,
+          onAction: actions > 0 ? () {} : null,
+          secondActionLabel: actions > 1 ? 'Kế' : null,
+          onSecondAction: actions > 1 ? () {} : null,
+          persistent: true,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final surface = tester.getRect(_surface);
+        expect(surface.top, greaterThanOrEqualTo(0));
+        for (final finder in [
+          if (actions > 0) _button('Lại'),
+          if (actions > 1) _button('Kế'),
+          find.byType(KIconButton),
+        ]) {
+          final rect = tester.getRect(finder);
+          expect(surface.intersect(rect), rect);
+        }
+        final scroll = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(scroll.position.maxScrollExtent, greaterThan(0));
+      });
+    }
+  }
 }
 
 Finder _button(String label) => find.widgetWithText(TextButton, label);

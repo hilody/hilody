@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,6 +228,34 @@ class _PersistentSnackBarContent extends StatelessWidget {
   static const _actionMargin = 8.0;
   static const _verticalPadding = 14.0;
   static const _defaultThreshold = 0.25;
+  // The content cannot see the shell's dock, so its tallest usual height
+  // (bottom bar, mini player, gaps) is kept free under the bar.
+  static const _dockRoom = 156.0;
+  // The buttons' row and a line of the message to scroll.
+  static const _minHeight = 100.0;
+
+  /// Tallest the bar may be before Flutter puts its top above the screen.
+  // shortcut: a keyboard opening under a bar already shown does not rebuild
+  // it; give the bar a view observer if that is ever seen.
+  double _maxHeight(BuildContext context) {
+    // The scaffold strips the top and keyboard insets from the bar's
+    // MediaQuery: read them from the view.
+    final view = MediaQueryData.fromView(View.of(context));
+    final inset =
+        SnackBarTheme.of(context).insetPadding ??
+        const EdgeInsets.fromLTRB(15, 5, 15, 10);
+    final keyboard = view.viewInsets.bottom;
+    final under = keyboard > 0
+        ? keyboard + inset.bottom
+        : math.max(inset.bottom, _dockRoom);
+    return math.max(
+      _minHeight,
+      MediaQuery.sizeOf(context).height -
+          view.viewPadding.top -
+          inset.top -
+          under,
+    );
+  }
 
   final Widget content;
   final String? actionLabel;
@@ -262,15 +291,18 @@ class _PersistentSnackBarContent extends StatelessWidget {
       ),
     );
     const vertical = EdgeInsets.symmetric(vertical: _verticalPadding);
+    final maxHeight = _maxHeight(context);
+    // A message too tall for the window scrolls; the buttons stay in view.
+    Widget scrolling(EdgeInsetsGeometry padding) =>
+        SingleChildScrollView(primary: false, padding: padding, child: content);
+    final beside = Expanded(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: scrolling(vertical),
+      ),
+    );
     if (actionLabel == null || onAction == null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Padding(padding: vertical, child: content),
-          ),
-          closeButton,
-        ],
-      );
+      return Row(children: [beside, closeButton]);
     }
     // Only the two-action bar grows its buttons to the tap target: the one
     // action bar keeps Material's size.
@@ -295,22 +327,26 @@ class _PersistentSnackBarContent extends StatelessWidget {
       ),
     );
     final firstButton = actionButton(actionLabel!, onAction!);
-    Widget below(Widget actions) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(
-            top: _verticalPadding,
-            end: _barPadding,
+    Widget below(Widget actions) => ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: scrolling(
+              const EdgeInsetsDirectional.only(
+                top: _verticalPadding,
+                end: _barPadding,
+              ),
+            ),
           ),
-          child: content,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: _verticalPadding),
-          child: actions,
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: _verticalPadding),
+            child: actions,
+          ),
+        ],
+      ),
     );
     if (secondActionLabel case final secondLabel?) {
       // A Wrap, not a Row: large text moves a button to the next line.
@@ -340,15 +376,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
         label.dispose();
         final barWidth = box.maxWidth + _barPadding;
         if (actionAndIconWidth / barWidth <= threshold) {
-          return Row(
-            children: [
-              Expanded(
-                child: Padding(padding: vertical, child: content),
-              ),
-              firstButton,
-              closeButton,
-            ],
-          );
+          return Row(children: [beside, firstButton, closeButton]);
         }
         return below(
           Row(
