@@ -272,6 +272,11 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
 
+Optional slots for a widget that may draw at zero size: `KMediaCard.line3Leading`
+(a mark before the third line, followed by " · " only when it has a width; never
+tappable or focusable) and `KDetailHero.status` (a line above the description
+that keeps room only when it has a height).
+
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.

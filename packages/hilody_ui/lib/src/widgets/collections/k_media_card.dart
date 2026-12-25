@@ -62,6 +62,7 @@ class KMediaCard extends StatefulWidget {
     this.titleLines = 1,
     this.line2,
     this.line3,
+    this.line3Leading,
     this.leading,
     this.position,
     this.ranked = false,
@@ -109,6 +110,10 @@ class KMediaCard extends StatefulWidget {
   final int titleLines;
   final String? line2;
   final String? line3;
+
+  /// A small mark before [line3] (see [KMediaCardText.line3Leading]); its
+  /// text is part of the row's screen-reader label.
+  final Widget? line3Leading;
 
   /// The cover only (56 dp).
   final Widget? leading;
@@ -427,6 +432,7 @@ class _KMediaCardState extends State<KMediaCard> {
                 titleLines: widget.titleLines,
                 line2: widget.line2,
                 line3: widget.line3,
+                line3Leading: widget.line3Leading,
                 line3Color: widget.missing || widget.broken
                     ? scheme.error
                     : null,
