@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -441,6 +442,51 @@ void main() {
       expect((Offset.zero & size).intersect(surface), surface);
     });
   }
+
+  testWidgets('closePersistentSnackBar takes only a persistent bar on screen', (
+    tester,
+  ) async {
+    final messenger = await _pumpMessenger(tester);
+    expect(closePersistentSnackBar(messenger), isFalse);
+    showAppSnackBarOn(messenger, 'Toast');
+    await tester.pumpAndSettle();
+    expect(closePersistentSnackBar(messenger), isFalse, reason: '4 s toast');
+    var closed = 0;
+    showAppSnackBarOn(
+      messenger,
+      'Stays',
+      onClosedWithoutAction: () => closed++,
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    expect(closePersistentSnackBar(messenger), isTrue);
+    expect(closePersistentSnackBar(messenger), isFalse, reason: 'leaving');
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsNothing);
+    expect(closed, 1);
+    expect(closePersistentSnackBar(messenger), isFalse);
+  });
+
+  testWidgets('Esc with the focus on a button of the bar closes it', (
+    tester,
+  ) async {
+    final messenger = await _pumpMessenger(tester);
+    var action = 0;
+    showAppSnackBarOn(
+      messenger,
+      'Stays',
+      actionLabel: 'Retry',
+      onAction: () => action++,
+      persistent: true,
+    );
+    await tester.pumpAndSettle();
+    Focus.of(tester.element(find.text('Retry'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Stays'), findsNothing);
+    expect(action, 0);
+  });
 
   // The mobile shell stands its dock in the scaffold; the desktop one puts the
   // player bar in the notice's inset.

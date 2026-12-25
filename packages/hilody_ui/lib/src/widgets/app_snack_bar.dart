@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
@@ -26,6 +27,18 @@ void obsoleteQueuedPersistentSnackBars(ScaffoldMessengerState messenger) {
     bar.obsolete = true;
   }
   waiting.clear();
+}
+
+/// The persistent bar each messenger has put on screen.
+final _shownPersistent = Expando<_WaitingPersistent>();
+
+/// Closes the persistent snack bar on screen, as its close icon does. False
+/// when there is none, so the key that asked (Esc) stays free.
+bool closePersistentSnackBar(ScaffoldMessengerState messenger) {
+  final shown = _shownPersistent[messenger];
+  if (shown == null || !shown.choose()) return false;
+  messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss);
+  return true;
 }
 
 /// Floating snack bar through the nearest [ScaffoldMessenger]; replaces the
@@ -110,14 +123,21 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
             ignoring: chosen,
             child: ExcludeFocus(excluding: chosen, child: child!),
           ),
-          child: _PersistentSnackBarContent(
-            content: wrapContent == null ? text : wrapContent(text),
-            actionLabel: hasAction ? actionLabel : null,
-            onAction: hasAction ? onAction : null,
-            secondActionLabel: secondActionLabel,
-            onSecondAction: onSecondAction,
-            waiting: entry,
-            messenger: messenger,
+          // Esc with the focus on one of the bar's own buttons.
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  closePersistentSnackBar(messenger),
+            },
+            child: _PersistentSnackBarContent(
+              content: wrapContent == null ? text : wrapContent(text),
+              actionLabel: hasAction ? actionLabel : null,
+              onAction: hasAction ? onAction : null,
+              secondActionLabel: secondActionLabel,
+              onSecondAction: onSecondAction,
+              waiting: entry,
+              messenger: messenger,
+            ),
           ),
         ),
       ),
@@ -145,6 +165,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
       shown.closed.then((_) {
         entry.handled = true;
         _queuedPersistent[messenger]?.remove(entry);
+        if (identical(_shownPersistent[messenger], entry)) {
+          _shownPersistent[messenger] = null;
+        }
       }),
     );
   }
@@ -199,7 +222,9 @@ class _OnPersistentShownState extends State<_OnPersistentShown> {
       if (bar.handled) return;
       bar.handled = true;
       _queuedPersistent[widget.messenger]?.remove(bar);
-      if (bar.obsolete && widget.messenger.mounted) {
+      if (!bar.obsolete) {
+        _shownPersistent[widget.messenger] = bar;
+      } else if (widget.messenger.mounted) {
         widget.messenger.removeCurrentSnackBar();
       }
     });
