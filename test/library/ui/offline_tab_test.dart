@@ -1,12 +1,16 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
+import 'package:hilody/src/ai/ui/chat_header_title.dart';
 import 'package:hilody/src/ai/ui/chat_return.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai/ui/support/chat_ui_support.dart';
 import '../../support/app_harness.dart';
 import '../../support/fake_local_copies_ui.dart';
 import '../browse/support/library_fixture.dart';
@@ -18,6 +22,7 @@ Future<void> _pump(
   LocalCopiesUi? ui, {
   double width = 400,
   String location = '/library/songs',
+  List<Override> chat = const [],
 }) async {
   await pumpHilodyApp(
     tester,
@@ -26,7 +31,10 @@ Future<void> _pump(
       ...builtInExtensions,
       if (ui != null) FakeLocalCopiesExtension(ui),
     ],
-    overrides: [if (ui != null) localCopiesUiProvider.overrideWithValue(ui)],
+    overrides: [
+      if (ui != null) localCopiesUiProvider.overrideWithValue(ui),
+      ...chat,
+    ],
   );
   _router(tester).go(location);
   await tester.pumpAndSettle();
@@ -234,6 +242,57 @@ void main() {
         expect(_location(tester), '/library/folders');
         await press(KIcons.forward);
         expect(_location(tester), end);
+        await unmountApp(tester);
+      },
+    );
+  }
+
+  for (final slidingIn in [false, true]) {
+    testWidgets(
+      'gone ${slidingIn ? 'while the chat slides in' : 'under the chat, then '
+                'pulled a little'}, the chat stays; closing it moves on',
+      (tester) async {
+        final available = ValueNotifier(true);
+        await _pump(
+          tester,
+          fakeLocalCopiesUi(available),
+          location: '/library/offline',
+          chat: [
+            ...chatUiOverrides(session: FakeChatSession()),
+            chatHostOverride,
+          ],
+        );
+        final router = _router(tester);
+        openChatPage(router);
+        if (slidingIn) {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          available.value = false;
+          await tester.pumpAndSettle();
+        } else {
+          await tester.pumpAndSettle();
+          available.value = false;
+          await tester.pumpAndSettle();
+        }
+        expect(chatPageOnTop(router), isTrue);
+        final top = find.byType(ChatHeaderTitle);
+        var finger = await tester.startGesture(tester.getCenter(top));
+        await finger.moveBy(const Offset(0, 60));
+        await tester.pump();
+        await tester.pump();
+        expect(chatPageOnTop(router), isTrue);
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(chatPageOnTop(router), isTrue);
+
+        // Dragged away: the list below is on top again and moves on.
+        finger = await tester.startGesture(tester.getCenter(top));
+        await finger.moveBy(const Offset(0, 600));
+        await tester.pump();
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(_location(tester), '/library/songs');
+        expect(tester.takeException(), isNull);
         await unmountApp(tester);
       },
     );

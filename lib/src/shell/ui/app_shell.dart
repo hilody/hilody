@@ -94,13 +94,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     final router = GoRouter.of(context);
     if (_history == null) {
       _history = NavHistory(router);
-      ref.listenManual(
-        offlineTabShownProvider,
-        (_, shown) => _history!.gone = shown
-            ? null
-            : LibraryLocations.list(LibraryTab.offline),
-        fireImmediately: true,
-      );
+      ref.listenManual(offlineTabShownProvider, (_, shown) {
+        _history!.gone = shown ? null : _offlineLocation;
+        if (!shown) _leaveGoneTab();
+      }, fireImmediately: true);
     }
     if (!identical(router, _router)) {
       _router?.routerDelegate.removeListener(_onRoute);
@@ -108,6 +105,26 @@ class _AppShellState extends ConsumerState<AppShell> {
       _syncChatPageLocation();
     }
   }
+
+  static final _offlineLocation = LibraryLocations.list(LibraryTab.offline);
+
+  /// Moves off the Offline list when its tab is gone, only while it is the top
+  /// page of the whole app: under another page, the chat included, it waits for
+  /// the route change that uncovers it. Checked after the frame.
+  void _leaveGoneTab() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final router = _router;
+      if (!mounted || router == null || !_onOfflineList(router)) return;
+      if (ref.read(offlineTabShownProvider)) return;
+      router.go(
+        LibraryLocations.list(ref.read(visibleLibraryTabsProvider).first),
+      );
+    });
+  }
+
+  bool _onOfflineList(GoRouter router) =>
+      router.routerDelegate.currentConfiguration.last.matchedLocation ==
+      _offlineLocation;
 
   /// Tells the chat which page it covers (desktop: the page beside the
   /// panel, live; phone: `nowPlayingPath` while the player panel is open, else
@@ -133,6 +150,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final router = _router;
     if (!mounted || router == null) return;
     _syncChatPageLocation();
+    if (_onOfflineList(router)) _leaveGoneTab();
     if (FormFactor.of(context) == FormFactor.desktop && chatPageOnTop(router)) {
       _chatToPanel();
     }

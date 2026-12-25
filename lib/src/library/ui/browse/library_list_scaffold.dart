@@ -111,21 +111,6 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     if (tab != widget.tab) context.go(LibraryLocations.list(tab));
   }
 
-  /// Whether this list is what the user sees: not behind another tab of the
-  /// shell, not under a pushed page. Reading it in build also rebuilds the
-  /// page when either one changes.
-  bool _onTop() =>
-      TickerMode.valuesOf(context).enabled &&
-      (ModalRoute.isCurrentOf(context) ?? true);
-
-  /// Moves off a list that no longer exists, only while it is on top: a hidden
-  /// page still rebuilds (window size, theme) and must not pull the user back.
-  void _leave(LibraryTab to) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _onTop()) context.go(LibraryLocations.list(to));
-    });
-  }
-
   void _swipeEnd() {
     final distance = _drag;
     _drag = 0;
@@ -145,11 +130,9 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final gutter = libraryGutter(context);
     final visible = ref.watch(visibleLibraryTabsProvider);
-    // The Offline list has its own empty state, and goes away with its tab.
+    // The Offline list has its own empty state. The shell moves off it when its
+    // tab goes away.
     final offline = widget.tab == LibraryTab.offline;
-    if (offline && !ref.watch(offlineTabShownProvider) && _onTop()) {
-      _leave(visible.first);
-    }
     final total = ref.watch(songCountProvider(const SongScope.all()));
     final scanning = ref.watch(
       scanStatusProvider.select((s) => s.value is ScanRunning),
