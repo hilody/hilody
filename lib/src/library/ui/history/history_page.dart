@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/history/history_providers.dart';
+import '../browse/library_load_failed.dart';
 import 'history_content.dart';
 import 'history_notice.dart';
 import 'history_page_frame.dart';
@@ -29,11 +30,11 @@ class HistoryPage extends ConsumerWidget {
         title: '',
         titleInContent: true,
         child: years.hasError || overview.hasError
-            ? Center(
-                child: Text(
-                  l10n.libraryLoadFailed,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+            ? LibraryLoadFailed(
+                onRetry: () {
+                  ref.invalidate(historyYearsProvider);
+                  ref.invalidate(historyOverviewProvider);
+                },
               )
             : const SizedBox.shrink(),
       );

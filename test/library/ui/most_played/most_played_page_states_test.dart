@@ -295,6 +295,19 @@ void main() {
     expect(find.byType(KChip), findsWidgets);
   });
 
+  testWidgets('Try again reads it again', (tester) async {
+    final store = _FailingStore()..topAnswer = topList([topEntry(1)]);
+    await pumpMostPlayed(tester, store: store);
+    store.fail = false;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Không tải được danh sách'), findsOneWidget);
+
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không tải được danh sách'), findsNothing);
+    expect(find.text('Song 1'), findsOneWidget);
+  });
+
   testWidgets('a failed read states no totals', (tester) async {
     await pumpMostPlayed(tester, store: _FailingStore());
     expect(find.textContaining('lượt nghe'), findsNothing);
