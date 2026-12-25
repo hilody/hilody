@@ -108,7 +108,58 @@ InstalledSkinSeekStyle _skin(
   unreadable: unreadable,
 );
 
+const _followingFlatSpec = SeekbarSpec(
+  track: FlatTrack(),
+  thumb: SpriteThumb(
+    image: 'assets/flat.png',
+    width: 16,
+    height: 16,
+    anchorX: 0.5,
+    anchorY: 0.5,
+    pulse: 0.3,
+  ),
+);
+
 void main() {
+  testWidgets('a flat skin reads the waveform only when it follows the music', (
+    tester,
+  ) async {
+    for (final (seekbar, reads) in [
+      (_flatSkinSpec, false),
+      (_followingFlatSpec, true),
+    ]) {
+      final skin = _skin(
+        4,
+        name: 'Flat',
+        spec: seekbar,
+        readAsset: (_) async => pngBytes(16, 16),
+      );
+      await tester.pumpWidget(const SizedBox());
+      final host = await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        seekStyles: FakeInstalledSeekStyles([skin]),
+        overrides: [
+          _fourMinutes,
+          _waveformReady(),
+          seekSkinLoaderProvider.overrideWithValue(FakeCodecFactory().loader()),
+        ],
+      );
+      await host.container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(SkinSeekStyle(skin.installId));
+      await settleIo(tester);
+      final bar = tester.widget<KFlatStyledSeekBar>(
+        find.byType(KFlatStyledSeekBar),
+      );
+      // The default style read it before; only a watched one is still alive.
+      await tester.pump();
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      expect(host.container.exists(waveformProvider), reads);
+      expect(bar.levels, reads ? _levels : null);
+    }
+  });
+
   testWidgets(
     'Now Playing resolves a skin:<installId> ref, decodes its assets, and falls back when unreadable',
     (tester) async {

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -68,10 +69,32 @@ const double skinSizeMin = 4;
 const double skinThumbMaxSize = 32;
 const int skinMaxParticles = 60;
 const double skinMaxRate = 20;
+
+/// What the rate of a following emitter is multiplied by in the quietest and
+/// the loudest part.
+const double skinFollowQuiet = 0.4;
+const double skinFollowLoud = 2;
 const double skinMaxLife = 3;
 const double skinMinLife = 0.05;
 const int skinMaxFrames = 64;
 const double skinMaxFps = 30;
+const double skinMaxBob = 6;
+const double skinMaxSway = 15;
+const double skinMinCycle = 1;
+const double skinMaxCycle = 8;
+const double skinMaxBounce = 6;
+const double skinMinBounceCycle = 0.3;
+const double skinMaxBounceCycle = 1;
+const double skinMaxPulse = 0.4;
+const double skinMinGrow = 0.2;
+
+/// The share of its size a thumb with [grow] (start, end) has at [progress]:
+/// never more than all of it, and all of it for a broken value.
+double skinGrowAt((double, double) grow, double progress) {
+  double held(double v) => v.isFinite ? v.clamp(skinMinGrow, 1) : 1;
+  final from = held(grow.$1);
+  return from + (held(grow.$2) - from) * progress.clamp(0.0, 1.0);
+}
 
 /// [size] of a particle held inside what a skin may draw: width 4..64,
 /// height 4..band.
@@ -98,6 +121,35 @@ Size capSkinThumbSize(Size size) {
   );
 }
 
+/// A repeating move of a thumb: [amount] each side (dp, or degrees for a sway),
+/// one cycle every [seconds].
+typedef KSkinMotion = ({double amount, double seconds});
+
+/// [motion] held inside [maxAmount] and the cycle limits; null when nothing
+/// moves.
+KSkinMotion? capSkinMotion(
+  KSkinMotion? motion,
+  double maxAmount, {
+  double minSeconds = skinMinCycle,
+  double maxSeconds = skinMaxCycle,
+}) {
+  if (motion == null) return null;
+  final (:amount, :seconds) = motion;
+  if (!amount.isFinite || !seconds.isFinite || amount <= 0) return null;
+  return (
+    amount: math.min(amount, maxAmount),
+    seconds: seconds.clamp(minSeconds, maxSeconds),
+  );
+}
+
+/// The hop of a thumb held inside its limits; null when it does not hop.
+KSkinMotion? capSkinBounce(KSkinMotion? bounce) => capSkinMotion(
+  bounce,
+  skinMaxBounce,
+  minSeconds: skinMinBounceCycle,
+  maxSeconds: skinMaxBounceCycle,
+);
+
 /// The marker of a skin at the playing position. The overlay places it:
 /// [paint] draws into [dst] (already capped and anchored).
 abstract interface class KSkinThumb {
@@ -109,6 +161,20 @@ abstract interface class KSkinThumb {
 
   /// Whether the thumb moves with time while playing (needs a clock).
   bool get animated;
+
+  /// Up and down, and tilting about [anchor], while playing; null is still.
+  KSkinMotion? get bob;
+  KSkinMotion? get sway;
+
+  /// Hops at its own pace, as high as the music is loud; null is none.
+  KSkinMotion? get bounce;
+
+  /// 0..0.4: the share of its size the thumb loses when quiet.
+  double get pulse;
+
+  /// The share of [size] at the start and at the end; it follows the position,
+  /// so it also holds while nothing moves.
+  (double, double) get grow;
 
   /// Tint role / colour; null keeps the pixels.
   KSkinColor? get tint;
@@ -161,6 +227,11 @@ class KSpriteThumb implements KSkinThumb {
     double fps = 12,
     int pausedFrame = 0,
     this.tint,
+    this.bob,
+    this.sway,
+    this.bounce,
+    this.pulse = 0,
+    this.grow = (1, 1),
   }) : frames = frames.clamp(1, skinMaxFrames),
        fps = fps.clamp(1, skinMaxFps),
        pausedFrame = pausedFrame < 0 ? 0 : pausedFrame;
@@ -175,6 +246,16 @@ class KSpriteThumb implements KSkinThumb {
   final int pausedFrame;
   @override
   final KSkinColor? tint;
+  @override
+  final KSkinMotion? bob;
+  @override
+  final KSkinMotion? sway;
+  @override
+  final KSkinMotion? bounce;
+  @override
+  final double pulse;
+  @override
+  final (double, double) grow;
 
   @override
   bool get animated => frames > 1;
@@ -214,7 +295,7 @@ class KSpriteThumb implements KSkinThumb {
   }
 }
 
-/// Particles dropped at the position while playing.
+/// Particles dropped at the position, or along the bar, while playing.
 @immutable
 class KSkinEmitter {
   const KSkinEmitter({
@@ -227,6 +308,8 @@ class KSkinEmitter {
     this.velocityY = (-20, -10),
     this.spin = (0, 0),
     this.fade = true,
+    this.followMusic = false,
+    this.overBar = false,
   });
 
   final ui.Image image;
@@ -246,6 +329,13 @@ class KSkinEmitter {
   /// Degrees per second.
   final (double, double) spin;
   final bool fade;
+
+  /// [rate] scales with the loudness.
+  final bool followMusic;
+
+  /// Appear anywhere along a straight bar, at the edge of the band they fly in
+  /// from, instead of at the position. A bent bar drops none of them.
+  final bool overBar;
 }
 
 /// The two pictures of one tile of a scene skin, repeated over the bar: [rest]
@@ -302,6 +392,12 @@ class KSeekSkin {
   /// A scene whose pictures are not decoded yet: a straight bar draws no
   /// track, so it never jumps from a line to the scene.
   final bool scenePending;
+
+  /// Whether any of it follows the loudness, so the bar needs a waveform.
+  bool get followsMusic =>
+      (thumb?.bounce?.amount ?? 0) > 0 ||
+      (thumb?.pulse ?? 0) > 0 ||
+      (emitter?.followMusic ?? false);
 
   double get safeBaseline => baseline.clamp(skinBaselineMin, skinBaselineMax);
   double get safeGlow => glow.clamp(0, skinGlowMax);
