@@ -111,6 +111,41 @@ void main() {
       expect(tester.widget<KTextSweep>(sweepOf('one two')).position, isNotNull);
     });
 
+    testWidgets('a covered view runs no clock', (tester) async {
+      playback = LyricPlayback();
+      addTearDown(playback.dispose);
+      playback.playing.value = true;
+      playback.report(500);
+      host = LyricsUiHost(extra: playback.overrides);
+      final ticking = ValueNotifier(true);
+      addTearDown(ticking.dispose);
+      await host.pump(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: ticking,
+          builder: (_, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: _view(_wordLyrics()),
+        ),
+      );
+      host.setLine(0);
+      await settleScroll(tester);
+      final position = tester.widget<KTextSweep>(sweepOf('one two')).position!;
+      Future<Duration> moved() async {
+        final from = position.value;
+        await tester.pump(const Duration(milliseconds: 100));
+        return position.value - from;
+      }
+
+      expect(await moved(), greaterThan(Duration.zero));
+      ticking.value = false;
+      await tester.pump();
+      expect(await moved(), Duration.zero);
+      ticking.value = true;
+      await tester.pump();
+      expect(await moved(), greaterThan(Duration.zero));
+    });
+
     testWidgets('frames of a sweep rebuild no line', (tester) async {
       await openWords(tester);
       host.setLine(0);

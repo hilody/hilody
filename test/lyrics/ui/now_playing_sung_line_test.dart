@@ -105,6 +105,14 @@ void main() {
 
   bool scheduled() => SchedulerBinding.instance.transientCallbackCount > 0;
 
+  /// Whether the sweep of [text] moves on by itself.
+  Future<bool> moves(WidgetTester tester, String text) async {
+    final position = sweepOf(tester, text)!.position!;
+    final from = position.value;
+    await tester.pump(const Duration(milliseconds: 100));
+    return position.value > from;
+  }
+
   Widget sungLine({bool underTitle = false, Lyrics lyrics = _words}) =>
       SungLine(
         trackId: const TrackId(1),
@@ -189,7 +197,7 @@ void main() {
     expect(sweepOf(tester, 'one two')!.unsung, 0.8);
     expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
     expect(sweepOf(tester, 'next line'), isNull);
-    expect(scheduled(), isTrue);
+    expect(await moves(tester, 'one two'), isTrue);
   });
 
   Widget oneLine({required bool visible}) => SizedBox(
@@ -204,8 +212,7 @@ void main() {
   testWidgets('the one line card is swept at the text level', (tester) async {
     await open(tester, oneLine(visible: true));
     expect(sweepOf(tester, 'one two')!.unsung, 0.65);
-    expect(sweepOf(tester, 'one two')!.position, isNotNull);
-    expect(scheduled(), isTrue);
+    expect(await moves(tester, 'one two'), isTrue);
   });
 
   for (final (name, card) in [('tall', deck), ('one line', oneLine)]) {
@@ -216,6 +223,7 @@ void main() {
       // The line's fade has had its time.
       await tester.pump(const Duration(seconds: 1));
       expect(scheduled(), isFalse);
+      expect(await moves(tester, 'one two'), isFalse);
     });
   }
 }

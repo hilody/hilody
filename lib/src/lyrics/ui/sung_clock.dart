@@ -10,7 +10,8 @@ import 'lyric_sweep.dart';
 /// The clock of a place that shows only the sung [line] of [lyrics].
 ///
 /// [builder] gets the position to sweep it with; null without word times in
-/// [lyrics] and with animations off. The clock runs only while [visible].
+/// [lyrics] and with animations off. The clock runs only while [visible] and
+/// tickers are on.
 class SungClock extends ConsumerWidget {
   const SungClock({
     super.key,
@@ -60,14 +61,13 @@ class _Clock extends ConsumerStatefulWidget {
   ConsumerState<_Clock> createState() => _ClockState();
 }
 
-class _ClockState extends ConsumerState<_Clock>
-    with SingleTickerProviderStateMixin {
+class _ClockState extends ConsumerState<_Clock> {
   late final LyricClock _clock;
 
   @override
   void initState() {
     super.initState();
-    _clock = LyricClock(ref, this, entryId: widget.entryId);
+    _clock = LyricClock(ref, entryId: widget.entryId);
   }
 
   @override
@@ -79,9 +79,8 @@ class _ClockState extends ConsumerState<_Clock>
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    _clock.watch(
-      still || !widget.visible ? null : lyricSweepRange(widget.words),
-    );
+    final runs = widget.visible && TickerMode.valuesOf(context).enabled;
+    _clock.watch(still || !runs ? null : lyricSweepRange(widget.words));
     return widget.builder(context, still ? null : _clock);
   }
 }

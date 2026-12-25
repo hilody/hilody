@@ -85,7 +85,6 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
 
 class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     with
-        SingleTickerProviderStateMixin,
         SyncedLyricsScroll<SyncedLyricsView>,
         SyncedLyricsPlayback<SyncedLyricsView> {
   /// The elements of the lines built now (near the viewport), by index.
@@ -96,6 +95,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   /// Reduced motion: nothing is swept.
   bool _still = false;
+
+  /// Tickers are off: the view is covered.
+  bool _covered = false;
 
   @override
   Lyrics get currentLyrics => widget.lyrics;
@@ -117,7 +119,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
       _clock = LyricClock(
         ref,
-        this,
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
@@ -128,13 +129,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    _covered = !TickerMode.valuesOf(context).enabled;
     _watchLine();
   }
 
   void _watchLine() {
     final index = activeLine.value;
     _clock?.watch(
-      _still || index < 0
+      _still || _covered || index < 0
           ? null
           : lyricSweepRange(widget.lyrics.lines[index].words),
     );

@@ -1,4 +1,3 @@
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/ui/lyric_clock.dart';
@@ -20,9 +19,8 @@ class _Host extends ConsumerStatefulWidget {
   ConsumerState<_Host> createState() => _HostState();
 }
 
-class _HostState extends ConsumerState<_Host>
-    with SingleTickerProviderStateMixin {
-  late final LyricClock _clock = LyricClock(ref, this, entryId: 1);
+class _HostState extends ConsumerState<_Host> {
+  late final LyricClock _clock = LyricClock(ref, entryId: 1);
 
   @override
   void initState() {
@@ -66,38 +64,36 @@ void main() {
     await tester.pump();
   }
 
-  /// Frames of 100 ms, the longest step the clock takes.
-  Future<void> run(WidgetTester tester, int ms) async {
-    for (var t = 0; t < ms; t += 100) {
-      await tester.pump(_ms(100));
+  /// Time enough for [ticks] of the clock, 33 ms each.
+  Future<void> run(WidgetTester tester, int ticks) async {
+    for (var i = 0; i < ticks; i++) {
+      await tester.pump(_ms(33));
     }
   }
-
-  bool scheduled() => SchedulerBinding.instance.transientCallbackCount > 0;
 
   for (final speed in [1.0, 1.5]) {
     testWidgets('runs on between reports at ${speed}x', (tester) async {
       await open(tester, speed: speed);
-      await run(tester, 400);
-      expect(clock.value, _ms(2000 + (400 * speed).round()));
+      await run(tester, 12);
+      expect(clock.value, _ms(2000 + (396 * speed).round()));
     });
   }
 
   testWidgets('a report a little behind never takes it back', (tester) async {
     await open(tester);
-    await run(tester, 500);
+    await run(tester, 15);
     playback.report(2400);
     await tester.pump();
-    expect(clock.value, _ms(2500));
-    await run(tester, 200);
-    // A fifth of the 100 ms is taken off: 2480 + 200.
-    expect(clock.value, _ms(2680));
+    expect(clock.value, _ms(2495));
+    await run(tester, 6);
+    // A fifth of the 95 ms is taken off: 2476 + 198.
+    expect(clock.value, _ms(2674));
   });
 
   for (final off in [-5000, 5000]) {
     testWidgets('a report $off ms off is taken at once', (tester) async {
       await open(tester, at: 10000);
-      await run(tester, 200);
+      await run(tester, 6);
       playback.report(10200 + off);
       await tester.pump();
       expect(clock.value, _ms(10200 + off));
@@ -106,15 +102,15 @@ void main() {
 
   testWidgets('the same position again keeps it running', (tester) async {
     await open(tester);
-    await run(tester, 500);
+    await run(tester, 15);
     // Something else of the report changed, so it is published again.
     playback.position.value = const PlaybackPosition(
       entryId: 1,
       position: Duration(seconds: 2),
     );
     await tester.pump();
-    await run(tester, 100);
-    expect(clock.value, _ms(2600));
+    await run(tester, 3);
+    expect(clock.value, _ms(2594));
   });
 
   testWidgets('another entry is ignored', (tester) async {
@@ -126,7 +122,7 @@ void main() {
 
   testWidgets('with no report it stops a second ahead', (tester) async {
     await open(tester);
-    await run(tester, 3000);
+    await run(tester, 91);
     expect(clock.value, _ms(3000));
   });
 
@@ -139,39 +135,39 @@ void main() {
     'no range': () => clock.watch(null),
   };
   for (final MapEntry(key: name, value: stop) in stops.entries) {
-    testWidgets('no frame is scheduled when $name', (tester) async {
+    testWidgets('it stops when $name', (tester) async {
       await open(tester);
-      expect(scheduled(), isTrue);
+      expect(clock.running, isTrue);
       stop();
       await tester.pump();
       await tester.pump(_ms(100));
-      expect(scheduled(), isFalse);
+      expect(clock.running, isFalse);
     });
   }
 
   testWidgets('a seek back past the last word starts it again', (tester) async {
     await open(tester, at: 61000);
-    expect(scheduled(), isFalse);
+    expect(clock.running, isFalse);
     playback.report(2000);
     await tester.pump();
     playback.report(2200);
     await tester.pump();
-    await run(tester, 200);
-    expect(clock.value, _ms(2400));
+    await run(tester, 6);
+    expect(clock.value, _ms(2398));
   });
 
   testWidgets('after a seek it waits for the song to move', (tester) async {
     await open(tester, at: 20000);
     playback.report(5000);
     await tester.pump();
-    await run(tester, 500);
+    await run(tester, 15);
     expect(clock.value, _ms(5000));
-    expect(scheduled(), isFalse);
+    expect(clock.running, isFalse);
     playback.report(5100);
     await tester.pump();
     expect(clock.value, _ms(5100));
-    await run(tester, 200);
-    expect(clock.value, _ms(5300));
+    await run(tester, 6);
+    expect(clock.value, _ms(5298));
   });
 
   testWidgets('after play is pressed it waits for the song to move', (
@@ -182,12 +178,12 @@ void main() {
     await tester.pump();
     playback.playing.value = true;
     await tester.pump();
-    await run(tester, 500);
+    await run(tester, 15);
     expect(clock.value, _ms(2000));
     playback.report(2100);
     await tester.pump();
-    await run(tester, 200);
-    expect(clock.value, _ms(2300));
+    await run(tester, 6);
+    expect(clock.value, _ms(2298));
   });
 
   final pauses = <String, (void Function(), void Function())>{
@@ -205,17 +201,17 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      await run(tester, 200);
+      await run(tester, 6);
       stop();
       await tester.pump();
       resume();
       await tester.pump();
       playback.report(2050);
       await tester.pump();
-      expect(clock.value, _ms(2200));
+      expect(clock.value, _ms(2198));
       // It runs on once the song has caught up.
-      await run(tester, 300);
-      expect(clock.value, _ms(2350));
+      await run(tester, 9);
+      expect(clock.value, _ms(2347));
     });
   }
 
@@ -223,13 +219,13 @@ void main() {
     'a report a little behind past the last word takes nothing back',
     (tester) async {
       await open(tester);
-      clock.watch((from: _ms(1000), to: _ms(2300)));
-      await run(tester, 400);
-      expect(scheduled(), isFalse);
+      clock.watch((from: _ms(1000), to: _ms(2310)));
+      await run(tester, 12);
+      expect(clock.running, isFalse);
       playback.report(2250);
       await tester.pump();
-      expect(clock.value, _ms(2300));
-      expect(scheduled(), isFalse);
+      expect(clock.value, _ms(2330));
+      expect(clock.running, isFalse);
     },
   );
 
@@ -241,7 +237,7 @@ void main() {
     await tester.pump();
     playback.loading.value = LoadingKind.none;
     await tester.pump();
-    await run(tester, 500);
+    await run(tester, 15);
     expect(clock.value, _ms(2000));
   });
 
@@ -251,15 +247,47 @@ void main() {
     await tester.pump();
     playback.report(8000);
     await tester.pump();
-    await run(tester, 500);
+    await run(tester, 15);
     expect(clock.value, _ms(8000));
   });
 
-  testWidgets('the frame after a long mute counts 100 ms at most', (
-    tester,
-  ) async {
+  testWidgets('a late tick counts 100 ms at most', (tester) async {
     await open(tester);
-    await tester.pump(_ms(700));
+    // The isolate is busy: time passes and no timer fires.
+    tester.binding.elapseBlocking(_ms(700));
+    await tester.pump(_ms(1));
     expect(clock.value, _ms(2100));
+  });
+
+  testWidgets('it asks for 31 frames a second at most', (tester) async {
+    await open(tester);
+    var moves = 0;
+    clock.addListener(() => moves++);
+    // A second of 60 Hz frames, with reports so that it never stands.
+    for (var i = 1; i <= 60; i++) {
+      if (i % 12 == 0) playback.report(2000 + i * 16);
+      await tester.pump(_ms(16));
+    }
+    expect(moves, inInclusiveRange(20, 31));
+  });
+
+  testWidgets('it stops while the app is hidden', (tester) async {
+    await open(tester);
+    Future<void> turn(AppLifecycleState state) async {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump(_ms(100));
+    }
+
+    await turn(AppLifecycleState.inactive);
+    expect(clock.running, isTrue);
+    await turn(AppLifecycleState.hidden);
+    expect(clock.running, isFalse);
+    await turn(AppLifecycleState.paused);
+    final at = clock.value;
+    await turn(AppLifecycleState.hidden);
+    await turn(AppLifecycleState.inactive);
+    expect(clock.running, isTrue);
+    expect(clock.value, greaterThan(at));
+    await turn(AppLifecycleState.resumed);
   });
 }
