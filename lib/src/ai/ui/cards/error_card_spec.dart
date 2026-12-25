@@ -66,7 +66,7 @@ ErrorCardSpec? errorCardSpec(
     case ChatCardKind.network:
       final host = names.host;
       return ErrorCardSpec(
-        icon: KIcons.offline,
+        icon: KIcons.errorCircle,
         title: host == null
             ? l10n.aiChatErrNetworkTitleNoHost
             : l10n.aiChatErrNetworkTitle(host),

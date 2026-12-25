@@ -70,8 +70,8 @@ class PickerFailureNote extends ConsumerWidget {
     final panel = ref.read(nowPlayingPanelProvider.notifier);
     return KInlineNotice(
       icon: part.phase == SourceSearchPhase.paused
-          ? KIcons.comingSoon
-          : KIcons.offline,
+          ? KIcons.clock
+          : KIcons.errorCircle,
       tone: needsConfig ? KInlineNoticeTone.normal : KInlineNoticeTone.error,
       message: message,
       actionLabel: needsConfig ? l10n.lyricsPickerOpenPlugin : null,

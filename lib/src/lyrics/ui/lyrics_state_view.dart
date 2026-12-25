@@ -138,11 +138,8 @@ class LyricsStateView extends StatelessWidget {
                 onPressed: onFindOnline,
               ),
       ),
-      // The glyph names the error; KIcons has no error / clock names of its
-      // own for these two states yet (`offline` is the error circle,
-      // `comingSoon` the clock).
       LyricsLookupFailed(:final reason) => KEmpty(
-        icon: KIcons.offline,
+        icon: KIcons.errorCircle,
         title: title,
         message: message,
         action: reason == LookupFailReason.needsConfig
@@ -154,7 +151,7 @@ class LyricsStateView extends StatelessWidget {
             : _button(onFindOnline, l10n.lyricsFindOnline, icon: KIcons.online),
       ),
       LyricsLookupPaused() => KEmpty(
-        icon: KIcons.comingSoon,
+        icon: KIcons.clock,
         title: title,
         message: message,
         action: _button(
