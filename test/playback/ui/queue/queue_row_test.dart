@@ -216,6 +216,8 @@ void main() {
           reason: '$size',
         );
       }
+      // Lets go of what the rows of the first shell watched.
+      await tester.pump();
     });
   });
 
