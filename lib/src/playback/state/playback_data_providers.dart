@@ -15,6 +15,7 @@ import '../data/track_info_rows.dart';
 import '../data/db_track_title_lookup.dart';
 import '../data/play_log_writer.dart';
 import '../data/remote_duration_writer.dart';
+import '../data/local_copy_resolver.dart';
 import '../data/playable_resolver.dart';
 import '../data/queue_repository.dart';
 import '../domain/playable.dart';
@@ -55,12 +56,33 @@ final trackBytesProvider = Provider<TrackBytes>((ref) => const NoTrackBytes());
 /// The app root overrides it from the extension registry.
 final localCopiesProvider = Provider<LocalCopies?>((ref) => null);
 
-final playableResolverProvider = Provider<PlayableResolver>(
-  (ref) => LocalPlayableResolver(
-    ref.watch(appDatabaseProvider),
+/// [LocalCopies.ready], read again after each change. Rows select their own
+/// track from it, so a change rebuilds only the rows it is about.
+final localCopiesReadyProvider = Provider.autoDispose<Map<int, LocalCopyFile>>((
+  ref,
+) {
+  final copies = ref.watch(localCopiesProvider);
+  if (copies == null) return const {};
+  final sub = copies.changes.listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return copies.ready;
+});
+
+final playableResolverProvider = Provider<PlayableResolver>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final inner = LocalPlayableResolver(
+    db,
     remote: ref.read(remotePlaybackProvider),
-  ),
-);
+  );
+  final copies = ref.watch(localCopiesProvider);
+  if (copies == null) return inner;
+  return LocalCopyResolver(
+    inner,
+    db,
+    copies: copies,
+    dataDir: ref.watch(appPathsProvider).dataDir.path,
+  );
+});
 
 final playLogWriterProvider = Provider<PlayLogWriter>(
   (ref) => PlayLogWriter(ref.watch(appDatabaseProvider)),

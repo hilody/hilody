@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart' show BuildContext, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSourceTraits;
 import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../database/app_database.dart';
+import '../../extension/state/extension_providers.dart';
 import '../../library/ui/menus/song_lyrics_entry.dart';
 import '../../media/domain/track_id.dart';
 import '../data/lyrics_facts_query.dart';
@@ -25,6 +28,10 @@ import 'online/online_source_of.dart';
 
 final _log = Logger('lyrics.song_menu_entry');
 
+CloudSourceTraits? Function(String kind) _traitsOf(ProviderContainer c) =>
+    (kind) =>
+        c.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;
+
 /// The song menu's "Lyrics source" row: one database read of the song's
 /// choice and kept online copy, then the loader's memory cache. A song not
 /// read this session has no subtitle (the file is never read for a menu).
@@ -38,7 +45,11 @@ class LyricsSongEntry implements SongLyricsEntry {
     TrackId id,
     AppLocalizations l10n,
   ) async {
-    final facts = await watchLyricsFacts(db, id).first;
+    final facts = await watchLyricsFacts(
+      db,
+      id,
+      traitsOf: _traitsOf(container),
+    ).first;
     if (facts != null && facts.off) {
       return lyricsSummaryLabel(l10n, LyricsSummary.off);
     }
@@ -141,6 +152,7 @@ class LyricsSongEntry implements SongLyricsEntry {
     final factsSub = watchLyricsFacts(
       db,
       id,
+      traitsOf: _traitsOf(container),
     ).skip(1).listen((_) => refresh(), onError: onStreamError);
     final pinSub = PinStore(db)
         .watch(id)

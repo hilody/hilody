@@ -271,6 +271,13 @@ abstract final class KIcons {
   static const IconData outputDevice = FluentIcons.headphones_24_regular;
   static const IconData ownVolume = FluentIcons.speaker_settings_24_regular;
   static const IconData replayGain = FluentIcons.options_24_regular;
+  static const IconData equalizer = FluentIcons.device_eq_24_regular;
+
+  /// Hear the other version (the sound without the equalizer).
+  static const IconData compare = FluentIcons.arrow_swap_24_regular;
+
+  /// The level lowered so that a boost cannot clip.
+  static const IconData headroom = FluentIcons.shield_checkmark_24_regular;
   static const IconData preamp = FluentIcons.add_circle_24_regular;
   static const IconData clipping = FluentIcons.shield_24_regular;
   static const IconData license = FluentIcons.scales_24_regular;
@@ -325,4 +332,10 @@ abstract final class KIcons {
 
   /// Cloud account switcher (person + gear).
   static const IconData personSettings = FluentIcons.person_settings_20_regular;
+
+  // Accounts.
+  static const IconData account = FluentIcons.person_circle_24_regular;
+  static const IconData computer = FluentIcons.laptop_24_regular;
+  static const IconData signOut = FluentIcons.sign_out_24_regular;
+  static const IconData deleteAccount = FluentIcons.person_delete_24_regular;
 }

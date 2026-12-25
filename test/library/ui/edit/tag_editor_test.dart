@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody/hilody.dart' show tagSplitPageOverride;
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/library/data/edits/tag_editor_loader.dart';
 import 'package:hilody/src/library/domain/tags/tag_editor.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -32,6 +34,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/test_cloud_connections.dart';
 import '../support/library_harness.dart';
 
 const _mobile = 390.0;
@@ -147,6 +150,7 @@ Future<Map<TrackEditField, String?>?> _editsOf(
 TrackEditsService _realService(AppDatabase db) => TrackEditsService(
   db: db,
   rebuilderOf: (_) => TagTrackRebuilder(() => LibraryReadRules.defaults),
+  traitsOf: testTraitsOf,
   grouping: () => AlbumGrouping.defaults,
   runLibraryPasses: (titles) => runLibraryPasses(
     db,
@@ -482,7 +486,10 @@ void main() {
       tester,
       overrides: [
         tagEditorStoreProvider.overrideWith(
-          (ref) => _SlowNames(DriftTagEditorStore(h.db), names),
+          (ref) => _SlowNames(
+            DriftTagEditorStore(h.db, traitsOf: testTraitsOf),
+            names,
+          ),
         ),
       ],
     );
@@ -875,7 +882,7 @@ void main() {
         ),
         tagEditorStoreProvider.overrideWith(
           (ref) => _Albums(
-            () => DriftTagEditorStore(h.db),
+            () => DriftTagEditorStore(h.db, traitsOf: testTraitsOf),
             (key) async => throw StateError('busy'),
           ),
         ),
@@ -906,7 +913,7 @@ void main() {
         ),
         tagEditorStoreProvider.overrideWith(
           (ref) => _Albums(
-            () => DriftTagEditorStore(h.db),
+            () => DriftTagEditorStore(h.db, traitsOf: testTraitsOf),
             (key) async => (title: 'Hits', songs: key.artistKey == 'a' ? 3 : 2),
           ),
         ),
@@ -946,7 +953,7 @@ void main() {
         ),
         tagEditorStoreProvider.overrideWith(
           (ref) => _Albums(
-            () => DriftTagEditorStore(h.db),
+            () => DriftTagEditorStore(h.db, traitsOf: testTraitsOf),
             (key) async => (title: 'Hits', songs: 3),
           ),
         ),
@@ -987,10 +994,13 @@ void main() {
           ),
         ),
         tagEditorStoreProvider.overrideWith(
-          (ref) => _Albums(() => DriftTagEditorStore(h.db), (key) async {
-            reads++;
-            return (title: 'Hits', songs: 2);
-          }),
+          (ref) => _Albums(
+            () => DriftTagEditorStore(h.db, traitsOf: testTraitsOf),
+            (key) async {
+              reads++;
+              return (title: 'Hits', songs: 2);
+            },
+          ),
         ),
       ],
     );
@@ -1471,6 +1481,7 @@ void main() {
         tagEditorStoreProvider.overrideWith(
           (ref) => DriftTagEditorStore(
             h.db,
+            traitsOf: testTraitsOf,
             infos: (db, ids) async => [
               for (final i in await loadTrackInfos(db, ids))
                 if (i.id != ids.last) i,
@@ -1840,8 +1851,43 @@ void main() {
     expect(top(.album), lessThan(top(.artist)));
   });
 
+  test('only a source with file names shows one, only a scanned one is '
+      'unread', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final ids = <int>[];
+    for (final kind in [
+      SourceKind.local,
+      SourceKind.webdav,
+      SourceKind.subsonic,
+      SourceKind.plugin,
+      'x-gone',
+    ]) {
+      final source = await addSource(db, kind: kind);
+      ids.add(await addTrack(db, source, locator: 'a.mp3', title: 'a'));
+    }
+    await db.customStatement('UPDATE tracks SET in_library = 1');
+    final data = await DriftTagEditorStore(
+      db,
+      traitsOf: testTraitsOf,
+    ).load([for (final id in ids) TrackId(id)]);
+    expect(
+      {for (final s in data.songs) s.sourceKind: (s.hasFileName, s.unread)},
+      {
+        SourceKind.local: (true, false),
+        SourceKind.webdav: (true, true),
+        SourceKind.subsonic: (false, false),
+        SourceKind.plugin: (false, false),
+        'x-gone': (false, false),
+      },
+    );
+  });
+
   testWidgets('a cloud song not read yet says so', (tester) async {
-    final h = await pumpLibrary(tester);
+    final h = await pumpLibrary(
+      tester,
+      registry: ExtensionRegistry()..install(const [OnlineExtension()]),
+    );
     final dav = await addSource(h.db, kind: SourceKind.webdav, name: 'Cloud');
     final id = await _add(
       tester,

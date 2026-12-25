@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart' show Variable;
+import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
 import '../../../media/domain/library_keys.dart';
@@ -18,9 +19,14 @@ import 'track_rebuilder.dart';
 /// Reads what the edit screen shows. Every read is batched: thousands of songs
 /// open with a handful of queries.
 class DriftTagEditorStore implements TagEditorStore {
-  const DriftTagEditorStore(this.db, {this.infos = loadTrackInfos});
+  const DriftTagEditorStore(
+    this.db, {
+    required this.traitsOf,
+    this.infos = loadTrackInfos,
+  });
 
   final AppDatabase db;
+  final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<List<TrackInfo>> Function(AppDatabase, List<TrackId>) infos;
 
   @override
@@ -127,6 +133,7 @@ class DriftTagEditorStore implements TagEditorStore {
           ? trackFilePath(root, t.relPath)
           : null,
       locator: t.locator,
+      hasFileName: kindHasFileNames(kind, traitsOf),
       values: values,
       saved: {
         if (edit != null)
@@ -135,7 +142,7 @@ class DriftTagEditorStore implements TagEditorStore {
       },
       detectedLanguage: detected ? t.language : null,
       unread:
-          (kind == SourceKind.webdav) &&
+          (traitsOf(kind)?.scansIntoLibrary ?? false) &&
           !hasStoredTags(
             t,
             hasArtists: tags.namesOf(TrackNameTable.artists).isNotEmpty,

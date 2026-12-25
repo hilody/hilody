@@ -1312,6 +1312,200 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playbackEqTitle => 'Equalizer';
+
+  @override
+  String playbackEqEntry(String value) {
+    return 'Equalizer · $value';
+  }
+
+  @override
+  String get playbackEqOff => 'Off';
+
+  @override
+  String get playbackEqEdited => 'Edited';
+
+  @override
+  String get playbackEqInUse => 'In use';
+
+  @override
+  String get playbackEqOriginal => 'Hearing the original';
+
+  @override
+  String get playbackEqCompare => 'Hold to hear the original';
+
+  @override
+  String get playbackEqReset => 'Reset';
+
+  @override
+  String get playbackEqResetDone => 'Reset to Flat';
+
+  @override
+  String get playbackEqUndo => 'Undo';
+
+  @override
+  String get playbackEqZoneBass => 'Bass';
+
+  @override
+  String get playbackEqZoneMid => 'Mid';
+
+  @override
+  String get playbackEqZoneTreble => 'Treble';
+
+  @override
+  String get playbackEqBands => '10 frequency bands';
+
+  @override
+  String playbackEqDb(String value) {
+    return '$value dB';
+  }
+
+  @override
+  String get playbackEqStepDown => 'Lower by 0.5 dB';
+
+  @override
+  String get playbackEqStepUp => 'Raise by 0.5 dB';
+
+  @override
+  String get playbackEqQuick => 'Quick adjust';
+
+  @override
+  String get playbackEqQuickHint =>
+      'Drag a knob right to raise it, left to lower it. Double-tap to set it back to 0.';
+
+  @override
+  String get playbackEqPresets => 'Presets';
+
+  @override
+  String get playbackEqSaveShort => 'Save…';
+
+  @override
+  String get playbackEqMore => 'More';
+
+  @override
+  String get playbackEqSaveAs => 'Save as preset…';
+
+  @override
+  String get playbackEqRename => 'Rename…';
+
+  @override
+  String get playbackEqDelete => 'Delete preset';
+
+  @override
+  String get playbackEqSaveTitle => 'Save preset';
+
+  @override
+  String get playbackEqRenameTitle => 'Rename preset';
+
+  @override
+  String get playbackEqName => 'Name';
+
+  @override
+  String get playbackEqNameTaken => 'A preset with this name exists';
+
+  @override
+  String get playbackEqSave => 'Save';
+
+  @override
+  String playbackEqDeleted(String name) {
+    return 'Deleted “$name”';
+  }
+
+  @override
+  String get playbackEqAutoVolume => 'Lower the volume automatically';
+
+  @override
+  String playbackEqAutoVolumeDesc(String state) {
+    return 'So that boosted bands do not clip. $state.';
+  }
+
+  @override
+  String playbackEqReducing(String db) {
+    return 'Lowering by $db dB';
+  }
+
+  @override
+  String get playbackEqNoReduction => 'No need to lower yet';
+
+  @override
+  String get playbackEqAutoOff => 'Off now';
+
+  @override
+  String get playbackEqPresetFlat => 'Flat';
+
+  @override
+  String get playbackEqPresetBass => 'Bass boost';
+
+  @override
+  String get playbackEqPresetTreble => 'Treble boost';
+
+  @override
+  String get playbackEqPresetVocal => 'Vocal';
+
+  @override
+  String get playbackEqPresetPop => 'Pop';
+
+  @override
+  String get playbackEqPresetRock => 'Rock';
+
+  @override
+  String get playbackEqPresetEdm => 'Electronic';
+
+  @override
+  String get playbackEqPresetJazz => 'Jazz';
+
+  @override
+  String get playbackEqPresetClassic => 'Classical';
+
+  @override
+  String get playbackEqPresetNight => 'Night';
+
+  @override
+  String get playbackEqHeadphones => 'Headphone correction';
+
+  @override
+  String get playbackEqHeadphonesDesc =>
+      'Pick your headphones, the app sets the 10 bands to even them out';
+
+  @override
+  String get playbackEqHeadphonesIntro =>
+      'The app sets the 10 bands to make up for what your headphones add or miss. Measurement data: AutoEq.';
+
+  @override
+  String get playbackEqHeadphonesSearch => 'Search headphones';
+
+  @override
+  String get playbackEqHeadphonesLoading => 'Loading the headphone list…';
+
+  @override
+  String get playbackEqHeadphonesOffline =>
+      'A connection is needed to load the headphone list.';
+
+  @override
+  String playbackEqHeadphonesNone(String query) {
+    return 'Nothing called “$query”. Try a shorter name, or pick a preset.';
+  }
+
+  @override
+  String get playbackEqHeadphonesInEar => 'In-ear';
+
+  @override
+  String get playbackEqHeadphonesOverEar => 'Over-ear';
+
+  @override
+  String get playbackEqHeadphonesEarbud => 'Earbud';
+
+  @override
+  String get playbackEqHeadphonesFetching => 'Loading numbers…';
+
+  @override
+  String get playbackEqHeadphonesFailed =>
+      'Could not load the numbers for these headphones.';
+
+  @override
+  String get playbackEqHeadphonesRetry => 'Retry';
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override

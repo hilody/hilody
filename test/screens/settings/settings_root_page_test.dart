@@ -275,6 +275,31 @@ void main() {
     );
   });
 
+  testWidgets('edition sections replace the Pro row, above About', (
+    tester,
+  ) async {
+    SettingsSection row(String id, int order, SettingsSlot slot) =>
+        SettingsSection(
+          id: id,
+          order: order,
+          slot: slot,
+          builder: (_) => Text(id),
+        );
+    final registry = ExtensionRegistry()
+      ..addSettingsSection(row('second row', 2, SettingsSlot.edition))
+      ..addSettingsSection(row('end block', 0, SettingsSlot.end))
+      ..addSettingsSection(row('first row', 1, SettingsSlot.edition));
+    await pumpSettings(tester, size: const Size(400, 1600), registry: registry);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+
+    expect(find.text('Hilody Pro'), findsNothing);
+    expect(top('first row'), greaterThan(top('Advanced')));
+    expect(top('second row'), greaterThan(top('first row')));
+    expect(top('About'), greaterThan(top('second row')));
+    expect(top('end block'), greaterThan(top('About')));
+    expect(find.text('first row'), findsOneWidget);
+  });
+
   testWidgets('root has no back arrow; Appearance and About open', (
     tester,
   ) async {

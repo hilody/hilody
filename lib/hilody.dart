@@ -21,6 +21,7 @@ import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
 import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
+import 'src/extension/domain/local_copies.dart' show localCopiesDirName;
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
 import 'src/fonts/data/font_downloader.dart';
@@ -75,6 +76,7 @@ import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/platform/state/system_accent_provider.dart';
+import 'src/playback/data/autoeq_source.dart';
 import 'src/playback/data/routed_remote_playback.dart';
 import 'src/playback/domain/skin_seek_style.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
@@ -107,6 +109,8 @@ export 'src/extension/state/extension_providers.dart'
 export 'src/extension/state/extension_registry.dart';
 export 'src/extension/state/registry_entries.dart';
 export 'src/platform/domain/app_paths.dart' show AppPaths;
+// The frame of a page that an extension adds to Settings.
+export 'src/screens/settings/ui/settings_scaffold.dart' show SettingsScaffold;
 // Local copies of remote tracks: what an extension gives the app and what the
 // app gives it. test/extension/local_copies_exports_test.dart pins this group.
 export 'src/extension/domain/local_copies.dart';
@@ -433,15 +437,16 @@ Widget buildHilodyRoot({
   );
 }
 
-/// Resets a refused database and cleans installed plugin/skin package folders
-/// and plugin run logs under [paths.dataDir] using the existing storage roots
-/// and sweeper helpers.
+/// Resets a refused database and cleans installed plugin/skin package folders,
+/// plugin run logs and local copies of remote tracks under [paths.dataDir]
+/// using the existing storage roots and sweeper helpers.
 ///
 /// The refused database files are preflighted and deleted first so a preflight
 /// or permission failure leaves installed packages untouched. If the process is
 /// interrupted between database deletion and package cleanup, the next start
 /// either sees the still-refused DB or opens a fresh DB whose startup sweepers
-/// remove any remaining unreferenced package directories and logs.
+/// remove any remaining unreferenced package directories and logs. Copies left
+/// behind are for whatever keeps them to remove.
 Future<void> resetRefusedDatabaseData(AppPaths paths) async {
   final dbFile = File('${paths.dataDir.path}/$databaseFileName');
   await deleteRefusedDatabaseFiles(dbFile);
@@ -450,6 +455,16 @@ Future<void> resetRefusedDatabaseData(AppPaths paths) async {
     PluginRunLog.forDataDir(paths.dataDir),
   );
   await SkinSweeper.sweepUnreferenced(SkinFiles(paths.dataDir));
+  // Local copies are named by track id: a new database would hand those ids to
+  // other tracks. A linked folder only loses the link.
+  final copies = '${paths.dataDir.path}/$localCopiesDirName';
+  switch (await FileSystemEntity.type(copies, followLinks: false)) {
+    case FileSystemEntityType.link:
+      await Link(copies).delete();
+    case FileSystemEntityType.directory:
+      await Directory(copies).delete(recursive: true);
+    default:
+  }
 }
 
 /// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
@@ -499,6 +514,7 @@ Future<void> runHilody({
   if (!_loggingInitialized) {
     _loggingInitialized = true;
     setupLogging();
+    registerAutoEqLicense();
   }
   await _launchHilody(extensions: extensions, overrides: overrides);
 }

@@ -1960,6 +1960,360 @@ abstract class AppLocalizations {
   /// **'Published {date}'**
   String playbackDeckPublished(String date);
 
+  /// No description provided for @playbackEqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer'**
+  String get playbackEqTitle;
+
+  /// No description provided for @playbackEqEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer · {value}'**
+  String playbackEqEntry(String value);
+
+  /// No description provided for @playbackEqOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get playbackEqOff;
+
+  /// No description provided for @playbackEqEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get playbackEqEdited;
+
+  /// No description provided for @playbackEqInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get playbackEqInUse;
+
+  /// No description provided for @playbackEqOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Hearing the original'**
+  String get playbackEqOriginal;
+
+  /// No description provided for @playbackEqCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to hear the original'**
+  String get playbackEqCompare;
+
+  /// No description provided for @playbackEqReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get playbackEqReset;
+
+  /// No description provided for @playbackEqResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Flat'**
+  String get playbackEqResetDone;
+
+  /// No description provided for @playbackEqUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get playbackEqUndo;
+
+  /// No description provided for @playbackEqZoneBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass'**
+  String get playbackEqZoneBass;
+
+  /// No description provided for @playbackEqZoneMid.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid'**
+  String get playbackEqZoneMid;
+
+  /// No description provided for @playbackEqZoneTreble.
+  ///
+  /// In en, this message translates to:
+  /// **'Treble'**
+  String get playbackEqZoneTreble;
+
+  /// No description provided for @playbackEqBands.
+  ///
+  /// In en, this message translates to:
+  /// **'10 frequency bands'**
+  String get playbackEqBands;
+
+  /// No description provided for @playbackEqDb.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} dB'**
+  String playbackEqDb(String value);
+
+  /// No description provided for @playbackEqStepDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower by 0.5 dB'**
+  String get playbackEqStepDown;
+
+  /// No description provided for @playbackEqStepUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise by 0.5 dB'**
+  String get playbackEqStepUp;
+
+  /// No description provided for @playbackEqQuick.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick adjust'**
+  String get playbackEqQuick;
+
+  /// No description provided for @playbackEqQuickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a knob right to raise it, left to lower it. Double-tap to set it back to 0.'**
+  String get playbackEqQuickHint;
+
+  /// No description provided for @playbackEqPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets'**
+  String get playbackEqPresets;
+
+  /// No description provided for @playbackEqSaveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Save…'**
+  String get playbackEqSaveShort;
+
+  /// No description provided for @playbackEqMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get playbackEqMore;
+
+  /// No description provided for @playbackEqSaveAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as preset…'**
+  String get playbackEqSaveAs;
+
+  /// No description provided for @playbackEqRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename…'**
+  String get playbackEqRename;
+
+  /// No description provided for @playbackEqDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete preset'**
+  String get playbackEqDelete;
+
+  /// No description provided for @playbackEqSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save preset'**
+  String get playbackEqSaveTitle;
+
+  /// No description provided for @playbackEqRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename preset'**
+  String get playbackEqRenameTitle;
+
+  /// No description provided for @playbackEqName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get playbackEqName;
+
+  /// No description provided for @playbackEqNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A preset with this name exists'**
+  String get playbackEqNameTaken;
+
+  /// No description provided for @playbackEqSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get playbackEqSave;
+
+  /// No description provided for @playbackEqDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted “{name}”'**
+  String playbackEqDeleted(String name);
+
+  /// No description provided for @playbackEqAutoVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower the volume automatically'**
+  String get playbackEqAutoVolume;
+
+  /// No description provided for @playbackEqAutoVolumeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'So that boosted bands do not clip. {state}.'**
+  String playbackEqAutoVolumeDesc(String state);
+
+  /// No description provided for @playbackEqReducing.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowering by {db} dB'**
+  String playbackEqReducing(String db);
+
+  /// No description provided for @playbackEqNoReduction.
+  ///
+  /// In en, this message translates to:
+  /// **'No need to lower yet'**
+  String get playbackEqNoReduction;
+
+  /// No description provided for @playbackEqAutoOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off now'**
+  String get playbackEqAutoOff;
+
+  /// No description provided for @playbackEqPresetFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get playbackEqPresetFlat;
+
+  /// No description provided for @playbackEqPresetBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass boost'**
+  String get playbackEqPresetBass;
+
+  /// No description provided for @playbackEqPresetTreble.
+  ///
+  /// In en, this message translates to:
+  /// **'Treble boost'**
+  String get playbackEqPresetTreble;
+
+  /// No description provided for @playbackEqPresetVocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal'**
+  String get playbackEqPresetVocal;
+
+  /// No description provided for @playbackEqPresetPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop'**
+  String get playbackEqPresetPop;
+
+  /// No description provided for @playbackEqPresetRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Rock'**
+  String get playbackEqPresetRock;
+
+  /// No description provided for @playbackEqPresetEdm.
+  ///
+  /// In en, this message translates to:
+  /// **'Electronic'**
+  String get playbackEqPresetEdm;
+
+  /// No description provided for @playbackEqPresetJazz.
+  ///
+  /// In en, this message translates to:
+  /// **'Jazz'**
+  String get playbackEqPresetJazz;
+
+  /// No description provided for @playbackEqPresetClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classical'**
+  String get playbackEqPresetClassic;
+
+  /// No description provided for @playbackEqPresetNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get playbackEqPresetNight;
+
+  /// No description provided for @playbackEqHeadphones.
+  ///
+  /// In en, this message translates to:
+  /// **'Headphone correction'**
+  String get playbackEqHeadphones;
+
+  /// No description provided for @playbackEqHeadphonesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your headphones, the app sets the 10 bands to even them out'**
+  String get playbackEqHeadphonesDesc;
+
+  /// No description provided for @playbackEqHeadphonesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The app sets the 10 bands to make up for what your headphones add or miss. Measurement data: AutoEq.'**
+  String get playbackEqHeadphonesIntro;
+
+  /// No description provided for @playbackEqHeadphonesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search headphones'**
+  String get playbackEqHeadphonesSearch;
+
+  /// No description provided for @playbackEqHeadphonesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the headphone list…'**
+  String get playbackEqHeadphonesLoading;
+
+  /// No description provided for @playbackEqHeadphonesOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'A connection is needed to load the headphone list.'**
+  String get playbackEqHeadphonesOffline;
+
+  /// No description provided for @playbackEqHeadphonesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing called “{query}”. Try a shorter name, or pick a preset.'**
+  String playbackEqHeadphonesNone(String query);
+
+  /// No description provided for @playbackEqHeadphonesInEar.
+  ///
+  /// In en, this message translates to:
+  /// **'In-ear'**
+  String get playbackEqHeadphonesInEar;
+
+  /// No description provided for @playbackEqHeadphonesOverEar.
+  ///
+  /// In en, this message translates to:
+  /// **'Over-ear'**
+  String get playbackEqHeadphonesOverEar;
+
+  /// No description provided for @playbackEqHeadphonesEarbud.
+  ///
+  /// In en, this message translates to:
+  /// **'Earbud'**
+  String get playbackEqHeadphonesEarbud;
+
+  /// No description provided for @playbackEqHeadphonesFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading numbers…'**
+  String get playbackEqHeadphonesFetching;
+
+  /// No description provided for @playbackEqHeadphonesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the numbers for these headphones.'**
+  String get playbackEqHeadphonesFailed;
+
+  /// No description provided for @playbackEqHeadphonesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get playbackEqHeadphonesRetry;
+
   /// No description provided for @libraryTabSongs.
   ///
   /// In en, this message translates to:

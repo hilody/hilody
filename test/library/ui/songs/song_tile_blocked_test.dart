@@ -7,6 +7,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
@@ -19,6 +20,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/data/track_info_rows.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -27,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/blocked_source_support.dart';
 import '../../../support/fake_playback_commands.dart';
+import '../../../playback/support/fake_local_copies.dart';
 import '../../../support/memory_settings_store.dart';
 
 import '../../../support/test_cloud_connections.dart';
@@ -51,6 +54,7 @@ Future<_Host> _pump(
   CloudAvailability availability = CloudAvailability.removed,
   void Function(String)? reAdd,
   Locale locale = const Locale('vi'),
+  LocalCopies? copies,
 }) async {
   tester.view.physicalSize = const Size(400, 900);
   tester.view.devicePixelRatio = 1;
@@ -65,6 +69,7 @@ Future<_Host> _pump(
         isCurrentTrackProvider.overrideWith((ref, id) => false),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         ...blockedSourceOverrides(),
+        if (copies != null) localCopiesProvider.overrideWithValue(copies),
         if (reAdd != null) ...[
           cloudAccountResolverProvider.overrideWithValue(
             (_, _) => (
@@ -177,6 +182,28 @@ void main() {
     await t.fling(find.text(song.title).first, const Offset(-400, 0), 1200);
     await t.pumpAndSettle();
     expect(host.playback.calls, isEmpty);
+  });
+
+  testWidgets('an offline cloud row with a local copy plays on tap', (t) async {
+    final song = localSong();
+    final host = await _pump(
+      t,
+      [song],
+      availability: CloudAvailability.offline,
+      reAdd: (_) {},
+      copies: FakeLocalCopies()
+        ..ready = {
+          song.id.value: const LocalCopyFile(
+            fileName: '1.flac',
+            format: 'flac',
+          ),
+        },
+    );
+    expect(_cardOf(t, song.title).dimmed, isFalse);
+    await t.tap(find.text(song.title).first);
+    await t.pump();
+    expect(host.playback.calls.single, isA<PlayTracksCall>());
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets(

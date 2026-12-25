@@ -137,6 +137,22 @@ void main() {
     );
   });
 
+  test('a child route is added below its registered parent', () {
+    GoRoute page(String path, [List<RouteBase> routes = const []]) => GoRoute(
+      path: path,
+      builder: (_, _) => const SizedBox(),
+      routes: [...routes],
+    );
+    final r = ExtensionRegistry()..addRoute(page('/x', [page('own')]));
+    r.addChildRoute('/x', page('added'));
+    final parent = r.routes.single as GoRoute;
+    expect(parent.routes.map((c) => (c as GoRoute).path), ['own', 'added']);
+    expect(() => r.addChildRoute('/y', page('a')), throwsStateError);
+    expect(() => r.addChildRoute('/x', page('own')), throwsStateError);
+    expect(() => r.addChildRoute('/x', page('added')), throwsStateError);
+    expect(() => r.addChildRoute('/x', page('own/deep')), throwsStateError);
+  });
+
   test(
     'duplicate settings section and top bar action ids throw StateError',
     () {

@@ -1217,6 +1217,200 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playbackEqTitle => 'Bộ cân bằng';
+
+  @override
+  String playbackEqEntry(String value) {
+    return 'Bộ cân bằng · $value';
+  }
+
+  @override
+  String get playbackEqOff => 'Tắt';
+
+  @override
+  String get playbackEqEdited => 'Đã chỉnh';
+
+  @override
+  String get playbackEqInUse => 'Đang dùng';
+
+  @override
+  String get playbackEqOriginal => 'Đang nghe bản gốc';
+
+  @override
+  String get playbackEqCompare => 'Giữ để nghe bản gốc';
+
+  @override
+  String get playbackEqReset => 'Đặt lại';
+
+  @override
+  String get playbackEqResetDone => 'Đã đặt lại về Phẳng';
+
+  @override
+  String get playbackEqUndo => 'Hoàn tác';
+
+  @override
+  String get playbackEqZoneBass => 'Âm trầm';
+
+  @override
+  String get playbackEqZoneMid => 'Âm trung';
+
+  @override
+  String get playbackEqZoneTreble => 'Âm cao';
+
+  @override
+  String get playbackEqBands => '10 dải tần';
+
+  @override
+  String playbackEqDb(String value) {
+    return '$value dB';
+  }
+
+  @override
+  String get playbackEqStepDown => 'Giảm 0,5 dB';
+
+  @override
+  String get playbackEqStepUp => 'Tăng 0,5 dB';
+
+  @override
+  String get playbackEqQuick => 'Chỉnh nhanh';
+
+  @override
+  String get playbackEqQuickHint =>
+      'Kéo núm sang phải để tăng, sang trái để giảm. Nhấn đúp để về 0.';
+
+  @override
+  String get playbackEqPresets => 'Preset';
+
+  @override
+  String get playbackEqSaveShort => 'Lưu…';
+
+  @override
+  String get playbackEqMore => 'Thêm';
+
+  @override
+  String get playbackEqSaveAs => 'Lưu thành preset…';
+
+  @override
+  String get playbackEqRename => 'Đổi tên…';
+
+  @override
+  String get playbackEqDelete => 'Xoá preset';
+
+  @override
+  String get playbackEqSaveTitle => 'Lưu preset';
+
+  @override
+  String get playbackEqRenameTitle => 'Đổi tên preset';
+
+  @override
+  String get playbackEqName => 'Tên';
+
+  @override
+  String get playbackEqNameTaken => 'Đã có preset tên này';
+
+  @override
+  String get playbackEqSave => 'Lưu';
+
+  @override
+  String playbackEqDeleted(String name) {
+    return 'Đã xoá “$name”';
+  }
+
+  @override
+  String get playbackEqAutoVolume => 'Tự giảm âm lượng';
+
+  @override
+  String playbackEqAutoVolumeDesc(String state) {
+    return 'Để không vỡ tiếng khi tăng dải tần. $state.';
+  }
+
+  @override
+  String playbackEqReducing(String db) {
+    return 'Đang giảm $db dB';
+  }
+
+  @override
+  String get playbackEqNoReduction => 'Chưa cần giảm';
+
+  @override
+  String get playbackEqAutoOff => 'Đang tắt';
+
+  @override
+  String get playbackEqPresetFlat => 'Phẳng';
+
+  @override
+  String get playbackEqPresetBass => 'Tăng trầm';
+
+  @override
+  String get playbackEqPresetTreble => 'Tăng cao';
+
+  @override
+  String get playbackEqPresetVocal => 'Giọng hát';
+
+  @override
+  String get playbackEqPresetPop => 'Pop';
+
+  @override
+  String get playbackEqPresetRock => 'Rock';
+
+  @override
+  String get playbackEqPresetEdm => 'Điện tử';
+
+  @override
+  String get playbackEqPresetJazz => 'Jazz';
+
+  @override
+  String get playbackEqPresetClassic => 'Cổ điển';
+
+  @override
+  String get playbackEqPresetNight => 'Nghe đêm';
+
+  @override
+  String get playbackEqHeadphones => 'Chỉnh theo tai nghe';
+
+  @override
+  String get playbackEqHeadphonesDesc =>
+      'Chọn kiểu tai nghe, app tự đặt 10 dải cho cân';
+
+  @override
+  String get playbackEqHeadphonesIntro =>
+      'App đặt 10 dải để bù chỗ thừa, chỗ thiếu của tai nghe. Dữ liệu đo: AutoEq.';
+
+  @override
+  String get playbackEqHeadphonesSearch => 'Tìm tai nghe';
+
+  @override
+  String get playbackEqHeadphonesLoading => 'Đang tải danh sách tai nghe…';
+
+  @override
+  String get playbackEqHeadphonesOffline =>
+      'Cần mạng để tải danh sách tai nghe.';
+
+  @override
+  String playbackEqHeadphonesNone(String query) {
+    return 'Không có “$query”. Thử tên ngắn hơn, hoặc chọn một preset.';
+  }
+
+  @override
+  String get playbackEqHeadphonesInEar => 'Trong tai';
+
+  @override
+  String get playbackEqHeadphonesOverEar => 'Chụp tai';
+
+  @override
+  String get playbackEqHeadphonesEarbud => 'Nhét tai';
+
+  @override
+  String get playbackEqHeadphonesFetching => 'Đang tải số…';
+
+  @override
+  String get playbackEqHeadphonesFailed =>
+      'Không tải được số của tai nghe này.';
+
+  @override
+  String get playbackEqHeadphonesRetry => 'Thử lại';
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override

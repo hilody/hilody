@@ -8,6 +8,7 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/test_cloud_connections.dart';
 
 void main() {
   late AppDatabase db;
@@ -20,7 +21,8 @@ void main() {
     await addMount(db, source, root: '/home/u/Music/');
   });
 
-  Future<SongDetails?> read(int id) => watchSongDetails(db, TrackId(id)).first;
+  Future<SongDetails?> read(int id) =>
+      watchSongDetails(db, TrackId(id), traitsOf: testTraitsOf).first;
 
   Future<void> artists(int id, List<String> names) async {
     for (var i = 0; i < names.length; i++) {
@@ -344,9 +346,10 @@ void main() {
     final id = await addTrack(db, source, locator: 'a.mp3');
     await genres(id, ['Rock']);
     final seen = <String?>[];
-    final sub = watchSongDetails(db, TrackId(id)).listen((d) {
-      seen.add(d?.genreKey);
-    });
+    final sub = watchSongDetails(db, TrackId(id), traitsOf: testTraitsOf)
+        .listen((d) {
+          seen.add(d?.genreKey);
+        });
     addTearDown(sub.cancel);
     await pumpEventQueue();
     await db.customStatement('DELETE FROM track_genres');
@@ -361,6 +364,53 @@ void main() {
     final d = (await read(id))!;
     expect(d.path, '/home/u/Music/cd/album.flac');
     expect(d.format, 'FLAC');
+  });
+
+  Future<SongDetails> cloud(String kind, {int tagsVersion = 1}) async {
+    final server = await addSource(db, kind: kind, name: 'Cloud');
+    await addMount(db, server, root: 'https://dav.example/');
+    final id = await addTrack(
+      db,
+      server,
+      locator: 'x/a.mp3',
+      status: TrackStatus.present,
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      TracksCompanion(tagsVersion: Value(tagsVersion)),
+    );
+    return (await read(id))!;
+  }
+
+  test('a Subsonic song gives its id and no path', () async {
+    final d = await cloud(SourceKind.subsonic, tagsVersion: 0);
+    expect(
+      (d.cloudKind, d.cloudSongId, d.path, d.folder, d.cloudTagsPending),
+      (SourceKind.subsonic, 'x/a.mp3', null, null, false),
+    );
+  });
+
+  test('a WebDAV song not read yet gives its stored path', () async {
+    final d = await cloud(SourceKind.webdav, tagsVersion: 0);
+    expect(
+      (d.cloudKind, d.cloudSongId, d.path, d.cloudTagsPending),
+      (SourceKind.webdav, null, 'x/a.mp3', true),
+    );
+    expect(d.folder, isNotNull);
+  });
+
+  test('a song of a source this build does not have has no path', () async {
+    final d = await cloud('x-gone', tagsVersion: 0);
+    expect((d.title, d.sourceName), ('Title', 'Cloud'));
+    expect(
+      (d.cloudKind, d.cloudSongId, d.path, d.folder, d.cloudTagsPending),
+      (null, null, null, null, false),
+    );
+  });
+
+  test('a plugin song keeps its folder', () async {
+    final d = await cloud(SourceKind.plugin);
+    expect(d.folder, isNotNull);
+    expect(d.cloudKind, isNull);
   });
 
   test('a source without a mount has no path', () async {

@@ -4,6 +4,7 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/replay_gain.dart';
 import 'package:hilody/src/playback/state/audio_engine_provider.dart';
@@ -71,4 +72,24 @@ void main() {
     await pumpEventQueue();
     expect(engine.replayGains, [track]);
   });
+
+  test(
+    'a new engine gets the equalizer, and a disposed player no more',
+    () async {
+      final controller = container.read(playerControllerProvider);
+      final sync = container.read(equalizerSyncProvider);
+      await controller.playTracks(tracks, context: ctx);
+      await controller.settled();
+      expect(engine.equalizers, [EqualizerState()]);
+
+      final boosted = EqualizerState(enabled: true, gains: [3]);
+      sync.preview(boosted);
+      expect(engine.equalizers.last, boosted);
+
+      container.invalidate(playerControllerProvider);
+      await pumpEventQueue();
+      sync.preview(null);
+      expect(engine.equalizers, hasLength(2));
+    },
+  );
 }

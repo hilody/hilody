@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 /// by a SQL CHECK constraint so future source kinds need no table rebuild.
 abstract final class TrackEditSourceKind {
   static const file = 'file';
+
+  /// The tags came from a server, of any source that refreshes its songs.
   static const subsonic = 'subsonic';
   static const plugin = 'plugin';
 

@@ -106,6 +106,46 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   or `enqueue`). `savedQueueRecorderProvider` skips identical user-order
   replaces and writes async via `SavedQueueWriter`.
 
+## Local copies of remote tracks
+
+`localCopiesProvider` is null unless an extension keeps copies; then
+`playableResolverProvider` wraps the database resolver in `LocalCopyResolver`
+(`data/local_copy_resolver.dart`), otherwise it is used as is.
+
+- The inner resolver answers first. Only a cloud `RemoteStream`,
+  `Unplayable(remote)`, or `Unplayable(missing)` with a cloud origin can become
+  a `LocalCopy` (a `LocalFile` with the format to pin). Plugin tracks never do.
+- The keeper is not trusted. One query per batch requires a live source that is
+  neither `local` nor `plugin` and a `present`/`remote` track. The file must be
+  `<trackId>.<extension>`, a plain file (not a link) directly in
+  `<dataDir>/offline` (the folder may be a link), with a format in
+  `cloudSniffFormats`. Any doubt keeps the inner answer.
+- Files are asked about off the UI thread, all of a batch at once, with one
+  2-second limit: a disk that does not answer keeps the inner answer.
+- The first bytes of a copy are sniffed (`sniffMedia`, once per path, size and
+  time) and must be the recorded format, because mpv may neither open nor fail
+  a wrong file pinned to a format. A mismatch is refused and reported.
+- A copy that fails to open is refused at once (until the keeper offers a new
+  entry; after two refusals of one track, until the app restarts) and its queue
+  entry loads again from the stream: no notice, no bad mark, no skip. When the
+  copy was the handed next, the song that just ended still counts.
+- `reportBroken` needs proof that the file is at fault: it is gone from disk,
+  or the stream of that same queue entry then opens. It is skipped when
+  `ready` no longer offers the same file name and format. A lost network or a
+  broken engine reports nothing; the next run tries the copy again.
+- `LocalCopies.changes` does not touch the engine: the playing file and the
+  handed next stay.
+- Rows and song menu heads: `shownWithCopy` (`ui/track_block.dart`) shows a
+  track with a copy as available when its account is `needsLogin`,
+  `unreachable`, `offline` or the song is `gone`. Any other state stays
+  blocked. Rows follow `changes` through `localCopiesReadyProvider`, each
+  selecting its own track.
+- `resetRefusedDatabaseData` deletes `<dataDir>/offline` with the database (a
+  linked folder, even a dangling link, loses only the link). The iOS
+  old-database recovery moves it aside with the database instead.
+- `integration_test/local_copies_selfcheck_test.dart` checks copies on the real
+  engine (pin, refusal, gapless, a deleted next).
+
 ## Audio engine (libmpv invariants)
 
 `AudioEngine` (`audio_engine.dart`) uses `MediaKitEngine` (`media_kit_engine.dart`)
@@ -127,6 +167,9 @@ via `audioEngineFactoryProvider`.
   properties:
   1. Positive local match (non-empty absolute path with empty scheme, or
      `file://`) -> `HookOutcome.local`; empty/unreadable path is never local.
+     A path that came with `EngineMedia.format` (a local copy; the engine keeps
+     the last few) first gets the format pin and
+     `protocol_whitelist=[none]`, read back, or is refused.
   2. Pops one per-load `LoadSlot` from `HandedOutSlots` (`handed_out_urls.dart`,
      keyed by load, not URL).
   3. Validates format in `remoteFormats(path)` — `pluginRemoteFormats`
@@ -243,6 +286,48 @@ stale events and repeat-one loops.
   `replaygain-preamp`, `replaygain-clip`, `replaygain` on its **own serial
   queue** after mpv starts. Mode `off` matches `engineDefault` (no mpv calls).
   `ReplayGainMode.auto` checks `isAlbumRun` via `AlbumKeyCache`.
+- **Equalizer page (`ui/equalizer/`, `state/equalizer_editor.dart`):**
+  `showEqualizer` is the one way in (sound sheet / panel row, Settings ›
+  Playback › Audio): a pushed page below the desktop width, a 640 dialog from
+  it. A drag or a held compare button is only previewed
+  (`equalizerEditorProvider`); release saves once. Closing the page, leaving
+  the foreground or a cancelled pointer goes back to the stored setting.
+  One gesture at a time across bands, knobs and compare
+  (`equalizerDragsProvider`); anything else that writes the equalizer cancels
+  it first. A screen reader toggles compare instead of holding it. The wheel
+  changes only the focused band or knob.
+- **Equalizer (`equalizer.dart`, `equalizer_sync.dart`, `mpv_equalizer.dart`):**
+  the ten stored levels are the response wanted at the band centres; the filter
+  gains are solved from them (filters overlap, so a gain can pass ±12).
+  `equalizerSyncProvider.preview` plays an unsaved drag. The mpv side is one
+  `af` value and must stay so, do not split it:
+  - **One `lavfi` graph** for all bands. On the Android libmpv two separate
+    `lavfi` filters fail and three or more hang playback; desktop mpv does not,
+    so local tests cannot catch it.
+  - **`format=doublep` first:** the Android build has no `aresample`; without it
+    mpv disables the filter and only logs.
+  - **Level lowered inside the graph** (a very wide peaking filter, the Android
+    build has no `volume` filter). mpv's `volume` applies after the conversion
+    to s16, so a boost would already have clipped.
+  - **A change replaces `af`**, coalesced to one per 150 ms (about 9 ms of audio
+    is lost each time). `af-command` cannot address one band on Android and is
+    lost on seek and track change.
+  - **Off or all levels 0 -> empty `af`**, a clean path.
+- **Headphone correction (`headphones.dart`, `autoeq_source.dart`,
+  `headphone_providers.dart`, `ui/equalizer/headphone_page.dart`):** AutoEq's
+  `results/INDEX.md` and `<name> FixedBandEQ.txt` from
+  `raw.githubusercontent.com` (the only host this calls), through
+  `HttpFetcher` (https, public addresses, generic User-Agent; 4 MB and 8 KB).
+  Both files are untrusted: paths that could leave `results/` and lines over
+  1,000 characters are skipped, shown names are stripped of control and format
+  characters, the numbers must be exactly the ten filters. Entries alike in
+  name, kind and source also show what they were measured on. The list is kept in memory only. A
+  level is the response of the file's filter gains at the band centre (its
+  `Preamp` is ignored). The pick is the one preset whose id starts with
+  `headphone:`, first in the list; it takes the headphone's name, which the
+  40-character and no-repeat rules do not apply to. Only the latest pick is
+  applied, and none once the page is closed or the search is typed in again. The MIT license is registered at
+  startup (`registerAutoEqLicense`).
 - **Sleep timer (`sleep_timer_provider.dart`):** session-only, gated on
   `playerCreatedProvider`. Modes: `minutes` (1..720, wall clock + `onResume`,
   10 s `fadeOutForSleep`; `startAt` runs it to a clock time, up to 12 h ahead,
@@ -286,6 +371,30 @@ stale events and repeat-one loops.
   `savedQueueRecorderProvider.idle` (<= 2 s) — see
   [ARCHITECTURE.md#flush-and-exit](../ARCHITECTURE.md#flush-and-exit);
   `addStartupHook` runs `initAndroidMediaSession()` (3 s timeout, Android/iOS).
+
+## Spectrum (bars that move with the music)
+
+`spectrumProvider` gives the playing track's `Spectrum`: 30 third-octave bands
+(three around each band of a 10-band equalizer), 30 frames per second, one byte
+per value (-96..0 dBFS). `Spectrum.levelsAt(position)` interpolates between
+frames. It is the file as recorded: a drawer adds the equalizer response
+itself. It comes from a decode of its own (`hilody_media::spectrum`, sharing
+the waveform's packet loop) on its own pool, so it never makes a waveform wait,
+and it runs only while something watches. A track change or the last watcher
+going away cancels the job. The last two tracks stay in memory, keyed by path,
+size and mtime; nothing is written to disk. Remote streams, files over 60
+minutes, formats that are not decoded and any failure give no spectrum and no
+message.
+
+**Bars on the equalizer page** (`ui/equalizer/equalizer_spectrum_bars.dart`):
+30 bars behind the curve. A bar's height is the level plus the equalizer
+response at the band centre (not while the original is heard or the equalizer is
+off) plus 3 dB per octave for the eye, -42..6 dB over the plot
+(`spectrumBarHeight`). It rises at once and falls by time, not by frame
+(`spectrumBarFall`). Between two position reports the clock runs on at the
+playback speed, one second at most. The ticker runs only while playing and while
+the bars still fall; `TickerMode` mutes it under another route. With reduced
+motion nothing is drawn and `spectrumProvider` is not read.
 
 ## Media controls and audio session
 
@@ -344,6 +453,8 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 | `playback.replay_gain_mode` | `replayGainModeSetting` | `off` (`off`/`track`/`album`/`auto`) |
 | `playback.replay_gain_preamp_db` | `replayGainPreampSetting` | `0` (`replayGainPreampPresets`, `-6..+6` dB) |
 | `playback.replay_gain_prevent_clipping` | `replayGainPreventClippingSetting` | `true` |
+| `playback.equalizer` | `equalizerSetting` | off, flat (`{enabled, gains, preset, auto_volume}`; levels ±12, 0.1 dB) |
+| `playback.equalizer_presets` | `equalizerPresetsSetting` | `[]` (`{id, name, gains}`; broken entries dropped) |
 | `playback.fade_in_ms` | `fadeInMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
 | `playback.fade_out_ms` | `fadeOutMsSetting` | `0` (`fadeLengthPresets`, `0..1000` ms) |
 | `playback.pause_at_silence` | `pauseAtSilenceSetting` | `true` |

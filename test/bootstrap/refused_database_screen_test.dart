@@ -387,6 +387,38 @@ void main() {
       },
     );
 
+    test(
+      'reset removes the local copies, and only the link to a moved folder',
+      () async {
+        final offline = Directory('${paths.dataDir.path}/offline');
+        File('${offline.path}/1.flac').createSync(recursive: true);
+        seedDbAndNeighbors();
+        await resetRefusedDatabaseData(paths);
+        expect(offline.existsSync(), isFalse);
+
+        final moved = Directory.systemTemp.createTempSync('moved');
+        addTearDown(() => moved.deleteSync(recursive: true));
+        final kept = File('${moved.path}/2.flac')..createSync();
+        Link(offline.path).createSync(moved.path);
+        seedDbAndNeighbors();
+        await resetRefusedDatabaseData(paths);
+        expect(
+          FileSystemEntity.typeSync(offline.path, followLinks: false),
+          FileSystemEntityType.notFound,
+        );
+        expect(kept.existsSync(), isTrue);
+
+        // An unplugged drive: the link's target is not there.
+        Link(offline.path).createSync('${moved.path}/gone');
+        seedDbAndNeighbors();
+        await resetRefusedDatabaseData(paths);
+        expect(
+          FileSystemEntity.typeSync(offline.path, followLinks: false),
+          FileSystemEntityType.notFound,
+        );
+      },
+    );
+
     test('file-backed refused newer DB -> reset -> reopen gets fresh DB without re-initing native lib', () async {
       await writeNewerDatabase();
       seedPackagesAndNeighbors();

@@ -5,6 +5,7 @@ import 'package:hilody/hilody.dart';
 import 'package:hilody/src/router/app_router.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody/src/shell/ui/desktop_sidebar.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -286,5 +287,38 @@ void main() {
       () => buildRouter(registry, firstRunRequired: () => false),
       returnsNormally,
     );
+  });
+
+  testWidgets('a child route added to Settings opens inside the app frame', (
+    tester,
+  ) async {
+    final container = await pumpHilodyApp(
+      tester,
+      extensions: [
+        ...builtInExtensions,
+        _Ext(
+          (r) => r.addChildRoute(
+            '/settings',
+            GoRoute(
+              path: 'added',
+              builder: (_, _) => const Scaffold(body: Text('added page')),
+            ),
+          ),
+        ),
+      ],
+      settle: false,
+    );
+    final router = container.read(routerProvider);
+    router.go('/settings');
+    await tester.pumpAndSettle();
+    router.push('/settings/added');
+    await tester.pumpAndSettle();
+    expect(find.text('added page'), findsOneWidget);
+    expect(find.byType(DesktopSidebar), findsOneWidget);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('added page'), findsNothing);
+    expect(_location(container), '/settings');
   });
 }

@@ -31,10 +31,14 @@ const _expectedCloudFormats = <String>{
   'dsf',
   'aac',
 };
-const _expectedPluginFormats = <String>{'mp3', 'mov', 'matroska'};
-const _expectedCloudOnlyFormats = <String>{
+const _expectedPluginFormats = <String>{
+  'mp3',
+  'mov',
+  'matroska',
   'flac',
   'ogg',
+};
+const _expectedCloudOnlyFormats = <String>{
   'wav',
   'aiff',
   'ape',
@@ -138,8 +142,6 @@ Matcher _format(String f) =>
 void main() {
   group('cloud media sniff', () {
     final cloudOnly = <String, List<int>>{
-      'flac': _flacMagic,
-      'ogg': _oggMagic,
       'wav': _wavMagic,
       'aiff': _aiffMagic,
       'aifc': _aifcMagic,
@@ -151,8 +153,6 @@ void main() {
     };
 
     final expectedFormat = <String, String>{
-      'flac': 'flac',
-      'ogg': 'ogg',
       'wav': 'wav',
       'aiff': 'aiff',
       'aifc': 'aiff',
@@ -185,12 +185,22 @@ void main() {
       expect(_sniffCloud(_padded(_ebmlMagic)), isA<SniffRefused>());
     });
 
-    test('accepts ID3v2 followed by FLAC or ADTS on cloud only', () {
+    test('accepts FLAC and Ogg on both routes', () {
+      for (final (magic, format) in [
+        (_flacMagic, 'flac'),
+        (_oggMagic, 'ogg'),
+      ]) {
+        expect(_sniffCloud(_padded(magic)), _format(format));
+        expect(_sniffPlugin(_padded(magic)), _format(format));
+      }
+    });
+
+    test('accepts ID3v2 then FLAC on both routes, ADTS on cloud only', () {
       final id3Flac = concat([id3Tag(64), _flacMagic, zeros(_window)]);
       final id3Aac = concat([id3Tag(64), _adtsMpeg4Magic, zeros(_window)]);
       expect(_sniffCloud(id3Flac), _format('flac'));
       expect(_sniffCloud(id3Aac), _format('aac'));
-      expect(_sniffPlugin(id3Flac), isA<SniffRefused>());
+      expect(_sniffPlugin(id3Flac), _format('flac'));
       expect(_sniffPlugin(id3Aac), isA<SniffRefused>());
     });
 

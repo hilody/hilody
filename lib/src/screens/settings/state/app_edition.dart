@@ -1,8 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Which edition of Hilody is running. The public build is always [free];
-/// the Pro build overrides [appEditionProvider]. Public code only shows the
-/// locked Pro surface and holds no Pro logic.
+import '../../../plugins/state/plugin_actions_provider.dart';
+
+/// Which edition of Hilody is running, as the screens name it. Public code
+/// only shows the Pro surface and holds no Pro logic.
 enum AppEdition { free, pro }
 
-final appEditionProvider = Provider<AppEdition>((ref) => AppEdition.free);
+/// Follows the license: [AppEdition.pro] while the Pro features this app
+/// knows are unlocked.
+final appEditionProvider = Provider<AppEdition>(
+  (ref) => ref.watch(pluginStreamingUnlockedProvider)
+      ? AppEdition.pro
+      : AppEdition.free,
+);

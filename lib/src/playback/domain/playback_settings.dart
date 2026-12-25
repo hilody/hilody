@@ -1,5 +1,6 @@
 import '../../media/domain/play_context.dart';
 import '../../platform/domain/setting.dart';
+import 'equalizer.dart';
 import 'fade_lengths.dart';
 import 'listen_accumulator.dart';
 import 'playback_speed.dart';
@@ -260,3 +261,76 @@ final Setting<int> resumeAfterSilenceMinSetting = Setting<int>(
   decode: (json) => snapSilenceResumeMin(_int(json)),
   encode: snapSilenceResumeMin,
 );
+
+List<double> _equalizerGains(Object? json) => json is List
+    ? [for (final g in json) g is num ? g.toDouble() : 0]
+    : const [];
+
+/// Settings key `playback.equalizer`: `{enabled, gains, preset, auto_volume}`.
+/// `gains` are the band levels. A bad field reads as its default (a bad
+/// `preset` as null, edited by hand), a bad band as 0, a level is rounded to 0.1 dB and clamped.
+final Setting<EqualizerState> equalizerSetting = Setting<EqualizerState>(
+  'playback.equalizer',
+  EqualizerState(),
+  decode: (json) {
+    if (json is! Map) throw FormatException('Not an equalizer: $json');
+    final enabled = json['enabled'];
+    final preset = json['preset'];
+    final autoVolume = json['auto_volume'];
+    return EqualizerState(
+      enabled: enabled is bool && enabled,
+      gains: _equalizerGains(json['gains']),
+      preset: preset is String ? preset : null,
+      autoVolume: autoVolume is! bool || autoVolume,
+    );
+  },
+  encode: (v) => {
+    'enabled': v.enabled,
+    'gains': v.gains,
+    'preset': v.preset,
+    'auto_volume': v.autoVolume,
+  },
+);
+
+/// Settings key `playback.equalizer_presets`: the user's presets, a list of
+/// `{id, name, gains}`. A broken entry (or a repeated id or name; the headphone
+/// preset may repeat a name) is dropped, the others stay.
+final Setting<List<EqualizerUserPreset>> equalizerPresetsSetting =
+    Setting<List<EqualizerUserPreset>>(
+      'playback.equalizer_presets',
+      const [],
+      decode: (json) {
+        if (json is! List) throw FormatException('Not a list: $json');
+        final presets = <EqualizerUserPreset>[];
+        for (final entry in json) {
+          if (entry is! Map) continue;
+          final id = entry['id'];
+          final name = entry['name'];
+          final gains = entry['gains'];
+          if (id is! String || id.isEmpty) continue;
+          if (name is! String || gains is! List) continue;
+          if (presets.any((p) => p.id == id)) continue;
+          // A headphone's name is not the user's: no length or repeat rule.
+          if (isHeadphonePreset(id)
+              ? name.trim().isEmpty
+              : equalizerNameProblem(
+                      name,
+                      presets.where((p) => !isHeadphonePreset(p.id)),
+                    ) !=
+                    null) {
+            continue;
+          }
+          presets.add(
+            EqualizerUserPreset(
+              id: id,
+              name: name,
+              gains: _equalizerGains(gains),
+            ),
+          );
+        }
+        return presets;
+      },
+      encode: (v) => [
+        for (final p in v) {'id': p.id, 'name': p.name, 'gains': p.gains},
+      ],
+    );

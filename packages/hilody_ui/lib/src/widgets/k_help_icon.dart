@@ -14,7 +14,7 @@ import 'k_icon_button.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_sheet.dart';
 
-/// The ⓘ after a section title in Settings. Short [message]: a popover
+/// The ⓘ after a section title. Short [message]: a popover
 /// anchored to the icon. Longer than [longMessageLength] characters: a bottom
 /// sheet on mobile, an anchored panel with [title] on desktop.
 ///

@@ -142,14 +142,15 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     `track_details`, `track_lyrics_choices`, and a `track_artists` subquery
     (watching all five tables), selecting `sources.uid AS source_uid` and
     producing `LyricsFacts` (including `SourceItem` for live `plugin` +
-    `remote` tracks, and `CloudLyricsItem` in `cloudItem` for live `subsonic` /
-    `webdav` tracks with `status` `present` or `remote` — scanned `present`
-    WebDAV rows only when `track_details.lrc_locator` is non-empty so missing
-    sidecars incur no network request, while unscanned browsed `remote` WebDAV
-    rows fall back to the sibling `<stem>.lrc` path when `lrc_locator` is not
-    yet recorded, with known-absent sidecars from Depth-1 browse and 404 misses
-    cached per song for the session in `CloudLyricsImpl`). Audio path and
-    playability come exclusively from
+    `remote` tracks, and `CloudLyricsItem` in `cloudItem` for tracks with
+    `status` `present` or `remote` of a registered cloud source, decided by its
+    `CloudSourceTraits`: a recorded `track_details.lrc_locator` is asked for;
+    without one, a source without file names is asked by the song's locator,
+    and a source with file names only for a `remote` (unscanned, browsed) row,
+    by the sibling `<stem>.lrc` path, so a scanned `present` row without a
+    sidecar incurs no network request. Known-absent sidecars from Depth-1
+    browse and 404 misses are cached per song for the session in
+    `CloudLyricsImpl`). Audio path and playability come exclusively from
     `PlayableResolver`.
   - `lyrics_choice_store.dart` / `lyricsChoiceCommandsProvider` expose
     `setOff`, `setFile`, `clear`, and `toggle` on `track_lyrics_choices`.
@@ -170,8 +171,13 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     `LocalLyricsRead()` so cloud file lyrics, online cache, and lookup proceed;
     truly unplayable tracks return `LocalLyricsRead.unavailable(reason)`.
   - `cloudLyricsReadProvider(id)` (`autoDispose`, `_noRetry`) is a separate
-    network-backed file-tier reader for a live `RemoteStream` with `CloudOrigin`
-    and `facts.cloudItem != null`. It calls `cloudLyricsProvider.fetch`
+    network-backed file-tier reader for `facts.cloudItem != null` on a
+    `RemoteStream` with `CloudOrigin` or a `LocalCopy`. For a copy: lyrics
+    embedded in it show without waiting; offline, nothing is asked until the
+    network comes back; a server silent for 3 s
+    (`cloudLyricsCopyWaitProvider`) counts as failed. When the embedded and the
+    server tag both exist, the embedded one stays unless only the server's is
+    synced. It calls `cloudLyricsProvider.fetch`
     (`CloudLyricsImpl`: `StorageProvider.fetchLyrics`, 512-entry per-session
     LRU miss cache skipping transient errors and `LyricsCertainty.lyricsUncertain`
     (Subsonic `extensionsPending`),

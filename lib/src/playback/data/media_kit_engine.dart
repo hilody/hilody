@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:media_kit/media_kit.dart';
 
 import '../domain/audio_engine.dart';
+import '../domain/equalizer.dart';
 import '../domain/playback_speed.dart';
 import '../domain/remote_playback.dart';
 import '../domain/replay_gain.dart';
 import 'handed_out_urls.dart';
 import 'load_failure_guard.dart';
 import 'mpv_append.dart';
+import 'mpv_equalizer.dart';
 import 'mpv_log_filter.dart';
 import 'mpv_options.dart';
 import 'mpv_playlist_tracker.dart';
@@ -99,6 +101,11 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final RemoteOpenCoordinator _open;
   final _slots = HandedOutSlots();
   final _speeds = _FileSpeeds();
+
+  /// Local paths whose demuxer is pinned, oldest first. A replaced next keeps
+  /// its entry: mpv may still be opening it.
+  final _formats = <String, String>{};
+  static const _formatsKept = 8;
 
   /// Longest wait for each part of the teardown.
   final Duration disposeBound;
@@ -344,6 +351,8 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // so the first value after it must not be filtered as a repeat.
     _lastSounding = null;
     _speeds.load(current, next, _open.next);
+    _noteFormat(current);
+    _noteFormat(next);
     if (current.remote) {
       return _loadRemote(current, next: next, play: play, start: start);
     }
@@ -394,6 +403,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   @override
   Future<void> setNext(EngineMedia? next) {
     _speeds.replaceNext(next, _open.next);
+    _noteFormat(next);
     // A replaced or cleared next is given up at the call, not when the chain
     // gets to it (the same URL keeps its resolve). This also covers a next
     // kept by a waiting current open, which would otherwise be appended later.
@@ -401,6 +411,20 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     if (_open.onSetNext(next)) return Future.value(); // handed after the open
     return _run(() => _setNext(next));
   }
+
+  void _noteFormat(EngineMedia? media) {
+    if (media == null || media.remote) return;
+    _formats.remove(media.path);
+    final format = media.format;
+    if (format == null) return;
+    _formats[media.path] = format;
+    if (_formats.length > _formatsKept) _formats.remove(_formats.keys.first);
+  }
+
+  /// The format of what mpv calls [path]: the path itself or its file URI.
+  /// The paths handed out are never decoded: "%20" in one of them is literal.
+  String? _formatOf(String path) =>
+      _formats[path] ?? _formats[_plainPath(path)];
 
   Future<void> _setNext(EngineMedia? next) async {
     // mpv may already have moved to the old next: promote first.
@@ -631,6 +655,15 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Future<void> setReplayGain(ReplayGainOptions options) =>
       _replayGain.apply(options);
 
+  late final _equalizer = MpvEqualizer(
+    console: this,
+    ready: () => _started ?? _run(_start),
+    isDisposed: () => _disposed,
+  );
+
+  @override
+  Future<void> setEqualizer(EqualizerState state) => _equalizer.apply(state);
+
   @override
   Future<void> setVolume(double volume0to100) => _run(() async {
     final v = volume0to100.clamp(0, 100).toDouble();
@@ -675,6 +708,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _equalizer.dispose();
     _abandonRemote();
     // Everything that may wait on the player is bounded together: a hung init
     // must not hang teardown. One warning, then it goes on.
