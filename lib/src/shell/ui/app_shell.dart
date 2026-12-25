@@ -12,6 +12,7 @@ import '../../extension/state/extension_providers.dart';
 import '../../library/domain/library_tabs.dart';
 import '../../library/state/library_tabs_providers.dart';
 import '../../library/ui/library_browse_registration.dart';
+import '../../library/ui/library_locations.dart';
 import '../../platform/domain/system_accent.dart';
 import '../../platform/state/app_wallpaper_seed.dart';
 import '../../platform/state/system_accent_provider.dart';
@@ -90,7 +91,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final router = GoRouter.of(context);
-    _history ??= NavHistory(router);
+    if (_history == null) {
+      _history = NavHistory(router);
+      ref.listenManual(
+        offlineTabShownProvider,
+        (_, shown) => _history!.gone = shown
+            ? null
+            : LibraryLocations.list(LibraryTab.offline),
+        fireImmediately: true,
+      );
+    }
     if (!identical(router, _router)) {
       _router?.routerDelegate.removeListener(_onRoute);
       _router = router..routerDelegate.addListener(_onRoute);

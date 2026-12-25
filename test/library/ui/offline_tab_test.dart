@@ -197,6 +197,48 @@ void main() {
     });
   }
 
+  for (final last in ['/library/albums', '/library/offline']) {
+    testWidgets(
+      'desktop Back and Forward pass over the gone list, from $last',
+      (tester) async {
+        final available = ValueNotifier(true);
+        await _pump(
+          tester,
+          fakeLocalCopiesUi(available),
+          width: 1280,
+          location: '/library/songs',
+        );
+        Future<void> go(String location) async {
+          _router(tester).go(location);
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> press(IconData button) async {
+          await tester.tap(find.byIcon(button));
+          await tester.pumpAndSettle();
+        }
+
+        await go('/library/folders');
+        await go('/library/offline');
+        if (last != '/library/offline') await go(last);
+        available.value = false;
+        await tester.pumpAndSettle();
+        final end = last == '/library/offline' ? '/library/songs' : last;
+        expect(_location(tester), end);
+
+        await press(KIcons.back);
+        expect(_location(tester), '/library/folders');
+        await press(KIcons.back);
+        expect(_location(tester), '/library/songs');
+        await press(KIcons.forward);
+        expect(_location(tester), '/library/folders');
+        await press(KIcons.forward);
+        expect(_location(tester), end);
+        await unmountApp(tester);
+      },
+    );
+  }
+
   testWidgets('the sidebar row follows available on desktop', (tester) async {
     final available = ValueNotifier(false);
     await _pump(tester, fakeLocalCopiesUi(available), width: 1280);
