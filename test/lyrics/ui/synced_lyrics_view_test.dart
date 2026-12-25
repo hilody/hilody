@@ -358,6 +358,43 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets('a turn while the user scrolls keeps the line they read', (
+    tester,
+  ) async {
+    await open(tester, syncedLyrics(80));
+    await tester.drag(_list, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    // The line whose reveal point is nearest the anchor of a [height] view.
+    String read() {
+      final list = tester.getRect(_list);
+      final lines = find.byType(LyricsLine).evaluate().map((e) {
+        final line = find.byWidget(e.widget);
+        final rect = tester.getRect(line);
+        return (
+          away: (rect.top + .4 * rect.height - list.top - .4 * list.height)
+              .abs(),
+          text: tester
+              .widget<Text>(
+                find.descendant(of: line, matching: find.byType(Text)).first,
+              )
+              .data!,
+        );
+      }).toList()..sort((a, b) => a.away.compareTo(b.away));
+      return lines.first.text;
+    }
+
+    final before = read();
+    await host.pump(
+      tester,
+      _view(syncedLyrics(80), height: 320, size: 22),
+      size: const Size(400, 320),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(read(), before);
+    expect(_back, findsOneWidget);
+  });
+
   testWidgets('animations off: the line jumps and nothing keeps running', (
     tester,
   ) async {

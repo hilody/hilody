@@ -9,7 +9,10 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_body.dart';
 import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
+import '../../../../playback/state/playback_position_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
+import '../../../../playback/ui/play_pause_button.dart';
+import '../../../../playback/ui/transport_buttons.dart';
 import '../../../settings/state/app_color_tint.dart';
 import '../now_playing_seek_controls.dart';
 import 'lyrics_screen_header.dart';
@@ -17,9 +20,10 @@ import 'lyrics_screen_route.dart';
 import 'now_playing_controls.dart';
 
 /// The mobile lyrics screen: header, the lyrics, and a footer with the seek
-/// bar and the transport buttons, on the cover's tint. It closes with ⌄,
-/// Back, a pull down on the header or footer, or a pull down at the top of
-/// the lyrics; scrolling the lyrics never closes it. With no track left it
+/// bar and the transport buttons, on the cover's tint. On a phone held
+/// sideways the buttons stand in a column beside the lyrics over a progress
+/// line. It closes with ⌄, Back, a pull down on the header, footer or column,
+/// or a pull down at the top of the lyrics; scrolling the lyrics never closes it. With no track left it
 /// closes itself.
 class LyricsScreen extends ConsumerStatefulWidget {
   const LyricsScreen({super.key, required this.route});
@@ -32,6 +36,27 @@ class LyricsScreen extends ConsumerStatefulWidget {
 
 class _LyricsScreenState extends ConsumerState<LyricsScreen> {
   final _scroll = KPullScrollController();
+
+  /// Whether the last build was the sideways layout.
+  bool? _low;
+
+  /// Turning the phone changes the size of plain lyrics: keeps the share that
+  /// was scrolled. Synced lyrics keep their own place.
+  void _keepPlace(bool low) {
+    if (_low == low) return;
+    final turned = _low != null;
+    _low = low;
+    if (!turned || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final share = position.maxScrollExtent <= 0
+        ? 0.0
+        : position.pixels / position.maxScrollExtent;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final after = _scroll.position;
+      after.jumpTo(share.clamp(0.0, 1.0) * after.maxScrollExtent);
+    });
+  }
 
   @override
   void dispose() {
@@ -60,6 +85,8 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
     );
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     KPullDrag onStart() => KPullPageRoute.startPullOf(context);
+    final low = isLowLandscape(context);
+    _keepPlace(low);
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
@@ -87,20 +114,41 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
               loading: tint.loading,
               child: Scaffold(
                 backgroundColor: Colors.transparent,
+                // No text field here: the keyboard of a modal over it must
+                // not squeeze the page.
+                resizeToAvoidBottomInset: false,
                 body: SafeArea(
+                  maintainBottomViewPadding: true,
                   child: Column(
                     children: [
                       KPullArea(
                         onStart: onStart,
-                        child: LyricsScreenHeader(onClose: _close),
+                        child: LyricsScreenHeader(onClose: _close, low: low),
                       ),
                       Expanded(
-                        child: LyricsBody(
-                          surface: KLyricsSurface.screen,
-                          onOpenChoice: _openChoice,
+                        // There upright too: the lyrics keep their place in
+                        // the tree, and so their state, when the phone turns.
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: LyricsBody(
+                                surface: KLyricsSurface.screen,
+                                onOpenChoice: _openChoice,
+                              ),
+                            ),
+                            if (low)
+                              KPullArea(
+                                onStart: onStart,
+                                child: const _SideButtons(),
+                              ),
+                          ],
                         ),
                       ),
-                      KPullArea(onStart: onStart, child: const _Footer()),
+                      if (low)
+                        const _Progress()
+                      else
+                        KPullArea(onStart: onStart, child: const _Footer()),
                     ],
                   ),
                 ),
@@ -126,6 +174,61 @@ class _Footer extends StatelessWidget {
         discSize: lyricsFooterPlaySize,
         skinBleed: seekSkinBleedPage,
         controls: NowPlayingControls(compact: true),
+      ),
+    );
+  }
+}
+
+/// `Previous · Play/Pause · Next` in a column beside the lyrics of a phone held
+/// sideways.
+class _SideButtons extends StatelessWidget {
+  const _SideButtons();
+
+  static const double _width = 80;
+
+  /// Makes each button [kMinInteractiveDimension] both ways.
+  static const EdgeInsets _padding = EdgeInsets.all(
+    (kMinInteractiveDimension - KIconSize.md) / 2,
+  );
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    width: _width,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: KSpace.x3,
+      children: [
+        PreviousButton(prominent: true, padding: _padding),
+        PlayPauseButton(
+          filled: true,
+          iconSize: KIconSize.md,
+          size: kMinInteractiveDimension,
+        ),
+        NextButton(prominent: true, padding: _padding),
+      ],
+    ),
+  );
+}
+
+/// Where the song is, to look at only; alone in watching the position.
+class _Progress extends ConsumerWidget {
+  const _Progress();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final position = ref.watch(playbackPositionProvider).value;
+    final length = position?.seekDuration?.inMilliseconds ?? 0;
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          KSpace.x6,
+          KSpace.x1,
+          KSpace.x6,
+          KSpace.x2,
+        ),
+        child: KProgressLine(
+          value: length <= 0 ? 0 : position!.position.inMilliseconds / length,
+        ),
       ),
     );
   }
