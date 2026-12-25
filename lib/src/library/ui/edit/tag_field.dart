@@ -211,6 +211,16 @@ class _TagFieldState extends State<TagField> {
     if (_matches.isEmpty || event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final count = _matches.length;
+    final enter =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    final composing = widget.controller.value.composing;
+    if (composing.isValid &&
+        !composing.isCollapsed &&
+        (enter || key == LogicalKeyboardKey.escape)) {
+      // The input method's: it commits or drops the text being composed.
+      return KeyEventResult.skipRemainingHandlers;
+    }
     if (key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.arrowUp) {
       final step = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
@@ -221,7 +231,7 @@ class _TagFieldState extends State<TagField> {
             : (_highlight + step) % count,
       );
       _reveal(down: _highlight > before);
-    } else if (key == LogicalKeyboardKey.enter && _highlight >= 0) {
+    } else if (enter && _highlight >= 0) {
       _pick(_matches[_highlight].name);
     } else if (key == LogicalKeyboardKey.escape) {
       // The list only, not the dialog.
