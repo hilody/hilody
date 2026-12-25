@@ -6,6 +6,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
+import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
@@ -106,6 +107,23 @@ void main() {
       expect(h.engine.remoteLoads, 3);
       expect(h.notices.whereType<TrackSkipped>(), isEmpty);
     });
+  });
+
+  test('a network mark goes when another song becomes current', () async {
+    final port = FakeRemotePlayback()
+      ..fallback = _failure(RemoteFailureKind.offline);
+    final h = await _make(port, remote: 2);
+    h.engine.failEveryRemoteLoad = true;
+    await h.play();
+    await _settle(h);
+    expect(
+      (await h.c.failures.first)[h.tracks[0]]?.kind,
+      PlayFailureKind.offline,
+    );
+
+    await h.c.next();
+    await _settle(h);
+    expect(await h.c.failures.first, isEmpty);
   });
 
   group('rate limit', () {
