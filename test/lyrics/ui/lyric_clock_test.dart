@@ -283,8 +283,7 @@ void main() {
       if (ms % 205 == 0) playback.report(2000 + ms);
       if (ms > 2000) behind += 2000 + ms - clock.value.inMilliseconds;
     }
-    // Half a tick on average, as it moves once a tick.
-    expect(behind / 400, inInclusiveRange(0, 33));
+    expect(behind / 400, inInclusiveRange(-20, 20));
   });
 
   testWidgets('it stops while the app is hidden', (tester) async {
