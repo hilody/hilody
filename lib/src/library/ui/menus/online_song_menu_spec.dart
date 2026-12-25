@@ -15,6 +15,7 @@ import 'copy_menu.dart';
 import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
+import 'keep_rows.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 import 'online_song_entry.dart';
@@ -80,7 +81,7 @@ MenuSpec buildOnlineSongMenuSpec({
 }) {
   final l10n = env.l10n;
   final id = info.id;
-  final isCloudOnly = info.remote == null && info.cloudSourceUid != null;
+  final isCloudOnly = isCloudTrack(info);
   final pluginFacts = isCloudOnly ? null : facts;
   final links = pluginFacts?.links;
   final cloudState = isCloudOnly
