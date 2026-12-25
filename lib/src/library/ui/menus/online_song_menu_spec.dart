@@ -76,6 +76,7 @@ MenuSpec buildOnlineSongMenuSpec({
   ValueListenable<String>? liveLyricsLabel,
   Future<bool> Function(BuildContext context)? openLyrics,
   bool useActionBar = true,
+  List<MenuItemSpec> keep = const [],
 }) {
   final l10n = env.l10n;
   final id = info.id;
@@ -274,6 +275,7 @@ MenuSpec buildOnlineSongMenuSpec({
         title: l10n.libraryMenuAddToLibrary,
         action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
       ),
+    ...keep,
   ];
   final itemGroup = <MenuItemSpec>[
     if (!lyricsRow.soon) lyricsRow,

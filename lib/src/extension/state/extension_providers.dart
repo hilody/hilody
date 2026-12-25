@@ -5,12 +5,17 @@ import 'package:logging/logging.dart';
 import '../domain/cloud_source_block.dart';
 import '../domain/license.dart';
 import 'extension_registry.dart';
+import 'registry_entries.dart' show LocalCopiesUi;
 
 /// Overridden by `runHilody` with the filled registry.
 final extensionRegistryProvider = Provider<ExtensionRegistry>(
   (ref) =>
       throw UnimplementedError('extensionRegistryProvider must be overridden'),
 );
+
+/// The UI of the local copies; null when no extension adds it. The app root
+/// overrides it from the extension registry.
+final localCopiesUiProvider = Provider<LocalCopiesUi?>((ref) => null);
 
 /// What the registered source of [kind] can do; null when there is none.
 CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>

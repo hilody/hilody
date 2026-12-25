@@ -33,6 +33,7 @@ class AlbumMenuData {
     this.kinds,
     this.canEdit = true,
     this.editIds,
+    this.keep = const [],
   });
 
   final AlbumSummary album;
@@ -55,6 +56,9 @@ class AlbumMenuData {
   /// The album's songs as they are when the edit row is chosen; [ids] when
   /// null.
   final Future<List<TrackId>> Function()? editIds;
+
+  /// Rows of the extension for this album, in the save group.
+  final List<MenuItemSpec> keep;
 }
 
 /// Menu of an album in the fixed group order.
@@ -174,20 +178,17 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
 
   // Root groups: 1 Context · 2 Save (only without bar) · 3 This item · 3b Go to + Copy · 4 Advanced.
   final contextGroup = playRows(l10n, data.ids, context, own: own);
-  final saveGroup = bar != null
-      ? const <MenuItemSpec>[]
-      : [
-          favoriteAllRow(
-            l10n,
-            enabled: data.ids.isNotEmpty,
-            add: (c, _) => addTracksToFavorites(c, data.ids),
-          ),
-          addToPlaylistRow(
-            l10n,
-            data.ids,
-            l10n.playlistPickerFrom(album.title),
-          ),
-        ];
+  final saveGroup = <MenuItemSpec>[
+    if (bar == null) ...[
+      favoriteAllRow(
+        l10n,
+        enabled: data.ids.isNotEmpty,
+        add: (c, _) => addTracksToFavorites(c, data.ids),
+      ),
+      addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(album.title)),
+    ],
+    ...data.keep,
+  ];
   final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 

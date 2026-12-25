@@ -61,7 +61,10 @@ int _groupBucket(MenuItemId id) => switch (id) {
   MenuItemId.lyricsPlace ||
   MenuItemId.translate ||
   MenuItemId.visualEffects => 1,
-  MenuItemId.favorite || MenuItemId.playlist || MenuItemId.library => 2,
+  MenuItemId.favorite ||
+  MenuItemId.playlist ||
+  MenuItemId.library ||
+  MenuItemId.keepOffline => 2,
   MenuItemId.lyrics ||
   MenuItemId.select ||
   MenuItemId.ai ||

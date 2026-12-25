@@ -400,6 +400,7 @@ Widget buildHilodyRoot({
       appDatabaseProvider.overrideWithValue(started.database),
       extensionRegistryProvider.overrideWithValue(started.registry),
       localCopiesProvider.overrideWithValue(started.registry.localCopies),
+      localCopiesUiProvider.overrideWithValue(started.registry.localCopiesUi),
       localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
       onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
