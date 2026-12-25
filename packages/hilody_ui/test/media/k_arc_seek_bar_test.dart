@@ -884,6 +884,8 @@ void main() {
       expect(layer.head, _out.point(0.9));
       expect(layer.turn, turned ? _out.slope(0.9) : 0);
       expect(layer.turn.abs(), turned ? greaterThan(math.pi / 36) : 0);
+      // A bob moves across the track, also under a thumb that stays up.
+      expect(layer.slope, _out.slope(0.9));
       await tester.pump(const Duration(seconds: 2));
     }
   });

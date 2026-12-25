@@ -559,6 +559,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                     turn: skin.skin.thumb is KSpriteThumb
                         ? out.slope(progress)
                         : 0,
+                    slope: out.slope(progress),
                     playing: widget.playing && !widget.waiting,
                     animate: widget.animateSkin,
                     track: bar,

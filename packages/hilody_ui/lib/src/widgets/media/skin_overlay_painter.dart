@@ -31,6 +31,7 @@ class SkinOverlayPainter extends CustomPainter {
     this.clock,
     this.head,
     this.turn = 0,
+    this.slope = 0,
   }) : super(repaint: clock);
 
   final KSeekSkin skin;
@@ -61,6 +62,9 @@ class SkinOverlayPainter extends CustomPainter {
 
   /// Rotation of the thumb about the position.
   final double turn;
+
+  /// Slope of the track at the position: a bob moves across it.
+  final double slope;
 
   Offset _head(Size size) =>
       head ??
@@ -96,12 +100,26 @@ class SkinOverlayPainter extends CustomPainter {
     final rect = thumbRect(size);
     if (thumb != null && rect != null && showThumb) {
       canvas.save();
-      // Skipped when straight, so those bars paint exactly as without a turn.
-      if (turn != 0) {
+      // Zero at rest, when paused and settled, and with reduced motion.
+      final strength = motion ? energy.toDouble() : 0.0;
+      final lift = strength * _wave(capSkinMotion(thumb.bob, skinMaxBob), time);
+      // The sway starts a radian into its cycle, so it is not in step with the
+      // bob.
+      final angle =
+          turn +
+          strength *
+              _wave(capSkinMotion(thumb.sway, skinMaxSway), time, 1) *
+              math.pi /
+              180;
+      // Each skipped at zero, so a still thumb paints exactly as without it.
+      if (lift != 0) {
+        canvas.translate(lift * math.sin(slope), -lift * math.cos(slope));
+      }
+      if (angle != 0) {
         final at = _head(size);
         canvas
           ..translate(at.dx, at.dy)
-          ..rotate(turn)
+          ..rotate(angle)
           ..translate(-at.dx, -at.dy);
       }
       thumb.paint(
@@ -116,6 +134,11 @@ class SkinOverlayPainter extends CustomPainter {
       canvas.restore();
     }
   }
+
+  static double _wave(KSkinMotion? motion, double time, [double phase = 0]) =>
+      motion == null
+      ? 0
+      : motion.amount * math.sin(2 * math.pi * time / motion.seconds + phase);
 
   void _particles(
     Canvas canvas,
@@ -182,6 +205,7 @@ class SkinOverlayPainter extends CustomPainter {
       old.progress != progress ||
       old.head != head ||
       old.turn != turn ||
+      old.slope != slope ||
       old.inset != inset ||
       old.playing != playing ||
       old.motion != motion ||

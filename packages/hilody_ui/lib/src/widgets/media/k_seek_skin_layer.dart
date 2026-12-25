@@ -38,6 +38,7 @@ class KSeekSkinLayer extends StatefulWidget {
     this.animate = true,
     this.head,
     this.turn = 0,
+    this.slope = 0,
   });
 
   final KSeekSkinStyle style;
@@ -56,6 +57,9 @@ class KSeekSkinLayer extends StatefulWidget {
 
   /// Rotation of the thumb about [head].
   final double turn;
+
+  /// Slope of the track at [head]: a bob moves across it.
+  final double slope;
 
   @override
   State<KSeekSkinLayer> createState() => _KSeekSkinLayerState();
@@ -177,6 +181,7 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                             inset: widget.inset,
                             head: widget.head,
                             turn: widget.turn,
+                            slope: widget.slope,
                             playing: widget.playing,
                             motion: motion,
                             showThumb: widget.state.seekable,

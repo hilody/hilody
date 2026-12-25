@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -114,6 +115,135 @@ void main() {
     final none = _Canvas();
     painter(skin, showThumb: false).paint(none, _band);
     expect(none.dsts, isEmpty);
+  });
+
+  /// The canvas moves of one paint, at [time] of a clock with [energy].
+  List<(Symbol, List<Object?>)> moves(
+    WidgetTester tester,
+    KSpriteThumb thumb, {
+    required double time,
+    double energy = 1,
+    bool motion = true,
+    double turn = 0,
+    double slope = 0,
+    Offset? head,
+  }) {
+    final clock = SeekClock(tester)
+      ..time = time
+      ..energy = energy;
+    addTearDown(clock.dispose);
+    final canvas = TestRecordingCanvas();
+    SkinOverlayPainter(
+      skin: KSeekSkin(thumb: thumb),
+      thumbTint: null,
+      emitterTint: null,
+      progress: 0.5,
+      inset: 0,
+      playing: true,
+      motion: motion,
+      showThumb: true,
+      particles: SkinParticles(),
+      clock: clock,
+      turn: turn,
+      slope: slope,
+      head: head,
+    ).paint(canvas, _band);
+    return [
+      for (final c in canvas.invocations)
+        if (c.invocation.memberName == #translate ||
+            c.invocation.memberName == #rotate)
+          (c.invocation.memberName, c.invocation.positionalArguments),
+    ];
+  }
+
+  KSpriteThumb moving({KSkinMotion? bob, KSkinMotion? sway, Offset? anchor}) =>
+      KSpriteThumb(
+        image: image,
+        size: const Size(16, 16),
+        anchor: anchor ?? const Offset(0.5, 0.5),
+        bob: bob,
+        sway: sway,
+      );
+
+  testWidgets('bob reaches its dp each side and no further', (tester) async {
+    final thumb = moving(bob: (amount: 2.5, seconds: 2));
+    var low = 0.0;
+    var high = 0.0;
+    for (var t = 0.0; t <= 4; t += 0.05) {
+      for (final (_, args) in moves(tester, thumb, time: t)) {
+        expect(args[0], 0.0);
+        low = math.min(low, args[1]! as double);
+        high = math.max(high, args[1]! as double);
+      }
+    }
+    expect(low, closeTo(-2.5, 1e-9));
+    expect(high, closeTo(2.5, 1e-9));
+    // A quarter of the cycle is the top; half the energy, half the way.
+    final half = moves(tester, thumb, time: 0.5, energy: 0.5);
+    expect(half.single.$2[1], closeTo(-1.25, 1e-9));
+  });
+
+  testWidgets('sway turns about the anchor, on top of the turn', (
+    tester,
+  ) async {
+    final thumb = moving(
+      sway: (amount: 6, seconds: 4),
+      anchor: const Offset(0.1, 0.9),
+    );
+    // sin(2 pi t / 4 + 1) is 1 at this time.
+    final peak = (math.pi / 2 - 1) * 4 / (2 * math.pi);
+    final calls = moves(tester, thumb, time: peak, turn: 0.3);
+    expect(calls.map((c) => c.$1), [#translate, #rotate, #translate]);
+    // The head is where the anchor of the thumb sits.
+    expect(calls[0].$2, [150.0, 36.0]);
+    expect(calls[1].$2[0], closeTo(0.3 + 6 * math.pi / 180, 1e-9));
+    expect(calls[2].$2, [-150.0, -36.0]);
+  });
+
+  testWidgets('on a sloped track the bob moves across it', (tester) async {
+    final thumb = moving(bob: (amount: 4, seconds: 2));
+    final calls = moves(
+      tester,
+      thumb,
+      time: 0.5,
+      slope: math.pi / 6,
+      head: const Offset(90, 40),
+    );
+    expect(calls.single.$2[0], closeTo(4 * 0.5, 1e-9));
+    expect(calls.single.$2[1], closeTo(-4 * math.cos(math.pi / 6), 1e-9));
+  });
+
+  testWidgets('settled, reduced motion and no keys: the thumb is at rest', (
+    tester,
+  ) async {
+    final thumb = moving(
+      bob: (amount: 4, seconds: 2),
+      sway: (amount: 9, seconds: 2),
+    );
+    expect(moves(tester, thumb, time: 0.5, energy: 0), isEmpty);
+    expect(moves(tester, thumb, time: 0.5, motion: false), isEmpty);
+    expect(moves(tester, moving(), time: 0.5), isEmpty);
+  });
+
+  test('motion is held to the limits again, a broken one is still', () {
+    expect(capSkinMotion((amount: 99, seconds: 0), skinMaxBob), (
+      amount: 6.0,
+      seconds: 1.0,
+    ));
+    expect(capSkinMotion((amount: 2, seconds: 99), skinMaxSway), (
+      amount: 2.0,
+      seconds: 8.0,
+    ));
+    for (final bad in <KSkinMotion?>[
+      null,
+      (amount: 0, seconds: 2),
+      (amount: -1, seconds: 2),
+      (amount: double.nan, seconds: 2),
+      (amount: double.infinity, seconds: 2),
+      (amount: 2, seconds: double.nan),
+    ]) {
+      expect(capSkinMotion(bad, skinMaxBob), isNull, reason: '$bad');
+    }
   });
 
   testWidgets('particles: capped at 60, inside the box at max size, stopped '
