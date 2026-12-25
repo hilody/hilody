@@ -7,6 +7,40 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import '../../database/support/test_db.dart';
 
 void main() {
+  test('the chat lists both kinds by name, or an error', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final container = ProviderContainer.test(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final store = container.read(aiSkillStoreProvider);
+    for (final name in ['Lối', 'Anh']) {
+      await store.insert((
+        name: name,
+        description: '',
+        instructions: 'x',
+        tools: null,
+      ));
+    }
+    await db.customStatement(
+      'INSERT INTO ai_store_skills (install_id, skill_id, repo_url, version, '
+      'sha256, size, name, author, description, instructions, tools_json, '
+      "installed_at, updated_at) VALUES ('skill-a', 'a', 'r', 1, 'h', 1, "
+      "'Em', '', 'd', 'x', '[]', 0, 0)",
+    );
+    container.listen(chatSkillsProvider, (_, _) {});
+    final skills = await container.read(chatSkillsProvider.future);
+    expect([for (final s in skills) s.name], ['Anh', 'Em', 'Lối']);
+
+    await db.customStatement('ALTER TABLE ai_store_skills RENAME TO gone');
+    container.invalidate(storeSkillsProvider);
+    await expectLater(
+      container.read(chatSkillsProvider.future),
+      throwsA(anything),
+    );
+    expect(container.read(chatSkillsProvider).hasError, isTrue);
+  });
+
   test('the summary counts the skills and the ones to fix', () async {
     final db = openTestDb();
     addTearDown(db.close);

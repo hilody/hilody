@@ -286,8 +286,10 @@ the error and stack trace while storing `'tool failed'`.
   itself, so every caller carries it; a failed read is `SendFailed`, never a
   send without it. The choice per conversation (`composerSkillOverridesProvider`,
   a skill or none) is in memory; without one `composerSkillProvider` follows the
-  latest user message, so after a restart a removed skill is back. A deleted
-  skill reads as none. An accepted send stores what it sent as the choice
+  latest user message (matched by id and source), so after a restart a removed
+  skill is back. A deleted or uninstalled skill reads as none. The list is
+  `chatSkillsProvider`, the user's and the installed skills; an error of either
+  is an error, and the next send reads both again. An accepted send stores what it sent as the choice
   unless the user chose meanwhile; `newConversation` and deleting clear it.
   A send while its chat is being closed is refused, so the text never lands in
   another chat without its skill.

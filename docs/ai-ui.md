@@ -105,8 +105,10 @@ so swaps are seamless:
   - **Skills in the composer (`skill_slash.dart`, `skill_picker.dart`,
     `skill_chip.dart`):** a field that is one `/word` with the caret at its end
     opens the "/" list; unlike `{{` the composing text counts, and a field
-    that starts with `/` never opens `{{`. It lists skills with `showInSlash`
-    by name or name slug, then description; a skill with a bad variable is
+    that starts with `/` never opens `{{`. It lists the user's and the installed
+    repository skills (`chatSkillsProvider`) with `showInSlash`, by name or
+    name slug, then description; a repository skill whose name another has
+    leads its second line with the author (`skillAuthorLines`); a skill with a bad variable is
     dimmed (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
     Enter / Tab, the phone by tap; while the list has rows Enter never sends,
     nor does a held Enter. The marked row is kept by skill id. The skill button
