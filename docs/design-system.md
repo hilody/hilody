@@ -286,7 +286,7 @@ Artists, Genres, Folders, and detail views); short or chronological views
 
 ## Big text (from 150 %)
 
-`isBigText(scaler)` / `kBigTextScale` (`hilody_ui`) is the one threshold; below it nothing changes. From it: the Playlists hub is one column; `KListSortFilterBar` moves its right group to a second line when both do not fit (sticky bars pass `KStickyBarSliver(grow: true)`); `KGridCard` shelves and grids are 1.25 times as wide with two title lines; page titles stop growing; `kCountedDecoration` / `KTextFieldRow` show a whole field error with the counter under it. `isLargeText` stays the separate 200 % rule. A dimmed `KFabMenu` pill keeps a solid ground at every scale.
+`isBigText(scaler)` / `kBigTextScale` (`hilody_ui`) is the one threshold; below it nothing changes. From it: the Playlists hub is one column; `KListSortFilterBar` moves its right group to a second line when both do not fit (sticky bars pass `KStickyBarSliver(grow: true)`, and `target:` so a fast-scroll jump uses the measured height); `KGridCard` shelves and grids are 1.25 times as wide with two title lines; page header titles stop growing (`pageTitleScaler`); `kCountedDecoration` / `KTextFieldRow` show a whole field error with the counter under it. `isLargeText` stays the separate 200 % rule. A dimmed `KFabMenu` pill keeps a solid ground at every scale.
 
 ## Now playing in media lists and grids
 

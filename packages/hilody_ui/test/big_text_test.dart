@@ -172,7 +172,10 @@ void main() {
         error: 'Trùng tên',
       ),
     );
-    expect(find.text('3 / 40'), findsOneWidget);
+    expect(
+      t.getRect(find.text('3 / 40')).top,
+      greaterThanOrEqualTo(t.getRect(find.text('Trùng tên')).bottom),
+    );
     await pump(
       t,
       1.0,

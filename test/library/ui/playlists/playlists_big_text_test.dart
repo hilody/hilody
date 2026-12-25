@@ -29,12 +29,26 @@ void main() {
           expect(second.dy, greaterThan(first.dy));
           expect(second.dx, first.dx);
         }
-        final count = find.text(l10n.playlistCount(2));
+        // A filter makes the count long ("1 / 2 playlists"): too long to
+        // stay whole on one line beside the sort group.
+        await t.tap(find.byType(KTonalToggleButton));
+        await settlePage(t);
+        await t.enterText(find.byType(TextField), 'Alp');
+        await settlePage(t);
+        final count = find.text(
+          l10n.libraryCountOf(1, 2, l10n.plScreensUnitPlaylists),
+        );
         final painted = t.renderObject<RenderParagraph>(
           find.descendant(of: count, matching: find.byType(RichText)),
         );
         // Below 150 % the row is left as it was.
-        if (scale >= 1.5) expect(painted.didExceedMaxLines, isFalse);
+        if (scale >= 1.5) {
+          expect(painted.didExceedMaxLines, isFalse);
+          expect(
+            t.getTopLeft(find.byType(KTonalToggleButton)).dy,
+            greaterThanOrEqualTo(t.getBottomLeft(count).dy),
+          );
+        }
         final bar = find.byType(KListSortFilterBar);
         if (scale < 1.5) {
           expect(t.getSize(bar).height, KListSortFilterBar.height);
