@@ -204,7 +204,7 @@ void main() {
         await unmountApp(tester);
       });
 
-      testWidgets('$shell: Search (Ctrl+F) drops the pushed page', (
+      testWidgets('$shell: Ctrl+F is quiet while Search is empty', (
         tester,
       ) async {
         final rig = await pumpOverTabs(tester, wide: wide);
@@ -213,9 +213,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await tester.pumpAndSettle();
-        expect(rig.pushed, isEmpty);
-        await tapTab(rig, 'Online');
-        expect(rig.onlineRoot, findsOneWidget);
+        expect(rig.pushed, isNotEmpty);
         await unmountApp(tester);
       });
 

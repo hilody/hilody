@@ -330,23 +330,29 @@ class _FormState extends ConsumerState<_AccountForm> {
             );
           }
           if (route?.isCurrent != true) return;
-          if (dav) {
-            final welcome = widget.setupPath;
-            if (welcome != null) {
+          final welcome = widget.setupPath;
+          if (welcome != null) {
+            if (dav) {
               context.pushReplacement(
                 welcome,
                 extra: CloudFolderPickerPage(uid: uid, afterAdd: true),
               );
-            } else {
-              context.go(
+            } else if (nav.mounted) {
+              nav.pop();
+            }
+          } else {
+            // Leave the form first: a bare `go` keeps it in the desktop
+            // history, and Back would open it empty.
+            final router = GoRouter.of(context);
+            if (router.canPop()) router.pop();
+            if (dav) {
+              router.go(
                 '${kind.accountsPath}/${Uri.encodeComponent(uid)}/folder',
                 extra: true,
               );
+            } else {
+              router.go(OnlineLocations.root);
             }
-          } else if (widget.setupPath != null) {
-            if (nav.mounted) nav.pop();
-          } else {
-            context.go(OnlineLocations.root);
           }
         case Edited():
           _finishCheck();

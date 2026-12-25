@@ -25,7 +25,7 @@ class TrackSearchQuery implements TrackSearch {
     int offset = 0,
     int limit = trackSearchMaxLimit,
   }) async {
-    final match = ftsPrefixQuery(_capped(searchForm(query)));
+    final match = ftsPrefixQuery(capSearchQuery(searchForm(query)));
     if (match == null) return (rows: <TrackHit>[], total: 0);
     final from =
         'FROM track_search JOIN tracks t ON t.id = track_search.rowid '
@@ -59,15 +59,15 @@ class TrackSearchQuery implements TrackSearch {
       );
     });
   }
+}
 
-  /// The first [trackSearchMaxWords] words of [folded], at most
-  /// [trackSearchMaxChars] characters: an AND of thousands of prefix terms
-  /// would hold the single database connection for seconds.
-  static String _capped(String folded) {
-    final head = folded.length > trackSearchMaxChars
-        ? folded.substring(0, trackSearchMaxChars)
-        : folded;
-    final words = head.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-    return words.take(trackSearchMaxWords).join(' ');
-  }
+/// The first [trackSearchMaxWords] words of [folded], at most
+/// [trackSearchMaxChars] characters: an AND of thousands of prefix terms
+/// would hold the single database connection for seconds.
+String capSearchQuery(String folded) {
+  final head = folded.length > trackSearchMaxChars
+      ? folded.substring(0, trackSearchMaxChars)
+      : folded;
+  final words = head.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  return words.take(trackSearchMaxWords).join(' ');
 }

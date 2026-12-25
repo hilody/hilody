@@ -160,7 +160,14 @@ Future<OpenOutcome> _openOnce(
   }
   try {
     if (p.token.isCancelled) return _cancelled;
-    final out = await sniffPlaythrough(p, view.name, open, limits, left);
+    final out = await sniffPlaythrough(
+      p,
+      view.name,
+      open,
+      opener,
+      limits,
+      left,
+    );
     if (out is OpenDone) arm(adoptProgressive(p));
     return out;
   } finally {
