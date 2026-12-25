@@ -261,9 +261,11 @@ class LyricsHarness {
     String name, {
     Map<String, Object?>? config,
     bool fromRepo = true,
+    bool wordTimed = false,
   }) async {
     final n = ++_plugins;
     final manifest = validManifest();
+    if (wordTimed) manifest['lyrics'] = {'wordTimed': true};
     (manifest['metadata']! as Map<String, Object?>)['name'] = name;
     if (config != null) manifest['config'] = config;
     await container
@@ -283,6 +285,7 @@ class LyricsHarness {
   Future<String> installStreamingSource(
     String name, {
     bool lyrics = true,
+    bool wordTimed = false,
   }) async {
     final n = ++_plugins;
     final manifest = streamingManifest(
@@ -293,6 +296,7 @@ class LyricsHarness {
       },
     );
     (manifest['metadata']! as Map<String, Object?>)['name'] = name;
+    if (wordTimed) manifest['lyrics'] = {'wordTimed': true};
     await container
         .read(pluginRowsProvider)
         .installOrRevive(

@@ -157,7 +157,8 @@ the single pure priority ladder:
 5. `!sourcesLoaded` (plugin list or own-source manifest still loading) ->
    `LyricsLoading` (nothing asked).
 6. Cached online result of a known source (within `maxDurationDelta`, not
-   rejected; synced > plain > instrumental, source order within tier) -> shown
+   rejected; word times of the same recording > synced > plain > instrumental,
+   source order within tier) -> shown
    immediately (never `LyricsSearching`). `openSources` decides whether higher
    sources still search in background: over plain lyrics, any open non-resting
    source; over synced/instrumental, only the track's own source if ordered
@@ -176,6 +177,10 @@ the single pure priority ladder:
     `LyricsNotFound` without reverting to a spinner); else all open sources are
     paused/backed-off/needs-config -> `endOutcome`.
 
+- **Word-time tier:** a row with a word-timed line and a length less than 1 s
+  off the track (`durationExact`; unknown length fails) wins over the rest of
+  the ladder, except when that would drop the plugin reading of the row the rest
+  of the ladder chose.
 - **Single open-source rule:** Both `resolveTrackLyrics` and `OnlineLookups`
   call `openSources` (`open_sources.dart`) so UI state and background jobs never
   disagree.
@@ -226,6 +231,29 @@ the single pure priority ladder:
   changed mid-flight); otherwise it retries an automatic failure (`use = false`,
   cache-only). Closing the modal does not cancel it; changing the loaded track
   cancels it.
+
+### Word times for saved lyrics (`word_times_refresh.dart`)
+
+`WordTimesRefresh` asks again when the playing track shows lyrics the automatic
+lookup saved before this queue entry was loaded and no line has word times
+(`wantWordTimes`, called from `resolveLyricsState`; also needs: playback
+started, auto search on, nothing else to look up, searchable tags, a known
+length). One pass per queue entry, 10 s after it qualifies: the enabled,
+askable lyrics plugins whose manifest says `lyrics.wordTimed`, without a mark
+and not in backoff, one at a time in the user's order; the track's own source
+is never asked. It reuses `runOnlineLookup` with `accept`: less than 1 s off,
+word times, and a plugin reading when the shown lyrics have one. A translation
+never blocks a result.
+
+- A result is held in memory, so the lyrics on screen do not change, and written
+  when the queue entry changes or no view of the track's lyrics is left.
+- A plugin that answered with nothing acceptable gets a mark: a `not_found` row
+  with `provider_id = 'words:<installId>'`. It has no expiry and is deleted with
+  the plugin's saved lyrics.
+- A failed, skipped or partial answer leaves no mark and feeds no backoff; the
+  next play asks again. While the device is offline the pass does not run.
+- Limits: only network errors, time limits, 429 and 503 make an answer partial,
+  so a plugin that swallows other errors is still marked.
 
 ## Commands, modal, and manual picker
 
