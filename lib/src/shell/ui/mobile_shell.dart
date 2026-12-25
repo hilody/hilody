@@ -34,11 +34,6 @@ import 'nav_groups.dart';
 /// Id of the nav item the mobile header's Search button opens.
 const String searchNavId = 'search';
 
-/// The ways into Search: the header magnifier on both shells and Ctrl+F /
-/// Ctrl+K. The route stays.
-// shortcut: search page is empty, show again when it is built
-const bool searchEntryShown = false;
-
 /// Phone and tablet layout: the page runs to the bottom edge behind a floating
 /// dock (selection panel, mini player, icon-only bar), with a push sidebar
 /// behind the content.
@@ -335,8 +330,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
           // The header's Search button: opens the Search branch as it was left
           // (no reset). Not on that branch itself, not in Settings.
           rootTrailing: [
-            if (searchEntryShown &&
-                searchBranch >= 0 &&
+            if (searchBranch >= 0 &&
                 !inSettings &&
                 navigationShell.currentIndex != searchBranch)
               KIconButton(

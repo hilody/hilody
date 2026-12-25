@@ -240,6 +240,32 @@ void main() {
       },
     );
 
+    testWidgets('a scene skin exports with its played pictures', (
+      tester,
+    ) async {
+      final zip = File('test/plugins/fixtures/skins/scene.zip')
+          .readAsBytesSync();
+      await tester.runAsync(() async {
+        final pair = await renderSkinZipPreviewPair(zip, view: tester.view);
+        for (final png in [pair.light, pair.dark]) {
+          final codec = await ui.instantiateImageCodec(png);
+          final image = (await codec.getNextFrame()).image;
+          final rgba = (await image.toByteData())!.buffer.asUint8List();
+          // The gold string of the played picture, #F0BE46: the flat line
+          // that would stand in has the lantern colour, not this one.
+          var lit = 0;
+          for (var i = 0; i < rgba.length; i += 4) {
+            if (rgba[i] == 240 && rgba[i + 1] == 190 && rgba[i + 2] == 70) {
+              lit++;
+            }
+          }
+          expect(lit, greaterThan(100));
+          image.dispose();
+          codec.dispose();
+        }
+      });
+    });
+
     testWidgets('SkinPreviewFrame ignores ambient theme, custom tuning, and '
         'MediaQuery.disableAnimations', (tester) async {
       final zip = _fixtureZip('vinyl.zip');

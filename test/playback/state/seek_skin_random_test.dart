@@ -994,6 +994,53 @@ void main() {
       expect(decoded2.isDisposed, isTrue);
     });
 
+    test('a random scene skin preloads both of its pictures', () async {
+      final queueController = _ReplayQueue();
+      addTearDown(queueController.close);
+      final loader = _TrackingLoader(codecFactory: FakeCodecFactory().call);
+      const scene = SeekbarSpec(
+        track: SceneTrack(
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileWidth: 112,
+        ),
+      );
+      Future<Uint8List?> read(String _) async => pngBytes(112, 72);
+      final s1 = _skin(1, spec: scene, readAsset: read);
+      final s2 = _skin(2, spec: scene, readAsset: read);
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles([s1, s2])),
+            ),
+          ),
+          seekSkinLoaderProvider.overrideWithValue(loader),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => queueController.stream),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(seekRandomStateProvider, (_, _) {});
+      queueController.add(_queue([10, 20], 0));
+      await pumpEventQueue();
+      await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+      container.listen(seekRandomSkinPreloadProvider(2), (_, _) {});
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+
+      final next = seekSkinStyleKey(s2, 2);
+      await until(
+        () => container.read(seekSkinStyleProvider(next)).hasValue,
+        what: 'preload the next scene',
+      );
+      final decoded = container.read(seekSkinStyleProvider(next)).requireValue;
+      expect(decoded.sceneRest, isNotNull);
+      expect(decoded.scenePlayed, isNotNull);
+      expect(loader.calls.map((c) => c.name).toSet(), {'r.png', 'p.png'});
+    });
+
     test('pending switch to preloaded next during reload keeps its image alive past autoDispose and drops on further change, off, removal, failure, or stamp change', () async {
       final validPng = pngBytes(16, 16);
 

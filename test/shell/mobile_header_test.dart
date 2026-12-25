@@ -69,19 +69,21 @@ void _go(WidgetTester tester, String path) =>
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
 
 void main() {
-  testWidgets('a root page shows menu and AI in the header, no Search', (
+  testWidgets('a root page shows menu, AI and Search in the header', (
     tester,
   ) async {
     await _pump(tester);
     expect(byIconButton('Menu'), findsOneWidget);
     expect(find.byIcon(KIcons.ai), findsOneWidget);
-    expect(byIconButton('Search'), findsNothing); // its page is empty
+    expect(byIconButton('Search'), findsOneWidget);
     expect(byIconButton('Gear'), findsNothing); // Settings is not a header icon
     expect(byIconButton('Back'), findsNothing);
-    // Order: menu, title, AI.
+    // Order: menu, title, AI, Search.
     final menu = tester.getCenter(byIconButton('Menu')).dx;
     final ai = tester.getCenter(find.byIcon(KIcons.ai)).dx;
+    final search = tester.getCenter(byIconButton('Search')).dx;
     expect(menu, lessThan(ai));
+    expect(ai, lessThan(search));
   });
 
   testWidgets('a child page shows back and AI only', (tester) async {
@@ -112,12 +114,12 @@ void main() {
     expect(find.byIcon(KIcons.ai), findsOneWidget);
   });
 
-  testWidgets('no magnifier while Search is empty; the page keeps the header', (
+  testWidgets('Search in the header opens Search and leaves the header', (
     tester,
   ) async {
     await _pump(tester);
-    expect(byIconButton('Search'), findsNothing);
-    await openSearch(tester);
+    await tester.tap(byIconButton('Search'));
+    await tester.pumpAndSettle();
     expect(find.text('page /search'), findsOneWidget);
     // On Search: menu and AI stay, no magnifier, the bar stays, none lit.
     expect(byIconButton('Menu'), findsOneWidget);
@@ -129,7 +131,7 @@ void main() {
 
   testWidgets('each header action is its icon plus padding', (tester) async {
     await _pump(tester);
-    for (final tip in ['Menu']) {
+    for (final tip in ['Menu', 'Search']) {
       expect(
         tester.getSize(byIconButton(tip)),
         const Size(KIconSize.md + 16, KIconSize.md),

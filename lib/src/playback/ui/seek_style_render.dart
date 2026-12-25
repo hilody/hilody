@@ -23,7 +23,7 @@ SeekPaintMode ownFillModeOf(spec.SeekbarSpec seekbar) =>
         spec.FlatColor.solid => SeekPaintMode.solid,
         spec.FlatColor.grad => SeekPaintMode.gradient,
       },
-      spec.SquigTrack() => SeekPaintMode.solid,
+      spec.SquigTrack() || spec.SceneTrack() => SeekPaintMode.solid,
       spec.StrandsTrack(:final color) => switch (color) {
         spec.StrandsColor.solid => SeekPaintMode.solid,
         spec.StrandsColor.grad => SeekPaintMode.gradient,
@@ -100,11 +100,16 @@ SeekStyleRender renderSeekStyle(
   if (seekbar == null) {
     return SeekStyleRender._(paint, page, null);
   }
+  // A decode that threw counts as settled with no images: a scene then draws
+  // the flat line instead of waiting for ever.
+  final settled = decoded == null || decoded.isLoading ? null : decoded;
   final images =
       decodedSkin ??
-      (decoded != null && decoded.hasValue && !decoded.isLoading
-          ? decoded.requireValue
-          : null);
+      (settled == null
+          ? null
+          : settled.hasError
+          ? DecodedSkin()
+          : settled.value);
   final skin = images == null ? skinBaseOf(seekbar) : skinOf(seekbar, images);
   final resolved = resolveSkinColours(
     skin,

@@ -92,6 +92,44 @@
     }
   },
   "downloadFailed": "Download failed. Check your network and try again.",
+  "searchFieldHint": "Search songs, albums, artists",
+  "searchFieldLabel": "Search your music",
+  "searchShowAll": "Show all",
+  "searchAll": "All",
+  "searchNoResults": "Nothing found for “{query}”.",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchNoResultsHint": "Try fewer words or type less.",
+  "searchFailed": "Couldn't search",
+  "searchAlbumsFailed": "Couldn't search albums",
+  "searchArtistsFailed": "Couldn't search artists",
+  "searchAlbumsCapped": "Showing the first {shown} of {total} albums. Add a word to narrow the results.",
+  "@searchAlbumsCapped": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "searchArtistsCapped": "Showing the first {shown} of {total} artists. Add a word to narrow the results.",
+  "@searchArtistsCapped": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -8924,6 +8962,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "The two pictures of the scene must be the same size.",
   "pluginsReasonAssetFrames": "{detail}: the image width does not divide by its number of frames",
   "@pluginsReasonAssetFrames": {
     "placeholders": {
@@ -13118,6 +13157,14 @@
         "type": "String"
       }
     }
+  },
+  "skinsSeekBarBaseScene": "Scene",
+  "@skinsSeekBarBaseScene": {
+    "description": "Kind of a scene seek bar skin, in its subline."
+  },
+  "skinsSeekBarSceneNoTuning": "This skin is drawn with pictures, so there is nothing to customise.",
+  "@skinsSeekBarSceneNoTuning": {
+    "description": "Customise sheet of a scene seek bar skin."
   },
   "skinsSeekBarSubline": "Skin · based on {base}",
   "@skinsSeekBarSubline": {

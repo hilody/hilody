@@ -29,6 +29,14 @@ Map<String, Object?> emitter([Map<String, Object?> over = const {}]) => {
   ...over,
 };
 
+Map<String, Object?> scene([Map<String, Object?> over = const {}]) => {
+  'kind': 'scene',
+  'rest': 'assets/rest.png',
+  'played': 'assets/played.webp',
+  'tileWidth': 128,
+  ...over,
+};
+
 PackageProblem strictProblem(Object? value) {
   try {
     readSeekbarSpec(value, strict: true);
@@ -41,6 +49,45 @@ PackageProblem strictProblem(Object? value) {
 SeekbarSpec strictOk(Object? value) => readSeekbarSpec(value, strict: true);
 
 void main() {
+  group('scene track', () {
+    test('strict reads every key', () {
+      final track =
+          strictOk({
+                'track': scene({'restTint': '#102030'}),
+              }).track
+              as SceneTrack;
+      expect(
+        (track.rest, track.played, track.tileWidth),
+        ('assets/rest.png', 'assets/played.webp', 128.0),
+      );
+      expect((track.restTint! as SkinRgbColor).rgb, 0x102030);
+      expect(
+        (strictOk({'track': scene()}).track as SceneTrack).restTint,
+        isNull,
+      );
+    });
+
+    final refused = <String, (Map<String, Object?>, String)>{
+      'no rest': (scene()..remove('rest'), 'rest'),
+      'no played': (scene()..remove('played'), 'played'),
+      'no tileWidth': (scene()..remove('tileWidth'), 'tileWidth'),
+      'rest not a string': (scene({'rest': 1}), 'rest'),
+      'played outside assets': (scene({'played': '../a.png'}), 'played'),
+      'tileWidth a string': (scene({'tileWidth': '128'}), 'tileWidth'),
+      'tileWidth too small': (scene({'tileWidth': 23}), 'tileWidth'),
+      'tileWidth too big': (scene({'tileWidth': 145}), 'tileWidth'),
+      'bad restTint': (scene({'restTint': 'red'}), 'restTint'),
+      'a key of another kind': (scene({'thumb': 'dot'}), 'thumb'),
+    };
+    for (final MapEntry(key: name, value: (track, key)) in refused.entries) {
+      test('strict refuses $name', () {
+        final problem = strictProblem({'track': track});
+        expect(problem, isA<InvalidManifest>());
+        expect(problem.detail, 'seekbar.track.$key');
+      });
+    }
+  });
+
   group('strict refuses, naming the key path', () {
     final cases = <String, (Object?, String)>{
       'not an object': ('x', 'seekbar'),
