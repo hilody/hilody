@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -145,6 +146,18 @@ void main() {
       await _pump(t, _q());
       expect(find.text(l10nOf(t).savedQueueBar(5)), findsOneWidget);
       expect(find.byType(SongTile), findsNWidgets(5));
+    });
+
+    testWidgets('at 200 % text the bar grows and keeps the whole line', (
+      t,
+    ) async {
+      await _pump(t, _q(), width: 360, textScale: 2);
+      final line = find.descendant(
+        of: find.text(l10nOf(t).savedQueueBar(5)),
+        matching: find.byType(RichText),
+      );
+      expect(t.renderObject<RenderParagraph>(line).didExceedMaxLines, isFalse);
+      expect(t.getSize(line).height, greaterThan(40));
     });
 
     testWidgets('songs that are gone are dimmed, answer a tap and have no ✕', (

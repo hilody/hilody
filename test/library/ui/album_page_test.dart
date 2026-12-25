@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show SemanticsAction, SemanticsFlag;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
 import 'package:hilody/src/library/ui/browse/item_covers.dart';
 import 'package:hilody/src/library/ui/detail/detail_header.dart';
+import 'package:hilody/src/library/ui/detail/detail_songs_count.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
@@ -325,11 +327,63 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('200 % text: the list bar stays as tall as its content', (
+  testWidgets('200 % text: the count is whole and the sort group under it', (
     tester,
   ) async {
     await _pump(tester, header: (page) => _scaled(2, page));
-    expect(tester.getSize(find.byType(KListSortFilterBar)).height, 40);
+    final count = find.descendant(
+      of: find.byType(DetailSongsCount),
+      matching: find.byType(RichText),
+    );
+    expect(
+      tester.renderObject<RenderParagraph>(count).didExceedMaxLines,
+      isFalse,
+    );
+    expect(
+      tester.getTopLeft(find.byType(KTonalToggleButton)).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(count).dy),
+    );
+    await unmountApp(tester);
+  });
+
+  testWidgets('200 % text: a jump puts the row under the taller bar', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      header: (page) => _scaled(2, page),
+      extra: (h) async {
+        for (var n = 10; n < 30; n++) {
+          await addLibraryTrack(
+            h.db,
+            source: h.sourceId,
+            locator: 'Blue/$n.flac',
+            title: 'Blue $n',
+            artists: ['Zed'],
+            album: 'Blue',
+            albumArtist: 'Zed',
+            year: 2001,
+            trackNo: n,
+            durationMs: 60000,
+          );
+        }
+      },
+    );
+    final scroller = tester.widget<KFastScroller>(find.byType(KFastScroller));
+    final controller = scroller.controller;
+    controller.jumpTo(
+      scroller.targets.offsetOf(8, controller.position.maxScrollExtent)!,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final bar = tester.getRect(find.byType(KListSortFilterBar));
+    expect(bar.height, greaterThan(40));
+    // The first row not hidden under the bar starts right at its bottom.
+    final tops = [
+      for (final e in find.byType(SongTile).evaluate())
+        tester.getTopLeft(find.byWidget(e.widget)).dy,
+    ];
+    expect(tops, contains(moreOrLessEquals(bar.bottom, epsilon: 1)));
     await unmountApp(tester);
   });
 
@@ -580,6 +634,12 @@ void main() {
         trackNo: 123,
         durationMs: 60000,
       ),
+    );
+    // The taller bar pushes the last row below the screen.
+    await tester.scrollUntilVisible(
+      find.text('Blue big'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
     final card = find.ancestor(
       of: find.text('Blue big'),

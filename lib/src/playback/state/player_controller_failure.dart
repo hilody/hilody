@@ -110,7 +110,8 @@ extension _Failure on PlayerController {
     _failuresInRow = 0;
   }
 
-  /// The entry of [token] could not open: skip it, or stop after
+  /// The entry of [token] could not open: stop on it when the user asked for
+  /// it or no song can be read, else skip it, or stop after
   /// [_failuresBeforeStop] in a row and when no untried entry is left.
   Future<void> _failAt(
     EngineToken token,
@@ -123,7 +124,10 @@ extension _Failure on PlayerController {
     final trackId = _trackOfEntry(entryId);
     final title = await _titleOf(trackId);
     if (_abandoned) return;
-    _failuresInRow++;
+    // Without the permission every song fails: it is not this song's count.
+    final noPermission = failure.kind == PlayFailureKind.noPermission;
+    if (!noPermission) _failuresInRow++;
+    final asked = _stopsOn(entryId);
     _bad.add(entryId);
     if (trackId != null) _mark(trackId, failure);
     _lastFailed = (entryId: entryId, title: title, failure: failure);
@@ -131,7 +135,10 @@ extension _Failure on PlayerController {
     final handed = token == _handedNext;
     // mpv left the current and could not open the next: it is empty.
     if (handed) _makeHandedNextCurrent(token);
-    if (_failuresInRow >= _failuresBeforeStop || !_hasUntried()) {
+    if (asked ||
+        noPermission ||
+        _failuresInRow >= _failuresBeforeStop ||
+        !_hasUntried()) {
       return _stopAtFailure();
     }
     await _noteSkipped([_failedSkip(entryId, failure, origin)]);
@@ -145,6 +152,38 @@ extension _Failure on PlayerController {
       _pairedFailureToken = next;
     }
   }
+
+  /// The asked entry is known to be unplayable before anything opens.
+  Future<void> _stopAtUnplayable(QueueItem item, Unplayable u) async {
+    final title = await _titleOf(item.trackId);
+    if (_abandoned) return;
+    final failure = PlayFailure(switch (u.reason) {
+      UnplayableReason.missing when u.origin is CloudOrigin =>
+        PlayFailureKind.gone,
+      UnplayableReason.missing ||
+      UnplayableReason.noMount ||
+      UnplayableReason.unknownTrack => PlayFailureKind.fileMissing,
+      UnplayableReason.cue => PlayFailureKind.fileUnreadable,
+      // No name and no source: it also covers a deleted cloud account.
+      UnplayableReason.remote => PlayFailureKind.refused,
+      UnplayableReason.offline => PlayFailureKind.offline,
+      UnplayableReason.hidden ||
+      UnplayableReason.removedSource => PlayFailureKind.removedFromLibrary,
+      UnplayableReason.sourceRemoved => PlayFailureKind.sourceRemoved,
+      UnplayableReason.proLocked => PlayFailureKind.sourceLocked,
+      UnplayableReason.sourceLocked => PlayFailureKind.accountLocked,
+      UnplayableReason.sourceNotRegistered =>
+        PlayFailureKind.accountUnsupported,
+    }, sourceName: u.sourceName);
+    _mark(item.trackId, failure);
+    _lastFailed = (entryId: item.entryId, title: title, failure: failure);
+    if (failure.kind != PlayFailureKind.fileMissing) _otherThanMissing = true;
+    await _stopAtFailure();
+  }
+
+  /// The "next song" of a notice about [entryId]; null when none is left.
+  void Function()? _nextAfter(int entryId) =>
+      _hasUntried() ? () => _playNextFromNotice(entryId) : null;
 
   /// Whether playback can still go to an entry that has not failed.
   bool _hasUntried() {
@@ -180,14 +219,21 @@ extension _Failure on PlayerController {
     if (_abandoned) return;
     _saveNow();
     final entryId = last.entryId;
+    final kind = last.failure.kind;
     _notice(
       StoppedAtFailure(
         last.title,
         last.failure,
         inRow: _failuresInRow,
         allMissing: !_otherThanMissing,
-        next: !deadEnd && _hasUntried()
-            ? () => _playNextFromNotice(entryId)
+        next: deadEnd || kind == PlayFailureKind.noPermission
+            ? null
+            : _nextAfter(entryId),
+        // Only a refusal may go another way the second time.
+        retry:
+            kind == PlayFailureKind.refused &&
+                _failuresInRow < _failuresBeforeStop
+            ? _retry
             : null,
       ),
     );
@@ -202,7 +248,6 @@ extension _Failure on PlayerController {
         final i = await _stepIndex(auto: false);
         if (_abandoned || i == null) return;
         _jump(i);
-        _pickedEntry = null;
         _intent = PlayIntent.playing;
       }).then<void>(
         (_) {},
@@ -292,6 +337,13 @@ extension _Failure on PlayerController {
       PlayFailureKind.refused ||
       PlayFailureKind.busy ||
       PlayFailureKind.offline => _SkipGroup.refused,
+      // Known before an open, or a stop: never passed over from here.
+      PlayFailureKind.removedFromLibrary => _SkipGroup.unavailable,
+      PlayFailureKind.sourceRemoved => _SkipGroup.removed,
+      PlayFailureKind.sourceLocked ||
+      PlayFailureKind.accountLocked ||
+      PlayFailureKind.accountUnsupported => _SkipGroup.locked,
+      PlayFailureKind.noPermission => _SkipGroup.unreadable,
     },
     reason: UnplayableReason.missing,
     cause: failure.cause,
@@ -341,10 +393,11 @@ extension _Failure on PlayerController {
   /// a failure, never before an open.
   Future<PlayFailure> _fileFailureOf(EngineToken token) async {
     final path = _localPath[token];
-    final gone =
-        path != null && await _fileCheck(path) == LocalFileState.missing;
-    return PlayFailure(
-      gone ? PlayFailureKind.fileMissing : PlayFailureKind.fileUnreadable,
-    );
+    final state = path == null ? LocalFileState.found : await _fileCheck(path);
+    return PlayFailure(switch (state) {
+      LocalFileState.found => PlayFailureKind.fileUnreadable,
+      LocalFileState.missing => PlayFailureKind.fileMissing,
+      LocalFileState.noPermission => PlayFailureKind.noPermission,
+    });
   }
 }

@@ -395,6 +395,48 @@ void main() {
       'preview/seekbar-dark.webp': previewOk,
     });
 
+    Uint8List sceneZip(Map<String, Object> files) => buildZip({
+      'skin.json': jsonEncode(
+        _skinJson({
+          'seekbar': {
+            'track': {
+              'kind': 'scene',
+              'rest': 'assets/rest.png',
+              'played': 'assets/played.png',
+              'tileWidth': 128,
+            },
+          },
+        }),
+      ),
+      ...files,
+      'preview/seekbar-light.webp': previewOk,
+      'preview/seekbar-dark.webp': previewOk,
+    });
+
+    test('a scene keeps both pictures and refuses two sizes', () {
+      final rest = pngBytes(64, 16);
+      expect(
+        _ok(sceneZip({'assets/rest.png': rest, 'assets/played.png': rest}))
+            .assets
+            .keys,
+        unorderedEquals(['rest.png', 'played.png']),
+      );
+
+      for (final played in [pngBytes(64, 18), pngBytes(66, 16)]) {
+        final problem = _refused(
+          sceneZip({'assets/rest.png': rest, 'assets/played.png': played}),
+        );
+        expect((problem as InvalidAsset).reason, 'pair');
+        expect(problem.detail, 'assets/played.png');
+      }
+    });
+
+    test('a scene without its played file is a missing asset', () {
+      final missing = _refused(sceneZip({'assets/rest.png': pngBytes(64, 16)}));
+      expect(missing, isA<MissingAsset>());
+      expect(missing.detail, 'assets/played.png');
+    });
+
     test('keeps only referenced assets, drops unused ones, and locks map', () {
       final zip = buildZip({
         'skin.json': jsonEncode(

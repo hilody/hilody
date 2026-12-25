@@ -123,7 +123,7 @@ Future<void> showSeekBarSkinFallbackPicker(
       title: Text(s.name),
       subtitle: Text(
         readable
-            ? l10n.skinsSeekBarFallbackSub(seekBarStyleTitle(l10n, s.base))
+            ? l10n.skinsSeekBarFallbackSub(seekBarSkinBaseTitle(l10n, s))
             : l10n.skinsStateUnreadable,
       ),
       enabled: readable,

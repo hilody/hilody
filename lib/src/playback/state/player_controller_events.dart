@@ -19,6 +19,7 @@ extension _Events on PlayerController {
           }
         }
         _loadedOk = true;
+        _askedEntry = null;
         _endFailRun();
         if (_trackOfEntry(token.entryId) case final id?) _mark(id, null);
         _reresolveEntry = null;
@@ -138,10 +139,10 @@ extension _Events on PlayerController {
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     _syncRepeatOwner(notify: natural && !sleep && skip == null);
     _movedUnasked = true;
-    if (changed) _pickedEntry = null;
     final handed = token == _handedNext;
     final handedLength = handed ? _handedDurationMs : null;
     _loaded = token;
+    _askedEntry = null;
     _stopLoadOf = null;
     _listenAs = null;
     // A silence that follows the old entry's music keeps its grace.

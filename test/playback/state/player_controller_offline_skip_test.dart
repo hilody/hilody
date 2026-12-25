@@ -289,19 +289,30 @@ void main() {
     expect(_current(w.h), 2);
   });
 
-  test('a song opened from the list stays chosen after Play', () async {
+  test('Play on a song that never opened chooses it', () async {
     final w = await _make();
     final t = w.h.tracks;
-    await w.h.c.playTracks([t[4], t[0], t[5]], startIndex: 1, context: ctx);
+    await w.h.c.playTracks([t[0], t[4]], context: ctx);
     await _settle(w.h);
-    await _opens(w.h);
     await w.h.c.pause();
     await w.h.c.play();
     await _settle(w.h);
     await _failsOffline(w.h, w.port);
 
-    expect(_current(w.h), 1);
+    expect(_current(w.h), 0);
     expect(w.h.c.intent, PlayIntent.paused);
+  });
+
+  test('a tapped song that opened and then drops passes on', () async {
+    final w = await _make();
+    final t = w.h.tracks;
+    await w.h.c.playTracks([t[4], t[0], t[5]], startIndex: 1, context: ctx);
+    await _settle(w.h);
+    await _opens(w.h);
+    await _failsOffline(w.h, w.port);
+
+    expect(_current(w.h), 2);
+    expect(w.h.c.intent, PlayIntent.playing);
   });
 
   test('Play starting a finished queue over chooses no song', () async {

@@ -32,6 +32,7 @@ class _Entry {
   final int mpvId;
   final EngineToken token;
   bool loaded = false;
+  bool played = false;
 }
 
 /// The bookkeeping of mpv's two-entry playlist, pure and driven by
@@ -79,6 +80,13 @@ class MpvPlaylistTracker {
 
   void clearNext() => _next = null;
 
+  /// Sound came out of the current entry: it did open, whether or not its
+  /// file reports a length.
+  // shortcut: an entry reached without a gap is not marked (sound never stops
+  // in between), so one without a length is called unreadable when it is left,
+  // even after it played to its end; mark it from the position if one is seen.
+  void markPlayed() => _current?.played = true;
+
   /// Whether mpv sits at the end of the current entry with a next one
   /// waiting: the engine must send `playlist-next`.
   bool needsPlaylistNext(MpvSnapshot s) =>
@@ -102,8 +110,12 @@ class MpvPlaylistTracker {
 
     if (!s.idle && s.playingId == null) return out; // transient: between files
     if (s.idle) {
-      // mpv has nothing loaded: an entry that never opened failed.
-      if (!cur.loaded) {
+      // mpv has nothing loaded: an entry that never opened failed. One that
+      // played without a length is over.
+      if (!cur.loaded && cur.played) {
+        _load(cur, out);
+        out.add(EngineEnded(cur.token));
+      } else if (!cur.loaded) {
         out.add(EngineFailed(cur.token, 'could not open the file'));
       }
       if (_next != null) {
@@ -117,7 +129,9 @@ class MpvPlaylistTracker {
     final id = s.playingId;
     if (_next != null && id == _next!.mpvId) {
       // Promote only when mpv's playing entry is the handed-over one.
-      if (!cur.loaded) {
+      if (!cur.loaded && cur.played) {
+        _load(cur, out);
+      } else if (!cur.loaded) {
         out.add(EngineFailed(cur.token, 'left without opening'));
       }
       _current = _next;
@@ -143,8 +157,17 @@ class MpvPlaylistTracker {
     final cur = _current!;
     final d = s.duration;
     if (!cur.loaded && d != null && d > Duration.zero) {
-      cur.loaded = true;
-      out.add(EngineLoaded(cur.token, d));
+      _load(cur, out, d);
     }
+  }
+
+  /// A zero [length] is one nobody knows.
+  void _load(
+    _Entry e,
+    List<EngineEvent> out, [
+    Duration length = Duration.zero,
+  ]) {
+    e.loaded = true;
+    out.add(EngineLoaded(e.token, length));
   }
 }

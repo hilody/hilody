@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fast_scroll/k_fast_scroll_target.dart';
 import '../fast_scroll/k_fast_scroller_config.dart';
 import '../media/page_ground.dart';
 
@@ -117,17 +118,40 @@ class KStickyBarSliver extends StatelessWidget {
     super.key,
     required this.height,
     required this.child,
+    this.grow = false,
+    this.target,
   });
 
   final double height;
   final Widget child;
 
+  /// [height] is only the minimum: the bar takes its child's height (a count
+  /// row that wraps at big text).
+  final bool grow;
+
+  /// Told the height the bar takes, so a fast-scroll jump lands under it.
+  final KFastScrollTargetController? target;
+
   @override
   Widget build(BuildContext context) {
+    if (grow) {
+      return PinnedHeaderSliver(
+        child: _GroundedBar(
+          target: target,
+          ground: KPageGround.maybeOf(context),
+          surface: Theme.of(context).colorScheme.surface,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: child,
+          ),
+        ),
+      );
+    }
     return SliverPersistentHeader(
       pinned: true,
       delegate: _BarDelegate(
         height: height,
+        target: target,
         ground: KPageGround.maybeOf(context),
         surface: Theme.of(context).colorScheme.surface,
         child: child,
@@ -139,12 +163,14 @@ class KStickyBarSliver extends StatelessWidget {
 class _BarDelegate extends SliverPersistentHeaderDelegate {
   _BarDelegate({
     required this.height,
+    required this.target,
     required this.ground,
     required this.surface,
     required this.child,
   });
 
   final double height;
+  final KFastScrollTargetController? target;
   final KPageGroundPaint? ground;
   final Color surface;
   final Widget child;
@@ -162,12 +188,18 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) => SizedBox(
     height: height,
-    child: _GroundedBar(ground: ground, surface: surface, child: child),
+    child: _GroundedBar(
+      target: target,
+      ground: ground,
+      surface: surface,
+      child: child,
+    ),
   );
 
   @override
   bool shouldRebuild(_BarDelegate old) =>
       height != old.height ||
+      target != old.target ||
       child != old.child ||
       ground != old.ground ||
       surface != old.surface;
@@ -175,17 +207,19 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
 
 class _GroundedBar extends SingleChildRenderObjectWidget {
   const _GroundedBar({
+    required this.target,
     required this.ground,
     required this.surface,
     required super.child,
   });
 
+  final KFastScrollTargetController? target;
   final KPageGroundPaint? ground;
   final Color surface;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGroundedBar(ground, surface);
+      _RenderGroundedBar(ground, surface)..target = target;
 
   @override
   void updateRenderObject(
@@ -193,6 +227,7 @@ class _GroundedBar extends SingleChildRenderObjectWidget {
     _RenderGroundedBar renderObject,
   ) {
     renderObject
+      ..target = target
       ..ground = ground
       ..surface = surface;
   }
@@ -207,6 +242,21 @@ class _RenderGroundedBar extends RenderProxyBox {
 
   KPageGroundPaint? _ground;
   Color _surface;
+
+  KFastScrollTargetController? _target;
+
+  set target(KFastScrollTargetController? value) {
+    if (identical(value, _target)) return;
+    _target = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    // Plain write: the scroller reads it when it jumps.
+    _target?.pinnedExtent = size.height;
+  }
 
   set ground(KPageGroundPaint? value) {
     if (value == _ground) return;

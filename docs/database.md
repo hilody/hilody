@@ -357,7 +357,8 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   the 6 search columns so unrelated rescans do not rewrite FTS). Build `MATCH`
   input **only** via `ftsPrefixQuery` (`lib/src/database/fts_query.dart`), which
   replaces control characters (including NUL) with spaces, quotes each token
-  with `*`, and returns `null` when empty.
+  with `*`, and returns `null` when empty. Its `columns` argument (code
+  constants, never user text) limits the terms to those columns.
 
 ### Locators, mount roots, sources, and secrets
 

@@ -284,6 +284,10 @@ that keeps room only when it has a height).
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
 
+## Big text (from 150 %)
+
+`isBigText(scaler)` / `kBigTextScale` (`hilody_ui`) is the one threshold; below it nothing changes. From it: the Playlists hub is one column; `KListSortFilterBar` moves its right group to a second line when both do not fit (sticky bars pass `KStickyBarSliver(grow: true)`, and `target:` so a fast-scroll jump uses the measured height); `KGridCard` shelves and grids are 1.25 times as wide with two title lines; page header titles stop growing (`pageTitleScaler`); `kCountedDecoration` / `KTextFieldRow` show a whole field error with the counter under it. `isLargeText` stays the separate 200 % rule. A dimmed `KFabMenu` pill keeps a solid ground at every scale.
+
 ## Now playing in media lists and grids
 
 `KMediaCard` and `KMiniMediaRow` keep their ordinary background, secondary
@@ -328,6 +332,9 @@ Never use radio buttons. Choose the control by what the user picks:
   badges and marks fade to 0.5 on their own. Marks animate and turn instant when animations are disabled.
 - Confirmations before changing a choice go through the `confirm:` callback of
   `showSelectionPicker` so cancelling keeps the picker open (never pop then ask).
+
+Seek bar ★: besides Lượn, Thanh phẳng and the skins built on them, scene skins
+(`track.kind: scene`) are eligible, since their pictures need no waveform.
 
 ### User rules for selection rows (word for word from the workspace rules; pointers to workspace files kept as written)
 

@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KEscClaim;
+import 'package:hilody_ui/hilody_ui.dart' show KBackIntent, KEscClaim;
 import 'package:material_ui/material_ui.dart';
 
 import '../state/nav_history.dart';
@@ -164,12 +164,26 @@ class _DesktopHistoryInputState extends State<DesktopHistoryInput> {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      focusNode: _node,
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: _onKey,
-      child: widget.child,
+    return Actions(
+      actions: {
+        KBackIntent: CallbackAction<KBackIntent>(
+          onInvoke: (intent) {
+            DesktopHistoryInput.escBack(
+              intent.event,
+              widget.history,
+              widget.interceptEsc,
+            );
+            return null;
+          },
+        ),
+      },
+      child: Focus(
+        focusNode: _node,
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: widget.child,
+      ),
     );
   }
 }

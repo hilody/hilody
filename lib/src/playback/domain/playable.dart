@@ -139,10 +139,13 @@ class RemoteStream extends Playable {
 }
 
 class Unplayable extends Playable {
-  const Unplayable(this.reason, {this.origin});
+  const Unplayable(this.reason, {this.origin, this.sourceName});
 
   final UnplayableReason reason;
   final RemoteOrigin? origin;
+
+  /// Words only, not part of the identity: the name of [origin]'s account.
+  final String? sourceName;
 
   @override
   bool operator ==(Object other) =>

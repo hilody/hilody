@@ -326,6 +326,13 @@ class PlayerController implements PlaybackCommands {
   /// user acts.
   bool _failedStop = false;
   final Set<int> _bad = {};
+
+  /// The entry the user asked for and that has not opened (or was seeked)
+  /// since. Without a network playback does not move off it.
+  int? _askedEntry;
+
+  /// An asked song that never opened: a failure stops on it.
+  bool _stopsOn(int entryId) => entryId == _askedEntry && !_loadedOk;
   int? _savedCurrent;
   List<int> _savedRun = const [];
 
@@ -360,10 +367,6 @@ class PlayerController implements PlaybackCommands {
   /// Entries skipped on the way to the handed-over next, announced when the
   /// engine really gets there.
   List<_Skip>? _handedSkip;
-
-  /// The entry the user chose to hear (not by Next): without a network it
-  /// pauses there instead of being passed over.
-  int? _pickedEntry;
 
   // Undo.
   UndoToken? _undo;
@@ -815,8 +818,9 @@ class PlayerController implements PlaybackCommands {
     List<TrackId> tracks,
     int? startIndex,
     bool shuffle,
-    PlayContext context,
-  ) async {
+    PlayContext context, {
+    bool asked = true,
+  }) async {
     final first = startIndex ?? 0;
     // Opening a queue keeps the user's shuffle mode: with shuffle already on
     // the new queue is shuffled too, and `shuffle: true` turns it on.
@@ -840,13 +844,15 @@ class PlayerController implements PlaybackCommands {
       repeat: _queue.repeat,
     );
     _context = context;
-    // A list of one song is that song, however it was asked for.
-    final picked = !shuffle && (startIndex != null || tracks.length == 1);
-    _pickedEntry = picked ? _queue.currentItem?.entryId : null;
     _intent = PlayIntent.playing;
     _undo = null;
     _repeatRevision++;
     _resetPlayback(replaced: replaced != null);
+    // A shuffled start and Play all (no startIndex) are the app's pick, not the
+    // user's. A list of one song is that song, however it was asked for.
+    if (asked && !shuffle && (startIndex != null || tracks.length == 1)) {
+      _askedEntry = _queue.currentItem?.entryId;
+    }
     _thaw();
     _writeSetting(shuffleSetting, shuffled);
     _writeSetting(contextSetting, context);
@@ -879,6 +885,7 @@ class PlayerController implements PlaybackCommands {
     _endFailRun();
     _failedStop = false;
     _bad.clear();
+    _askedEntry = null;
     _atEnd = false;
     _forceReload = true;
     _pairedFailureToken = null;
@@ -938,13 +945,18 @@ class PlayerController implements PlaybackCommands {
 
   /// Play intent on. After the queue ran out, play starts it over from the
   /// first entry in play order.
-  void _startPlaying() {
+  ///
+  /// [asked] false: nobody pressed anything (sound came back), so the entry
+  /// does not become an asked one.
+  void _startPlaying({bool asked = true}) {
     // Read first: the jump below turns a stopped intent into playing.
     final starting = _intent != PlayIntent.playing;
+    // A queue that ran out starts over: nobody chose its first song.
+    if (asked && !_loadedOk && !_atEnd) {
+      _askedEntry = _queue.currentItem?.entryId;
+    }
     if (_atEnd) {
       _jump(0);
-      // Play starting the queue over chooses no song.
-      _pickedEntry = null;
     } else {
       _thaw();
       _endFailRun();
@@ -1015,7 +1027,6 @@ class PlayerController implements PlaybackCommands {
       return;
     }
     _jump(i);
-    _pickedEntry = null;
   });
 
   /// Always the previous entry; at the first one, back to the start.
@@ -1032,6 +1043,7 @@ class PlayerController implements PlaybackCommands {
       return;
     }
     _jump(i);
+    _askedEntry = _queue.currentItem?.entryId;
   }
 
   /// "Previous" from a button or the system media controls. With the
@@ -1055,6 +1067,7 @@ class PlayerController implements PlaybackCommands {
     final i = _queue.indexOfEntry(entryId);
     if (i < 0) return;
     _jump(i);
+    _askedEntry = entryId;
     _intent = PlayIntent.playing;
   });
 
@@ -1077,13 +1090,11 @@ class PlayerController implements PlaybackCommands {
     }
     _pairedFailureToken = null;
     _silenceHold = null;
-    final moved = index != _queue.current;
-    _queue = _queue.withCurrent(index, _queue.playNextRunIds);
-    if (user) {
-      _pickedEntry = _queue.currentItem?.entryId;
-    } else if (moved) {
-      _pickedEntry = null;
+    // A user command that asks for the entry sets it again afterwards.
+    if (user || _queue.items[index].entryId != _queue.currentItem?.entryId) {
+      _askedEntry = null;
     }
+    _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     // Another entry never fades in.
     _disarmPlayFade();
     _rewind();
@@ -1122,7 +1133,8 @@ class PlayerController implements PlaybackCommands {
   Future<void> _seekTo(Duration target) async {
     final current = _queue.currentItem;
     if (current == null) return;
-    _pickedEntry = current.entryId;
+    // A seek is a choice of this song too: an outage does not move off it.
+    _askedEntry = current.entryId;
     await _settlePlayFade();
     if (_abandoned) return;
     var p = target < Duration.zero ? Duration.zero : target;
@@ -1515,6 +1527,7 @@ class PlayerController implements PlaybackCommands {
         startIndex,
         false,
         PlayContext(PlayContextKind.queue, label: contextLabel),
+        asked: false,
       );
       return (
         previous: previous,
@@ -1584,6 +1597,7 @@ class PlayerController implements PlaybackCommands {
       // A stop the app made itself (failure, only gone songs) is undone too.
       final wasFailedStop = _failedStop;
       _failedStop = false;
+      _askedEntry = null;
       _atEnd = false;
       _pairedFailureToken = null;
       if (now != _loaded?.entryId) _forceReload = true;

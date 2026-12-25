@@ -191,6 +191,11 @@ void main() {
         block = why;
         final got = await resolver.resolve(ids);
         expect(got.values, everyElement(Unplayable(reason)));
+        // The words of a stop on it name the account.
+        expect(
+          got.values.map((v) => (v as Unplayable).sourceName),
+          everyElement(isNotNull),
+        );
         expect(port.calls, 0);
 
         await (db.update(db.sources)..where((s) => s.id.equals(cloud))).write(

@@ -14,7 +14,7 @@ membership, menus, info, selection, history, Home reads, search). Related:
 `lib/src/library/` depends on `playback`, `storage`, `media`, `database`,
 `extension`, `platform`. Higher modules (`lyrics`, `online`, `ai`) plug into
 menus/song info via seams in `lib/hilody.dart`. Home/First-run UI and `/search`
-(`lib/src/screens/ui/search_page.dart`) live in
+(`lib/src/screens/search/`) live in
 [shell-and-navigation.md](shell-and-navigation.md); playlists/M3U/saved queues
 in [playlists.md](playlists.md); scanning in [library-scan.md](library-scan.md);
 cloud sync, browse and the Online cloud page in `docs/cloud.md`.
@@ -342,6 +342,16 @@ trio). Readers always use stored columns and never recompute keys. Changing
     `bm25(track_search, 10.0, 6.0, 4.0, 3.0, 1.0, 0.5)` (title, artist, album,
     album artist, genre, composer), ties by `title_sort, id`. Caps 16 words /
     200 chars; count+page in one transaction; `limit` clamps `1..50`.
+  - `LibrarySearch` / `LibrarySearchQuery` (the Search screen, providers in
+    `state/library_search_provider.dart`): three reads, run one after another
+    and reloaded after library writes. *Songs:* every match, in title, artist,
+    album, album artist and genre (not composer), ranked by the same `bm25`
+    weights; above `librarySearchRankLimit` (5000) title matches come first,
+    both halves in id order. *Albums:* title or album artist (an online album:
+    its first artist). *Artists:* the artist's own name. Albums and artists
+    keep the first 200 keys plus the total; cards are read per limit (20 on a
+    shelf, 200 in the grid). A query with a Han, Kana or Hangul letter is
+    matched as substrings, since the index takes a run of them as one word.
   - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
     900-id chunks (under SQLite's 999 limit).
 - **Search history (`search_history.dart`):** `searchHistoryProvider`

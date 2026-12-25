@@ -92,6 +92,44 @@
     }
   },
   "downloadFailed": "Download failed. Check your network and try again.",
+  "searchFieldHint": "Search songs, albums, artists",
+  "searchFieldLabel": "Search your music",
+  "searchShowAll": "Show all",
+  "searchAll": "All",
+  "searchNoResults": "Nothing found for “{query}”.",
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchNoResultsHint": "Try fewer words or type less.",
+  "searchFailed": "Couldn't search",
+  "searchAlbumsFailed": "Couldn't search albums",
+  "searchArtistsFailed": "Couldn't search artists",
+  "searchAlbumsCapped": "Showing the first {shown} of {total} albums. Add a word to narrow the results.",
+  "@searchAlbumsCapped": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "searchArtistsCapped": "Showing the first {shown} of {total} artists. Add a word to narrow the results.",
+  "@searchArtistsCapped": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -781,6 +819,27 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” is no longer on {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” was removed from the library.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedNoPermission": "Hilody can no longer read your music.",
+  "playbackNoticeGrant": "Allow",
   "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
   "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
@@ -8910,6 +8969,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "The two pictures of the scene must be the same size.",
   "pluginsReasonAssetFrames": "{detail}: the image width does not divide by its number of frames",
   "@pluginsReasonAssetFrames": {
     "placeholders": {
@@ -13104,6 +13164,14 @@
         "type": "String"
       }
     }
+  },
+  "skinsSeekBarBaseScene": "Scene",
+  "@skinsSeekBarBaseScene": {
+    "description": "Kind of a scene seek bar skin, in its subline."
+  },
+  "skinsSeekBarSceneNoTuning": "This skin is drawn with pictures, so there is nothing to customise.",
+  "@skinsSeekBarSceneNoTuning": {
+    "description": "Customise sheet of a scene seek bar skin."
   },
   "skinsSeekBarSubline": "Skin · based on {base}",
   "@skinsSeekBarSubline": {

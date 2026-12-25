@@ -18,6 +18,8 @@ export 'src/tokens/k_motion.dart';
 export 'src/tokens/k_panel_feel.dart';
 export 'src/tokens/k_shape.dart';
 export 'src/tokens/k_space.dart';
+export 'src/widgets/k_end_wrap.dart' show KEndWrap;
+export 'src/widgets/form/k_counted_decoration.dart';
 export 'src/widgets/anchored_panel_layout.dart' show KAnchorAlign;
 export 'src/widgets/k_anchored_panel.dart'
     show kAnchorRectOf, showKAnchoredPanel;
@@ -32,6 +34,7 @@ export 'src/widgets/form/k_number_spec.dart';
 export 'src/widgets/form/k_text_field_row.dart';
 export 'src/widgets/k_action_card.dart';
 export 'src/widgets/k_alert_dot.dart';
+export 'src/widgets/k_back_intent.dart';
 export 'src/widgets/k_bottom_bar.dart';
 export 'src/widgets/k_busy_modal_scope.dart';
 export 'src/widgets/k_check_mark.dart';

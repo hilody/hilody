@@ -259,6 +259,24 @@ void main() {
       );
     });
 
+    test('a scene whose decode failed gives way to the bars', () {
+      final scene = _skin(
+        3,
+        const spec.SceneTrack(
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileWidth: 128,
+        ),
+      );
+      final r = resolveSeekStyle(
+        SkinSeekStyle(scene.installId),
+        builtinFlat,
+        installedSkins: _skinMap([scene]),
+        skinDecodeFailures: SkinDecodeFailures.empty.withFailure(scene),
+      );
+      expect(r.shownMain, _bars);
+    });
+
     test('drawnNeedsWaveform and seekStyleDrawOf handle DrawnSkin', () {
       const music = SquiggleSeekOptions(motion: SquiggleMotion.music);
       const drift = SquiggleSeekOptions.defaults;
