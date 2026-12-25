@@ -367,6 +367,24 @@ void main() {
     expect(platform.log, ['stopLoading', 'load $_home']);
   });
 
+  testWidgets('reload does not send a form again, and ends', (tester) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    await session.reload();
+    final action = await params().onFormResubmission!(
+      controller(),
+      WebUri(_home),
+    );
+    expect(action, FormResubmissionAction.DONT_RESEND);
+    expect(session.state.loading, isFalse);
+    expect(session.state.error, isNull);
+
+    platform.log.clear();
+    await session.reload();
+    expect(platform.log, ['reload']);
+  });
+
   testWidgets('no load is waited for after it ended without a page', (
     tester,
   ) async {

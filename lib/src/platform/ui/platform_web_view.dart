@@ -435,6 +435,13 @@ class WebViewSession extends ChangeNotifier {
           final kind = _errorKind(error.type);
           if (kind != null) _fail(url, kind);
         },
+        // Asked instead of loading when ⟳ would send a form again. It is not
+        // sent, and no other call ends the wait.
+        onFormResubmission: (_, _) async {
+          _committed = true;
+          _emit(_state.copyWith(loading: false));
+          return FormResubmissionAction.DONT_RESEND;
+        },
         onReceivedServerTrustAuthRequest: !android
             ? null
             : (_, challenge) async {
