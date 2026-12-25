@@ -108,6 +108,14 @@ void main() {
     );
   });
 
+  test('a package with a bad web page is refused', () {
+    final json = streamingManifest();
+    json['metadata'] = {...json['metadata']! as Map, 'webPage': '/abc'};
+    final problem = problemOfZip(zipOfManifest(utf8.encode(jsonEncode(json))));
+    expect(problem, isA<InvalidManifest>());
+    expect(problem.detail, 'metadata.webPage');
+  });
+
   test('a zip problem is returned as is', () {
     expect(problemOfZip(Uint8List.fromList([1, 2, 3])), isA<NotAZip>());
     expect(
