@@ -69,6 +69,13 @@ class PlayShuffleButtons extends StatelessWidget {
   ) {
     Widget button = FilledButton.icon(
       onPressed: onPressed,
+      // Tighter than M3's 16 / 24: a 360 dp phone leaves 180 dp beside the
+      // cover, and the word should still fit there.
+      style: oneLine
+          ? FilledButton.styleFrom(
+              padding: const EdgeInsetsDirectional.only(start: 14, end: 16),
+            )
+          : null,
       icon: Icon(icon),
       label: Text(label, maxLines: 1, softWrap: false),
     );
@@ -83,8 +90,8 @@ class PlayShuffleButtons extends StatelessWidget {
           textScaler: scaler,
           textDirection: Directionality.of(context),
         )..layout();
-        // The most an M3 icon button adds to its label: 16 + 18 + 8 + 24.
-        final needed = text.width + 66;
+        // Padding, glyph and gap around the word: 14 + 18 + 8 + 16.
+        final needed = text.width + 56;
         text.dispose();
         if (needed <= constraints.maxWidth) return button;
         return KIconButton.yieldSpace(
@@ -148,6 +155,12 @@ class PlayShuffleButtons extends StatelessWidget {
                     icon: const Icon(KIcons.shuffle),
                   )
                 : IconButton.filledTonal(
+                    // 40, not 48: the worded ▶ needs the room.
+                    style: oneLine
+                        ? IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          )
+                        : null,
                     tooltip: l10n.libraryShuffle,
                     onPressed: onShuffle,
                     icon: const Icon(KIcons.shuffle),
