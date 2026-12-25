@@ -258,8 +258,8 @@ stale events and repeat-one loops.
   playing mark; while it plays (a retry) no reason shows. Online and cloud
   result rows say it only when they are the current row. After any finished
   scan `shell/state/scan_recheck.dart` calls `recheckFiles()`: a missing file
-  that is back loses its reason and may be picked again; "couldn't read" stays
-  until the song opens. Nothing starts to play, and the playing song is never
+  that is back, or one the read permission is back for, loses its reason and may
+  be picked again; "couldn't read" stays until the song opens. Nothing starts to play, and the playing song is never
   cut.
 - **Remote failures:** `track` skips as above; `sourceRemoved`/`proLocked`
   re-resolve once for grouped `TrackSkipped`; `authRequired`/`needsConfig` ->

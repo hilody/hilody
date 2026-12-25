@@ -113,6 +113,29 @@ void main() {
     expect(mark?.kind, PlayFailureKind.fileUnreadable);
   });
 
+  test('the permission is back: the reason goes, nothing plays', () async {
+    var state = LocalFileState.noPermission;
+    final h = await Harness.create(tracks: 2, fileCheck: (_) async => state);
+    addTearDown(h.close);
+    await h.playUnasked();
+    await h.settle();
+    h.engine.emit(EngineFailed(h.loadedToken, 'could not open the file'));
+    await h.settle();
+    final mark = (await h.c.failures.first)[h.tracks.first];
+    expect(mark?.kind, PlayFailureKind.noPermission);
+    final loads = h.engine.loads.length;
+
+    await h.c.recheckFiles();
+    await h.settle();
+    expect((await h.c.failures.first).keys, [h.tracks.first]);
+
+    state = LocalFileState.found;
+    await h.c.recheckFiles();
+    await h.settle();
+    expect(await h.c.failures.first, isEmpty);
+    expect(h.engine.loads, hasLength(loads));
+  });
+
   test('a finished scan asks the player again, only once it exists', () async {
     for (final created in [false, true]) {
       final scans = StreamController<ScanStatus>.broadcast();
