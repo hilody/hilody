@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/drawn_text_style.dart';
+
 /// One line that is cut at its start, so the end of a long host name (the
 /// part that names the site) stays.
 class KTailText extends StatelessWidget {
@@ -11,11 +13,16 @@ class KTailText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
+    // Measured as [Text] will draw it, the system bold text included.
+    final drawn = drawnTextStyle(
+      context,
+      DefaultTextStyle.of(context).style.merge(style),
+    );
     return LayoutBuilder(
       builder: (context, box) {
         bool fits(String text) {
           final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
+            text: TextSpan(text: text, style: drawn),
             textDirection: TextDirection.ltr,
             textScaler: scaler,
             maxLines: 1,
