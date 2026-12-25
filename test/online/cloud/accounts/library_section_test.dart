@@ -555,7 +555,7 @@ void main() {
             matching: find.byType(CircularProgressIndicator),
           ),
         );
-        expect(indicator.value, reduceMotion ? 0.25 : isNull);
+        expect(indicator.value, reduceMotion ? KSpinner.stillFill : isNull);
 
         stream.add(const []);
         await t.pumpAndSettle();

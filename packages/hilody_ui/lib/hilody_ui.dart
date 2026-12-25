@@ -109,6 +109,7 @@ export 'src/widgets/k_ruby_text.dart' show KRubySpan, KRubyText;
 export 'src/widgets/k_ruler.dart' show KRuler;
 export 'src/widgets/k_inline_reveal.dart';
 export 'src/widgets/k_slider.dart';
+export 'src/widgets/k_spinner.dart';
 export 'src/widgets/k_picker_field.dart';
 export 'src/widgets/k_progress_bar.dart';
 export 'src/widgets/k_segmented.dart';
