@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_draw.dart';
+import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/domain/skin_style_origin.dart';
@@ -51,6 +53,49 @@ void main() {
     );
     expect(style.base, SeekBarStyle.flat);
     expect(style.canBeFallback, isTrue);
+  });
+
+  test('a scene locks every flat key and the colour', () {
+    const scene = spec.SceneTrack(
+      rest: 'assets/r.png',
+      played: 'assets/p.png',
+      tileWidth: 128,
+    );
+    const id = 'skin-0123456789abcdef0123456789abcdef';
+    final stored = SeekStyleTuning.fromJson(const {
+      'skin:$id': {'colour': 'mine', 'thickness': 'thick'},
+    });
+    for (final t in [(null, SeekThumb.bar), (_sprite, SeekThumb.none)]) {
+      final o = skinOrigin(
+        _spec(scene, thumb: t.$1, primary: const spec.SkinRgbColor(0xff00aa)),
+      );
+      expect(o.base, SeekBarStyle.flat);
+      expect(o.flat, FlatSeekOptions(thumb: t.$2, effect: FlatEffect.off));
+      expect(o.locked, {'thickness', 'stroke', 'thumb', 'effect', 'colour'});
+      expect(o.values['colour'], 'plugin');
+      expect(o.flatOptions(stored, id), o.flat);
+      expect(o.usesMyColour(stored, id), isFalse);
+      expect(o.changedKeys(stored, id), isEmpty);
+    }
+    expect(seekBaseOf(_spec(scene)), SeekBarStyle.flat);
+    final drawn = seekStyleDrawOf(
+      const DrawnSkin(
+        InstalledSkinSeekStyle(
+          installId: id,
+          name: 'Scene',
+          version: 1,
+          sha256: '00',
+          revision: 1,
+          spec: spec.SeekbarSpec(
+            track: scene,
+            primary: spec.SkinRgbColor(0xff00aa),
+          ),
+        ),
+      ),
+      stored,
+    );
+    expect(drawn.source, SeekColourSource.plugin);
+    expect(drawn.flat.thickness, FlatThickness.mid);
   });
 
   group('hasOwnColours counts only #hex', () {
