@@ -7,11 +7,13 @@ import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/ui/rows/query_row.dart';
 import 'package:hilody/src/screens/home/ui/home_shelf.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/bottom_bar_finders.dart';
 import '../../support/fake_playback_commands.dart';
 import 'search_test_support.dart';
 
@@ -207,4 +209,24 @@ void main() {
       await h.end();
     });
   }
+
+  testWidgets('mobile: the last recent search clears the dock', (tester) async {
+    final h = await pumpSearch(tester, width: 400, location: '/search/find');
+    final history = h.container.read(searchHistoryProvider.notifier);
+    for (var i = 0; i < 20; i++) {
+      await history.record('q$i');
+    }
+    await tester.pumpAndSettle();
+    final position = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.widgetWithText(QueryRow, 'q0')).bottom,
+      lessThanOrEqualTo(tester.getRect(bottomBar()).top),
+    );
+    await h.end();
+  });
 }

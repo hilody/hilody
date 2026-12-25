@@ -10,6 +10,7 @@ import '../../../library/state/library_search_provider.dart';
 import '../../../library/domain/browse/song_scope.dart';
 import '../../../library/state/browse/song_list_providers.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../library/ui/selection/selection_inset.dart';
 import '../../../library/ui/songs/song_tile.dart';
 import '../../../online/ui/online_root/recent_search_list.dart';
 import '../../../online/ui/rows/query_row.dart';
@@ -283,6 +284,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                     ),
                   ),
                 ),
+                const SelectionInsetSliver(),
               ],
             );
     } else {
