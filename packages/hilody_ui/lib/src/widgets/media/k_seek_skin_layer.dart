@@ -115,8 +115,10 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
     final skin = widget.style.skin;
     final thumb = skin.thumb;
     // A one-frame picture needs the clock too when it bobs or sways.
+    // A bar that cannot seek has no thumb and drops no particle.
     final needsTime =
         _motion &&
+        widget.state.seekable &&
         (skin.emitter != null ||
             (thumb != null &&
                 (thumb.animated ||

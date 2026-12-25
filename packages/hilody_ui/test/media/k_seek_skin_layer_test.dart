@@ -50,6 +50,7 @@ void main() {
     bool reduce = false,
     Widget? underlay,
     VoidCallback? onTap,
+    KSeekState state = _state,
   }) => host(
     reduceMotion: reduce,
     Align(
@@ -62,7 +63,7 @@ void main() {
           onTap: onTap,
           child: KSeekSkinLayer(
             style: KSeekSkinStyle(skin: skin, colours: _colours),
-            state: _state,
+            state: state,
             playing: playing,
             animate: animate,
             underlay: underlay,
@@ -367,6 +368,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.binding.hasScheduledFrame, isFalse);
       await tester.pumpWidget(layer(skin, playing: true, reduce: true));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a bar that cannot seek schedules none while playing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        layer(
+          KSeekSkin(thumb: thumb, emitter: emitter),
+          playing: true,
+          state: const KSeekState(
+            progress: 0,
+            width: 300,
+            active: false,
+            seekable: false,
+          ),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
