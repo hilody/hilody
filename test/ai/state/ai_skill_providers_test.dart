@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 
 import '../../database/support/test_db.dart';
@@ -15,6 +16,7 @@ void main() {
     container.listen(aiSkillsSummaryProvider, (_, _) {});
     expect(container.read(aiSkillsSummaryProvider), isNull);
     await container.read(aiSkillsProvider.future);
+    await container.read(storeSkillsProvider.future);
     expect(container.read(aiSkillsSummaryProvider), (count: 0, toFix: 0));
 
     // Written to the store as given: the ops would refuse these.
@@ -39,6 +41,18 @@ void main() {
     );
     container.invalidate(aiSkillsProvider);
     await container.read(aiSkillsProvider.future);
+    await container.read(storeSkillsProvider.future);
     expect(container.read(aiSkillsSummaryProvider), (count: 5, toFix: 3));
+
+    // An installed skill counts, and never as one to fix.
+    await db.customStatement(
+      'INSERT INTO ai_store_skills (install_id, skill_id, repo_url, version, '
+      'sha256, size, name, author, description, instructions, tools_json, '
+      "installed_at, updated_at) VALUES ('skill-a', 'a', 'r', 1, 'h', 1, "
+      "'a', '', 'd', '{{weather}}', '{', 0, 0)",
+    );
+    container.invalidate(storeSkillsProvider);
+    await container.read(storeSkillsProvider.future);
+    expect(container.read(aiSkillsSummaryProvider), (count: 6, toFix: 3));
   });
 }

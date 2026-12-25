@@ -7,6 +7,7 @@ import '../../foundation/text/text_fold.dart';
 import '../data/skill_store.dart';
 import '../domain/skills/ai_skill.dart';
 import '../domain/skills/skill_validation.dart';
+import 'store_skill_providers.dart';
 
 final aiSkillStoreProvider = Provider<SkillStore>((ref) {
   final store = SkillStore(ref.watch(appDatabaseProvider));
@@ -28,12 +29,14 @@ final aiSkillsProvider = FutureProvider<List<AiSkill>>((ref) async {
   });
 }, retry: (_, _) => null);
 
-/// How many skills there are, and how many need a fix: a variable that cannot
-/// be filled, or a damaged tool list. Null while there is no list (loading, or
-/// it could not be read): that is not "0 skills".
+/// How many skills there are, installed ones included, and how many of the
+/// user's need a fix: a variable that cannot be filled, or a damaged tool list
+/// (an installed one cannot be fixed). Null while a list is missing (loading,
+/// or it could not be read): that is not "0 skills".
 final aiSkillsSummaryProvider = Provider<({int count, int toFix})?>((ref) {
   final skills = ref.watch(aiSkillsProvider).value;
-  if (skills == null) return null;
+  final installed = ref.watch(storeSkillsProvider).value;
+  if (skills == null || installed == null) return null;
   bool broken(AiSkill s) =>
       s.toolsDamaged ||
       validateSkill(name: s.name, instructions: s.instructions).any(
@@ -41,5 +44,8 @@ final aiSkillsSummaryProvider = Provider<({int count, int toFix})?>((ref) {
             i.kind == SkillIssueKind.unknownVariable ||
             i.kind == SkillIssueKind.inputVariable,
       );
-  return (count: skills.length, toFix: skills.where(broken).length);
+  return (
+    count: skills.length + installed.length,
+    toFix: skills.where(broken).length,
+  );
 });

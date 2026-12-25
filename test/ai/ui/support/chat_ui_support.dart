@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
@@ -442,6 +443,7 @@ List<Override> chatUiOverrides({
 }) => [
   chatSessionProvider.overrideWith(() => session),
   aiSkillsProvider.overrideWith((ref) async => ref.watch(fakeSkillsProvider)),
+  storeSkillsProvider.overrideWith((ref) async => const []),
   latestUserSkillProvider.overrideWith(
     (ref, key) => ref.watch(fakeLatestSkillProvider)(key.$1, key.$2),
   ),

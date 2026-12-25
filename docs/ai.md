@@ -339,6 +339,16 @@ the error and stack trace while storing `'tool failed'`.
   switch leaves it. A damaged `tools_json` reads as no tools and is logged
   without skill text. `SkillWrite` tells written, name taken, stale and
   invalid apart.
+- **Repository skills** (`StoreSkillRows` on `ai_store_skills`, `StoreSkillOps`
+  above it) are never edited: an update replaces the row, and a removal deletes
+  it. `readStoreSkill` refuses a file whose size, `sha256`, name or tool set
+  differs from the catalog, or which does not say which tools it uses.
+- **An update is shown first** (`skillNeedsReview`) when it adds a tool or a
+  variable, or when its instructions differ and either version may change
+  data. `applyReviewed` stores the pack the user saw, without a new download.
+  A version no longer installed is not written back.
+- A `changed` or `notFound` download refreshes the repository once and tries
+  once more.
 
 ## Turn loop, storage, security gates, and crash recovery
 
