@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/catalog/suggested_repo.dart';
 import '../../../plugins/domain/install/repo_results.dart';
 import '../../../plugins/state/store_ops.dart';
+import '../../../plugins/state/store_view_models.dart';
 import '../common/plugin_labels.dart';
+
+final _log = Logger('plugins.repositories');
 
 /// The "Suggested" block: a heading, one sentence and a row per repository.
 /// The caller leaves it out when [repos] is empty.
@@ -95,7 +99,14 @@ class _RepoSuggestionRowState extends ConsumerState<RepoSuggestionRow> {
       _adding = true;
       _failed = null;
     });
-    final result = await ops.add(repo.url);
+    RepoAddResult result;
+    try {
+      result = await ops.add(repo.url);
+    } on Object catch (error) {
+      // The type only: the message may hold the address.
+      _log.warning('Adding a repository failed: ${error.runtimeType}');
+      result = const RepoAddFailed(RepoError.storageFailed);
+    }
     switch (result) {
       case final RepoAddFailed failed:
         if (mounted) {
@@ -105,7 +116,15 @@ class _RepoSuggestionRowState extends ConsumerState<RepoSuggestionRow> {
           });
         }
       case RepoAdded(:final repoId):
-        final added = await ops.describe(repoId);
+        RepoView? added;
+        try {
+          added = await ops.describe(repoId);
+        } on Object catch (error) {
+          // It is added: name it as suggested.
+          _log.warning(
+            'Reading the added repository failed: ${error.runtimeType}',
+          );
+        }
         // The row may be gone by now: it leaves once the repository is listed.
         if (messenger.mounted) {
           showAppSnackBarOn(

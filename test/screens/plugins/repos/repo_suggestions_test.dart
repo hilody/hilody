@@ -9,6 +9,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,11 @@ const _third = SuggestedRepo(
   url: 'https://third.example.com/plugins.json',
   kinds: {SuggestedRepoKind.plugin},
 );
+
+class _UnreadableStoreOps extends FakeStoreOps {
+  @override
+  Future<RepoView?> describe(int repoId) async => throw StateError('describe');
+}
 
 /// The block alone, over a list the test can change.
 Future<ValueNotifier<List<SuggestedRepo>>> _pump(
@@ -169,6 +175,32 @@ void main() {
     await tester.tap(_rowOf(_hilody));
     await tester.pumpAndSettle();
     expect(find.text('Added Official · 0 plugins'), findsOneWidget);
+  });
+
+  testWidgets('add throws: said on the row, and the row works again', (
+    tester,
+  ) async {
+    final ops = FakeStoreOps()..onAdd = (_) => throw StateError('add');
+    await _pump(tester, const [_hilody], ops: ops);
+    await tester.tap(_rowOf(_hilody));
+    await _start(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining("Couldn't save"), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(_rowOf(_hilody));
+    await _start(tester);
+    expect(ops.added, hasLength(2));
+  });
+
+  testWidgets('describe throws: the suggested name and nothing counted', (
+    tester,
+  ) async {
+    await _pump(tester, const [_hilody], ops: _UnreadableStoreOps());
+    await tester.tap(_rowOf(_hilody));
+    await _start(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Added Official · 0 plugins'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('failed: the reason on the row, and a second tap tries again', (
