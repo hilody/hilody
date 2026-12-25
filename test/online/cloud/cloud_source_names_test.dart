@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// The only places that may name a source of the app: where it is written,
 /// where it is registered, and the stored values of the database.
 bool _mayName(String path) =>
-    path.startsWith('lib/src/storage/') ||
     path == 'lib/src/online/online_extension.dart' ||
     path.startsWith('lib/src/database/tables/');
 
@@ -13,7 +12,7 @@ final _names = [
   RegExp(r'\bSourceKind\.(subsonic|webdav)\b'),
   RegExp('[\'"](subsonic|webdav)[\'"]'),
   RegExp(r'\b(Subsonic|WebDav)(Provider|Client|Source)\b'),
-  RegExp(r'''import\s+['"][^'"]*storage/data/(subsonic|webdav)'''),
+  RegExp(r'''import\s+['"]package:hilody_(subsonic|webdav)/'''),
 ];
 
 /// What a source written outside the app may import.
