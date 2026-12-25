@@ -30,6 +30,7 @@ void main() {
       tester,
       location: SkillPaths.page(installId),
       locale: const Locale('vi'),
+      storeSkills: null,
       overrides: [
         ...db.overrides,
         appPathsProvider.overrideWithValue(TestAppPaths.under(dir)),

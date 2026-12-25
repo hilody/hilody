@@ -14,7 +14,7 @@ import 'store_ops.dart';
 const String suggestedReposUrl =
     'https://raw.githubusercontent.com/hilody/hilody-plugins/main/suggested-repos.json';
 
-/// Shown until a list was loaded once. The same two entries as in the file.
+/// Shown until a list was loaded once. The same entries as in the file.
 const List<SuggestedRepo> builtInSuggestedRepos = [
   SuggestedRepo(
     name: 'Hilody skin',
@@ -40,6 +40,15 @@ const List<SuggestedRepo> builtInSuggestedRepos = [
       'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json',
       'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins-basic.json',
       'https://raw.githubusercontent.com/hilody/hilody-plugins/refs/heads/main/plugins.json',
+    },
+  ),
+  SuggestedRepo(
+    name: 'Hilody skill',
+    url: 'https://raw.githubusercontent.com/hilody/hilody-plugins/main/skills.json',
+    kinds: {SuggestedRepoKind.skill},
+    description: {
+      'vi': 'Lời dặn dùng lại cho Trò chuyện AI, do Hilody làm.',
+      'en': 'Reusable instructions for AI chat, made by Hilody.',
     },
   ),
 ];

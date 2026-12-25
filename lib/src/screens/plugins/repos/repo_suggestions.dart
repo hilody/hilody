@@ -150,14 +150,16 @@ class _RepoSuggestionRowState extends ConsumerState<RepoSuggestionRow> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final repo = widget.repo;
-    final holds = switch ((
-      repo.kinds.contains(SuggestedRepoKind.plugin),
-      repo.kinds.contains(SuggestedRepoKind.skin),
-    )) {
-      (true, true) => l10n.pluginsSuggestPluginsAndSkins,
-      (true, false) => l10n.pluginsSuggestPlugins,
-      _ => l10n.pluginsSuggestSkins,
-    };
+    final kinds = [
+      for (final kind in SuggestedRepoKind.values)
+        if (repo.kinds.contains(kind))
+          switch (kind) {
+            SuggestedRepoKind.plugin => l10n.pluginsSuggestPlugins,
+            SuggestedRepoKind.skin => l10n.pluginsSuggestSkins,
+            SuggestedRepoKind.skill => l10n.pluginsSuggestSkills,
+          },
+    ].join(', ');
+    final holds = kinds[0].toUpperCase() + kinds.substring(1);
     final description = repo.descriptionFor(l10n.localeName);
     final failed = _failed;
     // One node for the screen reader: what the row does and all it says.

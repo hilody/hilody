@@ -12400,13 +12400,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsSuggestThirdParty => 'Third party';
 
   @override
-  String get pluginsSuggestPlugins => 'Plugins';
+  String get pluginsSuggestPlugins => 'plugins';
 
   @override
-  String get pluginsSuggestSkins => 'Skins';
+  String get pluginsSuggestSkins => 'skins';
 
   @override
-  String get pluginsSuggestPluginsAndSkins => 'Plugins, skins';
+  String get pluginsSuggestSkills => 'skills';
 
   @override
   String pluginsSuggestAdd(String name) {
@@ -14477,6 +14477,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatSkillManage => 'Manage skills';
 
   @override
+  String get aiChatSkillStore => 'Find in the store';
+
+  @override
   String get aiChatSkillManageMore => 'Manage skills…';
 
   @override
@@ -15835,6 +15838,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSetStoreTitle => 'Skill store';
 
   @override
+  String get aiSetStoreSection => 'From the store';
+
+  @override
+  String get aiSetStoreButton => 'Store';
+
+  @override
+  String get aiSetStoreSectionEmpty => 'No skills installed from the store.';
+
+  @override
+  String get aiSetStoreRowNew => 'New version';
+
+  @override
   String get aiSetStoreSearchHint => 'Search name, description, author';
 
   @override
@@ -15881,6 +15896,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiSetStoreNoRepoBody =>
       'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.';
+
+  @override
+  String get aiSetStoreNoRepoBodySuggest =>
+      'Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.';
 
   @override
   String get aiSetStoreReposFooter =>

@@ -195,9 +195,10 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     widget.focusNode.requestFocus();
   }
 
-  void _manageSkills() {
+  /// Leaves the "/" list for the settings page at [location].
+  void _openSkills(String location) {
     _close();
-    ref.read(chatHostProvider).openSettings(aiSettingsSkillsLocation);
+    ref.read(chatHostProvider).openSettings(location);
   }
 
   /// The keys of the open "/" list; null leaves the key to the field.
@@ -356,7 +357,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
               lines: lines,
               selected: _highlightedSkill(skills),
               onChoose: _chooseSkill,
-              onManage: _manageSkills,
+              onStore: () => _openSkills(aiSettingsSkillStoreLocation),
+              onManage: () => _openSkills(aiSettingsSkillsLocation),
             )
           : matches.isEmpty
           ? null

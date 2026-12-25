@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/state/store_skill_ops.dart';
@@ -5,12 +8,17 @@ import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
+import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
+import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody/src/screens/skills/page/skill_page.dart';
 import 'package:hilody/src/screens/skills/skill_paths.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
+import '../plugins/support/plugin_fixtures.dart' show FakeStoreOps;
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
 import '../settings/support/settings_host.dart';
 import 'skill_page_host.dart';
@@ -57,6 +65,8 @@ Future<SettingsHarness> _open(
   List<StoreSkillItem>? items,
   List<RepoView>? repos,
   bool listed = true,
+  FakeStoreOps? storeOps,
+  Stream<List<SuggestedRepo>>? suggestions,
   Size size = const Size(400, 3000),
   double textScale = 1,
 }) => openSkillPage(
@@ -66,6 +76,8 @@ Future<SettingsHarness> _open(
   repos: repos ?? [_repo(1)],
   location: SkillPaths.home,
   listed: listed,
+  storeOps: storeOps,
+  suggestions: suggestions,
   size: size,
   textScale: textScale,
   settle: listed,
@@ -129,6 +141,41 @@ void main() {
       );
     });
   }
+
+  testWidgets('an empty store suggests only the Hilody skill repository, which '
+      'a tap adds', (tester) async {
+    final lists = StreamController<List<SuggestedRepo>>();
+    addTearDown(lists.close);
+    final ops = FakeStoreOps();
+    await _open(
+      tester,
+      repos: const [],
+      items: const [],
+      storeOps: ops,
+      suggestions: lists.stream,
+    );
+    lists.add(builtInSuggestedRepos);
+    await tester.pumpAndSettle();
+    expect(find.byType(RepoSuggestionRow), findsOneWidget);
+    expect(find.textContaining('hoặc thêm gợi ý dưới đây'), findsOneWidget);
+
+    // The list from the network holds the same entry: still one row.
+    lists.add([...builtInSuggestedRepos]);
+    await tester.pumpAndSettle();
+    expect(find.byType(RepoSuggestionRow), findsOneWidget);
+
+    await tester.tap(find.text('Hilody skill'));
+    await tester.pumpAndSettle();
+    expect(ops.added, [builtInSuggestedRepos.last.url]);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SkillStorePage)),
+    );
+    container.read(heldRepos.notifier).set([_repo(1)]);
+    container.read(heldItems.notifier).set([_item('Mới')]);
+    await tester.pumpAndSettle();
+    expect(find.text('Mới'), findsOneWidget);
+    expect(find.byType(RepoSuggestionRow), findsNothing);
+  });
 
   testWidgets('a search that finds nothing can be cleared', (tester) async {
     await _open(tester);

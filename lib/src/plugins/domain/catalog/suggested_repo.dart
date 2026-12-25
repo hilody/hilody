@@ -13,7 +13,7 @@ const maxSuggestedRepos = 20;
 const maxSuggestedRepoUrlLength = 300;
 
 /// What a suggested repository holds, as far as this app can show it.
-enum SuggestedRepoKind { plugin, skin }
+enum SuggestedRepoKind { plugin, skin, skill }
 
 /// Whether the repository at [url] is one of Hilody's own.
 bool isHilodyRepoUrl(String url) =>

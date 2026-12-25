@@ -132,6 +132,26 @@ void main() {
     expect(find.text('Only English.'), findsOneWidget);
   });
 
+  testWidgets('a repository with skills says so', (tester) async {
+    const skills = SuggestedRepo(
+      name: 'Skills',
+      url: 'https://raw.githubusercontent.com/hilody/x/main/skills.json',
+      kinds: {SuggestedRepoKind.skill},
+    );
+    const all = SuggestedRepo(
+      name: 'All',
+      url: 'https://other.example.com/all.json',
+      kinds: {
+        SuggestedRepoKind.skill,
+        SuggestedRepoKind.skin,
+        SuggestedRepoKind.plugin,
+      },
+    );
+    await _pump(tester, const [skills, all], locale: const Locale('vi'));
+    expect(find.text('Của Hilody · Skill'), findsOneWidget);
+    expect(find.text('Bên thứ ba · Plugin, skin, skill'), findsOneWidget);
+  });
+
   testWidgets('only a tap adds, once, and the other row still works', (
     tester,
   ) async {

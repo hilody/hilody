@@ -164,8 +164,11 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   (`InstallFailure.repoRemoved`).
 - **Suggested repositories (`SuggestedRepoList`, `suggestedReposProvider`).**
   A list read from `suggestedReposUrl` (at most 64 KiB, 20 usable entries, only
-  public `https` addresses): the kept copy in the cache folder or the two
-  built-in entries first, then the network's. An entry is hidden once its
+  public `https` addresses): the kept copy in the cache folder or the three
+  built-in entries first, then the network's. `contains` names what a
+  repository holds (`plugin`, `skin`, `skill`); unknown words are skipped and an
+  entry with none is dropped. Each store suggests only its own kind, the
+  Repositories page all of them. An entry is hidden once its
   address is added, or an address in its `coveredBy` is added or still has a
   plugin installed. "By Hilody" is decided by the address alone. Nothing is
   ever added by itself.

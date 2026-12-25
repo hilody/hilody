@@ -6,11 +6,13 @@ import 'package:hilody/src/ai/state/store_skill_ops.dart';
 import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/skills/catalog_skill_entry.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/skills/skill_paths.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -148,14 +150,21 @@ class FakeSkillOps extends StoreSkillOps {
   }
 }
 
-class _Items extends Notifier<List<StoreSkillItem>> {
-  _Items(this.first);
+/// A value the test can change while the page is open.
+class Held<T> extends Notifier<T> {
+  Held(this.first);
 
-  final List<StoreSkillItem> first;
+  final T first;
 
   @override
-  List<StoreSkillItem> build() => first;
+  T build() => first;
+
+  void set(T value) => state = value;
 }
+
+late NotifierProvider<Held<List<StoreSkillItem>>, List<StoreSkillItem>>
+heldItems;
+late NotifierProvider<Held<List<RepoView>>, List<RepoView>> heldRepos;
 
 /// Opens the skill page, or [location], over fakes, in Vietnamese.
 Future<SettingsHarness> openSkillPage(
@@ -171,10 +180,10 @@ Future<SettingsHarness> openSkillPage(
   List<RepoView>? repos,
   FakeStoreOps? storeOps,
   bool listed = true,
+  Stream<List<SuggestedRepo>>? suggestions,
 }) async {
-  final shown = NotifierProvider<_Items, List<StoreSkillItem>>(
-    () => _Items(items ?? [skillItem()]),
-  );
+  heldItems = NotifierProvider(() => Held(items ?? [skillItem()]));
+  heldRepos = NotifierProvider(() => Held(repos ?? const []));
   final h = await pumpSettings(
     tester,
     location: '/',
@@ -188,11 +197,15 @@ Future<SettingsHarness> openSkillPage(
       storeSkillsProvider.overrideWith((ref) async => const []),
       storeSkillItemsProvider.overrideWith(
         (ref) => listed
-            ? AsyncData(ref.watch(shown))
+            ? AsyncData(ref.watch(heldItems))
             : const AsyncLoading<List<StoreSkillItem>>(),
       ),
       storeOpsProvider.overrideWithValue(storeOps ?? FakeStoreOps()),
-      repoViewsProvider.overrideWithValue(AsyncData(repos ?? const [])),
+      repoViewsProvider.overrideWith((ref) => AsyncData(ref.watch(heldRepos))),
+      suggestedReposProvider.overrideWith(
+        (ref) => suggestions ?? Stream.value(const <SuggestedRepo>[]),
+      ),
+      installedPluginsProvider.overrideWith((ref) => Stream.value(const [])),
       pluginReposProvider.overrideWith(
         (ref) => Stream.value([
           PluginRepoRow(

@@ -986,6 +986,14 @@
     }
   },
   "aiSetStoreTitle": "Skill store",
+  "aiSetStoreSection": "From the store",
+  "@aiSetStoreSection": {},
+  "aiSetStoreButton": "Store",
+  "@aiSetStoreButton": {},
+  "aiSetStoreSectionEmpty": "No skills installed from the store.",
+  "@aiSetStoreSectionEmpty": {},
+  "aiSetStoreRowNew": "New version",
+  "@aiSetStoreRowNew": {},
   "aiSetStoreSearchHint": "Search name, description, author",
   "aiSetStoreNewer": "{count, plural, one{1 skill needs a newer Hilody} other{{count} skills need a newer Hilody}}",
   "@aiSetStoreNewer": {
@@ -1010,6 +1018,7 @@
   },
   "aiSetStoreNoRepoWithSkills": "No repository has skills yet",
   "aiSetStoreNoRepoBody": "Skills come from repositories: lists of skills published by their makers. Add a repository you trust.",
+  "aiSetStoreNoRepoBodySuggest": "Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.",
   "aiSetStoreReposFooter": "This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.",
   "aiSetStoreAllDone": "{count, plural, one{Updated 1 skill} other{Updated {count} skills}}",
   "@aiSetStoreAllDone": {

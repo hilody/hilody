@@ -17083,20 +17083,20 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSuggestPlugins.
   ///
   /// In en, this message translates to:
-  /// **'Plugins'**
+  /// **'plugins'**
   String get pluginsSuggestPlugins;
 
   /// No description provided for @pluginsSuggestSkins.
   ///
   /// In en, this message translates to:
-  /// **'Skins'**
+  /// **'skins'**
   String get pluginsSuggestSkins;
 
-  /// No description provided for @pluginsSuggestPluginsAndSkins.
+  /// No description provided for @pluginsSuggestSkills.
   ///
   /// In en, this message translates to:
-  /// **'Plugins, skins'**
-  String get pluginsSuggestPluginsAndSkins;
+  /// **'skills'**
+  String get pluginsSuggestSkills;
 
   /// No description provided for @pluginsSuggestAdd.
   ///
@@ -19822,6 +19822,12 @@ abstract class AppLocalizations {
   /// **'Manage skills'**
   String get aiChatSkillManage;
 
+  /// No description provided for @aiChatSkillStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the store'**
+  String get aiChatSkillStore;
+
   /// No description provided for @aiChatSkillManageMore.
   ///
   /// In en, this message translates to:
@@ -21883,6 +21889,30 @@ abstract class AppLocalizations {
   /// **'Skill store'**
   String get aiSetStoreTitle;
 
+  /// No description provided for @aiSetStoreSection.
+  ///
+  /// In en, this message translates to:
+  /// **'From the store'**
+  String get aiSetStoreSection;
+
+  /// No description provided for @aiSetStoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get aiSetStoreButton;
+
+  /// No description provided for @aiSetStoreSectionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills installed from the store.'**
+  String get aiSetStoreSectionEmpty;
+
+  /// No description provided for @aiSetStoreRowNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New version'**
+  String get aiSetStoreRowNew;
+
   /// No description provided for @aiSetStoreSearchHint.
   ///
   /// In en, this message translates to:
@@ -21942,6 +21972,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.'**
   String get aiSetStoreNoRepoBody;
+
+  /// No description provided for @aiSetStoreNoRepoBodySuggest.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.'**
+  String get aiSetStoreNoRepoBodySuggest;
 
   /// No description provided for @aiSetStoreReposFooter.
   ///

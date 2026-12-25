@@ -38,7 +38,7 @@ class KSuggestion<T> {
   final bool enabled;
 }
 
-/// The one button under the rows of a [KSuggestionList].
+/// A button under the rows of a [KSuggestionList].
 class KSuggestionAction {
   const KSuggestionAction({
     required this.label,
@@ -52,13 +52,13 @@ class KSuggestionAction {
 }
 
 /// The list that floats above a text field while the user types: a title,
-/// rows, and at most one button under them.
+/// rows, and buttons under them.
 ///
 /// It takes no focus (the field keeps it and handles the keys): the caller
 /// says which row is [selected], and the list scrolls to keep it whole in
 /// view. The rows are at most [maxVisibleRows] and a half tall, then scroll.
-/// With less height than that the rows shrink first, then the button goes,
-/// then the title.
+/// With less height than that the rows shrink first, then the buttons go
+/// together, then the title.
 class KSuggestionList<T> extends StatefulWidget {
   const KSuggestionList({
     super.key,
@@ -69,7 +69,7 @@ class KSuggestionList<T> extends StatefulWidget {
     this.selected,
     this.keyHint,
     this.emptyText,
-    this.footerAction,
+    this.footerActions = const [],
     this.maxVisibleRows,
   });
 
@@ -87,7 +87,9 @@ class KSuggestionList<T> extends StatefulWidget {
 
   /// The row shown when [items] is empty; it cannot be chosen.
   final String? emptyText;
-  final KSuggestionAction? footerAction;
+
+  /// Buttons under the rows, top to bottom.
+  final List<KSuggestionAction> footerActions;
 
   /// Whole rows before the list scrolls (half of the next one shows too);
   /// null is 4 on the mobile shell and 6 on the desktop one.
@@ -161,7 +163,7 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
     final rows = widget.maxVisibleRows ?? (desktop ? 6 : 4);
     final muted = scheme.onSurfaceVariant;
     final hint = desktop ? widget.keyHint : null;
-    final footer = widget.footerAction;
+    final actions = widget.footerActions;
 
     Widget list = SingleChildScrollView(
       controller: _scroll,
@@ -268,7 +270,7 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
                 ),
               ),
               list,
-              if (footer == null)
+              if (actions.isEmpty)
                 const SizedBox.shrink()
               else
                 Column(
@@ -280,32 +282,33 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
                       thickness: 1,
                       color: scheme.outlineVariant,
                     ),
-                    _Tappable(
-                      extent: rowExtent,
-                      onTap: footer.onTap,
-                      stateColor: scheme.primary,
-                      label: footer.label,
-                      child: Row(
-                        children: [
-                          Icon(
-                            footer.icon,
-                            size: KIconSize.sm,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: KSpace.x2),
-                          Expanded(
-                            child: Text(
-                              footer.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelLarge?.copyWith(
-                                color: scheme.primary,
+                    for (final action in actions)
+                      _Tappable(
+                        extent: rowExtent,
+                        onTap: action.onTap,
+                        stateColor: scheme.primary,
+                        label: action.label,
+                        child: Row(
+                          children: [
+                            Icon(
+                              action.icon,
+                              size: KIconSize.sm,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: KSpace.x2),
+                            Expanded(
+                              child: Text(
+                                action.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelLarge?.copyWith(
+                                  color: scheme.primary,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
             ],
@@ -316,7 +319,7 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
   }
 }
 
-/// The tap area and tint of a row or of the button: rounded and inset on the
+/// The tap area and tint of a row or of a button: rounded and inset on the
 /// desktop shell, full width and square on the mobile one.
 class _Tappable extends StatelessWidget {
   const _Tappable({
