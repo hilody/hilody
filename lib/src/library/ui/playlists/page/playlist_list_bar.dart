@@ -19,7 +19,11 @@ class PlaylistListBar extends StatelessWidget {
     required this.filterOpen,
     required this.onFilterToggle,
     this.editLead,
+    this.target,
   });
+
+  /// The rows' fast-scroll target: a jump lands under this bar.
+  final KFastScrollTargetController? target;
 
   /// Already worded.
   final String countText;
@@ -48,6 +52,7 @@ class PlaylistListBar extends StatelessWidget {
       ),
     );
     return KStickyBarSliver(
+      target: target,
       grow: isBigText(MediaQuery.textScalerOf(context)),
       height: KListSortFilterBar.heightFor(MediaQuery.textScalerOf(context)),
       child: Padding(

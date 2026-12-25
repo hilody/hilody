@@ -70,8 +70,9 @@ class KListSortFilterBar extends StatefulWidget {
   /// Bar height on both shells, at 100 % text.
   static const double height = 40;
 
-  /// Bar height at [scaler], for a caller that reserves the room itself: its
-  /// tallest text is one `labelLarge` line (14 / 20), the buttons do not scale.
+  /// Smallest bar height at [scaler]: one `labelLarge` line (14 / 20), the
+  /// buttons do not scale. From `kBigTextScale` the bar can be taller (a
+  /// second line, a wrapped count): measure it, do not reserve this.
   static double heightFor(TextScaler scaler) =>
       math.max(height, (scaler.scale(14) * 20 / 14).ceilToDouble());
 
