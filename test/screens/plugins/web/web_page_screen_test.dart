@@ -32,7 +32,11 @@ void main() {
     await tester.tap(byIconButton('Close'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(rig.screenOpen, isTrue);
+    // Shown as going, and no other way out starts a second leave.
+    expect(tester.widget<KIconButton>(byIconButton('Close')).busy, isTrue);
     await tester.tap(byIconButton('Close'), warnIfMissed: false);
+    await tester.binding.handlePopRoute();
+    rig.rows.add(const []);
     await tester.pump(const Duration(seconds: 3));
     await rig.settle();
 
@@ -334,8 +338,13 @@ void main() {
   testWidgets('a bad certificate offers no way past it', (tester) async {
     final rig = WebRig(tester);
     await rig.open();
+    await rig.commit(homeUrl);
+    expect(find.byIcon(KIcons.lockClosed), findsOneWidget);
     await rig.fail(homeUrl, WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
 
+    // The address bar and the error view.
+    expect(find.byIcon(KIcons.insecure), findsNWidgets(2));
+    expect(find.byIcon(KIcons.lockClosed), findsNothing);
     expect(find.text('Connection is not secure'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Open in browser'), findsNothing);

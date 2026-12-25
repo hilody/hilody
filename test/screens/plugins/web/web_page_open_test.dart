@@ -5,6 +5,7 @@ import 'package:hilody/src/online/state/link/link_targets_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
+import '../support/page_fixtures.dart';
 import 'web_page_support.dart';
 
 const _album = '${homeUrl}album/divide';
@@ -38,6 +39,44 @@ void main() {
     expect(_lit(tester, _cannot), isFalse);
     await rig.commit(_album);
     expect(_lit(tester, _open), isTrue);
+  });
+
+  testWidgets('dimmed while the next page loads and when it failed', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open(overrides: _answers([_target('id-demo')]));
+    await rig.commit(_album);
+    rig.view.params.onLoadStart!(rig.view.controller, WebUri(_album));
+    await rig.settle();
+    expect(_lit(tester, _cannot), isFalse);
+
+    await rig.commit(_album);
+    expect(_lit(tester, _open), isTrue);
+    await rig.fail(_album, WebResourceErrorType.HOST_LOOKUP);
+    expect(_lit(tester, _cannot), isFalse);
+  });
+
+  testWidgets('two plugins: listed in order, the second one opens', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.openRouted(
+      overrides: _answers([_target('id-demo'), _target('id-two')]),
+    );
+    rig.rows.add([pageRow(), pageRow().copyWith(installId: 'id-two')]);
+    await rig.commit(_album);
+    await rig.tap(_open);
+
+    expect(find.text('2 installed plugins take this link'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Source id-demo')).dy,
+      lessThan(tester.getTopLeft(find.text('Source id-two')).dy),
+    );
+    await tester.tap(find.text('Source id-two'));
+    await rig.settle();
+
+    expect(rig.opened, ['id-two $_album']);
   });
 
   testWidgets('the address has to stay 300 ms before it is asked about', (
