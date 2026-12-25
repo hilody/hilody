@@ -297,7 +297,7 @@ void main() {
       final h = await _make(port, remote: 6);
       h.engine.failEveryRemoteLoad = true;
 
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
 
       final failed = h.notices.whereType<TrackFailed>().toList();
@@ -655,7 +655,7 @@ void main() {
           code: 'gone',
         );
       }
-      await h.play();
+      await h.playUnasked();
       await _settle(h);
       for (var i = 0; i < 2; i++) {
         h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
