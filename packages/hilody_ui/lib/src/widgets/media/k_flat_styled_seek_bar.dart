@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_band.dart';
@@ -35,6 +37,8 @@ class KFlatStyledSeekBar extends StatelessWidget {
     this.skin,
     this.animateSkin = true,
     this.skinBleed = 0,
+    this.levels,
+    this.levelsDuration,
   });
 
   final Duration position;
@@ -62,6 +66,10 @@ class KFlatStyledSeekBar extends StatelessWidget {
   /// See [KSeekBand.skinBleed].
   final double skinBleed;
 
+  /// See [KSeekBand.levels]; the flat track itself draws none.
+  final Uint8List? levels;
+  final Duration? levelsDuration;
+
   @override
   Widget build(BuildContext context) {
     return KSeekBand(
@@ -81,6 +89,8 @@ class KFlatStyledSeekBar extends StatelessWidget {
       playing: playing,
       animateSkin: animateSkin,
       skinBleed: skinBleed,
+      levels: levels,
+      levelsDuration: levelsDuration,
       track: (context, inner) =>
           KFlatSeekTrack(state: inner, look: look, playing: playing),
     );

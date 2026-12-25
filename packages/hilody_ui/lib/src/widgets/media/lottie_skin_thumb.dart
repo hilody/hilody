@@ -69,6 +69,11 @@ class KLottieThumb implements KSkinThumb {
     required this.anchor,
     required this.recolor,
     required this.pausedFrame,
+    this.bob,
+    this.sway,
+    this.bounce,
+    this.pulse = 0,
+    this.grow = (1, 1),
   });
 
   final _LottieShared _shared;
@@ -84,6 +89,16 @@ class KLottieThumb implements KSkinThumb {
   final Offset anchor;
   @override
   final Map<String, KSkinColor> recolor;
+  @override
+  final KSkinMotion? bob;
+  @override
+  final KSkinMotion? sway;
+  @override
+  final KSkinMotion? bounce;
+  @override
+  final double pulse;
+  @override
+  final (double, double) grow;
 
   /// Frame shown while paused; null keeps the frame the animation stopped on.
   final int? pausedFrame;
@@ -121,12 +136,22 @@ class KLottieThumb implements KSkinThumb {
     Offset anchor = const Offset(0.5, 0.5),
     Map<String, KSkinColor> recolor = const {},
     int? pausedFrame,
+    KSkinMotion? bob,
+    KSkinMotion? sway,
+    KSkinMotion? bounce,
+    double pulse = 0,
+    (double, double) grow = (1, 1),
   }) => KLottieThumb._(
     _shared,
     size: size,
     anchor: anchor,
     recolor: Map.unmodifiable(recolor),
     pausedFrame: pausedFrame,
+    bob: bob,
+    sway: sway,
+    bounce: bounce,
+    pulse: pulse,
+    grow: grow,
   );
 
   /// Number of frames of one loop (`op - ip`). The package ends a

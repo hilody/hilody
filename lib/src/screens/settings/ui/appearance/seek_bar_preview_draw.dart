@@ -72,7 +72,7 @@ SeekPreviewDraw _previewDrawFor(
 /// still being decided, draws the sample; a track with a waveform draws it; a
 /// track with a **settled** "no waveform" draws the ★ style when the style in
 /// use is on a wave base. Only a style that needs a waveform watches it, so
-/// the decoder never runs for a flat bar.
+/// the decoder never runs for a flat bar unless its skin follows the music.
 final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
   (ref) => _previewDrawFor(ref, ref.watch(seekMainDrawProvider)),
 );

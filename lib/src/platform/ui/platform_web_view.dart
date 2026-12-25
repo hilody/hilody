@@ -40,6 +40,9 @@ class WebViewSession extends ChangeNotifier {
 
   static const _noAnswer = (confirmed: false, value: null);
 
+  /// How the iOS package words WebKit's "frame load interrupted".
+  static const _becameDownload = 'domain=WebKitErrorDomain, code=102,';
+
   /// Longest wait for the empty page when closing, and again for the render
   /// process of a stuck page to end.
   static const _blankLimit = Duration(seconds: 1);
@@ -204,12 +207,23 @@ class WebViewSession extends ChangeNotifier {
 
   void _viewRemoved() => _closing ??= _close(viewGone: true);
 
-  Future<void> _pause() async {
-    if (!closed) await _quiet(() async => _controller?.pause());
-  }
+  Future<void> _pause() => _setPaused(true);
+  Future<void> _resume() => _setPaused(false);
 
-  Future<void> _resume() async {
-    if (!closed) await _quiet(() async => _controller?.resume());
+  /// iOS has no pause for a page and stops it with the app, except while the
+  /// app plays in the background: then the page's sound must be held.
+  Future<void> _setPaused(bool paused) async {
+    if (closed) return;
+    await _quiet(() async {
+      final controller = _controller;
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await controller?.setAllMediaPlaybackSuspended(suspended: paused);
+      } else if (paused) {
+        await controller?.pause();
+      } else {
+        await controller?.resume();
+      }
+    });
   }
 
   Widget _build(BuildContext context) {
@@ -491,6 +505,11 @@ class WebViewSession extends ChangeNotifier {
               request.isForMainFrame == false ||
               url == null ||
               !url.isScheme('https')) {
+            return;
+          }
+          // iOS: the load became a download, which is asked about by itself.
+          if (error.description.contains(_becameDownload)) {
+            _endWithoutPage();
             return;
           }
           // Android calls it a failed host lookup.
