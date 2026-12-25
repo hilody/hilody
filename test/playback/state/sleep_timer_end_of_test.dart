@@ -126,6 +126,9 @@ void main() {
           0,
           1,
           2,
+          3,
+          4,
+          5,
         ]);
         final before = s.h.engine.nexts.length;
         s.loadGate!.complete();

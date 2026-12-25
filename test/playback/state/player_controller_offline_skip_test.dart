@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -8,6 +11,7 @@ import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/domain/sleep_policies.dart';
+import 'package:hilody/src/playback/state/album_key_cache.dart';
 
 import '../support/controller_harness.dart';
 import '../support/fake_remote_playback.dart';
@@ -253,6 +257,50 @@ void main() {
       expect(w.h.c.intent, PlayIntent.paused);
     });
   }
+
+  test('the end of album stop passes a long run of streams whose albums '
+      'load late', () async {
+    final w = await _make(remote: 4);
+    final t = w.h.tracks;
+    // The database answers only when the test says, never during the skip.
+    final pending = <void Function()>[];
+    final keys = AlbumKeyCache(
+      loaded: () => const {},
+      load: (ids) {
+        final answer = Completer<List<TrackInfo>>();
+        pending.add(
+          () => answer.complete([
+            for (final id in ids)
+              TrackInfo(
+                id: id,
+                title: 'T',
+                status: TrackAvailability.present,
+                relPath: 't.flac',
+                albumKey: AlbumKey('a', 'x'),
+              ),
+          ]),
+        );
+        return answer.future;
+      },
+      // As the sleep timer does: the player decides again.
+      onAnswer: () => unawaited(w.h.c.sleepPolicyChanged()),
+    );
+    addTearDown(keys.dispose);
+    await _start(w.h, [t[4], t[0], t[1], t[2], t[3], t[5]]);
+    await w.h.c.setSleepStopPolicy(
+      EndOfAlbumPolicy(albumOf: keys.lookup, want: keys.want),
+    );
+    await _settle(w.h);
+    for (final answer in pending) {
+      answer();
+    }
+    pending.clear();
+    await _settle(w.h);
+    await _nextFailsOffline(w.h, w.port);
+
+    expect(_current(w.h), 5);
+    expect(w.h.c.intent, PlayIntent.playing);
+  });
 
   for (final (name, startIndex, shuffle, passes) in [
     ('Play all', null, false, true),
