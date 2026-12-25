@@ -366,11 +366,11 @@ void main() {
     );
     expect(find.text('No folder account'), findsOneWidget);
     expect(
-      env.container.exists(cloudFolderSearchProvider('fake-folder')),
+      env.container.read(cloudFolderSearchProvider('fake-folder').exists),
       isTrue,
     );
     expect(
-      env.container.exists(cloudLibrarySearchProvider('fake-folder')),
+      env.container.read(cloudLibrarySearchProvider('fake-folder').exists),
       isFalse,
     );
   });
@@ -384,11 +384,11 @@ void main() {
     );
     expect(find.text('No account'), findsOneWidget);
     expect(
-      env.container.exists(cloudLibrarySearchProvider('fake-cloud')),
+      env.container.read(cloudLibrarySearchProvider('fake-cloud').exists),
       isTrue,
     );
     expect(
-      env.container.exists(cloudFolderSearchProvider('fake-cloud')),
+      env.container.read(cloudFolderSearchProvider('fake-cloud').exists),
       isFalse,
     );
   });
