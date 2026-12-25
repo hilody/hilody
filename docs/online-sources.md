@@ -40,7 +40,7 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
 | `source/:installId/genres`, `.../genre?in=` | `OnlineGenreListPage`, `OnlineGenrePage` | `KColorTile` grid (title colour); `onlinePagedPageProvider` |
 | `source/:installId/more?from=...` | `OnlineSeeAllPage` | Loaded-cards-only (`seeAllRefOf`, no run) |
 | `source/:installId/paged?sc=...` | `OnlineMorePage` | `more.script` view (`moreRouteOf`, never log URI) |
-| `cloud/...` (`cloudRoutes()`) | Cloud accounts & detail pages | `accounts`, `album`, `artist`, `artist/.../top-songs`, `playlist` ([cloud.md](cloud.md)) |
+| `cloud/...` (`cloudRoutes(registry)`) | Cloud accounts & detail pages | `accounts`, `album`, `artist`, `artist/.../top-songs`, `playlist` ([cloud.md](cloud.md)) |
 
 ## Run queue, scheduling, and failures
 

@@ -245,7 +245,7 @@ final class CloudSavedDetailRefresher {
     }
   }
 
-  /// Schedules a background refresh of an already-saved Subsonic collection
+  /// Schedules a background refresh of an already-saved collection
   /// when [responseAccountUid] and [responseId] match the route and the visit
   /// cap has not been reached.
   ///
