@@ -255,6 +255,17 @@ TrackBlock? watchTrackBlock(
   return (block: block, stoppedHere: ref.watch(currentFailureProvider) != null);
 }
 
+/// Why the current row stopped, for a row that only knows it is the current
+/// one (an online or cloud result, with no [TrackInfo]); null otherwise.
+TrackBlock? watchStoppedBlock(
+  WidgetRef ref,
+  AppLocalizations l, {
+  required bool current,
+}) {
+  final failure = current ? ref.watch(currentFailureProvider) : null;
+  return failure == null ? null : failureBlock(l, failure);
+}
+
 /// The screen reader's note of a row: the source, and that it cannot play.
 String? rowSemanticsNote(
   AppLocalizations l,
