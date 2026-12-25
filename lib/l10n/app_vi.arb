@@ -8765,6 +8765,47 @@
       }
     }
   },
+  "pluginsWebClose": "Đóng",
+  "pluginsWebReload": "Tải lại",
+  "pluginsWebStop": "Dừng tải",
+  "pluginsWebAddress": "Địa chỉ trang",
+  "pluginsWebAddressTap": "Địa chỉ trang: {url}, chạm để sửa",
+  "@pluginsWebAddressTap": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebLoading": "Đang tải trang",
+  "pluginsWebBadAddress": "Địa chỉ không hợp lệ",
+  "pluginsWebHttpsOnly": "Hilody chỉ mở trang https",
+  "pluginsWebBack": "Quay lại",
+  "pluginsWebHome": "Trang chủ · Sắp có",
+  "pluginsWebFailedTitle": "Không mở được trang",
+  "pluginsWebFailedBody": "{host} không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.",
+  "@pluginsWebFailedBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebOfflineTitle": "Không có mạng.",
+  "pluginsWebOfflineBody": "Trang web cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
+  "pluginsWebUnsafeTitle": "Kết nối không an toàn",
+  "pluginsWebUnsafeBody": "Chứng chỉ của {host} không hợp lệ, nên Hilody không mở trang này.",
+  "@pluginsWebUnsafeBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebUnavailableBody": "Máy không có Android System WebView, hoặc đã bị tắt.",
+  "pluginsWebOpenBrowser": "Mở trong trình duyệt",
+  "pluginsWebOpenBrowserFailed": "Không mở được trình duyệt",
+  "pluginsWebPageGone": "Trang web bị hệ thống dừng nên đã đóng.",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

@@ -11368,6 +11368,74 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebClose => 'Đóng';
+
+  @override
+  String get pluginsWebReload => 'Tải lại';
+
+  @override
+  String get pluginsWebStop => 'Dừng tải';
+
+  @override
+  String get pluginsWebAddress => 'Địa chỉ trang';
+
+  @override
+  String pluginsWebAddressTap(String url) {
+    return 'Địa chỉ trang: $url, chạm để sửa';
+  }
+
+  @override
+  String get pluginsWebLoading => 'Đang tải trang';
+
+  @override
+  String get pluginsWebBadAddress => 'Địa chỉ không hợp lệ';
+
+  @override
+  String get pluginsWebHttpsOnly => 'Hilody chỉ mở trang https';
+
+  @override
+  String get pluginsWebBack => 'Quay lại';
+
+  @override
+  String get pluginsWebHome => 'Trang chủ · Sắp có';
+
+  @override
+  String get pluginsWebFailedTitle => 'Không mở được trang';
+
+  @override
+  String pluginsWebFailedBody(String host) {
+    return '$host không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.';
+  }
+
+  @override
+  String get pluginsWebOfflineTitle => 'Không có mạng.';
+
+  @override
+  String get pluginsWebOfflineBody =>
+      'Trang web cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.';
+
+  @override
+  String get pluginsWebUnsafeTitle => 'Kết nối không an toàn';
+
+  @override
+  String pluginsWebUnsafeBody(String host) {
+    return 'Chứng chỉ của $host không hợp lệ, nên Hilody không mở trang này.';
+  }
+
+  @override
+  String get pluginsWebUnavailableBody =>
+      'Máy không có Android System WebView, hoặc đã bị tắt.';
+
+  @override
+  String get pluginsWebOpenBrowser => 'Mở trong trình duyệt';
+
+  @override
+  String get pluginsWebOpenBrowserFailed => 'Không mở được trình duyệt';
+
+  @override
+  String get pluginsWebPageGone => 'Trang web bị hệ thống dừng nên đã đóng.';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

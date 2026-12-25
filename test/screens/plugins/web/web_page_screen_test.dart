@@ -1,0 +1,271 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+
+import '../../../support/icon_button_finders.dart';
+import 'web_page_support.dart';
+
+const _bottomBars = [0.0, 24.0, 48.0];
+
+void main() {
+  testWidgets('✕ closes the page before the screen goes', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    rig.web.log.clear();
+
+    await rig.tap('Close');
+
+    expect(rig.screenOpen, isFalse);
+    expect(rig.web.log, containsAllInOrder(['load about:blank', 'dispose']));
+  });
+
+  testWidgets('a second ✕ while closing does nothing', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    rig.web.finishesBlank = false;
+    rig.web.log.clear();
+
+    await tester.tap(byIconButton('Close'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(rig.screenOpen, isTrue);
+    await tester.tap(byIconButton('Close'), warnIfMissed: false);
+    await tester.pump(const Duration(seconds: 3));
+    await rig.settle();
+
+    expect(rig.screenOpen, isFalse);
+    expect(rig.web.log.where((e) => e == 'load about:blank'), hasLength(1));
+    expect(find.text('host page'), findsOneWidget);
+  });
+
+  testWidgets('Back stops editing, then goes back a page, then closes', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit('${homeUrl}album', back: true);
+    await tester.tap(find.textContaining('example.com'));
+    await rig.settle();
+    expect(find.byType(TextField), findsOneWidget);
+    rig.web.log.clear();
+
+    await rig.systemBack();
+    expect(find.byType(TextField), findsNothing);
+    expect(rig.web.log, isNot(contains('goBack')));
+
+    await rig.systemBack();
+    expect(rig.web.log, contains('goBack'));
+    expect(rig.screenOpen, isTrue);
+
+    await rig.commit(homeUrl);
+    await rig.systemBack();
+    expect(rig.screenOpen, isFalse);
+    expect(rig.web.log, contains('dispose'));
+  });
+
+  testWidgets('a dead render process closes the screen and says so', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+
+    rig.view.params.onRenderProcessGone!(
+      rig.view.controller,
+      RenderProcessGoneDetail(didCrash: true),
+    );
+    await rig.settle();
+
+    expect(rig.screenOpen, isFalse);
+    expect(
+      find.text('The system stopped the web page, so it was closed.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a removed plugin closes its page', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+
+    rig.rows.add(const []);
+    await rig.settle();
+
+    expect(rig.screenOpen, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the address shows the host; editing shows the whole address', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit('${homeUrl}a?q=1');
+    expect(find.textContaining('example.com'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Page address: https://music.example.com/a?q=1, tap to edit',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.textContaining('example.com'));
+    await rig.settle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, '${homeUrl}a?q=1');
+    // The page moving on keeps what is in the field.
+    await rig.commit('${homeUrl}b');
+    expect(field.controller!.text, '${homeUrl}a?q=1');
+  });
+
+  for (final (typed, toast) in [
+    ('not an address', 'Not a valid address'),
+    ('http://music.example.com', 'Hilody opens https pages only'),
+  ]) {
+    testWidgets('“$typed” is refused: $toast', (tester) async {
+      final rig = WebRig(tester);
+      await rig.open();
+      await rig.commit(homeUrl);
+      await tester.tap(find.textContaining('example.com'));
+      await rig.settle();
+      rig.web.log.clear();
+
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await rig.settle();
+
+      expect(find.text(toast), findsOneWidget);
+      expect(rig.web.log.where((e) => e.startsWith('load ')), isEmpty);
+    });
+  }
+
+  testWidgets('a typed address with a port is loaded', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    await tester.tap(find.textContaining('example.com'));
+    await rig.settle();
+
+    await tester.enterText(find.byType(TextField), 'nas.vn:8443');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await rig.settle();
+
+    expect(rig.web.log, contains('load https://nas.vn:8443'));
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a long host is cut at its start', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    final host = '${'very-long-subdomain.' * 5}example.com';
+    await rig.commit('https://$host/');
+
+    final shown = tester.widget<Text>(find.textContaining('example.com')).data!;
+    expect(shown, startsWith('…'));
+    expect(shown, endsWith('example.com'));
+  });
+
+  testWidgets('⟳ is ■ while loading', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    rig.web.log.clear();
+
+    await rig.tap('Stop loading');
+    expect(rig.web.log, contains('stopLoading'));
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    await rig.commit(homeUrl);
+    rig.web.log.clear();
+    await rig.tap('Reload');
+    expect(rig.web.log, contains('reload'));
+  });
+
+  testWidgets('a load that failed offers retry and the browser', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
+
+    expect(find.text('Can’t open the page'), findsOneWidget);
+    expect(
+      find.textContaining('music.example.com is not answering'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Open in browser'));
+    await rig.settle();
+    expect(rig.opener.opened, [Uri.parse(homeUrl)]);
+    await tester.tap(find.text('Retry'));
+    await rig.settle();
+    expect(find.text('Can’t open the page'), findsNothing);
+  });
+
+  testWidgets('without a network the page says so', (tester) async {
+    final rig = WebRig(tester);
+    rig.network.current = NetworkCostLevel.offline;
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
+
+    expect(find.text('No network.'), findsOneWidget);
+    expect(find.text('Open in browser'), findsOneWidget);
+  });
+
+  testWidgets('a bad certificate offers no way past it', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.fail(homeUrl, WebResourceErrorType.SERVER_CERTIFICATE_UNTRUSTED);
+
+    expect(find.text('Connection is not secure'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Open in browser'), findsNothing);
+  });
+
+  testWidgets('a device without a WebView says so', (tester) async {
+    final rig = WebRig(tester);
+    rig.web.hasWebView = false;
+    await rig.openWithoutView();
+
+    expect(find.textContaining('Android System WebView'), findsOneWidget);
+    await rig.tap('Close');
+    expect(rig.screenOpen, isFalse);
+  });
+
+  testWidgets('■ and a blocked intent link show no error page', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    await rig.fail(homeUrl, WebResourceErrorType.CANCELLED);
+    await rig.fail('intent://x', WebResourceErrorType.UNKNOWN);
+
+    expect(find.text('Can’t open the page'), findsNothing);
+  });
+
+  for (final bar in _bottomBars) {
+    testWidgets('the footer stays above a ${bar.round()} dp system bar', (
+      tester,
+    ) async {
+      final rig = WebRig(tester);
+      await rig.open(bottomInset: bar, textScale: 2);
+      await rig.commit(homeUrl);
+
+      expect(
+        tester.getRect(byIconButton('Back')).bottom,
+        lessThanOrEqualTo(800 - bar),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('every icon button has a name', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+
+    for (final name in ['Close', 'Reload', 'Back', 'Home · Coming soon']) {
+      expect(byIconButton(name), findsOneWidget, reason: name);
+    }
+  });
+}

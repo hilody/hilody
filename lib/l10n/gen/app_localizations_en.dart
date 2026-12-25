@@ -12294,6 +12294,75 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsWebClose => 'Close';
+
+  @override
+  String get pluginsWebReload => 'Reload';
+
+  @override
+  String get pluginsWebStop => 'Stop loading';
+
+  @override
+  String get pluginsWebAddress => 'Page address';
+
+  @override
+  String pluginsWebAddressTap(String url) {
+    return 'Page address: $url, tap to edit';
+  }
+
+  @override
+  String get pluginsWebLoading => 'Loading the page';
+
+  @override
+  String get pluginsWebBadAddress => 'Not a valid address';
+
+  @override
+  String get pluginsWebHttpsOnly => 'Hilody opens https pages only';
+
+  @override
+  String get pluginsWebBack => 'Back';
+
+  @override
+  String get pluginsWebHome => 'Home · Coming soon';
+
+  @override
+  String get pluginsWebFailedTitle => 'Can’t open the page';
+
+  @override
+  String pluginsWebFailedBody(String host) {
+    return '$host is not answering. Try again later, or open it in the browser.';
+  }
+
+  @override
+  String get pluginsWebOfflineTitle => 'No network.';
+
+  @override
+  String get pluginsWebOfflineBody =>
+      'Web pages need a network. Music on this device still plays from the Library.';
+
+  @override
+  String get pluginsWebUnsafeTitle => 'Connection is not secure';
+
+  @override
+  String pluginsWebUnsafeBody(String host) {
+    return 'The certificate of $host is not valid, so Hilody does not open this page.';
+  }
+
+  @override
+  String get pluginsWebUnavailableBody =>
+      'Android System WebView is missing or turned off on this device.';
+
+  @override
+  String get pluginsWebOpenBrowser => 'Open in browser';
+
+  @override
+  String get pluginsWebOpenBrowserFailed => 'Couldn’t open the browser';
+
+  @override
+  String get pluginsWebPageGone =>
+      'The system stopped the web page, so it was closed.';
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override
