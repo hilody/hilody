@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -320,6 +322,41 @@ void main() {
       expect(painter(tester).clock!.energy, lessThan(0.5));
       await run(tester);
       expect(painter(tester).clock!.energy, 1);
+    });
+
+    testWidgets('the loudness eases from frame to frame', (
+      tester,
+    ) async {
+      final skin = KSeekSkin(
+        thumb: KSpriteThumb(
+          image: still.image,
+          size: const Size(16, 16),
+          bounce: (amount: 6, seconds: 0.4),
+        ),
+      );
+      double lift() {
+        final canvas = TestRecordingCanvas();
+        painter(tester).paint(canvas, const Size(300, seekBandHeight));
+        for (final c in canvas.invocations) {
+          if (c.invocation.memberName == #translate) {
+            return -(c.invocation.positionalArguments[1] as double);
+          }
+        }
+        return 0;
+      }
+
+      // What a hop at the loudest reaches now.
+      double top() =>
+          6 * math.sin(math.pi * painter(tester).clock!.time / 0.4).abs();
+
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 0));
+      await run(tester);
+      await tester.pumpWidget(layer(skin, playing: true, loudness: 1));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(top(), greaterThan(1));
+      expect(lift(), inExclusiveRange(0, top() / 2));
+
+      await run(tester);
     });
 
     testWidgets('a pulse needs frames only with a waveform', (tester) async {
