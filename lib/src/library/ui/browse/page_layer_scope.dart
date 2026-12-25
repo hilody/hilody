@@ -120,7 +120,11 @@ class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
   /// row the rebuild removed), take focus unless something has it.
   void _retakeLater() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      scheduleMicrotask(_retake);
+      // Two microtasks: a field that this frame built asks for focus in a later
+      // callback of the same frame, and the focus manager applies that in a
+      // microtask of its own. One would look before it and take the field's
+      // place.
+      scheduleMicrotask(() => scheduleMicrotask(_retake));
     });
   }
 
