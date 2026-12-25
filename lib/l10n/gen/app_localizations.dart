@@ -356,6 +356,72 @@ abstract class AppLocalizations {
   /// **'Download failed. Check your network and try again.'**
   String get downloadFailed;
 
+  /// No description provided for @searchFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search songs, albums, artists'**
+  String get searchFieldHint;
+
+  /// No description provided for @searchFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your music'**
+  String get searchFieldLabel;
+
+  /// No description provided for @searchShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get searchShowAll;
+
+  /// No description provided for @searchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchAll;
+
+  /// No description provided for @searchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found for “{query}”.'**
+  String searchNoResults(String query);
+
+  /// No description provided for @searchNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try fewer words or type less.'**
+  String get searchNoResultsHint;
+
+  /// No description provided for @searchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search'**
+  String get searchFailed;
+
+  /// No description provided for @searchAlbumsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search albums'**
+  String get searchAlbumsFailed;
+
+  /// No description provided for @searchArtistsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search artists'**
+  String get searchArtistsFailed;
+
+  /// No description provided for @searchAlbumsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} albums. Add a word to narrow the results.'**
+  String searchAlbumsCapped(int shown, int total);
+
+  /// No description provided for @searchArtistsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} artists. Add a word to narrow the results.'**
+  String searchArtistsCapped(int shown, int total);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -1749,6 +1815,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hilody can’t read the file of “{title}” yet.'**
   String playbackNoticeStoppedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeStoppedGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is no longer on {source}.'**
+  String playbackNoticeStoppedGone(String title, String source);
+
+  /// No description provided for @playbackNoticeStoppedRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” was removed from the library.'**
+  String playbackNoticeStoppedRemoved(String title);
+
+  /// No description provided for @playbackNoticeStoppedNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can no longer read your music.'**
+  String get playbackNoticeStoppedNoPermission;
+
+  /// No description provided for @playbackNoticeGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get playbackNoticeGrant;
 
   /// No description provided for @playbackNoticeStoppedRow.
   ///
@@ -16960,6 +17050,12 @@ abstract class AppLocalizations {
   /// **'{detail}: the image has a side of 0 px'**
   String pluginsReasonAssetSizeZero(String detail);
 
+  /// No description provided for @pluginsReasonAssetPair.
+  ///
+  /// In en, this message translates to:
+  /// **'The two pictures of the scene must be the same size.'**
+  String get pluginsReasonAssetPair;
+
   /// No description provided for @pluginsReasonAssetFrames.
   ///
   /// In en, this message translates to:
@@ -23334,6 +23430,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skin · based on {base}'**
   String skinsSeekBarFallbackSub(String base);
+
+  /// Kind of a scene seek bar skin, in its subline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get skinsSeekBarBaseScene;
+
+  /// Customise sheet of a scene seek bar skin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin is drawn with pictures, so there is nothing to customise.'**
+  String get skinsSeekBarSceneNoTuning;
 
   /// Origin subline in a skin's customise sheet when the skin has no author.
   ///

@@ -14,7 +14,8 @@ import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_sheet.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KSeekStyleCard, SetupValueRow;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KFlatStyledSeekBar, KSeekStyleCard, SetupValueRow;
 import 'package:integration_test/integration_test.dart';
 
 import 'support/harness.dart';
@@ -34,6 +35,8 @@ const _p = 'SKINSETTINGS-CHECK';
 /// 4. Opens the ★ fallback picker UI (`showSeekBarSkinFallbackPicker`) from the
 ///    fallback row, selects `cat`, verifies `seekFallbackChoiceProvider` updates
 ///    and the `cat` card shows ★ without changing the chosen main style (`neon`).
+/// Between 3 and 4 it installs the scene skin (`scene.zip`), opens its sheet
+/// and verifies the pictures are drawn and nothing can be tuned.
 ///
 /// Fixture zips come from `test/plugins/fixtures/skins/zips/`. Run commands
 /// from `hilody-community/`.
@@ -51,6 +54,7 @@ const _p = 'SKINSETTINGS-CHECK';
 /// adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
 /// adb -s <serial> shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
 /// adb -s <serial> push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+/// adb -s <serial> push test/plugins/fixtures/skins/scene.zip /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
 /// ART=$(../.claude/scripts/it-prepare.sh <ref> android seek_skin_settings_selfcheck_test.dart)
 /// ../.claude/scripts/it-run.sh "$ART"
 /// ```
@@ -243,6 +247,75 @@ void main() {
         await app.pumpUntil(
           () => sheet.evaluate().isEmpty,
           what: 'SeekBarSkinSheet closed',
+        );
+        await settle();
+
+        // A scene skin: long press opens its sheet without choosing it.
+        final sceneId = await installSkinZipOrFail(
+          container,
+          sceneSkinZip(zipDir),
+          installedByRun: installedByRun,
+        );
+        final sceneName = await withActiveProviders(
+          container,
+          [installedSkinSeekStylesProvider],
+          () async {
+            await app.pumpUntil(
+              () =>
+                  container
+                      .read(installedSkinSeekStylesProvider)
+                      .value
+                      ?.byId[sceneId] !=
+                  null,
+              what: 'scene skin listed',
+            );
+            return container
+                .read(installedSkinSeekStylesProvider)
+                .requireValue
+                .byId[sceneId]!
+                .name;
+          },
+        );
+        await settle();
+        final sceneCard = find.byWidgetPredicate(
+          (w) => w is KSeekStyleCard && w.title == sceneName,
+        );
+        await reveal(sceneCard);
+        await tester.longPress(sceneCard);
+        await app.pumpUntil(
+          () => sheet.evaluate().isNotEmpty,
+          what: 'scene skin sheet opened',
+        );
+        await app.pumpUntil(
+          () => find
+              .descendant(of: sheet, matching: find.byType(KFlatStyledSeekBar))
+              .evaluate()
+              .any(
+                (e) =>
+                    (e.widget as KFlatStyledSeekBar).skin?.skin.scene != null,
+              ),
+          what: 'scene pictures in the sheet preview',
+        );
+        await settle();
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text(l10n.skinsSeekBarSceneNoTuning),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text(l10n.settingsSeekBarColourMine),
+          ),
+          findsNothing,
+        );
+        await shot('scene-sheet');
+        await Navigator.of(sheet.evaluate().first).maybePop();
+        await app.pumpUntil(
+          () => sheet.evaluate().isEmpty,
+          what: 'scene skin sheet closed',
         );
         await settle();
 

@@ -31,7 +31,7 @@ extension _Silence on PlayerController {
       return;
     }
     _endFadeDeferred();
-    _startPlaying();
+    _startPlaying(asked: false);
   }
 
   /// Drops a hold that no longer fits the state: the intent left paused, or

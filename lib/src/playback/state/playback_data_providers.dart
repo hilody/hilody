@@ -11,6 +11,7 @@ import '../../media/domain/remote_covers.dart'
     show DoneRemoteCoverLoad, remoteCoverOfTrack;
 import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/media_controls_provider.dart';
+import '../../platform/state/media_permissions_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../data/track_info_rows.dart';
 import '../data/db_track_title_lookup.dart';
@@ -99,7 +100,12 @@ final remoteDurationStoreProvider = Provider<RemoteDurationStore>(
 );
 
 final localFileCheckProvider = Provider<LocalFileCheck>(
-  (ref) => checkLocalFile,
+  (ref) =>
+      (path) => checkLocalFile(
+        path,
+        audioBlocked: () async =>
+            (await ref.read(mediaPermissionsProvider).status()).audioBlocked,
+      ),
 );
 
 final trackTitleLookupProvider = Provider<TrackTitleLookup>(
