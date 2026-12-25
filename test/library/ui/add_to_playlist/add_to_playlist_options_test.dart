@@ -574,6 +574,39 @@ void main() {
   });
 
   group('layout', () {
+    for (final size in [const Size(800, 360), const Size(640, 360)]) {
+      testWidgets('landscape x2 keeps a usable list ($size)', (tester) async {
+        final s = await _fixture(tester, playlists: 12);
+        final c = await _content(tester, s);
+        await pumpOpener(
+          tester,
+          onOpen: _open(c, _Opened()),
+          size: size,
+          textScale: 2,
+        );
+        await openIt(tester);
+        expect(tester.takeException(), isNull);
+        final list = find.byWidgetPredicate(
+          (w) => w is ListView || w is CustomScrollView,
+        );
+        expect(
+          tester.getSize(list).height,
+          greaterThanOrEqualTo(KLayout.minTarget),
+        );
+        await tester.scrollUntilVisible(
+          _row('List 5'),
+          60,
+          scrollable: find
+              .descendant(of: list, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(_row('List 5'));
+        await tester.pump();
+        expect(_ticked(tester, 'List 5'), isTrue);
+      });
+    }
+
     for (final locale in ['en', 'vi']) {
       for (final scale in [1.0, 1.3, 1.5, 2.0]) {
         testWidgets('header fits 360 x 800 ($locale x$scale)', (tester) async {

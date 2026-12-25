@@ -2,7 +2,6 @@ import 'package:flutter/services.dart' show KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
-import '../layout/large_text.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_space.dart';
 import 'k_gap.dart';
@@ -75,7 +74,8 @@ class BusyButtonLabel extends StatelessWidget {
 }
 
 /// Title and optional subtitle above the rows of a multi picker, with the
-/// optional [action] button at their right (below them for large text).
+/// optional [action] button at their right (below them when the width is small
+/// for the text scale).
 class MultiSelectionHeader extends StatelessWidget {
   final bool compact;
   const MultiSelectionHeader({
@@ -186,7 +186,6 @@ class MultiSelectionHeader extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final stacked =
-              isLargeText(context) ||
               constraints.maxWidth + 2 * KSpace.x6 < _minInlineWidth * scale;
           final row = kModalTitleRow(
             context,

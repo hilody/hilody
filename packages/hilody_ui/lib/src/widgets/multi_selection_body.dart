@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 
@@ -127,6 +129,10 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
   /// Below this height (e.g. a landscape sheet with the soft keyboard up) the
   /// header and filter scroll with the rows to make room for the footer.
   static const double _minPinnedHeight = 240;
+
+  /// A screen lower than this (a phone in landscape) needs that height per
+  /// unit of text scale: large text leaves the pinned list no room.
+  static const double _shortScreen = 480;
 
   late final Set<T> _chosen = {...widget.initial};
   final List<SelectionOption<T>> _added = [];
@@ -345,11 +351,15 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
               ),
             ],
           );
+    final minPinned = MediaQuery.sizeOf(context).height < _shortScreen
+        ? _minPinnedHeight *
+              math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14)
+        : _minPinnedHeight;
     final body = PopScope(
       canPop: !modalBusy,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxHeight < _minPinnedHeight;
+          final compact = constraints.maxHeight < minPinned;
           final scrollFooter =
               compact &&
               (!kHostIsSheet(context) ||
