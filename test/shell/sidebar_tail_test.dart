@@ -75,6 +75,35 @@ void main() {
       expect(fade(t).fading, isFalse);
     });
 
+    // Without a screen reader: with one, Flutter asks for frames itself.
+    testWidgets('two scrolls in one frame: the last one counts', (t) async {
+      await pumpSidebar(t, height: 500);
+      await t.pump();
+      _jump(t, null);
+      await t.pump();
+      await t.pump();
+      final end = t
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .maxScrollExtent;
+      _jump(t, end - 4);
+      _jump(t, end);
+      await t.pump();
+      await t.pump();
+      expect(fade(t).fading, isFalse);
+    }, semanticsEnabled: false);
+
+    testWidgets('fades after the window gets short', (t) async {
+      await pumpSidebar(t, height: 1400);
+      await t.pumpAndSettle();
+      t.view.physicalSize = Size(t.view.physicalSize.width, 500);
+      await t.pump();
+      // Only draws if the sidebar asked for a frame.
+      await t.pump();
+      await t.pump();
+      expect(fade(t).fading, isTrue);
+    }, semanticsEnabled: false);
+
     testWidgets('keyboard focus stays above the fade', (t) async {
       FocusManager.instance.highlightStrategy =
           FocusHighlightStrategy.alwaysTraditional;

@@ -17,6 +17,9 @@ class SidebarBottomFade extends StatefulWidget {
 class SidebarBottomFadeState extends State<SidebarBottomFade> {
   bool _more = false;
 
+  /// What the latest metrics say; [_more] follows it after the frame.
+  bool _latest = false;
+
   /// Whether the bottom is faded now.
   @visibleForTesting
   bool get fading => _more;
@@ -59,12 +62,14 @@ class SidebarBottomFadeState extends State<SidebarBottomFade> {
   }
 
   bool _update(ScrollMetrics metrics) {
-    final more = metrics.extentAfter > 0.5;
-    if (more != _more) {
+    _latest = metrics.extentAfter > 0.5;
+    if (_latest != _more) {
       // Metrics can change during layout.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _more = more);
+        if (mounted && _latest != _more) setState(() => _more = _latest);
       });
+      // A post-frame callback asks for no frame itself.
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
     return false;
   }
