@@ -223,6 +223,119 @@ void main() {
     handle.dispose();
   });
 
+  group('a one-frame thumb that bobs', () {
+    late KSpriteThumb still;
+    late KSpriteThumb bobbing;
+    late KSpriteThumb swaying;
+
+    setUp(() async {
+      final image = await skinTestImage(4, 4);
+      KSpriteThumb one({KSkinMotion? bob, KSkinMotion? sway}) => KSpriteThumb(
+        image: image,
+        size: const Size(16, 16),
+        bob: bob,
+        sway: sway,
+      );
+      still = one();
+      bobbing = one(bob: (amount: 3, seconds: 2));
+      swaying = one(sway: (amount: 6, seconds: 2));
+    });
+
+    SkinOverlayPainter painter(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<SkinOverlayPainter>()
+        .single;
+
+    /// The canvas moves of the painter now: none when the thumb is at rest.
+    List<Object?> moves(WidgetTester tester) {
+      final canvas = TestRecordingCanvas();
+      painter(tester).paint(canvas, const Size(300, seekBandHeight));
+      return [
+        for (final c in canvas.invocations)
+          if (c.invocation.memberName == #translate ||
+              c.invocation.memberName == #rotate)
+            c.invocation.positionalArguments.toString(),
+      ];
+    }
+
+    Future<void> run(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('schedules frames while playing and settles when paused', (
+      tester,
+    ) async {
+      for (final thumb in [bobbing, swaying]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(layer(KSeekSkin(thumb: thumb), playing: true));
+        await run(tester);
+        expect(painter(tester).clock!.running, isTrue);
+        expect(moves(tester), isNotEmpty);
+
+        await tester.pumpWidget(layer(KSeekSkin(thumb: thumb)));
+        await tester.pumpAndSettle();
+        expect(painter(tester).clock!.running, isFalse);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        expect(moves(tester), isEmpty);
+      }
+    });
+
+    testWidgets('reduced motion and animate false leave it at rest', (
+      tester,
+    ) async {
+      for (final (animate, reduce) in [(false, false), (true, true)]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          layer(
+            KSeekSkin(thumb: bobbing),
+            playing: true,
+            animate: animate,
+            reduce: reduce,
+          ),
+        );
+        await run(tester);
+        expect(painter(tester).clock!.running, isFalse);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        expect(moves(tester), isEmpty);
+      }
+    });
+
+    testWidgets('without the keys it schedules none and does not move', (
+      tester,
+    ) async {
+      await tester.pumpWidget(layer(KSeekSkin(thumb: still), playing: true));
+      await run(tester);
+      expect(painter(tester).clock!.running, isFalse);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(moves(tester), isEmpty);
+    });
+
+    testWidgets('a frozen time gives the same picture, another time another', (
+      tester,
+    ) async {
+      Future<List<Object?>> at(double time) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          KSeekFrozenTime(
+            time: time,
+            child: layer(KSeekSkin(thumb: bobbing), playing: true),
+          ),
+        );
+        await run(tester);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        return moves(tester);
+      }
+
+      final first = await at(0.5);
+      expect(first, isNotEmpty);
+      expect(await at(0.5), first);
+      expect(await at(0.25), isNot(first));
+    });
+  });
+
   group('frames', () {
     testWidgets('a static skin, or a paused one, schedules none', (
       tester,

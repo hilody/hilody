@@ -113,8 +113,15 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
       _frozenClock = null;
     }
     final skin = widget.style.skin;
+    final thumb = skin.thumb;
+    // A one-frame picture needs the clock too when it bobs or sways.
     final needsTime =
-        _motion && (skin.emitter != null || (skin.thumb?.animated ?? false));
+        _motion &&
+        (skin.emitter != null ||
+            (thumb != null &&
+                (thumb.animated ||
+                    capSkinMotion(thumb.bob, skinMaxBob) != null ||
+                    capSkinMotion(thumb.sway, skinMaxSway) != null)));
     (_liveClock ??= SeekClock(this)).configure(
       target: needsTime && widget.playing ? 1 : 0,
       usesTime: needsTime,
