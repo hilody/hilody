@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show Tooltip;
 
+import 'icon_button_finders.dart';
 
 /// The mobile bottom bar. The only place that knows which widget it is, so a
 /// change of its look touches this file and nothing else.
@@ -25,17 +25,8 @@ Future<void> openSettings(WidgetTester tester) async {
 
 /// Opens Search from the mobile shell (the header's Search button, on a page
 /// that shows it).
-/// The header has no Search button while the page is empty: this switches to
-/// its branch the way the button did.
 Future<void> openSearch(WidgetTester tester) async {
-  final shell = tester.widget<StatefulNavigationShell>(
-    find.byType(StatefulNavigationShell),
-  );
-  shell.goBranch(
-    shell.route.branches.indexWhere(
-      (b) => (b.routes.first as GoRoute).path == '/search',
-    ),
-  );
+  await tester.tap(byIconButton('Search'));
   await tester.pumpAndSettle();
 }
 
