@@ -119,6 +119,11 @@ void main() {
     test('only songs the Library shows, local, cloud or online', () async {
       final shown = await add('Love a');
       final online = await add('Love b', online: true);
+      final cloud = await add('Love g');
+      final drive = await addSource(db, kind: SourceKind.gdrive, root: 'd');
+      await db.customStatement(
+        'UPDATE tracks SET source_id = $drive WHERE id = $cloud',
+      );
       await add('Love c', status: TrackStatus.hidden);
       await add('Love d', status: TrackStatus.missing);
       final excluded = await add('Love e');
@@ -129,7 +134,7 @@ void main() {
       await db.customStatement(
         'UPDATE tracks SET dup_hidden = 1 WHERE id = $duplicate',
       );
-      expect((await songs('love')).toSet(), {shown, online});
+      expect((await songs('love')).toSet(), {shown, online, cloud});
     });
 
     test('a few matches are ranked, a title hit first', () async {
@@ -345,6 +350,11 @@ void main() {
       expect((await search.albums('杰伦'))!.total, 1);
       expect((await search.albums('惠美'))!.total, 1);
       expect((await search.albums('玉清'))!.total, 0);
+    });
+
+    test('a hidden song is not found', () async {
+      await add('晴天', status: TrackStatus.hidden);
+      expect(await songs('晴'), isEmpty);
     });
 
     test('title hits first, then by title', () async {
