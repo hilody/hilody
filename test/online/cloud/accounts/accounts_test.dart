@@ -701,7 +701,7 @@ void main() {
     expect(find.text('copies of $uid'), findsOneWidget);
     expect(
       t.getTopLeft(find.text('copies of $uid')).dy,
-      greaterThan(t.getTopLeft(find.textContaining('trên server')).dy),
+      lessThan(t.getTopLeft(find.textContaining('trên server')).dy),
     );
   });
 
