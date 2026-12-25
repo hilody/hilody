@@ -270,6 +270,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message), `showCountdownSnackBar` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
+| Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
 
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,

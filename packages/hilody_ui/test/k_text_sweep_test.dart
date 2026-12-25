@@ -1,0 +1,411 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The test font draws every letter as a solid 20 × 20 square.
+const _style = TextStyle(fontSize: 20, height: 1, color: Color(0xFF000000));
+const _full = 255;
+
+/// The test font has no Arabic letters: a background gives them ink.
+final _inked = _style.copyWith(background: Paint());
+const _dim = 128;
+final _boundary = GlobalKey();
+
+Duration _ms(int ms) => Duration(milliseconds: ms);
+
+KSweepSpan _span(int from, int to, int start, int end) =>
+    KSweepSpan(from: from, to: to, start: _ms(start), end: _ms(end));
+
+/// Two words of four letters: one row each at 100 wide.
+const _twoRows = 'aaaa bbbb';
+final _twoWords = [_span(0, 4, 0, 1000), _span(5, 9, 1000, 2000)];
+
+Widget _host(Widget child, {double width = 200, double scale = 1}) =>
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: RepaintBoundary(
+            key: _boundary,
+            child: SizedBox(width: width, child: child),
+          ),
+        ),
+      ),
+    );
+
+Widget _sweep(
+  Widget child,
+  List<KSweepSpan> spans,
+  ValueListenable<Duration>? position, {
+  List<KRubySpan> ruby = const [],
+  double unsung = 0.5,
+}) => KTextSweep(
+  spans: spans,
+  position: position,
+  unsung: unsung,
+  ruby: ruby,
+  child: child,
+);
+
+/// Reads the opacity of painted pixels.
+Future<int Function(int x, int y)> _pixels(WidgetTester tester) async {
+  final render =
+      _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  late final int width;
+  final data = await tester.runAsync(() async {
+    final image = await render.toImage();
+    width = image.width;
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    return bytes!;
+  });
+  return (x, y) => data!.getUint8((y * width + x) * 4 + 3);
+}
+
+Matcher get _lit => closeTo(_full, 3);
+Matcher get _unlit => closeTo(_dim, 3);
+
+void main() {
+  testWidgets('keeps the size and rows of the bare text', (tester) async {
+    for (final scale in [1.0, 2.0]) {
+      Future<(Size, List<TextBox>)> measure(Widget child) async {
+        await tester.pumpWidget(_host(child, width: 100 * scale, scale: scale));
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.byType(RichText),
+        );
+        return (
+          tester.getSize(find.byKey(_boundary)),
+          paragraph.getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 9),
+          ),
+        );
+      }
+
+      const text = Text(_twoRows, style: _style);
+      final bare = await measure(text);
+      final wrapped = await measure(
+        _sweep(text, _twoWords, ValueNotifier(_ms(500))),
+      );
+      expect(bare.$1.height, 40 * scale);
+      expect(wrapped.$1, bare.$1);
+      expect(wrapped.$2, bare.$2);
+    }
+  });
+
+  testWidgets('sung letters are full, the rest dimmed, over two rows', (
+    tester,
+  ) async {
+    final position = ValueNotifier(_ms(500));
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text(_twoRows, style: _style), _twoWords, position),
+        width: 100,
+      ),
+    );
+
+    var at = await _pixels(tester);
+    expect(at(10, 10), _lit);
+    expect(at(70, 10), _unlit);
+    expect(at(10, 30), _unlit);
+    // The soft edge is between the two levels.
+    expect(at(40, 10), inExclusiveRange(_dim + 20, _full - 20));
+
+    position.value = _ms(1500);
+    await tester.pump();
+    at = await _pixels(tester);
+    expect(at(70, 10), _lit);
+    expect(at(10, 30), _lit);
+    expect(at(70, 30), _unlit);
+
+    position.value = _ms(2000);
+    await tester.pump();
+    at = await _pixels(tester);
+    expect(at(70, 30), _lit);
+  });
+
+  testWidgets('a word over two rows is swept along both', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text(_twoRows, style: _style), [
+          _span(0, 9, 0, 1000),
+        ], ValueNotifier(_ms(250))),
+        width: 100,
+      ),
+    );
+    final at = await _pixels(tester);
+    expect(at(10, 10), _lit);
+    expect(at(70, 10), _unlit);
+    expect(at(10, 30), _unlit);
+  });
+
+  testWidgets('the boundary of two unsung rows is dimmed once', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          const Text(_twoRows, style: _style),
+          _twoWords,
+          ValueNotifier(Duration.zero),
+        ),
+        width: 100,
+      ),
+    );
+    final at = await _pixels(tester);
+    for (var y = 0; y < 40; y++) {
+      expect(at(10, y), _unlit, reason: 'y $y');
+    }
+  });
+
+  testWidgets('a right to left word is swept from the right', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        _sweep(Text('لالا', style: _inked, textDirection: TextDirection.rtl), [
+          _span(0, 4, 0, 1000),
+        ], ValueNotifier(_ms(500))),
+        width: 80,
+      ),
+    );
+    final at = await _pixels(tester);
+    expect(at(70, 10), _lit);
+    expect(at(10, 10), _unlit);
+  });
+
+  testWidgets('each run of a mixed line is swept its own way', (tester) async {
+    // Drawn right to left: the first Arabic word, "bb", the second one.
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          Text('اا bb اا', style: _inked, textDirection: TextDirection.rtl),
+          [_span(0, 2, 0, 100), _span(3, 5, 100, 200), _span(6, 8, 200, 300)],
+          ValueNotifier(_ms(150)),
+        ),
+        width: 160,
+      ),
+    );
+    final at = await _pixels(tester);
+    expect(at(140, 10), _lit);
+    expect(at(65, 10), _lit);
+    expect(at(95, 10), _unlit);
+    expect(at(20, 10), _unlit);
+  });
+
+  testWidgets('ruby clusters are swept with their annotation', (tester) async {
+    const ruby = [
+      KRubySpan(start: 0, end: 2, text: 'x'),
+      KRubySpan(start: 2, end: 4, text: 'y'),
+      KRubySpan(start: 4, end: 6, text: 'z'),
+    ];
+    const child = KRubyText('aabbcc dd', spans: ruby, style: _style);
+    final position = ValueNotifier(_ms(200));
+    final spans = [
+      _span(0, 2, 0, 100),
+      _span(2, 4, 100, 200),
+      _span(4, 6, 200, 300),
+      _span(7, 9, 300, 400),
+    ];
+    await tester.pumpWidget(
+      _host(_sweep(child, spans, position, ruby: ruby), width: 300),
+    );
+
+    Offset centre(String text) => tester.getCenter(find.text(text));
+    var at = await _pixels(tester);
+    int alpha(Offset point) => at(point.dx.floor(), point.dy.floor());
+    expect(alpha(centre('x')), _lit);
+    expect(alpha(centre('y')), _lit);
+    expect(alpha(centre('z')), _unlit);
+    expect(alpha(centre('bb')), _lit);
+    expect(alpha(centre('cc')), _unlit);
+    final dd = centre('cc') + const Offset(60, 0);
+    expect(alpha(dd), _unlit);
+
+    position.value = _ms(400);
+    await tester.pump();
+    at = await _pixels(tester);
+    expect(alpha(dd), _lit);
+  });
+
+  testWidgets('times inside a cluster share it by character', (tester) async {
+    const ruby = [KRubySpan(start: 0, end: 4, text: 'x')];
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          const KRubyText('aaaa', spans: ruby, style: _style),
+          [_span(0, 2, 0, 100), _span(2, 4, 100, 200)],
+          ValueNotifier(_ms(100)),
+          ruby: ruby,
+        ),
+      ),
+    );
+    final box = tester.getRect(find.text('aaaa'));
+    final at = await _pixels(tester);
+    expect(at(box.left.floor() + 10, box.center.dy.floor()), _lit);
+    expect(at(box.left.floor() + 70, box.center.dy.floor()), _unlit);
+  });
+
+  testWidgets('follows a new alignment that needs no layout', (tester) async {
+    final sweep = _sweep(const Text('aa', style: _style), [
+      _span(0, 2, 0, 1000),
+    ], ValueNotifier(Duration.zero));
+    Widget aligned(TextAlign align) =>
+        _host(DefaultTextStyle(style: _style, textAlign: align, child: sweep));
+
+    await tester.pumpWidget(aligned(TextAlign.left));
+    expect((await _pixels(tester))(10, 10), _unlit);
+    await tester.pumpWidget(aligned(TextAlign.right));
+    expect((await _pixels(tester))(190, 10), _unlit);
+  });
+
+  testWidgets('new spans replace the boxes of the old ones', (tester) async {
+    final position = ValueNotifier(_ms(500));
+    Widget built(List<KSweepSpan> spans) =>
+        _host(_sweep(const Text('aaaa', style: _style), spans, position));
+
+    await tester.pumpWidget(built([_span(0, 4, 1000, 2000)]));
+    expect((await _pixels(tester))(10, 10), _unlit);
+    await tester.pumpWidget(
+      built([_span(0, 2, 0, 100), _span(2, 4, 1000, 2000)]),
+    );
+    final at = await _pixels(tester);
+    expect(at(10, 10), _lit);
+    expect(at(70, 10), _unlit);
+  });
+
+  testWidgets('a new position repaints without layout', (tester) async {
+    final position = ValueNotifier(_ms(100));
+    await tester.pumpWidget(
+      _host(_sweep(const Text(_twoRows, style: _style), _twoWords, position)),
+    );
+    final render = tester.renderObject(find.byType(KTextSweep));
+    expect(render.debugNeedsPaint, isFalse);
+
+    position.value = _ms(200);
+    expect(render.debugNeedsPaint, isTrue);
+    expect(render.debugNeedsLayout, isFalse);
+  });
+
+  testWidgets('dimming fades in when the position arrives', (tester) async {
+    Widget built(ValueListenable<Duration>? position) => _host(
+      _sweep(const Text('aaaa', style: _style), [
+        _span(0, 4, 1000, 2000),
+      ], position),
+    );
+    await tester.pumpWidget(built(null));
+    expect((await _pixels(tester))(10, 10), _lit);
+
+    await tester.pumpWidget(built(ValueNotifier(Duration.zero)));
+    await tester.pump();
+    await tester.pump(KMotion.lyricStep ~/ 2);
+    expect((await _pixels(tester))(10, 10), inExclusiveRange(150, 230));
+    await tester.pump(KMotion.lyricStep);
+    expect((await _pixels(tester))(10, 10), _unlit);
+  });
+
+  testWidgets('losing the position mid line never brightens', (tester) async {
+    final position = ValueNotifier(_ms(500));
+    // As a lyric line does: the whole text fades while the sweep lets go.
+    Widget built({required bool current}) => _host(
+      AnimatedDefaultTextStyle(
+        duration: KMotion.lyricStep,
+        style: _style.copyWith(
+          color: Color.fromRGBO(0, 0, 0, current ? 1 : 0.36),
+        ),
+        // 0.65 is the level of a lyric line.
+        child: _sweep(
+          const Text('aaaa'),
+          [_span(0, 4, 0, 1000)],
+          current ? position : null,
+          unsung: 0.65,
+        ),
+      ),
+    );
+    await tester.pumpWidget(built(current: true));
+    var at = await _pixels(tester);
+    var sung = at(10, 10);
+    var unsung = at(70, 10);
+    expect(unsung, closeTo(166, 3));
+
+    // The clock has moved on to the next line by the time this one lets go.
+    position.value = _ms(5000);
+    await tester.pumpWidget(built(current: false));
+    for (var i = 0; i < 12; i++) {
+      at = await _pixels(tester);
+      expect(at(10, 10), lessThanOrEqualTo(sung + 1), reason: 'frame $i');
+      expect(at(70, 10), lessThanOrEqualTo(unsung + 1), reason: 'frame $i');
+      sung = at(10, 10);
+      unsung = at(70, 10);
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(sung, closeTo(92, 3));
+    expect(unsung, closeTo(92, 3));
+  });
+
+  testWidgets('without spans the text is left as it is', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          const Text('aaaa', style: _style),
+          const [],
+          ValueNotifier(Duration.zero),
+        ),
+      ),
+    );
+    expect((await _pixels(tester))(10, 10), _lit);
+  });
+
+  testWidgets('a span that ends as it starts lights at once', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text(_twoRows, style: _style), [
+          _span(0, 4, 500, 500),
+          _span(5, 9, 1000, 2000),
+        ], ValueNotifier(_ms(500))),
+      ),
+    );
+    final at = await _pixels(tester);
+    expect(at(10, 10), _lit);
+    expect(at(70, 10), _lit);
+    expect(at(110, 10), _unlit);
+  });
+
+  testWidgets('a child with no paragraph is drawn as it is', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          const ColoredBox(
+            color: Color(0xFF000000),
+            child: SizedBox(height: 20),
+          ),
+          [_span(0, 1, 0, 1000)],
+          ValueNotifier(Duration.zero),
+        ),
+      ),
+    );
+    expect((await _pixels(tester))(10, 10), _lit);
+  });
+
+  testWidgets('reads the same to a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    const ruby = [KRubySpan(start: 0, end: 2, text: 'x')];
+    for (final child in const [
+      Text(_twoRows, style: _style),
+      KRubyText(_twoRows, spans: ruby, style: _style),
+    ]) {
+      await tester.pumpWidget(_host(child));
+      final bare = tester.getSemantics(find.byKey(_boundary)).toStringDeep();
+      await tester.pumpWidget(
+        _host(_sweep(child, _twoWords, ValueNotifier(_ms(500)), ruby: ruby)),
+      );
+      final wrapped = tester.getSemantics(find.byKey(_boundary)).toStringDeep();
+      String labels(String tree) =>
+          RegExp(r'label: .*').allMatches(tree).map((m) => m[0]).join('|');
+      expect(labels(bare), contains('aaaa'));
+      expect(labels(wrapped), labels(bare));
+    }
+    handle.dispose();
+  });
+}
