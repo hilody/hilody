@@ -225,6 +225,17 @@ void main() {
     expect(moves(tester, moving(), time: 0.5), isEmpty);
   });
 
+  testWidgets('a thumb that asks for too much bob is held to the limit', (
+    tester,
+  ) async {
+    final calls = moves(
+      tester,
+      moving(bob: (amount: 99, seconds: 2)),
+      time: 0.5,
+    );
+    expect(calls.single.$2[1], closeTo(-skinMaxBob, 1e-9));
+  });
+
   test('motion is held to the limits again, a broken one is still', () {
     expect(capSkinMotion((amount: 99, seconds: 0), skinMaxBob), (
       amount: 6.0,
