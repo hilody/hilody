@@ -13,6 +13,7 @@ class TrackRowCover extends StatelessWidget {
     required this.current,
     this.selecting = false,
     this.selected = false,
+    this.mark = true,
     this.radius = KMediaCard.coverRadius,
   });
 
@@ -29,9 +30,12 @@ class TrackRowCover extends StatelessWidget {
   final bool selected;
   final BorderRadius radius;
 
+  /// False on the current row that stopped with an error: no bars, no glyph.
+  final bool mark;
+
   /// The playing mark shows only while no selection mark covers the cover.
   /// The row keeps its playing background either way.
-  bool get showMark => current && !selecting && !selected;
+  bool get showMark => mark && current && !selecting && !selected;
 
   @override
   Widget build(BuildContext context) => Stack(

@@ -14,6 +14,7 @@
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		7884E86A2EC3CC1100C636F2 /* LinkChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E86B2EC3CC1100C636F2 /* LinkChannel.swift */; };
+		7884E86C2EC3CC1100C636F2 /* WebDataChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E86D2EC3CC1100C636F2 /* WebDataChannel.swift */; };
 		B493D57A2EC3CC1100C636F2 /* DocumentChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B493D57B2EC3CC1100C636F2 /* DocumentChannel.swift */; };
 		7884E86C2EC3CC2200C636F2 /* NetworkCostChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E86D2EC3CC2200C636F2 /* NetworkCostChannel.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
@@ -60,6 +61,7 @@
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7884E86B2EC3CC1100C636F2 /* LinkChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkChannel.swift; sourceTree = "<group>"; };
+		7884E86D2EC3CC1100C636F2 /* WebDataChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDataChannel.swift; sourceTree = "<group>"; };
 		B493D57B2EC3CC1100C636F2 /* DocumentChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentChannel.swift; sourceTree = "<group>"; };
 		7884E86D2EC3CC2200C636F2 /* NetworkCostChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkCostChannel.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				7884E86B2EC3CC1100C636F2 /* LinkChannel.swift */,
+				7884E86D2EC3CC1100C636F2 /* WebDataChannel.swift */,
 				B493D57B2EC3CC1100C636F2 /* DocumentChannel.swift */,
 				7884E86D2EC3CC2200C636F2 /* NetworkCostChannel.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -403,6 +406,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				7884E86A2EC3CC1100C636F2 /* LinkChannel.swift in Sources */,
+				7884E86C2EC3CC1100C636F2 /* WebDataChannel.swift in Sources */,
 				B493D57A2EC3CC1100C636F2 /* DocumentChannel.swift in Sources */,
 				7884E86C2EC3CC2200C636F2 /* NetworkCostChannel.swift in Sources */,
 			);

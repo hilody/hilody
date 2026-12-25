@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/queue_neighbours.dart';
+import '../state/play_failure_providers.dart';
 import '../state/playback_providers.dart';
 import '../state/queue_view_provider.dart';
 import 'flight_source.dart';
@@ -202,6 +203,8 @@ class MiniPlayerCarouselState extends ConsumerState<MiniPlayerCarousel>
         trackId: current,
         flight: widget.flight,
         cardHeight: widget.cardHeight,
+        // A pinned entry that is no longer the current one has no reason.
+        failure: current == nowTrack ? ref.watch(currentFailureProvider) : null,
       ),
       previous: miniCarouselSlot(pin?.neighbours.previous, widget.cardHeight),
       next: miniCarouselSlot(pin?.neighbours.next, widget.cardHeight),

@@ -28,6 +28,24 @@ For module DAG rules and Android backup exclusions, see
 
 Additional platform helpers:
 
+- In-app web page (`lib/src/platform/ui/platform_web_view.dart`, the only file
+  that imports the WebView packages): a `WebViewSession` holds one page from its
+  opening to `close()`, a `PlatformWebView` shows it. Android and iOS only
+  (`webViewSupportedProvider`). The app depends on the `flutter_inappwebview_*`
+  platform packages, not the umbrella package, so Linux builds carry no WebView.
+  The main frame opens `https` only; sub-frames also `data:`, `blob:`, `about:`.
+  A form posted to `http` is not asked about on Android: that it loads nothing
+  relies on the app not allowing cleartext traffic (no `usesCleartextTraffic`,
+  no network security config that permits it), so do not turn that on.
+  Screen state and typed addresses are plain Dart in
+  `lib/src/platform/domain/web_view.dart`. `close()` loads `about:blank` (at
+  most 1 s) before the view is destroyed; a page too busy to get there has its
+  render process ended on Android (at most 1 s more), or the next page would
+  wait for it. Wait for `close()` before removing the widget: a stuck page
+  removed without it still blocks the next one until the app restarts.
+  Dialogs and downloads of the page are handed to the caller. Tests use
+  `test/support/fake_web_view.dart`.
+
 - `loadNativeLibrary` (`lib/src/platform/data/native_library.dart`): initializes
   `RustLib` (opens `rust_lib_hilody.framework/rust_lib_hilody` on iOS) and
   exposes crate versions via `nativeVersionsProvider`.
@@ -45,15 +63,32 @@ Additional platform helpers:
 `MainActivity` (`android/app/src/main/kotlin/io/github/hilody/hilody/MainActivity.kt`)
 extends `AudioServiceActivity`, binds hardware volume keys to
 `AudioManager.STREAM_MUSIC`, refreshes `SystemAudioChannel` on `onResume`, and
-registers five channels in `configureFlutterEngine`:
+registers six channels in `configureFlutterEngine`:
 
 | Channel | Native owner | Dart caller | Methods / events |
 |---|---|---|---|
 | `hilody/media_store` | `MediaStoreChannel.kt` | `MediaStoreChannelClient` (`lib/src/platform/data/media_store/media_store_channel_client.dart`) | `sdkInt`, `primaryRoot`, `scanFolders` (single-flight, API 29+, 3 min watchdog), `listAudio`, `listLyrics`, `audioFolders` (3-thread daemon pool; returns parallel lists) |
 | `hilody/documents` | `DocumentChannel.kt` | `DocumentChannel` (`lib/src/platform/data/document_channel.dart`), `AndroidDocumentPicker` | `open` (`ACTION_OPEN_DOCUMENT`), `create` (`ACTION_CREATE_DOCUMENT`), `read` (bounded `max` bytes -> `too_large`), `write` (`wt` fallback `w`), `discard` (`deleteDocument`). Process-level object holding a weak Activity across recreations. |
 | `hilody/links` | `LinkChannel.kt` | `ChannelLinkOpener` (`lib/src/platform/data/link_opener_channel.dart`) | `open({url})` -> `bool`. Enforces `https`, non-empty host, no userinfo/`@`; never logs the URL; starts `ACTION_VIEW` with `FLAG_ACTIVITY_NEW_TASK`. |
-| `hilody/network_cost` | `NetworkCostChannel.kt` | `ChannelNetworkCost` (`lib/src/platform/data/network_cost/network_cost_channel.dart`) | EventChannel emitting `unmetered`, `metered`, `offline`, or `unknown` via `ConnectivityManager` (`ACCESS_NETWORK_STATE`). Registered only while Dart listens. |
+| `hilody/network_cost` | `NetworkCostChannel.kt` | `ChannelNetworkCost` (`lib/src/platform/data/network_cost/network_cost_channel.dart`) | EventChannel emitting `unmetered`, `metered`, `offline`, or `unknown` via `ConnectivityManager` (`ACCESS_NETWORK_STATE`). The system callback is registered only while Dart listens; the channel once per engine. |
 | `hilody/system_audio`, `hilody/system_audio/events` | `SystemAudioChannel.kt`, `SystemAudioReader.kt`, `OutputSwitcher.kt` | `AndroidSystemAudio` (`lib/src/platform/data/system_audio/android_system_audio.dart`) | Methods: `setVolume`, `step`, `setMuted` (each replies with the read-back state), `showVolumePanel`, `openOutputSwitcher`. Events: deduped state maps while Dart listens (broadcasts, `AudioDeviceCallback`, `MediaRouter`). Registered once per engine. |
+
+`hilody/web_data` (`WebDataChannel.kt`, called from
+`lib/src/platform/data/web_data_channel.dart`) has one method, `clear`: it
+removes the data of all web pages with `WebStorageCompat.deleteBrowsingData`
+and answers `true`, `false` when the installed WebView cannot (Dart then deletes
+cookies, web storage and cache through the package), or an error.
+
+`hilody/web_view` (`WebViewChannel.kt`, called from
+`lib/src/platform/data/web_view_channel.dart`) has two methods, both with
+the id of the platform view. `blockFullscreen` wraps the package's chrome client
+in one without the full screen callbacks, so the page reports `fullscreenEnabled`
+false and nothing can cover the app. It is called before the first load; when it
+fails, nothing is loaded and the screen gets `unavailable`. iOS does it with
+`isElementFullscreenEnabled: false`. The same call makes sure the view is
+destroyed right after the package disposed it: the package waits for an empty
+page, and a render process that dies meanwhile takes the app down.
+`terminateRenderer` ends the render process of a page that no longer answers.
 
 `OutputSwitcher.kt` selects the system output picker by Android API level and
 falls through on failure: API 34+ `MediaRouter2.showSystemOutputSwitcher()`,
@@ -67,7 +102,7 @@ background without foreground-service restrictions.
 
 ## iOS native channels and runtime notes
 
-`AppDelegate.swift` (`ios/Runner/AppDelegate.swift`) registers three channels
+`AppDelegate.swift` (`ios/Runner/AppDelegate.swift`) registers four channels
 inside `didInitializeImplicitFlutterEngine`:
 
 | Channel | Native owner | Dart caller | Methods / events |
@@ -75,6 +110,7 @@ inside `didInitializeImplicitFlutterEngine`:
 | `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op); `create` returns `unavailable`, `write` returns `unsupported` |
 | `hilody/links` | `LinkChannel.swift` | `ChannelLinkOpener` | `open({url})` -> `bool`. Same `https`/no-userinfo rule and no-logging invariant as Android; calls `UIApplication.shared.open`. |
 | `hilody/network_cost` | `NetworkCostChannel.swift` | `ChannelNetworkCost` | EventChannel backed by `NWPathMonitor` while Dart listens (`unsatisfied` -> `offline`, `isExpensive || isConstrained` -> `metered`, else `unmetered`). |
+| `hilody/web_data` | `WebDataChannel.swift` | `clearWebsiteData` | `clear` -> `true`: every data type of the default `WKWebsiteDataStore`. |
 
 Key iOS configuration and lifecycle invariants:
 

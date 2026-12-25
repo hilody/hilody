@@ -63,6 +63,9 @@ void main() {
     // One output for every song, whatever its rate or channels.
     expect(mpv.props['gapless-audio'], 'yes');
     expect(mpv.props['audio-channels'], 'stereo');
+    // Two blocks of 150 ms, or a gap follows every start.
+    expect(mpv.props['audio-buffer'], '0.300000');
+    expect(mpv.props['audio-samplerate'], '48000');
     final wrong = await applyMpvOptions(
       _Mpv({'ao': 'opensles'}),
       output: androidAudioOutput,
