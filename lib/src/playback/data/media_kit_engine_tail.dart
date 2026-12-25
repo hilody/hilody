@@ -11,8 +11,8 @@ class _Tail {
   final _heard = <(Duration, Duration)>[];
   Timer? timer;
 
-  /// Bumped by [reset]: a report already queued is void.
-  int gen = 0;
+  /// The end report being held back; null once sent or dropped.
+  EngineEnded? pending;
 
   void heard(Duration position) {
     if (_heard.isNotEmpty && _heard.last.$1 == position) return;
@@ -21,7 +21,7 @@ class _Tail {
   }
 
   void reset() {
-    gen++;
+    pending = null;
     timer?.cancel();
     _heard.clear();
   }
@@ -42,16 +42,7 @@ extension _ReportEnd on MediaKitEngine {
   /// either one flushes what the device has not played yet. A load, seek, stop
   /// or a next handed over meanwhile wins: nothing is sent.
   Future<void> _reportEnd(EngineEnded e) async {
-    final gen = _tail.gen;
-    Future<void> send() async {
-      if (gen != _tail.gen ||
-          _tracker.currentToken != e.token ||
-          _tracker.nextToken != null) {
-        return;
-      }
-      if (!_events.isClosed) _events.add(e);
-    }
-
+    _tail.pending = e;
     final end = await tryDouble('time-pos');
     final left = end == null
         ? Duration.zero
@@ -59,8 +50,25 @@ extension _ReportEnd on MediaKitEngine {
             Duration(microseconds: (end * 1e6).round()),
             await tryDouble('speed') ?? 1,
           );
-    if (left <= Duration.zero) return send();
+    if (!identical(_tail.pending, e)) return;
+    if (left <= Duration.zero) return _sendEnd(e);
     _tail.timer?.cancel();
-    _tail.timer = Timer(left, () => unawaited(_run(send)));
+    _tail.timer = Timer(
+      left,
+      () => unawaited(
+        _run(() async {
+          // mpv may have left the end since (an `eof-reached` read just before
+          // a seek took effect).
+          if (await tryGet('eof-reached') == 'yes') _sendEnd(e);
+        }),
+      ),
+    );
+  }
+
+  void _sendEnd(EngineEnded e) {
+    if (!identical(_tail.pending, e)) return;
+    _tail.pending = null;
+    if (_tracker.currentToken != e.token || _tracker.nextToken != null) return;
+    if (!_events.isClosed) _events.add(e);
   }
 }

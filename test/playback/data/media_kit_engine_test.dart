@@ -552,6 +552,18 @@ void main() {
       });
     }
 
+    tail('an end read before a seek took effect is not reported', (
+      tester,
+    ) async {
+      await endWith(heardMs: 179700);
+      // `eof-reached` still says yes when the seek's own poll reads it.
+      await engine.seek(Duration.zero);
+      await engine.poll();
+      mpv.eofReached = false;
+      await wait(tester, 1500);
+      expect(ended(), isEmpty);
+    });
+
     tail('a seek that lands on the end reports it again', (tester) async {
       await endWith(heardMs: 179700);
       await engine.seek(const Duration(seconds: 180));
