@@ -378,6 +378,13 @@ stale events and repeat-one loops.
   load change, flush). `playback.history_enabled` off stops new inserts only.
   `listenRecorderProvider` (keepAlive) outlives controller rebuilds;
   `clearHistory` parks the open listen and drops it on `clearTouches`.
+- **Listens made elsewhere (`outsideListensProvider`, `listen_recorder_outside.dart`):**
+  an extension records a listen with its own start time. Same rule and history
+  switch, length from the database, and it never touches the open listen. It
+  runs on the recorder's chain. Every clear remembers its range for 7 days
+  (`playback.cleared_ranges`, flushed at once) and a start inside one is
+  refused, as is a start older than those 7 days, so a late listen cannot bring
+  deleted history back.
 - **Dispose bound (`player_controller.dart`):** `dispose()` waits up to 5 s
   (`_disposeBound`) for the command chain to drain. On timeout the controller
   becomes abandoned: persistence freezes (`restoring = true`), queued and
@@ -469,6 +476,7 @@ preferences from `playback.previous_button` down by `PlaybackSettingsPage`.
 | `playback.speed` | `speedSetting` | `1.0` (`0.5..2.0`, step `0.05`, `PlaybackSpeed`) |
 | `playback.previous_button` | `previousButtonSetting` | `alwaysPrevious` \| `restartAfter3s` |
 | `playback.listen_rule` | `listenRuleSetting` | `240000` ms / `50` % (`ListenRule.standard`) |
+| `playback.cleared_ranges` | `clearedRangesSetting` | `[]` (`[from, to, at]` per history clear, kept 7 days) |
 | `playback.history_enabled` | `historyEnabledSetting` | `true` (off stops new `play_log` inserts) |
 | `playback.replay_gain_mode` | `replayGainModeSetting` | `off` (`off`/`track`/`album`/`auto`) |
 | `playback.replay_gain_preamp_db` | `replayGainPreampSetting` | `0` (`replayGainPreampPresets`, `-6..+6` dB) |
