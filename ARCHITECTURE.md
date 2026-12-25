@@ -269,13 +269,14 @@ quotas:
 - `android/app/src/main/res/xml/backup_rules.xml` (Android 11 and older):
   excludes `data/device_id`, `data/account`, `data/custom_covers`,
   `data/plugins`, `data/plugin-logs`, `data/skins`, `data/dicts`,
-  `data/offline`, and `config/extensions` (state of extensions belongs to one
-  install).
+  `data/offline`, `config/extensions` (state of extensions belongs to one
+  install), and `app_webview/` (domain `root`: cookies and site data of the
+  in-app web page).
 - `android/app/src/main/res/xml/data_extraction_rules.xml` (Android 12+):
-  excludes all nine from `<cloud-backup>`; `<device-transfer>` excludes only
-  `data/device_id`, `data/account` and `config/extensions` (each belongs to
-  one install) so covers,
-  plugins, skins, dictionaries, and offline songs transfer between devices.
+  excludes all of them from `<cloud-backup>`; `<device-transfer>` excludes only
+  `data/device_id`, `data/account`, `config/extensions` (each belongs to one
+  install) and `app_webview/` (sign-ins), so covers, plugins, skins,
+  dictionaries, and offline songs transfer between devices.
 
 ## Localisation
 
