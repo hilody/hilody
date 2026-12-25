@@ -46,31 +46,32 @@ void main() {
     }
   });
 
-  testWidgets('a drag is heard when the finger rests and saved once on release', (
-    tester,
-  ) async {
-    final host = await openEqualizer(
-      tester,
-      state: _on(const [], preset: 'flat'),
-    );
-    final gesture = await dragUp(
-      tester,
-      dotOf(tester, 5),
-      6 * phonePixelsPerDb,
-    );
-    await rest(tester);
-    expect(host.heard.gains, _at(5, 6));
-    expect(host.saved.gains, _at(5, 0));
-    expect(host.writes, 0);
-    await gesture.moveBy(const Offset(0, -phonePixelsPerDb));
-    await tester.pump();
-    await gesture.up();
-    await settle(tester);
-    expect(host.writes, 1);
-    expect(host.saved.gains, _at(5, 7));
-    expect(host.saved.preset, isNull);
-    expect(host.heard.gains, _at(5, 7));
-  });
+  testWidgets(
+    'a drag is heard when the finger rests and saved once on release',
+    (tester) async {
+      final host = await openEqualizer(
+        tester,
+        state: _on(const [], preset: 'flat'),
+      );
+      final gesture = await dragUp(
+        tester,
+        dotOf(tester, 5),
+        6 * phonePixelsPerDb,
+      );
+      await rest(tester);
+      expect(host.heard.gains, _at(5, 6));
+      expect(host.saved.gains, _at(5, 0));
+      expect(host.writes, 0);
+      await gesture.moveBy(const Offset(0, -phonePixelsPerDb));
+      await tester.pump();
+      await gesture.up();
+      await settle(tester);
+      expect(host.writes, 1);
+      expect(host.saved.gains, _at(5, 7));
+      expect(host.saved.preset, isNull);
+      expect(host.heard.gains, _at(5, 7));
+    },
+  );
 
   // Every change the engine gets makes a small tick.
   testWidgets('a moving finger changes the sound once, on release', (
@@ -101,7 +102,8 @@ void main() {
       editor.cancel,
       () => editor.write(host.saved),
       () => editor.compare(true),
-      () => Navigator.of(tester.element(find.byType(KKnob).first)).pop(),
+      // Runs what the closed page would: its onDispose.
+      () => host.ui.container.invalidate(equalizerEditorProvider),
     ]) {
       editor.drag(_at(1, 3));
       drop();
@@ -146,6 +148,8 @@ void main() {
   testWidgets('leaving the foreground drops the drag', (tester) async {
     final host = await openEqualizer(tester);
     final gesture = await dragUp(tester, dotOf(tester, 4), 30);
+    await rest(tester);
+    expect(host.heard.gains[4], greaterThan(0));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(host.heard.gains[4], 0);

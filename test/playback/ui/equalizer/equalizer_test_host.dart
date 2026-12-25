@@ -104,8 +104,7 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 /// The finger stays where it is until its drag is heard.
-Future<void> rest(WidgetTester tester) =>
-    tester.pump(EqualizerEditor.restTime);
+Future<void> rest(WidgetTester tester) => tester.pump(EqualizerEditor.restTime);
 
 final _graph = find.byWidgetPredicate(
   (w) => w is CustomPaint && w.painter is EqualizerGraphPainter,
