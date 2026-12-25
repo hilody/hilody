@@ -64,8 +64,9 @@ void main() {
         expect(bottomBar(), findsOneWidget);
         expect(bottomBarSelectedLabel(tester), isNull);
         expect(byIconButton('Search'), findsNothing);
-        expect(byIconButton('Menu'), findsOneWidget);
-        expect(byIconButton('AI chat'), findsOneWidget);
+        // The search screen has its own row: back and the field.
+        expect(byIconButton('Back'), findsOneWidget);
+        expect(byIconButton('Menu'), findsNothing);
 
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();

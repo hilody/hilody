@@ -50,8 +50,9 @@ class _TabPageState extends ConsumerState<TabPage> {
   SourcePageController get _controller =>
       ref.read(sourcePageProvider(widget.pageKey).notifier);
 
-  void _playAt(int index, {bool shuffle = false}) {
-    if (index < 0 || index >= _queue.length) return;
+  void _playAt(int? index, {bool shuffle = false}) {
+    final first = index ?? 0;
+    if (first < 0 || first >= _queue.length) return;
     playOnlineCard(
       context,
       ref,
@@ -156,7 +157,7 @@ class _TabPageState extends ConsumerState<TabPage> {
           title: tabTitle,
           emptyMessage: l10n.onlineTabEmpty,
           onPlay: _play,
-          onPlayAll: () => _playAt(0),
+          onPlayAll: () => _playAt(null),
           onShuffle: _shuffle,
           onRetry: _retry,
           onSeeAll: sectionOpener(

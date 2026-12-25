@@ -77,7 +77,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
 
   OnlineListKey get _listKey => PagedListKey(_key!);
 
-  void _playAt(int index, {bool shuffle = false}) {
+  void _playAt(int? index, {bool shuffle = false}) {
     if (_key == null) return;
     playPagedAt(
       context,
@@ -140,7 +140,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
         head: head,
         emptyMessage: l10n.onlineDetailEmpty,
         onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-        onPlayAll: () => _playAt(0),
+        onPlayAll: () => _playAt(null),
         onShuffle: () => playPagedShuffle(
           context,
           ref,
