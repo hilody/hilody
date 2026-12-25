@@ -9,8 +9,8 @@ import '../../domain/tags/extra_tags.dart'
     show mergeExtraTags, replayGainEquals, updateExtraTagsReplayGain;
 import '../../domain/tags/track_edits.dart' show TrackSource;
 import '../edits/track_edits_store.dart';
+import 'cloud_cover_ref_import.dart';
 import 'cloud_row_builder.dart';
-import 'subsonic/subsonic_cover_import.dart';
 
 typedef _Target = ({
   int sourceId,
@@ -43,7 +43,7 @@ final class CloudSongRefresh {
   final StorageProvider? Function(String uid) providerFor;
   final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<void> Function(String uid) reportAuthFailed;
-  final SubsonicCoverImport covers;
+  final CloudCoverRefImport covers;
   final LibraryReadRules Function()? readRules;
   final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
   final _pending = <int, Future<void>>{};

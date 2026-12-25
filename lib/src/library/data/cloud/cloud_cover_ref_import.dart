@@ -1,16 +1,16 @@
 import 'package:hilody_source_api/hilody_source_api.dart' show StorageProvider;
 import 'package:logging/logging.dart';
 
-import '../../../../database/database.dart';
-import '../../../../foundation/async/cancel_token.dart';
-import '../../scan/native_cover_import.dart';
-import '../cloud_cover_import.dart';
+import '../../../database/database.dart';
+import '../../../foundation/async/cancel_token.dart';
+import '../scan/native_cover_import.dart';
+import 'cloud_cover_import.dart';
 
 final _log = Logger('library.cloud.subsonic_cover_import');
 
 /// Call after committing cover_src. Concurrent adds on one account share work.
-class SubsonicCoverImport {
-  SubsonicCoverImport(
+class CloudCoverRefImport {
+  CloudCoverRefImport(
     this.db,
     this.outDir, {
     this.importer = const RustCoverImporter(),

@@ -17,9 +17,9 @@ import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_accounts_query.dart';
 import '../../data/cloud/cloud_connections.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
+import '../../data/cloud/cloud_cover_ref_import.dart';
 import '../../data/cloud/enrich_runner.dart';
 import '../../data/cloud/listing_runner.dart';
-import '../../data/cloud/subsonic/subsonic_cover_import.dart';
 import '../../domain/cloud/network_rules.dart';
 import '../../domain/cloud/sync_schedule.dart';
 import '../scan/album_grouping_settings.dart';
@@ -110,7 +110,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       if (keys.isEmpty) continue;
       final connections = services().connections;
       final accounts = CloudAccountsQuery(db);
-      SubsonicCoverImport? subsonicImport;
+      CloudCoverRefImport? subsonicImport;
       final batchCancel = CancelToken();
       final detach = disposeCancel.listen(batchCancel.cancel);
       try {
@@ -119,8 +119,8 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
           keys,
           cancel: batchCancel,
           traitsOf: (kind) => connections.sourceOf(kind)?.traits,
-          scheduleWebDav: controller.requestEnrich,
-          recoverSubsonicRemote: (sourceId, uid, coverRef, cancel) async {
+          scheduleReread: controller.requestEnrich,
+          fetchStoredCover: (sourceId, uid, coverRef, cancel) async {
             if (disposed ||
                 cancel.isCancelled ||
                 controller.status(uid).phase == SyncPhase.needsLogin) {
@@ -135,7 +135,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
             }
             final provider = connections.openAccount(account.source);
             try {
-              subsonicImport ??= SubsonicCoverImport(
+              subsonicImport ??= CloudCoverRefImport(
                 db,
                 ref.read(appPathsProvider).cacheDir.path,
               );

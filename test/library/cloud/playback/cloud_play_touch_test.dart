@@ -13,7 +13,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
 import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
@@ -772,7 +772,7 @@ void main() {
           .providerFor(uid)
           .fold<StorageProvider?>((p) => p, (_) => null),
       reportAuthFailed: (_) async {},
-      covers: SubsonicCoverImport(h.db, tempDir.path),
+      covers: CloudCoverRefImport(h.db, tempDir.path),
     );
     final prevLevel = Logger.root.level;
     Logger.root.level = Level.ALL;
@@ -949,7 +949,7 @@ void main() {
       traitsOf: testTraitsOf,
       providerFor: (uid) => uid == 'src:sub-replay' ? subProvider : null,
       reportAuthFailed: (_) async {},
-      covers: SubsonicCoverImport(db, Directory.systemTemp.path),
+      covers: CloudCoverRefImport(db, Directory.systemTemp.path),
     );
 
     var clock = DateTime.utc(2026, 12, 19, 20, 0, 0);
@@ -1270,7 +1270,7 @@ void main() {
       traitsOf: testTraitsOf,
       touchAccount: (_) async => calls.add('touch'),
       refreshTrack: (_) async => calls.add('refresh'),
-      importWebDavCover: (_, _, _, _) async => calls.add('cover'),
+      importSidecarCover: (_, _, _, _) async => calls.add('cover'),
       isAccountReady: (_) => true,
     );
     addTearDown(touch.dispose);
@@ -1329,7 +1329,7 @@ void main() {
       db: db,
       touchAccount: (_) async {},
       refreshTrack: (_) async {},
-      importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
+      importSidecarCover: (sourceId, uid, coverLocator, coverSrc) async {
         imported.add((sourceId, uid, coverLocator, coverSrc));
       },
       isAccountReady: (_) => true,

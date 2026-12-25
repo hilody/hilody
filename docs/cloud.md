@@ -242,7 +242,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
-  `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
+  `cloudSidecarCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
@@ -292,7 +292,7 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
   maps OpenSubsonic `replayGain` (ignoring invalid/non-finite fields and old
-  Navidrome all-zero placeholders). `SubsonicCoverImport`
+  Navidrome all-zero placeholders). `CloudCoverRefImport`
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.

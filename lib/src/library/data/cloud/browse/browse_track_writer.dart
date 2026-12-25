@@ -23,9 +23,9 @@ import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
+import '../cloud_cover_ref_import.dart';
 import '../cloud_row_builder.dart';
-import '../subsonic/subsonic_cover_import.dart';
-import '../webdav/webdav_browse_cover_import.dart';
+import '../cloud_sidecar_cover_import.dart';
 
 /// Most browsed songs one [BrowseTrackWriter.addToLibrary] call takes.
 const maxBrowseLibraryAdd = 1000;
@@ -119,7 +119,7 @@ class BrowseTrackWriter {
     required this.traitsOf,
     this.covers,
     this.providerFor,
-    this.webDavCovers,
+    this.sidecarCovers,
     this.onNoWebDavLrc,
     this.onWebDavLrcUpdated,
     int Function()? now,
@@ -129,9 +129,9 @@ class BrowseTrackWriter {
 
   final AppDatabase _db;
   final CloudSourceTraits? Function(String kind) traitsOf;
-  final SubsonicCoverImport? covers;
+  final CloudCoverRefImport? covers;
   final FutureOr<StorageProvider?> Function(String uid)? providerFor;
-  final WebDavBrowseCoverImport? webDavCovers;
+  final CloudSidecarCoverImport? sidecarCovers;
   final void Function(String uid, String lrcLocator, {String? revision})?
   onNoWebDavLrc;
   final void Function(String uid, String lrcLocator)? onWebDavLrcUpdated;
@@ -1389,7 +1389,7 @@ class BrowseTrackWriter {
     List<CloudSongItem> items, {
     int? maxRefs,
   }) {
-    final coverImport = webDavCovers;
+    final coverImport = sidecarCovers;
     final resolveProvider = providerFor;
     if (coverImport == null || resolveProvider == null) return;
     final refs = <({String coverLocator, String coverSrc})>[];
@@ -1418,7 +1418,7 @@ class BrowseTrackWriter {
   }
 
   Future<void> _runWebDavCoverImport(
-    WebDavBrowseCoverImport coverImport,
+    CloudSidecarCoverImport coverImport,
     FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,
@@ -1461,7 +1461,7 @@ class BrowseTrackWriter {
   }
 
   Future<void> _runCoverImport(
-    SubsonicCoverImport coverImport,
+    CloudCoverRefImport coverImport,
     FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,

@@ -13,12 +13,12 @@ import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
+import '../../data/cloud/cloud_cover_ref_import.dart';
+import '../../data/cloud/cloud_sidecar_cover_import.dart';
 import '../../data/cloud/cloud_song_refresh.dart';
 import '../../data/cloud/lyrics/cloud_lyrics_impl.dart';
 import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
-import '../../data/cloud/subsonic/subsonic_cover_import.dart';
-import '../../data/cloud/webdav/webdav_browse_cover_import.dart';
 import '../../data/cloud/webdav/webdav_sidecars.dart';
 import '../../domain/scan/read_rules.dart';
 import '../scan/album_grouping_settings.dart';
@@ -77,19 +77,19 @@ final cloudLyricsServiceProvider = Provider<CloudLyricsImpl>((ref) {
   return service;
 });
 
-/// Shared Subsonic artwork importer so browse writes and playback refreshes
+/// Shared source artwork importer so browse writes and playback refreshes
 /// share one in-flight download map.
-final subsonicCoverImportProvider = Provider<SubsonicCoverImport>(
-  (ref) => SubsonicCoverImport(
+final cloudCoverRefImportProvider = Provider<CloudCoverRefImport>(
+  (ref) => CloudCoverRefImport(
     ref.watch(appDatabaseProvider),
     ref.watch(appPathsProvider).cacheDir.path,
   ),
 );
 
-/// Shared WebDAV sidecar artwork importer so browse writes and playback
+/// Shared sidecar artwork importer so browse writes and playback
 /// transitions share one in-flight download map.
-final webDavBrowseCoverImportProvider = Provider<WebDavBrowseCoverImport>(
-  (ref) => WebDavBrowseCoverImport(
+final cloudSidecarCoverImportProvider = Provider<CloudSidecarCoverImport>(
+  (ref) => CloudSidecarCoverImport(
     ref.watch(appDatabaseProvider),
     ref.watch(appPathsProvider).cacheDir.path,
   ),
@@ -110,7 +110,7 @@ class CloudPlayTouch {
     required this.refreshTrack,
     required this.isAccountReady,
     required this.traitsOf,
-    this.importWebDavCover,
+    this.importSidecarCover,
     this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
@@ -129,7 +129,7 @@ class CloudPlayTouch {
     String coverLocator,
     String coverSrc,
   )?
-  importWebDavCover;
+  importSidecarCover;
   final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
@@ -180,7 +180,7 @@ class CloudPlayTouch {
   }
 
   void _maybeImportWebDavCover(int trackId, String uid) {
-    final runImport = importWebDavCover;
+    final runImport = importSidecarCover;
     if (_disposed || runImport == null || !isAccountReady(uid)) return;
     unawaited(_runWebDavCover(trackId, uid, runImport));
   }
@@ -335,8 +335,8 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final sessions = ref.watch(cloudAccountSessionsProvider);
   final sync = ref.watch(cloudSyncProvider);
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
-  final covers = ref.watch(subsonicCoverImportProvider);
-  final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
+  final covers = ref.watch(cloudCoverRefImportProvider);
+  final sidecarCovers = ref.watch(cloudSidecarCoverImportProvider);
   StorageProvider? providerFor(String uid) =>
       sessions.providerFor(uid).fold<StorageProvider?>((p) => p, (_) => null);
   // A blocked source is not asked for a song or a cover.
@@ -369,12 +369,12 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       if (!ref.mounted) return;
       await refresher.refresh(trackId);
     },
-    importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
+    importSidecarCover: (sourceId, uid, coverLocator, coverSrc) async {
       await sessions.ready;
       if (!ref.mounted) return;
       final provider = providerFor(uid);
       if (provider == null) return;
-      await webDavCovers.load(
+      await sidecarCovers.load(
         sourceId,
         coverLocator: coverLocator,
         coverSrc: coverSrc,

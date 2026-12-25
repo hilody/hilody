@@ -11,8 +11,8 @@ final _log = Logger('library.cloud.cover_recovery');
 const _evictKeyChunk = 200;
 
 typedef SaveCloudCover = Future<String> Function(Uint8List bytes);
-typedef ScheduleWebDavCoverRecovery = void Function(String uid);
-typedef RecoverSubsonicCoverRef = Future<void> Function(
+typedef ScheduleCoverReread = void Function(String uid);
+typedef FetchStoredCover = Future<void> Function(
   int sourceId,
   String accountUid,
   String coverRef,
@@ -33,7 +33,7 @@ Future<T> _withChildCancel<T>(
 }
 
 /// Resets evicted cloud cover rows and schedules recovery for affected live
-/// accounts. Accounts whose source scans are queued via [scheduleWebDav] on the
+/// accounts. Accounts whose source scans are queued via [scheduleReread] on the
 /// sync controller; for a source that does not, the stored cover is asked for
 /// again, and each such import receives a fresh child [CancelToken]
 /// linked one-way to [cancel] so one failure never cancels other jobs or later
@@ -41,8 +41,8 @@ Future<T> _withChildCancel<T>(
 Future<void> recoverEvictedCloudCovers(
   AppDatabase db,
   Iterable<String> keys, {
-  ScheduleWebDavCoverRecovery? scheduleWebDav,
-  RecoverSubsonicCoverRef? recoverSubsonicRemote,
+  ScheduleCoverReread? scheduleReread,
+  FetchStoredCover? fetchStoredCover,
   required CancelToken cancel,
   required CloudSourceTraits? Function(String kind) traitsOf,
 }) async {
@@ -143,25 +143,24 @@ Future<void> recoverEvictedCloudCovers(
     }
   }
 
-  if (scheduleWebDav != null) {
+  if (scheduleReread != null) {
     for (final uid in webDavUids) {
       if (cancel.isCancelled) return;
       try {
-        scheduleWebDav(uid);
+        scheduleReread(uid);
       } on Exception catch (e) {
         _log.warning('webdav cover recovery failed (${e.runtimeType})');
       }
     }
   }
 
-  if (recoverSubsonicRemote != null) {
+  if (fetchStoredCover != null) {
     for (final (sourceId, uid, coverRef) in subsonicRefs) {
       if (cancel.isCancelled) return;
       try {
         await _withChildCancel(
           cancel,
-          (jobCancel) =>
-              recoverSubsonicRemote(sourceId, uid, coverRef, jobCancel),
+          (jobCancel) => fetchStoredCover(sourceId, uid, coverRef, jobCancel),
         );
       } on Exception catch (e) {
         _log.warning('subsonic cover recovery failed (${e.runtimeType})');

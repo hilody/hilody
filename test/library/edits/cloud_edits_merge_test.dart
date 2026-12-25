@@ -10,7 +10,7 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
 import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
@@ -1338,7 +1338,7 @@ void main() {
             traitsOf: testTraitsOf,
             providerFor: (_) => server.provider,
             reportAuthFailed: (_) async {},
-            covers: SubsonicCoverImport(
+            covers: CloudCoverRefImport(
               db,
               dir.path,
               importer: _NoopCoverImporter(),
@@ -1406,7 +1406,7 @@ void main() {
         traitsOf: testTraitsOf,
         providerFor: (_) => server.provider,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           store,
           dir.path,
           importer: _NoopCoverImporter(),
@@ -1490,7 +1490,7 @@ void main() {
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           cacheDir.path,
           importer: _NoopCoverImporter(),

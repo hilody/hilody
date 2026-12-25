@@ -13,14 +13,14 @@ import 'one_shot_storage_lookup.dart';
 final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
-  final covers = ref.watch(subsonicCoverImportProvider);
-  final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
+  final covers = ref.watch(cloudCoverRefImportProvider);
+  final sidecarCovers = ref.watch(cloudSidecarCoverImportProvider);
   final lyricsMisses = ref.watch(cloudLyricsMissCacheProvider);
   final storageLookup = OneShotStorageLookup(ref);
   return BrowseTrackWriter(
     db,
     covers: covers,
-    webDavCovers: webDavCovers,
+    sidecarCovers: sidecarCovers,
     providerFor: storageLookup.resolve,
     traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
     onNoWebDavLrc: lyricsMisses.mark,
