@@ -82,7 +82,8 @@ SuggestedRepo? _entry(JsonObject? json) {
   }
   final url = canonicalRepoUrl(address);
   if (url == null ||
-      !isCatalogReferenceAllowed(AddressKind.public)(Uri.parse(url))) {
+      !isCatalogReferenceAllowed(AddressKind.public)(Uri.parse(url)) ||
+      !_isDomainName(Uri.parse(url).host)) {
     return null;
   }
   final contains = json['contains'];
@@ -109,6 +110,12 @@ SuggestedRepo? _entry(JsonObject? json) {
     },
   );
 }
+
+/// False for a single label, a short or numeric way to write an IP address
+/// (`127.1`, `0x7f.0x1`) and `.home`: those may lead into the home network.
+bool _isDomainName(String host) =>
+    host.contains('.') &&
+    !RegExp(r'^([0-9]+|0x[0-9a-f]*|home)$').hasMatch(host.split('.').last);
 
 /// [value] cleaned, or null unless it is then 1 to [max] characters.
 String? _text(Object? value, {required int max}) {
