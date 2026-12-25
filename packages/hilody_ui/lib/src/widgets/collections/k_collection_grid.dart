@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
+import '../../layout/large_text.dart';
+import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import '../fast_scroll/k_fast_scroll_target.dart';
 
@@ -29,6 +31,7 @@ class KCollectionGrid extends StatelessWidget {
     this.fastScrollTarget,
     this.tileAspect = 1,
     this.footerExtent = 0,
+    this.widenForBigText = true,
     this.spacing = KSpace.x3,
     this.padding = const EdgeInsets.symmetric(horizontal: KSpace.x4),
   }) : assert(
@@ -54,6 +57,10 @@ class KCollectionGrid extends StatelessWidget {
   final KFastScrollTargetController? fastScrollTarget;
   final double tileAspect;
   final double footerExtent;
+
+  /// Tile widths grow by [KLayout.bigTextCardFactor] from `kBigTextScale`
+  /// (grids of `KGridCard`).
+  final bool widenForBigText;
   final double spacing;
   final EdgeInsets padding;
 
@@ -77,12 +84,16 @@ class KCollectionGrid extends StatelessWidget {
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         final inner = constraints.crossAxisExtent - padding.horizontal;
-        final max = maxTileWidth;
+        final factor =
+            widenForBigText && isBigText(MediaQuery.textScalerOf(context))
+            ? KLayout.bigTextCardFactor
+            : 1.0;
+        final max = maxTileWidth == null ? null : maxTileWidth! * factor;
         final columns = max != null
             ? columnsForMax(inner, max, spacing)
             : columnsFor(
                 inner,
-                (mobile ? mobileMinTileWidth : desktopMinTileWidth)!,
+                (mobile ? mobileMinTileWidth : desktopMinTileWidth)! * factor,
                 spacing,
               );
         final tileWidth = (inner - spacing * (columns - 1)) / columns;

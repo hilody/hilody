@@ -30,6 +30,62 @@ void main() {
     expect(isBigText(const TextScaler.linear(1.5)), isTrue);
   });
 
+  testWidgets('cards: wider and two title lines from 150 %', (t) async {
+    double width(double s) =>
+        KLayout.shelfCard(FormFactor.mobile, TextScaler.linear(s));
+    expect(width(1.3), 128);
+    expect(width(1.5), 160);
+    for (final (scale, lines) in [(1.3, 1), (2.0, 2)]) {
+      for (final filled in [false, true]) {
+        final extent = KGridCard.footerExtent(
+          TextScaler.linear(scale),
+          filled: filled,
+        );
+        await pump(
+          t,
+          scale,
+          Center(
+            child: SizedBox(
+              width: width(scale),
+              height: width(scale) + extent,
+              child: KGridCard(
+                filled: filled,
+                title: _long,
+                subtitle: 'Adele',
+                coverBuilder: (_, _) => const SizedBox(),
+              ),
+            ),
+          ),
+        );
+        final title = t.getSize(find.text(_long)).height;
+        final one = t.getSize(find.text('Adele')).height;
+        expect(title > one * 1.5, lines == 2, reason: '$scale $filled');
+      }
+    }
+  });
+
+  testWidgets('grid: card tiles widen from 150 %', (t) async {
+    for (final (scale, columns) in [(1.0, 2), (2.0, 1)]) {
+      await pump(
+        t,
+        scale,
+        CustomScrollView(
+          slivers: [
+            KCollectionGrid(
+              itemCount: 2,
+              mobileMinTileWidth: 150,
+              desktopMinTileWidth: 200,
+              itemBuilder: (_, i) => SizedBox(key: ValueKey(i)),
+            ),
+          ],
+        ),
+      );
+      final a = t.getTopLeft(find.byKey(const ValueKey(0)));
+      final b = t.getTopLeft(find.byKey(const ValueKey(1)));
+      expect(a.dy == b.dy, columns == 2);
+    }
+  });
+
   testWidgets('count row: sort group takes a second line at the end', (
     t,
   ) async {
