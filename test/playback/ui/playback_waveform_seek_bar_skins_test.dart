@@ -128,7 +128,6 @@ void main() {
       (_flatSkinSpec, false),
       (_followingFlatSpec, true),
     ]) {
-      var watched = 0;
       final skin = _skin(
         4,
         name: 'Flat',
@@ -142,16 +141,7 @@ void main() {
         seekStyles: FakeInstalledSeekStyles([skin]),
         overrides: [
           _fourMinutes,
-          waveformProvider.overrideWith((ref) async* {
-            watched++;
-            final now = await ref.watch(nowPlayingProvider.future);
-            yield WaveformView(
-              entryId: now.entryId,
-              levels: _levels,
-              durationMs: 240000,
-              status: WaveformStatus.ready,
-            );
-          }),
+          _waveformReady(),
           seekSkinLoaderProvider.overrideWithValue(FakeCodecFactory().loader()),
         ],
       );
@@ -162,7 +152,9 @@ void main() {
       final bar = tester.widget<KFlatStyledSeekBar>(
         find.byType(KFlatStyledSeekBar),
       );
-      expect(watched > 0, reads);
+      // The default style read it before; only a watched one is still alive.
+      await tester.pump();
+      expect(host.container.exists(waveformProvider), reads);
       expect(bar.levels, reads ? _levels : null);
     }
   });
