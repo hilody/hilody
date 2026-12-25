@@ -211,8 +211,8 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat` (`LyricsStyle`); no picker in the app yet |
-| `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble; not drawn yet |
+| `lyrics.style` | `list` | `list`, `chat` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
 | `lyrics.local_first` | `tag` | `tag`, `lrc` (`LocalFirst`) |
@@ -407,7 +407,8 @@ the previous availability. Errors are reported through `DictStatus`.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **Lyrics styles:** `LyricsBody` is the one place that picks the style
-  (`lyrics.style`); the lyrics on the cover and the bottom card stay the list.
+  (`lyrics.style`); the lyrics on the cover stay the list. The tall bottom card
+  follows the style (`DeckLyrics`), the one-line card does not.
   A style changes the shell of a row and where the sung line stands; seeking,
   manual scrolling, readings and translation are shared. The view is keyed by
   the style (and, for chat, the alignment), so a change rebuilds it at the sung
@@ -418,7 +419,12 @@ the previous availability. Errors are reported through `DictStatus`.
     music-only stretch of 3 s or more has a bubble that counts down. The foot
     of the sung bubble stands at 72 % of the height (a row too tall for that:
     its top at 12 %). A bubble only changes `onSurface` and `LyricsDimFloor`
-    for the words inside it.
+    for the words inside it. With `lyrics.chat_reply` on and a translation shown
+    under the lines (not replacing them), the translation is a second bubble,
+    every line is on the first side and the foot stands at 84 %; the two bubbles
+    are one button for a screen reader. The bottom card shows the sung line
+    alone in one bubble (and its reply of one row), without the label from
+    160 % text on.
 - **Phone Now Playing lyrics (`now_playing_lyric_line.dart`,
   `now_playing_deck_line.dart`, `lyrics_hidden_provider.dart`):** the setting
   `lyrics.now_playing_place` (`under` by default, `cover`, `title`, `card`)
@@ -449,11 +455,13 @@ the previous availability. Errors are reported through `DictStatus`.
   - Deep-link locations declared in `lib/src/lyrics/ui/lyrics_settings_link.dart`
     so `lyrics/` never imports `screens/`: `/settings/lyrics`,
     `?section=sources`, `?section=translation`, `/settings/lyrics/reading`,
-    `/settings/lyrics/now-playing` and `/settings/plugins?kind=lyrics`.
+    `/settings/lyrics/now-playing` and `/settings/plugins?kind=lyrics`;
+    `/settings/lyrics/style` (`LyricsStylePage`: one card per style, applied at
+    once with Undo) is a `SettingsPaths` constant only.
     `LyricsSettingsPage` waits for `lyricsSourcesLoadedProvider` (`revealReady`)
     before scrolling to a deep-linked section.
-  - Sections in order: `LyricsDisplaySection` (4 live pickers, a link to
-    transliteration settings, on the mobile shell the link to
+  - Sections in order: `LyricsDisplaySection` (a link to
+    `LyricsStylePage`, 4 live pickers, a link to transliteration settings, on the mobile shell the link to
     `LyricsNowPlayingPage`, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
     switch, `lyrics.local_first` picker, `SoonRow` auto-save),
     `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`
