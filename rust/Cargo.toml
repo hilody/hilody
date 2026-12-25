@@ -62,6 +62,8 @@ material-colors = { version = "=0.4.2", default-features = false, features = ["l
 # ID3 tag as junk for at most 1 MiB, so an MP3 with a large cover would be
 # unsupported. 0.6 API (`next_packet() -> Result<Option<Packet>>`), not 0.5.
 symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "flac", "ogg", "vorbis", "aac", "alac", "isomp4", "pcm", "wav", "id3v2"] }
+# Forward FFT for the spectrum bars (pure Rust on rustfft, MIT).
+realfft = "=3.5.1"
 # Title language detection. 0.18.0 declares no rust-version and compiles on 1.89.
 whatlang = "=0.18.0"
 # Ed25519 signature verification for the remote dictionary catalog (`dicts.json.sig`).

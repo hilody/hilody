@@ -1,11 +1,14 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/equalizer.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:hilody/src/playback/domain/spectrum.dart';
 import 'package:hilody/src/playback/state/equalizer_sync.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/spectrum_providers.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_curve.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_graph.dart';
 import 'package:hilody/src/playback/ui/equalizer/equalizer_page.dart';
@@ -45,6 +48,8 @@ Future<EqualizerHost> openEqualizer(
   Size size = phone,
   double textScale = 1,
   bool play = true,
+  Spectrum? spectrum,
+  Override? spectrumOverride,
 }) async {
   final engine = FakeAudioEngine();
   final ui = await pumpWithPlayer(
@@ -59,6 +64,8 @@ Future<EqualizerHost> openEqualizer(
     textScale: textScale,
     play: play,
     overrides: [
+      // No native decode in a widget test.
+      spectrumOverride ?? spectrumProvider.overrideWith((ref) => spectrum),
       equalizerSyncProvider.overrideWith((ref) {
         final sync = EqualizerSync(settings: ref.read(settingsStoreProvider))
           ..attach(engine);

@@ -28,6 +28,7 @@
 // Section: imports
 
 use crate::api::dictionary::*;
+use crate::api::spectrum::*;
 use crate::api::text::*;
 use crate::api::waveform::*;
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
@@ -42,7 +43,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1500324651;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1594132480;
 
 // Section: executor
 
@@ -199,6 +200,83 @@ fn wire__crate__api__text__RomanizeJob_new_impl(
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::text::RomanizeJob::new())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__spectrum__SpectrumJob_cancel_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SpectrumJob_cancel",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::spectrum::SpectrumJob::cancel(&*api_that_guard);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__spectrum__SpectrumJob_new_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "SpectrumJob_new",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::spectrum::SpectrumJob::new())?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1031,6 +1109,57 @@ let api_stream = decode_DartFn_Inputs_plugin_stream_call_Output_plugin_stream_re
                     })().await)
                 } })
 }
+fn wire__crate__api__spectrum__track_spectrum_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "track_spectrum",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_job = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::NativeError>((move || {
+                    let mut api_job_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_job, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_job_guard = Some(api_job.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_job_guard = api_job_guard.unwrap();
+                    let output_ok =
+                        crate::api::spectrum::track_spectrum(api_path, &*api_job_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__text__unload_text_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1238,6 +1367,9 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RomanizeJob>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WaveformJob>
 );
 
@@ -1266,6 +1398,16 @@ impl SseDecode for RomanizeJob {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <RustOpaqueMoi<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RomanizeJob>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for SpectrumJob {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
@@ -1301,6 +1443,16 @@ impl SseDecode
 
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RomanizeJob>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2294,6 +2446,18 @@ impl SseDecode for crate::api::text::RubySpanDto {
     }
 }
 
+impl SseDecode for crate::api::spectrum::SpectrumDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_bands = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_durationMs = <u32>::sse_decode(deserializer);
+        return crate::api::spectrum::SpectrumDto {
+            bands: var_bands,
+            duration_ms: var_durationMs,
+        };
+    }
+}
+
 impl SseDecode for crate::api::lyrics::SyncedLyricLineDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2465,49 +2629,50 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        9 => wire__crate__api__plugin_runtime__check_plugin_script_impl(
+        11 => wire__crate__api__plugin_runtime__check_plugin_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        10 => wire__crate__api__covers__cover_colors_for_impl(port, ptr, rust_vec_len, data_len),
-        11 => {
+        12 => wire__crate__api__covers__cover_colors_for_impl(port, ptr, rust_vec_len, data_len),
+        13 => {
             wire__crate__api__tags__detect_title_languages_impl(port, ptr, rust_vec_len, data_len)
         }
-        13 => {
+        15 => {
             wire__crate__api__covers__extract_covers_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        14 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
-        16 => {
+        16 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
+        18 => {
             wire__crate__api__dictionary__install_dictionary_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__text__load_ja_dictionary_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__text__load_zh_dictionary_impl(port, ptr, rust_vec_len, data_len),
-        21 => {
+        19 => wire__crate__api__text__load_ja_dictionary_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__text__load_zh_dictionary_impl(port, ptr, rust_vec_len, data_len),
+        23 => {
             wire__crate__api__covers__prepare_cover_preview_impl(port, ptr, rust_vec_len, data_len)
         }
-        22 => {
+        24 => {
             wire__crate__api__lyrics__read_embedded_lyrics_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
+        25 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
+        30 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__text__unload_text_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__spectrum__track_spectrum_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__text__unload_text_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2524,15 +2689,17 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__dictionary__DictionaryJob_new_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__text__RomanizeJob_cancel_impl(ptr, rust_vec_len, data_len),
         4 => wire__crate__api__text__RomanizeJob_new_impl(ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__waveform__WaveformJob_cancel_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__waveform__WaveformJob_new_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__plugin_runtime__begin_plugin_job_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__plugin_runtime__cancel_plugin_job_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__text__dictionary_format_version_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__text__reading_version_impl(ptr, rust_vec_len, data_len),
-        25 => {
+        5 => wire__crate__api__spectrum__SpectrumJob_cancel_impl(ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__spectrum__SpectrumJob_new_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__waveform__WaveformJob_cancel_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__waveform__WaveformJob_new_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__plugin_runtime__begin_plugin_job_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__plugin_runtime__cancel_plugin_job_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__text__dictionary_format_version_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__text__reading_version_impl(ptr, rust_vec_len, data_len),
+        27 => {
             wire__crate__api__plugin_runtime__reset_plugin_runtime_impl(ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -2567,6 +2734,21 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<
 
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<RomanizeJob>> for RomanizeJob {
     fn into_into_dart(self) -> FrbWrapper<RomanizeJob> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<SpectrumJob> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<SpectrumJob> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<SpectrumJob>> for SpectrumJob {
+    fn into_into_dart(self) -> FrbWrapper<SpectrumJob> {
         self.into()
     }
 }
@@ -3342,6 +3524,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::text::RubySpanDto>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::spectrum::SpectrumDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.bands.into_into_dart().into_dart(),
+            self.duration_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::spectrum::SpectrumDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::spectrum::SpectrumDto>
+    for crate::api::spectrum::SpectrumDto
+{
+    fn into_into_dart(self) -> crate::api::spectrum::SpectrumDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::lyrics::SyncedLyricLineDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3496,6 +3699,13 @@ impl SseEncode for RomanizeJob {
     }
 }
 
+impl SseEncode for SpectrumJob {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
 impl SseEncode for WaveformJob {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3523,6 +3733,17 @@ impl SseEncode
 
 impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RomanizeJob>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4325,6 +4546,14 @@ impl SseEncode for crate::api::text::RubySpanDto {
     }
 }
 
+impl SseEncode for crate::api::spectrum::SpectrumDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u8>>::sse_encode(self.bands, serializer);
+        <u32>::sse_encode(self.duration_ms, serializer);
+    }
+}
+
 impl SseEncode for crate::api::lyrics::SyncedLyricLineDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4452,6 +4681,7 @@ mod io {
 
     use super::*;
     use crate::api::dictionary::*;
+    use crate::api::spectrum::*;
     use crate::api::text::*;
     use crate::api::waveform::*;
     use flutter_rust_bridge::for_generated::byteorder::{
@@ -4493,6 +4723,20 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_hilody_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_hilody_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_hilody_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
         ptr: *const std::ffi::c_void,
     ) {
@@ -4519,6 +4763,7 @@ mod web {
 
     use super::*;
     use crate::api::dictionary::*;
+    use crate::api::spectrum::*;
     use crate::api::text::*;
     use crate::api::waveform::*;
     use flutter_rust_bridge::for_generated::byteorder::{
@@ -4559,6 +4804,20 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RomanizeJob>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSpectrumJob(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SpectrumJob>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]
