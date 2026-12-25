@@ -409,8 +409,10 @@ the previous availability. Errors are reported through `DictStatus`.
   text it already draws), on the lyrics screen, the desktop tab and the cover.
   Lines without word times are built as before; reduced motion sweeps nothing.
   - `LyricClock` runs the reported position on by the playback speed, at most
-    1 s past a report. It never goes back for a difference under 300 ms; after
-    a larger jump, a press of play or a wait for sound it stands until a later
+    1 s past a report. While playing, what is shown never goes back for a
+    difference within 300 ms, also after a press of play, a wait for sound or
+    the last word; paused or loading, it takes the reported position. After a
+    larger jump, a press of play or a wait for sound it stands until a later
     report. It ticks only while the watched range is being played.
   - Unsung text is at 65 % (80 % over the cover). Furigana is swept with its
     base text; the reading line under it follows `readingSweep` (segment

@@ -13,7 +13,7 @@ typedef LyricRange = ({Duration from, Duration to});
 /// The position of the queue entry [entryId], run on between the player's
 /// reports so words can be swept every frame.
 ///
-/// It never goes back for a small correction, and after a jump, a press of
+/// While playing it never goes back for a difference within 300 ms, and after a jump, a press of
 /// play or a wait for sound it stands still until the next report shows the
 /// song moving. Its ticker runs only while [watch]'s range is being played.
 class LyricClock extends ValueNotifier<Duration> {
@@ -85,6 +85,14 @@ class LyricClock extends ValueNotifier<Duration> {
     value = at;
   }
 
+  /// [_set] while playing: a report only a little behind what is shown keeps
+  /// that, and the clock stands until the song catches up.
+  void _follow(Duration at) {
+    final shown = value;
+    _set(at);
+    if (at < shown && shown - at <= _jump) value = shown;
+  }
+
   void _onReport(PlaybackPosition? report) {
     if (report == null || report.entryId != entryId) return;
     final at = report.position;
@@ -97,18 +105,16 @@ class LyricClock extends ValueNotifier<Duration> {
     } else if (_held) {
       // Only a small step forward shows the song moving again.
       _held = at < before || at - before > _longestAhead;
-      _set(at);
-    } else if (_ticker.isActive
-        ? (at - value).abs() > _jump
-        : at < before || at - before > _longestAhead) {
-      _held = true;
-      _set(at);
-    } else if (_ticker.isActive) {
+      _follow(at);
+    } else if (_ticker.isActive && (at - value).abs() <= _jump) {
       _base = value + (at - value) * _correction;
       _ahead = Duration.zero;
       if (_base > value) value = _base;
     } else {
-      _set(at);
+      _held = _ticker.isActive
+          ? true
+          : (at < before && value - at > _jump) || at - before > _longestAhead;
+      _follow(at);
     }
     _run();
   }

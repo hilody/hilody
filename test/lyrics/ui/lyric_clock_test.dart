@@ -189,4 +189,47 @@ void main() {
     await run(tester, 200);
     expect(clock.value, _ms(2300));
   });
+
+  final pauses = <String, (void Function(), void Function())>{
+    'play is pressed': (
+      () => playback.playing.value = false,
+      () => playback.playing.value = true,
+    ),
+    'loading ends': (
+      () => playback.loading.value = LoadingKind.stalled,
+      () => playback.loading.value = LoadingKind.none,
+    ),
+  };
+  for (final MapEntry(key: name, value: (stop, resume)) in pauses.entries) {
+    testWidgets('a report a little behind after $name takes nothing back', (
+      tester,
+    ) async {
+      await open(tester);
+      await run(tester, 200);
+      stop();
+      await tester.pump();
+      resume();
+      await tester.pump();
+      playback.report(2050);
+      await tester.pump();
+      expect(clock.value, _ms(2200));
+      // It runs on once the song has caught up.
+      await run(tester, 300);
+      expect(clock.value, _ms(2350));
+    });
+  }
+
+  testWidgets(
+    'a report a little behind past the last word takes nothing back',
+    (tester) async {
+      await open(tester);
+      clock.watch((from: _ms(1000), to: _ms(2300)));
+      await run(tester, 400);
+      expect(scheduled(), isFalse);
+      playback.report(2250);
+      await tester.pump();
+      expect(clock.value, _ms(2300));
+      expect(scheduled(), isFalse);
+    },
+  );
 }
