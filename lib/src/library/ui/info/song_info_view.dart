@@ -209,8 +209,17 @@ class _LoadedState extends ConsumerState<_Loaded> {
         openSongInfoLink(context, ref.read(linkOpenerProvider), url),
       ),
       copied: (text) => showAppSnackBar(context, l10n.libraryInfoCopied(text)),
+      copyFailed: () => showAppSnackBar(context, l10n.libraryMenuCopyFailed),
       copyPath: () {
-        if (path != null) runner.run(MenuAction.copy(path));
+        if (path == null) return;
+        unawaited(
+          copyText(
+            context,
+            path,
+            done: l10n.tagEditCopied,
+            failed: l10n.libraryMenuCopyFailed,
+          ),
+        );
       },
       goFolder: () {
         if (details.folder case final folder?) {

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +11,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/playlists/playlist_models.dart';
 import '../../../library/ui/add_to_playlist/add_to_playlist.dart';
 import '../../../library/ui/info/song_info_web_actions.dart'
-    show openSongInfoLink;
+    show copySongInfoLink, openSongInfoLink;
 import '../../../library/ui/membership/favorite_flows.dart';
 import '../../../library/ui/membership/remove_from_library_flow.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
@@ -206,18 +205,8 @@ class OnlineMenuActions {
   }
 
   /// Puts [url] on the clipboard and says so.
-  Future<void> copyLink(BuildContext context, String url) async {
-    final l10n = AppLocalizations.of(context);
-    try {
-      await Clipboard.setData(ClipboardData(text: url));
-    } on Object catch (e) {
-      _log.warning('copy failed: ${e.runtimeType}');
-      if (context.mounted) showAppSnackBar(context, l10n.libraryMenuCopyFailed);
-      return;
-    }
-    if (!context.mounted) return;
-    showAppSnackBar(context, l10n.onlineMenuLinkCopied);
-  }
+  Future<void> copyLink(BuildContext context, String url) =>
+      copySongInfoLink(context, url);
 
   /// Hands [url] to the system browser; says so when it cannot.
   Future<void> openLink(BuildContext context, String url) =>
