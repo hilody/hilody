@@ -184,6 +184,11 @@ accounts, `cloudAppOverrides` in `lib/hilody.dart`):
 | extension | app | `LocalCopies`, `LocalCopiesUi` |
 | app | extension | `TrackBytes` (`trackBytesProvider`), `networkCostProvider`, `StartupContext` |
 
+An extension that drives the app from outside its UI reaches the player, the
+library lists, covers, lyrics, waveforms, the seek bar look and
+`outsideListensProvider` through one export group of `lib/hilody.dart`, pinned
+by `test/extension/outside_control_exports_test.dart`.
+
 Each public module splits its registration by concern (`*_registration.dart`)
 and uses the DAG (not the registry) for direct cross-module composition.
 
