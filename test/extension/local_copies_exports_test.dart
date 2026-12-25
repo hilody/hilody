@@ -49,6 +49,7 @@ void main() {
 
   test('an extension reaches what it draws the three places with', () {
     expect(<Type>[
+      AlbumCard,
       AlbumSummary,
       AlbumTile,
       DayHeaderBar,
@@ -57,16 +58,35 @@ void main() {
       HomeShelf,
       LibraryLocations,
       LibraryTab,
+      MenuAction,
+      MenuHeader,
+      MenuImage,
+      MenuItemId,
+      MenuItemSpec,
+      MenuSpec,
+      PageLayerScope,
       PlayContext,
       PlayShuffleButtons,
+      PlaylistCover,
       PlaylistSummary,
       PlaylistTile,
       SelectionInsetSliver,
+      SongGridCard,
       SongTile,
+      TrackArt,
       TrackId,
       TrackInfo,
     ], isNotEmpty);
     expect(homeStoreProvider, isNotNull);
+    for (final function in <Function>[
+      addToPlaylistRow,
+      foldDiacritics,
+      openMenu,
+      playAll,
+      shuffleAll,
+    ]) {
+      expect(function, isNotNull);
+    }
     expect(playlistsProvider, isNotNull);
     expect(historyDayLabel, isNotNull);
     expect(libraryGutter, isNotNull);

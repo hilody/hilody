@@ -124,6 +124,7 @@ export 'src/playback/state/playback_data_providers.dart'
 
 // What the Offline tab, the Home shelf and the Settings block of an extension
 // are built from. Filter field, shelf, cards and notices come from hilody_ui.
+export 'src/foundation/text/text_fold.dart' show foldDiacritics;
 export 'src/library/domain/browse/browse_items.dart' show AlbumSummary;
 export 'src/library/domain/library_tabs.dart' show LibraryTab;
 export 'src/library/domain/playlists/playlist_models.dart' show PlaylistSummary;
@@ -133,20 +134,30 @@ export 'src/library/state/playlists/playlist_providers.dart'
 export 'src/library/ui/browse/day_header_bar.dart' show DayHeaderBar;
 export 'src/library/ui/browse/library_list_scaffold.dart'
     show libraryBarGutter, libraryGutter, libraryRowGutter;
+export 'src/library/ui/browse/page_layer_scope.dart' show PageLayerScope;
+export 'src/library/ui/browse/play_actions.dart' show playAll, shuffleAll;
 export 'src/library/ui/browse/play_shuffle_buttons.dart'
     show PlayShuffleButtons;
-export 'src/library/ui/collections/album_tile.dart' show AlbumTile;
+export 'src/library/ui/collections/album_tile.dart' show AlbumCard, AlbumTile;
 export 'src/library/ui/history/history_labels.dart' show historyDayLabel;
 export 'src/library/ui/history/history_line_metrics.dart'
     show HistoryLineMetrics;
 export 'src/library/ui/library_locations.dart' show LibraryLocations;
 export 'src/library/ui/library_settings_links.dart'
     show librarySettingsOfflineLocation;
+export 'src/library/ui/menus/menu_actions.dart' show MenuAction;
+export 'src/library/ui/menus/menu_items.dart' show addToPlaylistRow;
+export 'src/library/ui/menus/menu_model.dart'
+    show MenuHeader, MenuImage, MenuItemId, MenuItemSpec, MenuSpec;
+export 'src/library/ui/menus/open_menu.dart' show openMenu;
+export 'src/library/ui/playlist_common/playlist_cover.dart' show PlaylistCover;
 export 'src/library/ui/playlists/list/playlist_tile.dart' show PlaylistTile;
 export 'src/library/ui/selection/selection_inset.dart'
     show SelectionInsetSliver;
+export 'src/library/ui/songs/song_grid_card.dart' show SongGridCard;
 export 'src/library/ui/songs/song_tile.dart' show SongTile;
 export 'src/media/domain/play_context.dart';
+export 'src/media/domain/track_art.dart' show TrackArt;
 export 'src/media/domain/track_id.dart' show TrackId;
 export 'src/media/domain/track_info.dart' show TrackInfo;
 export 'src/screens/home/ui/home_shelf.dart' show HomeCardKind, HomeShelf;
