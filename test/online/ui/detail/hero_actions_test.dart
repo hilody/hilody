@@ -10,6 +10,7 @@ import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/state/actions/online_radio.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
@@ -185,6 +186,7 @@ void main() {
     );
     expect(_row(_l10n.libraryMenuPlayNext), findsOneWidget);
     expect(_row(_l10n.libraryMenuAddToQueue), findsOneWidget);
+    expect(find.byIcon(KIcons.startRadio), findsOneWidget);
   });
 
   testWidgets('no related script, no radio row', (tester) async {
