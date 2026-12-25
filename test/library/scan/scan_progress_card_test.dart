@@ -88,9 +88,8 @@ void main() {
     await tester.pump();
   }
 
-  double? bar(WidgetTester tester) => tester
-      .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-      .value;
+  double? bar(WidgetTester tester) =>
+      tester.widget<KProgressBar>(find.byType(KProgressBar)).value;
 
   testWidgets('shows nothing before the first status and while idle', (
     tester,

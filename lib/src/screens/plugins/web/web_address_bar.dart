@@ -118,7 +118,7 @@ class WebAddressBar extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   label: l10n.pluginsWebAddress,
-                  // a borderless line inside the 40 dp address pill; both shared fields draw their own box
+                  // reuse-ok: raw-text-field: a borderless line inside the 40 dp address pill; both shared fields draw their own box
                   child: TextField(
                     controller: controller,
                     autofocus: true,
@@ -127,7 +127,14 @@ class WebAddressBar extends StatelessWidget {
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.go,
                     style: text,
-                    decoration: const InputDecoration.collapsed(hintText: null),
+                    // Every border: the theme's would show for the focus.
+                    decoration: const InputDecoration(
+                      isCollapsed: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
                     onSubmitted: onSubmit,
                     // Enter must not drop the focus: a refused address stays.
                     onEditingComplete: () {},

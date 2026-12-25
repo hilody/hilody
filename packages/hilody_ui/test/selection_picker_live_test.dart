@@ -224,6 +224,10 @@ void main() {
         await tester.tap(find.text('Add model'));
         await tester.pumpAndSettle();
         expect(find.text('At most 50'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text('At most 50')),
+          isSemantics(isLiveRegion: true),
+        );
 
         c.added = const SelectionActionResult.close();
         await tester.tap(find.text('Add model'));

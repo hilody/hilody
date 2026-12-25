@@ -75,7 +75,8 @@ class _LyricsPreviewBlockState extends State<LyricsPreviewBlock> {
         child: InkWell(
           onTap: widget.onOpen,
           onFocusChange: (v) => setState(() => _focused = v),
-          hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+          hoverColor: KRowColors.hover(scheme.onSurface),
+          highlightColor: KRowColors.press(scheme.onSurface),
           child: ExcludeSemantics(
             child: Container(
               constraints: const BoxConstraints(minHeight: KLayout.minTarget),

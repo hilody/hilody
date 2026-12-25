@@ -7,4 +7,4 @@ const IconData onlineFillQueryIcon = KIcons.fillQuery;
 const IconData onlineOfflineIcon = KIcons.offlineNetwork;
 const IconData onlineServerDownIcon = KIcons.serverUnreachable;
 const IconData onlineRateLimitedIcon = KIcons.rateLimited;
-const IconData onlineErrorIcon = KIcons.offline;
+const IconData onlineErrorIcon = KIcons.errorCircle;

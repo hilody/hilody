@@ -491,7 +491,11 @@ class WebViewSession extends ChangeNotifier {
               !url.isScheme('https')) {
             return;
           }
-          final kind = _errorKind(error.type);
+          // Android calls it a failed host lookup.
+          final offline = error.description.contains(
+            'ERR_INTERNET_DISCONNECTED',
+          );
+          final kind = offline ? WebErrorKind.offline : _errorKind(error.type);
           if (kind != null) _fail(url, kind);
         },
         // Asked instead of loading when ⟳ would send a form again. It is not

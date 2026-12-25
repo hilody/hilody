@@ -93,6 +93,17 @@ void main() {
   });
 
   test(
+    'a summary that cannot be read throws, a missing plugin is null',
+    () async {
+      await installDemo();
+      final remover = h.actions.remover;
+      expect(await remover.removeSummary('plugin-${'0' * 32}'), isNull);
+      await h.db.close();
+      await expectLater(remover.removeSummary(id), throwsA(anything));
+    },
+  );
+
+  test(
     'a remove while an update is on its way wins; the update finds it gone',
     () async {
       final repo = await h.addRepo({'netease': {}});

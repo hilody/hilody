@@ -158,7 +158,6 @@ class _SelectFieldEditorState extends State<SelectFieldEditor>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     final field = widget.field;
     final selected = field.options
         .where((o) => o.value == _selected)
@@ -206,8 +205,7 @@ class _SelectFieldEditorState extends State<SelectFieldEditor>
                 ],
               ],
             ),
-            if (error != null)
-              Text(error, style: text.bodySmall?.copyWith(color: scheme.error)),
+            if (error != null) KErrorLine(error),
           ],
         ),
       ),

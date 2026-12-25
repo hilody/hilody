@@ -101,7 +101,7 @@ class _PickerPreviewState extends ConsumerState<PickerPreview> {
     );
     return switch (fetch?.phase) {
       BodyFetchPhase.failed => _Note(
-        icon: KIcons.offline,
+        icon: KIcons.errorCircle,
         message: l10n.lyricsPickerPreviewFailed,
         padding: widget.padding,
         error: true,

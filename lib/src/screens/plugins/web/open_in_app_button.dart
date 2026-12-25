@@ -163,6 +163,7 @@ class _PluginChoices extends ConsumerWidget {
         Flexible(
           child: ListView(
             shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: KSpace.x4),
             children: [
               for (final target in targets)
                 for (final row in rows.where(
@@ -176,10 +177,10 @@ class _PluginChoices extends ConsumerWidget {
                     ),
                     title: Text(target.name),
                     subtitle: Text(
-                      l10n.pluginsPageByline(
-                        row.author ?? l10n.pluginsAuthorUnknown,
-                        row.version,
-                      ),
+                      l10n.pluginsPageByline(switch (row.author ?? '') {
+                        '' => l10n.pluginsAuthorUnknown,
+                        final author => l10n.pluginsPkgAuthorDeclared(author),
+                      }, row.version),
                     ),
                     opensMore: true,
                     onTap: () => Navigator.of(context).pop(target.installId),

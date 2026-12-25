@@ -64,6 +64,9 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
 
   late WebViewSession _session;
 
+  /// The address the session started with.
+  late Uri _opening;
+
   /// The address field's text while it is edited; null shows the host.
   TextEditingController? _editing;
 
@@ -97,7 +100,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   }
 
   WebViewSession _newSession(Uri url) => WebViewSession(
-    url: url,
+    url: _opening = url,
     onDialog: _questions.ask,
     onDownload: (url) => unawaited(_offerDownload(url)),
   )..addListener(_onSession);
@@ -162,7 +165,7 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   /// page, else the one being opened.
   Uri get _shown {
     final state = _session.state;
-    return (state.error != null ? state.errorUrl : state.url) ?? widget.url;
+    return (state.error != null ? state.errorUrl : state.url) ?? _opening;
   }
 
   void _edit() {
@@ -171,7 +174,8 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
       () => _editing = TextEditingController.fromValue(
         TextEditingValue(
           text: url,
-          selection: TextSelection(baseOffset: 0, extentOffset: url.length),
+          // Ends at the start, so that a long address shows its start.
+          selection: TextSelection(baseOffset: url.length, extentOffset: 0),
         ),
       ),
     );
@@ -368,10 +372,10 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
             top: 0,
             left: 0,
             right: 0,
-            child: LinearProgressIndicator(
+            child: KProgressBar(
               value: state.progress / 100,
-              minHeight: _progressHeight,
-              semanticsLabel: AppLocalizations.of(context).pluginsWebLoading,
+              thickness: _progressHeight,
+              semanticLabel: AppLocalizations.of(context).pluginsWebLoading,
             ),
           ),
       ],

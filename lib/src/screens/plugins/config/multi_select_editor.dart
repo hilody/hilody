@@ -113,7 +113,7 @@ class _MultiSelectEditorState extends State<MultiSelectEditor>
           ),
         ),
         if (error != null)
-          FieldErrorLine(error)
+          KErrorLine(error, padding: const EdgeInsets.only(top: KSpace.x1))
         else if (full)
           Padding(
             padding: const EdgeInsets.only(top: KSpace.x1),

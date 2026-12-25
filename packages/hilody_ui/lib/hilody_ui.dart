@@ -28,6 +28,8 @@ export 'src/widgets/app_snack_bar.dart'
 export 'src/widgets/app_snack_bar_countdown.dart' show showCountdownSnackBar;
 export 'src/widgets/collections/collection_widgets.dart';
 export 'src/widgets/fast_scroll/fast_scroll.dart';
+export 'src/widgets/form/k_field_escape.dart';
+export 'src/widgets/form/k_error_line.dart';
 export 'src/widgets/form/k_field_rows.dart';
 export 'src/widgets/form/k_latin_input.dart';
 export 'src/widgets/form/k_number_spec.dart';
@@ -109,6 +111,7 @@ export 'src/widgets/k_ruby_text.dart' show KRubySpan, KRubyText;
 export 'src/widgets/k_ruler.dart' show KRuler;
 export 'src/widgets/k_inline_reveal.dart';
 export 'src/widgets/k_slider.dart';
+export 'src/widgets/k_spinner.dart';
 export 'src/widgets/k_picker_field.dart';
 export 'src/widgets/k_progress_bar.dart';
 export 'src/widgets/k_segmented.dart';

@@ -120,6 +120,7 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _onKey,
+        // reuse-ok: raw-text-field: the page's search box, submitted by the keyboard
         child: TextField(
           controller: widget.controller,
           focusNode: widget.focusNode,

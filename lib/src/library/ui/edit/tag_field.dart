@@ -391,6 +391,7 @@ class _TagFieldState extends State<TagField> {
     final theme = Theme.of(context);
     final error = widget.error;
     final mark = widget.changedMark;
+    // reuse-ok: raw-text-field: a labelled field with suggestions
     final field = TextField(
       controller: widget.controller,
       focusNode: _focus,

@@ -86,6 +86,11 @@ void main() {
     expect(find.text('Website data cleared'), findsOneWidget);
     expect(rig.web.views, hasLength(2));
     expect(rig.web.views.first.disposed, isTrue);
+    // Still the address it comes back to, not the plugin's own page.
+    expect(
+      find.bySemanticsLabel('Page address: ${homeUrl}a, tap to edit'),
+      findsOneWidget,
+    );
     rig.web.log.clear();
     rig.view.create();
     await rig.settle();

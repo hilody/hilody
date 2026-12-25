@@ -175,7 +175,7 @@ class CoverSwipe extends ChangeNotifier {
       _x
           .animateTo(
             sign * _step,
-            duration: KMotion.fast,
+            duration: KMotion.duration(context, KMotion.fast),
             curve: Curves.easeOut,
           )
           .then((_) => _disposed ? null : flush()),

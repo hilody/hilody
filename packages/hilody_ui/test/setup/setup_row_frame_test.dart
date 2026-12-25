@@ -46,6 +46,20 @@ void main() {
     );
   });
 
+  testWidgets('hover and press use the row strengths', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(const SetupRowFrame(title: Text('Row'), onTap: _noop)),
+    );
+    final ink = Theme.of(tester.element(find.text('Row')))
+        .colorScheme
+        .onSurface;
+    final well = tester.widget<InkWell>(find.byType(InkWell));
+    expect(well.hoverColor, ink.withValues(alpha: 0.08));
+    expect(well.highlightColor, ink.withValues(alpha: 0.10));
+    expect(well.focusColor, ink.withValues(alpha: 0.10));
+  });
+
   testWidgets('a disabled frame is dimmed and reports disabled', (
     tester,
   ) async {

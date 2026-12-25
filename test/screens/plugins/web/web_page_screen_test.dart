@@ -120,6 +120,16 @@ void main() {
     await rig.settle();
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, '${homeUrl}a?q=1');
+    // Selected towards the start, which is what a long address shows.
+    expect(field.controller!.selection.start, 0);
+    expect(field.controller!.selection.extentOffset, 0);
+    expect(field.controller!.selection.end, '${homeUrl}a?q=1'.length);
+    // The pill is the only border.
+    final decoration = tester
+        .widget<InputDecorator>(find.byType(InputDecorator))
+        .decoration;
+    expect(decoration.focusedBorder, InputBorder.none);
+    expect(decoration.enabledBorder, InputBorder.none);
     // The page moving on keeps what is in the field.
     await rig.commit('${homeUrl}b');
     expect(field.controller!.text, '${homeUrl}a?q=1');

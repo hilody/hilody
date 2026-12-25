@@ -413,6 +413,21 @@ void main() {
     }
   });
 
+  testWidgets('a lookup that failed without a network is offline', (
+    tester,
+  ) async {
+    final session = await open(tester);
+    params().onReceivedError!(
+      controller(),
+      WebResourceRequest(url: WebUri(_home), isForMainFrame: true),
+      WebResourceError(
+        type: WebResourceErrorType.HOST_LOOKUP,
+        description: 'net::ERR_INTERNET_DISCONNECTED',
+      ),
+    );
+    expect(session.state.error, WebErrorKind.offline);
+  });
+
   testWidgets('a bad certificate of another host changes nothing', (
     tester,
   ) async {
