@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 import 'package:hilody/src/playback/domain/play_failure.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -353,6 +354,51 @@ void main() {
       await tester.tap(find.text('Allow'));
       await tester.pumpAndSettle();
       expect(port.requests, 1);
+    });
+
+    Future<FakeMediaPermissions> tapAllow(
+      WidgetTester tester,
+      MediaPermissionState before,
+      MediaPermissionState now,
+    ) async {
+      final port = FakeMediaPermissions(before);
+      final container = ProviderContainer(
+        overrides: [mediaPermissionsProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      // The cached state is read before it changes outside the app.
+      await container.read(mediaPermissionStateProvider.future);
+      port.state = now;
+      await _show(
+        tester,
+        stop(PlayFailureKind.noPermission),
+        container: container,
+      );
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      return port;
+    }
+
+    testWidgets('Allow asks even when the cached state says granted', (
+      tester,
+    ) async {
+      final port = await tapAllow(
+        tester,
+        FakeMediaPermissions.granted,
+        FakeMediaPermissions.missing,
+      );
+      expect((port.requests, port.settingsOpened), (1, 0));
+    });
+
+    testWidgets('Allow opens the settings when refused for good', (
+      tester,
+    ) async {
+      final port = await tapAllow(
+        tester,
+        FakeMediaPermissions.blocked,
+        FakeMediaPermissions.blocked,
+      );
+      expect(port.settingsOpened, 1);
     });
 
     testWidgets('both show, and the second one plays on', (tester) async {
