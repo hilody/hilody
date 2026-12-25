@@ -15331,6 +15331,25 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String cloudUnsupported(Object name) {
+    return 'Bản này không hỗ trợ · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'Bản Hilody này không hỗ trợ tài khoản “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'Bản Hilody này không hỗ trợ loại tài khoản này.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'Tài khoản “$name” cần Hilody Pro.';
+  }
+
+  @override
   String get cloudTags => 'Chưa đọc tag';
 
   @override

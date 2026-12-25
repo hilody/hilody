@@ -16550,6 +16550,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String cloudUnsupported(Object name) {
+    return 'Not supported in this version · $name';
+  }
+
+  @override
+  String cloudUnsupportedTap(Object name) {
+    return 'This version of Hilody doesn’t support the account “$name”.';
+  }
+
+  @override
+  String get cloudUnsupportedKind =>
+      'This version of Hilody doesn’t support this type of account.';
+
+  @override
+  String cloudNeedsProTap(Object name) {
+    return 'The account “$name” needs Hilody Pro.';
+  }
+
+  @override
   String get cloudTags => 'Tags not read yet';
 
   @override
