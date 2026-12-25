@@ -17,5 +17,6 @@ import UIKit
     }
     LinkChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
     NetworkCostChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
+    WebDataChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
   }
 }

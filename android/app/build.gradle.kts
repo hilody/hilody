@@ -74,3 +74,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // WebDataChannel. The same version the WebView plugin asks for.
+    implementation("androidx.webkit:webkit:1.14.0")
+}
