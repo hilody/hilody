@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart' show ColorScheme;
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../extension/domain/cloud_source_block.dart';
@@ -74,6 +75,10 @@ class TrackBlock {
   /// Optional non-blocking side effect run when a blocked row is tapped (for
   /// example a throttled background check of a gone row).
   final VoidCallback? onBlockedTap;
+
+  /// Colour of [line] outside a card (player bars, Now Playing).
+  Color colorOn(ColorScheme scheme) =>
+      broken ? scheme.error : scheme.onSurfaceVariant;
 
   /// Told by the player (or a scan), not by the source: a retry hides it.
   final bool fromFailure;

@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/track_art.dart';
+import '../../media/domain/track_lines.dart';
+import '../../playback/state/play_failure_providers.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/track_info_providers.dart';
 import '../../playback/ui/play_pause_button.dart';
 import '../../playback/ui/playback_time_label.dart';
+import '../../playback/ui/track_block.dart';
 import '../../playback/ui/track_cover.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_entries.dart';
 import '../../playback/ui/transport_buttons.dart';
@@ -110,6 +113,9 @@ class _TrackPart extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final failure = ref.watch(currentFailureProvider);
+    final why = failure == null ? null : failureBlock(l10n, failure);
+    final line = why?.line ?? (info == null ? '' : trackArtistLine(info));
     return Row(
       children: [
         Tooltip(
@@ -139,13 +145,13 @@ class _TrackPart extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
-              if (info?.artist != null)
+              if (line.isNotEmpty)
                 Text(
-                  info!.artist!,
+                  line,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                    color: why?.colorOn(scheme) ?? scheme.onSurfaceVariant,
                   ),
                 ),
             ],
