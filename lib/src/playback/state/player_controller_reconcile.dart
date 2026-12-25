@@ -103,10 +103,11 @@ extension _Reconcile on PlayerController {
           }
           // Second way out should `core-idle` be wrong: a tick past the
           // progress mark, with no seek pending and the engine playing, is
-          // sound. A tick at a seek's target proves nothing.
-          final seekPending = _seekTarget != null;
+          // sound. A tick at a seek's target proves nothing; the one that
+          // passes it ends the seek and counts.
           final moved = p > _progressPos;
           if (_staleAfterSeek(p)) return;
+          final seekPending = _seekTarget != null;
           if (_jumpedAhead(p)) return _checkJump();
           _position = p;
           if (p > _furthest) _furthest = p;

@@ -365,11 +365,11 @@ void main() {
       }
 
       // An output with latency reports the target, then slightly less.
-      for (final (name, from, to) in [
-        ('forward', 10000, 120000),
-        ('back', 10000, 4000),
-        ('a little back', 10000, 9500),
-        ('near the end', 10000, 199500),
+      for (final (name, to) in [
+        ('forward', 120000),
+        ('back', 4000),
+        ('a little back', 9500),
+        ('near the end', 199500),
       ]) {
         test('$name: nothing behind the target after arriving', () async {
           await startSeek(Duration(milliseconds: to));
