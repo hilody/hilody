@@ -257,7 +257,9 @@ appear on the loopback wire).
   `(locator, size_bytes, status, scan_error)` once (missing/`cloud_gone`/other
   status -> `track`/`gone`); sniffs first chunk with `sniffMedia` +
   `cloudSniffFormats` (`mp3`/`mov`/`flac`/`ogg`/`wav`/`aiff`/`ape`/`wv`/`dsf`/`aac`;
-  ID3 skip also checks `flac`/`aac`); sets `Playthrough.sequential = !rangeHonoured`;
+  ID3 skip also checks `flac`/`aac`; when the tag states too small a size, three
+  chained layer III frames within 4 KiB after it count as `mp3`, for plugin
+  streams too); sets `Playthrough.sequential = !rangeHonoured`;
   serves `GET`/`HEAD` via `CloudRouteHandler` + `BodyPump`
   (`maxBodiesPerUrl`/`maxBodies`). Rejects dead/uncounted streams without
   overwriting failures; account drops record `sourceRemoved` and listener death
