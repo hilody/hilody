@@ -804,5 +804,142 @@
         "type": "String"
       }
     }
+  },
+  "aiSetStoreByline": "version {version}",
+  "@aiSetStoreByline": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreFrom": "From {repository}",
+  "@aiSetStoreFrom": {
+    "placeholders": {
+      "repository": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreToolsTitle": "Tools it uses",
+  "aiSetStoreToolOnline": "Read only · sends search words to your enabled music sources",
+  "aiSetStoreDataTitle": "Data sent along",
+  "aiSetStoreShowAll": "Show all",
+  "aiSetStoreFoot": "The author’s words, sent with your message when you pick this skill. Every change still follows the conversation’s permissions.",
+  "aiSetStoreInstall": "Install",
+  "aiSetStoreInstalling": "Installing…",
+  "aiSetStoreUpdating": "Updating…",
+  "aiSetStoreLoading": "Loading the skill",
+  "aiSetStoreLoadNetwork": "Couldn’t download the skill’s instructions.",
+  "aiSetStoreLoadFile": "Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.",
+  "aiSetStoreLoadUnusable": "Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.",
+  "aiSetStoreLoadStorage": "Something went wrong on this device, so the skill couldn’t be read.",
+  "aiSetStoreSlash": "Show in the chat’s “/”",
+  "aiSetStoreRemove": "Remove skill",
+  "aiSetStoreCopy": "Make a copy to edit",
+  "aiSetStoreRemoveTitle": "Remove “{name}”?",
+  "@aiSetStoreRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveBody": "The skill is deleted from this device. Messages that used it still show its name; copies you made to edit are kept.",
+  "aiSetStoreRemoveConfirm": "Remove",
+  "aiSetStoreReviewTitle": "The new version changes:",
+  "aiSetStoreReviewTools": "Uses more tools: {items}",
+  "@aiSetStoreReviewTools": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewData": "Sends more data: {items}",
+  "@aiSetStoreReviewData": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewInstructions": "The instructions for the AI changed.",
+  "aiSetStoreReviewMore": "and {count} more",
+  "@aiSetStoreReviewMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreInstalled": "Installed “{name}” · type “/” in chat to use it",
+  "@aiSetStoreInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdated": "Updated “{name}”.",
+  "@aiSetStoreUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoved": "Removed “{name}”.",
+  "@aiSetStoreRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdateFailed": "Couldn’t update “{name}”: {reason}",
+  "@aiSetStoreUpdateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReasonFile": "couldn’t get the right file from the repository",
+  "aiSetStoreReasonUnusable": "Hilody can’t use this new version",
+  "aiSetStoreInstallFailed": "Couldn’t install “{name}”: couldn’t save",
+  "@aiSetStoreInstallFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveFailed": "Couldn’t remove “{name}”.",
+  "@aiSetStoreRemoveFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreGone": "“{name}” just changed or is no longer there.",
+  "@aiSetStoreGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreLatest": "“{name}” is already the latest version.",
+  "@aiSetStoreLatest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

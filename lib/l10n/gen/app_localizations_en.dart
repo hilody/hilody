@@ -15656,6 +15656,151 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiSetStoreByline(int version) {
+    return 'version $version';
+  }
+
+  @override
+  String aiSetStoreFrom(String repository) {
+    return 'From $repository';
+  }
+
+  @override
+  String get aiSetStoreToolsTitle => 'Tools it uses';
+
+  @override
+  String get aiSetStoreToolOnline =>
+      'Read only · sends search words to your enabled music sources';
+
+  @override
+  String get aiSetStoreDataTitle => 'Data sent along';
+
+  @override
+  String get aiSetStoreShowAll => 'Show all';
+
+  @override
+  String get aiSetStoreFoot =>
+      'The author’s words, sent with your message when you pick this skill. Every change still follows the conversation’s permissions.';
+
+  @override
+  String get aiSetStoreInstall => 'Install';
+
+  @override
+  String get aiSetStoreInstalling => 'Installing…';
+
+  @override
+  String get aiSetStoreUpdating => 'Updating…';
+
+  @override
+  String get aiSetStoreLoading => 'Loading the skill';
+
+  @override
+  String get aiSetStoreLoadNetwork =>
+      'Couldn’t download the skill’s instructions.';
+
+  @override
+  String get aiSetStoreLoadFile =>
+      'Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.';
+
+  @override
+  String get aiSetStoreLoadUnusable =>
+      'Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.';
+
+  @override
+  String get aiSetStoreLoadStorage =>
+      'Something went wrong on this device, so the skill couldn’t be read.';
+
+  @override
+  String get aiSetStoreSlash => 'Show in the chat’s “/”';
+
+  @override
+  String get aiSetStoreRemove => 'Remove skill';
+
+  @override
+  String get aiSetStoreCopy => 'Make a copy to edit';
+
+  @override
+  String aiSetStoreRemoveTitle(String name) {
+    return 'Remove “$name”?';
+  }
+
+  @override
+  String get aiSetStoreRemoveBody =>
+      'The skill is deleted from this device. Messages that used it still show its name; copies you made to edit are kept.';
+
+  @override
+  String get aiSetStoreRemoveConfirm => 'Remove';
+
+  @override
+  String get aiSetStoreReviewTitle => 'The new version changes:';
+
+  @override
+  String aiSetStoreReviewTools(String items) {
+    return 'Uses more tools: $items';
+  }
+
+  @override
+  String aiSetStoreReviewData(String items) {
+    return 'Sends more data: $items';
+  }
+
+  @override
+  String get aiSetStoreReviewInstructions =>
+      'The instructions for the AI changed.';
+
+  @override
+  String aiSetStoreReviewMore(int count) {
+    return 'and $count more';
+  }
+
+  @override
+  String aiSetStoreInstalled(String name) {
+    return 'Installed “$name” · type “/” in chat to use it';
+  }
+
+  @override
+  String aiSetStoreUpdated(String name) {
+    return 'Updated “$name”.';
+  }
+
+  @override
+  String aiSetStoreRemoved(String name) {
+    return 'Removed “$name”.';
+  }
+
+  @override
+  String aiSetStoreUpdateFailed(String name, String reason) {
+    return 'Couldn’t update “$name”: $reason';
+  }
+
+  @override
+  String get aiSetStoreReasonFile =>
+      'couldn’t get the right file from the repository';
+
+  @override
+  String get aiSetStoreReasonUnusable => 'Hilody can’t use this new version';
+
+  @override
+  String aiSetStoreInstallFailed(String name) {
+    return 'Couldn’t install “$name”: couldn’t save';
+  }
+
+  @override
+  String aiSetStoreRemoveFailed(String name) {
+    return 'Couldn’t remove “$name”.';
+  }
+
+  @override
+  String aiSetStoreGone(String name) {
+    return '“$name” just changed or is no longer there.';
+  }
+
+  @override
+  String aiSetStoreLatest(String name) {
+    return '“$name” is already the latest version.';
+  }
+
+  @override
   String get onlineTitle => 'Online';
 
   @override

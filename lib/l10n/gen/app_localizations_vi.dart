@@ -14460,6 +14460,148 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String aiSetStoreByline(int version) {
+    return 'bản $version';
+  }
+
+  @override
+  String aiSetStoreFrom(String repository) {
+    return 'Từ $repository';
+  }
+
+  @override
+  String get aiSetStoreToolsTitle => 'Công cụ được dùng';
+
+  @override
+  String get aiSetStoreToolOnline =>
+      'Chỉ đọc · gửi từ khoá tìm tới nguồn nhạc đang bật';
+
+  @override
+  String get aiSetStoreDataTitle => 'Dữ liệu gửi kèm';
+
+  @override
+  String get aiSetStoreShowAll => 'Xem toàn bộ';
+
+  @override
+  String get aiSetStoreFoot =>
+      'Chữ của tác giả, gửi kèm tin nhắn khi bạn chọn skill này. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.';
+
+  @override
+  String get aiSetStoreInstall => 'Cài';
+
+  @override
+  String get aiSetStoreInstalling => 'Đang cài…';
+
+  @override
+  String get aiSetStoreUpdating => 'Đang cập nhật…';
+
+  @override
+  String get aiSetStoreLoading => 'Đang tải skill';
+
+  @override
+  String get aiSetStoreLoadNetwork => 'Không tải được hướng dẫn của skill.';
+
+  @override
+  String get aiSetStoreLoadFile =>
+      'Không lấy được đúng tệp của skill từ repository này. Thử lại sau, hoặc báo cho người đăng.';
+
+  @override
+  String get aiSetStoreLoadUnusable =>
+      'Hilody không dùng được skill này. Có thể skill cần bản Hilody mới hơn, hoặc tệp bị lỗi.';
+
+  @override
+  String get aiSetStoreLoadStorage =>
+      'Có lỗi trên máy này nên chưa đọc được skill.';
+
+  @override
+  String get aiSetStoreSlash => 'Hiện trong “/” của chat';
+
+  @override
+  String get aiSetStoreRemove => 'Gỡ skill';
+
+  @override
+  String get aiSetStoreCopy => 'Tạo bản để sửa';
+
+  @override
+  String aiSetStoreRemoveTitle(String name) {
+    return 'Gỡ “$name”?';
+  }
+
+  @override
+  String get aiSetStoreRemoveBody =>
+      'Skill bị xoá khỏi máy. Tin nhắn đã dùng skill này vẫn ghi tên của nó; bản bạn đã tạo để sửa vẫn giữ.';
+
+  @override
+  String get aiSetStoreRemoveConfirm => 'Gỡ';
+
+  @override
+  String get aiSetStoreReviewTitle => 'Bản mới có thay đổi:';
+
+  @override
+  String aiSetStoreReviewTools(String items) {
+    return 'Dùng thêm công cụ: $items';
+  }
+
+  @override
+  String aiSetStoreReviewData(String items) {
+    return 'Gửi thêm dữ liệu: $items';
+  }
+
+  @override
+  String get aiSetStoreReviewInstructions => 'Lời dặn cho AI đã đổi.';
+
+  @override
+  String aiSetStoreReviewMore(int count) {
+    return 'và $count mục khác';
+  }
+
+  @override
+  String aiSetStoreInstalled(String name) {
+    return 'Đã cài “$name” · gõ “/” trong chat để dùng';
+  }
+
+  @override
+  String aiSetStoreUpdated(String name) {
+    return 'Đã cập nhật “$name”.';
+  }
+
+  @override
+  String aiSetStoreRemoved(String name) {
+    return 'Đã gỡ “$name”.';
+  }
+
+  @override
+  String aiSetStoreUpdateFailed(String name, String reason) {
+    return 'Không cập nhật được “$name”: $reason';
+  }
+
+  @override
+  String get aiSetStoreReasonFile => 'không lấy được đúng tệp từ repository';
+
+  @override
+  String get aiSetStoreReasonUnusable => 'Hilody không dùng được bản mới này';
+
+  @override
+  String aiSetStoreInstallFailed(String name) {
+    return 'Không cài được “$name”: không lưu được';
+  }
+
+  @override
+  String aiSetStoreRemoveFailed(String name) {
+    return 'Không gỡ được “$name”.';
+  }
+
+  @override
+  String aiSetStoreGone(String name) {
+    return '“$name” vừa đổi hoặc không còn nữa.';
+  }
+
+  @override
+  String aiSetStoreLatest(String name) {
+    return '“$name” đã là bản mới nhất.';
+  }
+
+  @override
   String get onlineTitle => 'Trực tuyến';
 
   @override

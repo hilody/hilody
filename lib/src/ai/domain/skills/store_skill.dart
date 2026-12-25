@@ -142,7 +142,8 @@ typedef StoreSkillChanges = ({
   bool instructions,
 });
 
-Set<AiVariable> _variables(String instructions) => {
+/// The variables [instructions] send.
+Set<AiVariable> skillVariables(String instructions) => {
   for (final span in analyzeTemplate(instructions, (_) => true).spans)
     ?span.variable,
 };
@@ -152,7 +153,8 @@ StoreSkillChanges skillChanges(AiSkill old, StoreSkillPack next) => (
     ...next.tools.toSet().difference({...?old.tools}),
   ],
   variables: [
-    ..._variables(next.instructions).difference(_variables(old.instructions)),
+    ...skillVariables(next.instructions)
+        .difference(skillVariables(old.instructions)),
   ],
   instructions:
       cleanSkillInstructions(old.instructions) !=

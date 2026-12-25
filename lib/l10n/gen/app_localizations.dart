@@ -21631,6 +21631,222 @@ abstract class AppLocalizations {
   /// **'Something went wrong. “{name}” was not exported.'**
   String aiSetSkillExpErrOther(String name);
 
+  /// No description provided for @aiSetStoreByline.
+  ///
+  /// In en, this message translates to:
+  /// **'version {version}'**
+  String aiSetStoreByline(int version);
+
+  /// No description provided for @aiSetStoreFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {repository}'**
+  String aiSetStoreFrom(String repository);
+
+  /// No description provided for @aiSetStoreToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools it uses'**
+  String get aiSetStoreToolsTitle;
+
+  /// No description provided for @aiSetStoreToolOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only · sends search words to your enabled music sources'**
+  String get aiSetStoreToolOnline;
+
+  /// No description provided for @aiSetStoreDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sent along'**
+  String get aiSetStoreDataTitle;
+
+  /// No description provided for @aiSetStoreShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get aiSetStoreShowAll;
+
+  /// No description provided for @aiSetStoreFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'The author’s words, sent with your message when you pick this skill. Every change still follows the conversation’s permissions.'**
+  String get aiSetStoreFoot;
+
+  /// No description provided for @aiSetStoreInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get aiSetStoreInstall;
+
+  /// No description provided for @aiSetStoreInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing…'**
+  String get aiSetStoreInstalling;
+
+  /// No description provided for @aiSetStoreUpdating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get aiSetStoreUpdating;
+
+  /// No description provided for @aiSetStoreLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the skill'**
+  String get aiSetStoreLoading;
+
+  /// No description provided for @aiSetStoreLoadNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t download the skill’s instructions.'**
+  String get aiSetStoreLoadNetwork;
+
+  /// No description provided for @aiSetStoreLoadFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.'**
+  String get aiSetStoreLoadFile;
+
+  /// No description provided for @aiSetStoreLoadUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.'**
+  String get aiSetStoreLoadUnusable;
+
+  /// No description provided for @aiSetStoreLoadStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on this device, so the skill couldn’t be read.'**
+  String get aiSetStoreLoadStorage;
+
+  /// No description provided for @aiSetStoreSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the chat’s “/”'**
+  String get aiSetStoreSlash;
+
+  /// No description provided for @aiSetStoreRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skill'**
+  String get aiSetStoreRemove;
+
+  /// No description provided for @aiSetStoreCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a copy to edit'**
+  String get aiSetStoreCopy;
+
+  /// No description provided for @aiSetStoreRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{name}”?'**
+  String aiSetStoreRemoveTitle(String name);
+
+  /// No description provided for @aiSetStoreRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The skill is deleted from this device. Messages that used it still show its name; copies you made to edit are kept.'**
+  String get aiSetStoreRemoveBody;
+
+  /// No description provided for @aiSetStoreRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get aiSetStoreRemoveConfirm;
+
+  /// No description provided for @aiSetStoreReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The new version changes:'**
+  String get aiSetStoreReviewTitle;
+
+  /// No description provided for @aiSetStoreReviewTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses more tools: {items}'**
+  String aiSetStoreReviewTools(String items);
+
+  /// No description provided for @aiSetStoreReviewData.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends more data: {items}'**
+  String aiSetStoreReviewData(String items);
+
+  /// No description provided for @aiSetStoreReviewInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'The instructions for the AI changed.'**
+  String get aiSetStoreReviewInstructions;
+
+  /// No description provided for @aiSetStoreReviewMore.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String aiSetStoreReviewMore(int count);
+
+  /// No description provided for @aiSetStoreInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed “{name}” · type “/” in chat to use it'**
+  String aiSetStoreInstalled(String name);
+
+  /// No description provided for @aiSetStoreUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated “{name}”.'**
+  String aiSetStoreUpdated(String name);
+
+  /// No description provided for @aiSetStoreRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{name}”.'**
+  String aiSetStoreRemoved(String name);
+
+  /// No description provided for @aiSetStoreUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update “{name}”: {reason}'**
+  String aiSetStoreUpdateFailed(String name, String reason);
+
+  /// No description provided for @aiSetStoreReasonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'couldn’t get the right file from the repository'**
+  String get aiSetStoreReasonFile;
+
+  /// No description provided for @aiSetStoreReasonUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t use this new version'**
+  String get aiSetStoreReasonUnusable;
+
+  /// No description provided for @aiSetStoreInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t install “{name}”: couldn’t save'**
+  String aiSetStoreInstallFailed(String name);
+
+  /// No description provided for @aiSetStoreRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove “{name}”.'**
+  String aiSetStoreRemoveFailed(String name);
+
+  /// No description provided for @aiSetStoreGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” just changed or is no longer there.'**
+  String aiSetStoreGone(String name);
+
+  /// No description provided for @aiSetStoreLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is already the latest version.'**
+  String aiSetStoreLatest(String name);
+
   /// No description provided for @onlineTitle.
   ///
   /// In en, this message translates to:

@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import '../../../ai/domain/settings/tool_groups.dart';
 import '../../../ai/domain/skills/ai_skill.dart';
 import '../../../ai/domain/skills/skill_validation.dart';
+import '../../../ai/domain/tools/ai_tool_registry.dart';
 import '../../../ai/state/ai_settings_providers.dart';
 import '../../../ai/state/ai_skill_providers.dart';
 import '../../../ai/state/chat_providers.dart';
@@ -334,6 +335,32 @@ typedef SkillToolRow = ({
   bool enabled,
 });
 
+/// Each group that has tools, in the order of the tools page, with how many of
+/// [names] it holds, and the [names] no tool has.
+({
+  List<({AiToolGroup group, int chosen, int total})> groups,
+  List<String> unknown,
+})
+groupSkillTools(AiToolRegistry registry, Set<String> names) {
+  final groups = <({AiToolGroup group, int chosen, int total})>[];
+  for (final group in AiToolGroup.values) {
+    final tools = registry.all.where((t) => t.group == group);
+    if (tools.isEmpty) continue;
+    groups.add((
+      group: group,
+      chosen: tools.where((t) => names.contains(t.name)).length,
+      total: tools.length,
+    ));
+  }
+  return (
+    groups: groups,
+    unknown: [
+      for (final name in names)
+        if (registry.byName(name) == null) name,
+    ],
+  );
+}
+
 /// One row per group that has tools, in the order of the tools page, and the
 /// chosen names no tool has.
 final skillEditorToolsProvider = Provider.autoDispose
@@ -345,29 +372,25 @@ final skillEditorToolsProvider = Provider.autoDispose
         skillEditorProvider(target).select((s) => s.value?.chosenTools),
       );
       final names = {...?chosen};
-      final registry = ref.watch(aiToolRegistryProvider);
-      final rows = <SkillToolRow>[];
-      for (final group in AiToolGroup.values) {
-        final tools = registry.all.where((t) => t.group == group);
-        if (tools.isEmpty) continue;
-        final count = tools.where((t) => names.contains(t.name)).length;
-        rows.add((
-          group: group,
-          choice: count == 0
-              ? SkillToolChoice.none
-              : count == tools.length
-              ? SkillToolChoice.all
-              : SkillToolChoice.part,
-          chosen: count,
-          total: tools.length,
-          enabled: ref.watch(aiToolGroupProvider(group)),
-        ));
-      }
+      final (:groups, :unknown) = groupSkillTools(
+        ref.watch(aiToolRegistryProvider),
+        names,
+      );
       return (
-        rows: rows,
-        unknown: [
-          for (final name in names)
-            if (registry.byName(name) == null) name,
+        rows: [
+          for (final (:group, :chosen, :total) in groups)
+            (
+              group: group,
+              choice: chosen == 0
+                  ? SkillToolChoice.none
+                  : chosen == total
+                  ? SkillToolChoice.all
+                  : SkillToolChoice.part,
+              chosen: chosen,
+              total: total,
+              enabled: ref.watch(aiToolGroupProvider(group)),
+            ),
         ],
+        unknown: unknown,
       );
     });

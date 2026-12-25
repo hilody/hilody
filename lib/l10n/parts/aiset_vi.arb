@@ -752,5 +752,142 @@
         "type": "String"
       }
     }
+  },
+  "aiSetStoreByline": "bản {version}",
+  "@aiSetStoreByline": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreFrom": "Từ {repository}",
+  "@aiSetStoreFrom": {
+    "placeholders": {
+      "repository": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreToolsTitle": "Công cụ được dùng",
+  "aiSetStoreToolOnline": "Chỉ đọc · gửi từ khoá tìm tới nguồn nhạc đang bật",
+  "aiSetStoreDataTitle": "Dữ liệu gửi kèm",
+  "aiSetStoreShowAll": "Xem toàn bộ",
+  "aiSetStoreFoot": "Chữ của tác giả, gửi kèm tin nhắn khi bạn chọn skill này. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.",
+  "aiSetStoreInstall": "Cài",
+  "aiSetStoreInstalling": "Đang cài…",
+  "aiSetStoreUpdating": "Đang cập nhật…",
+  "aiSetStoreLoading": "Đang tải skill",
+  "aiSetStoreLoadNetwork": "Không tải được hướng dẫn của skill.",
+  "aiSetStoreLoadFile": "Không lấy được đúng tệp của skill từ repository này. Thử lại sau, hoặc báo cho người đăng.",
+  "aiSetStoreLoadUnusable": "Hilody không dùng được skill này. Có thể skill cần bản Hilody mới hơn, hoặc tệp bị lỗi.",
+  "aiSetStoreLoadStorage": "Có lỗi trên máy này nên chưa đọc được skill.",
+  "aiSetStoreSlash": "Hiện trong “/” của chat",
+  "aiSetStoreRemove": "Gỡ skill",
+  "aiSetStoreCopy": "Tạo bản để sửa",
+  "aiSetStoreRemoveTitle": "Gỡ “{name}”?",
+  "@aiSetStoreRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveBody": "Skill bị xoá khỏi máy. Tin nhắn đã dùng skill này vẫn ghi tên của nó; bản bạn đã tạo để sửa vẫn giữ.",
+  "aiSetStoreRemoveConfirm": "Gỡ",
+  "aiSetStoreReviewTitle": "Bản mới có thay đổi:",
+  "aiSetStoreReviewTools": "Dùng thêm công cụ: {items}",
+  "@aiSetStoreReviewTools": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewData": "Gửi thêm dữ liệu: {items}",
+  "@aiSetStoreReviewData": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewInstructions": "Lời dặn cho AI đã đổi.",
+  "aiSetStoreReviewMore": "và {count} mục khác",
+  "@aiSetStoreReviewMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreInstalled": "Đã cài “{name}” · gõ “/” trong chat để dùng",
+  "@aiSetStoreInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdated": "Đã cập nhật “{name}”.",
+  "@aiSetStoreUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoved": "Đã gỡ “{name}”.",
+  "@aiSetStoreRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdateFailed": "Không cập nhật được “{name}”: {reason}",
+  "@aiSetStoreUpdateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReasonFile": "không lấy được đúng tệp từ repository",
+  "aiSetStoreReasonUnusable": "Hilody không dùng được bản mới này",
+  "aiSetStoreInstallFailed": "Không cài được “{name}”: không lưu được",
+  "@aiSetStoreInstallFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveFailed": "Không gỡ được “{name}”.",
+  "@aiSetStoreRemoveFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreGone": "“{name}” vừa đổi hoặc không còn nữa.",
+  "@aiSetStoreGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreLatest": "“{name}” đã là bản mới nhất.",
+  "@aiSetStoreLatest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

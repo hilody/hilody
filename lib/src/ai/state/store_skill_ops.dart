@@ -287,3 +287,11 @@ class StoreSkillOps extends Notifier<Set<String>> {
 final storeSkillOpsProvider = NotifierProvider<StoreSkillOps, Set<String>>(
   StoreSkillOps.new,
 );
+
+/// The file of a listed skill that is not installed, for its page.
+final storeSkillPackProvider = FutureProvider.autoDispose
+    .family<Result<StoreSkillPack, StoreSkillProblem>, String>(
+      (ref, installId) =>
+          ref.read(storeSkillOpsProvider.notifier).load(installId),
+      retry: (_, _) => null,
+    );
