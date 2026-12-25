@@ -264,6 +264,52 @@ void main() {
     expect(at(195, 10), _unlit);
   });
 
+  testWidgets('follows the rows of a new width', (tester) async {
+    final sweep = _sweep(
+      const Text(_twoRows, style: _style),
+      _twoWords,
+      ValueNotifier(_ms(1000)),
+    );
+    await tester.pumpWidget(_host(sweep));
+    expect((await _pixels(tester))(110, 10), _unlit);
+    await tester.pumpWidget(_host(sweep, width: 100));
+    final at = await _pixels(tester);
+    expect(at(70, 10), _lit);
+    expect(at(10, 30), _unlit);
+  });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('a long row that fades out is swept end to end, '
+        '${direction.name}', (tester) async {
+      final position = ValueNotifier(Duration.zero);
+      await tester.pumpWidget(
+        _host(
+          _sweep(
+            Text(
+              'aaaa bbbb cccc',
+              style: _style,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              textDirection: direction,
+            ),
+            [
+              _span(0, 4, 0, 1000),
+              _span(5, 9, 1000, 2000),
+              _span(10, 14, 2000, 3000),
+            ],
+            position,
+          ),
+          width: 100,
+        ),
+      );
+      for (var ms = 0; ms <= 3000; ms += 250) {
+        position.value = _ms(ms);
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'at $ms ms');
+      }
+    });
+  }
+
   testWidgets('new spans replace the boxes of the old ones', (tester) async {
     final position = ValueNotifier(_ms(500));
     Widget built(List<KSweepSpan> spans) =>
@@ -303,18 +349,19 @@ void main() {
 
     await tester.pumpWidget(built(ValueNotifier(Duration.zero)));
     await tester.pump();
-    await tester.pump(KMotion.lyricStep ~/ 2);
+    await tester.pump(KMotion.lyricStep ~/ 4);
     expect((await _pixels(tester))(10, 10), inExclusiveRange(150, 230));
     await tester.pump(KMotion.lyricStep);
     expect((await _pixels(tester))(10, 10), _unlit);
   });
 
-  testWidgets('losing the position mid line never brightens', (tester) async {
+  testWidgets('a line starts and ends without a flash', (tester) async {
     final position = ValueNotifier(_ms(500));
-    // As a lyric line does: the whole text fades while the sweep lets go.
+    // As a lyric line does: the whole text changes colour with the sweep.
     Widget built({required bool current}) => _host(
       AnimatedDefaultTextStyle(
         duration: KMotion.lyricStep,
+        curve: KMotion.lyricStepCurve,
         style: _style.copyWith(
           color: Color.fromRGBO(0, 0, 0, current ? 1 : 0.36),
         ),
@@ -327,7 +374,13 @@ void main() {
         ),
       ),
     );
+    await tester.pumpWidget(built(current: false));
     await tester.pumpWidget(built(current: true));
+    for (var i = 0; i < 12; i++) {
+      final at = await _pixels(tester);
+      expect(at(70, 10), lessThanOrEqualTo(168), reason: 'frame $i');
+      await tester.pump(const Duration(milliseconds: 30));
+    }
     var at = await _pixels(tester);
     var sung = at(10, 10);
     var unsung = at(70, 10);

@@ -69,7 +69,8 @@ class _KTextSweepState extends State<KTextSweep>
     if (MediaQuery.disableAnimationsOf(context)) {
       _dim.value = target;
     } else {
-      _dim.animateTo(target);
+      // The curve of the line's colour: any other lets the text flash.
+      _dim.animateTo(target, curve: KMotion.lyricStepCurve);
     }
   }
 
@@ -307,10 +308,13 @@ class _RenderSweep extends RenderProxyBox {
               return (
                 text: rect,
                 area: Rect.fromLTRB(
-                  rect.left <= rows[row].left ? -fontSize : rect.left,
+                  // A row that fades out runs past the edges of the widget.
+                  rect.left <= rows[row].left
+                      ? math.min(rect.left, -fontSize)
+                      : rect.left,
                   edges[row],
                   rect.right >= rows[row].right
-                      ? size.width + fontSize
+                      ? math.max(rect.right, size.width + fontSize)
                       : rect.right,
                   edges[row + 1],
                 ),
