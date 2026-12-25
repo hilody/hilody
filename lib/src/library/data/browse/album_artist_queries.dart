@@ -356,17 +356,19 @@ String _artistCoverSql(String keyCol, {bool localOnly = false}) {
 /// [ArtistSummary.durationMs] are 0: a card does not show them, and reading
 /// them costs far more than the rest for an artist who owns thousands of
 /// songs (every song of the artist is read again for each). A key that is not
-/// a visible artist, or does not decode, is left out.
+/// a visible artist, or does not decode, is left out. The photo is a cover on
+/// this device unless [remoteCovers] also allows one still on the network.
 Future<List<ArtistSummary>> artistCardsFor(
   AppDatabase db,
-  List<String> keys,
-) async {
+  List<String> keys, {
+  bool remoteCovers = false,
+}) async {
   final raw = [
     for (final k in keys)
       if (ArtistKey.decode(k) case final key?) key.key,
   ];
   if (raw.isEmpty) return const [];
-  final q = artistCardsQuery(raw);
+  final q = artistCardsQuery(raw, localOnly: !remoteCovers);
   final rows = await db
       .customSelect(
         q.sql,
@@ -374,27 +376,32 @@ Future<List<ArtistSummary>> artistCardsFor(
         readsFrom: {db.tracks, db.trackAlbumArtists, db.trackArtists},
       )
       .get();
-  return [
-    for (final r in rows)
-      ArtistSummary(
-        key: ArtistKey(r.read<String>('key')).encode(),
-        name: r.read<String>('name'),
-        trackCount: r.read<int>('tracks'),
-        albumCount: 0,
-        durationMs: 0,
-        coverKey: r.readNullable<String>('cover'),
-      ),
-  ];
+  return _withCovers(
+    db,
+    rows,
+    (r, cover, remote) => ArtistSummary(
+      key: ArtistKey(r.read<String>('key')).encode(),
+      name: r.read<String>('name'),
+      trackCount: r.read<int>('tracks'),
+      albumCount: 0,
+      durationMs: 0,
+      coverKey: cover,
+      remoteCover: remote,
+    ),
+  );
 }
 
 /// The SQL and variables of [artistCardsFor] for the raw artist [keys]. The
 /// artist key list drives the query (`track_artists` primary key), then each
 /// song is checked through the small `tracks_visible` index, so the wide
 /// track rows are not read for the count.
-({String sql, List<Variable> vars}) artistCardsQuery(List<String> keys) => (
+({String sql, List<Variable> vars}) artistCardsQuery(
+  List<String> keys, {
+  bool localOnly = true,
+}) => (
   sql:
       'SELECT ta.artist_key AS key, MIN(ta.artist_name) AS name, '
-      'COUNT(*) AS tracks, ${_artistCoverSql('ta.artist_key', localOnly: true)} AS cover '
+      'COUNT(*) AS tracks, ${_artistCoverSql('ta.artist_key', localOnly: localOnly)} AS cover '
       'FROM track_artists ta CROSS JOIN tracks t ON t.id = ta.track_id '
       "WHERE ta.artist_key IN $jsonEach AND ${visibleTrackWhere('t')} "
       'GROUP BY ta.artist_key',
