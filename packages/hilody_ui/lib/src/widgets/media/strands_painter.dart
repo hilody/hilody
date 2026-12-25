@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import 'seek_clock.dart';
 import 'seek_glow.dart';
+import 'seek_thumb_painter.dart';
 import 'seek_look.dart';
 import 'strands_envelope.dart';
 
@@ -204,10 +205,14 @@ class StrandsPainter extends CustomPainter {
           ? strandsDotBeat(headLevel, motionTime, energy: energy)
           : 0.0;
       final r = 6.0 + beat * 1.6;
-      if (beat > 0.02) {
-        fill.color = thumbColor.withValues(alpha: 0.14 + beat * 0.22);
-        canvas.drawCircle(Offset(playX, cy), r + 3.5 + beat * 5.5, fill);
-      }
+      paintSeekDotGlow(
+        canvas,
+        fill,
+        centre: Offset(playX, cy),
+        r: r,
+        beat: beat,
+        colour: thumbColor,
+      );
       fill.color = surface;
       canvas.drawCircle(Offset(playX, cy), r + 2.4, fill);
       fill.color = thumbColor;

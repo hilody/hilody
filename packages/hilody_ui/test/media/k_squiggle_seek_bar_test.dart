@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/media/seek_clock.dart';
 import 'package:hilody_ui/src/widgets/media/squiggle_painter.dart';
+import 'package:hilody_ui/src/widgets/media/strands_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
@@ -53,7 +55,123 @@ SquigglePainter _painter(WidgetTester tester) => tester
     .whereType<SquigglePainter>()
     .single;
 
+/// The circles one paint of [painter] draws: (radius, colour alpha).
+List<(double, double)> _circles(CustomPainter painter) {
+  final canvas = TestRecordingCanvas();
+  painter.paint(canvas, const Size(200, seekBandHeight));
+  return [
+    for (final c in canvas.invocations)
+      if (c.invocation.memberName == #drawCircle)
+        (
+          c.invocation.positionalArguments[1] as double,
+          (c.invocation.positionalArguments[2] as Paint).color.a,
+        ),
+  ];
+}
+
 void main() {
+  group('dot beat', () {
+    const music = KSquiggleLook(
+      motion: KSquiggleMotion.music,
+      thumb: KSeekThumb.dot,
+    );
+    // A quiet first half and a loud second one.
+    final levels = Uint8List.fromList([
+      for (var i = 0; i < 100; i++) i < 50 ? 40 : 220,
+    ]);
+
+    Future<List<(double, double)>> dot(
+      WidgetTester tester, {
+      KSquiggleLook look = music,
+      Uint8List? levels,
+      bool playing = true,
+      bool reduce = false,
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        host(
+          reduceMotion: reduce,
+          _bar(
+            look: look,
+            playing: playing,
+            levels: levels,
+            position: const Duration(seconds: 75),
+          ),
+        ),
+      );
+      await _advance(tester, const Duration(milliseconds: 500));
+      return _circles(_painter(tester));
+    }
+
+    testWidgets('a music dot grows by at most 1.6 dp with a ring and a halo', (
+      tester,
+    ) async {
+      final drawn = await dot(tester, levels: levels);
+      final time = _painter(tester).clock.time;
+      final beat = 0.72 + 0.28 * math.sin(time * 7.5);
+      expect(drawn, hasLength(3));
+      final [halo, ring, centre] = drawn;
+      expect(centre.$1, closeTo(6.5 + beat * 1.6, 1e-6));
+      expect(ring.$1, closeTo(8 + beat * 1.6, 1e-6));
+      expect(halo.$1, closeTo(centre.$1 + 3.5 + beat * 5.5, 1e-6));
+      expect(halo.$2, closeTo(0.14 + beat * 0.22, 0.005));
+    });
+
+    testWidgets('drift, still, paused, reduced motion and no waveform leave '
+        'the dot as it was', (tester) async {
+      Future<void> still(Future<List<(double, double)>> drawn) async {
+        expect((await drawn).map((c) => c.$1), [8.0, 6.5]);
+      }
+
+      for (final motion in [KSquiggleMotion.drift, KSquiggleMotion.still]) {
+        await still(
+          dot(
+            tester,
+            look: KSquiggleLook(motion: motion, thumb: KSeekThumb.dot),
+            levels: levels,
+          ),
+        );
+      }
+      await still(dot(tester, levels: levels, playing: false));
+      await still(dot(tester, levels: levels, reduce: true));
+      await still(dot(tester));
+    });
+
+    testWidgets('the strands dot keeps its own size, ring and halo', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          KSeekFrozenTime(
+            time: 1,
+            child: SizedBox(
+              width: 212,
+              child: KStrandsSeekBar(
+                position: const Duration(seconds: 75),
+                duration: _total,
+                onSeek: (_) {},
+                levels: levels,
+                playing: true,
+                look: const KStrandsLook(thumb: KSeekThumb.dot),
+              ),
+            ),
+          ),
+        ),
+      );
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.painter)
+          .whereType<StrandsPainter>()
+          .single;
+      final [halo, ring, centre] = _circles(painter);
+      final beat = (centre.$1 - 6) / 1.6;
+      expect(beat, greaterThan(0.02));
+      expect(ring.$1, closeTo(centre.$1 + 2.4, 1e-6));
+      expect(halo.$1, closeTo(centre.$1 + 3.5 + beat * 5.5, 1e-6));
+      expect(halo.$2, closeTo(0.14 + beat * 0.22, 0.005));
+    });
+  });
+
   group('geometry', () {
     test('the wave tapers to 0 over the last half wavelength', () {
       const lam = 28.0;

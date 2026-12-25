@@ -32,6 +32,7 @@ class KSquiggleTrack extends StatefulWidget {
     this.look = const KSquiggleLook(),
     this.playing = false,
     this.level,
+    this.headLevel,
   });
 
   final KSeekState state;
@@ -40,6 +41,9 @@ class KSquiggleTrack extends StatefulWidget {
 
   /// Loudness 0..1 at the position, for [KSquiggleMotion.music].
   final double? level;
+
+  /// Loudness at the position or the finger, for the dot thumb's beat.
+  final double? headLevel;
 
   @override
   State<KSquiggleTrack> createState() => _KSquiggleTrackState();
@@ -102,7 +106,8 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = resolveSeekColors(widget.look.colors, scheme);
-    final ignoreMotionReduction = _frozenTime != null;
+    final reduced =
+        _frozenTime == null && MediaQuery.disableAnimationsOf(context);
     return SizedBox.expand(
       child: CustomPaint(
         painter: SquigglePainter(
@@ -114,10 +119,8 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
           cache: _cache,
           clock: _clock,
           showThumb: widget.state.seekable,
-          level:
-              !ignoreMotionReduction && MediaQuery.disableAnimationsOf(context)
-              ? null
-              : widget.level,
+          level: reduced ? null : widget.level,
+          headLevel: reduced ? null : widget.headLevel,
         ),
       ),
     );
@@ -192,7 +195,7 @@ class _KSquiggleSeekBarState extends State<KSquiggleSeekBar> {
   Uint8List? _source;
   Uint8List? _contrast;
 
-  double? _level() {
+  double? _level(Duration position) {
     final levels = widget.levels;
     if (widget.look.motion != KSquiggleMotion.music || levels == null) {
       return null;
@@ -203,16 +206,12 @@ class _KSquiggleSeekBarState extends State<KSquiggleSeekBar> {
     }
     final length = widget.levelsDuration ?? widget.duration;
     if (length == null) return null;
-    return squiggleLevelAt(
-      _contrast,
-      position: widget.position,
-      length: length,
-    );
+    return squiggleLevelAt(_contrast, position: position, length: length);
   }
 
   @override
   Widget build(BuildContext context) {
-    final level = _level();
+    final level = _level(widget.position);
     return KSeekBand(
       position: widget.position,
       duration: widget.duration,
@@ -237,6 +236,7 @@ class _KSquiggleSeekBarState extends State<KSquiggleSeekBar> {
         look: widget.look,
         playing: widget.playing,
         level: level,
+        headLevel: _level((widget.duration ?? Duration.zero) * inner.progress),
       ),
     );
   }
