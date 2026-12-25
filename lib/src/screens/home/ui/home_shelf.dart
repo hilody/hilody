@@ -34,7 +34,7 @@ class HomeShelf<T> extends StatelessWidget {
 
   /// The line of a finished empty shelf; null leaves the blank row.
   final String? emptyText;
-  final VoidCallback onSeeAll;
+  final VoidCallback? onSeeAll;
   final Widget Function(BuildContext context, List<T> rows, int index) card;
 
   /// Under the title (the Mới thêm chips).

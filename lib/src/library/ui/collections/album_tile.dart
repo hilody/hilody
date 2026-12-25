@@ -175,9 +175,13 @@ class AlbumGrid extends StatelessWidget {
     this.origin = const MenuOrigin.list(),
     this.fastScrollTarget,
     this.showReleaseType = false,
+    this.onOpened,
   });
 
   final List<AlbumSummary> albums;
+
+  /// A card was tapped, before its page opens.
+  final VoidCallback? onOpened;
   final EdgeInsets padding;
   final MenuOrigin origin;
 
@@ -197,6 +201,7 @@ class AlbumGrid extends StatelessWidget {
       album: albums[i],
       origin: origin,
       showReleaseType: showReleaseType,
+      onOpened: onOpened,
     );
     final target = fastScrollTarget;
     if (target != null) {
@@ -229,9 +234,13 @@ class AlbumCard extends StatelessWidget {
     required this.album,
     this.origin = const MenuOrigin.list(),
     this.showReleaseType = false,
+    this.onOpened,
   });
 
   final AlbumSummary album;
+
+  /// The card was tapped, before its page opens.
+  final VoidCallback? onOpened;
 
   /// The page the card is on, so its menu never links back to it.
   final MenuOrigin origin;
@@ -255,7 +264,10 @@ class AlbumCard extends StatelessWidget {
                 unknown: l10n.libraryInfoUnknownArtist,
                 variousArtists: l10n.libraryVariousArtists,
               ),
-        onTap: () => _open(context, album),
+        onTap: () {
+          onOpened?.call();
+          _open(context, album);
+        },
         menuLabel: AppLocalizations.of(context).libraryMenuMore,
         onMenu: () => _menu(context, album, origin, viaKeyboard: true),
         coverBuilder: (context, side) => AlbumCover(
