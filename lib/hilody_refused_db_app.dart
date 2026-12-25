@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,11 +79,12 @@ class _RefusedDbScreenState extends State<_RefusedDbScreen> {
   bool _deleting = false;
   bool _deleteFailed = false;
 
-  Future<void> _copyDetail(AppLocalizations l10n) async {
-    await Clipboard.setData(ClipboardData(text: widget.technicalDetail));
-    if (!mounted) return;
-    showAppSnackBar(context, l10n.appDbRefusedCopied);
-  }
+  Future<void> _copyDetail(AppLocalizations l10n) => copyText(
+    context,
+    widget.technicalDetail,
+    done: l10n.appDbRefusedCopied,
+    failed: l10n.libraryMenuCopyFailed,
+  );
 
   Future<void> _askAndReset(AppLocalizations l10n) async {
     if (_deleting) return;

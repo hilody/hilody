@@ -93,6 +93,11 @@ void main() {
     expect(find.text('Music'), findsOneWidget);
   });
 
+  testWidgets('retry is the shared error button', (t) async {
+    await pumpBody(t, FnSource((_) => throw StateError('boom')));
+    expect(find.widgetWithText(KErrorAction, 'Try again'), findsOneWidget);
+  });
+
   testWidgets('a source that throws at once is a failure, not an empty list', (
     t,
   ) async {

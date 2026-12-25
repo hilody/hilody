@@ -8,7 +8,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:logging/logging.dart';
 
+// reuse-ok: ui-no-data: calls clearWebsiteData, a platform channel
 import '../data/web_data_channel.dart';
+// reuse-ok: ui-no-data: calls blockFullscreen, terminateRenderer (channel)
 import '../data/web_view_channel.dart';
 import '../domain/web_view.dart';
 

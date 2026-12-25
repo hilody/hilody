@@ -39,7 +39,7 @@ import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
-import 'src/library/ui/menus/online_song_entry.dart';
+import 'src/library/state/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -318,6 +318,8 @@ export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
 export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
+export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
+    show deleteAccount;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.

@@ -9,7 +9,7 @@ import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../info/song_info_web_actions.dart';
-import 'online_song_entry.dart';
+import '../../state/menus/online_song_entry.dart';
 import 'online_song_menu_spec.dart';
 
 final _log = Logger('library.menu');

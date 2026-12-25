@@ -172,6 +172,8 @@ void main() {
       await pumpPlugins(tester, _fixture(), location: _path);
       await tester.longPress(find.text('Nhạc Việt Plugins'));
       await tester.pump();
+      expect(tester.takeException(), isNotNull);
+      expect(find.text('Could not copy'), findsOneWidget);
       expect(find.text('Repository address copied'), findsNothing);
     });
 

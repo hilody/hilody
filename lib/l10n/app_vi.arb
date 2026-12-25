@@ -12845,6 +12845,20 @@
     }
   },
   "cloudRootFolder": "Thư mục gốc",
+  "cloudUnsupportedAccounts": "Tài khoản không hỗ trợ",
+  "cloudUnsupportedAccount": "Tài khoản không hỗ trợ",
+  "cloudUnsupportedListIntro": "Bản Hilody này không hỗ trợ các loại tài khoản dưới đây. Bài của chúng vẫn được giữ.",
+  "cloudUnsupportedIntro": "Bản Hilody này không hỗ trợ loại tài khoản này. Bài của nó vẫn được giữ. Thông tin đăng nhập còn trong máy cho tới khi bạn xoá tài khoản.",
+  "cloudStoredKind": "Loại: {kind}",
+  "@cloudStoredKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleting": "Đang xoá…",
+  "cloudRetainedUnsupported": "Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài.",
   "skinsStoreButton": "Cửa hàng",
   "skinsAddCardLabel": "Thêm",
   "skinsAddCardSemantics": "Thêm skin từ Cửa hàng",

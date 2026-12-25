@@ -1,23 +1,15 @@
-import 'dart:async';
-import 'dart:isolate';
 import 'dart:typed_data';
 
+import '../../foundation/async/isolate_runner.dart';
 import '../domain/lrc_parser.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_text_decoder.dart';
 
+export '../../foundation/async/isolate_runner.dart';
+
 /// Input above this many bytes / characters is decoded and parsed off the UI
 /// isolate; smaller input is cheaper inline than the isolate hand-off.
 const lyricsIsolateThreshold = 16 * 1024;
-
-/// Runs [computation] on another isolate (tests inject an inline runner to
-/// count the calls).
-typedef IsolateRunner = Future<R> Function<R>(
-  FutureOr<R> Function() computation,
-);
-
-Future<R> runInIsolate<R>(FutureOr<R> Function() computation) =>
-    Isolate.run(computation);
 
 /// Decodes and parses `.lrc` [bytes]; large input goes through [run]. Any
 /// failure is the caller's to classify.

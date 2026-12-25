@@ -17007,6 +17007,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudRootFolder => 'Root folder';
 
   @override
+  String get cloudUnsupportedAccounts => 'Unsupported accounts';
+
+  @override
+  String get cloudUnsupportedAccount => 'Unsupported account';
+
+  @override
+  String get cloudUnsupportedListIntro =>
+      'This version of Hilody doesn’t support the types of account below. Their songs are kept.';
+
+  @override
+  String get cloudUnsupportedIntro =>
+      'This version of Hilody doesn’t support this type of account. Its songs are kept. The sign-in details stay on this device until you delete the account.';
+
+  @override
+  String cloudStoredKind(String kind) {
+    return 'Type: $kind';
+  }
+
+  @override
+  String get cloudDeleting => 'Deleting…';
+
+  @override
+  String get cloudRetainedUnsupported =>
+      'Liked songs and songs in playlists stay, dimmed. History keeps song titles.';
+
+  @override
   String get skinsStoreButton => 'Store';
 
   @override

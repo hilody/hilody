@@ -27,20 +27,18 @@ class TranslateServicePage extends ConsumerStatefulWidget {
 
 class _TranslateServicePageState extends ConsumerState<TranslateServicePage>
     with KModalCloseOnce<TranslateServicePage> {
+  bool _failed = false;
   bool _saving = false;
 
   Future<void> _pick(TranslateService service) async {
     if (_saving || closing) return;
     _saving = true;
-    final messenger = ScaffoldMessenger.of(context);
-    final failed = AppLocalizations.of(context).lyricsTranslateWriteFailed;
+    setState(() => _failed = false);
     try {
       await ref.read(translationCommandsProvider).setService(service.installId);
     } on Object {
       // The choice was not saved: the page stays so the user can try again.
-      if (messenger.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(failed)));
-      }
+      if (mounted) setState(() => _failed = true);
       return;
     } finally {
       _saving = false;
@@ -62,6 +60,8 @@ class _TranslateServicePageState extends ConsumerState<TranslateServicePage>
           hint: l10n.lyricsTranslateServiceSent,
           onClose: requestModalClose,
         ),
+        if (_failed)
+          TranslateCaption(l10n.lyricsTranslateWriteFailed, error: true),
         Flexible(
           child: SingleChildScrollView(
             child: Column(

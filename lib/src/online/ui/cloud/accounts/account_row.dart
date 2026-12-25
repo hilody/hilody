@@ -22,10 +22,11 @@ String cloudStatusText(
   AppLocalizations l,
   CloudAccountView a,
   CloudSyncStatus s, {
+  required bool scans,
   int? count,
 }) {
   if (s.phase == SyncPhase.needsLogin) return l.cloudLogin;
-  if (a.kind == 'subsonic') {
+  if (!scans) {
     return s.phase == SyncPhase.failed ? l.cloudOffline : l.cloudOnline;
   }
   final format = NumberFormat.decimalPattern(l.localeName).format;
@@ -85,6 +86,7 @@ class CloudAccountRow extends ConsumerWidget {
               AppLocalizations.of(context),
               account,
               status,
+              scans: kind.traits.scansIntoLibrary,
               count: count,
             ),
             style: TextStyle(

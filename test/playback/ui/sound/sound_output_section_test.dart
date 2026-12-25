@@ -150,7 +150,14 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(audio.switcherCalls, 1);
-    expect(find.text("Couldn't open the output picker."), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SoundOutputSection),
+        matching: find.text("Couldn't open the output picker."),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('a name the phone does not give still reads well in Vietnamese', (

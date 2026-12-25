@@ -242,7 +242,8 @@ tiles, top result, menus).
   `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
 - **Sources sheet (`ui/sheet/`):** two chips, `music` and `cloud` (`CloudRows`:
   one tappable row per registered cloud source, dimmed Coming Soon Pro rows for
-  Drive/Dropbox/OneDrive); opens on cloud while `activeCloudSourceProvider` has a
+  Drive/Dropbox/OneDrive; last, under a divider, one entry for the accounts
+  whose source this build does not have, when there is one); opens on cloud while `activeCloudSourceProvider` has a
   source (a stored kind without one stays stored and counts as none).
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves
   `plugins.streamingSlot` untouched); `SheetActions.pick` clears
@@ -256,7 +257,8 @@ tiles, top result, menus).
 - **Search and links (`state/search/`, `state/link/`):** `OnlineSearchController`
   keeps results/empty 5 min (`SearchLifecycle`, never failures/spinners), merges
   paging into the last `list` section (50 pages / 1000 rows), and retries once
-  on `pluginChanged`/`ConfigRetry`. Chips use
+  on `pluginChanged`. `ConfigWatch` (results and link page) retries a failure a
+  setting can fix when the source's settings change. Chips use
   `onlineFilteredSearchProvider((SearchKey, filter))`; `more.script` ignored on
   search. `SuggestController` debounces 250 ms (max 6) and stops on
   `isPastedLinkText`. Pasted links never enter recents; `LinkOpenController`

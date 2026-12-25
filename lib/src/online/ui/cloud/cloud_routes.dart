@@ -7,11 +7,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../../extension/state/extension_registry.dart';
 import '../../../library/state/cloud/cloud_account_states_impl.dart';
 import 'accounts/account_list_page.dart';
+import 'accounts/unsupported_accounts.dart';
 import 'cloud_folder_picker_page.dart';
 import 'cloud_kinds.dart';
 import 'library/detail/cloud_album_page.dart';
 import 'library/detail/cloud_artist_page.dart';
 import 'library/detail/cloud_playlist_page.dart';
+
+const cloudUnsupportedAccountsPath = '/online/cloud/unsupported';
 
 List<RouteBase> cloudRoutes(ExtensionRegistry registry) {
   // Looked up when a route is matched: a later extension may still add a source.
@@ -35,6 +38,11 @@ List<RouteBase> cloudRoutes(ExtensionRegistry registry) {
         pageBuilder: (_, s) => KDetailPage(key: s.pageKey, child: build(s)),
       );
   return [
+    GoRoute(
+      path: 'cloud/unsupported',
+      pageBuilder: (_, s) =>
+          KDetailPage(key: s.pageKey, child: const UnsupportedAccountsPage()),
+    ),
     route('', (_, s) => CloudAccountListPage(kind: kind(s))),
     route(
       '/add',
@@ -50,9 +58,18 @@ List<RouteBase> cloudRoutes(ExtensionRegistry registry) {
         afterAdd: s.extra == true,
       ),
     ),
-    route(
-      '/:uid',
-      (c, s) => kind(s).entry.accountPage(c, uid: s.pathParameters['uid']!),
+    // No redirect: an account without a source can still be removed here.
+    GoRoute(
+      path: 'cloud/:kind/accounts/:uid',
+      pageBuilder: (c, s) {
+        final uid = s.pathParameters['uid']!;
+        return KDetailPage(
+          key: s.pageKey,
+          child:
+              find(s)?.entry.accountPage(c, uid: uid) ??
+              UnsupportedAccountPage(kind: s.pathParameters['kind']!, uid: uid),
+        );
+      },
     ),
     detailRoute(
       'album',

@@ -2,7 +2,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/info/song_details.dart';
-import '../menus/online_song_entry.dart';
+import '../../state/menus/online_song_entry.dart';
 import 'song_info_formats.dart';
 import 'song_info_row_helpers.dart';
 import 'song_info_spec.dart';

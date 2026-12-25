@@ -13180,6 +13180,20 @@
     }
   },
   "cloudRootFolder": "Root folder",
+  "cloudUnsupportedAccounts": "Unsupported accounts",
+  "cloudUnsupportedAccount": "Unsupported account",
+  "cloudUnsupportedListIntro": "This version of Hilody doesn’t support the types of account below. Their songs are kept.",
+  "cloudUnsupportedIntro": "This version of Hilody doesn’t support this type of account. Its songs are kept. The sign-in details stay on this device until you delete the account.",
+  "cloudStoredKind": "Type: {kind}",
+  "@cloudStoredKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleting": "Deleting…",
+  "cloudRetainedUnsupported": "Liked songs and songs in playlists stay, dimmed. History keeps song titles.",
   "skinsStoreButton": "Store",
   "@skinsStoreButton": {
     "description": "Text button at the right of the seek bar style section heading that opens the skin store."

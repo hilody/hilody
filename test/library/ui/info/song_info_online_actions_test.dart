@@ -75,6 +75,7 @@ void main() {
         await tester.tap(byIconButton('Copy link'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNotNull);
         expect(find.text('Could not copy'), findsOneWidget);
         expect(find.text('Link copied'), findsNothing);
         await tester.pump(const Duration(seconds: 5));

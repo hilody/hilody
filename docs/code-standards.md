@@ -165,6 +165,7 @@ active rule ids.
 | Audio permission blocked check | `MediaPermissionState.audioBlocked` | `lib/src/platform/domain/media_permissions.dart` | `audio-blocked` |
 | Link to a plugin page | `pluginPageLocation` | `lib/src/plugins/domain/plugin_page_location.dart` | `plugin-page-location` |
 | Top route check | `routerTopLocation` | `lib/src/library/ui/router_top_location.dart` | `router-top-location` |
+| Data for a `ui/` file | a provider or command in `state/`, never an import of `data/` or `database/` | `lib/src/<module>/state/` | `ui-no-data` |
 | Open settings at a section | `?section=` + `KRevealScope` / `KRevealTarget` | `packages/hilody_ui/lib/src/widgets/setup/k_reveal.dart` | |
 | Empty state, notice, detail title, section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/hilody_ui/lib/src/widgets/` | |
 | Test double of `AppPaths` | `TestAppPaths.under`, `TestAppPaths.single` | `test/support/test_app_paths.dart` | `test-fake` |

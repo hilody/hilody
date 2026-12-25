@@ -168,6 +168,7 @@ Future<SheetEnv> pumpSheet(
   List<CloudAccountView> cloudAccounts = const [],
   ExtensionRegistry? registry,
   List<Override> overrides = const [],
+  List<RouteBase> extraRoutes = const [],
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -232,6 +233,7 @@ Future<SheetEnv> pumpSheet(
         ),
       ),
       ...pluginPageRoutes(),
+      ...extraRoutes,
     ],
   );
   addTearDown(router.dispose);

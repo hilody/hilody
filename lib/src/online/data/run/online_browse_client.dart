@@ -1,3 +1,4 @@
+import '../../../foundation/async/isolate_runner.dart';
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/declared_scripts.dart';
@@ -13,7 +14,6 @@ import '../contract/card_reader.dart';
 import 'ai_run_options.dart';
 import 'browse_run.dart';
 import 'install_run_queue.dart';
-import 'isolate_runner.dart';
 import 'run_finish.dart';
 import 'run_reads.dart';
 

@@ -27,14 +27,12 @@ class TabFailureView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: KEmpty(
-        icon: onlineServerDownIcon,
-        title: l10n.onlineTabFailedTitle(tabTitle),
-        message: message,
-        actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
-      ),
+    return KEmpty(
+      announce: true,
+      icon: onlineServerDownIcon,
+      title: l10n.onlineTabFailedTitle(tabTitle),
+      message: message,
+      actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
     );
   }
 }

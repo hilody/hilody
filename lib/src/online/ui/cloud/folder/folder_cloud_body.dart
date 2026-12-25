@@ -313,20 +313,18 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         children: [
           header,
           Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: KEmpty(
-                aboveDock: true,
-                icon: KIcons.serverUnreachable,
-                title: l10n.cloudLoadError,
-                message: l10n.cloudFolderLoadErrorDetail(account.name),
-                actions: [
-                  KErrorAction(
-                    label: l10n.onlineRetry,
-                    onPressed: () => unawaited(_refresh()),
-                  ),
-                ],
-              ),
+            child: KEmpty(
+              announce: true,
+              aboveDock: true,
+              icon: KIcons.serverUnreachable,
+              title: l10n.cloudLoadError,
+              message: l10n.cloudFolderLoadErrorDetail(account.name),
+              actions: [
+                KErrorAction(
+                  label: l10n.onlineRetry,
+                  onPressed: () => unawaited(_refresh()),
+                ),
+              ],
             ),
           ),
         ],

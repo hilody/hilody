@@ -83,6 +83,7 @@ Enforced by `tool/architecture_lint` (via `dart analyze` and
 | `module_dependency` | Imports obey `architecture.yaml`; files directly in `lib/src/` and imports of root `lib/*.dart` files from modules are errors. |
 | `domain_no_flutter` | `domain/` never imports `flutter`, `dart:ui`, `flutter_*`, `hilody_ui`, or any package in `domain_forbidden` in `architecture.yaml`. |
 | `domain_layer` | `domain/` never imports `data/`, `state/`, or `ui/` of any module. |
+| `state_no_ui` | `state/` (also `screens/<page>/state/`) never imports or exports a `ui/` file of any module. |
 | `screens_no_data` | `screens/` never imports `data/` or `database/`. |
 | `rust_only_from_data` | `lib/src/rust/` is imported only from a module's `data/` layer. |
 | `layout_api_outside_shell` | Width-based layout APIs (`MediaQuery.sizeOf`, `LayoutBuilder`, etc.) live only in `packages/hilody_ui` and `lib/src/shell/`. |

@@ -758,7 +758,7 @@ class TagFileRows extends StatelessWidget {
         (
           KIcons.online,
           l10n.tagEditRowSource,
-          '${song.sourceName} · ${tagSourceKindName(song.sourceKind)}',
+          '${song.sourceName} · ${tagSourceKindName(context, song.sourceKind)}',
         ),
         (KIcons.folders, l10n.tagEditRowPath, song.relPath),
       ],
@@ -814,10 +814,16 @@ class TagFileRows extends StatelessWidget {
                 ? KIconButton(
                     icon: KIcons.copy,
                     tooltip: l10n.tagEditCopyPath,
-                    onPressed: () {
-                      unawaited(Clipboard.setData(ClipboardData(text: value)));
+                    onPressed: () async {
+                      final copied = await copyText(context, value);
+                      if (!context.mounted) return;
                       // The desktop dialog has a toast host of its own.
-                      KSheetToastHost.show(context, l10n.tagEditCopied);
+                      KSheetToastHost.show(
+                        context,
+                        copied
+                            ? l10n.tagEditCopied
+                            : l10n.libraryMenuCopyFailed,
+                      );
                     },
                   )
                 : null,

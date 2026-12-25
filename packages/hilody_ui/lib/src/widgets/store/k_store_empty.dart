@@ -25,6 +25,7 @@ class KStoreNoMatch extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.x7),
       child: Column(
+        spacing: KSpace.x3,
         children: [
           Text(
             message,
