@@ -21,7 +21,7 @@ class EncodedCatalog {
 }
 
 /// Encodes [catalog] into the text kept in `plugin_repos.catalog_json`:
-/// parsed plugin `data`, skin `skins` and `skills` written back in the catalog wire
+/// parsed plugin `data`, `skins` and `skills` written back in the catalog wire
 /// format with every reference already absolute, so it reads the same
 /// whatever address the catalog was fetched from (a redirect changes what a
 /// relative path resolves against).
@@ -30,7 +30,8 @@ class EncodedCatalog {
 /// listed as "needs a newer app".
 ///
 /// If the encoded UTF-8 bytes exceed [maxCatalogBytes] (1 MiB), `skills` is
-/// dropped first. If they still do and `skins` is non-empty, `skins` is dropped so `data` stays within the cap, and
+/// dropped first. If they still do and `skins` is non-empty, `skins` is
+/// dropped so `data` stays within the cap, and
 /// [EncodedCatalog.skinsDroppedReason] records
 /// [CatalogSkinsDropReason.encodedTooLarge].
 EncodedCatalog encodeCatalogChecked(Catalog catalog) {

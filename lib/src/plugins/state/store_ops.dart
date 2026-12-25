@@ -97,7 +97,7 @@ final repoViewsProvider = Provider<AsyncValue<List<RepoView>>>((ref) {
 
 /// Repositories counted for Kho plugin (Lọc › Repository and `repoCount`):
 /// excludes only repositories known to hold no plugins
-/// ([RepoView.holdsNoPlugins]), keeping unreadable or empty catalogs counted as on dev.
+/// ([RepoView.holdsNoPlugins]); unreadable or empty catalogs still count.
 final pluginStoreFilterReposProvider = Provider<List<RepoView>>((ref) {
   final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
   return [

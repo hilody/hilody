@@ -126,7 +126,7 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   `schema` must therefore reset `plugin_repos.refreshed_at` when it upgrades.
   Keep a catalog under 1 MiB **including the absolute addresses** the app stores
   in place of relative ones: over it, the app drops the whole `skills` array,
-  only logs it, and shows "0 skill".
+  only logs it, and the repository row counts no skill.
 - **Address classes (`address_class.dart`, `address_rules.dart`).** DNS results
   classify as `public`, `local` (loopback, RFC 1918, CGNAT, link-local, ULA,
   site-local), `refused` (`0/8`, `::`, multicast, broadcast, reserved,
