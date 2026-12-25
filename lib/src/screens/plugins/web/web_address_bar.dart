@@ -67,7 +67,7 @@ class WebAddressBar extends StatelessWidget {
                     children: [
                       lock,
                       const KGap(KSpace.x2),
-                      Flexible(child: _TailText(url.host, style: text)),
+                      Flexible(child: KTailText(url.host, style: text)),
                     ],
                   ),
                 ),
@@ -119,51 +119,6 @@ class WebAddressBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// One line that is cut at its start, so the end of a long host name (the
-/// part that names the site) stays.
-class _TailText extends StatelessWidget {
-  const _TailText(this.value, {this.style});
-
-  final String value;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        bool fits(String text) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          final width = painter.width;
-          painter.dispose();
-          return width <= box.maxWidth;
-        }
-
-        var shown = value;
-        if (!fits(shown)) {
-          var low = 1;
-          var high = value.length;
-          while (low < high) {
-            final mid = (low + high) ~/ 2;
-            if (fits('…${value.substring(mid)}')) {
-              high = mid;
-            } else {
-              low = mid + 1;
-            }
-          }
-          shown = '…${value.substring(low)}';
-        }
-        return Text(shown, style: style, maxLines: 1, softWrap: false);
-      },
     );
   }
 }
