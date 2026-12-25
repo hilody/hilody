@@ -414,7 +414,10 @@ Future<void> _hermetic(WidgetTester tester) async {
   // ---- 6. crafted body for E ----
   notices.clear();
   final craftedBefore = world.crafted.requests.length;
-  await bounded(commands.playTracks([e, l3], context: songs), 'playTracks E');
+  await bounded(
+    controller.playTracksForTool([e, l3], contextLabel: 'test'),
+    'playTracks E',
+  );
   await playsFor(
     l3,
     const Duration(milliseconds: 300),
@@ -453,7 +456,10 @@ Future<void> _hermetic(WidgetTester tester) async {
   await Future<void>.delayed(
     limits.gateReuse + const Duration(milliseconds: 300),
   );
-  await bounded(commands.playTracks([f, l4], context: songs), 'playTracks F');
+  await bounded(
+    controller.playTracksForTool([f, l4], contextLabel: 'test'),
+    'playTracks F',
+  );
   await playsFor(
     l4,
     const Duration(milliseconds: 300),

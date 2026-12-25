@@ -60,8 +60,11 @@ sealed class PlaybackPaused extends PlaybackNotice {
 
 /// The network is down: online tracks cannot play. [retry] tries again.
 class PausedOffline extends PlaybackPaused {
-  const PausedOffline({required this.retry});
+  const PausedOffline({required this.retry, this.next});
   final void Function() retry;
+
+  /// Plays on with the next song; null when there is none.
+  final void Function()? next;
 }
 
 /// The source answered 429 (a run paused). It can resume after [remaining];
@@ -100,9 +103,14 @@ class PausedNeedsConfig extends PlaybackPaused {
 /// The source did not answer (admission busy, stream timeout, run cancelled by
 /// an update or repair, runtime not ready). [retry] tries again.
 class PausedSourceBusy extends PlaybackPaused {
-  const PausedSourceBusy({required this.sourceName, required this.retry});
+  const PausedSourceBusy({
+    required this.sourceName,
+    required this.retry,
+    this.next,
+  });
   final String sourceName;
   final void Function() retry;
+  final void Function()? next;
 }
 
 /// The source named [sourceName] has not answered for a while; the wait goes
@@ -112,9 +120,10 @@ class SourceSlow extends PlaybackNotice {
   final String sourceName;
 }
 
-/// Playback stopped on [title] because songs failed to open: [inRow] in a
-/// row ([allMissing] = every one because its file is gone). [next] plays on;
-/// null when no untried song is left.
+/// Playback stopped on [title]: the user asked for it, or [inRow] songs in a
+/// row failed to open ([allMissing] = every one because its file is gone).
+/// [next] plays on, null when no untried song is left; [retry] is set when
+/// trying the same song again may help.
 class StoppedAtFailure extends PlaybackPaused {
   const StoppedAtFailure(
     this.title,
@@ -122,12 +131,14 @@ class StoppedAtFailure extends PlaybackPaused {
     required this.inRow,
     this.allMissing = false,
     this.next,
+    this.retry,
   });
   final String title;
   final PlayFailure failure;
   final int inRow;
   final bool allMissing;
   final void Function()? next;
+  final void Function()? retry;
 }
 
 /// Previous at the first entry.

@@ -219,7 +219,7 @@ void main() {
   test('a stream that fails too is skipped as usual, without looping on the '
       'copy', () async {
     final w = await _make({0});
-    await w.h.play();
+    await w.h.playUnasked();
     await _settle(w.h);
     w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
     await _settle(w.h);
@@ -230,6 +230,23 @@ void main() {
     expect(w.h.notices.whereType<TrackFailed>(), hasLength(1));
     expect(w.h.c.queueState.current, 1);
   });
+
+  test(
+    'the asked song stays asked when its copy and then its stream fail',
+    () async {
+      final w = await _make({0});
+      await w.h.play();
+      await _settle(w.h);
+      w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+      await _settle(w.h);
+      w.h.engine.emit(EngineFailed(w.h.loadedToken, 'gone'));
+      await _settle(w.h);
+
+      expect(w.h.notices.whereType<StoppedAtFailure>(), hasLength(1));
+      expect(w.h.c.queueState.current, 0);
+      expect(w.h.c.intent, PlayIntent.paused);
+    },
+  );
 
   test('a restored copy that does not open: Play streams it', () async {
     final w = await _make({0}, prepare: (h, ids) => saveSession(h, current: 0));
