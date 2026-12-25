@@ -2854,7 +2854,7 @@ void main() {
         now: () => clock,
         sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
-        onWebDavLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
+        onLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
       );
 
       // 1. Existing remote WebDAV row initially has no sidecars at all.

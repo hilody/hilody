@@ -8,7 +8,7 @@ import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
 
 /// The fallback byte callbacks use the same path-based native readers as
-/// local scans. WebDAV normally goes through EnrichRunner.webDav directly.
+/// local scans. Range readers normally go through EnrichRunner.ranged directly.
 class NativeCloudMedia {
   const NativeCloudMedia(
     this.cache, {

@@ -23,8 +23,8 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
     sidecarCovers: sidecarCovers,
     providerFor: storageLookup.resolve,
     traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
-    onNoWebDavLrc: lyricsMisses.mark,
-    onWebDavLrcUpdated: lyricsMisses.clearLocator,
+    onNoLrc: lyricsMisses.mark,
+    onLrcUpdated: lyricsMisses.clearLocator,
     readRules: () => ref.read(currentReadRulesProvider),
     runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
   );

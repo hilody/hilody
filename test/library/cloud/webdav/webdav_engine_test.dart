@@ -61,7 +61,7 @@ void main() {
 
   Future<int> list() =>
       ListingRunner(fixture.db, provider).run(uid, CancelToken());
-  EnrichRunner enrich() => EnrichRunner.webDav(
+  EnrichRunner enrich() => EnrichRunner.ranged(
     fixture.db,
     provider,
     cache,
@@ -348,7 +348,7 @@ void main() {
 
   test('embedded cover replacement and removal without a sidecar update cached artwork', () async {
     String? embedded = 'embedded-v1';
-    EnrichRunner runner() => EnrichRunner.webDav(
+    EnrichRunner runner() => EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -629,7 +629,7 @@ void main() {
   test('enrichment resolves VA folder scope for WebDAV compilations', () async {
     files['a/va.flac'] = '1';
     await list();
-    final runner = EnrichRunner.webDav(
+    final runner = EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -670,7 +670,7 @@ void main() {
         palette: [0xFF224466, 0xFF88AACC],
       ),
     );
-    final runner = EnrichRunner.webDav(
+    final runner = EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -1026,7 +1026,7 @@ void main() {
 
     await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
     var extractCalls = 0;
-    final runner = EnrichRunner.webDav(
+    final runner = EnrichRunner.ranged(
       fixture.db,
       compProvider,
       cache,
@@ -1088,7 +1088,7 @@ void main() {
       "UPDATE tracks SET cover_key='stale-key', cover_scan_version=1 WHERE id=?",
       [track.id],
     );
-    final clearRunner = EnrichRunner.webDav(
+    final clearRunner = EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -1259,7 +1259,7 @@ void main() {
 
         await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
         var extractCalls = 0;
-        final runner = EnrichRunner.webDav(
+        final runner = EnrichRunner.ranged(
           fixture.db,
           compProvider,
           cache,

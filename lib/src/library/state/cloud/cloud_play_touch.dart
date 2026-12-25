@@ -15,11 +15,11 @@ import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
 import '../../data/cloud/cloud_cover_ref_import.dart';
 import '../../data/cloud/cloud_sidecar_cover_import.dart';
+import '../../data/cloud/cloud_sidecars.dart';
 import '../../data/cloud/cloud_song_refresh.dart';
 import '../../data/cloud/lyrics/cloud_lyrics_impl.dart';
 import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
-import '../../data/cloud/webdav/webdav_sidecars.dart';
 import '../../domain/scan/read_rules.dart';
 import '../scan/album_grouping_settings.dart';
 import '../scan/read_rules_settings.dart';
@@ -59,7 +59,7 @@ final cloudPlaybackProvider = Provider<CloudRemotePlayback>((ref) {
 });
 
 /// Session-scoped LRU cache of known-missing cloud lyrics shared between
-/// Depth-1 WebDAV browse writes and [cloudLyricsServiceProvider].
+/// Depth-1 folder browse writes and [cloudLyricsServiceProvider].
 final cloudLyricsMissCacheProvider = Provider<CloudLyricsMissCache>((ref) {
   final cache = CloudLyricsMissCache();
   ref.onDispose(cache.clear);
@@ -175,17 +175,17 @@ class CloudPlayTouch {
       refreshSong(id, uid: source.uid);
     }
     if (traitsOf(source.kind)?.hasFileNames ?? false) {
-      _maybeImportWebDavCover(id.value, source.uid);
+      _maybeImportSidecarCover(id.value, source.uid);
     }
   }
 
-  void _maybeImportWebDavCover(int trackId, String uid) {
+  void _maybeImportSidecarCover(int trackId, String uid) {
     final runImport = importSidecarCover;
     if (_disposed || runImport == null || !isAccountReady(uid)) return;
-    unawaited(_runWebDavCover(trackId, uid, runImport));
+    unawaited(_runSidecarCover(trackId, uid, runImport));
   }
 
-  Future<void> _runWebDavCover(
+  Future<void> _runSidecarCover(
     int trackId,
     String uid,
     Future<void> Function(
@@ -213,7 +213,7 @@ class CloudPlayTouch {
       if (row.readNullable<String>('cover_key') != null) return;
       final coverSrc = row.readNullable<String>('cover_src');
       if (coverSrc == null || coverSrc.isEmpty) return;
-      final coverLocator = WebDavSidecars.coverPath(coverSrc);
+      final coverLocator = CloudSidecars.coverPath(coverSrc);
       if (coverLocator.isEmpty) return;
       await runImport(row.read<int>('source_id'), uid, coverLocator, coverSrc);
     } on Object catch (e, st) {

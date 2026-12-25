@@ -77,8 +77,8 @@ Future<void> recoverEvictedCloudCovers(
   final scanningMarks = List.filled(scanning.length, '?').join(',');
   final askedMarks = List.filled(asked.length, '?').join(',');
 
-  final webDavUids = <String>{};
-  final subsonicRefs = <(int, String, String)>{};
+  final scanningUids = <String>{};
+  final askedRefs = <(int, String, String)>{};
   final list = valid.toList(growable: false);
 
   for (var i = 0; i < list.length; i += _evictKeyChunk) {
@@ -90,7 +90,7 @@ Future<void> recoverEvictedCloudCovers(
     final marks = List.filled(part.length, '?').join(',');
     final vars = [for (final k in part) Variable.withString(k)];
 
-    final davRows = await db
+    final scanningRows = await db
         .customSelect(
           'SELECT DISTINCT s.uid FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
@@ -102,11 +102,11 @@ Future<void> recoverEvictedCloudCovers(
           readsFrom: {db.tracks, db.sources},
         )
         .get();
-    for (final r in davRows) {
-      webDavUids.add(r.read<String>('uid'));
+    for (final r in scanningRows) {
+      scanningUids.add(r.read<String>('uid'));
     }
 
-    final subsonicRows = await db
+    final askedRows = await db
         .customSelect(
           'SELECT DISTINCT s.id, s.uid, td.cover_src FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
@@ -118,15 +118,15 @@ Future<void> recoverEvictedCloudCovers(
           readsFrom: {db.tracks, db.sources, db.trackDetails},
         )
         .get();
-    for (final r in subsonicRows) {
-      subsonicRefs.add((
+    for (final r in askedRows) {
+      askedRefs.add((
         r.read<int>('id'),
         r.read<String>('uid'),
         r.read<String>('cover_src'),
       ));
     }
 
-    if (davRows.isNotEmpty || subsonicRows.isNotEmpty) {
+    if (scanningRows.isNotEmpty || askedRows.isNotEmpty) {
       await db.customUpdate(
         'UPDATE tracks SET cover_scan_version = 0 '
         'WHERE cover_key IN ($marks) AND ('
@@ -144,7 +144,7 @@ Future<void> recoverEvictedCloudCovers(
   }
 
   if (scheduleReread != null) {
-    for (final uid in webDavUids) {
+    for (final uid in scanningUids) {
       if (cancel.isCancelled) return;
       try {
         scheduleReread(uid);
@@ -155,7 +155,7 @@ Future<void> recoverEvictedCloudCovers(
   }
 
   if (fetchStoredCover != null) {
-    for (final (sourceId, uid, coverRef) in subsonicRefs) {
+    for (final (sourceId, uid, coverRef) in askedRefs) {
       if (cancel.isCancelled) return;
       try {
         await _withChildCancel(

@@ -74,7 +74,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
     db,
     () => services().connections,
     (provider) => provider is RangeReadProvider
-        ? EnrichRunner.webDav(
+        ? EnrichRunner.ranged(
             db,
             provider,
             ref.read(appPathsProvider).cacheDir,
@@ -110,7 +110,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       if (keys.isEmpty) continue;
       final connections = services().connections;
       final accounts = CloudAccountsQuery(db);
-      CloudCoverRefImport? subsonicImport;
+      CloudCoverRefImport? coverImport;
       final batchCancel = CancelToken();
       final detach = disposeCancel.listen(batchCancel.cancel);
       try {
@@ -135,11 +135,11 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
             }
             final provider = connections.openAccount(account.source);
             try {
-              subsonicImport ??= CloudCoverRefImport(
+              coverImport ??= CloudCoverRefImport(
                 db,
                 ref.read(appPathsProvider).cacheDir.path,
               );
-              await subsonicImport!.load(sourceId, coverRef, provider, cancel);
+              await coverImport!.load(sourceId, coverRef, provider, cancel);
             } finally {
               unawaited(connections.giveBack(provider));
             }

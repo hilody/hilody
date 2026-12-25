@@ -1393,8 +1393,8 @@ void main() {
       final writer = BrowseTrackWriter(
         db,
         traitsOf: testTraitsOf,
-        onNoWebDavLrc: lyrics.markMissed,
-        onWebDavLrcUpdated: lyrics.clearMissed,
+        onNoLrc: lyrics.markMissed,
+        onLrcUpdated: lyrics.clearMissed,
       );
 
       // 1. Depth-1 browse proved no .lrc exists -> session miss cached up front,

@@ -5,12 +5,12 @@ import 'package:drift/drift.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
-import '../../../../database/database.dart';
-import '../../../domain/cloud/remote_revision.dart';
+import '../../../database/database.dart';
+import '../../domain/cloud/remote_revision.dart';
 
 /// Populate during listing. Resolve after the last batch so the XML order
 /// does not affect matches, including a sidecar listed after its track.
-final class WebDavSidecars {
+final class CloudSidecars {
   final _files = <String, Map<String, RemoteEntry>>{};
   void add(RemoteEntry entry) {
     final folder = folderKeyOf(entry.locator);

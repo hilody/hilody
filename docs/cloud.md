@@ -349,7 +349,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
   <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
-  HTTP 200 (`noRange`) to that file. WebDAV listing and `WebDavSidecars` reuse
+  HTTP 200 (`noRange`) to that file. WebDAV listing and `CloudSidecars` reuse
   `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
   `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
   excluding `.mp4`) and skipped folders (including `@Recycle`) match local
@@ -361,7 +361,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   saved excluded rows under live non-absent roots are repaired before GC and
   when unchanged roots skip listing. An excluded file deleted on the server
   stays a `remote` row that fails to play until the user removes it.
-  `WebDavSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
+  `CloudSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
   optional BOM <= 1 MiB). `FolderCoverPass` (32 MiB, `RustCoverMaker.extract`,
   persisting `cover_colors`) matches local cover order: embedded art is fetched
   and tried before sidecars even when a folder sidecar exists, unfetched or
