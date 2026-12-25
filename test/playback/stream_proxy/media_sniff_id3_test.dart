@@ -174,6 +174,30 @@ void main() {
       });
     });
 
+    test('a marker cut by the end of the head before is still found', () {
+      for (final marker in ['#EXTM3U', '#EXT-X-', 'ffconcat', '[PlayList]']) {
+        final head = concat([id3Tag(_window, body: zeros(10)), mpegFrame()]);
+        head.setRange(1000, 1000 + marker.length, text(marker));
+        for (var cut = 1001; cut < 1000 + marker.length; cut++) {
+          final scan = PlaylistScan();
+          expect(scan.finds(head.sublist(0, cut)), isFalse, reason: marker);
+          expect(scan.finds(head), isTrue, reason: '$marker cut at $cut');
+        }
+      }
+    });
+
+    test('padding cut by the head asks once for all of it', () {
+      final head = concat([id3Tag(_window), zeros(100)]);
+      expect(
+        _sniff(head),
+        isA<SniffNeedMore>().having(
+          (r) => r.atLeast,
+          'atLeast',
+          10 + _window + 64 * 1024 + 4,
+        ),
+      );
+    });
+
     test('non syncsafe size is refused', () {
       final tag = id3Tag(10)..[7] = 0x80;
       expect(_sniff(concat([tag, mp3Stream(_window)])), isA<SniffRefused>());

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/data/stream_proxy/media_sniff.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/remote_open_coordinator.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
@@ -58,6 +59,37 @@ void main() {
       expect(await w.open(u), isNotNull);
       expect(w.failureOf(u), isNull);
     });
+
+    test('a padded tag read in small pieces is scanned once', () async {
+      final head = concat([id3Tag(200000), zeros(50000)]);
+      final body = concat([head, mp3Stream(70000)]);
+      w = await ProxyWorld.start(body: body, limits: const ProxyLimits());
+      w.fixture.piece = 1400;
+      PlaylistScan.scannedBytes = 0;
+      expect(await w.open(w.url()), isNotNull);
+      // Every read byte once; the overlap between two scans is a few bytes.
+      expect(PlaylistScan.scannedBytes, lessThan(body.length + 1000));
+    });
+
+    test(
+      'a tag running over several chunks is not scanned per chunk',
+      () async {
+        final body = concat([id3Tag(100000), mp3Stream(8000)]);
+        w = await ProxyWorld.start(
+          body: body,
+          limits: const ProxyLimits(
+            chunkBytes: 4096,
+            readBytes: 1024,
+            markerScan: 1024,
+            maxTagBytes: 1 << 20,
+            minChunkProgress: 100,
+          ),
+        );
+        PlaylistScan.scannedBytes = 0;
+        expect(await w.open(w.url()), isNotNull);
+        expect(PlaylistScan.scannedBytes, lessThan(body.length + 1000));
+      },
+    );
 
     test('an ID3 tag over the cap is refused', () async {
       w = await ProxyWorld.start(body: concat([id3Tag(3000), mp3Stream(8000)]));

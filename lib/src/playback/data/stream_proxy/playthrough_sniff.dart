@@ -28,8 +28,9 @@ Future<OpenOutcome> sniffPlaythrough(
   // A decision may need at most a tag, the padding or junk after it and
   // three frames.
   final cap = limits.maxTagBytes + 2 * limits.markerScan;
-  // The sniff scans the whole window, so it runs only once that is there.
+  // The sniff runs only once the window it asked for is there.
   var wanted = 0;
+  final scan = PlaylistScan();
   var chunk = open;
   try {
     while (true) {
@@ -55,35 +56,39 @@ Future<OpenOutcome> sniffPlaythrough(
           builder.length == chunk.end + 1 &&
           builder.length < open.total;
       if (builder.length < wanted && !value.done) continue;
-      final bytes = builder.toBytes();
-      // A body that ended early is decided on what it held.
-      final decision = sniffMedia(
-        bytes,
-        total: value.done && !chunkOnly ? bytes.length : open.total,
-        limits: limits,
-        allowed: allowed,
-      );
-      switch (decision) {
-        case SniffFormat(:final format):
-          p.format = format;
-          p.total = open.total;
-          p.sequential = !open.handle.rangeHonoured;
-          p.target = open.target;
-          p.setHead(bytes);
-          return const OpenDone();
-        case SniffRefused():
-          return refused(ProxyRefusal.formatUnsupported);
-        case SniffNeedMore(:final atLeast):
-          if ((value.done && !chunkOnly) || bytes.length > cap) {
+      // A chunk that ended short of the window goes on without a sniff.
+      if (builder.length >= wanted || !chunkOnly) {
+        final bytes = builder.toBytes();
+        // A body that ended early is decided on what it held.
+        final decision = sniffMedia(
+          bytes,
+          total: value.done && !chunkOnly ? bytes.length : open.total,
+          limits: limits,
+          allowed: allowed,
+          scan: scan,
+        );
+        switch (decision) {
+          case SniffFormat(:final format):
+            p.format = format;
+            p.total = open.total;
+            p.sequential = !open.handle.rangeHonoured;
+            p.target = open.target;
+            p.setHead(bytes);
+            return const OpenDone();
+          case SniffRefused():
             return refused(ProxyRefusal.formatUnsupported);
-          }
-          wanted = atLeast;
+          case SniffNeedMore(:final atLeast):
+            if ((value.done && !chunkOnly) || bytes.length > cap) {
+              return refused(ProxyRefusal.formatUnsupported);
+            }
+            wanted = atLeast;
+        }
+        if (!chunkOnly) continue;
       }
-      if (!chunkOnly) continue;
       final next = await opener.open(
         open.target,
-        bytes.length,
-        bytes.length + limits.chunkBytes - 1,
+        builder.length,
+        builder.length + limits.chunkBytes - 1,
         cancel: p.token,
         deadline: left(),
       );
