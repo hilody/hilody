@@ -9,6 +9,9 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
@@ -25,6 +28,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/cloud_kinds.dart';
+import '../../../support/fake_cloud_source.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -194,6 +198,7 @@ Future<_Env> _pumpRoot(
   Brightness brightness = Brightness.light,
   bool disableAnimations = false,
   List<Override> overrides = const [],
+  ExtensionRegistry? registry,
 }) async {
   tester.view.physicalSize = Size(width, 840);
   tester.view.devicePixelRatio = 1;
@@ -214,7 +219,9 @@ Future<_Env> _pumpRoot(
 
   final container = ProviderContainer(
     overrides: [
-      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+      extensionRegistryProvider.overrideWithValue(
+        registry ?? testCloudRegistry,
+      ),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
@@ -310,7 +317,82 @@ Future<_Env> _pumpRoot(
   return env;
 }
 
+/// A third source that shows folders and scans nothing.
+class _FolderSource extends FakeCloudSource {
+  _FolderSource() : super(FakeCloudServer());
+
+  @override
+  String get kind => 'fake-folder';
+
+  @override
+  CloudSourceTraits get traits => const CloudSourceTraits(
+    browseView: CloudBrowseView.folder,
+    savesCollections: false,
+    scansIntoLibrary: false,
+    hasFileNames: true,
+    refreshesSongs: false,
+  );
+}
+
 void main() {
+  testWidgets('a stored kind without a source shows no cloud page', (
+    tester,
+  ) async {
+    await _pumpRoot(tester, store: const {'online.cloudKind': 'telegram'});
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CloudPage), findsNothing);
+  });
+
+  testWidgets('a source that shows folders without scanning gets folders', (
+    tester,
+  ) async {
+    final registry = ExtensionRegistry()
+      ..addCloudSource(
+        CloudSourceEntry(
+          source: _FolderSource(),
+          name: (_) => 'Folders',
+          shortName: (_) => 'Folders',
+          icon: KIcons.placeholder,
+          hint: (_) => '',
+          emptyText: (_) => 'No folder account',
+          accountPage: (_, {uid, prefill, setupPath}) =>
+              const SizedBox.shrink(),
+        ),
+      );
+    final env = await _pumpRoot(
+      tester,
+      registry: registry,
+      store: const {'online.cloudKind': 'fake-folder'},
+    );
+    expect(find.text('No folder account'), findsOneWidget);
+    expect(
+      env.container.exists(cloudFolderSearchProvider('fake-folder')),
+      isTrue,
+    );
+    expect(
+      env.container.exists(cloudLibrarySearchProvider('fake-folder')),
+      isFalse,
+    );
+  });
+
+  testWidgets('a source that shows a library gets the library', (tester) async {
+    final env = await _pumpRoot(
+      tester,
+      registry: ExtensionRegistry()
+        ..addCloudSource(fakeCloudEntry(FakeCloudServer())),
+      store: const {'online.cloudKind': 'fake-cloud'},
+    );
+    expect(find.text('No account'), findsOneWidget);
+    expect(
+      env.container.exists(cloudLibrarySearchProvider('fake-cloud')),
+      isTrue,
+    );
+    expect(
+      env.container.exists(cloudFolderSearchProvider('fake-cloud')),
+      isFalse,
+    );
+  });
+
   testWidgets(
     'OnlineSourceRoot renders CloudPage even with zero streaming plugins; no shell actions or header search',
     (tester) async {

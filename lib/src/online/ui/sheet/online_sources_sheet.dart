@@ -72,7 +72,7 @@ class _SheetBody extends ConsumerStatefulWidget {
 
 class _SheetBodyState extends ConsumerState<_SheetBody> {
   // Both reset on each open: the sheet is built fresh.
-  late _Chip _chip = ref.read(cloudKindSettingProvider) != null
+  late _Chip _chip = ref.read(activeCloudSourceProvider) != null
       ? _Chip.cloud
       : _Chip.music;
   final _query = TextEditingController();
@@ -169,7 +169,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
       );
     }
     if (view == null) return const SizedBox.shrink();
-    final cloudActive = ref.watch(cloudKindSettingProvider) != null;
+    final cloudActive = ref.watch(activeCloudSourceProvider) != null;
     final now = ref.watch(onlineClockProvider)();
     final shown = [
       for (final r in view.rows)

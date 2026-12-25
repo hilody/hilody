@@ -233,7 +233,7 @@ tiles, top result, menus).
 ## UI architecture and state invariants
 
 - **Root and capability switch (`OnlineSourceRoot`):** checks
-  `cloudKindSettingProvider` (`online.cloudKind`: `subsonic`/`webdav`/`null`,
+  `activeCloudSourceProvider` (the registered source of `online.cloudKind`,
   separate from `plugins.streamingSlot` so Free's 2-plugin rule stays intact)
   first and renders `CloudPage` even with 0 streaming plugins. Else watches
   `onlineSourcesProvider` + `onlineSourceScriptsProvider(installId)`:
@@ -242,7 +242,8 @@ tiles, top result, menus).
   `sourcePageBlocksSearchProvider` hides search on offline/server-down root fails.
 - **Sources sheet (`ui/sheet/`):** two chips, `music` and `cloud` (`CloudRows`:
   one tappable row per registered cloud source, dimmed Coming Soon Pro rows for
-  Drive/Dropbox/OneDrive); opens on cloud when `online.cloudKind` is set.
+  Drive/Dropbox/OneDrive); opens on cloud while `activeCloudSourceProvider` has a
+  source (a stored kind without one stays stored and counts as none).
   `SheetActions.pickCloud` sets `online.cloudKind` (leaves
   `plugins.streamingSlot` untouched); `SheetActions.pick` clears
   `online.cloudKind` (keeps `plugins.streamingSlot` when returning to current

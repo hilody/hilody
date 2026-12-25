@@ -445,7 +445,7 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 ## Online cloud UI, routes, Settings, and First run
 
 - **Online tab (`OnlineSourceRoot`, `CloudPage`):** `online.cloudKind`
-  (`cloudKindSettingProvider`, separate from `plugins.streamingSlot`) opens
+  (`activeCloudSourceProvider`, separate from `plugins.streamingSlot`) opens
   `CloudPage` (`lib/src/online/ui/cloud/page/cloud_page.dart`) even with 0
   plugins; `CloudRows` enables every registered source (Drive/Dropbox/OneDrive
   stay dimmed Pro placeholders).
@@ -535,4 +535,4 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
 | `cloud.accounts` | JSON | `{}` | `cloudAccountPrefsProvider`: selected uid/kind + last-use |
 | `cloud.fullRescanInterval` | `String` | `'1d'` | `cloudFullRescanIntervalProvider`: `launch`/`15m`/`1h`/`6h`/`1d`/`7d` |
 | `cloud.useMeteredData` | `bool` | `false` | `cloudUseMeteredDataProvider`: WebDAV sync on metered networks |
-| `online.cloudKind` | `String?` | `null` | `cloudKindSettingProvider`: Online tab cloud kind (`subsonic`/`webdav`) |
+| `online.cloudKind` | `String?` | `null` | `cloudKindSettingProvider`: Online tab cloud kind; a kind this build has no source for stays stored and shows nothing (`activeCloudSourceProvider`) |

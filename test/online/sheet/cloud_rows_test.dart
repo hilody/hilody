@@ -176,6 +176,31 @@ void main() {
     },
   );
 
+  testWidgets('a stored kind without a source counts as none and stays', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final env = await pumpSheet(
+      tester,
+      sources: [audius, youtube],
+      preferred: audius.id,
+      store: const {'online.cloudKind': 'telegram'},
+    );
+    await env.open(tester);
+    // The sheet is on the music chip.
+    expect(bySemanticsSelected('Audius'), findsOneWidget);
+    expect(find.text('Đang dùng'), findsOneWidget);
+
+    await tester.tap(find.text('YouTube'));
+    await tester.pumpAndSettle();
+    expect(env.current, youtube.id);
+    expect(
+      env.container.read(settingsStoreProvider).read('online.cloudKind'),
+      'telegram',
+    );
+    handle.dispose();
+  });
+
   testWidgets(
     'a third registered source has its row before the announced ones',
     (tester) async {

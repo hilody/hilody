@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
-import '../../../extension/state/extension_providers.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/source_scripts.dart';
@@ -58,11 +57,9 @@ class _OnlineSourceRootState extends ConsumerState<OnlineSourceRoot> {
 
   @override
   Widget build(BuildContext context) {
-    final cloudKindName = ref.watch(cloudKindSettingProvider);
-    final cloudKind = cloudKindName == null
-        ? null
-        : cloudKindOf(ref.watch(extensionRegistryProvider), cloudKindName);
-    if (cloudKind != null) {
+    final cloudSource = ref.watch(activeCloudSourceProvider);
+    if (cloudSource != null) {
+      final cloudKind = CloudKind(cloudSource);
       return CloudPage(
         key: ValueKey(cloudKind),
         kind: cloudKind,
