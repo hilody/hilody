@@ -743,6 +743,25 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” không còn trên {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” đã được loại khỏi thư viện.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeStoppedRow": "3 bài liền không phát được: đã tạm dừng.",
   "playbackNoticeStoppedRowMissing": "3 bài liền không tìm thấy tệp: đã tạm dừng.",
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",

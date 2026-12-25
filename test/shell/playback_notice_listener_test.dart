@@ -69,7 +69,7 @@ void main() {
         false,
         'Hilody chưa đọc được tệp “Song”.',
       ),
-      (PlayFailureKind.gone, 1, false, 'Bỏ qua “Song”: không còn trên Audius'),
+      (PlayFailureKind.gone, 1, false, '“Song” không còn trên Audius.'),
       (
         PlayFailureKind.format,
         1,

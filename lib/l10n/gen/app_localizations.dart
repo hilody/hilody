@@ -1750,6 +1750,18 @@ abstract class AppLocalizations {
   /// **'Hilody can’t read the file of “{title}” yet.'**
   String playbackNoticeStoppedUnreadable(String title);
 
+  /// No description provided for @playbackNoticeStoppedGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is no longer on {source}.'**
+  String playbackNoticeStoppedGone(String title, String source);
+
+  /// No description provided for @playbackNoticeStoppedRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” was removed from the library.'**
+  String playbackNoticeStoppedRemoved(String title);
+
   /// No description provided for @playbackNoticeStoppedRow.
   ///
   /// In en, this message translates to:

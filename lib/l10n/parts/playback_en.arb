@@ -413,6 +413,25 @@
       }
     }
   },
+  "playbackNoticeStoppedGone": "“{title}” is no longer on {source}.",
+  "@playbackNoticeStoppedGone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeStoppedRemoved": "“{title}” was removed from the library.",
+  "@playbackNoticeStoppedRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeStoppedRow": "3 songs in a row couldn’t play: paused.",
   "playbackNoticeStoppedRowMissing": "3 files in a row weren’t found: paused.",
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",

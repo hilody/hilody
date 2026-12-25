@@ -36,6 +36,7 @@ class PlayableRow {
     this.sourceRoot,
     this.sourceAccount,
     this.scanError,
+    this.sourceName,
     required this.mountRoot,
     required this.mountEnabled,
   });
@@ -52,6 +53,7 @@ class PlayableRow {
   /// `sources.root`: the install id of a plugin source.
   final String? sourceRoot;
   final String? sourceAccount;
+  final String? sourceName;
   final String? scanError;
 
   /// Null when the source has no mount (or a mount without a path).
@@ -78,6 +80,7 @@ Playable decidePlayable(PlayableRow? row) {
       origin: uid != null && uid.isNotEmpty
           ? CloudOrigin(uid, kind: row.sourceKind)
           : null,
+      sourceName: row.sourceName,
     );
   }
   switch (row.status) {
@@ -200,7 +203,7 @@ class LocalPlayableResolver implements PlayableResolver {
           .customSelect(
             'SELECT t.id, t.status, t.locator, t.duration_ms, t.scan_error, s.kind, '
             's.deleted_at, s.uid AS source_uid, s.id AS source_id, s.root AS source_root, '
-            's.account AS source_account, m.root, m.enabled '
+            's.account AS source_account, s.name AS source_name, m.root, m.enabled '
             'FROM tracks t JOIN sources s ON s.id = t.source_id '
             'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
             'WHERE t.id IN (${List.filled(part.length, '?').join(', ')})',
@@ -221,6 +224,7 @@ class LocalPlayableResolver implements PlayableResolver {
           sourceRoot: r.readNullable<String>('source_root'),
           sourceAccount: r.readNullable<String>('source_account'),
           scanError: r.readNullable<String>('scan_error'),
+          sourceName: r.readNullable<String>('source_name'),
           mountRoot: r.readNullable<String>('root'),
           mountEnabled: (r.readNullable<int>('enabled') ?? 0) != 0,
         );

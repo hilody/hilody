@@ -275,6 +275,77 @@ void main() {
     });
   });
 
+  group('two buttons', () {
+    StoppedAtFailure stop(
+      PlayFailureKind kind, {
+      void Function()? next,
+      void Function()? retry,
+      String? sourceName,
+    }) => StoppedAtFailure(
+      'Song',
+      PlayFailure(kind, sourceName: sourceName),
+      inRow: 1,
+      next: next,
+      retry: retry,
+    );
+
+    test('what fixes the song comes first, then the next song', () {
+      for (final (notice, first) in [
+        (stop(PlayFailureKind.fileMissing, next: () {}), NoticeAction.rescan),
+        (
+          stop(PlayFailureKind.refused, next: () {}, retry: () {}),
+          NoticeAction.retry,
+        ),
+        (PausedOffline(retry: () {}, next: () {}), NoticeAction.retry),
+        (
+          PausedSourceBusy(sourceName: 'A', retry: () {}, next: () {}),
+          NoticeAction.retry,
+        ),
+      ]) {
+        expect(noticeAction(notice), first);
+        expect(noticeSecondAction(notice), NoticeAction.next);
+      }
+      for (final notice in [
+        stop(PlayFailureKind.fileUnreadable, next: () {}),
+        stop(PlayFailureKind.fileMissing),
+        PausedOffline(retry: () {}),
+      ]) {
+        expect(noticeSecondAction(notice), isNull);
+      }
+    });
+
+    test('words of a stop on the asked song', () {
+      for (final (kind, words) in [
+        (PlayFailureKind.gone, '“Song” không còn trên Drive.'),
+        (
+          PlayFailureKind.removedFromLibrary,
+          '“Song” đã được loại khỏi thư viện.',
+        ),
+        (PlayFailureKind.sourceRemoved, 'Plugin đã gỡ.'),
+        (
+          PlayFailureKind.sourceLocked,
+          'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.',
+        ),
+      ]) {
+        expect(noticeText(vi, stop(kind, sourceName: 'Drive')), words);
+      }
+    });
+
+    testWidgets('both show, and the second one plays on', (tester) async {
+      var next = 0;
+      var retried = 0;
+      await _show(
+        tester,
+        PausedOffline(retry: () => retried++, next: () => next++),
+      );
+      expect(find.text('Retry'), findsOneWidget);
+      await tester.tap(find.text('Next song'));
+      await tester.pumpAndSettle();
+      expect((next, retried), (1, 0));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
   group('snack bars', () {
     testWidgets('a local notice has no action and closes after 4 s', (
       tester,

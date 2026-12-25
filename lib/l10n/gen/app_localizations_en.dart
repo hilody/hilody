@@ -1172,6 +1172,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeStoppedGone(String title, String source) {
+    return '“$title” is no longer on $source.';
+  }
+
+  @override
+  String playbackNoticeStoppedRemoved(String title) {
+    return '“$title” was removed from the library.';
+  }
+
+  @override
   String get playbackNoticeStoppedRow =>
       '3 songs in a row couldn’t play: paused.';
 

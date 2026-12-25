@@ -21,6 +21,7 @@ import '../../playback/ui/playback_settings_link.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
 import '../../library/state/scan_providers.dart';
+import '../../plugins/domain/install/free_rule.dart';
 import '../../playback/domain/play_failure.dart';
 import 'playback_loading_announcer.dart';
 import 'repeat_notice_toast.dart';
@@ -322,74 +323,94 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
   Widget Function(Widget text)? wrapContent,
 }) {
   final l10n = AppLocalizations.of(context);
-  final action = noticeAction(notice);
-  VoidCallback? onAction;
-  String? label;
-  switch (action) {
-    case NoticeAction.retry:
-      label = l10n.playbackNoticeRetry;
-      final retry = switch (notice) {
-        PausedOffline(:final retry) => retry,
-        PausedSourceBusy(:final retry) => retry,
-        _ => null,
-      };
-      onAction = retry == null || canRetry == null
-          ? retry
-          : () {
-              if (canRetry()) retry();
-            };
-    case NoticeAction.openSettings:
-      final router = GoRouter.maybeOf(context);
-      if (notice is PausedForSilence && router != null) {
-        final container = ProviderScope.containerOf(context, listen: false);
-        label = l10n.playbackNoticeSettings;
-        onAction = () {
-          container.read(nowPlayingPanelProvider.notifier).close();
-          // A settings page is a shell branch: `go`, it cannot be pushed.
-          router.go(playbackSilenceSettingsLocation);
+  (String, VoidCallback)? button(NoticeAction? action) {
+    switch (action) {
+      case NoticeAction.retry:
+        final retry = switch (notice) {
+          PausedOffline(:final retry) => retry,
+          PausedSourceBusy(:final retry) => retry,
+          StoppedAtFailure(:final retry) => retry,
+          _ => null,
         };
-      } else if (notice is PausedNeedsConfig && router != null) {
+        if (retry == null) return null;
+        return (
+          l10n.playbackNoticeRetry,
+          canRetry == null
+              ? retry
+              : () {
+                  if (canRetry()) retry();
+                },
+        );
+      case NoticeAction.openSettings:
+        final router = GoRouter.maybeOf(context);
+        if (notice is PausedForSilence && router != null) {
+          final container = ProviderScope.containerOf(context, listen: false);
+          return (
+            l10n.playbackNoticeSettings,
+            () {
+              container.read(nowPlayingPanelProvider.notifier).close();
+              // A settings page is a shell branch: `go`, it cannot be pushed.
+              router.go(playbackSilenceSettingsLocation);
+            },
+          );
+        }
+        if (notice is! PausedNeedsConfig) return null;
+        if (router == null) {
+          // Shown without its action: there is no router to open the page with.
+          _log.warning('needs-config notice without a router: no action shown');
+          return null;
+        }
         final container = ProviderScope.containerOf(context, listen: false);
-        label = l10n.playbackNoticeOpenSettings;
-        onAction = () {
-          container.read(nowPlayingPanelProvider.notifier).close();
-          switch (notice.origin) {
-            case PluginOrigin(:final installId):
-              unawaited(router.push<void>(PluginPaths.plugin(installId)));
-            case CloudOrigin(:final kind, :final sourceUid):
-              container.read(openCloudAccountProvider(router))(kind, sourceUid);
-          }
-        };
-      } else if (notice is PausedNeedsConfig) {
-        // Shown without its action: there is no router to open the page with.
-        _log.warning('needs-config notice without a router: no action shown');
-      }
-    case NoticeAction.repeatCurrent:
-      if (notice case RepeatCountDropped(:final apply?)) {
-        label = l10n.playbackNoticeRepeatThis;
-        onAction = () => unawaited(_runUndo(apply));
-      }
-    case NoticeAction.next:
-      if (notice case StoppedAtFailure(:final next)) {
-        label = l10n.playbackNoticeNextSong;
-        onAction = next;
-      }
-    case NoticeAction.rescan:
-      final container = ProviderScope.containerOf(context, listen: false);
-      label = l10n.playbackNoticeRescan;
-      onAction = () => unawaited(
-        _runUndo(
-          () async => container.read(libraryScanCommandsProvider).rescan(),
-        ),
-      );
-    case null:
-      break;
+        return (
+          l10n.playbackNoticeOpenSettings,
+          () {
+            container.read(nowPlayingPanelProvider.notifier).close();
+            switch (notice.origin) {
+              case PluginOrigin(:final installId):
+                unawaited(router.push<void>(PluginPaths.plugin(installId)));
+              case CloudOrigin(:final kind, :final sourceUid):
+                container.read(openCloudAccountProvider(router))(
+                  kind,
+                  sourceUid,
+                );
+            }
+          },
+        );
+      case NoticeAction.repeatCurrent:
+        if (notice case RepeatCountDropped(:final apply?)) {
+          return (
+            l10n.playbackNoticeRepeatThis,
+            () => unawaited(_runUndo(apply)),
+          );
+        }
+        return null;
+      case NoticeAction.next:
+        final next = _nextOf(notice);
+        return next == null ? null : (l10n.playbackNoticeNextSong, next);
+      case NoticeAction.rescan:
+        final container = ProviderScope.containerOf(context, listen: false);
+        return (
+          l10n.playbackNoticeRescan,
+          () => unawaited(
+            _runUndo(
+              () async => container.read(libraryScanCommandsProvider).rescan(),
+            ),
+          ),
+        );
+      case null:
+        return null;
+    }
   }
+
+  final first = button(noticeAction(notice));
+  final second = button(noticeSecondAction(notice));
   return showAppSnackBarOn(
     ScaffoldMessenger.of(context),
     noticeText(l10n, notice),
-    actionLabel: label,
-    onAction: onAction,
+    actionLabel: first?.$1,
+    onAction: first?.$2,
+    secondActionLabel: second?.$1,
+    onSecondAction: second?.$2,
     wrapContent: wrapContent,
     persistent: noticeStaysUntilDismissed(notice),
   );
@@ -405,8 +426,15 @@ Future<void> _runUndo(Future<void> Function() undo) async {
   }
 }
 
-/// What the action button of a snack bar does.
+/// What an action button of a snack bar does.
 enum NoticeAction { retry, openSettings, repeatCurrent, next, rescan }
+
+void Function()? _nextOf(PlaybackNotice notice) => switch (notice) {
+  StoppedAtFailure(:final next) ||
+  PausedOffline(:final next) ||
+  PausedSourceBusy(:final next) => next,
+  _ => null,
+};
 
 /// Whether [notice] pauses playback and stays on screen with a close icon
 /// until tapped, dismissed, or playback starts again.
@@ -418,15 +446,21 @@ bool noticeStaysUntilDismissed(PlaybackNotice notice) => switch (notice) {
   _ => false,
 };
 
-/// The action [notice] offers, or null (local notices have none).
+/// The second button of [notice]: playing on, after what fixes the song.
+NoticeAction? noticeSecondAction(PlaybackNotice notice) =>
+    _nextOf(notice) != null && noticeAction(notice) != NoticeAction.next
+    ? NoticeAction.next
+    : null;
+
+/// The first action [notice] offers, or null (local notices have none).
 NoticeAction? noticeAction(PlaybackNotice notice) => switch (notice) {
-  // One button until the snack bar takes two: playing on comes first.
-  StoppedAtFailure(:final next) when next != null => NoticeAction.next,
+  StoppedAtFailure(:final retry) when retry != null => NoticeAction.retry,
   StoppedAtFailure(:final inRow, :final allMissing, :final failure)
       when inRow >= 3
           ? allMissing
           : failure.kind == PlayFailureKind.fileMissing =>
     NoticeAction.rescan,
+  StoppedAtFailure(:final next) when next != null => NoticeAction.next,
   PausedOffline() ||
   PausedSourceBusy() ||
   PausedRateLimited() => NoticeAction.retry,
@@ -541,7 +575,21 @@ String _stoppedText(AppLocalizations l10n, StoppedAtFailure n) {
     PlayFailureKind.fileUnreadable => l10n.playbackNoticeStoppedUnreadable(
       _short(n.title),
     ),
-    _ => _failedText(
+    PlayFailureKind.gone when f.sourceName != null =>
+      l10n.playbackNoticeStoppedGone(_short(n.title), f.sourceName!),
+    PlayFailureKind.removedFromLibrary => l10n.playbackNoticeStoppedRemoved(
+      _short(n.title),
+    ),
+    PlayFailureKind.sourceRemoved => l10n.libraryRowPluginGoneTapBare,
+    PlayFailureKind.sourceLocked => l10n.onlineSourcesFreeLine(
+      freeStreamingLimit,
+    ),
+    // A gone song with no name to give has no words of its own.
+    PlayFailureKind.gone => l10n.playbackNoticeFailed(_short(n.title)),
+    PlayFailureKind.format ||
+    PlayFailureKind.refused ||
+    PlayFailureKind.busy ||
+    PlayFailureKind.offline => _failedText(
       l10n,
       TrackFailed(
         n.title,
