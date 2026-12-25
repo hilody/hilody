@@ -1,6 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/ui/selection/selection_inset.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
@@ -8,6 +10,7 @@ import 'package:hilody/src/online/state/link/link_open_controller.dart';
 import 'package:hilody/src/online/state/link/link_open_state.dart';
 import 'package:hilody/src/online/ui/states/results_skeleton.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'link_page_support.dart';
 import 'online_ui_support.dart';
@@ -131,6 +134,49 @@ void main() {
     );
     expect(h.location, '/online');
     expect(find.text('Từ link'), findsNothing);
+  });
+
+  testWidgets('a plugin gone under a dialog leaves once it closes, to the page '
+      'below', (tester) async {
+    late FakeLink link;
+    final h = await pumpOnline(
+      tester,
+      overrides: [
+        ...resultsOverrides(FakePlay()),
+        linkOpenProvider.overrideWith2(
+          (k) => link = FakeLink(k, const LinkChecking()),
+        ),
+      ],
+    );
+    unawaited(h.router.push(linkLocation));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.text('Từ link')),
+        builder: (_) => const AlertDialog(content: Text('on top')),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    link.emit(const LinkFailed(OnlineFailure(OnlineFailureKind.pluginMissing)));
+    await tester.pumpAndSettle();
+    expect(find.text('on top'), findsOneWidget);
+    expect(find.text('Từ link', skipOffstage: false), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/search/$sourceId');
+  });
+
+  testWidgets('the selection inset is there only with a result', (
+    tester,
+  ) async {
+    final (_, link, _) = await openLink(tester, const LinkChecking());
+    final inset = find.byType(SelectionInsetSliver, skipOffstage: false);
+    expect(inset, findsNothing);
+    link.emit(LinkResolved(song('t1', 'Blinding Lights'), 'youtu.be/x'));
+    await tester.pumpAndSettle();
+    expect(inset, findsOneWidget);
   });
 
   testWidgets('the settings being fixed retries a config failure once', (

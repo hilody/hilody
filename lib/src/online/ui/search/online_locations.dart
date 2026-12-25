@@ -14,9 +14,11 @@ abstract final class OnlineLocations {
         : '$base?q=${Uri.encodeQueryComponent(q)}';
   }
 
-  /// Results of [q] for one install.
-  static String results(String installId, String q) =>
-      '${input(installId)}/results?q=${Uri.encodeQueryComponent(q)}';
+  /// Results of [q] for one install. [open]: [q] is a link and the page goes
+  /// on to what it stands for.
+  static String results(String installId, String q, {bool open = false}) =>
+      '${input(installId)}/results?q=${Uri.encodeQueryComponent(q)}'
+      '${open ? '&open=1' : ''}';
 
   /// Route patterns under `/online` of the album, playlist and artist pages;
   /// `:id` is the plugin's id, encoded once by the location.

@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/selection/selection_inset.dart';
@@ -13,7 +12,7 @@ import '../../state/search/play_queue_cards.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
 import 'config_retry.dart';
-import 'online_locations.dart';
+import 'online_leave.dart';
 import 'play_feedback.dart';
 import 'results_heading.dart';
 import 'results_slivers.dart';
@@ -47,7 +46,6 @@ class ResultsBody extends ConsumerStatefulWidget {
 
 class _ResultsBodyState extends ConsumerState<ResultsBody> {
   List<OnlineCard> _queue = const [];
-  bool _left = false;
   final _scroll = ScrollController();
 
   @override
@@ -110,20 +108,11 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
         failureStyleOf(failure.kind) == OnlineFailureStyle.pluginMissing;
   }
 
-  /// A plugin that is gone leaves the page, once, after the frame.
-  void _leaveWhenGone(OnlineSearchView view) {
-    if (_left || !_isGone(view)) {
-      return;
-    }
-    _left = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(OnlineLocations.root);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final view = ref.watch(_provider);
+    // A plugin that is gone leaves the page, once it is the one on screen.
+    if (_isGone(view)) return const OnlineLeaveAfterFrame();
     // Chips come from the unfiltered answer, watched whatever the chip is so
     // the row stays while a chip loads or fails.
     final filters = ref.watch(
@@ -139,7 +128,6 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     _queue = results == null
         ? const []
         : playQueueCards(searchShownSections(results.sections, chipInputs));
-    _leaveWhenGone(view);
     final heading = showsResultsHeading(view, chipChosen: widget.chip != null);
     return ConfigRetry(
       searchKey: widget.searchKey,

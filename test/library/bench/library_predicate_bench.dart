@@ -141,6 +141,7 @@ Future<List<BenchRecord>> _readShape(
       if (c.expectRows && got.result == 0) {
         problems.add('${c.id}: no rows (shape ${shape.name})');
       }
+      if (c.timeCall) await out.line(await _callLine(c, shape.name));
       final many = got.statements.length > 1;
       for (var i = 0; i < got.statements.length; i++) {
         final id = many ? '${c.id}#${i + 1}' : c.id;
@@ -206,6 +207,20 @@ Future<List<BenchRecord>> _readShape(
     'BENCH done reads shape=${shape.name} in ${started.elapsed.inSeconds}s',
   );
   return records;
+}
+
+/// The warm times of a whole call; [BenchCase.run] ran once before.
+Future<String> _callLine(BenchCase c, String shape) async {
+  final ms = <double>[];
+  for (var i = 0; i < warmSamples; i++) {
+    final watch = Stopwatch()..start();
+    await c.run();
+    ms.add(watch.elapsedMicroseconds / 1000);
+  }
+  ms.sort();
+  return 'BENCH call=${c.id} shape=$shape '
+      'median_ms=${ms[ms.length ~/ 2].toStringAsFixed(1)} '
+      'max_ms=${ms.last.toStringAsFixed(1)}';
 }
 
 Future<void> _execute(AppDatabase db, CapturedStatement s) =>
