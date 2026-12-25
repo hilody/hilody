@@ -484,6 +484,20 @@ void main() {
     expect(engineLogs.single.error, same(err));
   });
 
+  test('a current without a length that played and went idle ends', () async {
+    mpv.durationSeconds = null;
+    await engine.load(_media(1, 'a.flac'), play: true);
+    engine.coreIdleForTest('no');
+    mpv
+      ..idle = true
+      ..playingPos = -1
+      ..ids.clear();
+    await engine.poll();
+    await engine.poll();
+
+    expect(events.whereType<EngineEnded>(), hasLength(1));
+  });
+
   group('end of the last file', () {
     /// [body] on the test's fake clock, with an engine made inside it.
     void tail(String name, Future<void> Function(WidgetTester tester) body) {

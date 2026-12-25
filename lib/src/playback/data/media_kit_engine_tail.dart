@@ -68,7 +68,11 @@ extension _ReportEnd on MediaKitEngine {
   void _sendEnd(EngineEnded e) {
     if (!identical(_tail.pending, e)) return;
     _tail.pending = null;
-    if (_tracker.currentToken != e.token || _tracker.nextToken != null) return;
+    // No current at all is the end of a file mpv went idle on, not a new one.
+    final current = _tracker.currentToken;
+    if ((current != null && current != e.token) || _tracker.nextToken != null) {
+      return;
+    }
     if (!_events.isClosed) _events.add(e);
   }
 }
