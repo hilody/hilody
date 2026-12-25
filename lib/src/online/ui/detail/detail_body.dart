@@ -11,6 +11,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart'
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
+import '../../state/actions/online_library_state.dart' show onlineSavedProvider;
 import '../../state/browse/browse_queue.dart' show browseListRows;
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
@@ -87,6 +88,14 @@ class _DetailBodyState extends ConsumerState<DetailBody>
     bool copyable() =>
         webUrl != null &&
         (ref.watch(copyableLinkProvider((installId, webUrl))).value ?? false);
+    // A saved page can always be removed from the library from its ⋮.
+    bool saved() =>
+        ref
+            .watch(
+              onlineSavedProvider((installId, detailKey.kind, detailKey.id)),
+            )
+            .value ??
+        false;
     return KDetailLayout(
       header: DetailHero(
         detailKey: detailKey,
@@ -99,7 +108,7 @@ class _DetailBodyState extends ConsumerState<DetailBody>
           canPlay: cards.isNotEmpty,
           onPlay: () => playAll(shuffle: false),
           onShuffle: () => playAll(shuffle: true),
-          onMenu: cards.isNotEmpty || copyable()
+          onMenu: cards.isNotEmpty || copyable() || saved()
               ? (context, {required viaKeyboard}) => unawaited(
                   openOnlinePageMenu(
                     context,

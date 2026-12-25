@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
@@ -57,10 +59,30 @@ const _shelfOnly = [
   ),
 ];
 
+class _FakeSaved implements SavedItems {
+  _FakeSaved(this.saved);
+
+  final bool saved;
+
+  @override
+  Stream<bool> watchSaved(SavedRef ref) => Stream.value(saved);
+
+  @override
+  Future<Set<String>> savedRemoteIds(
+    String sourceUid,
+    String kind,
+    List<String> remoteIds,
+  ) async => saved ? {...remoteIds} : {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Rig {
-  _Rig({this.copyable = true});
+  _Rig({this.copyable = true, this.saved = false});
 
   final bool copyable;
+  final bool saved;
   final radio = _FakeRadio();
   final clipboard = <String>[];
   late DetailHarness h;
@@ -97,6 +119,7 @@ class _Rig {
       capabilities: capabilities,
       overrides: [
         onlineRadioProvider.overrideWithValue(radio),
+        savedItemsProvider.overrideWithValue(_FakeSaved(saved)),
         copyableLinkProvider.overrideWith((ref, key) async => copyable),
       ],
     );
@@ -179,6 +202,14 @@ void main() {
     expect(_row(_l10n.onlineMenuCopyLink), findsOneWidget);
     expect(_row(_l10n.onlineSaveAsNewPlaylist), findsNothing);
     expect(_row(_l10n.libraryMenuPlayNext), findsNothing);
+  });
+
+  testWidgets('a saved page with no track and no link keeps the ⋮ to leave '
+      'the library', (tester) async {
+    final r = _Rig(copyable: false, saved: true);
+    await r.open(tester, rows: 0, sections: _shelfOnly);
+    await _openMenu(tester);
+    expect(_row(_l10n.libraryMenuRemoveFromLibrary), findsOneWidget);
   });
 
   testWidgets('no track and no row to offer: no ⋮', (tester) async {
