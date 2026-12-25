@@ -128,6 +128,8 @@ export 'src/foundation/text/text_fold.dart' show foldDiacritics;
 export 'src/library/domain/browse/browse_items.dart' show AlbumSummary;
 export 'src/library/domain/library_tabs.dart' show LibraryTab;
 export 'src/library/domain/playlists/playlist_models.dart' show PlaylistSummary;
+export 'src/library/state/history/local_day_provider.dart'
+    show localDayProvider;
 export 'src/library/state/home/home_store_provider.dart' show homeStoreProvider;
 export 'src/library/state/playlists/playlist_providers.dart'
     show playlistsProvider;
@@ -318,6 +320,7 @@ export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
 export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
     show deleteAccount;
+export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [

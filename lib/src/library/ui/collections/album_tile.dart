@@ -101,6 +101,7 @@ class AlbumTile extends ConsumerWidget {
     this.showPlay = true,
     this.detailLine,
     this.detailAction,
+    this.dimmed = false,
   });
 
   /// Second line in place of `artist • year`.
@@ -117,6 +118,9 @@ class AlbumTile extends ConsumerWidget {
   /// A button before the ⋮.
   final Widget? detailAction;
 
+  /// Dims the row, which still answers a tap.
+  final bool dimmed;
+
   /// The page the tile is on, so its menu never links back to it.
   final MenuOrigin origin;
 
@@ -126,6 +130,7 @@ class AlbumTile extends ConsumerWidget {
     return KContextRegion(
       onOpen: (at) => _menu(context, album, origin, viaKeyboard: at == null),
       child: KMediaCard(
+        dimmed: dimmed,
         title: album.title,
         line2:
             subtitle ??
