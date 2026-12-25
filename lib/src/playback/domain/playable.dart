@@ -1,3 +1,4 @@
+import '../../extension/domain/local_copies.dart';
 import '../../media/domain/track_id.dart';
 import 'remote_origin.dart';
 
@@ -46,6 +47,7 @@ class LocalFile extends Playable {
   @override
   bool operator ==(Object other) =>
       other is LocalFile &&
+      other.runtimeType == runtimeType &&
       other.path == path &&
       other.durationMs == durationMs;
 
@@ -54,6 +56,38 @@ class LocalFile extends Playable {
 
   @override
   String toString() => 'LocalFile($path)';
+}
+
+/// The complete local copy of a remote track. It plays like any local file,
+/// but the app owns it: the engine pins [format], and a failed open falls back
+/// to the stream.
+final class LocalCopy extends LocalFile {
+  const LocalCopy(
+    super.path,
+    super.durationMs, {
+    required this.trackId,
+    required this.file,
+  });
+
+  final int trackId;
+
+  /// The keeper's entry this answer was made from.
+  final LocalCopyFile file;
+
+  String get format => file.format;
+
+  @override
+  bool operator ==(Object other) =>
+      super == other &&
+      other is LocalCopy &&
+      other.trackId == trackId &&
+      identical(other.file, file);
+
+  @override
+  int get hashCode => Object.hash(path, durationMs, trackId);
+
+  @override
+  String toString() => 'LocalCopy($path)';
 }
 
 /// A stream the app's own loopback proxy serves; [origin] identifies the source

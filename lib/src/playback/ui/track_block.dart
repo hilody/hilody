@@ -12,6 +12,7 @@ import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 
 import '../state/cloud_account_resolver.dart';
+import '../state/playback_data_providers.dart';
 export '../state/cloud_account_resolver.dart';
 
 /// What a row knows about the source of one online song: whether it can play
@@ -139,15 +140,37 @@ String? _nameOf(TrackSource source) {
 String blockedLine(TrackBlock block, String? prefix) =>
     prefix == null || prefix.isEmpty ? block.line : '$prefix · ${block.line}';
 
+/// The states a local copy plays through. An allow list: a state added later
+/// stays blocked until it is listed here.
+const _playsFromCopy = {
+  CloudAvailability.needsLogin,
+  CloudAvailability.unreachable,
+  CloudAvailability.offline,
+  CloudAvailability.gone,
+};
+
+/// [state] as a row or menu header shows it for a track that has a local copy
+/// ([hasCopy]).
+CloudAccountState shownWithCopy(CloudAccountState state, bool hasCopy) =>
+    hasCopy && _playsFromCopy.contains(state.availability)
+    ? state.copyWith(availability: CloudAvailability.available)
+    : state;
+
 TrackBlock? watchTrackBlock(
   WidgetRef ref,
   AppLocalizations l,
   TrackInfo info,
   TrackSource? source,
 ) {
-  final cloud = info.remote == null
+  var cloud = info.remote == null
       ? ref.watch(cloudAccountResolverProvider)?.call(ref, info)
       : null;
+  if (cloud != null) {
+    final hasCopy = ref.watch(
+      localCopiesReadyProvider.select((m) => m.containsKey(info.id.value)),
+    );
+    cloud = shownWithCopy(cloud, hasCopy);
+  }
   return trackBlockOf(
     l,
     info,

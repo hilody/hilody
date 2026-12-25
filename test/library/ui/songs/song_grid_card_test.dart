@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -15,6 +17,7 @@ import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../playback/support/fake_local_copies.dart';
 import '../../../support/blocked_source_support.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
@@ -33,6 +36,7 @@ Future<(LibraryHarness, FakePlaybackCommands)> _pump(
   CloudAvailability availability = CloudAvailability.removed,
   void Function(String)? reAdd,
   required bool selectable,
+  LocalCopies? Function(int localId)? copies,
 }) async {
   final playback = FakePlaybackCommands();
   final h = await pumpLibrary(
@@ -41,6 +45,8 @@ Future<(LibraryHarness, FakePlaybackCommands)> _pump(
     playback: playback,
     overrides: [
       ...blockedSourceOverrides(),
+      // The library's one track is id 1.
+      if (copies != null) localCopiesProvider.overrideWithValue(copies(1)),
       if (reAdd != null) ...[
         cloudAccountResolverProvider.overrideWithValue(
           (_, _) => (
@@ -106,6 +112,24 @@ TrackInfo _local(int id) => TrackInfo(
 );
 
 void main() {
+  testWidgets('an offline cloud card with a local copy plays on tap', (
+    t,
+  ) async {
+    final (_, playback) = await _pump(
+      t,
+      _local,
+      availability: CloudAvailability.offline,
+      reAdd: (_) {},
+      selectable: false,
+      copies: (id) => FakeLocalCopies()
+        ..ready = {id: const LocalCopyFile(fileName: '1.flac', format: 'flac')},
+    );
+    expect(_card(t).dimmed, isFalse);
+    await t.tap(find.byType(KGridCard));
+    await t.pump();
+    expect(playback.calls.single, isA<PlayTracksCall>());
+  });
+
   testWidgets('a dimmed unreachable cloud account still plays on tap', (
     t,
   ) async {

@@ -15,6 +15,7 @@ extension _RemoteLoads on MediaKitEngine {
       },
       mpv: _mpv,
       slots: _slots,
+      formatOf: _formatOf,
       remoteCache: remoteCache,
       onCode: (token, code) => _codes[token] = code,
       // After dispose the player may be gone: the refusal still goes out, its

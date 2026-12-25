@@ -33,18 +33,24 @@ class EngineToken {
 /// A file (or remote stream) to play and the token its events carry.
 class EngineMedia {
   /// A local file at [path].
-  const EngineMedia(this.token, this.path, {this.speed}) : remote = false;
+  const EngineMedia(this.token, this.path, {this.speed, this.format})
+    : remote = false;
 
   /// A stream the app handed out: [url] is the canonical URL.
   const EngineMedia.remote(this.token, String url, {this.speed})
     : path = url,
-      remote = true;
+      remote = true,
+      format = null;
 
   final EngineToken token;
 
   /// File path, or the URL of a remote stream.
   final String path;
   final bool remote;
+
+  /// Demuxer format to pin on a local [path]; null for the user's own files,
+  /// which mpv probes itself.
+  final String? format;
 
   /// Initial speed. If omitted, an adopted open keeps its latest speed and
   /// a fresh file starts at 1×. The controller supplies it for every file.
