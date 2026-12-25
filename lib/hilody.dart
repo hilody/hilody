@@ -222,6 +222,15 @@ export 'src/library/state/browse/song_list_providers.dart'
     show SongListKey, songListDataProvider, trackRowLoaderProvider;
 export 'src/library/state/playlists/playlist_providers.dart'
     show playlistDetailProvider, sortedPlaylistsProvider;
+export 'src/library/domain/playlists/playlist_sort.dart' show filterPlaylists;
+export 'src/library/domain/search/library_search.dart' show LibraryKeyMatches;
+export 'src/library/state/library_search_provider.dart'
+    show
+        librarySearchAlbumCardsProvider,
+        librarySearchAlbumsProvider,
+        librarySearchArtistCardsProvider,
+        librarySearchArtistsProvider,
+        librarySearchSongsProvider;
 export 'src/library/domain/custom_cover_controller.dart' show CustomCoverKind;
 export 'src/library/state/custom_cover_providers.dart' show CustomCoverItem;
 export 'src/library/state/shown_cover_provider.dart'
