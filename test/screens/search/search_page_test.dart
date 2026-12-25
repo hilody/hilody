@@ -5,6 +5,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/ui/browse/play_count_bar.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/ui/rows/query_row.dart';
@@ -258,6 +259,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Song 1'), findsNothing);
     expect(find.byIcon(onlineFillQueryIcon), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('play and shuffle of the songs view record the query', (
+    tester,
+  ) async {
+    final h = await pumpSearch(tester);
+    Future<void> press(String query, IconData icon) async {
+      await h.type('');
+      await h.type(query);
+      await tester.tap(find.widgetWithText(KChip, 'Bài hát 3'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PlayCountBar),
+          matching: find.byIcon(icon),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await press('one', KIcons.play);
+    expect(h.history, ['one']);
+    await press('two', KIcons.shuffle);
+    expect(h.history, ['two', 'one']);
+    expect(
+      [for (final c in h.playback.calls) (c as PlayTracksCall).shuffle],
+      [false, true],
+    );
     await h.end();
   });
 }
