@@ -79,9 +79,9 @@ cookies, web storage and cache through the package), or an error.
 
 `hilody/web_view` (`WebViewChannel.kt`, called from
 `lib/src/platform/data/web_view_channel.dart`) has one method, `blockFullscreen`
-with the id of the platform view: it replaces the package's chrome client with
-one that never shows a page in full screen, where it would cover the app. It is
-called before the first load; when it fails, nothing is loaded and the screen
+with the id of the platform view: it wraps the package's chrome client in one
+without the full screen callbacks, so the page reports `fullscreenEnabled`
+false and nothing can cover the app. It is called before the first load; when it fails, nothing is loaded and the screen
 gets `unavailable`. iOS does it with `isElementFullscreenEnabled: false`.
 
 `OutputSwitcher.kt` selects the system output picker by Android API level and
