@@ -1,7 +1,7 @@
 import 'dart:convert';
 
+import '../../../plugins/domain/net/link_port.dart';
 import '../../domain/contract/contract_limits.dart';
-import '../../domain/contract/link_port.dart';
 import '../../domain/contract/online_output_exception.dart';
 
 /// The decoded output JSON of a streaming script. Throws

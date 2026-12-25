@@ -35,6 +35,7 @@ class PluginManifest {
     this.description = '',
     this.languages = const [],
     this.regexp,
+    this.webPage,
     this.lyrics,
     this.translate,
     this.romanize,
@@ -69,6 +70,10 @@ class PluginManifest {
   /// the UI isolate without a bound: use QuickJS with the run interrupt, or a
   /// short-lived isolate with a timeout, and cap the input length.
   final String? regexp;
+
+  /// `metadata.webPage`: the plugin's site, only ever opened in a WebView (the
+  /// app never fetches it itself). `https`, on a plain entry of [hosts].
+  final Uri? webPage;
 
   /// Optional `lyrics` block; only allowed on `lyrics` plugins and `streaming`
   /// plugins that declare `script.lyrics`.

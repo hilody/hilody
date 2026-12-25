@@ -10,6 +10,7 @@ import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
 import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
+import 'browse_page_generations.dart';
 import 'browse_session_cache.dart';
 
 const _sqlChunk = 500;
@@ -51,21 +52,22 @@ final class FolderBrowseService {
   _browseFor;
   final FutureOr<Set<String>> Function(String uid) _liveLibraryFolderKeys;
   final FutureOr<void> Function(String uid) _touch;
-  final _folderGenerations = <(String, String?), int>{};
-  final _pendingFirstPageGen = <(String, String?), int>{};
-  final _pendingFolderOps = <(String, String?), int>{};
-  int _nextPageGen = 0;
+  late final _pages = BrowsePageGenerations<(String, String?)>(
+    hasCachedPage: (list) => _cache.hasEntryWhere(
+      cacheKind,
+      list.$1,
+      (key) => key is _FolderLevelKey && key.folderId == list.$2,
+    ),
+  );
   late final void Function() _removeCacheListener;
 
   /// Number of live `(uid, folderId)` page generations currently tracked.
-  int get trackedGenerationCount => _folderGenerations.length;
+  int get trackedGenerationCount => _pages.length;
 
   /// Releases cache removal listeners and tracked generation metadata.
   void dispose() {
     _removeCacheListener();
-    _folderGenerations.clear();
-    _pendingFirstPageGen.clear();
-    _pendingFolderOps.clear();
+    _pages.clear();
   }
 
   /// Opens the viewed account's root directory directly (`folderId == null`).
@@ -101,12 +103,12 @@ final class FolderBrowseService {
 
     final _FolderLevelKey cacheKey = (folderId: folderId, pageToken: pageToken);
     final folderGenKey = (uid, folderId);
-    if (pageToken != null && _pendingFirstPageGen.containsKey(folderGenKey)) {
+    if (pageToken != null && _pages.isFirstPagePending(folderGenKey)) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
     final shouldTouch = folderId != null && pageToken == null;
     int? reservedFirstPageGen;
-    _beginFolderOp(folderGenKey);
+    _pages.begin(folderGenKey);
     try {
       if (refresh) {
         if (pageToken == null) {
@@ -119,12 +121,12 @@ final class FolderBrowseService {
           _cache.invalidate(cacheKind, uid, cacheKey);
         }
       } else {
-        final currentGen = _folderGenerations[folderGenKey];
+        final currentGen = _pages[folderGenKey];
         final cached = _cache.get<_CachedFolderPage>(cacheKind, uid, cacheKey);
         if (cached != null &&
             currentGen != null &&
             cached.generation == currentGen) {
-          bool isSuperseded() => _folderGenerations[folderGenKey] != currentGen;
+          bool isSuperseded() => _pages[folderGenKey] != currentGen;
           final decorated = await _decorate(
             uid,
             cached.page,
@@ -150,19 +152,9 @@ final class FolderBrowseService {
         }
       }
 
-      final int startGen;
-      if (pageToken == null) {
-        startGen = ++_nextPageGen;
-        _folderGenerations[folderGenKey] = startGen;
-        _pendingFirstPageGen[folderGenKey] = startGen;
-        reservedFirstPageGen = startGen;
-      } else {
-        startGen = _folderGenerations.putIfAbsent(
-          folderGenKey,
-          () => ++_nextPageGen,
-        );
-      }
-      bool isSuperseded() => _folderGenerations[folderGenKey] != startGen;
+      final startGen = _pages.start(folderGenKey, firstPage: pageToken == null);
+      if (pageToken == null) reservedFirstPageGen = startGen;
+      bool isSuperseded() => _pages[folderGenKey] != startGen;
 
       final result = await _runner.run<FolderBrowsePage>(
         uid,
@@ -223,11 +215,7 @@ final class FolderBrowseService {
           return const BrowseOffline();
       }
     } finally {
-      if (reservedFirstPageGen != null &&
-          _pendingFirstPageGen[folderGenKey] == reservedFirstPageGen) {
-        _pendingFirstPageGen.remove(folderGenKey);
-      }
-      _endFolderOp(folderGenKey);
+      _pages.end(folderGenKey, firstPageGeneration: reservedFirstPageGen);
     }
   }
 
@@ -391,33 +379,7 @@ final class FolderBrowseService {
 
   void _onCacheEntryRemoved(String uid, Object call) {
     if (call is _FolderLevelKey) {
-      _pruneGenerationIfUnused((uid, call.folderId));
-    }
-  }
-
-  void _beginFolderOp((String, String?) genKey) {
-    _pendingFolderOps[genKey] = (_pendingFolderOps[genKey] ?? 0) + 1;
-  }
-
-  void _endFolderOp((String, String?) genKey) {
-    final remaining = (_pendingFolderOps[genKey] ?? 0) - 1;
-    if (remaining <= 0) {
-      _pendingFolderOps.remove(genKey);
-    } else {
-      _pendingFolderOps[genKey] = remaining;
-    }
-    _pruneGenerationIfUnused(genKey);
-  }
-
-  void _pruneGenerationIfUnused((String, String?) genKey) {
-    if ((_pendingFolderOps[genKey] ?? 0) > 0) return;
-    final hasCached = _cache.hasEntryWhere(
-      cacheKind,
-      genKey.$1,
-      (key) => key is _FolderLevelKey && key.folderId == genKey.$2,
-    );
-    if (!hasCached) {
-      _folderGenerations.remove(genKey);
+      _pages.prune((uid, call.folderId));
     }
   }
 

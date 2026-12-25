@@ -280,61 +280,40 @@ void main() {
     });
   });
 
-  group('search', () {
-    testWidgets('page header search icon opens Search on desktop', (
-      tester,
-    ) async {
-      await _pump(tester, 1280);
-      await tester.tap(_byTooltip('Search'));
-      await tester.pumpAndSettle();
-      expect(find.text('page /search'), findsOneWidget);
-    });
+  group('search, hidden while the page is empty', () {
+    for (final width in [1280.0, 360.0]) {
+      testWidgets('no header magnifier at $width', (tester) async {
+        await _pump(tester, width);
+        expect(_byTooltip('Search'), findsNothing);
+      });
+    }
 
-    testWidgets('Ctrl+F and Ctrl+K open Search', (tester) async {
-      for (final key in [LogicalKeyboardKey.keyF, LogicalKeyboardKey.keyK]) {
-        await _pump(tester, 1280);
-        expect(find.text('page /search'), findsNothing);
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyEvent(key);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await tester.pumpAndSettle();
-        expect(find.text('page /search'), findsOneWidget, reason: '$key');
-        GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/');
-        await tester.pumpAndSettle();
-      }
-    });
-
-    testWidgets('Ctrl+F still opens Search after a dialog opened and closed', (
-      tester,
-    ) async {
+    testWidgets('Ctrl+F and Ctrl+K do not open Search, a dialog closed '
+        'before included', (tester) async {
       await _pump(tester, 1280);
-      final context = tester.element(find.byType(Scaffold).first);
       unawaited(
         showDialog<void>(
-          context: context,
+          context: tester.element(find.byType(Scaffold).first),
           builder: (_) => const AlertDialog(content: Text('a dialog')),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('a dialog'), findsOneWidget);
       Navigator.of(tester.element(find.text('a dialog'))).pop();
       await tester.pumpAndSettle();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pumpAndSettle();
-      expect(find.text('page /search'), findsOneWidget);
+      for (final key in [LogicalKeyboardKey.keyF, LogicalKeyboardKey.keyK]) {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(find.text('page /search'), findsNothing, reason: '$key');
+      }
     });
 
-    testWidgets('mobile: the header search button opens Search, then goes', (
-      tester,
-    ) async {
-      await _pump(tester, 360);
-      expect(_byTooltip('Search'), findsOneWidget);
-      await tester.tap(_byTooltip('Search'));
+    testWidgets('the route stays', (tester) async {
+      await _pump(tester, 1280);
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/search');
       await tester.pumpAndSettle();
       expect(find.text('page /search'), findsOneWidget);
-      expect(_byTooltip('Search'), findsNothing);
     });
   });
 

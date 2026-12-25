@@ -6,8 +6,13 @@ import '../../domain/lyrics_status.dart';
 import '../../domain/translation/translation_status.dart';
 import '../../state/playing_lyrics_providers.dart';
 import '../../state/translation/translation_providers.dart';
+import '../../state/translation/translation_services_provider.dart';
 import '../../state/translation/translation_settings.dart';
 import 'shown_translation.dart';
+
+/// Why translation that is on cannot run: no translate plugin installed, or
+/// none of them chosen.
+enum TranslateMissing { plugin, service }
 
 /// What the translate entry points (the lyrics-screen button, the desktop
 /// pill, the ⋮ item) show about the playing song. One place derives it, so
@@ -19,6 +24,7 @@ class TranslateEntryState {
     this.on = false,
     this.working = false,
     this.failed = false,
+    this.missing,
     this.target,
     this.installId,
     this.pluginName,
@@ -43,6 +49,9 @@ class TranslateEntryState {
   /// The last attempt failed, whatever the failure (a half-done run too).
   final bool failed;
 
+  /// Set only while translation is on; null too while the plugin list loads.
+  final TranslateMissing? missing;
+
   /// Code of the language the song is translated into (`translationLanguageCodes`);
   /// null when nothing plays.
   final String? target;
@@ -63,6 +72,7 @@ class TranslateEntryState {
       other.on == on &&
       other.working == working &&
       other.failed == failed &&
+      other.missing == missing &&
       other.target == target &&
       other.installId == installId &&
       other.pluginName == pluginName;
@@ -74,6 +84,7 @@ class TranslateEntryState {
     on,
     working,
     failed,
+    missing,
     target,
     installId,
     pluginName,
@@ -92,11 +103,18 @@ final translateEntryProvider = Provider.autoDispose<TranslateEntryState>((ref) {
   final available = playing.lyrics is LyricsShown;
   final on = ref.watch(translationOnProvider);
   final target = ref.watch(effectiveTranslationTargetProvider(id));
+  final services = on ? ref.watch(translateServicesProvider).value : null;
+  final missing = services == null || services.current != null
+      ? null
+      : services.none
+      ? TranslateMissing.plugin
+      : TranslateMissing.service;
   if (!available || !on) {
     return TranslateEntryState(
       trackId: id,
       available: available,
       on: on,
+      missing: missing,
       target: target,
     );
   }
@@ -106,6 +124,7 @@ final translateEntryProvider = Provider.autoDispose<TranslateEntryState>((ref) {
       trackId: id,
       available: true,
       on: true,
+      missing: missing,
       target: target,
     );
   }
@@ -126,6 +145,8 @@ final translateEntryProvider = Provider.autoDispose<TranslateEntryState>((ref) {
     on: true,
     working: status is StatusLoading,
     failed: status is StatusFailed,
+    // A translation on screen (a saved one too) says nothing is missing.
+    missing: view.map.isEmpty ? missing : null,
     target: target,
     installId: hasCopy ? installId : null,
     pluginName: hasCopy ? plugin.name : null,

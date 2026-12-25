@@ -86,6 +86,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
   does not have is kept, can be removed, and shows on no screen (`cloudKindOf`).
+  The state of an account on a song row (`cloudAccountStatesAppOverride`,
+  `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
+  source for the kind, or its Pro feature is locked), gone, then the sync
+  status. The licence changes it while the app runs, without a database write.
 - **Connections (`CloudConnections`, `data/cloud/cloud_connections.dart`):**
   the only place that opens a provider of a registered `CloudSource`; whoever
   opens one gives it back, which closes a `ClosableProvider`. `openAccount`
@@ -387,8 +391,9 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   (`CloudSearchController`, 300 ms debounce; offline local filter via
   `filterListedFolderEntries` when `!supportsServerSearch`; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
-  `autoDispose` and cancel `CancelToken` on dispose. Core families in
-  `cloud_browse_lookup.dart` remain plain keep-alive `Provider.family`.
+  `autoDispose` and cancel `CancelToken` on dispose. So are the families in
+  `viewed_cloud_account.dart`; the three in `cloud_browse_services.dart` stay
+  keep-alive, because they hold which cached pages are valid.
   `LibraryBrowseService`/`FolderBrowseService` guard per-`(uid, target)` page
   generations (`BrowseSessionCache`: 64/kind LRU). `FolderBrowseController` tracks
   `FolderTrailEntry` (`open`/`openFromSearch`/`back`/`jumpTo`/`loadMore`/`refresh`),

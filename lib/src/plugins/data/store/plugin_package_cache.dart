@@ -83,8 +83,10 @@ class PluginPackageCache {
         throw const PluginPackageUnreadable('plugin.json is missing');
       }
       final text = utf8.decode(await _bytes(manifestFile, maxManifestBytes));
-      final manifest = parseManifest(text)
-          .fold<PluginManifest?>((m) => m, (_) => null);
+      final manifest = parseManifest(
+        text,
+        stored: true,
+      ).fold<PluginManifest?>((m) => m, (_) => null);
       if (manifest == null) {
         throw const PluginPackageUnreadable('plugin.json is not valid');
       }
