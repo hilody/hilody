@@ -1053,6 +1053,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSkippedUnreadable(String title) {
+    return 'Bỏ qua “$title”: Hilody chưa đọc được tệp';
+  }
+
+  @override
+  String playbackNoticeSkippedUnreadableMany(String title, String others) {
+    return 'Bỏ qua “$title” và $others bài nữa: Hilody chưa đọc được tệp';
+  }
+
+  @override
   String playbackNoticeSkippedRemoved(String title) {
     return 'Bỏ qua “$title”: plugin đã gỡ';
   }

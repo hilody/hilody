@@ -7,11 +7,12 @@ sealed class PlaybackNotice {
   const PlaybackNotice();
 }
 
-/// [count] entries were skipped in a row; [title] and [reason] are the first.
+/// [count] entries were skipped in a row; [title] is the first. A null
+/// [reason] means they could not play for different reasons.
 class TrackSkipped extends PlaybackNotice {
   const TrackSkipped(this.title, this.reason, this.count);
   final String title;
-  final UnplayableReason reason;
+  final UnplayableReason? reason;
   final int count;
 }
 

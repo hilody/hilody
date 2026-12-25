@@ -404,9 +404,23 @@ String noticeText(
     l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}'),
   TrackSkipped(:final title, reason: UnplayableReason.proLocked) =>
     l10n.playbackNoticeSkippedLocked(title),
-  TrackSkipped(:final title, :final count) when count > 1 =>
-    l10n.playbackNoticeSkippedMany(title, '${count - 1}'),
-  TrackSkipped(:final title) => l10n.playbackNoticeSkipped(title),
+  TrackSkipped(:final title, :final count, :final reason) => switch (reason) {
+    UnplayableReason.missing ||
+    UnplayableReason.noMount ||
+    UnplayableReason.unknownTrack =>
+      count > 1
+          ? l10n.playbackNoticeSkippedMany(title, '${count - 1}')
+          : l10n.playbackNoticeSkipped(title),
+    UnplayableReason.cue =>
+      count > 1
+          ? l10n.playbackNoticeSkippedUnreadableMany(title, '${count - 1}')
+          : l10n.playbackNoticeSkippedUnreadable(title),
+    // Different reasons, or one with no words of its own.
+    _ =>
+      count > 1
+          ? l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}')
+          : l10n.playbackNoticeSkippedLocked(title),
+  },
   TrackFailed() => _failedText(l10n, notice),
   FirstTrack() => l10n.playbackNoticeFirstTrack,
   QueueEnd() => l10n.playbackNoticeQueueEnd,
@@ -433,6 +447,15 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
   final source = n.sourceName;
   final code = n.code;
   return switch (n.cause) {
+    null when n.count > 1 => l10n.playbackNoticeSkippedUnreadableMany(
+      n.title,
+      '${n.count - 1}',
+    ),
+    null => l10n.playbackNoticeSkippedUnreadable(n.title),
+    RemoteFailureCause.linkRefused ||
+    RemoteFailureCause.formatUnsupported ||
+    RemoteFailureCause.other when n.count > 1 =>
+      l10n.playbackNoticeSkippedLockedMany(n.title, '${n.count - 1}'),
     RemoteFailureCause.linkRefused when source != null && code != null =>
       l10n.playbackNoticeFailedLink(n.title, source, code),
     RemoteFailureCause.formatUnsupported when source != null =>

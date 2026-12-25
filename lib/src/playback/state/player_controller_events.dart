@@ -19,8 +19,7 @@ extension _Events on PlayerController {
           }
         }
         _loadedOk = true;
-        _failuresInRow = 0;
-        _firstGone = null;
+        _endFailRun();
         _trackFails = null;
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
@@ -179,9 +178,8 @@ extension _Events on PlayerController {
       }
     }
     if (skip != null) {
-      final title = await _titles.titleOf(skip.track);
+      await _noteSkipped(skip);
       if (_abandoned) return;
-      _notice(TrackSkipped(title, skip.reason, skip.count));
     }
     if (!handed) await _publishRowLength(token);
   }
@@ -254,12 +252,7 @@ extension _Events on PlayerController {
     if (remote != null) return _onRemoteFailed(token, remote, code);
     final failure = await _fileFailureOf(token);
     if (_abandoned) return;
-    await _skipFailed(
-      token,
-      notice: (title) => failure.kind == PlayFailureKind.fileMissing
-          ? TrackSkipped(title, UnplayableReason.missing, 1)
-          : TrackFailed(title),
-    );
+    await _skipFailed(token, failure);
   }
 
   /// A local copy did not open: its entry plays from the stream instead. No
@@ -293,72 +286,15 @@ extension _Events on PlayerController {
     _forceReload = true;
   }
 
-  /// Records and emits a track-level failure notice, grouping consecutive
-  /// gone failures under the first skipped title (or neutral wording when
-  /// origins mix).
-  void _emitTrackFailureNotice(
-    int entryId,
-    PlaybackNotice built, {
-    RemoteOrigin? origin,
-  }) {
-    final PlaybackNotice emitted;
-    if (built is TrackFailed &&
-        built.cause == RemoteFailureCause.gone &&
-        built.sourceName != null &&
-        origin != null) {
-      final prev = _firstGone;
-      if (prev == null) {
-        _firstGone = (
-          title: built.title,
-          origin: origin,
-          sourceName: built.sourceName,
-          entryIds: {entryId},
-        );
-        emitted = built;
-      } else {
-        prev.entryIds.add(entryId);
-        if (prev.origin == origin && prev.sourceName != null) {
-          emitted = TrackFailed(
-            prev.title,
-            sourceName: prev.sourceName,
-            cause: built.cause,
-            code: built.code,
-            count: prev.entryIds.length,
-            retry: built.retry,
-          );
-        } else {
-          // Mixed origins keep the first skipped title with neutral wording.
-          _firstGone = (
-            title: prev.title,
-            origin: null,
-            sourceName: null,
-            entryIds: prev.entryIds,
-          );
-          emitted = TrackSkipped(
-            prev.title,
-            UnplayableReason.missing,
-            prev.entryIds.length,
-          );
-        }
-      }
-    } else {
-      _firstGone = null;
-      emitted = built;
-    }
-    _notice(emitted);
-  }
-
-  /// The track-level failure path: one [TrackFailed] notice, the entry is
-  /// marked bad and the queue moves on (the same for files and remote tracks).
+  /// The track-level failure path: the entry is noted as skipped, marked bad
+  /// and the queue moves on (the same for files and remote tracks).
   Future<void> _skipFailed(
-    EngineToken token, {
+    EngineToken token,
+    PlayFailure failure, {
     RemoteOrigin? origin,
-    required PlaybackNotice Function(String title) notice,
   }) async {
-    final item = _queue.items.where((i) => i.entryId == token.entryId);
-    final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
+    await _noteSkipped([_failedSkip(token.entryId, failure, origin)]);
     if (_abandoned) return;
-    _emitTrackFailureNotice(token.entryId, notice(title), origin: origin);
     _failuresInRow++;
     _bad.add(token.entryId);
     if (_failuresInRow >= _queue.length) {

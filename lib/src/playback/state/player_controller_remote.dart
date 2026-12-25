@@ -219,13 +219,12 @@ extension _Remote on PlayerController {
     }
     await _skipFailed(
       token,
-      origin: f?.origin ?? info.origin,
-      notice: (title) => TrackFailed(
-        title,
-        sourceName: f?.sourceName ?? info.sourceName,
-        cause: f?.cause ?? RemoteFailureCause.other,
-        code: f?.code ?? code,
+      _remoteFailure(
+        f?.cause,
+        f?.sourceName ?? info.sourceName,
+        f?.code ?? code,
       ),
+      origin: f?.origin ?? info.origin,
     );
   }
 

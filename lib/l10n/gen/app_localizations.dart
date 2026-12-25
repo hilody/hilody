@@ -1708,6 +1708,18 @@ abstract class AppLocalizations {
   /// **'{source} is slow to answer, still loading…'**
   String playbackNoticeSourceSlow(String source);
 
+  /// No description provided for @playbackNoticeSkippedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}”: Hilody can’t read the file yet'**
+  String playbackNoticeSkippedUnreadable(String title);
+
+  /// No description provided for @playbackNoticeSkippedUnreadableMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: Hilody can’t read the files yet'**
+  String playbackNoticeSkippedUnreadableMany(String title, String others);
+
   /// No description provided for @playbackNoticeSkippedRemoved.
   ///
   /// In en, this message translates to:

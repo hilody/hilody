@@ -313,8 +313,7 @@ class PlayerController implements PlaybackCommands {
   /// Tracks whose measured length was handed to [_durations] in this session.
   final Set<TrackId> _durationOffered = {};
   int _failuresInRow = 0;
-  ({String title, RemoteOrigin? origin, String? sourceName, Set<int> entryIds})?
-  _firstGone;
+  _SkipRun? _skipRun;
   final Set<int> _bad = {};
   int? _savedCurrent;
   List<int> _savedRun = const [];
@@ -350,7 +349,7 @@ class PlayerController implements PlaybackCommands {
 
   /// Entries skipped on the way to the handed-over next, announced when the
   /// engine really gets there.
-  ({TrackId track, UnplayableReason reason, int count})? _handedSkip;
+  List<_Skip>? _handedSkip;
 
   // Undo.
   UndoToken? _undo;
@@ -858,8 +857,7 @@ class PlayerController implements PlaybackCommands {
     _disarmPlayFade();
     _rewind();
     _duration = null;
-    _failuresInRow = 0;
-    _firstGone = null;
+    _endFailRun();
     _bad.clear();
     _atEnd = false;
     _forceReload = true;
@@ -927,8 +925,7 @@ class PlayerController implements PlaybackCommands {
       _jump(0);
     } else {
       _thaw();
-      _failuresInRow = 0;
-      _firstGone = null;
+      _endFailRun();
       _bad.clear();
     }
     // A user play (Retry included) starts the count of cuts over.
@@ -1065,8 +1062,7 @@ class PlayerController implements PlaybackCommands {
     if (user) _thaw();
     _saveNow();
     if (user) {
-      _failuresInRow = 0;
-      _firstGone = null;
+      _endFailRun();
       _cutsInRow = null;
       _bad.clear();
       _liftUserBlocks();

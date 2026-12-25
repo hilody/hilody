@@ -376,6 +376,25 @@
       }
     }
   },
+  "playbackNoticeSkippedUnreadable": "Skipped “{title}”: Hilody can’t read the file yet",
+  "@playbackNoticeSkippedUnreadable": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeSkippedUnreadableMany": "Skipped “{title}” and {others} more: Hilody can’t read the files yet",
+  "@playbackNoticeSkippedUnreadableMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {
