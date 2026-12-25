@@ -106,12 +106,21 @@ class CloudRows extends ConsumerWidget {
             key: const ValueKey('cloud-unsupported'),
             opensMore: true,
             leading: const Icon(KIcons.cloudDismiss),
-            title: Text(
-              l10n.cloudUnsupportedAccounts,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            // Under the name on both shells, as in the rows above: beside it
+            // the desktop row leaves the name half the width and cuts it.
+            title: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.cloudUnsupportedAccounts),
+                Text(
+                  l10n.cloudAccountCount(unsupported.length),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            subtitle: Text(l10n.cloudAccountCount(unsupported.length)),
             onTap: () => onOpen(
               unsupported.length == 1
                   ? cloudAccountPath(
