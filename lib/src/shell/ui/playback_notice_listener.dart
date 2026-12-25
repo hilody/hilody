@@ -105,8 +105,8 @@ class PlaybackNoticeListenerState
         _showSlow(notice);
         return;
       }
-      if (notice is StoppedAtFailure) _closeSkip();
       if (noticeStaysUntilDismissed(notice)) {
+        _closeSkip();
         _showPause(notice);
         return;
       }

@@ -373,6 +373,48 @@ void main() {
       return host;
     }
 
+    testWidgets('closes the skip bar it would otherwise wait behind', (
+      tester,
+    ) async {
+      final remote = FakeRemotePlayback()
+        ..fallback = const RemoteFailure(
+          RemoteFailureKind.busy,
+          origin: PluginOrigin('inst-1'),
+          sourceName: 'Zing',
+        );
+      final host = await pumpWithPlayer(
+        tester,
+        const PlaybackNoticeListener(child: Text('page')),
+        play: false,
+        remoteTracks: 1,
+        remote: remote,
+      );
+      await host.run(tester, () => host.h.play(start: 1));
+      await host.run(
+        tester,
+        () async =>
+            host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file')),
+      );
+      await settleIo(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('Skipped'), findsOneWidget);
+
+      // A second skip and the pause, with no frame between them.
+      host.h.engine.failEveryRemoteLoad = true;
+      await host.run(tester, () async {
+        host.h.engine.emit(EngineFailed(host.h.loadedToken, 'bad file'));
+        await host.h.settle();
+        await host.h.play();
+      });
+      await settleIo(tester);
+      // Past the slide of the bars, well before the skip bar's 4 s.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(find.text(busyText), findsOneWidget);
+      expect(find.textContaining('Skipped'), findsNothing);
+    });
+
     testWidgets('stays past 10 s with a close button until dismissed', (
       tester,
     ) async {
