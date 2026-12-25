@@ -19,7 +19,11 @@ class ListSortChip extends StatelessWidget {
     required this.onTap,
     this.leadingIcon,
     this.trailingIcon,
+    this.wrap = false,
   });
+
+  /// The label takes more lines instead of being ellipsized.
+  final bool wrap;
 
   final GlobalKey chipKey;
   final String label;
@@ -65,8 +69,8 @@ class ListSortChip extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: wrap ? null : 1,
+                        overflow: wrap ? null : TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelLarge
                             ?.copyWith(color: scheme.onSurface),
                       ),
