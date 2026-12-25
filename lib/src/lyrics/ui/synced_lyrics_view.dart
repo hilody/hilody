@@ -194,7 +194,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   double _estimateExtent(int? index, double crossAxisExtent) {
     if (index == lineCount) return _estimatedCredit;
-    if (!_chat || index == null) return _estimatedLine;
+    if (!_chat) return _estimatedLine;
+    // Any other answer here is taken as the height of every row, and none is
+    // asked for on its own.
+    if (index == null) return 0;
     // What a chat row has around its bubble, or nothing for a hidden one.
     final row = _chatLines[index];
     if (row.hidden) return 0;
