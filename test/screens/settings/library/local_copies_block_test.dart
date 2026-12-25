@@ -4,6 +4,7 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/screens/settings/ui/library/cloud_settings_section.dart';
 import 'package:hilody/src/screens/settings/ui/library/scan_rules_block.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_local_copies_ui.dart';
@@ -17,11 +18,8 @@ void main() {
   testWidgets('the block sits under the cloud block and follows available', (
     tester,
   ) async {
-    await openLibrary(tester);
-    final without = _gap(tester);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
-
+    // The page's own gap between two blocks: nothing of the slot adds to it.
+    const without = SettingsScaffold.blockGap;
     final available = ValueNotifier(false);
     await openLibrary(
       tester,

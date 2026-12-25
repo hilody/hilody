@@ -104,6 +104,20 @@ void main() {
     _router(tester).go('/library/offline');
     await tester.pumpAndSettle();
     expect(_location(tester), '/library/songs');
+
+    // Under a pushed page it stays put too.
+    available.value = true;
+    await tester.pumpAndSettle();
+    _router(tester).go('/library/offline');
+    await tester.pumpAndSettle();
+    _router(tester).push('/library/albums/x');
+    await tester.pumpAndSettle();
+    available.value = false;
+    await tester.pumpAndSettle();
+    expect(_location(tester), '/library/albums/x');
+    _router(tester).pop();
+    await tester.pumpAndSettle();
+    expect(_location(tester), '/library/songs');
     await unmountApp(tester);
   });
 
