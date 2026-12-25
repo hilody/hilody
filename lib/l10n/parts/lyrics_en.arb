@@ -122,6 +122,8 @@
   "lyricsSettingsSizeMedium": "Medium",
   "lyricsSettingsSizeLarge": "Large",
   "lyricsSettingsAlign": "Lyrics alignment",
+  "lyricsSettingsAlignStyle": "Follow lyrics style",
+  "lyricsSettingsAlignCaption": "Follow lyrics style: Two-sided chat uses both sides, other styles align left.",
   "lyricsSettingsAlignStart": "Left",
   "lyricsSettingsAlignCenter": "Center",
   "lyricsSettingsAutoReturn": "Return to the current line",

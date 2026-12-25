@@ -24,7 +24,8 @@ class SyncedLyricsList extends StatelessWidget {
     required this.onBackToLine,
     required this.estimateExtent,
     required this.sidePadding,
-    required this.viewportHeight,
+    required this.topRoom,
+    required this.bottomRoom,
     required this.lineCount,
     required this.builtLines,
     required this.lineBuilder,
@@ -39,7 +40,10 @@ class SyncedLyricsList extends StatelessWidget {
   final VoidCallback onBackToLine;
   final double Function(int? index, double crossAxisExtent) estimateExtent;
   final double sidePadding;
-  final double viewportHeight;
+
+  /// Room above and below, so the first and last lines can reach the anchor.
+  final double topRoom;
+  final double bottomRoom;
   final int lineCount;
   final Map<int, BuildContext> builtLines;
   final Widget Function(BuildContext context, int index) lineBuilder;
@@ -89,13 +93,11 @@ class SyncedLyricsList extends StatelessWidget {
                       // off screen is worth keeping.
                       addAutomaticKeepAlives: false,
                       addRepaintBoundaries: false,
-                      // Room above and below so the first and last lines can
-                      // reach the anchor.
                       padding: EdgeInsets.fromLTRB(
                         sidePadding,
-                        viewportHeight * lyricsAnchor,
+                        topRoom,
                         sidePadding,
-                        viewportHeight * (1 - lyricsAnchor),
+                        bottomRoom,
                       ),
                       itemCount: lineCount + (hasCredit ? 1 : 0),
                       itemBuilder: (context, i) {

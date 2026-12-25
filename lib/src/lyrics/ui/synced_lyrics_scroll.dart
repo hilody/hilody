@@ -15,7 +15,7 @@ const double lyricsAnchor = 0.4;
 const int _approachLines = 3;
 
 /// The scrolling of the synced lyrics view: keeping the current line at
-/// [lyricsAnchor] and telling the user's scrolling from the view's own. The
+/// [anchor] and telling the user's scrolling from the view's own. The
 /// state that mixes it in sets [lineIndex], answers [lineCount],
 /// [builtLine] and [autoReturnDelay], and gives [listController] to its lazy
 /// list.
@@ -71,6 +71,29 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// Seconds without input before the view returns by itself; null = never.
   Duration? get autoReturnDelay;
 
+  /// Where the current line sits, as a share of the height.
+  double get anchor => lyricsAnchor;
+
+  /// False: the top of the line's [anchor] point meets the same point of the
+  /// view. True: its bottom edge stands at [anchor], and a line too tall for
+  /// that keeps its top at [_tallTop].
+  bool get anchorsFoot => false;
+
+  static const double _tallTop = 0.12;
+
+  double _revealOffset(RenderObject object) {
+    final viewport = RenderAbstractViewport.of(object);
+    if (!anchorsFoot) {
+      return viewport.getOffsetToReveal(object, anchor).offset;
+    }
+    final height = scroll.position.viewportDimension;
+    final foot =
+        viewport.getOffsetToReveal(object, 1).offset + (1 - anchor) * height;
+    final top =
+        viewport.getOffsetToReveal(object, 0).offset - _tallTop * height;
+    return foot < top ? foot : top;
+  }
+
   bool get paused => _paused;
 
   int get _target => lineIndex < 0 ? 0 : lineIndex;
@@ -124,13 +147,15 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     final instant = !animate || MediaQuery.disableAnimationsOf(context);
     final object = _renderOf(index);
     if (object == null) {
-      _revealUnbuilt(index, instant: instant || approached);
+      _revealUnbuilt(
+        index,
+        instant: instant || approached,
+        settled: approached,
+      );
       return;
     }
     final position = scroll.position;
-    final target = RenderAbstractViewport.of(object)
-        .getOffsetToReveal(object, lyricsAnchor)
-        .offset
+    final target = _revealOffset(object)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
     if ((target - position.pixels).abs() < 0.5) return;
     scrollingItself = true;
@@ -161,7 +186,11 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// The line is far from the viewport. Instant: jump onto it. Otherwise jump
   /// a few lines short of it, on the side the view comes from, and glide the
   /// rest on the next frame once the line is built.
-  void _revealUnbuilt(int index, {required bool instant}) {
+  void _revealUnbuilt(
+    int index, {
+    required bool instant,
+    required bool settled,
+  }) {
     var jumpTo = index;
     if (!instant) {
       final range = listController.visibleRange;
@@ -174,14 +203,20 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     listController.jumpToItem(
       index: jumpTo,
       scrollController: scroll,
-      alignment: lyricsAnchor,
+      alignment: anchor,
     );
     // The list corrects its estimates in the next layout and may move the
     // position again: that is still this view's own scroll.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _scrollGeneration) return;
       scrollingItself = false;
-      if (!instant && !paused) _reveal(animate: true, approached: true);
+      if (paused) return;
+      if (!instant) {
+        _reveal(animate: true, approached: true);
+      } else if (anchorsFoot && !settled) {
+        // The jump put a point of the line at the anchor, not its foot.
+        _reveal(animate: false, approached: true);
+      }
     });
   }
 
@@ -214,9 +249,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       if (index > range.$2) locateSide.value = KLocateSide.below;
       return;
     }
-    final target = RenderAbstractViewport.of(object)
-        .getOffsetToReveal(object, lyricsAnchor)
-        .offset;
+    final target = _revealOffset(object);
     locateSide.value = target >= scroll.position.pixels
         ? KLocateSide.below
         : KLocateSide.above;

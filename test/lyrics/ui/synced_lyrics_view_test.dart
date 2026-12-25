@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_intro_gap.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
@@ -25,7 +26,9 @@ Widget _view(
   LyricsAlign align = LyricsAlign.start,
   LyricsDim dim = LyricsDim.light,
   double size = 25,
+  LyricsStyle style = LyricsStyle.list,
 }) => SyncedLyricsView(
+  style: style,
   lyrics: lyrics,
   lineSize: size,
   sidePadding: 24,
@@ -479,5 +482,84 @@ void main() {
     await host.pump(tester, _view(lyrics));
     await settleScroll(tester);
     expect(tester.getCenter(dots().at(1)).dx, lessThan(100));
+  });
+
+  group('the chat style stands the foot of the sung line at 72 %', () {
+    Finder row(int i) => find.ancestor(
+      of: find.text('Line $i'),
+      matching: find.byType(LyricsLine),
+    );
+    // 72 % of the 800 dp high view.
+    const foot = 576.0;
+
+    Future<void> chat(
+      WidgetTester tester,
+      Lyrics lyrics, {
+      required int line,
+      double height = 800,
+      double size = 25,
+    }) async {
+      await host.pump(
+        tester,
+        _view(lyrics, style: LyricsStyle.chat, height: height, size: size),
+        size: Size(400, height),
+      );
+      await settleScroll(tester);
+      await settleScroll(tester);
+    }
+
+    testWidgets('the song starts at the top, nothing scrolled', (tester) async {
+      for (final line in [-1, 0]) {
+        host = LyricsUiHost(line: line);
+        await chat(tester, syncedLyrics(40), line: line);
+        expect(_offset(tester), 0);
+        expect(tester.getRect(row(0)).top, 12);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('opened in the middle, after a far seek, a turn and a new '
+        'size', (tester) async {
+      final lyrics = syncedLyrics(80);
+      host = LyricsUiHost(line: 40);
+      await chat(tester, lyrics, line: 40);
+      expect(tester.getRect(row(40)).bottom, closeTo(foot, 1));
+
+      host.setLine(79);
+      await settleScroll(tester);
+      await settleScroll(tester);
+      expect(tester.getRect(row(79)).bottom, closeTo(foot, 1));
+
+      await chat(tester, lyrics, line: 79, height: 500);
+      expect(tester.getRect(row(79)).bottom, closeTo(360, 1));
+
+      await chat(tester, lyrics, line: 79, height: 500, size: 32);
+      expect(tester.getRect(row(79)).bottom, closeTo(360, 1));
+    });
+
+    testWidgets('a line taller than the room keeps its top at 12 %', (
+      tester,
+    ) async {
+      final long = syncedLyrics(
+        60,
+        text: (i) => i == 30 ? 'very long words ' * 20 : 'Line $i',
+      );
+      host = LyricsUiHost(line: 30);
+      await chat(tester, long, line: 30);
+      final tall = find.ancestor(
+        of: find.textContaining('very long'),
+        matching: find.byType(LyricsLine),
+      );
+      expect(tester.getRect(tall).height, greaterThan(800 * .6));
+      expect(tester.getRect(tall).top, closeTo(96, 1));
+
+      // The plain list keeps its own rule: the 40 % point of the line.
+      await tester.pumpWidget(const SizedBox());
+      host = LyricsUiHost(line: 30);
+      await host.pump(tester, _view(long));
+      await settleScroll(tester);
+      final rect = tester.getRect(tall);
+      expect(rect.top + .4 * rect.height, closeTo(320, 1));
+    });
   });
 }

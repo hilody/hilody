@@ -6,6 +6,7 @@ import '../../media/domain/track_id.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
+import '../domain/lyrics_style.dart';
 import '../domain/reading/lyrics_reading.dart';
 import '../domain/reading/reading_prefs.dart';
 import '../state/playing_lyrics_providers.dart';
@@ -24,8 +25,13 @@ import 'synced_lyrics_translation.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 
+/// Chat: the foot of the sung bubble stands this far down, and the list
+/// starts this close to the top.
+const double _chatAnchor = 0.72;
+const double _chatTopRoom = KSpace.x3;
+
 /// Synced lyrics that follow playback: the current line is highlighted and
-/// kept at [lyricsAnchor]; a scroll by hand stops that and shows the round
+/// kept at [anchor]; a scroll by hand stops that and shows the round
 /// button "Về dòng đang hát"; pressing a line seeks to it.
 ///
 /// A position tick costs nothing here: [playingLyricsLineProvider] notifies
@@ -45,6 +51,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.dim,
     required this.align,
     required this.autoReturn,
+    this.style = LyricsStyle.list,
     this.trackId,
     this.onDownloadDict,
     this.dictPrompt = true,
@@ -61,6 +68,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   final LyricsDim dim;
   final LyricsAlign align;
   final LyricsAutoReturn autoReturn;
+
+  /// Fixed for the life of the view: the owner keys it by the style.
+  final LyricsStyle style;
 
   /// The track whose translation and per-track reading overrides apply; null
   /// uses global reading settings and shows no translation.
@@ -92,6 +102,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   @override
   int get lineCount => widget.lyrics.lines.length;
+
+  bool get _chat => widget.style == LyricsStyle.chat;
+
+  @override
+  double get anchor => _chat ? _chatAnchor : super.anchor;
+
+  @override
+  bool get anchorsFoot => _chat;
 
   @override
   BuildContext? builtLine(int index) => _built[index];
@@ -245,7 +263,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               onBackToLine: backToLine,
               estimateExtent: _estimateExtent,
               sidePadding: side,
-              viewportHeight: height,
+              topRoom: _chat ? _chatTopRoom : height * anchor,
+              bottomRoom: height * (1 - anchor),
               lineCount: lyrics.lines.length,
               builtLines: _built,
               lineBuilder: (context, i) =>

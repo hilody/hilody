@@ -8848,6 +8848,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsSettingsAlign => 'Lyrics alignment';
 
   @override
+  String get lyricsSettingsAlignStyle => 'Follow lyrics style';
+
+  @override
+  String get lyricsSettingsAlignCaption =>
+      'Follow lyrics style: Two-sided chat uses both sides, other styles align left.';
+
+  @override
   String get lyricsSettingsAlignStart => 'Left';
 
   @override

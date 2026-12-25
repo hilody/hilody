@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -37,6 +38,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('settings sources'), findsOneWidget);
     expect(find.byType(LyricsBody), findsNothing);
+  });
+
+  testWidgets('the style applies off the cover only, and a new one rebuilds '
+      'the view', (tester) async {
+    final host = LyricsUiHost(lyrics: LyricsShown(syncedLyrics(5)), line: 1);
+    await host.pump(tester, _body());
+    final before = tester.state(find.byType(SyncedLyricsView));
+    LyricsStyle style() =>
+        tester.widget<SyncedLyricsView>(find.byType(SyncedLyricsView)).style;
+    expect(style(), LyricsStyle.list);
+
+    // The alignment keeps the place of the plain list.
+    final align = host.container.read(lyricsAlignProvider.notifier);
+    await align.set(LyricsAlign.center);
+    await tester.pump();
+    expect(tester.state(find.byType(SyncedLyricsView)), same(before));
+
+    await host.container
+        .read(lyricsStyleProvider.notifier)
+        .set(LyricsStyle.chat);
+    await tester.pump();
+    expect(style(), LyricsStyle.chat);
+    final chat = tester.state(find.byType(SyncedLyricsView));
+    expect(chat, isNot(same(before)));
+    await align.set(LyricsAlign.start);
+    await tester.pump();
+    expect(tester.state(find.byType(SyncedLyricsView)), isNot(same(chat)));
+  });
+
+  testWidgets('the lyrics on the cover stay a list', (tester) async {
+    final host = LyricsUiHost(lyrics: LyricsShown(syncedLyrics(5)), line: 1);
+    await host.container
+        .read(lyricsStyleProvider.notifier)
+        .set(LyricsStyle.chat);
+    await host.pump(tester, _body(surface: KLyricsSurface.cover));
+    expect(
+      tester.widget<SyncedLyricsView>(find.byType(SyncedLyricsView)).style,
+      LyricsStyle.list,
+    );
   });
 
   testWidgets('loading is blank', (tester) async {

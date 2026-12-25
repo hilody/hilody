@@ -45,13 +45,15 @@ class LyricsDisplaySection extends ConsumerWidget {
         LyricsChoiceRow<LyricsAlign>(
           icon: KIcons.flatList,
           title: l10n.lyricsSettingsAlign,
+          caption: l10n.lyricsSettingsAlignCaption,
           provider: lyricsAlignProvider,
           choices: [
             LyricsChoice(
-              LyricsAlign.start,
-              l10n.lyricsSettingsAlignStart,
+              LyricsAlign.style,
+              l10n.lyricsSettingsAlignStyle,
               subtitle: dflt,
             ),
+            LyricsChoice(LyricsAlign.start, l10n.lyricsSettingsAlignStart),
             LyricsChoice(LyricsAlign.center, l10n.lyricsSettingsAlignCenter),
           ],
         ),

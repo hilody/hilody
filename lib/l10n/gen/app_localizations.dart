@@ -11748,6 +11748,18 @@ abstract class AppLocalizations {
   /// **'Lyrics alignment'**
   String get lyricsSettingsAlign;
 
+  /// No description provided for @lyricsSettingsAlignStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow lyrics style'**
+  String get lyricsSettingsAlignStyle;
+
+  /// No description provided for @lyricsSettingsAlignCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow lyrics style: Two-sided chat uses both sides, other styles align left.'**
+  String get lyricsSettingsAlignCaption;
+
   /// No description provided for @lyricsSettingsAlignStart.
   ///
   /// In en, this message translates to:

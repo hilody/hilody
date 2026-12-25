@@ -8038,6 +8038,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSettingsAlign => 'Căn lời';
 
   @override
+  String get lyricsSettingsAlignStyle => 'Theo kiểu lời';
+
+  @override
+  String get lyricsSettingsAlignCaption =>
+      'Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.';
+
+  @override
   String get lyricsSettingsAlignStart => 'Trái';
 
   @override
