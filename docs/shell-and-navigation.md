@@ -98,8 +98,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `PausedNeedsConfig` on a `CloudOrigin` calls the shell's
   `openCloudAccountProvider(router)` (default `router.go('/online')`;
   `openCloudAccountNoticeOverride` in `lib/hilody.dart` pushes `cloudAccountPath`).
+  A newer skip notice, or the stop notice, ends the skip bar before it, so
+  bars never queue up behind each other. Song titles are cut at 40 characters.
   Pausing notices (`PausedOffline`, `PausedSourceBusy`, `PausedNeedsConfig`,
-  `TrackFailed` with `retry`) use `showAppSnackBarOn(persistent: true)` (Fluent
+  `StoppedAtFailure` with "next song" or "scan again") use `showAppSnackBarOn(persistent: true)` (Fluent
   close icon, no timeout) and close when `PlayerController.nowPlaying` resumes
   (`playing` flips true), moves to another entry, or empties the queue.
   `RepeatNoticeToast` replaces visible repeat toasts without calling

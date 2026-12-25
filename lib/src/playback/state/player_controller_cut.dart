@@ -155,12 +155,7 @@ extension _Cut on PlayerController {
       _saveNow();
       return;
     }
-    TrackFailed notice(String title) => TrackFailed(
-      title,
-      sourceName: f.sourceName,
-      cause: f.cause ?? RemoteFailureCause.other,
-      code: f.code,
-    );
+    final failure = _remoteFailure(f.cause, f.sourceName, f.code);
     final next = advancedTo;
     if (next != null &&
         next.entryId != c.entryId &&
@@ -169,29 +164,23 @@ extension _Cut on PlayerController {
           nextIndex(_queue, auto: true, loops: _repeatTimes),
         )) {
       // mpv already plays the entry after C: keep it, C is failed and done.
-      // The title is read while ticks of the next file are held back: they
+      // Ticks of the next file are held back while C's title is read: they
       // are not C's. C's failure is told before the entries passed over.
+      _bad.add(c.entryId);
+      if (_trackOfEntry(c.entryId) case final id?) _mark(id, failure);
       _cutChecking = true;
-      final String title;
       try {
-        title = await _titleOfEntry(c.entryId);
+        await _noteSkipped([_failedSkip(c.entryId, failure, info.origin)]);
       } finally {
         _cutChecking = false;
       }
       if (_abandoned) return;
-      _bad.add(c.entryId);
-      _emitTrackFailureNotice(c.entryId, notice(title), origin: info.origin);
       await _promote(next, natural: false);
       return;
     }
     _generation++;
     _handedNext = null;
     _handedSkip = null;
-    await _skipFailed(c, origin: info.origin, notice: notice);
-  }
-
-  Future<String> _titleOfEntry(int entryId) async {
-    final item = _queue.items.where((i) => i.entryId == entryId);
-    return item.isEmpty ? '' : _titles.titleOf(item.first.trackId);
+    await _failAt(c, failure, origin: info.origin);
   }
 }
