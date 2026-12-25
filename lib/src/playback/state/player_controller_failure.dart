@@ -159,14 +159,14 @@ extension _Failure on PlayerController {
       UnplayableReason.unknownTrack => PlayFailureKind.fileMissing,
       UnplayableReason.cue => PlayFailureKind.fileUnreadable,
       // No name and no source: it also covers a deleted cloud account.
-      UnplayableReason.remote ||
-      // The row of a blocked cloud source says why, and names Pro if needed.
-      UnplayableReason.sourceNotRegistered ||
-      UnplayableReason.sourceLocked => PlayFailureKind.refused,
+      UnplayableReason.remote => PlayFailureKind.refused,
       UnplayableReason.hidden ||
       UnplayableReason.removedSource => PlayFailureKind.removedFromLibrary,
       UnplayableReason.sourceRemoved => PlayFailureKind.sourceRemoved,
       UnplayableReason.proLocked => PlayFailureKind.sourceLocked,
+      UnplayableReason.sourceLocked => PlayFailureKind.accountLocked,
+      UnplayableReason.sourceNotRegistered =>
+        PlayFailureKind.accountUnsupported,
     }, sourceName: u.sourceName);
     _mark(item.trackId, failure);
     _lastFailed = (entryId: item.entryId, title: title, failure: failure);
@@ -332,7 +332,9 @@ extension _Failure on PlayerController {
       // Known before an open, or a stop: never passed over from here.
       PlayFailureKind.removedFromLibrary => _SkipGroup.unavailable,
       PlayFailureKind.sourceRemoved => _SkipGroup.removed,
-      PlayFailureKind.sourceLocked => _SkipGroup.locked,
+      PlayFailureKind.sourceLocked ||
+      PlayFailureKind.accountLocked ||
+      PlayFailureKind.accountUnsupported => _SkipGroup.locked,
       PlayFailureKind.noPermission => _SkipGroup.unreadable,
     },
     reason: UnplayableReason.missing,
