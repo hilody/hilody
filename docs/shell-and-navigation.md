@@ -77,7 +77,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     `RightPanelHost` stays interactive while desktop Now Playing covers the left
     region (`PanelSurface` in `lib/src/extension/` is unused legacy code).
   - Below threshold width in the left region, `DesktopSidebar` forces rail mode
-    and dims its toggle. Across mobile/desktop resizes, `AppShell` hands chat
+    and dims its toggle. `SidebarBottomFade` fades the last 32 dp of the desktop
+    list while there is more below and scrolls the keyboard focus above it. Across mobile/desktop resizes, `AppShell` hands chat
     between right panel and `/chat` (`chat_host_shell.dart`) and keeps
     `chatPageLocationProvider` synced (`nowPlayingPath` when mobile Now Playing
     is open).

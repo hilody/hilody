@@ -1,3 +1,4 @@
+import 'package:hilody/src/shell/ui/sidebar_bottom_fade.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -51,6 +52,55 @@ class _HasSong extends Notifier<bool> {
 final _hasSong = NotifierProvider<_HasSong, bool>(_HasSong.new);
 
 void main() {
+  group('bottom fade', () {
+    SidebarBottomFadeState fade(WidgetTester t) =>
+        t.state(find.byType(SidebarBottomFade));
+
+    for (final expanded in [true, false]) {
+      testWidgets('while there is more below, expanded: $expanded', (t) async {
+        await pumpSidebar(t, expanded: expanded);
+        await t.pump();
+        expect(fade(t).fading, isTrue);
+        final list = t.state<ScrollableState>(find.byType(Scrollable).first);
+        list.position.jumpTo(list.position.maxScrollExtent);
+        await t.pump();
+        await t.pump();
+        expect(fade(t).fading, isFalse);
+      });
+    }
+
+    testWidgets('none when everything fits', (t) async {
+      await pumpSidebar(t, height: 1400);
+      await t.pump();
+      expect(fade(t).fading, isFalse);
+    });
+
+    testWidgets('keyboard focus stays above the fade', (t) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await pumpSidebar(t);
+      final bottom = t.getRect(find.byType(SidebarBottomFade)).bottom;
+      var scrolled = false;
+      for (var i = 0; i < 14; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pumpAndSettle();
+        final box =
+            FocusManager.instance.primaryFocus!.context!.findRenderObject()!
+                as RenderBox;
+        final end = box.localToGlobal(Offset(0, box.size.height)).dy;
+        scrolled = scrolled || scrollOffset(t) > 0;
+        if (fade(t).fading) {
+          expect(end, lessThanOrEqualTo(bottom - SidebarBottomFade.height));
+        }
+      }
+      expect(scrolled, isTrue);
+    });
+  });
+
   group('layout', () {
     testWidgets('a tall window: the spare height goes before the tail', (
       tester,
