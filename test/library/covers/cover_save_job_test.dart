@@ -150,6 +150,18 @@ void main() {
     expect(controller.change.undos, 0);
   });
 
+  testWidgets('a save whose toast cannot show releases the change once', (
+    tester,
+  ) async {
+    final messenger = await pumpMessenger(tester);
+    await tester.pumpWidget(const SizedBox());
+
+    await runSaved(tester, messenger);
+
+    expect(controller.change.releases, 1);
+    expect(controller.change.undos, 0);
+  });
+
   testWidgets('a dialog that closes during a slow save still gets the result', (
     tester,
   ) async {
