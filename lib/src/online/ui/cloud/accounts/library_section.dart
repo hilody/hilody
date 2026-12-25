@@ -106,6 +106,7 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
       l,
       widget.account,
       status,
+      scans: true,
       count: progressPhase ? null : count,
     );
   }
