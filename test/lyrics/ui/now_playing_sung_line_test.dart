@@ -48,11 +48,12 @@ void main() {
   late LyricPlayback playback;
 
   /// The widget [build] makes, the song playing inside the first line.
-  Future<void> open(
+  Future<LyricsUiHost> open(
     WidgetTester tester,
     Widget child, {
     Lyrics lyrics = _words,
     bool reading = false,
+    Map<String, LineReading> readings = const {'one two': _reading},
     TranslationView? view,
     bool replace = false,
     bool disableAnimations = false,
@@ -73,7 +74,7 @@ void main() {
               LyricsReading(
                 source: const InlineReadingSource(),
                 language: 'ja',
-                byText: const {'one two': _reading},
+                byText: readings,
               ),
             ),
           ),
@@ -89,6 +90,7 @@ void main() {
       await turnTranslationOn(host.container, replace: replace);
     }
     await tester.pump(const Duration(milliseconds: 300));
+    return host;
   }
 
   KTextSweep? sweepOf(WidgetTester tester, String text) => tester
@@ -172,11 +174,11 @@ void main() {
     expect(scheduled(), isFalse);
   });
 
-  Widget deck({required bool visible}) {
-    const playing = PlayingLyrics(
+  Widget deck({required bool visible, Lyrics lyrics = _words}) {
+    final playing = PlayingLyrics(
       entryId: 1,
       trackId: TrackId(1),
-      lyrics: LyricsShown(_words),
+      lyrics: LyricsShown(lyrics),
     );
     return SizedBox(
       width: 312,
@@ -196,15 +198,16 @@ void main() {
     await open(tester, deck(visible: true), reading: true);
     expect(sweepOf(tester, 'one two')!.unsung, 0.8);
     expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+    expect(colorOf(tester, 'wan tsu'), onSurface(tester));
     expect(sweepOf(tester, 'next line'), isNull);
     expect(await moves(tester, 'one two'), isTrue);
   });
 
-  Widget oneLine({required bool visible}) => SizedBox(
+  Widget oneLine({required bool visible, Lyrics lyrics = _words}) => SizedBox(
     width: 312,
     child: DeckLyricLine(
       trackId: const TrackId(1),
-      lyrics: _words,
+      lyrics: lyrics,
       visible: visible,
     ),
   );
@@ -226,4 +229,69 @@ void main() {
       expect(await moves(tester, 'one two'), isFalse);
     });
   }
+
+  testWidgets('the tall card, replacing: the small original is swept', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      deck(visible: true),
+      reading: true,
+      view: readyView({'one two': 'một hai'}),
+      replace: true,
+    );
+    expect(sweepOf(tester, 'one two')!.unsung, 0.65);
+    expect(colorOf(tester, 'one two'), onSurface(tester));
+    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+    expect(colorOf(tester, 'wan tsu'), onSurface(tester));
+    expect(find.text('một hai'), findsOneWidget);
+    expect(sweepOf(tester, 'một hai'), isNull);
+  });
+
+  final places = <String, Widget Function(Lyrics)>{
+    'the line under the cover': (lyrics) => sungLine(lyrics: lyrics),
+    'the tall card': (lyrics) => deck(visible: true, lyrics: lyrics),
+    'the one line card': (lyrics) => oneLine(visible: true, lyrics: lyrics),
+  };
+  for (final MapEntry(key: name, value: place) in places.entries) {
+    testWidgets('$name sweeps a line without its bracketed reading', (
+      tester,
+    ) async {
+      const lyrics = Lyrics(
+        lines: [
+          LyricLine(
+            Duration.zero,
+            '夜空(よぞら) two',
+            words: [
+              LyricWord(Duration.zero, Duration(seconds: 2), 0, 7),
+              LyricWord(Duration(seconds: 2), Duration(seconds: 4), 8, 11),
+            ],
+          ),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      );
+      await open(
+        tester,
+        place(lyrics),
+        lyrics: lyrics,
+        reading: true,
+        readings: const {'夜空(よぞら) two': LineReading(displayText: '夜空 two')},
+      );
+      final spans = sweepOf(tester, '夜空 two')!.spans;
+      expect([for (final s in spans) (s.from, s.to)], [(0, 2), (3, 6)]);
+    });
+  }
+
+  testWidgets('another song gets a clock of its own', (tester) async {
+    final host = await open(tester, sungLine());
+    host.setLyrics(const LyricsShown(_words), entryId: 2);
+    await tester.pump();
+    playback.report(1500, entryId: 2);
+    await tester.pump();
+    expect(
+      sweepOf(tester, 'one two')!.position!.value,
+      const Duration(milliseconds: 1500),
+    );
+  });
 }
