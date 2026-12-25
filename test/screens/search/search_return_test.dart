@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,6 +69,26 @@ void main() {
       await tester.tap(find.text('Album song'));
       await tester.pumpAndSettle();
       await _back(h);
+      expect(h.fieldFocus.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await h.end();
+    });
+
+    testWidgets('$shell: ⋮ opened right after typing, then closed', (
+      tester,
+    ) async {
+      final h = await pumpSearch(tester, width: width, location: location);
+      await h.type('song');
+      expect(h.fieldFocus.hasFocus, isTrue);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SongTile).first,
+          matching: find.byIcon(KIcons.moreVert),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(h.fieldFocus.hasFocus, isFalse);
       expect(tester.testTextInput.isVisible, isFalse);
       await h.end();
