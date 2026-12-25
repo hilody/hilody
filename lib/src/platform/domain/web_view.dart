@@ -83,7 +83,8 @@ enum WebErrorKind {
   offline,
   certificate,
 
-  /// The device has no usable WebView: missing or turned off.
+  /// The device has no usable WebView: missing, turned off, or one that cannot
+  /// be kept out of full screen.
   unavailable,
   other,
 }
@@ -115,8 +116,7 @@ class WebViewState {
   /// The address [error] is about; it can differ from [url].
   final Uri? errorUrl;
 
-  /// The view is unusable and the screen must leave: the render process died,
-  /// or the page would not give the screen back.
+  /// The render process died: the view is unusable, the screen must leave.
   final bool processGone;
 
   WebViewState copyWith({

@@ -9,6 +9,7 @@ import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_pla
 import 'package:logging/logging.dart';
 
 import '../data/web_data_channel.dart';
+import '../data/web_view_channel.dart';
 import '../domain/web_view.dart';
 
 final _log = Logger('platform.web_view');
@@ -43,9 +44,6 @@ class WebViewSession extends ChangeNotifier {
   /// Longest wait for the removal of the data; past it, it counts as failed.
   static const _clearLimit = Duration(seconds: 10);
 
-  /// How long a page gets to leave full screen before the session ends.
-  static const _fullscreenLimit = Duration(milliseconds: 500);
-
   /// The address the main frame was last asked to load.
   Uri _target;
 
@@ -70,7 +68,9 @@ class WebViewSession extends ChangeNotifier {
   Future<void>? _closing;
   var _released = false;
   var _processDead = false;
-  Timer? _fullscreen;
+
+  /// ■ was the last word: nothing may start the load on its own.
+  var _stopped = false;
 
   /// Whether Android has a WebView to create; unknown until asked.
   var _engineFound = false;
@@ -121,6 +121,7 @@ class WebViewSession extends ChangeNotifier {
 
   Future<void> stop() async {
     if (closed) return;
+    _stopped = true;
     _emit(_state.copyWith(loading: false));
     await _quiet(() async => _controller?.stopLoading());
   }
@@ -139,7 +140,6 @@ class WebViewSession extends ChangeNotifier {
 
   Future<void> _close({bool viewGone = false}) async {
     _closeSignal.complete();
-    _fullscreen?.cancel();
     final controller = _controller;
     if (controller != null && !viewGone && !_processDead) {
       Future<void> blank() async {
@@ -225,6 +225,7 @@ class WebViewSession extends ChangeNotifier {
   void _newLoad(Uri url) {
     _target = url;
     _committed = false;
+    _stopped = false;
     _rejectedHost = null;
     _emit(_state.copyWith(loading: true, progress: 0, failure: () => null));
   }
@@ -297,23 +298,23 @@ class WebViewSession extends ChangeNotifier {
     }
   }
 
-  /// A page in full screen covers the address bar, where it could draw its own:
-  /// it must leave at once. The page can replace the call that makes it, so a
-  /// page that stays ends the session; [_close] loads the empty page, which
-  /// does leave full screen.
-  void _leaveFullscreen() {
-    final controller = _controller;
-    if (closed || controller == null) return;
-    _fullscreen ??= Timer(_fullscreenLimit, () {
-      _emit(_state.copyWith(processGone: true, loading: false));
-      unawaited(close());
-    });
-    unawaited(
-      _quiet(
-        () =>
-            controller.evaluateJavascript(source: 'document.exitFullscreen()'),
-      ),
-    );
+  /// Takes the new view over and starts the load. Android first has to keep
+  /// the page out of full screen, where it covers the address bar and could
+  /// draw its own: a view that cannot be kept out loads nothing.
+  Future<void> _attach(PlatformInAppWebViewController controller) async {
+    if (closed) return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await blockFullscreen(controller.params.id as int);
+      } catch (e) {
+        _log.warning('web view not usable: ${e.runtimeType}');
+        if (!closed) _fail(_target, WebErrorKind.unavailable);
+        return;
+      }
+      if (closed) return;
+    }
+    _controller = controller;
+    if (!_stopped) await load(_target);
   }
 
   NavigationActionPolicy _policy(NavigationAction action) {
@@ -347,10 +348,8 @@ class WebViewSession extends ChangeNotifier {
   PlatformInAppWebViewWidget _createView() {
     // Elsewhere a certificate question also comes for valid certificates.
     final android = defaultTargetPlatform == TargetPlatform.android;
-    final initial = _target;
     return PlatformInAppWebViewWidget(
       PlatformInAppWebViewWidgetCreationParams(
-        initialUrlRequest: URLRequest(url: _web(initial)),
         initialSettings: InAppWebViewSettings(
           useHybridComposition: true,
           javaScriptEnabled: true,
@@ -373,22 +372,12 @@ class WebViewSession extends ChangeNotifier {
           useOnDownloadStart: true,
           useOnShowFileChooser: true,
           useOnRenderProcessGone: true,
-          // Android has no such setting: see [_leaveFullscreen].
+          // Android has no such setting: see [_attach].
           isElementFullscreenEnabled: false,
         ),
-        onEnterFullscreen: (_) => _leaveFullscreen(),
-        onExitFullscreen: (_) {
-          _fullscreen?.cancel();
-          _fullscreen = null;
-        },
-        onWebViewCreated: (created) {
-          if (closed) return;
-          final controller = created as PlatformInAppWebViewController;
-          _controller = controller;
-          // load() was called while the view was being created.
-          if (_target == initial) return;
-          unawaited(load(_target));
-        },
+        // No initial request: the engine would load before [_attach].
+        onWebViewCreated: (created) =>
+            unawaited(_attach(created as PlatformInAppWebViewController)),
         shouldOverrideUrlLoading: (_, action) async => _policy(action),
         onLoadStart: (_, value) {
           final url = _uri(value);

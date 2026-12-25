@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// A WebView engine without a native view. [install] puts it in the place of
 /// the platform's; tests drive the page through [FakeWebView.params].
@@ -13,8 +15,23 @@ class FakeWebViewPlatform extends InAppWebViewPlatform {
   var cookiesRemoved = true;
   var hasWebView = true;
 
-  static FakeWebViewPlatform install() =>
-      InAppWebViewPlatform.instance = FakeWebViewPlatform();
+  /// Whether Android manages to keep a view out of full screen.
+  var blocksFullscreen = true;
+
+  static FakeWebViewPlatform install() {
+    final platform = FakeWebViewPlatform();
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('hilody/web_view'), (
+          call,
+        ) async {
+          platform.log.add('${call.method} ${call.arguments}');
+          if (!platform.blocksFullscreen) {
+            throw PlatformException(code: 'no_view');
+          }
+          return null;
+        });
+    return InAppWebViewPlatform.instance = platform;
+  }
 
   @override
   PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(

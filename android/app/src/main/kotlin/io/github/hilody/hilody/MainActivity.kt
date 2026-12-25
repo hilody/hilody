@@ -32,6 +32,7 @@ class MainActivity : AudioServiceActivity() {
         SystemAudioChannel.register(flutterEngine, applicationContext)
         SystemAccentChannel.register(flutterEngine, applicationContext)
         WebDataChannel.register(flutterEngine)
+        WebViewChannel.register(flutterEngine)
         DocumentChannel.attach(flutterEngine, this, restored)
     }
 

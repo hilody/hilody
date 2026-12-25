@@ -54,6 +54,17 @@ void main() {
     await tester.pumpWidget(PlatformWebView(session: session));
     await tester.pump();
     platform.views.last.create();
+    await tester.pump();
+    // Each test reads what happens from here on.
+    platform.log.clear();
+    return session;
+  }
+
+  /// Like [open] up to the new view: nothing has taken it over yet.
+  Future<WebViewSession> pending(WidgetTester tester) async {
+    final session = WebViewSession(url: Uri.parse(_home));
+    await tester.pumpWidget(PlatformWebView(session: session));
+    await tester.pump();
     return session;
   }
 
@@ -95,7 +106,7 @@ void main() {
   ) async {
     await open(tester);
     final settings = params().initialSettings!;
-    expect('${params().initialUrlRequest!.url}', _home);
+    expect(params().initialUrlRequest, isNull);
     expect(settings.javaScriptBridgeEnabled, isFalse);
     expect(settings.useShouldOverrideUrlLoading, isTrue);
     expect(settings.regexToAllowSyncUrlLoading, r'^https://.*');
@@ -401,7 +412,9 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(session.state.error, isNull);
-    expect('${platform.views.single.params.initialUrlRequest!.url}', _home);
+    platform.views.single.create();
+    await tester.pump();
+    expect(platform.log, ['blockFullscreen 0', 'load $_home']);
   });
 
   testWidgets('dialogs carry the host and return the answer', (tester) async {
@@ -522,35 +535,48 @@ void main() {
     expect(platform.log, ['dispose']);
   });
 
-  testWidgets('a page is sent out of full screen', (tester) async {
-    final session = await open(tester);
-    params().onEnterFullscreen!(controller());
-    expect(platform.log, ['js document.exitFullscreen()']);
-    params().onExitFullscreen!(controller());
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(session.state.processGone, isFalse);
-    expect(session.closed, isFalse);
-  });
-
-  testWidgets('a page that stays in full screen ends the session', (
+  testWidgets('a view is kept out of full screen before it loads', (
     tester,
   ) async {
-    final session = await open(tester);
-    var told = false;
-    session.addListener(() => told |= session.state.processGone);
-    params().onEnterFullscreen!(controller());
-    await tester.pump(const Duration(milliseconds: 600));
+    await pending(tester);
+    expect(platform.log, isEmpty);
+    platform.views.single.create();
     await tester.pump();
+    expect(platform.log, ['blockFullscreen 0', 'load $_home']);
+  });
+
+  testWidgets('a view that cannot be kept out of full screen loads nothing', (
+    tester,
+  ) async {
+    platform.blocksFullscreen = false;
+    final session = await pending(tester);
+    platform.views.single.create();
     await tester.pump();
-    expect(told, isTrue);
-    expect(session.closed, isTrue);
-    // The empty page is what takes the screen back; only then the view goes.
-    expect(platform.log, [
-      'js document.exitFullscreen()',
-      'stopLoading',
-      'load about:blank',
-      'dispose',
-    ]);
+    expect(session.state.error, WebErrorKind.unavailable);
+    expect('${session.state.errorUrl}', _home);
+    expect(session.state.loading, isFalse);
+    expect(platform.log, ['blockFullscreen 0']);
+
+    platform.blocksFullscreen = true;
+    platform.log.clear();
+    await session.reload();
+    await tester.pump();
+    platform.views.last.create();
+    await tester.pump();
+    expect(session.state.error, isNull);
+    expect(platform.log, contains('load $_home'));
+  });
+
+  testWidgets('a page stopped before its view is ready is not loaded', (
+    tester,
+  ) async {
+    final session = await pending(tester);
+    await session.stop();
+    platform.views.single.create();
+    await tester.pump();
+    expect(platform.log, ['blockFullscreen 0']);
+    await session.reload();
+    expect(platform.log, ['blockFullscreen 0', 'load $_home']);
   });
 
   testWidgets('closing twice closes once', (tester) async {
@@ -613,9 +639,10 @@ void main() {
     await tester.pump();
     await session.load(Uri.parse('https://b.test/'));
     platform.views.last.create();
-    expect(platform.log, ['load https://b.test/']);
+    await tester.pump();
+    expect(platform.log, ['blockFullscreen 0', 'load https://b.test/']);
     await session.load(Uri.parse('http://b.test/'));
-    expect(platform.log, ['load https://b.test/']);
+    expect(platform.log, ['blockFullscreen 0', 'load https://b.test/']);
   });
 
   testWidgets('back, stop, and the pause of a background app', (tester) async {
