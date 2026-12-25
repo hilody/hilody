@@ -17,7 +17,9 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import 'open_in_app_button.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
-import 'web_page_dialog.dart';
+import 'web_page_footer.dart';
+import 'web_page_menu.dart';
+import 'web_page_questions.dart';
 
 final _log = Logger('plugins.web_page');
 
@@ -58,7 +60,6 @@ class PluginWebPageScreen extends ConsumerStatefulWidget {
 }
 
 class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
-  static const double _footerHeight = 56;
   static const double _progressHeight = 3;
 
   late WebViewSession _session;
@@ -73,12 +74,10 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   /// own error page must not show through.
   var _covered = false;
 
-  /// Dialogs the page has opened since the screen did.
-  var _dialogs = 0;
-  var _dialogsBlocked = false;
-
-  /// A download is being asked about: a page firing many asks once.
-  var _askingDownload = false;
+  late final _questions = WebPageQuestions(
+    context,
+    closing: () => !mounted || _leaving,
+  );
 
   /// The old page is gone and the site data is being removed.
   var _clearing = false;
@@ -98,36 +97,14 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     super.dispose();
   }
 
-  WebViewSession _newSession(Uri url) =>
-      WebViewSession(url: url, onDialog: _ask, onDownload: _offerDownload)
-        ..addListener(_onSession);
-
-  Future<WebDialogAnswer> _ask(WebDialog dialog) async {
-    const refused = (confirmed: false, value: null);
-    if (!mounted || _leaving || _dialogsBlocked) return refused;
-    _dialogs++;
-    final result = await showKDialog<WebPageDialogResult>(
-      context,
-      // The third one on: the first two are ordinary use.
-      builder: (_) => WebPageDialog(dialog: dialog, canBlock: _dialogs > 2),
-    );
-    if (result == null) return refused;
-    if (result.block) _dialogsBlocked = true;
-    return result.answer;
-  }
+  WebViewSession _newSession(Uri url) => WebViewSession(
+    url: url,
+    onDialog: _questions.ask,
+    onDownload: (url) => unawaited(_offerDownload(url)),
+  )..addListener(_onSession);
 
   Future<void> _offerDownload(Uri url) async {
-    if (!mounted || _leaving || _askingDownload) return;
-    _askingDownload = true;
-    final l10n = AppLocalizations.of(context);
-    final open = await confirmAction(
-      context,
-      title: l10n.pluginsWebDownloadTitle,
-      message: l10n.pluginsWebDownloadBody(url.host),
-      confirmLabel: l10n.pluginsWebOpenBrowser,
-    );
-    _askingDownload = false;
-    if (open && mounted) await _openBrowser(url);
+    if (await _questions.download(url)) await _openBrowser(url);
   }
 
   void _onSession() {
@@ -271,39 +248,13 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
   }
 
   void _openMenu() {
-    final l10n = AppLocalizations.of(context);
     final url = _shown;
     unawaited(
-      showKLayeredMenu(
+      showWebPageMenu(
         context,
-        root: KMenuPage(
-          groups: [
-            [
-              KMenuRow(
-                title: l10n.pluginsWebOpenBrowser,
-                icon: KIcons.openInNew,
-                onTap: () => unawaited(_openBrowser(url)),
-              ),
-              KMenuRow(
-                title: l10n.pluginsWebCopyLink,
-                icon: KIcons.copy,
-                onTap: () => unawaited(_copy(url)),
-              ),
-              KMenuRow(
-                title: l10n.pluginsWebShare,
-                icon: KIcons.share,
-                soonLabel: l10n.appComingSoon,
-              ),
-            ],
-            [
-              KMenuRow(
-                title: l10n.pluginsWebClear,
-                icon: KIcons.delete,
-                onTap: () => unawaited(_clearData()),
-              ),
-            ],
-          ],
-        ),
+        onOpenBrowser: () => unawaited(_openBrowser(url)),
+        onCopy: () => unawaited(_copy(url)),
+        onClear: () => unawaited(_clearData()),
       ),
     );
   }
@@ -366,7 +317,17 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
           ],
         ),
         body: _body(context, state, url),
-        bottomNavigationBar: _footer(context, state),
+        bottomNavigationBar: WebPageFooter(
+          onBack: state.canGoBack ? () => unawaited(_session.goBack()) : null,
+          openInApp: OpenInAppButton(
+            openerId: widget.installId,
+            url: state.loading || state.error != null || state.processGone
+                ? null
+                : state.url,
+            onPick: (exit) => unawaited(_leave(exit: exit)),
+          ),
+          onMenu: _clearing ? null : _openMenu,
+        ),
       ),
     );
   }
@@ -407,50 +368,6 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _footer(BuildContext context, WebViewState state) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      shape: Border(top: BorderSide(color: scheme.outlineVariant)),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: _footerHeight,
-          child: Row(
-            children: [
-              KIconButton(
-                icon: KIcons.back,
-                tooltip: l10n.pluginsWebBack,
-                onPressed: state.canGoBack
-                    ? () => unawaited(_session.goBack())
-                    : null,
-              ),
-              KIconButton(
-                icon: KIcons.home,
-                tooltip: l10n.pluginsWebHome,
-                onPressed: null,
-              ),
-              const Spacer(),
-              OpenInAppButton(
-                openerId: widget.installId,
-                url: state.loading || state.error != null || state.processGone
-                    ? null
-                    : state.url,
-                onPick: (exit) => unawaited(_leave(exit: exit)),
-              ),
-              KIconButton(
-                icon: KIcons.moreVert,
-                tooltip: l10n.pluginsWebMenu,
-                onPressed: _clearing ? null : _openMenu,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
