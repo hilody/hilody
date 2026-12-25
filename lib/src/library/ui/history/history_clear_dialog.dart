@@ -170,16 +170,9 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
             child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
           ),
           KDestructiveButton(
+            busy: busy,
             onPressed: canClear ? () => unawaited(_clear()) : null,
-            child: busy
-                ? Semantics(
-                    label: l10n.historyClearConfirm,
-                    child: const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : Text(l10n.historyClearConfirm),
+            child: Text(l10n.historyClearConfirm),
           ),
         ],
       ),

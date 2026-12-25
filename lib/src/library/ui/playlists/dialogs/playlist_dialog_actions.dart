@@ -6,7 +6,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 
 /// The [Cancel] text button and the filled confirm button of a playlist
 /// dialog. The confirm button follows [enabled] (the form is valid) and shows
-/// a progress indicator while [busy]: its label stays in semantics. While
+/// a spinner while [busy]: its label stays in semantics. While
 /// busy neither button reacts, so a second submit is impossible.
 List<Widget> playlistDialogActions(
   BuildContext context, {
@@ -24,17 +24,10 @@ List<Widget> playlistDialogActions(
     ),
     ValueListenableBuilder<bool>(
       valueListenable: enabled,
-      builder: (context, valid, _) => FilledButton(
-        onPressed: valid && !busy ? onConfirm : null,
-        child: busy
-            ? Semantics(
-                label: confirmLabel,
-                child: const SizedBox.square(
-                  dimension: KIconSize.sm,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            : Text(confirmLabel),
+      builder: (context, valid, _) => KMainButton(
+        label: confirmLabel,
+        busy: busy,
+        onPressed: valid ? onConfirm : null,
       ),
     ),
   ];

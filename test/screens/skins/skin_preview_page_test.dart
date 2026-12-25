@@ -414,6 +414,51 @@ void main() {
   });
 
   group('not installed & file preview (in-memory held bytes)', () {
+    testWidgets('installing keeps the size of the button and says so', (
+      tester,
+    ) async {
+      final aurora = skinStoreItemOf(
+        3,
+        id: 'aurora',
+        name: 'Aurora',
+        state: SkinStoreItemState.notInstalled,
+        sourceRepoId: 2,
+      );
+      final held = sampleHeldSkin(
+        token: 'held-aurora',
+        installId: aurora.installId,
+        package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+      );
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [aurora],
+      );
+      final gate = Completer<void>();
+      fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+      fixture.skinOps.onInstall = (_) async {
+        await gate.future;
+        return SkinInstalled(aurora.installId, InstallOutcome.installed);
+      };
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: CatalogSkinPreviewTarget(aurora),
+      );
+      await tester.pump();
+      final button = find.ancestor(
+        of: find.text('Install and use'),
+        matching: find.byType(FilledButton),
+      );
+      final size = tester.getSize(button);
+      await tester.tap(button);
+      await tester.pump();
+
+      expect(tester.getSize(button), size);
+      expect(find.bySemanticsLabel('Installing…'), findsOneWidget);
+      gate.complete();
+      await tester.pump();
+    });
+
     testWidgets(
       'catalog skin downloads once, Install and use consumes held token without second download',
       (tester) async {
