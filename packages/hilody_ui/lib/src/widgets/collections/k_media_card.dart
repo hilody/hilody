@@ -264,6 +264,29 @@ class KMediaCard extends StatefulWidget {
   State<KMediaCard> createState() => _KMediaCardState();
 }
 
+/// Tells a [KMediaCard.line3Leading] whether its row is highlighted (the
+/// current one or a selected one), so it can take the row's text colour.
+class KMediaRowHighlight extends InheritedWidget {
+  const KMediaRowHighlight({
+    super.key,
+    required this.highlighted,
+    required super.child,
+  });
+
+  final bool highlighted;
+
+  /// False outside a media card.
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<KMediaRowHighlight>()
+          ?.highlighted ??
+      false;
+
+  @override
+  bool updateShouldNotify(KMediaRowHighlight oldWidget) =>
+      highlighted != oldWidget.highlighted;
+}
+
 class _KMediaCardState extends State<KMediaCard> {
   /// Set once the card is selected or a selection is active. Until then no
   /// cover overlay is mounted (most lists never select); afterwards it stays
@@ -432,7 +455,12 @@ class _KMediaCardState extends State<KMediaCard> {
                 titleLines: widget.titleLines,
                 line2: widget.line2,
                 line3: widget.line3,
-                line3Leading: widget.line3Leading,
+                line3Leading: widget.line3Leading == null
+                    ? null
+                    : KMediaRowHighlight(
+                        highlighted: widget.current || widget.selected,
+                        child: widget.line3Leading!,
+                      ),
                 line3Color: widget.missing || widget.broken
                     ? scheme.error
                     : null,

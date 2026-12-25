@@ -119,6 +119,35 @@ void main() {
     }
   });
 
+  testWidgets('a mark learns when its row is highlighted', (tester) async {
+    // One instance, so only the inherited value can rebuild it.
+    final mark = Builder(
+      builder: (context) =>
+          Text('highlighted ${KMediaRowHighlight.of(context)}'),
+    );
+    for (final (current, selected) in [
+      (false, false),
+      (true, false),
+      (false, false),
+      (false, true),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          KMediaCard(
+            title: 'Perfect',
+            line3Leading: mark,
+            current: current,
+            selected: selected,
+            onTap: () {},
+          ),
+        ),
+      );
+      expect(find.text('highlighted ${current || selected}'), findsOneWidget);
+    }
+    await tester.pumpWidget(app(mark));
+    expect(find.text('highlighted false'), findsOneWidget);
+  });
+
   testWidgets('with an empty third line the mark stands alone', (tester) async {
     await tester.pumpWidget(
       app(card(mark: const Text('Offline'), line3: null)),
