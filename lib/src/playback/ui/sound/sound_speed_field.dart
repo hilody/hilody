@@ -256,6 +256,7 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
     final scheme = Theme.of(context).colorScheme;
     return Focus(
       onKeyEvent: _onKey,
+      // reuse-ok: raw-text-field: a centred number edited in place
       child: TextField(
         controller: _controller,
         focusNode: _focus,

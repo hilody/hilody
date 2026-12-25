@@ -8,12 +8,16 @@ from `package:hilody/`. General Dart rules live in
 
 ## Core rules and Material widget ban
 
-- **Never use raw Material controls outside `packages/hilody_ui`** (enforced in
-  code review; `tool/check_reuse` already gates dialogs, sheets, and scrims).
+- **Never use raw Material controls outside `packages/hilody_ui`** (gated by
+  `tool/check_reuse`: `raw-control`, `raw-menu`, `raw-text-field`, `raw-dialog`;
+  `Scrollbar` and the choice mark are enforced in code review).
   Banned outside `packages/hilody_ui`:
-  - `Switch(`, `Checkbox(`, `Radio(`
+  - `Switch(`, `Checkbox(`, `Radio(`, `Slider(`
+  - `TextField(`, `TextFormField(` (use `KTextFieldRow` or `KFilterField`)
+  - `MenuAnchor(`, `PopupMenuButton(`, `DropdownButton(`, `DropdownMenu(`,
+    `showMenu(` (use the shared menus and pickers)
   - `FilterChip(`, `ChoiceChip(`, `SegmentedButton(`
-  - `ListTile(`, `RadioListTile(`
+  - `ListTile(`, `SwitchListTile(`, `CheckboxListTile(`, `RadioListTile(`
   - `Scrollbar(`, `RawScrollbar(`
   - `showDialog`, `showModalBottomSheet`, `showGeneralDialog`
   - `Icon(KIcons.check)` used as a choice mark

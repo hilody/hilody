@@ -115,6 +115,7 @@ class _RenameFieldState extends ConsumerState<_RenameField> {
         }
         return KeyEventResult.ignored;
       },
+      // reuse-ok: raw-text-field: renames in place, in the title's own text style
       child: TextField(
         controller: _controller,
         autofocus: true,

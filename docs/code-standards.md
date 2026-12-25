@@ -154,6 +154,7 @@ active rule ids.
 | Plugin run failure mapping | `classifyFault` -> `RunFault` | `lib/src/plugins/domain/run/run_fault.dart` | `run-fault` |
 | Confirm / destructive confirm | `confirmAction`, `KDestructiveButton` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart`, `packages/hilody_ui/lib/src/widgets/k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
 | Dialogs and sheets | `showKDialog`, `showKSheet` (root navigator by default) | `packages/hilody_ui` | `raw-dialog`, `kui-raw-dialog`, `sheet-root`, `kui-scrim-45` |
+| Controls, menus, text fields | the `hilody_ui` widgets (`docs/design-system.md`, Core rules) | `packages/hilody_ui` | `raw-control`, `raw-menu`, `raw-text-field` |
 | Plugin picture or glyph | `KImageTile` | `packages/hilody_ui/lib/src/widgets/k_image_tile.dart` | `plugin-image` |
 | Playlist name input field | `edit_playlist_fields.dart` | `lib/src/library/ui/playlists/dialogs/edit_playlist_fields.dart` | `name-field-filter` |
 | Plugin config checks and error line | `config_input_checks.dart`, `config_value_rules.dart`; `configFieldError` | `lib/src/plugins/domain/config/`, `lib/src/screens/plugins/config/config_texts.dart` | `config-bounds`, `config-field-error` |

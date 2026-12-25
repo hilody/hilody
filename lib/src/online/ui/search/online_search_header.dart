@@ -96,6 +96,7 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
                   widget.onArrowDown()
               ? KeyEventResult.handled
               : KeyEventResult.ignored,
+          // reuse-ok: raw-text-field: the page's search box, submitted by the keyboard
           child: TextField(
             controller: widget.controller,
             focusNode: widget.focusNode,
