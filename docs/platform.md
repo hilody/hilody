@@ -46,7 +46,10 @@ Additional platform helpers:
   the view covered then. A load that ends without a page (■, download) brings
   the error back. Wait for `close()` before removing the widget: a stuck page
   removed without it still blocks the next one until the app restarts.
-  Dialogs and downloads of the page are handed to the caller. Tests use
+  Dialogs and downloads of the page are handed to the caller. In the background
+  Android pauses the page; iOS has no such call, so the page's media is
+  suspended. A page's file field answers "no file" on Android; iOS shows its own
+  picker, which the package cannot turn off. Tests use
   `test/support/fake_web_view.dart`.
 
 - `loadNativeLibrary` (`lib/src/platform/data/native_library.dart`): initializes
@@ -119,8 +122,10 @@ Key iOS configuration and lifecycle invariants:
 
 - `ios/Runner/Info.plist` enables `UIBackgroundModes: [audio]`,
   `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` (exposes the
-  Hilody folder in the Files app), `NSPhotoLibraryUsageDescription`, and
-  `NSLocalNetworkUsageDescription` (LAN user sources; refusal surfaces as
+  Hilody folder in the Files app), `NSPhotoLibraryUsageDescription`,
+  `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` (the file field of
+  an in-app web page offers "Take Photo or Video"; without them iOS ends the app),
+  and `NSLocalNetworkUsageDescription` (LAN user sources; refusal surfaces as
   `unreachable`).
 - `lib/hilody_ios_start.dart` (`recoverOldDatabase`) protects user music in
   `Documents` during pre-release schema changes by moving an incompatible DB

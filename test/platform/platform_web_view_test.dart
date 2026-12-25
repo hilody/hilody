@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -83,6 +84,16 @@ void main() {
   Future<void> close(WidgetTester tester, WebViewSession session) async {
     await settle(tester, session.close());
   }
+
+  /// The app goes to the background and comes back.
+  void background(WidgetTester tester) => [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
 
   PlatformInAppWebViewWidgetCreationParams params() =>
       platform.views.last.params;
@@ -857,6 +868,53 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('iOS: a download asks once and shows no error page', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    params().onLoadStart!(controller(), WebUri('https://a.test/f'));
+    await params().onDownloadStarting!(
+      controller(),
+      DownloadStartRequest(url: WebUri('https://a.test/f'), contentLength: 1),
+    );
+    // WebKit then reports the load it turned into a download as failed.
+    params().onReceivedError!(
+      controller(),
+      WebResourceRequest(url: WebUri('https://a.test/f')),
+      WebResourceError(
+        type: WebResourceErrorType.UNKNOWN,
+        description:
+            'domain=WebKitErrorDomain, code=102, Frame load interrupted',
+      ),
+    );
+    expect(downloads, [Uri.parse('https://a.test/f')]);
+    expect(session.state.error, isNull);
+    expect(session.state.loading, isFalse);
+    expect('${session.state.url}', _home);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('iOS: the sound of the page is held in the background', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await open(tester);
+    background(tester);
+    await tester.pump();
+    expect(platform.log, ['media suspended true', 'media suspended false']);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('iOS: the app says why a page may use the camera', () {
+    // Without these iOS ends the app when "Take Photo or Video" is chosen.
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, contains('<key>NSCameraUsageDescription</key>'));
+    expect(plist, contains('<key>NSMicrophoneUsageDescription</key>'));
+  });
+
   testWidgets('removing the widget destroys the view', (tester) async {
     await open(tester);
     await tester.pumpWidget(const SizedBox());
@@ -883,16 +941,7 @@ void main() {
     await session.goBack();
     await session.stop();
     expect(session.state.loading, isFalse);
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
+    background(tester);
     expect(platform.log, ['goBack', 'stopLoading', 'pause', 'resume']);
   });
 
