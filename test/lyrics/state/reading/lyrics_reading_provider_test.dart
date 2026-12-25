@@ -22,6 +22,7 @@ import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/text/domain/dict_status.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody/src/text/state/text_providers.dart';
 
@@ -294,6 +295,37 @@ void main() {
         expect(lr.text, 'yozora ni hikaru');
       },
     );
+
+    test('drops the segments of a stripped text when ruby is off', () async {
+      const line = '夜空（よぞら）に';
+      final romanizer = _StubRomanizer({
+        '夜空に': const LineReading(
+          text: 'yozora ni',
+          segments: [
+            ReadingSegment(srcStart: 2, srcEnd: 3, readStart: 7, readEnd: 9),
+          ],
+        ),
+      });
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          romanizerProvider.overrideWithValue(romanizer),
+          trackReadingOverrideProvider.overrideWith(
+            (ref, id) => Stream.value(TrackReadingOverride.empty),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final key = (trackId: const TrackId(1), lyrics: _lyricsOf([line]));
+      final both = await _readEventually(container, key);
+      expect(both!.readingForText(line)!.segments, hasLength(1));
+      await container
+          .read(readingJaStyleProvider.notifier)
+          .set(JaReadingStyle.romajiOnly);
+      final romaji = container.read(lyricsReadingProvider(key)).asData?.value;
+      expect(romaji!.readingForText(line)!.text, 'yozora ni');
+      expect(romaji.readingForText(line)!.segments, isEmpty);
+    });
 
     test('applies global toggle and per-language styles without re-running romanizer', () async {
       const jaLine = '夜空に光る星';

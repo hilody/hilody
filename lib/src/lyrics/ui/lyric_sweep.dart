@@ -20,30 +20,28 @@ TextDirection? lyricDirectionOf(String text) => Bidi.startsWithRtl(text)
     ? TextDirection.ltr
     : null;
 
-/// The spans of [words], timed on [text], in the [shown] text: [text] itself,
-/// or [text] without its bracketed readings. Empty for any other text.
-List<KSweepSpan> lyricSweepSpans(
+/// [words], timed on [text], moved onto the [shown] text: [text] itself, or
+/// [text] without its bracketed readings. Empty for any other text.
+List<LyricWord> lyricShownWords(
   List<LyricWord> words,
   String text,
   String shown,
 ) {
-  if (words.isEmpty) return const [];
-  List<int>? moved;
-  if (shown != text) {
-    final inline = inlineReadings(text);
-    if (inline.shown != shown) return const [];
-    moved = inline.sourceToShown;
-  }
+  if (words.isEmpty || shown == text) return words;
+  final inline = inlineReadings(text);
+  if (inline.shown != shown) return const [];
+  final moved = inline.sourceToShown;
   return [
     for (final word in words)
-      KSweepSpan(
-        start: word.start,
-        end: word.end,
-        from: moved?[word.from] ?? word.from,
-        to: moved?[word.to] ?? word.to,
-      ),
+      LyricWord(word.start, word.end, moved[word.from], moved[word.to]),
   ];
 }
+
+/// [words] as the spans of a [KTextSweep].
+List<KSweepSpan> lyricSweepSpans(List<LyricWord> words) => [
+  for (final word in words)
+    KSweepSpan(start: word.start, end: word.end, from: word.from, to: word.to),
+];
 
 /// The stretch of the track [words] are sung over; null without words.
 LyricRange? lyricSweepRange(List<LyricWord> words) {
@@ -61,6 +59,10 @@ typedef LyricSweep = ({
   List<LyricWord> words,
   ValueListenable<Duration>? position,
   double unsung,
+
+  /// Colour of the sung part of the current line's ruby and small rows, which
+  /// are dimmed otherwise.
+  Color sung,
 });
 
 /// The direction and alignment of a sung line's own text: a right to left one

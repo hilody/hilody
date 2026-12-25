@@ -147,6 +147,7 @@ class _LyricsLineState extends State<LyricsLine> {
             words: widget.line.words,
             position: isCurrent ? widget.clock : null,
             unsung: widget.unsung,
+            sung: Theme.of(context).colorScheme.onSurface,
           );
     if (translation == null && reading == null) {
       final plain = Text(
@@ -160,7 +161,7 @@ class _LyricsLineState extends State<LyricsLine> {
           ? plain
           : sweptText(
               plain,
-              spans: lyricSweepSpans(sweep.words, text, text),
+              spans: lyricSweepSpans(sweep.words),
               position: sweep.position,
               unsung: sweep.unsung,
             );

@@ -2,7 +2,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../text/domain/line_reading.dart';
+import '../../domain/lyrics.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../../domain/reading/reading_sweep.dart';
 import '../lyric_sweep.dart';
 import '../reading/reading_text_styles.dart';
 import 'line_translation.dart';
@@ -101,22 +103,28 @@ class TranslatedLineText extends StatelessWidget {
     child: Text(text, textDirection: direction, locale: locale),
   );
 
-  /// [child], which draws [shown] of the original, swept by the line's words.
+  /// The line's words on [shown] of the original.
+  List<LyricWord> _words(String shown) =>
+      sweep == null ? const [] : lyricShownWords(sweep!.words, original, shown);
+
+  /// [child] swept by [words]; as it is without any.
   Widget _swept(
     Widget child,
-    String shown, [
+    List<LyricWord> words, [
     List<KRubySpan> rubySpans = const [],
-  ]) {
-    final sweep = this.sweep;
-    if (sweep == null) return child;
-    return sweptText(
-      child,
-      spans: lyricSweepSpans(sweep.words, original, shown),
-      position: sweep.position,
-      unsung: sweep.unsung,
-      ruby: rubySpans,
-    );
-  }
+  ]) => words.isEmpty
+      ? child
+      : sweptText(
+          child,
+          spans: lyricSweepSpans(words),
+          position: sweep!.position,
+          unsung: sweep!.unsung,
+          ruby: rubySpans,
+        );
+
+  /// [color], or the full one for a swept row of the current line.
+  Color? _sung(List<LyricWord> words, Color? color) =>
+      words.isEmpty || sweep!.position == null ? color : sweep!.sung;
 
   Widget _originalRow(String shown, List<KRubySpan> rubySpans) {
     if (rubySpans.isEmpty) {
@@ -128,23 +136,48 @@ class TranslatedLineText extends StatelessWidget {
           textDirection: originalDirection,
           textAlign: originalAlign,
         ),
-        shown,
+        _words(shown),
       );
     }
-    return _swept(
-      KRubyText(
-        shown,
-        spans: rubySpans,
-        readingScale: readingSize.lineScale,
-        rubyColor: rubyColor,
-        locale: locale,
-        textDirection: originalDirection,
-        textAlign: originalAlign ?? textAlign,
-      ),
+    final words = _words(shown);
+    Widget ruby(Color? color) => KRubyText(
       shown,
-      rubySpans,
+      spans: rubySpans,
+      readingScale: readingSize.lineScale,
+      rubyColor: color,
+      locale: locale,
+      textDirection: originalDirection,
+      textAlign: originalAlign ?? textAlign,
+    );
+    if (words.isEmpty) return ruby(rubyColor);
+    // A ruby colour does not animate by itself: a jump here would flash under
+    // the sweep's fade.
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: _sung(words, rubyColor)),
+      duration: duration,
+      curve: curve,
+      builder: (context, color, _) => _swept(ruby(color), words, rubySpans),
     );
   }
+
+  /// A small row under or above the original, swept like it.
+  Widget _smallRow(
+    String text,
+    TextStyle style,
+    List<LyricWord> words, {
+    TextDirection? direction,
+    TextAlign? align,
+    Locale? locale,
+  }) => _swept(
+    _added(
+      text,
+      style.copyWith(color: _sung(words, style.color)),
+      direction: direction,
+      align: align,
+      locale: locale,
+    ),
+    words,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -163,24 +196,30 @@ class TranslatedLineText extends StatelessWidget {
       return _originalRow(shownOriginal, rubySpans);
     }
 
+    final readingWords = readingText == null
+        ? const <LyricWord>[]
+        : readingSweep(_words(shownOriginal), reading!.segments);
+
     final direction = (tr?.rtl ?? false) ? TextDirection.rtl : null;
     final replace = trText != null && (tr?.replace ?? false);
     final children = <Widget>[
       if (replace) ...[
-        _added(
+        _smallRow(
           shownOriginal,
           originalStyle!,
+          _words(shownOriginal),
           direction: originalDirection,
           align: originalAlign,
           locale: locale,
         ),
-        if (readingText != null) _added(readingText, originalStyle!),
+        if (readingText != null)
+          _smallRow(readingText, originalStyle!, readingWords),
         Text(trText, textDirection: direction),
       ] else ...[
         _originalRow(shownOriginal, rubySpans),
         if (readingText != null) ...[
           const SizedBox(height: _gap),
-          _added(readingText, readingStyle ?? originalStyle!),
+          _smallRow(readingText, readingStyle ?? originalStyle!, readingWords),
         ],
         if (trText != null) ...[
           const SizedBox(height: _gap),

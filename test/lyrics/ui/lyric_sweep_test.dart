@@ -12,10 +12,10 @@ void main() {
       LyricWord(_s(2), _s(3), 7, 10),
     ];
     final shown = [
-      for (final s in lyricSweepSpans(words, text, '夜空を見る')) (s.from, s.to),
+      for (final s in lyricShownWords(words, text, '夜空を見る')) (s.from, s.to),
     ];
     expect(shown, [(0, 2), (2, 5)]);
-    expect(lyricSweepSpans(words, text, text).last.from, 7);
-    expect(lyricSweepSpans(words, text, 'another text'), isEmpty);
+    expect(lyricShownWords(words, text, text), words);
+    expect(lyricShownWords(words, text, 'another text'), isEmpty);
   });
 }

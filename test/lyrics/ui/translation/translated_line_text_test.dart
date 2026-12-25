@@ -1,7 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/ui/lyric_sweep.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
 import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _main = TextStyle(fontSize: 20, height: 1.2);
@@ -38,7 +44,77 @@ Future<void> _pump(
   ),
 );
 
+const _sung = Color(0xFF00FF00);
+
+/// A sung line with its reading and a replacing translation.
+Future<void> _pumpSwept(
+  WidgetTester tester, {
+  required bool current,
+  bool replace = true,
+  List<ReadingSegment> segments = const [
+    ReadingSegment(srcStart: 0, srcEnd: 2, readStart: 0, readEnd: 5),
+  ],
+}) {
+  final position = ValueNotifier(Duration.zero);
+  addTearDown(position.dispose);
+  return tester.pumpWidget(
+    MaterialApp(
+      home: DefaultTextStyle(
+        style: _main,
+        child: TranslatedLineText(
+          original: '夜空',
+          translation: LineTranslation(text: 'Bản dịch', replace: replace),
+          translationStyle: _under,
+          originalStyle: _small,
+          readingStyle: _small,
+          reading: LineReading(text: 'yozora', segments: segments),
+          sweep: (
+            words: const [LyricWord(Duration.zero, Duration(seconds: 1), 0, 2)],
+            position: current ? position : null,
+            unsung: lyricUnsung,
+            sung: _sung,
+          ),
+          textAlign: TextAlign.start,
+          duration: Duration.zero,
+        ),
+      ),
+    ),
+  );
+}
+
+Color? _colorOf(WidgetTester tester, String text) =>
+    DefaultTextStyle.of(tester.element(find.text(text))).style.color;
+
+Finder _sweepOf(String text) =>
+    find.ancestor(of: find.text(text), matching: find.byType(KTextSweep));
+
 void main() {
+  for (final replace in [true, false]) {
+    testWidgets('the reading row is swept, replace $replace', (tester) async {
+      await _pumpSwept(tester, current: true, replace: replace);
+      final spans = tester.widget<KTextSweep>(_sweepOf('yozora')).spans;
+      expect(spans.single.to, 5);
+      expect(spans.single.end, const Duration(seconds: 1));
+      expect(_colorOf(tester, 'yozora'), _sung);
+      expect(_sweepOf('夜空'), findsOneWidget);
+      expect(_sweepOf('Bản dịch'), findsNothing);
+      if (replace) expect(_colorOf(tester, '夜空'), _sung);
+    });
+  }
+
+  testWidgets('a line that is not sung keeps its colours', (tester) async {
+    await _pumpSwept(tester, current: false);
+    expect(_colorOf(tester, 'yozora'), _small.color);
+    expect(_colorOf(tester, '夜空'), _small.color);
+    expect(_sweepOf('yozora'), findsOneWidget);
+  });
+
+  testWidgets('a reading without segments is left as it is', (tester) async {
+    await _pumpSwept(tester, current: true, segments: const []);
+    expect(_sweepOf('yozora'), findsNothing);
+    expect(_colorOf(tester, 'yozora'), _small.color);
+  });
+
   testWidgets('under: the translation sits below the original', (tester) async {
     await _pump(tester, const LineTranslation(text: 'Bản dịch'));
     expect(
