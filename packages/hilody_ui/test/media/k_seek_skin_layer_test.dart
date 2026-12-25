@@ -284,6 +284,18 @@ void main() {
       }
     });
 
+    testWidgets('a key of amount 0 schedules no frame', (tester) async {
+      final none = KSpriteThumb(
+        image: still.image,
+        size: const Size(16, 16),
+        bob: (amount: 0, seconds: 2),
+        sway: (amount: 0, seconds: 2),
+      );
+      await tester.pumpWidget(layer(KSeekSkin(thumb: none), playing: true));
+      await run(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
     testWidgets('reduced motion and animate false leave it at rest', (
       tester,
     ) async {
