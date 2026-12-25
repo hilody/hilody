@@ -70,6 +70,19 @@ void main() {
     expect(tester.getTopLeft(find.text('Song 25')).dy, lessThan(120));
   });
 
+  testWidgets('a tap jumps back at once with animations off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pumpFakeQueue(tester, _list, view: fakeView(50, current: 25));
+    await tester.drag(find.byType(ReorderableListView), const Offset(0, 5000));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(_locate);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.text('Song 25')).dy, lessThan(120));
+  });
+
   testWidgets('rechecked when the current row advances out of view', (
     tester,
   ) async {
