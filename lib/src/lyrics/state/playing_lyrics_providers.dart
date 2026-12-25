@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../media/domain/track_id.dart';
-import '../../playback/state/playback_position_provider.dart';
+import '../../playback/state/heard_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../domain/lyrics_status.dart';
@@ -56,8 +56,7 @@ final playingLyricsLineProvider = Provider<int>((ref) {
   final lyrics = shown.lyrics;
   final entryId = playing.entryId;
   return ref.watch(
-    playbackPositionProvider.select((p) {
-      final position = p.value;
+    heardPositionProvider.select((position) {
       if (position == null || position.entryId != entryId) return -1;
       return lyrics.lineAt(position.position);
     }),

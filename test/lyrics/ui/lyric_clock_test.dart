@@ -47,8 +47,9 @@ void main() {
     WidgetTester tester, {
     int at = 2000,
     double speed = 1,
+    int lag = 0,
   }) async {
-    playback = LyricPlayback();
+    playback = LyricPlayback(lag: _ms(lag));
     addTearDown(playback.dispose);
     playback.playing.value = true;
     playback.speed.value = speed;
@@ -286,6 +287,63 @@ void main() {
     // Half a tick on average, as it moves once a tick.
     expect(behind / 400, inInclusiveRange(0, 33));
   });
+
+  for (final speed in [1.0, 1.5]) {
+    testWidgets('it stays the output lag behind at ${speed}x', (tester) async {
+      await open(tester, speed: speed, lag: 120);
+      var behind = 0;
+      for (var ms = 5; ms <= 8000; ms += 5) {
+        await tester.pump(_ms(5));
+        final song = 2000 + (ms * speed).round();
+        if (ms % 200 == 0) playback.report(song);
+        if (ms > 6000) behind += song - clock.value.inMilliseconds;
+      }
+      // The lag in track time, and up to a tick as it moves once a tick.
+      expect(behind / 400, inInclusiveRange(120 * speed, 153 * speed));
+    });
+  }
+
+  testWidgets('with a lag, a seek back waits for the sound to move', (
+    tester,
+  ) async {
+    await open(tester, at: 20000, lag: 120);
+    playback.report(5000);
+    await tester.pump();
+    expect(clock.value, _ms(5000));
+    playback.report(5100);
+    await tester.pump();
+    await run(tester, 6);
+    expect(clock.value, _ms(5000));
+    expect(clock.running, isFalse);
+    playback.report(5200);
+    await tester.pump();
+    await run(tester, 6);
+    expect(clock.value, _ms(5278));
+  });
+
+  for (final MapEntry(key: name, value: (stop, resume)) in pauses.entries) {
+    testWidgets('with a lag, after $name it waits for the sound to move', (
+      tester,
+    ) async {
+      await open(tester, lag: 120);
+      await run(tester, 6);
+      stop();
+      await tester.pump();
+      resume();
+      await tester.pump();
+      playback.report(2100);
+      await tester.pump();
+      await run(tester, 6);
+      expect(clock.value, _ms(2198));
+      expect(clock.running, isFalse);
+      // 2130 is heard: behind what is shown, which is kept until it catches up.
+      playback.report(2250);
+      await tester.pump();
+      expect(clock.value, _ms(2198));
+      await run(tester, 9);
+      expect(clock.value, _ms(2427));
+    });
+  }
 
   testWidgets('it stops while the app is hidden', (tester) async {
     await open(tester);

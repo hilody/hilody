@@ -5,11 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/heard_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 
 /// What a [LyricClock] listens to, set by the test.
 class LyricPlayback {
+  LyricPlayback({this.lag = Duration.zero});
+
+  final Duration lag;
   final playing = ValueNotifier(false);
   final speed = ValueNotifier(1.0);
   final loading = ValueNotifier(LoadingKind.none);
@@ -22,6 +26,7 @@ class LyricPlayback {
   );
 
   List<Override> get overrides => [
+    audioLagProvider.overrideWithValue(lag),
     isPlayingProvider.overrideWith((ref) => _follow(ref, playing)),
     activeSpeedProvider.overrideWith((ref) => _follow(ref, speed)),
     playbackLoadingProvider.overrideWith(
