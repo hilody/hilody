@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/text/unsafe_text.dart';
 import '../../../storage/domain/m3u/m3u_limits.dart';
+// reuse-ok: ui-no-data: types M3uImportResult, M3uProblemLine, M3uProblemKind
 import '../../data/m3u/m3u_results.dart';
 
 /// Most lines listed under one group; the rest is counted.

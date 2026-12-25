@@ -8,7 +8,9 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/result.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../platform/state/document_picker_provider.dart';
+// reuse-ok: ui-no-data: calls m3uDocumentFilter for the open dialog
 import '../../../storage/data/m3u/m3u_document_filter.dart';
+// reuse-ok: ui-no-data: types M3uImportResult, M3uImportError
 import '../../data/m3u/m3u_results.dart';
 import '../../state/m3u/m3u_import_progress.dart';
 import '../../state/m3u/m3u_providers.dart';
