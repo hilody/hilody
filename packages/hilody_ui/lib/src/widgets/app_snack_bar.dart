@@ -103,13 +103,21 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
       content: _OnPersistentShown(
         messenger: messenger,
         waiting: entry,
-        child: _PersistentSnackBarContent(
-          content: wrapContent == null ? text : wrapContent(text),
-          actionLabel: hasAction ? actionLabel : null,
-          onAction: hasAction ? onAction : null,
-          secondActionLabel: secondActionLabel,
-          onSecondAction: onSecondAction,
-          messenger: messenger,
+        child: ValueListenableBuilder(
+          valueListenable: entry.chosen,
+          builder: (context, chosen, child) => IgnorePointer(
+            ignoring: chosen,
+            child: ExcludeFocus(excluding: chosen, child: child!),
+          ),
+          child: _PersistentSnackBarContent(
+            content: wrapContent == null ? text : wrapContent(text),
+            actionLabel: hasAction ? actionLabel : null,
+            onAction: hasAction ? onAction : null,
+            secondActionLabel: secondActionLabel,
+            onSecondAction: onSecondAction,
+            waiting: entry,
+            messenger: messenger,
+          ),
         ),
       ),
       duration: duration,
@@ -152,6 +160,16 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
 class _WaitingPersistent {
   bool obsolete = false;
   bool handled = false;
+
+  /// An action or the close icon was taken. The leaving bar is then dead to
+  /// taps: a second button would run its callback too, and its own hide would
+  /// replace the close reason of the first.
+  final chosen = ValueNotifier(false);
+
+  bool choose() {
+    if (chosen.value) return false;
+    return chosen.value = true;
+  }
 }
 
 /// Removes an obsolete persistent bar once when it takes the screen, and skips
@@ -201,6 +219,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
     required this.onAction,
     required this.secondActionLabel,
     required this.onSecondAction,
+    required this.waiting,
     required this.messenger,
   });
 
@@ -214,6 +233,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
   final VoidCallback? onAction;
   final String? secondActionLabel;
   final VoidCallback? onSecondAction;
+  final _WaitingPersistent waiting;
   final ScaffoldMessengerState messenger;
 
   @override
@@ -234,8 +254,11 @@ class _PersistentSnackBarContent extends StatelessWidget {
         color: closeColor,
         tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
         padding: EdgeInsets.all((target - KIconSize.md) / 2),
-        onPressed: () =>
-            messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
+        onPressed: () {
+          // The tap guards also cover a second tap before the next frame.
+          if (!waiting.choose()) return;
+          messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss);
+        },
       ),
     );
     const vertical = EdgeInsets.symmetric(vertical: _verticalPadding);
@@ -263,7 +286,12 @@ class _PersistentSnackBarContent extends StatelessWidget {
             visualDensity: density,
           ),
         ),
-        child: SnackBarAction(label: label, onPressed: onPressed),
+        child: SnackBarAction(
+          label: label,
+          onPressed: () {
+            if (waiting.choose()) onPressed();
+          },
+        ),
       ),
     );
     final firstButton = actionButton(actionLabel!, onAction!);

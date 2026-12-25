@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -362,6 +364,46 @@ void main() {
         expect(closed, 0, reason: 'closed by an action');
       }, variant: TargetPlatformVariant.only(platform));
     }
+  }
+
+  for (final order in [
+    ['Quét lại', 'Bài kế'],
+    ['Bài kế', 'Quét lại'],
+    ['Quét lại', 'Close'],
+    ['Close', 'Bài kế'],
+  ]) {
+    testWidgets('only the first of quick taps counts: $order', (tester) async {
+      final calls = <String>[];
+      final messenger = await _pumpMessenger(tester);
+      final shown = showAppSnackBarOn(
+        messenger,
+        'Removed',
+        actionLabel: 'Quét lại',
+        onAction: () => calls.add('Quét lại'),
+        secondActionLabel: 'Bài kế',
+        onSecondAction: () => calls.add('Bài kế'),
+        onClosedWithoutAction: () => calls.add('Close'),
+        persistent: true,
+      );
+      SnackBarClosedReason? reason;
+      unawaited(shown.closed.then((r) => reason = r));
+      await tester.pumpAndSettle();
+      for (final label in order) {
+        await tester.tap(
+          label == 'Close' ? find.byType(KIconButton) : _button(label),
+          warnIfMissed: false,
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      expect(calls, [order.first]);
+      expect(
+        reason,
+        order.first == 'Close'
+            ? SnackBarClosedReason.dismiss
+            : SnackBarClosedReason.action,
+      );
+    });
   }
 
   for (final size in [const Size(360, 640), const Size(640, 360)]) {
