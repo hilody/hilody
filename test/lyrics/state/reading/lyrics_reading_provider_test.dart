@@ -301,6 +301,7 @@ void main() {
       final romanizer = _StubRomanizer({
         '夜空に': const LineReading(
           text: 'yozora ni',
+          ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
           segments: [
             ReadingSegment(srcStart: 2, srcEnd: 3, readStart: 7, readEnd: 9),
           ],
