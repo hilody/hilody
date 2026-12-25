@@ -11310,6 +11310,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair => 'Hai ảnh của cảnh phải cùng cỡ.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: chiều rộng ảnh không chia đều cho số khung hình';
   }

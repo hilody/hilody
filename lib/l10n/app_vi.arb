@@ -8715,6 +8715,7 @@
       }
     }
   },
+  "pluginsReasonAssetPair": "Hai ảnh của cảnh phải cùng cỡ.",
   "pluginsReasonAssetFrames": "{detail}: chiều rộng ảnh không chia đều cho số khung hình",
   "@pluginsReasonAssetFrames": {
     "placeholders": {

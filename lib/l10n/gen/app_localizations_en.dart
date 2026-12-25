@@ -12229,6 +12229,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsReasonAssetPair =>
+      'The two pictures of the scene must be the same size.';
+
+  @override
   String pluginsReasonAssetFrames(String detail) {
     return '$detail: the image width does not divide by its number of frames';
   }

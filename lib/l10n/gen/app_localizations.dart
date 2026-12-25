@@ -16882,6 +16882,12 @@ abstract class AppLocalizations {
   /// **'{detail}: the image has a side of 0 px'**
   String pluginsReasonAssetSizeZero(String detail);
 
+  /// No description provided for @pluginsReasonAssetPair.
+  ///
+  /// In en, this message translates to:
+  /// **'The two pictures of the scene must be the same size.'**
+  String get pluginsReasonAssetPair;
+
   /// No description provided for @pluginsReasonAssetFrames.
   ///
   /// In en, this message translates to:
