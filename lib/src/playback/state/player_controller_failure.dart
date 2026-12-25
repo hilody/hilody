@@ -340,3 +340,27 @@ extension _Failure on PlayerController {
     );
   }
 }
+
+/// What a finished scan means for the reasons.
+extension _Recheck on PlayerController {
+  Future<void> _recheckFiles() =>
+      _cmd(reconcile: false, keepsSleepFade: true, () async {
+        final ids = [
+          for (final MapEntry(:key, :value) in _failures.value.entries)
+            if (value.kind == PlayFailureKind.fileMissing ||
+                value.kind == PlayFailureKind.fileUnreadable)
+              key,
+        ];
+        if (ids.isEmpty) return;
+        final resolved = await _resolver.resolve(ids);
+        for (final MapEntry(key: id, value: playable) in resolved.entries) {
+          if (playable is! LocalFile ||
+              await _fileCheck(playable.path) != LocalFileState.found) {
+            continue;
+          }
+          _mark(id, null);
+          _bad.removeWhere((entryId) => _trackOfEntry(entryId) == id);
+          _dirty = true;
+        }
+      });
+}

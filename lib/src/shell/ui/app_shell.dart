@@ -21,6 +21,7 @@ import '../../playback/state/playing_cover_colors.dart';
 import '../../screens/now_playing/now_playing_path.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
+import '../state/scan_recheck.dart';
 import 'chat_host_shell.dart';
 import 'desktop_shell.dart';
 import 'mobile_shell.dart';
@@ -199,6 +200,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final registry = ref.watch(extensionRegistryProvider);
+    ref.watch(scanRecheckProvider);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final formFactorChanged = _wasMobile != null && _wasMobile != mobile;
     _syncChatPlace(mobile);
