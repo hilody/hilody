@@ -293,8 +293,8 @@ final Setting<EqualizerState> equalizerSetting = Setting<EqualizerState>(
 );
 
 /// Settings key `playback.equalizer_presets`: the user's presets, a list of
-/// `{id, name, gains}`. A broken entry (or a repeated id or name) is dropped,
-/// the others stay.
+/// `{id, name, gains}`. A broken entry (or a repeated id or name; the headphone
+/// preset may repeat a name) is dropped, the others stay.
 final Setting<List<EqualizerUserPreset>> equalizerPresetsSetting =
     Setting<List<EqualizerUserPreset>>(
       'playback.equalizer_presets',
@@ -310,7 +310,16 @@ final Setting<List<EqualizerUserPreset>> equalizerPresetsSetting =
           if (id is! String || id.isEmpty) continue;
           if (name is! String || gains is! List) continue;
           if (presets.any((p) => p.id == id)) continue;
-          if (equalizerNameProblem(name, presets) != null) continue;
+          // A headphone's name is not the user's: no length or repeat rule.
+          if (isHeadphonePreset(id)
+              ? name.trim().isEmpty
+              : equalizerNameProblem(
+                      name,
+                      presets.where((p) => !isHeadphonePreset(p.id)),
+                    ) !=
+                    null) {
+            continue;
+          }
           presets.add(
             EqualizerUserPreset(
               id: id,

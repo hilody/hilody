@@ -48,6 +48,7 @@ Future<EqualizerHost> openEqualizer(
   Size size = phone,
   double textScale = 1,
   bool play = true,
+  List<Override> overrides = const [],
   Spectrum? spectrum,
   Override? spectrumOverride,
 }) async {
@@ -72,6 +73,7 @@ Future<EqualizerHost> openEqualizer(
         ref.onDispose(sync.dispose);
         return sync;
       }),
+      ...overrides,
     ],
   );
   await ui.run(tester, () async {
