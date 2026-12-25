@@ -5,10 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../now_playing_seek_controls.dart';
+import '../now_playing_seek_slot.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_title_row.dart';
 
-/// The seek band's touch height, and the header's.
+/// The least height the seek band takes, and the header's height.
 const double _row = kMinInteractiveDimension;
 
 /// The play disc sideways.
@@ -19,6 +20,7 @@ const double _disc = 64;
 class NowPlayingSideColumn extends StatelessWidget {
   const NowPlayingSideColumn({
     super.key,
+    required this.height,
     required this.flight,
     required this.onClose,
     required this.onLyrics,
@@ -38,6 +40,8 @@ class NowPlayingSideColumn extends StatelessWidget {
       nowPlayingTimeBlockHeight(context) +
       _disc;
 
+  /// The height the column has, at least [heightFor].
+  final double height;
   final FlightSource flight;
   final VoidCallback onClose;
   final VoidCallback? onLyrics;
@@ -61,6 +65,12 @@ class NowPlayingSideColumn extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface,
           onPressed: onPressed,
         );
+    // Spare height goes to the band first, so a scene that fills it does not lie
+    // under the times.
+    final band = (_row + height - heightFor(context)).clamp(
+      _row,
+      nowPlayingSeekSlotHeight,
+    );
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -85,9 +95,9 @@ class NowPlayingSideColumn extends StatelessWidget {
         // that stops here.
         SizedBox(
           width: double.infinity,
-          height: _row + nowPlayingTimeBlockHeight(context),
+          height: band + nowPlayingTimeBlockHeight(context),
           child: NowPlayingSeekControls(
-            slotHeight: _row,
+            slotHeight: band,
             discSize: _disc,
             panelProgress: panelProgress,
             // The gap to the cover and the right margin are this wide.

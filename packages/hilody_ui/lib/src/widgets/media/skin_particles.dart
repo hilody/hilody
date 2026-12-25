@@ -36,6 +36,8 @@ class SkinParticles {
   double? _warmedX;
   double? _warmedY;
   KSkinEmitter? _warmedEmitter;
+  double? _warmedRate;
+  double? _warmedSpread;
 
   /// A number in [0, 1).
   double nextDouble() {
@@ -60,6 +62,8 @@ class SkinParticles {
     _warmedX = null;
     _warmedY = null;
     _warmedEmitter = null;
+    _warmedRate = null;
+    _warmedSpread = null;
   }
 
   /// Clears live particles and restores the PRNG seed and clock time to zero.
@@ -83,6 +87,8 @@ class SkinParticles {
     required double x,
     required double y,
     double stepSize = skinMaxStep,
+    double rateScale = 1,
+    double spread = 0,
   }) {
     final end = validateSeekFrozenTime(targetTime);
     if (!stepSize.isFinite || stepSize <= 0) {
@@ -95,17 +101,41 @@ class SkinParticles {
       if (fullSteps < kSeekMaxWarmUpSteps) {
         var elapsed = 0.0;
         for (var i = 0; i < fullSteps; i++) {
-          step(dt, emitter, spawn: true, x: x, y: y);
+          step(
+            dt,
+            emitter,
+            spawn: true,
+            x: x,
+            y: y,
+            rateScale: rateScale,
+            spread: spread,
+          );
           elapsed += dt;
         }
         final remaining = end - elapsed;
         if (remaining > 1e-9) {
-          step(remaining, emitter, spawn: true, x: x, y: y);
+          step(
+            remaining,
+            emitter,
+            spawn: true,
+            x: x,
+            y: y,
+            rateScale: rateScale,
+            spread: spread,
+          );
         }
       } else {
         final cappedDt = end / kSeekMaxWarmUpSteps;
         for (var i = 0; i < kSeekMaxWarmUpSteps; i++) {
-          step(cappedDt, emitter, spawn: true, x: x, y: y);
+          step(
+            cappedDt,
+            emitter,
+            spawn: true,
+            x: x,
+            y: y,
+            rateScale: rateScale,
+            spread: spread,
+          );
         }
       }
     }
@@ -114,6 +144,8 @@ class SkinParticles {
     _warmedX = x;
     _warmedY = y;
     _warmedEmitter = emitter;
+    _warmedRate = rateScale;
+    _warmedSpread = spread;
   }
 
   /// Runs [warmUpTo] unless already warmed up for the exact same frozen inputs.
@@ -123,26 +155,42 @@ class SkinParticles {
     required double x,
     required double y,
     double stepSize = skinMaxStep,
+    double rateScale = 1,
+    double spread = 0,
   }) {
     final end = validateSeekFrozenTime(targetTime);
-    if (_warmedTime == end &&
+    if (_warmedSpread == spread &&
+        _warmedRate == rateScale &&
+        _warmedTime == end &&
         _warmedX == x &&
         _warmedY == y &&
         identical(_warmedEmitter, emitter)) {
       return;
     }
-    warmUpTo(end, emitter, x: x, y: y, stepSize: stepSize);
+    warmUpTo(
+      end,
+      emitter,
+      x: x,
+      y: y,
+      stepSize: stepSize,
+      rateScale: rateScale,
+      spread: spread,
+    );
   }
 
   /// Moves every particle by [dt] seconds (at most [skinMaxStep]), drops the
   /// dead, and, when [spawn], may drop one at ([x], [y]): with probability
-  /// `dt * rate` per frame (rate capped at [skinMaxRate]).
+  /// `dt * rate` per frame (the emitter's rate times [rateScale], capped at
+  /// [skinMaxRate]). With a [spread] it appears anywhere from [x] to
+  /// [x] + [spread].
   void step(
     double dt,
     KSkinEmitter emitter, {
     required bool spawn,
     required double x,
     required double y,
+    double rateScale = 1,
+    double spread = 0,
   }) {
     final step = dt.clamp(0.0, skinMaxStep);
     var i = 0;
@@ -165,14 +213,15 @@ class SkinParticles {
       data[o + 6] += data[o + 7] * step;
       i++;
     }
-    final rate = math.min(emitter.rate, skinMaxRate);
+    final rate = math.min(emitter.rate * rateScale, skinMaxRate);
     if (spawn &&
         count < skinMaxParticles &&
         step > 0 &&
         nextDouble() < step * rate) {
       final o = count * skinParticleStride;
       final life = _in(emitter.life).clamp(skinMinLife, skinMaxLife);
-      data[o] = x;
+      // No number is drawn without a spread: the others stay as they were.
+      data[o] = spread > 0 ? x + nextDouble() * spread : x;
       data[o + 1] = y;
       data[o + 2] = _in(emitter.velocityX)
           .clamp(-skinVelocityLimit, skinVelocityLimit);

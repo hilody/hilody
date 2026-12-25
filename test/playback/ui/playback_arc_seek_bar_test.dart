@@ -1,16 +1,25 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
+import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/async_settle.dart';
+import '../support/fake_skin_codec.dart';
 import '../support/seek_style_fixtures.dart' show FakeInstalledSeekStyles;
 import '../support/ui_host.dart';
 
@@ -25,6 +34,28 @@ final _flatSkin = InstalledSkinSeekStyle(
   spec: const SeekbarSpec(track: FlatTrack(), primary: SkinRgbColor(0x22CC88)),
 );
 
+final _followingId = 'skin-${'2'.padLeft(32, '0')}';
+
+final _followingSkin = InstalledSkinSeekStyle(
+  installId: _followingId,
+  name: 'Following',
+  version: 1,
+  sha256: 'sha-2',
+  revision: 1,
+  readAsset: (_) async => pngBytes(16, 16),
+  spec: const SeekbarSpec(
+    track: FlatTrack(),
+    thumb: SpriteThumb(
+      image: 'assets/flat.png',
+      width: 16,
+      height: 16,
+      anchorX: 0.5,
+      anchorY: 0.5,
+      pulse: 0.3,
+    ),
+  ),
+);
+
 void main() {
   late UiHost host;
 
@@ -37,13 +68,16 @@ void main() {
       position: Duration(seconds: 10),
       duration: Duration(minutes: 4),
     ),
+    List<Override> overrides = const [],
   }) async {
     host = await pumpWithPlayer(
       tester,
       Align(child: PlaybackWaveformSeekBar(arc: ArcGeometry(width: 360))),
-      seekStyles: FakeInstalledSeekStyles([_flatSkin]),
+      seekStyles: FakeInstalledSeekStyles([_flatSkin, _followingSkin]),
       overrides: [
         playbackPositionProvider.overrideWith((ref) => Stream.value(playback)),
+        seekSkinLoaderProvider.overrideWithValue(FakeCodecFactory().loader()),
+        ...overrides,
       ],
     );
     await host.container.read(seekStyleChoiceProvider.notifier).set(main);
@@ -132,5 +166,60 @@ void main() {
     );
     expect(bar.skin, isNull);
     expect(bar.look.thickness, KFlatThickness.mid);
+  });
+
+  testWidgets('a following skin reads the waveform as the main style, never as '
+      'the favourite', (tester) async {
+    for (final (main, fallback, reads) in [
+      (bars, SkinFallback(_followingId), false),
+      (SkinSeekStyle(_followingId), null, true),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, main: main, fallback: fallback);
+      await pumpUntil(
+        tester,
+        () =>
+            tester
+                .widget<KArcSeekBar>(find.byType(KArcSeekBar))
+                .skin
+                ?.skin
+                .thumb !=
+            null,
+        what: 'the thumb of the following skin',
+      );
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      expect(host.container.exists(waveformProvider), reads, reason: '$main');
+    }
+  });
+
+  testWidgets('a following main skin gets the levels of the song', (
+    tester,
+  ) async {
+    final levels = Uint8List.fromList(List.generate(120, (i) => i));
+    await pump(
+      tester,
+      main: SkinSeekStyle(_followingId),
+      overrides: [
+        waveformProvider.overrideWith((ref) async* {
+          final now = await ref.watch(nowPlayingProvider.future);
+          yield WaveformView(
+            entryId: now.entryId,
+            levels: levels,
+            durationMs: 240000,
+            status: WaveformStatus.ready,
+          );
+        }),
+      ],
+    );
+    await pumpUntil(
+      tester,
+      () =>
+          tester.widget<KArcSeekBar>(find.byType(KArcSeekBar)).levels != null,
+      what: 'the levels on the bent bar',
+    );
+    expect(
+      tester.widget<KArcSeekBar>(find.byType(KArcSeekBar)).levels,
+      levels,
+    );
   });
 }

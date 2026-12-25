@@ -161,10 +161,12 @@ ResolvedSeekStyles resolveSeekStyle(
 }
 
 /// Whether the waveform has to be decoded for [drawn]: the wave kinds, a
-/// squiggle or strands style while its motion follows the music, or a skin on
-/// such a base. [squiggle] and [strands] are the options drawn with (origin
-/// and tuning applied). Pending (null) needs nothing. A flat bar never does.
-/// Styles used as ★ never do either: callers do not ask for the ★.
+/// squiggle or strands style while its motion follows the music, a skin on
+/// such a base, or a skin whose thumb or particles follow the music.
+/// [squiggle] and [strands] are the options drawn with (origin and tuning
+/// applied). Pending (null) needs nothing. A built-in flat bar never does.
+/// Styles used as ★ never do either: callers do not ask for the ★, also not
+/// when the bent bar draws it.
 bool drawnNeedsWaveform(
   DrawnSeekStyle? drawn,
   SquiggleSeekOptions squiggle,
@@ -172,5 +174,7 @@ bool drawnNeedsWaveform(
 ) => switch (drawn) {
   null => false,
   DrawnBuiltin(:final style) => needsWaveform(style, squiggle, strands),
-  DrawnSkin(:final skin) => needsWaveform(skin.base, squiggle, strands),
+  DrawnSkin(:final skin) =>
+    needsWaveform(skin.base, squiggle, strands) ||
+        (skin.spec?.followsMusic ?? false),
 };

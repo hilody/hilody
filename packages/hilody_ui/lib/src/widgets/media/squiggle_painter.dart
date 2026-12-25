@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'seek_clock.dart';
 import 'seek_look.dart';
 import 'seek_thumb_painter.dart';
+import 'strands_envelope.dart' show strandsDotBeat;
 
 /// Stroke width of the played wave, and height of the straight rest line.
 const double squiggleStroke = 4;
@@ -134,6 +135,7 @@ class SquigglePainter extends CustomPainter {
     required this.clock,
     required this.showThumb,
     this.level,
+    this.headLevel,
   }) : secondary = secondary ?? primary,
        super(repaint: clock);
 
@@ -150,6 +152,10 @@ class SquigglePainter extends CustomPainter {
 
   /// Loudness 0..1 at the position; null: no music motion.
   final double? level;
+
+  /// Loudness 0..1 at the position, or at the finger while it drags: the dot
+  /// thumb beats with it under [KSquiggleMotion.music].
+  final double? headLevel;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -232,6 +238,9 @@ class SquigglePainter extends CustomPainter {
       barHeight: squiggleThumbBarHeight,
       primary: primary,
       ring: surface,
+      beat: look.motion == KSquiggleMotion.music && headLevel != null
+          ? strandsDotBeat(headLevel!, clock.time, energy: clock.energy)
+          : 0,
     );
   }
 
@@ -243,6 +252,7 @@ class SquigglePainter extends CustomPainter {
       old.secondary != secondary ||
       old.surface != surface ||
       old.level != level ||
+      old.headLevel != headLevel ||
       old.showThumb != showThumb ||
       old.clock != clock ||
       old.cache != cache;
