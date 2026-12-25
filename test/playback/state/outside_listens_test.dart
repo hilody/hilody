@@ -84,7 +84,7 @@ void main() {
     expect(row['device_id'], 'dev-1');
   });
 
-  test('refused: history off, rule not met, unknown track, too old', () async {
+  test('refused: history off, rule not met, unknown track, bad time', () async {
     await writeSetting(store, historyEnabledSetting, false);
     expect(await record(ago(day)), isFalse);
     await writeSetting(store, historyEnabledSetting, true);
@@ -97,11 +97,13 @@ void main() {
       await listens().record(
         trackId: track + 1,
         startedAt: ago(day),
-        listened: enough,
+        // Enough for a track of unknown length.
+        listened: const Duration(minutes: 5),
       ),
       isFalse,
     );
     expect(await record(ago(day * 8)), isFalse);
+    expect(await record(ago(-day)), isFalse);
     expect(await rows(), isEmpty);
   });
 
@@ -132,12 +134,15 @@ void main() {
       container = open();
       expect(await record(before), isFalse);
       expect(await rows(), isEmpty);
-      expect(
-        await record(DateTime.now().add(const Duration(seconds: 1))),
-        isTrue,
-      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(await record(DateTime.now()), isTrue);
     },
   );
+
+  test('a listen after the close is an error, not a refusal', () async {
+    await recorder().close();
+    await expectLater(record(ago(day)), throwsStateError);
+  });
 
   test('a listen outside the cleared range is still written', () async {
     await recorder().clearHistory(

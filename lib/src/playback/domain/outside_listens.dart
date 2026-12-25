@@ -4,7 +4,8 @@
 abstract interface class OutsideListens {
   /// False when it does not count: history is off, the rule is not met, the
   /// track is unknown, the history of [startedAt] was cleared, or [startedAt]
-  /// is older than [outsideListenMaxAge]. Throws when the write fails.
+  /// is in the future or older than [outsideListenMaxAge]. Throws when the
+  /// write fails or the app is closing.
   Future<bool> record({
     required int trackId,
     required DateTime startedAt,

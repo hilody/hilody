@@ -7,10 +7,10 @@ part of 'listen_recorder.dart';
 /// a listen that started inside a cleared range stays deleted.
 extension _OutsideRecording on ListenRecorder {
   Future<bool> _record(TrackId id, int playedAt, Duration listened) async {
-    if (_closed || _closing != null) return false;
     return _chain.run(() async {
       final now = _wall();
-      if (!_history() || now - playedAt > outsideListenMaxAge.inMilliseconds) {
+      final tooOld = now - playedAt > outsideListenMaxAge.inMilliseconds;
+      if (!_history() || tooOld || playedAt > now) {
         return false;
       }
       final cleared = _clearedRanges().any(
