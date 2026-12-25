@@ -8,6 +8,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
@@ -67,7 +68,7 @@ typedef _Lib = ({
   TrackInfo local,
 });
 
-Future<_Lib> _library(_Port? port) async {
+Future<_Lib> _library(_Port? port, {TrackRowLoader? loader}) async {
   final db = openTestDb();
   addTearDown(db.close);
   final container = ProviderContainer(
@@ -77,6 +78,7 @@ Future<_Lib> _library(_Port? port) async {
       cloudAccountStatesOverride((_) => null),
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       if (port != null) localCopiesUiProvider.overrideWithValue(port.ui),
+      if (loader != null) trackRowLoaderProvider.overrideWithValue(loader),
     ],
   );
   addTearDown(container.dispose);
@@ -275,6 +277,31 @@ void main() {
       expect(_keep(await _song(plain, plain.cloud)), isEmpty);
     },
   );
+
+  test('without an extension the menus read no track for the rows', () async {
+    var reads = 0;
+    final lib = await _library(
+      null,
+      loader: (ids) async {
+        reads++;
+        return const [];
+      },
+    );
+    await albumMenuSpec(
+      lib.container,
+      env(),
+      _albumKey,
+      const MenuOrigin.list(),
+    );
+    expect(reads, 0);
+    lib.container.read(librarySelectionProvider.notifier).selectAll([
+      lib.local.id,
+      lib.cloud.id,
+    ]);
+    await selectionMenuSpec(lib.container, env());
+    // Its own read, for the header's titles and covers.
+    expect(reads, 1);
+  });
 
   for (final (name, favorites) in [('playlist', false), ('Favorites', true)]) {
     uiTest('the $name menu shows the row for its cloud songs', (t) async {
