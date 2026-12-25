@@ -37,8 +37,9 @@ const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
 /// One line of synced lyrics, line [index] of its list. Every built line
 /// listens to the one [active] index and rebuilds only when it becomes or
 /// stops being the current line, never on a position tick: a line change
-/// rebuilds two lines (in the chat style, also the lines jumped over). Pressing it seeks to the line. A timed blank line is a
-/// gap (three music notes). Its own repaint boundary keeps a scroll past it, or
+/// rebuilds two lines (in the chat style, also the lines jumped over).
+/// Pressing it seeks to the line. A timed blank line is a gap (three music
+/// notes). Its own repaint boundary keeps a scroll past it, or
 /// a neighbour changing style, from laying the text out again.
 class LyricsLine extends StatefulWidget {
   const LyricsLine({
