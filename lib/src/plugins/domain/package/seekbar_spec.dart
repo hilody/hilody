@@ -147,6 +147,10 @@ final class SceneTrack extends SeekbarTrack {
   final SkinColor? restTint;
 }
 
+/// A repeating move of a thumb: [amount] each side (dp, or degrees for a sway),
+/// one cycle every [seconds].
+typedef SeekbarMotion = ({double amount, double seconds});
+
 /// Image or Lottie drawn at the head of the track.
 sealed class SeekbarThumb {
   const SeekbarThumb({
@@ -154,7 +158,24 @@ sealed class SeekbarThumb {
     required this.height,
     required this.anchorX,
     required this.anchorY,
+    this.bob,
+    this.sway,
+    this.bounce,
+    this.pulse = 0,
+    this.grow = (1, 1),
   });
+
+  /// Up and down, tilting about the anchor, and hops whose height follows the
+  /// loudness; null does not move.
+  final SeekbarMotion? bob;
+  final SeekbarMotion? sway;
+  final SeekbarMotion? bounce;
+
+  /// 0..0.4: the share of its size the thumb loses when quiet.
+  final double pulse;
+
+  /// 0.2..1: the share of its size at the start and at the end of the song.
+  final (double, double) grow;
 
   /// Draw box in dp.
   final double width;
@@ -174,6 +195,11 @@ final class SpriteThumb extends SeekbarThumb {
     required super.height,
     required super.anchorX,
     required super.anchorY,
+    super.bob,
+    super.sway,
+    super.bounce,
+    super.pulse,
+    super.grow,
     this.frames = 1,
     this.fps = 12,
     this.tint,
@@ -199,6 +225,11 @@ final class LottieThumb extends SeekbarThumb {
     required super.height,
     required super.anchorX,
     required super.anchorY,
+    super.bob,
+    super.sway,
+    super.bounce,
+    super.pulse,
+    super.grow,
     this.recolor = const {},
     this.pausedFrame,
   });
@@ -230,6 +261,8 @@ final class SeekbarEmitter {
     this.spinMin = 0,
     this.spinMax = 0,
     this.fade = false,
+    this.followMusic = false,
+    this.overBar = false,
   });
 
   final String image;
@@ -254,6 +287,12 @@ final class SeekbarEmitter {
 
   /// Alpha follows 1 - age / life.
   final bool fade;
+
+  /// `follow: "music"`: [rate] scales with the loudness.
+  final bool followMusic;
+
+  /// `area: "bar"`: particles appear anywhere along the bar.
+  final bool overBar;
 }
 
 /// The whole block.
@@ -281,4 +320,11 @@ class SeekbarSpec {
   final double glow;
   final SeekbarThumb? thumb;
   final SeekbarEmitter? emitter;
+
+  /// Whether the thumb hops or pulses, or the particles follow the loudness:
+  /// the bar then needs the waveform whatever its track is.
+  bool get followsMusic =>
+      (thumb?.bounce?.amount ?? 0) > 0 ||
+      (thumb?.pulse ?? 0) > 0 ||
+      (emitter?.followMusic ?? false);
 }
