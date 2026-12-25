@@ -95,6 +95,8 @@ adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_M
 adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
 adb -s <serial> shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
 adb -s <serial> push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+# seek_skin_settings_selfcheck_test.dart also needs the scene skin:
+adb -s <serial> push test/plugins/fixtures/skins/scene.zip /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
 # Optional: select offline mode for skin_store_selfcheck_test.dart on Android:
 # adb -s <serial> shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
 # Outside 20:00–24:00 (for selfchecks that start playback: random, Lottie):

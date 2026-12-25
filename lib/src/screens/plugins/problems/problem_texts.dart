@@ -84,6 +84,7 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
         ImageProblem.extension => l10n.pluginsReasonAssetExtension(detail),
         ImageProblem.size => _assetSizeText(l10n, detail, width, height),
         'frames' => l10n.pluginsReasonAssetFrames(detail),
+        'pair' => l10n.pluginsReasonAssetPair,
         _ => l10n.pluginsReasonAssetOther(detail),
       },
     ThumbTooLarge(:final width, :final height) =>
