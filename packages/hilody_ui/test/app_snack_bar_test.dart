@@ -319,4 +319,105 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.linux]) {
+    final target = platform == TargetPlatform.android ? 48.0 : 40.0;
+    for (final tapped in ['Quét lại', 'Bài kế']) {
+      testWidgets('two actions sit under the message and "$tapped" closes the '
+          'bar once (${platform.name})', (tester) async {
+        final calls = <String>[];
+        var closed = 0;
+        final messenger = await _pumpMessenger(tester);
+        showAppSnackBarOn(
+          messenger,
+          'Removed',
+          actionLabel: 'Quét lại',
+          onAction: () => calls.add('Quét lại'),
+          secondActionLabel: 'Bài kế',
+          onSecondAction: () => calls.add('Bài kế'),
+          onClosedWithoutAction: () => closed++,
+          persistent: true,
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+
+        final message = tester.getRect(find.text('Removed'));
+        final first = tester.getRect(_button('Quét lại'));
+        final second = tester.getRect(_button('Bài kế'));
+        final close = tester.getRect(find.byType(KIconButton));
+        expect(first.top, greaterThanOrEqualTo(message.bottom));
+        expect(second.center.dy, first.center.dy);
+        expect(close.center.dy, first.center.dy);
+        expect(first.right, lessThanOrEqualTo(second.left));
+        expect(second.right, lessThanOrEqualTo(close.left));
+        expect(close.right, tester.getRect(_surface).right);
+        expect(first.height, target);
+        expect(second.height, target);
+
+        await tester.tap(find.text(tapped));
+        await tester.pumpAndSettle();
+        expect(calls, [tapped]);
+        expect(find.text('Removed'), findsNothing);
+        expect(closed, 0, reason: 'closed by an action');
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+  }
+
+  for (final size in [const Size(360, 640), const Size(640, 360)]) {
+    testWidgets('two actions fit at ${size.width.round()}x'
+        '${size.height.round()} with 200 % text', (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final messenger = await _pumpMessenger(tester);
+      final message = 'Không tìm thấy tệp của “${'Đường về nhà ' * 3}…”.';
+      showAppSnackBarOn(
+        messenger,
+        message,
+        actionLabel: 'Quét lại',
+        onAction: () {},
+        secondActionLabel: 'Bài kế tiếp theo',
+        onSecondAction: () {},
+        persistent: true,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final surface = tester.getRect(_surface);
+      for (final finder in [
+        find.text(message),
+        _button('Quét lại'),
+        _button('Bài kế tiếp theo'),
+        find.byType(KIconButton),
+      ]) {
+        final rect = tester.getRect(finder);
+        expect(surface.intersect(rect), rect);
+      }
+      expect((Offset.zero & size).intersect(surface), surface);
+    });
+  }
+}
+
+Finder _button(String label) => find.widgetWithText(TextButton, label);
+
+final _surface = find
+    .descendant(of: find.byType(SnackBar), matching: find.byType(Material))
+    .first;
+
+Future<ScaffoldMessengerState> _pumpMessenger(WidgetTester tester) async {
+  late ScaffoldMessengerState messenger;
+  await tester.pumpWidget(
+    host(
+      Builder(
+        builder: (context) {
+          messenger = ScaffoldMessenger.of(context);
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
+  return messenger;
 }
