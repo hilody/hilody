@@ -12,7 +12,8 @@ import '../../../playback/state/now_playing_panel.dart';
 ///
 /// While focus is inside the page, the shortcut map takes the key. When focus
 /// stayed outside (a click on the sidebar item), a keyboard handler takes it,
-/// but only while the page takes keys ([pageTakesKeys]). The handler is removed when the page is paused or gone.
+/// but only while the page takes keys ([pageTakesKeys]). The handler is removed
+/// when the page is paused or gone.
 class RefreshKeys extends ConsumerStatefulWidget {
   const RefreshKeys({super.key, required this.onRefresh, required this.child});
 

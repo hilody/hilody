@@ -1,11 +1,10 @@
-import '../layout/text_input_focus.dart';
-
 import 'dart:async' show FutureOr, unawaited;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
+import '../layout/text_input_focus.dart';
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
