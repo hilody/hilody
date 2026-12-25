@@ -395,25 +395,25 @@ void main() {
       'preview/seekbar-dark.webp': previewOk,
     });
 
-    test('a scene keeps both pictures and refuses two sizes or one file', () {
-      Uint8List sceneZip(Map<String, Object> files) => buildZip({
-        'skin.json': jsonEncode(
-          _skinJson({
-            'seekbar': {
-              'track': {
-                'kind': 'scene',
-                'rest': 'assets/rest.png',
-                'played': 'assets/played.png',
-                'tileWidth': 128,
-              },
+    Uint8List sceneZip(Map<String, Object> files) => buildZip({
+      'skin.json': jsonEncode(
+        _skinJson({
+          'seekbar': {
+            'track': {
+              'kind': 'scene',
+              'rest': 'assets/rest.png',
+              'played': 'assets/played.png',
+              'tileWidth': 128,
             },
-          }),
-        ),
-        ...files,
-        'preview/seekbar-light.webp': previewOk,
-        'preview/seekbar-dark.webp': previewOk,
-      });
+          },
+        }),
+      ),
+      ...files,
+      'preview/seekbar-light.webp': previewOk,
+      'preview/seekbar-dark.webp': previewOk,
+    });
 
+    test('a scene keeps both pictures and refuses two sizes', () {
       final rest = pngBytes(64, 16);
       expect(
         _ok(sceneZip({'assets/rest.png': rest, 'assets/played.png': rest}))
@@ -429,8 +429,10 @@ void main() {
         expect((problem as InvalidAsset).reason, 'pair');
         expect(problem.detail, 'assets/played.png');
       }
+    });
 
-      final missing = _refused(sceneZip({'assets/rest.png': rest}));
+    test('a scene without its played file is a missing asset', () {
+      final missing = _refused(sceneZip({'assets/rest.png': pngBytes(64, 16)}));
       expect(missing, isA<MissingAsset>());
       expect(missing.detail, 'assets/played.png');
     });
