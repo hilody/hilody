@@ -234,6 +234,39 @@ class SeekbarFields {
     return swapped;
   }
 
+  /// `[amount, seconds]` under `raw[key]`; null when absent. Strict refuses a
+  /// wrong type or a value out of range; lenient drops a wrong type and clamps
+  /// each number to its own range, so zero or negative seconds never get
+  /// through.
+  SeekbarMotion? motion(
+    JsonObject raw,
+    String key,
+    String path, {
+    required ({double min, double max}) amount,
+    required ({double min, double max}) seconds,
+  }) {
+    if (!raw.containsKey(key)) return null;
+    final at = '$path.$key';
+    final v = raw[key];
+    if (v is! List || v.length != 2 || v.any((x) => x is! num || !x.isFinite)) {
+      if (strict) invalid(at);
+      warn(
+        SkinWarning(
+          path: at,
+          problem: SkinWarningProblem.wrongType,
+          expectedType: SkinExpectedType.numberPair,
+          fallback: SkinWarningFallback.defaultValue,
+        ),
+      );
+      return null;
+    }
+    // One warning a value: `numberIn` names the range it was held to.
+    return (
+      amount: numberIn(v[0], at, amount.min, amount.max, null),
+      seconds: numberIn(v[1], at, seconds.min, seconds.max, null),
+    );
+  }
+
   /// A boolean under `raw[key]`; false when absent (or, lenient, wrong).
   bool flag(JsonObject raw, String key, String path) {
     if (!raw.containsKey(key)) return false;

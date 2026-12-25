@@ -5,6 +5,7 @@ import 'k_seek_skin.dart';
 import 'k_seek_state.dart';
 import 'scene_painter.dart';
 import 'seek_clock.dart';
+import 'skin_loudness.dart';
 import 'skin_overlay_painter.dart';
 import 'skin_particles.dart';
 
@@ -38,6 +39,8 @@ class KSeekSkinLayer extends StatefulWidget {
     this.animate = true,
     this.head,
     this.turn = 0,
+    this.slope = 0,
+    this.loudness,
   });
 
   final KSeekSkinStyle style;
@@ -57,6 +60,13 @@ class KSeekSkinLayer extends StatefulWidget {
   /// Rotation of the thumb about [head].
   final double turn;
 
+  /// Slope of the track at [head]: a bob moves across it.
+  final double slope;
+
+  /// Loudness 0..1 at the position (see [skinLoudnessAt]); null without a
+  /// waveform.
+  final double? loudness;
+
   @override
   State<KSeekSkinLayer> createState() => _KSeekSkinLayerState();
 }
@@ -67,6 +77,7 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
   SeekClock? _frozenClock;
   double? _frozenTime;
   final SkinParticles _particles = SkinParticles();
+  final SkinLoudness _music = SkinLoudness();
 
   SeekClock get _clock => _frozenClock ?? (_liveClock ??= SeekClock(this));
 
@@ -109,12 +120,28 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
       _frozenClock = null;
     }
     final skin = widget.style.skin;
+    final thumb = skin.thumb;
+    // A one-frame picture needs the clock too when it bobs or sways.
+    // A bar that cannot seek has no thumb and drops no particle, a bent one
+    // none of an emitter along the bar.
+    final emitter = skin.emitter;
     final needsTime =
-        _motion && (skin.emitter != null || (skin.thumb?.animated ?? false));
+        _motion &&
+        widget.state.seekable &&
+        ((emitter != null && !(emitter.overBar && widget.head != null)) ||
+            (thumb != null &&
+                (thumb.animated ||
+                    capSkinMotion(thumb.bob, skinMaxBob) != null ||
+                    capSkinMotion(thumb.sway, skinMaxSway) != null ||
+                    // These move only with a waveform.
+                    (widget.loudness != null &&
+                        (capSkinBounce(thumb.bounce) != null ||
+                            thumb.pulse > 0)))));
     (_liveClock ??= SeekClock(this)).configure(
       target: needsTime && widget.playing ? 1 : 0,
       usesTime: needsTime,
-      instant: !needsTime,
+      // A waveform that goes away lets the thumb down instead of dropping it.
+      instant: !_motion || !widget.state.seekable,
     );
   }
 
@@ -177,6 +204,9 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                             inset: widget.inset,
                             head: widget.head,
                             turn: widget.turn,
+                            slope: widget.slope,
+                            loudness: widget.loudness,
+                            music: _music,
                             playing: widget.playing,
                             motion: motion,
                             showThumb: widget.state.seekable,
