@@ -162,25 +162,31 @@ void main() {
       synced: true,
       origin: LyricsOrigin.tag,
     );
-    await open(tester, lyrics: lyrics, line: 8, translation: true, reply: true);
+    await open(
+      tester,
+      lyrics: lyrics,
+      line: 12,
+      translation: true,
+      reply: true,
+    );
     await settleScroll(tester);
     Finder answer(int i) =>
         find.descendant(of: _row(i), matching: find.byKey(chatReplyKey));
-    // Line 8 opens the second stanza and stays on the first side.
-    expect(tester.getRect(_bubble(_row(8))).left, 14 + 34 + 8);
-    expect(tester.getRect(answer(8)).right, 400 - 14);
-    expect(_box(tester, 8).color, _scheme(tester).primary);
+    // Line 12 opens the fourth stanza, one of the second side without replies.
+    expect(tester.getRect(_bubble(_row(12))).left, 14 + 34 + 8);
+    expect(tester.getRect(answer(12)).right, 400 - 14);
+    expect(_box(tester, 12).color, _scheme(tester).primary);
     // The foot of the two bubbles stands at 84 %.
-    expect(tester.getRect(_row(8)).bottom, closeTo(800 * .84, 1));
+    expect(tester.getRect(_row(12)).bottom, closeTo(800 * .84, 1));
     expect(find.text('Ồ'), findsWidgets);
     expect(
       tester.getSemantics(find.bySemanticsLabel('Oh, Ồ').first),
       isSemantics(isButton: true),
     );
     expect(find.bySemanticsLabel('Ồ'), findsNothing);
-    await tester.tap(answer(9));
+    await tester.tap(answer(11));
     await tester.pump();
-    expect(host.player.seekTargets, [const Duration(seconds: 36)]);
+    expect(host.player.seekTargets, [const Duration(seconds: 44)]);
     await settleScroll(tester);
     handle.dispose();
   });
