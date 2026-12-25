@@ -42,7 +42,8 @@ bool _opening = false;
 /// Opens the ⋮ menu of Now Playing: the menu of the playing song, with
 /// "Sleep timer" before the lyrics row and "Translate lyrics…" and
 /// "Visual effects" (Pro) after it. Both shells call this one function; the
-/// phone also gets "Hide / Show lyrics" and "Lyrics style…".
+/// phone also gets "Hide / Show lyrics" and "Lyrics in Now
+/// Playing…".
 /// On mobile an app with a chat also gets "Ask AI" there, for every kind of
 /// song, in place of the song menu's own ask row.
 ///
@@ -221,7 +222,7 @@ Future<void> _open(
               beforeNavigate: beforeNavigate,
             ),
       // Context group: Sleep timer · [Ask AI] · [Hide / Show lyrics] ·
-      // Translate · [Lyrics style] · Visual effects.
+      // Translate · [Lyrics in Now Playing] · Visual effects.
       leadingGroup: [
         ...factless,
         MenuItemSpec(
