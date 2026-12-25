@@ -12357,6 +12357,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginsSuggestTitle => 'Suggested';
+
+  @override
+  String get pluginsSuggestCaption =>
+      'Hilody only suggests. It never adds a repository by itself.';
+
+  @override
+  String get pluginsSuggestByHilody => 'By Hilody';
+
+  @override
+  String get pluginsSuggestThirdParty => 'Third party';
+
+  @override
+  String get pluginsSuggestPlugins => 'Plugins';
+
+  @override
+  String get pluginsSuggestSkins => 'Skins';
+
+  @override
+  String get pluginsSuggestPluginsAndSkins => 'Plugins, skins';
+
+  @override
+  String pluginsSuggestAdd(String name) {
+    return 'Add repository $name';
+  }
+
+  @override
+  String get pluginsNoRepoWithPlugins => 'No repository with plugins yet';
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override
@@ -17086,18 +17116,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.';
 
   @override
-  String get skinsSuggestHilodyTitle => 'Hilody skin';
-
-  @override
-  String get skinsSuggestHilodySubtitle => 'Suggestion · skins made by Hilody';
-
-  @override
-  String get skinsSuggestHilodySemantics => 'Add Hilody skin repository';
-
-  @override
-  String get skinsAddedHilodyRepo => 'Added Hilody repository.';
-
-  @override
   String get skinsPreviewTitle => 'Preview';
 
   @override
@@ -17489,4 +17507,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String skinsPreviewExportBrokenAsset(String asset) {
     return 'This skin has a broken file ($asset), so it can\'t be exported.';
   }
+
+  @override
+  String get skinsNoRepoWithSkins => 'No repository with skins yet';
+
+  @override
+  String get skinsNoRepoBodyAlone =>
+      'Skins come from repositories: lists published by skin makers. Add a repository you trust.';
 }

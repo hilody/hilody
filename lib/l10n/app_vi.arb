@@ -8799,6 +8799,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Gợi ý",
+  "pluginsSuggestCaption": "Hilody chỉ giới thiệu, không tự thêm repository nào.",
+  "pluginsSuggestByHilody": "Của Hilody",
+  "pluginsSuggestThirdParty": "Bên thứ ba",
+  "pluginsSuggestPlugins": "Plugin",
+  "pluginsSuggestSkins": "Skin",
+  "pluginsSuggestPluginsAndSkins": "Plugin, skin",
+  "pluginsSuggestAdd": "Thêm repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "Chưa có repository nào có plugin",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",
@@ -12945,10 +12961,6 @@
   },
   "skinsFilterReset": "Đặt lại",
   "skinsNoRepoBody": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "skinsSuggestHilodySubtitle": "Gợi ý · skin do Hilody làm",
-  "skinsSuggestHilodySemantics": "Thêm repository Hilody skin",
-  "skinsAddedHilodyRepo": "Đã thêm repository Hilody.",
   "skinsPreviewTitle": "Xem thử",
   "skinsPreviewLoadFailed": "Không tải được skin để xem thử.",
   "skinsPreviewFromFile": "Từ tệp {file}",
@@ -13411,5 +13423,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "Chưa có repository nào có skin",
+  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin."
 }

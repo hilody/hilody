@@ -1,14 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show Locale, Size;
+import 'package:flutter/widgets.dart' show Locale, Size, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
 import 'package:hilody/src/plugins/state/store_filter.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
+import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/store/store_actions.dart';
 import 'package:hilody/src/screens/plugins/store/store_filter_toggles.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -445,6 +448,33 @@ void main() {
   });
 
   group('no repository', () {
+    for (final (what, live) in [
+      ('nothing installed', const <PluginRow>[]),
+      ('a plugin from a file', [liveRow('f', name: 'Mine', origin: 'file')]),
+    ]) {
+      testWidgets('$what: only the plugin suggestion, under the card', (
+        tester,
+      ) async {
+        await pumpPlugins(
+          tester,
+          StoreFixture(
+            live: live,
+            items: [
+              if (live.isNotEmpty)
+                itemOf('f', StoreItemState.installed, name: 'Mine'),
+            ],
+            suggestions: builtInSuggestedRepos,
+          ),
+        );
+        expect(find.byType(RepoSuggestionRow), findsOneWidget);
+        expect(find.text('Hilody Plugins'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.byType(RepoSuggestionRow)).dy,
+          greaterThan(tester.getBottomLeft(find.text('Add repository')).dy),
+        );
+      });
+    }
+
     testWidgets('nothing at all: only the guide card, no search', (
       tester,
     ) async {
@@ -801,6 +831,9 @@ void main() {
       await pumpPlugins(tester, _full(), size: _wide);
       expect(find.byType(RefreshIndicator), findsNothing);
 
+      // A second container under the same scope would never get the frames
+      // that dispose its providers: unmount the first tree.
+      await tester.pumpWidget(const SizedBox.shrink());
       await pumpPlugins(tester, StoreFixture(), size: const Size(400, 900));
       expect(find.byType(RefreshIndicator), findsNothing);
     });
@@ -834,7 +867,7 @@ void main() {
           ],
         );
         await pumpPlugins(tester, fixture);
-        expect(find.text('No repository yet'), findsOneWidget);
+        expect(find.text('No repository with plugins yet'), findsOneWidget);
         expect(find.byType(KFilterField), findsNothing);
         expect(find.textContaining('Hilody Skins'), findsNothing);
         expect(find.text('Retry'), findsNothing);
