@@ -29,7 +29,11 @@ class SavedQueuePage extends ConsumerWidget {
     if (detail == null) {
       return async.hasValue
           ? const SavedQueueNotFound()
-          : SavedQueuePending(failed: async.hasError);
+          : SavedQueuePending(
+              onRetry: async.hasError
+                  ? () => ref.invalidate(savedQueueDetailProvider(uid))
+                  : null,
+            );
     }
     final info = detail.summary.savedQueue;
     if (info == null) return const SavedQueueNotFound();

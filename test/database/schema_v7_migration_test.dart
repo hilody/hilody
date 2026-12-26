@@ -69,7 +69,7 @@ void main() {
       addTearDown(db.close);
       await db.openedConnection();
 
-      expect(AppDatabase.currentSchemaVersion, 8);
+      expect(AppDatabase.currentSchemaVersion, 9);
       await db.verifySchemaMatchesReference();
       expect(await rows(db, 'SELECT title FROM tracks'), [
         {'title': 'Song'},
@@ -110,6 +110,7 @@ void main() {
     addTearDown(old.close);
     final actual = await dumpSchema(old);
     expected.remove('table:ai_skills');
+    expected.remove('table:ai_store_skills');
     expect(actual.keys.toSet(), expected.keys.toSet());
     expect(
       {

@@ -382,11 +382,36 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Cập nhật'), findsNothing);
+    expect(find.text('Cập nhật').hitTestable(), findsNothing);
     expect(find.bySemanticsLabel('Đang xử lý'), findsOneWidget);
     await tester.tap(find.byType(TextButton), warnIfMissed: false);
     expect(taps, 0);
   });
+
+  for (final prominent in [false, true]) {
+    testWidgets('a working action keeps its width (prominent: $prominent)', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      Widget strip(bool busy) => host(
+        KInlineNotice(
+          icon: KIcons.info,
+          message: 'm',
+          actionLabel: 'Cập nhật',
+          onAction: () {},
+          actionBusy: busy,
+          prominentAction: prominent,
+        ),
+        reduceMotion: true,
+      );
+      final button = find.byType(prominent ? FilledButton : TextButton);
+      await tester.pumpWidget(strip(false));
+      final width = tester.getSize(button).width;
+      await tester.pumpWidget(strip(true));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(button).width, width);
+    });
+  }
 
   testWidgets('prominentAction draws a filled button that still presses', (
     tester,

@@ -2,6 +2,8 @@ import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter/widgets.dart' show IconData;
 import 'package:go_router/go_router.dart';
+import 'package:hilody_webdav/hilody_webdav.dart';
+import 'package:hilody_subsonic/hilody_subsonic.dart';
 
 import '../../l10n/gen/app_localizations.dart';
 import '../extension/hilody_extension.dart';
@@ -9,8 +11,6 @@ import '../extension/state/extension_registry.dart';
 import '../extension/state/registry_entries.dart';
 import '../library/state/cloud/cloud_account_states_impl.dart'
     show AccountPrefill;
-import '../storage/data/subsonic/subsonic_source.dart';
-import '../storage/data/webdav/webdav_source.dart';
 import 'ui/cloud/accounts/account_form_page.dart';
 import 'ui/cloud/cloud_kinds.dart';
 import 'ui/cloud/cloud_routes.dart';

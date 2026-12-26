@@ -368,12 +368,6 @@ abstract class AppLocalizations {
   /// **'Search your music'**
   String get searchFieldLabel;
 
-  /// No description provided for @searchShowAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Show all'**
-  String get searchShowAll;
-
   /// No description provided for @searchAll.
   ///
   /// In en, this message translates to:
@@ -1715,7 +1709,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackNoticeRetry;
 
   /// No description provided for @playbackNoticeOpenSettings.
@@ -2497,7 +2491,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackEqHeadphonesRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get playbackEqHeadphonesRetry;
 
   /// No description provided for @playbackNoticePausedSilence.
@@ -3229,7 +3223,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get libraryRetry;
 
   /// No description provided for @libraryPermissionMissing.
@@ -15056,7 +15050,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get pluginsRetry;
 
   /// No description provided for @pluginsOfflineTitle.
@@ -15209,11 +15203,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 skin} other{{count} skins}}'**
   String pluginsRepoSkinCount(int count);
 
-  /// No description provided for @pluginsRepoCounts.
+  /// No description provided for @pluginsRepoSkillCount.
   ///
   /// In en, this message translates to:
-  /// **'{plugins} · {skins}'**
-  String pluginsRepoCounts(String plugins, String skins);
+  /// **'{count, plural, one{1 skill} other{{count} skills}}'**
+  String pluginsRepoSkillCount(int count);
 
   /// No description provided for @pluginsRepoLastError.
   ///
@@ -15374,7 +15368,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRemoveRepoBody.
   ///
   /// In en, this message translates to:
-  /// **'Plugins already installed from this repository are kept, but they will no longer get updates.'**
+  /// **'Everything already installed from this repository is kept, but it will no longer get updates.'**
   String get pluginsRemoveRepoBody;
 
   /// No description provided for @pluginsRemoveRepoConfirm.
@@ -17139,6 +17133,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics'**
   String pluginsDataSavedLyricsMisses(int count);
+
+  /// No description provided for @pluginsSuggestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get pluginsSuggestTitle;
+
+  /// No description provided for @pluginsSuggestCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody only suggests. It never adds a repository by itself.'**
+  String get pluginsSuggestCaption;
+
+  /// No description provided for @pluginsSuggestByHilody.
+  ///
+  /// In en, this message translates to:
+  /// **'By Hilody'**
+  String get pluginsSuggestByHilody;
+
+  /// No description provided for @pluginsSuggestThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Third party'**
+  String get pluginsSuggestThirdParty;
+
+  /// No description provided for @pluginsSuggestPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'plugins'**
+  String get pluginsSuggestPlugins;
+
+  /// No description provided for @pluginsSuggestSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'skins'**
+  String get pluginsSuggestSkins;
+
+  /// No description provided for @pluginsSuggestSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'skills'**
+  String get pluginsSuggestSkills;
+
+  /// No description provided for @pluginsSuggestAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add repository {name}'**
+  String pluginsSuggestAdd(String name);
+
+  /// No description provided for @pluginsNoRepoWithPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with plugins yet'**
+  String get pluginsNoRepoWithPlugins;
 
   /// No description provided for @pluginsWebClose.
   ///
@@ -19852,6 +19900,12 @@ abstract class AppLocalizations {
   /// **'Manage skills'**
   String get aiChatSkillManage;
 
+  /// No description provided for @aiChatSkillStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the store'**
+  String get aiChatSkillStore;
+
   /// No description provided for @aiChatSkillManageMore.
   ///
   /// In en, this message translates to:
@@ -20614,7 +20668,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetHistRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get aiSetHistRetry;
 
   /// No description provided for @aiSetHistCount.
@@ -21388,7 +21442,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillImport.
   ///
   /// In en, this message translates to:
-  /// **'Import from a file (.md)…'**
+  /// **'Import from a file (.md, .zip)…'**
   String get aiSetSkillImport;
 
   /// No description provided for @aiSetSkillImpFileType.
@@ -21538,7 +21592,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillImpErrNotMd.
   ///
   /// In en, this message translates to:
-  /// **'“{file}” is not an .md file.'**
+  /// **'“{file}” is not an .md or .zip file.'**
   String aiSetSkillImpErrNotMd(String file);
 
   /// No description provided for @aiSetSkillImpErrRead.
@@ -21552,6 +21606,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'“{file}” is larger than 64 KB, so Hilody does not read it.'**
   String aiSetSkillImpErrBig(String file);
+
+  /// No description provided for @aiSetSkillImpIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else is imported.'**
+  String aiSetSkillImpIgnored(int count);
+
+  /// No description provided for @aiSetSkillImpErrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” holds code ({entry}). A skill is only instructions and runs no code. If this is a plugin, install it in Settings › Plugins.'**
+  String aiSetSkillImpErrCode(String file, String entry);
+
+  /// No description provided for @aiSetSkillImpErrNoMd.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” has no SKILL.md at the top or in a single folder.'**
+  String aiSetSkillImpErrNoMd(String file);
+
+  /// No description provided for @aiSetSkillImpErrZipBig.
+  ///
+  /// In en, this message translates to:
+  /// **'“{file}” is too large: at most 1 MB, and SKILL.md at most 64 KB.'**
+  String aiSetSkillImpErrZipBig(String file);
+
+  /// No description provided for @aiSetSkillImpErrZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the zip “{file}”.'**
+  String aiSetSkillImpErrZip(String file);
 
   /// No description provided for @aiSetSkillImpErrUtf8.
   ///
@@ -21661,6 +21745,348 @@ abstract class AppLocalizations {
   /// **'Something went wrong. “{name}” was not exported.'**
   String aiSetSkillExpErrOther(String name);
 
+  /// No description provided for @aiSetStoreByline.
+  ///
+  /// In en, this message translates to:
+  /// **'version {version}'**
+  String aiSetStoreByline(int version);
+
+  /// No description provided for @aiSetStoreFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {repository}'**
+  String aiSetStoreFrom(String repository);
+
+  /// No description provided for @aiSetStoreToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools it uses'**
+  String get aiSetStoreToolsTitle;
+
+  /// No description provided for @aiSetStoreToolOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only · sends search words to your enabled music sources'**
+  String get aiSetStoreToolOnline;
+
+  /// No description provided for @aiSetStoreDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sent along'**
+  String get aiSetStoreDataTitle;
+
+  /// No description provided for @aiSetStoreShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get aiSetStoreShowAll;
+
+  /// No description provided for @aiSetStoreFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'The author’s words, sent with your message when you pick this skill. Every change still follows the conversation’s permissions.'**
+  String get aiSetStoreFoot;
+
+  /// No description provided for @aiSetStoreInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get aiSetStoreInstall;
+
+  /// No description provided for @aiSetStoreInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing…'**
+  String get aiSetStoreInstalling;
+
+  /// No description provided for @aiSetStoreUpdating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get aiSetStoreUpdating;
+
+  /// No description provided for @aiSetStoreLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the skill'**
+  String get aiSetStoreLoading;
+
+  /// No description provided for @aiSetStoreLoadNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t download the skill’s instructions.'**
+  String get aiSetStoreLoadNetwork;
+
+  /// No description provided for @aiSetStoreLoadFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.'**
+  String get aiSetStoreLoadFile;
+
+  /// No description provided for @aiSetStoreLoadUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.'**
+  String get aiSetStoreLoadUnusable;
+
+  /// No description provided for @aiSetStoreLoadStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on this device, so the skill couldn’t be read.'**
+  String get aiSetStoreLoadStorage;
+
+  /// No description provided for @aiSetStoreSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the chat’s “/”'**
+  String get aiSetStoreSlash;
+
+  /// No description provided for @aiSetStoreRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skill'**
+  String get aiSetStoreRemove;
+
+  /// No description provided for @aiSetStoreCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a copy to edit'**
+  String get aiSetStoreCopy;
+
+  /// No description provided for @aiSetStoreRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{name}”?'**
+  String aiSetStoreRemoveTitle(String name);
+
+  /// No description provided for @aiSetStoreRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The skill is deleted from this device. Messages that used it still show its name; copies you made to edit are kept.'**
+  String get aiSetStoreRemoveBody;
+
+  /// No description provided for @aiSetStoreRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get aiSetStoreRemoveConfirm;
+
+  /// No description provided for @aiSetStoreReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The new version changes:'**
+  String get aiSetStoreReviewTitle;
+
+  /// No description provided for @aiSetStoreReviewTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses more tools: {items}'**
+  String aiSetStoreReviewTools(String items);
+
+  /// No description provided for @aiSetStoreReviewData.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends more data: {items}'**
+  String aiSetStoreReviewData(String items);
+
+  /// No description provided for @aiSetStoreReviewInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'The instructions for the AI changed.'**
+  String get aiSetStoreReviewInstructions;
+
+  /// No description provided for @aiSetStoreReviewMore.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String aiSetStoreReviewMore(int count);
+
+  /// No description provided for @aiSetStoreInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed “{name}” · type “/” in chat to use it'**
+  String aiSetStoreInstalled(String name);
+
+  /// No description provided for @aiSetStoreUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated “{name}”.'**
+  String aiSetStoreUpdated(String name);
+
+  /// No description provided for @aiSetStoreRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{name}”.'**
+  String aiSetStoreRemoved(String name);
+
+  /// No description provided for @aiSetStoreUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update “{name}”: {reason}'**
+  String aiSetStoreUpdateFailed(String name, String reason);
+
+  /// No description provided for @aiSetStoreReasonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'couldn’t get the right file from the repository'**
+  String get aiSetStoreReasonFile;
+
+  /// No description provided for @aiSetStoreReasonUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can’t use this new version'**
+  String get aiSetStoreReasonUnusable;
+
+  /// No description provided for @aiSetStoreInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t install “{name}”: couldn’t save'**
+  String aiSetStoreInstallFailed(String name);
+
+  /// No description provided for @aiSetStoreRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove “{name}”.'**
+  String aiSetStoreRemoveFailed(String name);
+
+  /// No description provided for @aiSetStoreGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” just changed or is no longer there.'**
+  String aiSetStoreGone(String name);
+
+  /// No description provided for @aiSetStoreLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is already the latest version.'**
+  String aiSetStoreLatest(String name);
+
+  /// No description provided for @aiSetStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill store'**
+  String get aiSetStoreTitle;
+
+  /// No description provided for @aiSetStoreSection.
+  ///
+  /// In en, this message translates to:
+  /// **'From the store'**
+  String get aiSetStoreSection;
+
+  /// No description provided for @aiSetStoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get aiSetStoreButton;
+
+  /// No description provided for @aiSetStoreSectionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills installed from the store.'**
+  String get aiSetStoreSectionEmpty;
+
+  /// No description provided for @aiSetStoreRowNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New version'**
+  String get aiSetStoreRowNew;
+
+  /// No description provided for @aiSetStoreSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, description, author'**
+  String get aiSetStoreSearchHint;
+
+  /// No description provided for @aiSetStoreNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 skill needs a newer Hilody} other{{count} skills need a newer Hilody}}'**
+  String aiSetStoreNewer(int count);
+
+  /// No description provided for @aiSetStoreNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill is only instructions for the AI and runs no code. Every change still follows the permissions of the chat.'**
+  String get aiSetStoreNote;
+
+  /// No description provided for @aiSetStoreNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skills.'**
+  String get aiSetStoreNoMatch;
+
+  /// No description provided for @aiSetStoreOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No network. Showing installed skills only.'**
+  String get aiSetStoreOffline;
+
+  /// No description provided for @aiSetStoreListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the skill list.'**
+  String get aiSetStoreListFailed;
+
+  /// No description provided for @aiSetStoreFilterTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get aiSetStoreFilterTools;
+
+  /// No description provided for @aiSetStoreShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Showing 1 skill} other{Showing {count} skills}}'**
+  String aiSetStoreShowing(int count);
+
+  /// No description provided for @aiSetStoreNoRepoWithSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository has skills yet'**
+  String get aiSetStoreNoRepoWithSkills;
+
+  /// No description provided for @aiSetStoreNoRepoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.'**
+  String get aiSetStoreNoRepoBody;
+
+  /// No description provided for @aiSetStoreNoRepoBodySuggest.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.'**
+  String get aiSetStoreNoRepoBodySuggest;
+
+  /// No description provided for @aiSetStoreReposFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.'**
+  String get aiSetStoreReposFooter;
+
+  /// No description provided for @aiSetStoreAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Updated 1 skill} other{Updated {count} skills}}'**
+  String aiSetStoreAllDone(int count);
+
+  /// No description provided for @aiSetStoreAllDoneAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Updated 1 skill.} other{Updated {count} skills.}}'**
+  String aiSetStoreAllDoneAlone(int count);
+
+  /// No description provided for @aiSetStoreAllReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 needs review before updating} other{{count} need review before updating}}'**
+  String aiSetStoreAllReview(int count);
+
+  /// No description provided for @aiSetStoreAllFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 skill failed} other{{count} skills failed}}'**
+  String aiSetStoreAllFailed(int count);
+
   /// No description provided for @onlineTitle.
   ///
   /// In en, this message translates to:
@@ -21706,7 +22132,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get onlineRetry;
 
   /// No description provided for @onlineRetryIn.
@@ -23617,6 +24043,48 @@ abstract class AppLocalizations {
   /// **'Root folder'**
   String get cloudRootFolder;
 
+  /// No description provided for @cloudUnsupportedAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported accounts'**
+  String get cloudUnsupportedAccounts;
+
+  /// No description provided for @cloudUnsupportedAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported account'**
+  String get cloudUnsupportedAccount;
+
+  /// No description provided for @cloudUnsupportedListIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support the types of account below. Their songs are kept.'**
+  String get cloudUnsupportedListIntro;
+
+  /// No description provided for @cloudUnsupportedIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Hilody doesn’t support this type of account. Its songs are kept. The sign-in details stay on this device until you delete the account.'**
+  String get cloudUnsupportedIntro;
+
+  /// No description provided for @cloudStoredKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Type: {kind}'**
+  String cloudStoredKind(String kind);
+
+  /// No description provided for @cloudDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting…'**
+  String get cloudDeleting;
+
+  /// No description provided for @cloudRetainedUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked songs and songs in playlists stay, dimmed. History keeps song titles.'**
+  String get cloudRetainedUnsupported;
+
   /// Text button at the right of the seek bar style section heading that opens the skin store.
   ///
   /// In en, this message translates to:
@@ -24030,30 +24498,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.'**
   String get skinsNoRepoBody;
-
-  /// Title of the dashed suggestion row to add the official Hilody skin repository.
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody skin'**
-  String get skinsSuggestHilodyTitle;
-
-  /// Subtitle of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Suggestion · skins made by Hilody'**
-  String get skinsSuggestHilodySubtitle;
-
-  /// Accessible label of the dashed Hilody skin repository suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Hilody skin repository'**
-  String get skinsSuggestHilodySemantics;
-
-  /// SnackBar after adding the Hilody skin repository from the suggestion row.
-  ///
-  /// In en, this message translates to:
-  /// **'Added Hilody repository.'**
-  String get skinsAddedHilodyRepo;
 
   /// Page title of the skin preview screen.
   ///
@@ -24600,6 +25044,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This skin has a broken file ({asset}), so it can\'t be exported.'**
   String skinsPreviewExportBrokenAsset(String asset);
+
+  /// No description provided for @skinsNoRepoWithSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'No repository with skins yet'**
+  String get skinsNoRepoWithSkins;
+
+  /// No description provided for @skinsNoRepoBodyAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust.'**
+  String get skinsNoRepoBodyAlone;
 }
 
 class _AppLocalizationsDelegate

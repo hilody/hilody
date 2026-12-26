@@ -848,7 +848,10 @@ void main() {
           tester.getTopLeft(said).dy,
           greaterThan(tester.getTopLeft(e.row('1989')).dy),
         );
-        expect(find.text('Try again'), retry ? findsOneWidget : findsNothing);
+        expect(
+          find.widgetWithText(KErrorAction, 'Try again'),
+          retry ? findsOneWidget : findsNothing,
+        );
         if (!retry) return;
         await tester.pump(songLookupGap);
         await e.tap(find.text('Try again'));

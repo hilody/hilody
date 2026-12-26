@@ -80,6 +80,9 @@ void showAppSnackBar(
 /// [showAppSnackBar] on a [ScaffoldMessengerState] captured earlier, for
 /// callers that show it after an await when their context may be gone.
 ///
+/// With a null or unmounted [messenger] nothing is shown: null comes back and
+/// [onClosedWithoutAction] runs at once.
+///
 /// [wrapContent] puts the message text inside another widget (a caller that
 /// needs to know when the toast is built). [hideCurrent] false leaves the toast
 /// on screen alone, for a caller that already removed its own. [persistent]
@@ -89,8 +92,8 @@ void showAppSnackBar(
 /// [onSecondAction]). Both then sit, in that order, with the close icon on
 /// their own row under the message, and either one closes the bar with
 /// [SnackBarClosedReason.action].
-ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
-  ScaffoldMessengerState messenger,
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
+  ScaffoldMessengerState? messenger,
   String message, {
   String? actionLabel,
   VoidCallback? onAction,
@@ -102,6 +105,11 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   String? secondActionLabel,
   VoidCallback? onSecondAction,
 }) {
+  if (messenger == null || !messenger.mounted) {
+    // No bar means no Undo: what waits for the bar to close runs now.
+    onClosedWithoutAction?.call();
+    return null;
+  }
   final hasAction = actionLabel != null && onAction != null;
   assert((secondActionLabel == null) == (onSecondAction == null));
   assert(secondActionLabel == null || (persistent && hasAction));

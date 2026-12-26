@@ -21,7 +21,7 @@ import 'package:hilody/src/library/ui/menus/group_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
 import 'package:hilody/src/library/ui/menus/selection_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';

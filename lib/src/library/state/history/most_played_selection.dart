@@ -46,7 +46,8 @@ class MostPlayedState {
   bool get loading => data == null && error == null;
 }
 
-final _mostPlayedReadProvider = FutureProvider.autoDispose<MostPlayed>((
+/// The read behind [mostPlayedProvider]; invalidate it to read again.
+final mostPlayedReadProvider = FutureProvider.autoDispose<MostPlayed>((
   ref,
 ) async {
   final store = ref.read(historyStoreProvider);
@@ -71,7 +72,7 @@ final _mostPlayedReadProvider = FutureProvider.autoDispose<MostPlayed>((
 });
 
 final mostPlayedProvider = Provider.autoDispose<MostPlayedState>((ref) {
-  final read = ref.watch(_mostPlayedReadProvider);
+  final read = ref.watch(mostPlayedReadProvider);
   final data = read.value;
   // A failed read is an error even when an earlier range's list is still
   // held: that list must not pass for the current one.

@@ -7,12 +7,16 @@ import 'package:hilody_source_api/hilody_source_api.dart'
 import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: type AppDatabase, from the SongLyricsEntry interface
 import '../../database/app_database.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../library/ui/menus/song_lyrics_entry.dart';
 import '../../media/domain/track_id.dart';
+// reuse-ok: ui-no-data: query watchLyricsFacts, for the row subtitle
 import '../data/lyrics_facts_query.dart';
+// reuse-ok: ui-no-data: rows.pickOfRow: maps the kept row to a pick
 import '../data/online/online_row_mapper.dart' as rows;
+// reuse-ok: ui-no-data: PinStore: reads and watches the kept online copy
 import '../data/online/pin_store.dart';
 import '../domain/online/online_rows.dart';
 import '../state/online/online_lookup_providers.dart';

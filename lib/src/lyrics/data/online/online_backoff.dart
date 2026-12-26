@@ -1,3 +1,5 @@
+import '../../../plugins/domain/net/plugin_fetch_rules.dart'
+    show maxRetryAfter, minRetryAfter;
 import '../../domain/online/lyrics_source.dart';
 
 /// Shortest pause after a failed lookup of a source.
@@ -5,10 +7,6 @@ const minBackoff = Duration(seconds: 60);
 
 /// Largest share of the wait added at random, so clients do not retry in step.
 const maxBackoffJitter = 0.3;
-
-/// A service's own wait request is kept within these bounds.
-const minRetryAfter = Duration(seconds: 1);
-const maxRetryAfter = Duration(minutes: 15);
 
 /// Failures of one source over shown lyrics after which it rests for the song.
 const maxTriesOverLyrics = 3;

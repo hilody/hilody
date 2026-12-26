@@ -8,6 +8,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 import 'package:hilody/src/ai/domain/variables/variable_values.dart';
@@ -66,6 +67,29 @@ class _Counted extends AiSkill {
     return super.instructions;
   }
 }
+
+StoreSkill _installed(
+  String id,
+  String name, {
+  required String author,
+  bool showInSlash = true,
+}) => StoreSkill(
+  skill: AiSkill(
+    id: id,
+    source: SkillSource.store,
+    name: name,
+    author: author,
+    description: 'About',
+    instructions: 'Do it.',
+    tools: const [],
+    showInSlash: showInSlash,
+  ),
+  skillId: id,
+  repoUrl: 'r',
+  version: 1,
+  size: 1,
+  sha256: 'h',
+);
 
 class _Song extends Notifier<int> {
   @override
@@ -175,6 +199,29 @@ void main() {
     expect(_choice(s), SkillChoice.skill(_run.id));
     expect(_chip(_run.name), findsOneWidget);
     expect(s.sends, isEmpty);
+  });
+
+  testWidgets('"/" lists both kinds; a shared name shows the author', (
+    t,
+  ) async {
+    final s = await _pump(t, size: _phone, skills: [_run]);
+    s.container.read(fakeStoreSkillsProvider.notifier).set([
+      _installed('s1', 'nhac chay bo', author: 'minhtune'),
+      _installed('s2', 'Nhạc đêm', author: 'lan'),
+      _installed('s3', 'Nhạc ẩn', author: 'lan', showInSlash: false),
+    ]);
+    await t.pump();
+    await _type(t, '/nhac');
+
+    expect(_row('minhtune · About'), findsOneWidget);
+    expect(_row(_run.description), findsOneWidget);
+    expect(_row('About'), findsOneWidget);
+    expect(_row('Nhạc ẩn'), findsNothing);
+
+    await t.tap(byAnyIconButton(l10n.aiChatSkillButtonTooltip));
+    await t.pumpAndSettle();
+    expect(find.text('Nhạc ẩn'), findsOneWidget);
+    expect(find.text('minhtune · About'), findsWidgets);
   });
 
   testWidgets('text an input method is composing filters the list', (t) async {
@@ -378,6 +425,16 @@ void main() {
     await t.tap(find.text('Manage skills'));
     await t.pump();
     expect(s.host.calls, ['openSettings /settings/ai/skills']);
+    await _settle(t);
+    expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
+  });
+
+  testWidgets('the store button opens the skill store', (t) async {
+    final s = await _pump(t);
+    await _type(t, '/');
+    await t.tap(find.text('Find in the store'));
+    await t.pump();
+    expect(s.host.calls, ['openSettings $aiSettingsSkillStoreLocation']);
     await _settle(t);
     expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
   });

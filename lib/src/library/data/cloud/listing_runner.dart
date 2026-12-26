@@ -8,7 +8,6 @@ import '../../../database/database.dart' hide TrackEdits;
 import '../../../database/remote_library_folders.dart';
 import '../../../database/track_relocate.dart';
 import '../../../media/domain/library_keys.dart';
-import '../../../platform/domain/local_audio_catalog.dart';
 import '../../domain/cloud/listing_scope.dart';
 import '../../domain/cloud/move_match.dart';
 import '../../domain/cloud/paged_listing.dart';

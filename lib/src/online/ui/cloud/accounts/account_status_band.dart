@@ -3,8 +3,11 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+import '../cloud_kinds.dart';
 import 'account_row.dart';
+import 'sync_action.dart';
 
 class AccountStatusBand extends ConsumerWidget {
   const AccountStatusBand({
@@ -19,6 +22,12 @@ class AccountStatusBand extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final uid = account.uid;
     final phase = status.phase;
+    final scans =
+        cloudKindOf(
+          ref.watch(extensionRegistryProvider),
+          account.kind,
+        )?.traits.scansIntoLibrary ??
+        false;
     if (phase == SyncPhase.needsLogin) {
       return KInlineNotice(
         icon: KIcons.lockClosed,
@@ -28,27 +37,35 @@ class AccountStatusBand extends ConsumerWidget {
       );
     }
     if (phase == SyncPhase.failed) {
+      // A retry of a source that cannot be used does nothing.
+      final blocked = ref.watch(cloudSourceBlockProvider(account.kind)) != null;
       return KInlineNotice(
         icon: KIcons.serverUnreachable,
         tone: KInlineNoticeTone.error,
         title: l.cloudOffline,
         message: l.cloudReconnect,
-        actionLabel: l.scanSetupRetry,
-        onAction: () {
-          if (account.kind == 'subsonic') {
-            retryCloudAccount(ref, uid);
-          } else {
-            ref.read(cloudSyncProvider).trigger(uid);
-          }
-        },
+        actionLabel: blocked ? null : l.scanSetupRetry,
+        onAction: blocked
+            ? null
+            : () {
+                if (!scans) {
+                  retryCloudAccount(ref, uid);
+                } else {
+                  runSyncAction(
+                    context,
+                    account,
+                    () => ref.read(cloudSyncProvider).trigger(uid),
+                  );
+                }
+              },
       );
     }
-    if (account.kind == 'subsonic' ||
+    if (!scans ||
         phase == SyncPhase.idle ||
         phase == SyncPhase.noLibraryFolders) {
       return const SizedBox.shrink();
     }
-    final label = cloudStatusText(l, account, status);
+    final label = cloudStatusText(l, account, status, scans: scans);
     final running = phase == SyncPhase.enriching;
     final paused = phase == SyncPhase.enrichPaused;
     final total = status.done + (status.pending ?? 0);
@@ -62,10 +79,13 @@ class AccountStatusBand extends ConsumerWidget {
               : paused
               ? l.cloudResume
               : null,
-          onAction: running
-              ? () => ref.read(cloudSyncProvider).pauseEnrich(uid)
-              : paused
-              ? () => ref.read(cloudSyncProvider).resumeEnrich(uid)
+          onAction: running || paused
+              ? () => runSyncAction(context, account, () {
+                  final sync = ref.read(cloudSyncProvider);
+                  return running
+                      ? sync.pauseEnrich(uid)
+                      : sync.resumeEnrich(uid);
+                })
               : null,
         ),
         if (phase == SyncPhase.listing ||

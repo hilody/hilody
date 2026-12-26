@@ -87,8 +87,8 @@ final class UnsafeEntry extends PackageProblem {
   const UnsafeEntry(super.entry);
 }
 
-/// A skin package carries a `.js` file; skins are data only.
-/// The detail is the first script entry (`src/<name>.js`).
+/// A skin or skill zip carries code; both are data only.
+/// The detail is the first such entry (`src/<name>.js`).
 final class CodeNotAllowed extends PackageProblem {
   const CodeNotAllowed(super.entry);
 }
@@ -98,7 +98,8 @@ final class TooManyEntries extends PackageProblem {
   const TooManyEntries() : super('');
 }
 
-/// No `plugin.json` at the top of the package.
+/// No manifest (`plugin.json`, `skin.json`, `SKILL.md`) at the top of the
+/// package.
 final class MissingManifest extends PackageProblem {
   const MissingManifest() : super('');
 }

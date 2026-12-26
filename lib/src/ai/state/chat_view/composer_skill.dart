@@ -9,6 +9,7 @@ import '../../domain/skills/ai_skill.dart';
 import '../ai_conversation_store_provider.dart';
 import '../ai_skill_providers.dart';
 import '../chat_session.dart';
+import '../store_skill_providers.dart';
 
 /// The skill of the latest user message of a conversation (of those below
 /// `beforeSeq` when given). Reloads when the store reports a change.
@@ -71,18 +72,17 @@ final composerSkillOverridesProvider =
     );
 
 /// The skill a message takes: the [choice], else the skill of the [latest]
-/// user message when it is one of the user's; null = no skill.
+/// user message, of the same source; null = no skill.
 AiSkill? activeSkill(
   SkillChoice? choice,
   SkillPart? latest,
   List<AiSkill> skills,
 ) {
-  final id = choice != null
-      ? choice.skillId
-      : latest?.source == SkillSource.user
-      ? latest?.id
-      : null;
-  return skills.firstWhereOrNull((s) => s.id == id);
+  return skills.firstWhereOrNull(
+    (s) => choice != null
+        ? s.id == choice.skillId
+        : s.id == latest?.id && s.source == latest?.source,
+  );
 }
 
 /// [activeSkill] of a conversation, once its reads are in.
@@ -93,7 +93,7 @@ final _skillForProvider = FutureProvider.autoDispose
     ) async {
       final (conversationId, choice) = key;
       if (choice == SkillChoice.none) return null;
-      final skills = ref.watch(aiSkillsProvider.future);
+      final skills = ref.watch(chatSkillsProvider.future);
       SkillPart? latest;
       if (choice == null) {
         latest = await ref.watch(
@@ -121,7 +121,7 @@ AsyncValue<AiSkill?> _skillNow(
     latest = last.value;
     if (latest == null) return const AsyncData(null);
   }
-  final skills = read(aiSkillsProvider);
+  final skills = read(chatSkillsProvider);
   if (skills.hasError) return AsyncError(skills.error!, skills.stackTrace!);
   if (!skills.hasValue) return const AsyncLoading();
   return AsyncData(activeSkill(choice, latest, skills.requireValue));
@@ -136,7 +136,13 @@ Future<AiSkill?> readSkillFor(
   SkillChoice? choice,
 ) async {
   final unseen = _skillNow(ref.read, conversationId, choice).hasError;
-  if (ref.read(aiSkillsProvider).hasError) ref.invalidate(aiSkillsProvider);
+  if (ref.read(chatSkillsProvider).hasError) {
+    // The sources too, or the next read gets the same error from them.
+    ref
+      ..invalidate(aiSkillsProvider)
+      ..invalidate(storeSkillsProvider)
+      ..invalidate(chatSkillsProvider);
+  }
   ref.invalidate(latestUserSkillProvider((conversationId, null)));
   final provider = _skillForProvider((conversationId, choice));
   // Not `ref.listen`: it pauses while nothing listens to the session, and a

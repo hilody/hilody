@@ -116,10 +116,7 @@ class FolderSheetLoading extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox.square(
-          dimension: KSpace.x6,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        const KSpinner(size: KSpace.x6),
         const KGap(KSpace.x2),
         FolderSheetBody(label),
       ],
@@ -282,8 +279,8 @@ class FolderSheetRescanRow extends StatelessWidget {
   );
 }
 
-/// Android is indexing: bold title, an indeterminate bar (a still 40 % bar
-/// with animations off), the scope line and, in the sheet, the line that
+/// Android is indexing: bold title, an indeterminate bar (a still, partly
+/// filled bar with animations off), the scope line and, in the sheet, the line that
 /// closing the sheet does not stop it. No count.
 class RescanProgress extends StatelessWidget {
   const RescanProgress({super.key, this.inSheet = false});
@@ -295,7 +292,6 @@ class RescanProgress extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final still = MediaQuery.disableAnimationsOf(context);
     final muted = TextStyle(color: scheme.onSurfaceVariant);
     return Semantics(
       liveRegion: true,
@@ -316,14 +312,7 @@ class RescanProgress extends StatelessWidget {
                 ),
           ),
           const KGap(KSpace.x2),
-          ClipRRect(
-            borderRadius: KRadius.full,
-            child: LinearProgressIndicator(
-              value: still ? 0.4 : null,
-              minHeight: KSpace.x1,
-              backgroundColor: scheme.secondaryContainer,
-            ),
-          ),
+          const KProgressBar(),
           const KGap(KSpace.x2),
           Text(
             l10n.scanSetupRescanningBody,

@@ -347,6 +347,7 @@ abstract final class KIcons {
 
   /// Cloud: a source that lives online.
   static const IconData cloudAdd = FluentIcons.cloud_add_24_regular;
+  static const IconData cloudDismiss = FluentIcons.cloud_dismiss_24_regular;
   static const IconData cloud = FluentIcons.cloud_24_regular;
 
   /// Cloud account switcher (person + gear).

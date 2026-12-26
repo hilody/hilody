@@ -8,7 +8,7 @@ import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/info/song_details_query.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/card_refs.dart';

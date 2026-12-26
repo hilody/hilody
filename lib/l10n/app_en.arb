@@ -94,7 +94,6 @@
   "downloadFailed": "Download failed. Check your network and try again.",
   "searchFieldHint": "Search songs, albums, artists",
   "searchFieldLabel": "Search your music",
-  "searchShowAll": "Show all",
   "searchAll": "All",
   "searchNoResults": "Nothing found for “{query}”.",
   "@searchNoResults": {
@@ -668,7 +667,7 @@
     }
   },
   "playbackQueueEmpty": "The queue is empty",
-  "playbackNoticeRetry": "Retry",
+  "playbackNoticeRetry": "Try again",
   "playbackNoticeOpenSettings": "Open settings",
   "playbackNoticeFailedLink": "Could not play “{title}”: {source} returned no stream link ({code})",
   "@playbackNoticeFailedLink": {
@@ -1154,7 +1153,7 @@
   "playbackEqHeadphonesEarbud": "Earbud",
   "playbackEqHeadphonesFetching": "Loading numbers…",
   "playbackEqHeadphonesFailed": "Could not load the numbers for these headphones.",
-  "playbackEqHeadphonesRetry": "Retry",
+  "playbackEqHeadphonesRetry": "Try again",
   "playbackNoticePausedSilence": "Paused because the sound is off",
   "playbackNoticeSettings": "Settings",
   "libraryTabSongs": "Songs",
@@ -1542,7 +1541,7 @@
       }
     }
   },
-  "libraryRetry": "Retry",
+  "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
   "libraryNotFoundTitle": "Not found",
@@ -7889,7 +7888,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -7936,14 +7935,11 @@
       }
     }
   },
-  "pluginsRepoCounts": "{plugins} · {skins}",
-  "@pluginsRepoCounts": {
+  "pluginsRepoSkillCount": "{count, plural, one{1 skill} other{{count} skills}}",
+  "@pluginsRepoSkillCount": {
     "placeholders": {
-      "plugins": {
-        "type": "String"
-      },
-      "skins": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -8011,7 +8007,7 @@
       }
     }
   },
-  "pluginsRemoveRepoBody": "Plugins already installed from this repository are kept, but they will no longer get updates.",
+  "pluginsRemoveRepoBody": "Everything already installed from this repository is kept, but it will no longer get updates.",
   "pluginsRemoveRepoConfirm": "Remove",
   "pluginsRemoveRepoFailed": "Couldn't remove {name}",
   "@pluginsRemoveRepoFailed": {
@@ -9067,6 +9063,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Suggested",
+  "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
+  "pluginsSuggestByHilody": "By Hilody",
+  "pluginsSuggestThirdParty": "Third party",
+  "pluginsSuggestPlugins": "plugins",
+  "pluginsSuggestSkins": "skins",
+  "pluginsSuggestSkills": "skills",
+  "pluginsSuggestAdd": "Add repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet",
   "pluginsWebClose": "Close",
   "pluginsWebReload": "Reload",
   "pluginsWebStop": "Stop loading",
@@ -11277,6 +11289,8 @@
   "@aiChatSkillNone": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
+  "aiChatSkillStore": "Find in the store",
+  "@aiChatSkillStore": {},
   "aiChatSkillManageMore": "Manage skills…",
   "@aiChatSkillManageMore": {},
   "aiChatSkillBroken": "Bad variable · fix it in Settings",
@@ -11703,7 +11717,7 @@
   "aiSetHistLoading": "Reading chat history…",
   "aiSetHistErrorTitle": "Could not read chat history",
   "aiSetHistErrorDesc": "The count and size are not available. Delete all still works.",
-  "aiSetHistRetry": "Retry",
+  "aiSetHistRetry": "Try again",
   "aiSetHistCount": "{count, plural, one{{count} conversation · {size} MB} other{{count} conversations · {size} MB}}",
   "@aiSetHistCount": {
     "placeholders": {
@@ -12085,7 +12099,7 @@
   "aiSetSkillReloadBody": "Loading the stored skill drops what you changed.",
   "aiSetSkillReload": "Reload",
   "aiSetSkillReloadKeep": "Keep editing",
-  "aiSetSkillImport": "Import from a file (.md)…",
+  "aiSetSkillImport": "Import from a file (.md, .zip)…",
   "aiSetSkillImpFileType": "Skill files",
   "aiSetSkillImpTitle": "Import the skill “{name}”?",
   "@aiSetSkillImpTitle": {
@@ -12148,7 +12162,7 @@
     }
   },
   "aiSetSkillImpErrTitle": "Could not import the skill",
-  "aiSetSkillImpErrNotMd": "“{file}” is not an .md file.",
+  "aiSetSkillImpErrNotMd": "“{file}” is not an .md or .zip file.",
   "@aiSetSkillImpErrNotMd": {
     "placeholders": {
       "file": {
@@ -12166,6 +12180,49 @@
   },
   "aiSetSkillImpErrBig": "“{file}” is larger than 64 KB, so Hilody does not read it.",
   "@aiSetSkillImpErrBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpIgnored": "The zip holds {count, plural, one{{count} other file} other{{count} other files}}. Hilody reads only SKILL.md, so nothing else is imported.",
+  "@aiSetSkillImpIgnored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpErrCode": "“{file}” holds code ({entry}). A skill is only instructions and runs no code. If this is a plugin, install it in Settings › Plugins.",
+  "@aiSetSkillImpErrCode": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrNoMd": "“{file}” has no SKILL.md at the top or in a single folder.",
+  "@aiSetSkillImpErrNoMd": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZipBig": "“{file}” is too large: at most 1 MB, and SKILL.md at most 64 KB.",
+  "@aiSetSkillImpErrZipBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZip": "Could not read the zip “{file}”.",
+  "@aiSetSkillImpErrZip": {
     "placeholders": {
       "file": {
         "type": "String"
@@ -12270,6 +12327,210 @@
       }
     }
   },
+  "aiSetStoreByline": "version {version}",
+  "@aiSetStoreByline": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreFrom": "From {repository}",
+  "@aiSetStoreFrom": {
+    "placeholders": {
+      "repository": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreToolsTitle": "Tools it uses",
+  "aiSetStoreToolOnline": "Read only · sends search words to your enabled music sources",
+  "aiSetStoreDataTitle": "Data sent along",
+  "aiSetStoreShowAll": "Show all",
+  "aiSetStoreFoot": "The author’s words, sent with your message when you pick this skill. Every change still follows the conversation’s permissions.",
+  "aiSetStoreInstall": "Install",
+  "aiSetStoreInstalling": "Installing…",
+  "aiSetStoreUpdating": "Updating…",
+  "aiSetStoreLoading": "Loading the skill",
+  "aiSetStoreLoadNetwork": "Couldn’t download the skill’s instructions.",
+  "aiSetStoreLoadFile": "Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.",
+  "aiSetStoreLoadUnusable": "Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.",
+  "aiSetStoreLoadStorage": "Something went wrong on this device, so the skill couldn’t be read.",
+  "aiSetStoreSlash": "Show in the chat’s “/”",
+  "aiSetStoreRemove": "Remove skill",
+  "aiSetStoreCopy": "Make a copy to edit",
+  "aiSetStoreRemoveTitle": "Remove “{name}”?",
+  "@aiSetStoreRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveBody": "The skill is deleted from this device. Messages that used it still show its name; copies you made to edit are kept.",
+  "aiSetStoreRemoveConfirm": "Remove",
+  "aiSetStoreReviewTitle": "The new version changes:",
+  "aiSetStoreReviewTools": "Uses more tools: {items}",
+  "@aiSetStoreReviewTools": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewData": "Sends more data: {items}",
+  "@aiSetStoreReviewData": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewInstructions": "The instructions for the AI changed.",
+  "aiSetStoreReviewMore": "and {count} more",
+  "@aiSetStoreReviewMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreInstalled": "Installed “{name}” · type “/” in chat to use it",
+  "@aiSetStoreInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdated": "Updated “{name}”.",
+  "@aiSetStoreUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoved": "Removed “{name}”.",
+  "@aiSetStoreRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdateFailed": "Couldn’t update “{name}”: {reason}",
+  "@aiSetStoreUpdateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReasonFile": "couldn’t get the right file from the repository",
+  "aiSetStoreReasonUnusable": "Hilody can’t use this new version",
+  "aiSetStoreInstallFailed": "Couldn’t install “{name}”: couldn’t save",
+  "@aiSetStoreInstallFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveFailed": "Couldn’t remove “{name}”.",
+  "@aiSetStoreRemoveFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreGone": "“{name}” just changed or is no longer there.",
+  "@aiSetStoreGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreLatest": "“{name}” is already the latest version.",
+  "@aiSetStoreLatest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreTitle": "Skill store",
+  "aiSetStoreSection": "From the store",
+  "@aiSetStoreSection": {},
+  "aiSetStoreButton": "Store",
+  "@aiSetStoreButton": {},
+  "aiSetStoreSectionEmpty": "No skills installed from the store.",
+  "@aiSetStoreSectionEmpty": {},
+  "aiSetStoreRowNew": "New version",
+  "@aiSetStoreRowNew": {},
+  "aiSetStoreSearchHint": "Search name, description, author",
+  "aiSetStoreNewer": "{count, plural, one{1 skill needs a newer Hilody} other{{count} skills need a newer Hilody}}",
+  "@aiSetStoreNewer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreNote": "A skill is only instructions for the AI and runs no code. Every change still follows the permissions of the chat.",
+  "aiSetStoreNoMatch": "No matching skills.",
+  "aiSetStoreOffline": "No network. Showing installed skills only.",
+  "aiSetStoreListFailed": "Couldn’t read the skill list.",
+  "aiSetStoreFilterTools": "Tools",
+  "aiSetStoreShowing": "{count, plural, one{Showing 1 skill} other{Showing {count} skills}}",
+  "@aiSetStoreShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreNoRepoWithSkills": "No repository has skills yet",
+  "aiSetStoreNoRepoBody": "Skills come from repositories: lists of skills published by their makers. Add a repository you trust.",
+  "aiSetStoreNoRepoBodySuggest": "Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.",
+  "aiSetStoreReposFooter": "This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.",
+  "aiSetStoreAllDone": "{count, plural, one{Updated 1 skill} other{Updated {count} skills}}",
+  "@aiSetStoreAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllDoneAlone": "{count, plural, one{Updated 1 skill.} other{Updated {count} skills.}}",
+  "@aiSetStoreAllDoneAlone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllReview": "{count, plural, one{1 needs review before updating} other{{count} need review before updating}}",
+  "@aiSetStoreAllReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllFailed": "{count, plural, one{1 skill failed} other{{count} skills failed}}",
+  "@aiSetStoreAllFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "onlineTitle": "Online",
   "onlineSearchTooltip": "Search {source} or paste a link",
   "@onlineSearchTooltip": {
@@ -12284,7 +12545,7 @@
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",
-  "onlineRetry": "Retry",
+  "onlineRetry": "Try again",
   "onlineRetryIn": "Retry in {time}",
   "@onlineRetryIn": {
     "placeholders": {
@@ -13199,6 +13460,20 @@
     }
   },
   "cloudRootFolder": "Root folder",
+  "cloudUnsupportedAccounts": "Unsupported accounts",
+  "cloudUnsupportedAccount": "Unsupported account",
+  "cloudUnsupportedListIntro": "This version of Hilody doesn’t support the types of account below. Their songs are kept.",
+  "cloudUnsupportedIntro": "This version of Hilody doesn’t support this type of account. Its songs are kept. The sign-in details stay on this device until you delete the account.",
+  "cloudStoredKind": "Type: {kind}",
+  "@cloudStoredKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleting": "Deleting…",
+  "cloudRetainedUnsupported": "Liked songs and songs in playlists stay, dimmed. History keeps song titles.",
   "skinsStoreButton": "Store",
   "@skinsStoreButton": {
     "description": "Text button at the right of the seek bar style section heading that opens the skin store."
@@ -13580,22 +13855,6 @@
   "skinsNoRepoBody": "Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.",
   "@skinsNoRepoBody": {
     "description": "Explanation shown when the skin store has no skin repositories."
-  },
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "@skinsSuggestHilodyTitle": {
-    "description": "Title of the dashed suggestion row to add the official Hilody skin repository."
-  },
-  "skinsSuggestHilodySubtitle": "Suggestion · skins made by Hilody",
-  "@skinsSuggestHilodySubtitle": {
-    "description": "Subtitle of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsSuggestHilodySemantics": "Add Hilody skin repository",
-  "@skinsSuggestHilodySemantics": {
-    "description": "Accessible label of the dashed Hilody skin repository suggestion row."
-  },
-  "skinsAddedHilodyRepo": "Added Hilody repository.",
-  "@skinsAddedHilodyRepo": {
-    "description": "SnackBar after adding the Hilody skin repository from the suggestion row."
   },
   "skinsPreviewTitle": "Preview",
   "@skinsPreviewTitle": {
@@ -14245,5 +14504,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "No repository with skins yet",
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
 }

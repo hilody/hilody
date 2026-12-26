@@ -7,9 +7,8 @@ import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_webdav/testing.dart';
 
-import '../../../storage/webdav/server.dart';
 import '../fixture.dart';
 
 void main() {
@@ -29,6 +28,7 @@ void main() {
         ..setAll(0, [...'fLaC'.codeUnits, 128, 0, 0, 34]);
       final provider = WebDavProvider(
         await serve(
+          addTearDown,
           (req) async {
             await req.drain<void>();
             final res = req.response;
@@ -100,7 +100,7 @@ void main() {
       if (const bool.fromEnvironment('WEBDAV_LIST_ONLY')) return;
       clock.reset();
       final enriched =
-          await EnrichRunner.webDav(
+          await EnrichRunner.ranged(
             db,
             provider,
             cache,

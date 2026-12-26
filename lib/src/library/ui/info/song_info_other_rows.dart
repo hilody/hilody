@@ -101,8 +101,9 @@ List<InfoRowSpec> fileRows(
   AppLocalizations l10n,
   SongDetails d,
   bool canReveal,
-  bool desktop,
-) {
+  bool desktop, {
+  String? cloudSource,
+}) {
   final locale = l10n.localeName;
   final path = infoText(d.path);
   final gone = d.status == SongFileStatus.missing;
@@ -110,9 +111,10 @@ List<InfoRowSpec> fileRows(
   final root = infoText(d.sourceRoot);
   final size = d.sizeBytes;
   final mtime = d.mtimeMs;
-  if (d.cloudKind case final kind?) {
-    final dav = kind == 'webdav';
-    final origin = [?source, dav ? 'WebDAV' : 'Subsonic'].join(' · ');
+  if (d.cloudKind != null) {
+    // A cloud song has an id exactly when its source has no file names.
+    final hasPath = d.cloudSongId == null;
+    final origin = [?source, ?cloudSource].join(' · ');
     return [
       textRow(
         InfoRowId.plugin,
@@ -120,7 +122,7 @@ List<InfoRowSpec> fileRows(
         origin,
         copy: origin,
       ),
-      if (dav)
+      if (hasPath)
         InfoRowSpec(
           InfoRowId.path,
           l10n.libraryInfoPath,
@@ -142,7 +144,7 @@ List<InfoRowSpec> fileRows(
         l10n.libraryInfoSize,
         size == null ? null : formatBytes(size, locale),
       ),
-      if (dav)
+      if (hasPath)
         textRow(
           InfoRowId.modified,
           l10n.libraryInfoModified,

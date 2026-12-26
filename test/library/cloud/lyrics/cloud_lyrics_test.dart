@@ -31,8 +31,7 @@ import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -1393,8 +1392,8 @@ void main() {
       final writer = BrowseTrackWriter(
         db,
         traitsOf: testTraitsOf,
-        onNoWebDavLrc: lyrics.markMissed,
-        onWebDavLrcUpdated: lyrics.clearMissed,
+        onNoLrc: lyrics.markMissed,
+        onLrcUpdated: lyrics.clearMissed,
       );
 
       // 1. Depth-1 browse proved no .lrc exists -> session miss cached up front,

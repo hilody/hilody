@@ -9,9 +9,12 @@ import '../../../foundation/text/unsafe_text.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../platform/state/document_picker_provider.dart';
+// reuse-ok: ui-no-data: calls m3uDocumentFilter for the save dialog
 import '../../../storage/data/m3u/m3u_document_filter.dart';
 import '../../../storage/domain/m3u/m3u_limits.dart';
+// reuse-ok: ui-no-data: type M3uExportService; calls its two exports
 import '../../data/m3u/m3u_export_service.dart';
+// reuse-ok: ui-no-data: types M3uExportResult, M3uExportError
 import '../../data/m3u/m3u_results.dart';
 import '../../state/m3u/m3u_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
@@ -109,10 +112,6 @@ Future<void> _run(
   }
 }
 
-void _toast(ScaffoldMessengerState messenger, String message) {
-  if (messenger.mounted) showAppSnackBarOn(messenger, message);
-}
-
 /// `<display name>.m3u8`: control / direction characters and path separators
 /// replaced, cut to [m3uNameMaxLength] graphemes; the default name when
 /// nothing is left.
@@ -138,7 +137,7 @@ Future<void> _export(
   try {
     source = await load(container, l10n);
     if (source == null) {
-      _toast(messenger, l10n.playlistM3uExportFailed);
+      showAppSnackBarOn(messenger, l10n.playlistM3uExportFailed);
       return;
     }
     final name = suggestedM3uFileName(source.name, source.fallback);
@@ -149,16 +148,16 @@ Future<void> _export(
             filter: m3uDocumentFilter(label: l10n.playlistM3uFileTypes),
           );
   } on _NothingToExport {
-    _toast(messenger, l10n.historyNothingToExport);
+    showAppSnackBarOn(messenger, l10n.historyNothingToExport);
     return;
   } on DocumentPickerException catch (e, st) {
     if (e.failure == DocumentPickerFailure.busy) return;
     _log.warning('M3U save dialog failed', e, st);
-    _toast(messenger, l10n.playlistM3uExportFailed);
+    showAppSnackBarOn(messenger, l10n.playlistM3uExportFailed);
     return;
   } on Object catch (e, st) {
     _log.severe('M3U export failed before writing', e, st);
-    _toast(messenger, l10n.playlistM3uExportFailed);
+    showAppSnackBarOn(messenger, l10n.playlistM3uExportFailed);
     return;
   }
   if (target == null) return;
@@ -187,12 +186,12 @@ Future<void> _export(
     }
     _log.severe('M3U export failed', e, st);
     // The service already gave the target up.
-    _toast(messenger, l10n.playlistM3uExportFailed);
+    showAppSnackBarOn(messenger, l10n.playlistM3uExportFailed);
     return;
   }
   switch (result) {
     case Ok(:final value):
-      _toast(
+      showAppSnackBarOn(
         messenger,
         value.skipped > 0
             ? l10n.m3uExportedSkipped(
@@ -204,7 +203,7 @@ Future<void> _export(
       );
     case Err(:final error):
       if (error == M3uExportError.cancelled) return;
-      _toast(
+      showAppSnackBarOn(
         messenger,
         error == M3uExportError.folderUnknown
             ? l10n.m3uExportFolderUnknown

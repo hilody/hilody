@@ -15,6 +15,7 @@ const ruleCodes = {
   'module_dependency',
   'domain_no_flutter',
   'domain_layer',
+  'state_no_ui',
   'screens_no_data',
   'rust_only_from_data',
   'layout_api_outside_shell',

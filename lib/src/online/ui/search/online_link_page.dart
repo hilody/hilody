@@ -10,9 +10,11 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../../../library/ui/selection/selection_inset.dart';
+import '../../../playback/state/now_playing_panel.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../domain/contract/online_card.dart';
 import '../../domain/failure/online_failure.dart';
+import '../../state/browse/tab_results.dart' show isConfigFailure;
 import '../../state/link/link_open_controller.dart';
 import '../../state/link/link_open_state.dart';
 import '../../state/online_data_providers.dart';
@@ -28,7 +30,7 @@ import '../states/first_page_states.dart';
 import '../states/gone_view.dart';
 import '../states/link_no_match_view.dart';
 import '../states/results_skeleton.dart';
-import 'link_config_retry.dart';
+import 'config_watch.dart';
 import 'online_leave.dart';
 import 'online_source_gate.dart';
 import 'play_feedback.dart';
@@ -51,6 +53,19 @@ class OnlineLinkPage extends StatelessWidget {
   /// card's page takes this one's place, a track plays and the page leaves.
   /// A card with no page of its own stays.
   final bool open;
+
+  /// The source's settings may have fixed a failed `resolve`: only a
+  /// failure a setting can fix asks again.
+  void _retry(WidgetRef ref) {
+    final provider = linkOpenProvider((
+      installId: installId,
+      text: link.trim(),
+    ));
+    final state = ref.read(provider);
+    if (state is LinkFailed && isConfigFailure(state.failure)) {
+      ref.read(provider.notifier).retry();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -81,8 +96,13 @@ class OnlineLinkPage extends StatelessWidget {
                 ),
                 Expanded(
                   child: KScrollInkSurface(
-                    child: LinkConfigRetry(
-                      linkKey: (installId: installId, text: link.trim()),
+                    child: Consumer(
+                      builder: (context, ref, child) => ConfigWatch(
+                        installId: installId,
+                        identity: link.trim(),
+                        onFixed: () => _retry(ref),
+                        child: child!,
+                      ),
                       child: _LinkBody(
                         linkKey: (installId: installId, text: link.trim()),
                         sourceName: source,
@@ -121,7 +141,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     query: widget.linkKey.text,
   ));
 
-  Future<void> _play(OnlineCard card) => playOnlineCard(
+  Future<bool> _play(OnlineCard card) => playOnlineCard(
     context,
     ref,
     installId: widget.linkKey.installId,
@@ -139,7 +159,13 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     final id = widget.linkKey.installId;
     if (card.kind == OnlineCardKind.track) {
       return (context) {
-        unawaited(_play(card));
+        // Taken now: this page is gone by the time the song plays.
+        final panel = ref.read(nowPlayingPanelProvider.notifier);
+        unawaited(
+          _play(card).then((plays) {
+            if (plays) panel.openForStarted();
+          }),
+        );
         leaveOnlinePage(context);
       };
     }

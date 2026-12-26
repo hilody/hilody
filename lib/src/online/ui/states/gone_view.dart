@@ -15,17 +15,15 @@ class GoneView extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: KEmpty(
-      icon: onlineServerDownIcon,
-      title: title,
-      actions: [
-        KErrorAction(
-          label: AppLocalizations.of(context).onlineRetry,
-          onPressed: onRetry,
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => KEmpty(
+    announce: true,
+    icon: onlineServerDownIcon,
+    title: title,
+    actions: [
+      KErrorAction(
+        label: AppLocalizations.of(context).onlineRetry,
+        onPressed: onRetry,
+      ),
+    ],
   );
 }

@@ -13,11 +13,12 @@ class CloudAccountPage extends StatelessWidget {
   const CloudAccountPage({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.children,
     this.actions = const [],
   });
-  final String title, subtitle;
+  final String title;
+  final String? subtitle;
   final List<Widget> children, actions;
   @override
   Widget build(BuildContext context) {
@@ -46,12 +47,13 @@ class CloudAccountPage extends StatelessWidget {
                     ),
                     maxLines: 2,
                   ),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.titleSmall!.copyWith(
-                      color: theme.colorScheme.primary,
+                  if (subtitle case final line?)
+                    Text(
+                      line,
+                      style: theme.textTheme.titleSmall!.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
-                  ),
                   const KGap(KSpace.x4),
                   ...children,
                 ],
@@ -96,7 +98,11 @@ class CloudAccountListPage extends ConsumerWidget {
           KEmpty(
             icon: kind.icon,
             message: l.cloudEmpty(kind.shortTitle(context)),
-            action: FilledButton.tonal(onPressed: add, child: Text(l.cloudAdd)),
+            action: FilledButton.icon(
+              onPressed: add,
+              icon: const Icon(KIcons.add),
+              label: Text(l.cloudAdd),
+            ),
           )
         else
           SetupCard(

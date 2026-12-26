@@ -185,9 +185,19 @@ void main() {
     recorder.gate = Completer<void>();
     await tester.tap(find.text('Toàn bộ'));
     await tester.pump();
+    final size = tester.getSize(_clear);
     await tester.tap(_clear);
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.getSize(_clear), size);
+    expect(
+      tester
+          .widget<Material>(
+            find.descendant(of: _clear, matching: find.byType(Material)),
+          )
+          .color,
+      Theme.of(tester.element(_clear)).colorScheme.error,
+    );
     expect(_enabled(tester, _clear), isFalse);
     expect(_enabled(tester, _cancel), isFalse);
     // Esc and Back do not close it.
@@ -221,17 +231,40 @@ void main() {
     expect(find.text('Đã xoá 7 lượt nghe'), findsOneWidget);
   });
 
-  testWidgets('a failed clear shows the error toast, never "Removed"', (
-    tester,
-  ) async {
+  testWidgets('a failed clear stays open and says so', (tester) async {
     final recorder = await _open(tester, result: null);
     await tester.tap(find.text('Toàn bộ'));
     await tester.pump();
     await tester.tap(_clear);
     await settleIo(tester, rounds: 1, andSettle: true);
     expect(recorder.calls, hasLength(1));
+    expect(_in('Không xoá được lịch sử'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(_enabled(tester, _clear), isTrue);
+    // Another choice takes the line away.
+    await tester.tap(find.text('Giờ qua'));
+    await tester.pump();
+    expect(find.text('Không xoá được lịch sử'), findsNothing);
+  });
+
+  testWidgets('a failed clear whose dialog is gone still says so', (
+    tester,
+  ) async {
+    final recorder = await _open(tester, result: null);
+    recorder.gate = Completer<void>();
+    await tester.tap(find.text('Toàn bộ'));
+    await tester.pump();
+    await tester.tap(_clear);
+    await tester.pump();
+    final dialog = tester.element(find.byType(AlertDialog));
+    Navigator.of(
+      dialog,
+      rootNavigator: true,
+    ).removeRoute(ModalRoute.of(dialog)!);
+    await tester.pump(const Duration(milliseconds: 400));
+    recorder.gate!.complete();
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(find.text('Không xoá được lịch sử'), findsOneWidget);
-    expect(find.textContaining('Đã xoá'), findsNothing);
   });
 
   testWidgets('Clear is off while another clear runs', (tester) async {

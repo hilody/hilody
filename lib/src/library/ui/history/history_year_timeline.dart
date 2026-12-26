@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_models.dart';
+import '../../state/history/history_providers.dart';
 import '../../state/history/history_year_selection.dart';
 import '../../state/history/local_day_provider.dart';
+import '../browse/library_load_failed.dart';
 import 'history_timeline.dart';
 import 'history_timeline_controller.dart';
 import 'history_timeline_scroll.dart';
@@ -28,14 +30,13 @@ Widget historyYearTimeline(
   if (list == null) {
     return SliverToBoxAdapter(
       child: plays.hasError
-          ? Padding(
-              padding: const EdgeInsets.all(KSpace.x4),
-              child: Text(
-                AppLocalizations.of(context).libraryLoadFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+          ? LibraryLoadFailed(
+              onRetry: () => ref.invalidate(historyYearProvider(shown)),
             )
-          : const LinearProgressIndicator(minHeight: 2),
+          : KProgressBar(
+              thickness: 2,
+              semanticLabel: AppLocalizations.of(context).cloudLoading,
+            ),
     );
   }
   if (list.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());

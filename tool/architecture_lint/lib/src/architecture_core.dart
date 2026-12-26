@@ -1,3 +1,5 @@
+import 'package:path/path.dart' as p;
+
 import 'architecture_config.dart';
 
 export 'architecture_config.dart';
@@ -14,7 +16,12 @@ Violation? fileOutsideModule(String fileRel) =>
 
 /// Packages under `packages/` that must not know the app. `hilody_extensions`
 /// is not one: it registers Pro features and may import the app.
-const workspacePackages = ['hilody_ui', 'hilody_source_api'];
+const workspacePackages = [
+  'hilody_ui',
+  'hilody_source_api',
+  'hilody_subsonic',
+  'hilody_webdav',
+];
 
 /// Violation when a file of [package] (one of [workspacePackages]) imports the
 /// app package.
@@ -26,13 +33,32 @@ Violation? packageImportsApp(ArchitectureConfig config, String uri, String packa
 
 const _sourceApi = 'package:hilody_source_api/';
 
+/// A directive on a source package; group 1 is the package.
+final _sourcePackage = RegExp(r'^package:(hilody_subsonic|hilody_webdav)/');
+
+/// The one app file (relative to lib/src) that registers the sources.
+const _sourceRegistration = 'online/online_extension.dart';
+
+/// Violation when [uri] uses a source package from anywhere but the main door
+/// in [_sourceRegistration]; [fileRel] is null outside lib/src.
+Violation? _closedSourceDoor(String uri, String? fileRel) {
+  final name = _sourcePackage.firstMatch(uri)?[1];
+  if (name == null) return null;
+  if (fileRel == _sourceRegistration && uri == 'package:$name/$name.dart') {
+    return null;
+  }
+  return Violation('source_api_door',
+      "'$uri' is closed here: the app uses only '$name.dart', and only in "
+      'lib/src/$_sourceRegistration.');
+}
+
 /// The door rule of `hilody_source_api` for one directive of the file [fileRel]
 /// (relative to lib/src); [shown] holds the `show` names, null without `show`.
 bool _sourceApiDoorOpen(String uri, String fileRel, Set<String>? shown) {
   final door = uri.substring(_sourceApi.length);
   if (door == 'hilody_source_api.dart') return true;
   if (door != 'net.dart') return false;
-  if (const ['storage/', 'library/data/', 'library/state/'].any(fileRel.startsWith)) {
+  if (const ['library/data/', 'library/state/'].any(fileRel.startsWith)) {
     return true;
   }
   return fileRel == 'platform/data/limited_http_body.dart' &&
@@ -41,11 +67,12 @@ bool _sourceApiDoorOpen(String uri, String fileRel, Set<String>? shown) {
 }
 
 /// Violation when a file of lib/ outside lib/src/ (the composition root) uses a
-/// door of `hilody_source_api` that is open to no app file.
+/// door of `hilody_source_api` that is open to no app file, or any door of a
+/// source package.
 Violation? closedDoorFromRoot(String uri) =>
     uri == '${_sourceApi}testing.dart' || uri.startsWith('${_sourceApi}src/')
         ? Violation('source_api_door', "'$uri' is never open to the app.")
-        : null;
+        : _closedSourceDoor(uri, null);
 
 /// All violations for one directive. [fileRel] is the importing file relative
 /// to lib/src (null when the file is outside lib/src). [targetRel] comes from
@@ -78,8 +105,10 @@ List<Violation> checkDirective({
   if (uri.startsWith(_sourceApi) && !_sourceApiDoorOpen(uri, fileRel, shown)) {
     out.add(Violation('source_api_door',
         "'$uri' is closed here: only 'hilody_source_api.dart' is open everywhere, "
-        "and 'net.dart' only to storage/, library/data/ and library/state/."));
+        "and 'net.dart' only to library/data/ and library/state/."));
   }
+  final sourceDoor = _closedSourceDoor(uri, fileRel);
+  if (sourceDoor != null) out.add(sourceDoor);
   final to = targetRel == null ? null : Place.of(targetRel);
   if (targetRel != null && to == null) {
     out.add(Violation('module_dependency', "Import target '$targetRel' is outside any module."));
@@ -90,6 +119,11 @@ List<Violation> checkDirective({
   if (from.layer == 'domain' && (to.layer == 'data' || to.layer == 'state' || to.layer == 'ui')) {
     out.add(Violation('domain_layer',
         "'domain/' may not import '${to.layer}/' (found '${to.module}/${to.layer}')."));
+  }
+  // By path segment: `screens/<page>/state/` has no `Place.layer`.
+  if (p.posix.split(fileRel).contains('state') &&
+      p.posix.split(targetRel!).contains('ui')) {
+    out.add(Violation('state_no_ui', "'state/' may not import 'ui/' ('$targetRel')."));
   }
   if (to.module == 'rust' && from.module != 'rust' && from.layer != 'data') {
     out.add(Violation('rust_only_from_data',

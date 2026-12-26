@@ -2,6 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../browse/library_load_failed.dart';
 import '../history/history_page_frame.dart';
 
 /// The page of a queue that is not (or no longer) there: a stale link, a
@@ -27,22 +28,19 @@ class SavedQueueNotFound extends StatelessWidget {
 
 /// The page waiting for its first answer, or one whose read failed.
 class SavedQueuePending extends StatelessWidget {
-  const SavedQueuePending({super.key, this.failed = false});
+  const SavedQueuePending({super.key, this.onRetry});
 
-  final bool failed;
+  /// Null while the first answer is awaited; else the read failed and this
+  /// reads it again.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => HistoryPageFrame(
     title: '',
     titleInContent: true,
     showBack: true,
-    child: failed
-        ? Center(
-            child: Text(
-              AppLocalizations.of(context).libraryLoadFailed,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          )
-        : const SizedBox.shrink(),
+    child: onRetry == null
+        ? const SizedBox.shrink()
+        : LibraryLoadFailed(onRetry: onRetry!),
   );
 }

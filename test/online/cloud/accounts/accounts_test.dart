@@ -4,7 +4,9 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' show removeSource;
@@ -129,6 +131,9 @@ void main() {
     bool realSongCount = false,
     CloudAccountRepository? repoOverride,
     LocalCopiesUi? localCopies,
+    ExtensionRegistry? registry,
+    CloudSyncController? sync,
+    Stream<int>? songCount,
   }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1000);
@@ -139,7 +144,7 @@ void main() {
         GoRoute(
           path: '/online',
           builder: (_, _) => const Scaffold(body: Text('home')),
-          routes: cloudRoutes(testCloudRegistry),
+          routes: cloudRoutes(registry ?? testCloudRegistry),
         ),
       ],
     );
@@ -148,8 +153,11 @@ void main() {
       overrides: [
         localCopiesUiProvider.overrideWithValue(localCopies),
         appDatabaseProvider.overrideWithValue(f.db),
-        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
-        if (realServices || realSync || metered)
+        extensionRegistryProvider.overrideWithValue(
+          registry ?? testCloudRegistry,
+        ),
+        if (sync != null) cloudSyncProvider.overrideWithValue(sync),
+        if (realServices || realSync || metered || sync != null)
           cloudServicesOverride(
             limiter: HostLimiter(),
             metered: () => metered,
@@ -161,14 +169,16 @@ void main() {
         else if (!realServices && !noServices)
           cloudAccountRepositoryProvider.overrideWithValue(f.repo),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        if (!realServices && !realSync)
+        if ((!realServices && !realSync) || phase != SyncPhase.idle)
           cloudStatusProvider.overrideWith(
             (ref, uid) => Stream.value(
               CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
             ),
           ),
         if (!realSongCount)
-          cloudSongCountProvider.overrideWith((ref, uid) => Stream.value(0)),
+          cloudSongCountProvider.overrideWith(
+            (ref, uid) => songCount ?? Stream.value(0),
+          ),
         cloudLibraryFoldersProvider.overrideWith(
           (ref, uid) => Stream.value(const []),
         ),
@@ -605,6 +615,122 @@ void main() {
       await t.pump();
     });
   }
+  bool rowEnabled(WidgetTester t, String label) => t
+      .widget<SetupRowFrame>(find.widgetWithText(SetupRowFrame, label))
+      .enabled;
+
+  testWidgets('two taps start one rescan, and the row is off until it ends', (
+    t,
+  ) async {
+    final uid = await f.add();
+    final sync = _Sync()..hold = Completer();
+    await start(t, kind: 'webdav', target: uid, sync: sync);
+    final row = find.text('Quét lại toàn bộ');
+    await t.ensureVisible(row);
+    await t.pump();
+    await t.tap(row);
+    await t.tap(row);
+    await t.pump();
+    expect(sync.rescans, 1);
+    expect(rowEnabled(t, 'Quét lại toàn bộ'), isFalse);
+    sync.hold!.complete();
+    await t.pumpAndSettle();
+    expect(rowEnabled(t, 'Quét lại toàn bộ'), isTrue);
+  });
+
+  testWidgets('two taps on mobile data ask one time', (t) async {
+    final uid = await f.add();
+    // The count is not there yet when both taps land.
+    final count = StreamController<int>.broadcast();
+    addTearDown(count.close);
+    await start(
+      t,
+      kind: 'webdav',
+      target: uid,
+      sync: _Sync(),
+      metered: true,
+      songCount: count.stream,
+    );
+    final row = find.text('Quét lại toàn bộ');
+    await t.ensureVisible(row);
+    await t.pump();
+    await t.tap(row);
+    await t.tap(row);
+    await t.pump();
+    count.add(3);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('a rescan that fails says so and logs only the type', (t) async {
+    final logs = <LogRecord>[];
+    final sub = Logger('cloud.sync_action').onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
+    final uid = await f.add();
+    final sync = _Sync()..error = StateError('private detail');
+    await start(t, kind: 'webdav', target: uid, sync: sync);
+    await tap(t, 'Quét lại toàn bộ');
+    expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
+    expect(rowEnabled(t, 'Quét lại toàn bộ'), isTrue);
+    expect(t.takeException(), isNull);
+    expect(logs.single.message, contains('StateError'));
+    expect(logs.single.message, isNot(contains('private detail')));
+  });
+
+  /// A scanning source that needs Pro, on an account with a library folder.
+  Future<String> lockedAccount() async {
+    final uid = await f.add();
+    await f.repo.addLibraryFolder(uid, '');
+    await f.db.customStatement("UPDATE sources SET kind='fake-cloud'");
+    return uid;
+  }
+
+  for (final (label, phase) in [
+    ('Quét lại toàn bộ', SyncPhase.idle),
+    ('Tiếp tục', SyncPhase.enrichPaused),
+  ]) {
+    testWidgets('$label on a locked source says it needs Pro', (t) async {
+      final uid = await lockedAccount();
+      await start(
+        t,
+        kind: 'fake-cloud',
+        target: uid,
+        phase: phase,
+        realSync: true,
+        registry: thirdCloudRegistry(
+          scans: true,
+          requiredFeature: const ProFeature('cloud'),
+        ),
+      );
+      final sync = container.read(cloudSyncProvider);
+      final before = sync.status(uid);
+      await tap(t, label);
+      expect(find.text('Tài khoản “Cloud” cần Hilody Pro.'), findsOneWidget);
+      expect(sync.status(uid), same(before));
+      await t.pumpWidget(const SizedBox());
+      container.invalidate(cloudSyncProvider);
+      await t.pump();
+    });
+  }
+
+  for (final locked in [true, false]) {
+    testWidgets('a failed account, locked $locked, offers a retry', (t) async {
+      final uid = await lockedAccount();
+      await start(
+        t,
+        kind: 'fake-cloud',
+        target: uid,
+        phase: SyncPhase.failed,
+        registry: thirdCloudRegistry(
+          scans: true,
+          requiredFeature: locked ? const ProFeature('cloud') : null,
+        ),
+      );
+      expect(find.byType(KInlineNotice), findsOneWidget);
+      expect(find.text('Thử lại'), locked ? findsNothing : findsOneWidget);
+    });
+  }
+
   testWidgets('a nested root keeps contained folders without asking', (
     t,
   ) async {
@@ -686,6 +812,26 @@ void main() {
     },
   );
 
+  testWidgets('delete dialog of a third source that does not scan', (t) async {
+    final uid = await f.add('subsonic');
+    final source = (await f.repo.accounts.live(uid)).source;
+    await addTrack(f.db, source.id, locator: 'a', status: 'remote');
+    await f.db.customStatement('UPDATE tracks SET in_library=1');
+    await f.db.customStatement("UPDATE sources SET kind='fake-cloud'");
+    await start(
+      t,
+      kind: 'fake-cloud',
+      target: uid,
+      registry: thirdCloudRegistry(scans: false),
+      realSongCount: true,
+    );
+    await tap(t, 'Xoá tài khoản');
+    expect(
+      find.textContaining('1 bài đã thêm vào Thư viện sẽ rời thư viện'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('delete dialog carries the line about the local copies', (
     t,
   ) async {
@@ -726,6 +872,10 @@ void main() {
       find.bySemanticsLabel(
         RegExp(RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ')),
       ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('cho tới khi bạn thêm lại tài khoản này')),
       findsOneWidget,
     );
     await t.tap(
@@ -1374,7 +1524,7 @@ void main() {
     final indicator = t.widget<CircularProgressIndicator>(
       find.byType(CircularProgressIndicator),
     );
-    expect(indicator.value, 0.25);
+    expect(indicator.value, KSpinner.stillFill);
     await tap(t, 'Huỷ');
     f.delay!.complete();
     await t.pumpAndSettle();
@@ -1619,6 +1769,10 @@ void main() {
         find.bySemanticsLabel(
           RegExp(RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ')),
         ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('cho tới khi bạn thêm lại tài khoản này')),
         findsOneWidget,
       );
       await t.tap(
@@ -1892,6 +2046,23 @@ void main() {
       );
     },
   );
+}
+
+/// Counts the rescans; holds them or fails on demand.
+class _Sync implements CloudSyncController {
+  int rescans = 0;
+  Completer<void>? hold;
+  Object? error;
+
+  @override
+  Future<void> fullRescan(String uid, {bool allowMetered = false}) async {
+    rescans++;
+    await hold?.future;
+    if (error case final e?) throw e;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _PostCommitFailRepo extends CloudAccountRepository {

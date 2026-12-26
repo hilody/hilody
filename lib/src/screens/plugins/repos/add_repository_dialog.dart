@@ -20,16 +20,17 @@ Future<void> showAddRepositoryDialog(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
-  final added = await showKDialog<({String name, int plugins, int skins})>(
-    context,
-    maxWidth: KLayout.dialog,
-    builder: (_) => _AddRepositoryDialog(initialUrl: initialUrl),
-  );
+  final added =
+      await showKDialog<({String name, int plugins, int skins, int skills})>(
+        context,
+        maxWidth: KLayout.dialog,
+        builder: (_) => _AddRepositoryDialog(initialUrl: initialUrl),
+      );
   if (added == null) return;
   showAppSnackBarOn(
     messenger,
     l10n.pluginsAddedRepo(
-      repoCountsLabel(l10n, added.plugins, added.skins),
+      repoCountsLabel(l10n, added.plugins, added.skins, added.skills),
       added.name,
     ),
   );
@@ -97,6 +98,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog>
           name: repo?.name ?? text,
           plugins: repo?.pluginCount ?? 0,
           skins: repo?.skinCount ?? 0,
+          skills: repo?.skillCount ?? 0,
         ));
     }
   }
@@ -129,21 +131,11 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog>
           ),
           ListenableBuilder(
             listenable: _url,
-            builder: (context, _) => FilledButton(
-              onPressed: loading || _url.text.trim().isEmpty ? null : _submit,
-              child: loading
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: KSpace.x2,
-                      children: [
-                        const SizedBox.square(
-                          dimension: KIconSize.sm,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        Text(l10n.pluginsAddDialogLoading),
-                      ],
-                    )
-                  : Text(l10n.pluginsAddDialogConfirm),
+            builder: (context, _) => KMainButton(
+              label: l10n.pluginsAddDialogConfirm,
+              busyLabel: l10n.pluginsAddDialogLoading,
+              busy: loading,
+              onPressed: _url.text.trim().isEmpty ? null : _submit,
             ),
           ),
         ],

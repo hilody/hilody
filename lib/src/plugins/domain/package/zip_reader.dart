@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -73,6 +74,15 @@ class SkinZipContents {
   /// `seekbar-light.webp`), headers only.
   final Map<String, ZipAssetEntry> previewHeaders;
 }
+
+/// The one file read from a skill zip, and how many others were left out.
+typedef SkillZipContents = ({Uint8List skillMd, int ignored});
+
+/// File names that say a zip is a plugin or a program, not a skill.
+final _codeName = RegExp(
+  r'(^plugin\.json|\.(js|mjs|cjs|ts|py|sh|bash|zsh|fish|ps1|bat|cmd|rb|pl|php|lua'
+  r'|wasm|exe|dll|so|dylib|jar))$',
+);
 
 ({List<ZipFileHeader> headers, String prefix}) _scanAndValidateZip(
   Uint8List bytes, {
@@ -226,6 +236,48 @@ SkinZipContents readSkinZip(Uint8List bytes) {
     previewHeaders: Map.unmodifiable(previewHeaders),
   );
 }
+
+/// Reads [bytes] as a skill zip with the safety checks of [readZip]. Only the
+/// `SKILL.md`, at the root or in one folder around everything, is inflated.
+///
+/// A zip that carries code is [CodeNotAllowed], also when it has no
+/// `SKILL.md`: a plugin zip must be told so. That is a message, not the guard;
+/// the guard is that nothing but `SKILL.md` is ever inflated.
+SkillZipContents readSkillZip(Uint8List bytes) {
+  final (:headers, :prefix) = _scanAndValidateZip(
+    bytes,
+    maxBytes: maxSkillZipBytes,
+    maxUnpacked: maxSkillZipBytes,
+    manifestName: 'SKILL.md',
+  );
+  ZipFileHeader? skill;
+  var ignored = 0;
+  final code = <String>[];
+  for (final header in headers) {
+    final path = header.filename;
+    if (path.endsWith('/') || isFinderMetadata(path)) continue;
+    if (_codeName.hasMatch(path.split('/').last.toLowerCase())) {
+      code.add(path);
+    } else if (path == '${prefix}SKILL.md') {
+      skill = header;
+    } else {
+      ignored++;
+    }
+  }
+  if (code.isNotEmpty) {
+    code.sort();
+    throw PackageProblemError(CodeNotAllowed(code.first));
+  }
+  if (skill == null) throw const PackageProblemError(MissingManifest());
+  if (skill.uncompressedSize > maxSkillFileBytes) {
+    throw PackageProblemError(PackageTooLarge(skill.filename));
+  }
+  return (skillMd: _inflate(skill), ignored: ignored);
+}
+
+/// [readSkillZip] off the UI thread.
+Future<SkillZipContents> readSkillZipInIsolate(Uint8List bytes) =>
+    Isolate.run(() => readSkillZip(bytes));
 
 List<ZipFileHeader> _readHeaders(Uint8List bytes) {
   // Cheap walk first: the parser below allocates per central record.

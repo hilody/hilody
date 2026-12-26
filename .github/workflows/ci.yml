@@ -93,8 +93,8 @@ jobs:
       - name: hilody_ui tests
         run: tool/check ui-tests
 
-  source-api-tests:
-    name: hilody_source_api tests
+  source-tests:
+    name: Source package tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -103,15 +103,15 @@ jobs:
       - id: setup
         uses: ./.github/actions/flutter-setup
 
-      - name: hilody_source_api tests
-        run: tool/check source-api-tests -- --file-reporter "json:$GITHUB_WORKSPACE/test-names.json"
+      - name: Source package tests
+        run: tool/check source-tests -- --file-reporter "json:$GITHUB_WORKSPACE/test-names-%p.json"
 
       - name: Keep the test names
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: test-names-source-api
-          path: test-names.json
+          name: test-names-source-packages
+          path: test-names-*.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -158,7 +158,7 @@ jobs:
   # real result. Do not "fix" this with `!cancelled()`.
   gate:
     name: Gate
-    needs: [static, app-tests, ui-tests, source-api-tests, rust]
+    needs: [static, app-tests, ui-tests, source-tests, rust]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

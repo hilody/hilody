@@ -15,7 +15,7 @@ GoRoute buildSkinsRoute() => GoRoute(
     GoRoute(
       path: 'repositories',
       pageBuilder: (_, state) =>
-          _page(state, const RepositoriesPage(fromSkins: true)),
+          _page(state, const RepositoriesPage(from: RepositoriesFrom.skins)),
     ),
     GoRoute(
       path: 'preview',

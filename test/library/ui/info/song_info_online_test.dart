@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/ui/info/song_info_hero.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody_ui/hilody_ui.dart';

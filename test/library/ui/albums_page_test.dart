@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/state/browse/collection_providers.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
 import 'package:hilody/src/library/ui/collections/album_tile.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -60,6 +63,33 @@ Future<LibraryHarness> _pump(
 }
 
 void main() {
+  testWidgets('Try again reads it again', (tester) async {
+    var reads = 0;
+    final h = await pumpLibrary(
+      tester,
+      initial: '/library/albums',
+      overrides: [
+        albumSummariesProvider.overrideWith(
+          (ref) => ++reads == 1
+              ? Stream.error(StateError('boom'))
+              : Stream.fromFuture(
+                  albumSummaries(ref.watch(appDatabaseProvider)),
+                ),
+        ),
+      ],
+    );
+    await _album(h, 'Blue', 'Zed', 2001);
+    await h.settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Could not load the list'), findsOneWidget);
+
+    await tester.tap(find.text('Try again'));
+    await h.settle(tester);
+    expect(find.text('Could not load the list'), findsNothing);
+    expect(find.byType(AlbumCard), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('albums are a grid of covers with a count', (tester) async {
     await _pump(tester);
     expect(find.text('3 albums'), findsOneWidget);

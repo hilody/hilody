@@ -15,6 +15,7 @@ import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/plugins/data/skins/skin_files.dart';
+import 'package:hilody/src/plugins/domain/catalog/suggested_repo.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
@@ -25,12 +26,14 @@ import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:material_ui/material_ui.dart' show ThemeData;
@@ -409,6 +412,7 @@ class SkinStoreFixture {
     FakeSkinOps? skinOps,
     FakeStoreOps? storeOps,
     this.picker,
+    this.suggestions = const [],
   }) : skinOps = skinOps ?? FakeSkinOps(),
        storeOps = storeOps ?? FakeStoreOps();
 
@@ -424,6 +428,9 @@ class SkinStoreFixture {
   final FakeSkinOps skinOps;
   final FakeStoreOps storeOps;
   final DocumentPicker? picker;
+
+  /// The suggested repositories; a fake, so no page starts the download.
+  final List<SuggestedRepo> suggestions;
 
   List<Override> overrides() {
     final installed = [
@@ -451,6 +458,8 @@ class SkinStoreFixture {
       skinOpsProvider.overrideWithValue(skinOps),
       storeOpsProvider.overrideWithValue(storeOps),
       repoViewsProvider.overrideWithValue(reposAsync),
+      installedPluginsProvider.overrideWith((ref) => Stream.value(const [])),
+      suggestedReposProvider.overrideWith((ref) => Stream.value(suggestions)),
       skinStoreItemsProvider.overrideWithValue(itemsAsync),
       installedSkinsProvider.overrideWithValue(AsyncData(installed)),
       if (overrideRuntimeSkins)

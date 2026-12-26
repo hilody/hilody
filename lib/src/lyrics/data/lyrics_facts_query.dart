@@ -126,6 +126,6 @@ CloudLyricsItem? _cloudItemOf(
   if (locator == null || locator.isEmpty) return null;
   if (!traits.hasFileNames) return item(locator, 'revision');
   if (status != TrackStatus.remote) return null;
-  final derived = derivedWebDavLrcLocator(locator);
+  final derived = derivedLrcLocator(locator);
   return derived == null ? null : item(derived, 'revision');
 }

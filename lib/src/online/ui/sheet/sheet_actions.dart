@@ -76,6 +76,8 @@ class SheetActions {
 
   void openStore() => _navigate(onlineStreamingStoreLocation);
 
+  void openCloudPage(String location) => _navigate(location);
+
   void close() {
     if (!_closing) _close(SourcesSheetResult.closed);
   }

@@ -273,7 +273,7 @@ void main() {
     await tester.tap(find.text('Open in browser'));
     await rig.settle();
     expect(rig.opener.opened, [Uri.parse(homeUrl)]);
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await rig.settle();
     expect(find.text('Can’t open the page'), findsNothing);
   });
@@ -297,7 +297,7 @@ void main() {
     await rig.open();
     await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
     await rig.commit(homeUrl);
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await rig.settle();
     // The page ground and the cover over the engine's error page.
     expect(cover(), findsNWidgets(2));
@@ -314,7 +314,7 @@ void main() {
     // Once on the error view.
     expect(find.byIcon(KIcons.insecure), findsNWidgets(2));
     expect(find.byIcon(KIcons.lockClosed), findsNothing);
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await rig.settle();
 
     await rig.tap('Stop loading');
@@ -330,7 +330,7 @@ void main() {
     await rig.open();
     await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
     await rig.commit(homeUrl);
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await rig.settle();
     final view = rig.view;
 
@@ -370,7 +370,7 @@ void main() {
     expect(find.byIcon(KIcons.insecure), findsNWidgets(2));
     expect(find.byIcon(KIcons.lockClosed), findsNothing);
     expect(find.text('Connection is not secure'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     expect(find.text('Open in browser'), findsNothing);
   });
 
@@ -415,7 +415,7 @@ void main() {
     await rig.openWithoutView();
 
     rig.web.hasWebView = true;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await rig.settle();
 
     expect(rig.web.views, hasLength(1));

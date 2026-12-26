@@ -150,7 +150,8 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
           subtitle: Text(l10n.scanHomeFailedDetail),
           showBar: false,
           actions: [
-            TextButton(
+            KErrorAction(
+              label: l10n.scanHomeRetry,
               onPressed: () {
                 setState(() => _retrying = true);
                 unawaited(
@@ -161,7 +162,6 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
                   }),
                 );
               },
-              child: Text(l10n.scanHomeRetry),
             ),
           ],
         );

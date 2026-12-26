@@ -387,11 +387,12 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 - **Search (`lib/src/screens/search/`):** searches what the Library shows
   (reads: [library.md](library.md) § Track search).
   - *Ways in:* the header magnifier (every desktop page but Settings; mobile
-    root pages but Search and Settings) and `Ctrl+F`/`Ctrl+K`. Desktop bumps
-    `searchFocusProvider` so the field takes the focus and selects its text.
-  - *Routes (`search_routes.dart`):* `/search` is the whole screen on desktop;
-    on mobile it is a search bar over five recent searches, and `/search/find`
-    is the search screen over it (`?q=` searches, `&fill=1` only fills).
+    root pages but Search and Settings) and `Ctrl+F`/`Ctrl+K`. Both shells bump
+    `searchFocusProvider` so the field takes the focus and selects its text,
+    unless a page covers the search.
+  - *Routes (`search_routes.dart`):* `/search` is the search screen on both
+    shells, with the whole history while nothing is typed. On mobile its `←`
+    runs the system Back (the shell goes Home).
   - *Screen (`local_search_view.dart`):* one read 150 ms after the last key;
     the old results stay until the new songs arrive, albums and artists follow.
     Chips All / Songs / Albums / Artists; albums and artists stop at 200 with a

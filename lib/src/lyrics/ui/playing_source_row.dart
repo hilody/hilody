@@ -8,8 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/format/duration_clock.dart';
 import '../../media/domain/track_id.dart';
+// reuse-ok: ui-no-data: type OnlineLyricsCommands, read to run a command
 import '../data/online/online_lyrics_commands.dart';
+// reuse-ok: ui-no-data: enum PlayingFetchResult, to pick the notice
 import '../data/online/playing_source_fetch.dart';
+// reuse-ok: ui-no-data: enum StoreResult, to report a failed store
 import '../data/online/store_result.dart';
 import '../domain/online/playing_run.dart';
 import '../domain/online/playing_source_info.dart';

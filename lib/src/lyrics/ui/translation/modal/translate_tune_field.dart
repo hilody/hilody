@@ -1,6 +1,7 @@
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../plugins/domain/config/config_field.dart';
 import 'translate_page_parts.dart';
 import 'translate_tune_select.dart';
@@ -27,6 +28,7 @@ class TranslateTuneField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final chosen = field.options.where((o) => o.value == value).firstOrNull;
     final shown =
         chosen ??
@@ -37,13 +39,15 @@ class TranslateTuneField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TranslateSectionTitle(sectionTitle, count: field.options.length),
-        if (shown != null)
-          KPickerField(
-            title: tuneOptionTitle(field, shown),
-            subtitle: shown.subtitle,
-            semanticLabel: '$sectionTitle: ${shown.title}',
-            onTap: onOpen,
-          ),
+        KPickerField(
+          title: shown == null
+              ? Text(l10n.pluginsCfgNotChosen)
+              : tuneOptionTitle(field, shown),
+          subtitle: shown?.subtitle,
+          semanticLabel:
+              '$sectionTitle: ${shown?.title ?? l10n.pluginsCfgNotChosen}',
+          onTap: onOpen,
+        ),
         if (error != null) TranslateCaption(error!, error: true),
       ],
     );
