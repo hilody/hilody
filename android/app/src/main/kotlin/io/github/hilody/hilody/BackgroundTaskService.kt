@@ -38,7 +38,8 @@ class BackgroundTaskService : Service() {
             intent == null -> stopSelf()
             intent.action == ACTION_BUTTON -> {
                 BackgroundTaskChannel.emit("action")
-                if (BackgroundTaskChannel.service !== this) stopSelf()
+                // With the id: a start that came meanwhile keeps the service.
+                if (BackgroundTaskChannel.service !== this) stopSelf(startId)
             }
             else -> start()
         }

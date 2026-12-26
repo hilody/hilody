@@ -49,9 +49,21 @@ class MainActivity : AudioServiceActivity() {
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        BackgroundTaskChannel.onRequestPermissionsResult(applicationContext, requestCode, permissions)
+        // Not passed on: permission_handler loses count over a code it does not know.
+        if (!BackgroundTaskChannel.onRequestPermissionsResult(
+                applicationContext,
+                requestCode,
+                permissions,
+            )
+        ) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        }
     }
+
+    // Back on the first page. Finishing would destroy the engine, and the
+    // running task with it.
+    override fun popSystemNavigator(): Boolean =
+        BackgroundTaskChannel.wanted != null && moveTaskToBack(true)
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

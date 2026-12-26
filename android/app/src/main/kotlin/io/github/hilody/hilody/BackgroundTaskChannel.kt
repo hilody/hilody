@@ -190,7 +190,10 @@ object BackgroundTaskChannel {
         if (starting) return
         starting = true
         try {
-            context.startForegroundService(Intent(context, BackgroundTaskService::class.java))
+            val name =
+                context.startForegroundService(Intent(context, BackgroundTaskService::class.java))
+            // Dropped without a word: the user restricted the app's battery use.
+            if (name == null) started(false)
         } catch (e: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException (API 31+): not on screen.
             refused(e)
@@ -222,14 +225,20 @@ object BackgroundTaskChannel {
         host!!.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERMISSION_REQUEST)
     }
 
-    fun onRequestPermissionsResult(context: Context, requestCode: Int, permissions: Array<out String>) {
-        if (requestCode != PERMISSION_REQUEST) return
+    /** False when the request is not one of this channel. */
+    fun onRequestPermissionsResult(
+        context: Context,
+        requestCode: Int,
+        permissions: Array<out String>,
+    ): Boolean {
+        if (requestCode != PERMISSION_REQUEST) return false
         // Empty: the dialog never showed (another request was open), ask later.
         if (permissions.isNotEmpty()) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(ASKED, true).apply()
         }
         answerAsks(context)
+        return true
     }
 
     /** Called from `MainActivity.onDestroy` of [host]. */
