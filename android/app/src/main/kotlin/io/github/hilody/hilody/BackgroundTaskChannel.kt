@@ -30,6 +30,7 @@ data class BackgroundNotice(
 /** What the system counts the work as; the one place a service type comes from. */
 enum class BackgroundWork(val wire: String, val serviceType: Int) {
     TRANSFER("transfer", ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC),
+    SERVE("serve", ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE),
 }
 
 /** Everything about one task; kept for the whole run, so its ids are stable. */
@@ -236,9 +237,15 @@ object BackgroundTaskChannel {
         task.wanted = true
         latest = task
         service?.let {
-            BackgroundTaskService.cancelLast(context, task)
-            it.update(task)
-            result.success(true)
+            val ok = it.update(task)
+            if (ok) {
+                BackgroundTaskService.cancelLast(context, task)
+            } else {
+                // Its daily time is used up; what else runs goes on.
+                task.wanted = false
+                it.drop(task)
+            }
+            result.success(ok)
             return
         }
         waitingShows.add(result)

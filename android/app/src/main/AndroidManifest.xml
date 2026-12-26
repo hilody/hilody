@@ -13,6 +13,10 @@
     <!-- The background task (BackgroundTaskService) and its notice. The
          media-session notification needs no POST_NOTIFICATIONS on Android 13+. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- Android 14+ wants the second one for the type connectedDevice; the app
+         does not change any network. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Never MANAGE_EXTERNAL_STORAGE. -->
     <application
@@ -69,7 +73,7 @@
         </service>
         <service
             android:name=".BackgroundTaskService"
-            android:foregroundServiceType="dataSync"
+            android:foregroundServiceType="dataSync|connectedDevice"
             android:exported="false"/>
         <receiver
             android:name="com.ryanheise.audioservice.MediaButtonReceiver"
