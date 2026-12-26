@@ -1441,5 +1441,9 @@
       }
     }
   },
-  "pluginsWebOpenInApp": "Mở trong app"
+  "pluginsWebOpenInApp": "Mở trong app",
+  "pluginsWebMinimise": "Thu nhỏ",
+  "pluginsWebTapReload": "Chạm để tải lại",
+  "pluginsWebCloseStrip": "Đóng trang web",
+  "pluginsWebStripLabel": "Trang web {title}, {host}"
 }

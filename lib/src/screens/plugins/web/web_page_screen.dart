@@ -10,6 +10,8 @@ class WebPageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A page that died minimised has no session until it is opened again.
+    if (_host._session == null) return const SizedBox.expand();
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     // While the data goes the screen shows a blank page that is loading.
@@ -74,7 +76,7 @@ class WebPageView extends StatelessWidget {
                       state.processGone
                   ? null
                   : state.url,
-              onPick: (exit) => unawaited(_host._leave(exit: exit)),
+              onPick: _host._pick,
             ),
             onMenu: clearing ? null : _host._openMenu,
           ),
@@ -92,7 +94,16 @@ class WebPageView extends StatelessWidget {
         const ColoredBox(color: Colors.white),
         ExcludeSemantics(
           excluding: error != null || state.errorPage,
-          child: PlatformWebView(session: _host._session!),
+          // A builder: the ticker mode that counts is the one inside the sheet.
+          child: Builder(
+            builder: (context) => PlatformWebView(
+              session: _host._session!,
+              // Only once it has shrunk, so that it draws while it moves. A
+              // page behind a full route (the chat) stops too: it has no
+              // ticker there and would never finish shrinking.
+              paused: _host._minimised || !TickerMode.valuesOf(context).enabled,
+            ),
+          ),
         ),
         if (_host._next != null) const ColoredBox(color: Colors.white),
         if (error != null)

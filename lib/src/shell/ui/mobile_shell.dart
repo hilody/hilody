@@ -17,6 +17,7 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
+import '../../screens/plugins/web/web_page_host.dart';
 import '../../screens/search/state/search_focus.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
@@ -216,6 +217,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
       return true;
     }
     if (atHome) {
+      // The engine can outlive the screen (playback), a page's view cannot.
+      await WebPageHost.maybeOf(context)?.close();
       await SystemNavigator.pop();
     } else if (item.atRoot(location)) {
       navigationShell.goBranch(home, initialLocation: true);
@@ -286,7 +289,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         !inSettings &&
         tabs.isNotEmpty &&
         dockHasBar(media.size.width, media.padding.left, media.padding.right);
-    final dockIsEmpty = !(showSelection || showMini || showBar);
+    final hasStrip = KMorphSheet.hasStripOf(context);
+    final dockIsEmpty = !(showSelection || showMini || showBar || hasStrip);
     // An expanded selection panel answers Back by collapsing (its own
     // listener); the shell claims Back too so predictive back reaches it.
     final panelExpanded =
@@ -301,7 +305,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     // that; the listener below answers first on a normal Back, so the action
     // never runs twice.
     return PopScope(
-      canPop: !(shellTakesBack || sidebarOpen || panelExpanded),
+      // A minimised web page is closed before Back at Home leaves the app.
+      canPop: !(shellTakesBack || sidebarOpen || panelExpanded || hasStrip),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (sidebarOpen) {
@@ -447,6 +452,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                           miniPlayerHeight: MiniPlayer.height,
                           selection: inSettings ? null : selectionBar,
                           selectionShown: showSelection,
+                          strip: hasStrip ? const KMorphStrip() : null,
                           miniPlayer: showMini
                               ? Builder(
                                   builder: (panelCtx) => MiniPlayer(

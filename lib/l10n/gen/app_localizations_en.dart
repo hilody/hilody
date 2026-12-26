@@ -12690,6 +12690,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Open in app';
 
   @override
+  String get pluginsWebMinimise => 'Minimise';
+
+  @override
+  String get pluginsWebTapReload => 'Tap to reload';
+
+  @override
+  String get pluginsWebCloseStrip => 'Close the web page';
+
+  @override
+  String pluginsWebStripLabel(String title, String host) {
+    return 'Web page $title, $host';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override

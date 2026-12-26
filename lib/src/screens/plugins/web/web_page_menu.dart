@@ -9,6 +9,7 @@ Future<void> showWebPageMenu(
   required VoidCallback onOpenBrowser,
   required VoidCallback onCopy,
   required VoidCallback onClear,
+  VoidCallback? onMinimise,
 }) {
   final l10n = AppLocalizations.of(context);
   return showKLayeredMenu(
@@ -21,6 +22,12 @@ Future<void> showWebPageMenu(
             icon: KIcons.openInNew,
             onTap: onOpenBrowser,
           ),
+          if (onMinimise != null)
+            KMenuRow(
+              title: l10n.pluginsWebMinimise,
+              icon: KIcons.collapse,
+              onTap: onMinimise,
+            ),
           KMenuRow(
             title: l10n.pluginsWebCopyLink,
             icon: KIcons.copy,

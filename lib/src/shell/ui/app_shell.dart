@@ -260,6 +260,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                     .show(RightPanelKind.queue),
           // Above the shell switch: the web page outlives a change of layout.
           child: WebPageHost(
+            // Only the phone layout has a dock to hold the minimised page.
+            canMinimise: mobile,
             child: switch (FormFactor.of(context)) {
               FormFactor.desktop => DesktopShell(
                 navigationShell: widget.navigationShell,

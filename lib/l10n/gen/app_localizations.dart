@@ -17530,6 +17530,30 @@ abstract class AppLocalizations {
   /// **'Open in app'**
   String get pluginsWebOpenInApp;
 
+  /// No description provided for @pluginsWebMinimise.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise'**
+  String get pluginsWebMinimise;
+
+  /// No description provided for @pluginsWebTapReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to reload'**
+  String get pluginsWebTapReload;
+
+  /// No description provided for @pluginsWebCloseStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the web page'**
+  String get pluginsWebCloseStrip;
+
+  /// No description provided for @pluginsWebStripLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Web page {title}, {host}'**
+  String pluginsWebStripLabel(String title, String host);
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

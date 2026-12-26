@@ -11740,6 +11740,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Mở trong app';
 
   @override
+  String get pluginsWebMinimise => 'Thu nhỏ';
+
+  @override
+  String get pluginsWebTapReload => 'Chạm để tải lại';
+
+  @override
+  String get pluginsWebCloseStrip => 'Đóng trang web';
+
+  @override
+  String pluginsWebStripLabel(String title, String host) {
+    return 'Trang web $title, $host';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

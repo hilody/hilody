@@ -23,6 +23,7 @@ import 'web_error_view.dart';
 import 'web_page_footer.dart';
 import 'web_page_menu.dart';
 import 'web_page_questions.dart';
+import 'web_page_strip.dart';
 
 part 'web_page_screen.dart';
 
@@ -38,12 +39,17 @@ Future<void> openPluginWebPage(
 /// Holds the one web page of the app and lays it over [child]. Every way out
 /// waits for the page to be closed before it leaves the tree.
 class WebPageHost extends ConsumerStatefulWidget {
-  const WebPageHost({super.key, required this.child});
+  const WebPageHost({super.key, this.canMinimise = false, required this.child});
 
+  /// Whether [child] places a `KMorphStrip`: the page can then shrink into it
+  /// and live on behind the app. Without it a pull down closes the page.
+  final bool canMinimise;
   final Widget child;
 
-  static WebPageHostState of(BuildContext context) =>
-      context.findAncestorStateOfType<WebPageHostState>()!;
+  static WebPageHostState of(BuildContext context) => maybeOf(context)!;
+
+  static WebPageHostState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<WebPageHostState>();
 
   @override
   ConsumerState<WebPageHost> createState() => WebPageHostState();
@@ -84,8 +90,15 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// The ends of old pages, data removal included; the next one waits.
   final _ends = SerialChain();
 
-  /// The page has slid away while its session still ends.
-  var _slid = false;
+  /// Where the sheet is; [KMorphPhase.moving] also before it has said so.
+  var _phase = KMorphPhase.moving;
+
+  /// The page whose render process died while minimised: the strip stays and a
+  /// new session loads it once it is opened.
+  ({Uri url, String? title})? _dead;
+
+  bool get _hasPage => _session != null || _dead != null;
+  bool get _minimised => _phase == KMorphPhase.strip;
 
   /// Counts what was asked of the page: a newer one wins.
   var _run = 0;
@@ -111,9 +124,33 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// page would be out of sight. After the current work: a route change can
   /// arrive while the tree builds.
   void _onRoute() => scheduleMicrotask(() {
-    if (!mounted || _session == null) return;
-    if (routerTopLocation(context) != _location) unawaited(_leave());
+    if (!mounted || !_hasPage || _minimised) return;
+    final location = routerTopLocation(context);
+    if (location == _location) return;
+    if (!widget.canMinimise) {
+      unawaited(_leave());
+      return;
+    }
+    _location = location;
+    _minimise();
   });
+
+  /// Shrinks the page into the strip.
+  void _minimise() {
+    if (_leaving != null || _minimised) return;
+    _stopEditing();
+    // The keyboard of the page would stay over the app.
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
+    _popOwnRoutes();
+    _sheet.currentState!.minimize();
+  }
+
+  /// Closes the page and waits until its view is gone.
+  Future<void> close() async {
+    await _leave();
+    await _leaving?.future;
+    await _ends.whenSettled();
+  }
 
   /// Shows [url] for the plugin [installId]. A page already open is closed
   /// first; one that is leaving is waited for.
@@ -131,23 +168,41 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _location = from;
     _questions = WebPageQuestions(
       context,
-      closing: () => !mounted || _leaving != null,
+      // A page that is not on screen asks nothing: refused at once.
+      closing: () => !mounted || _leaving != null || _phase != KMorphPhase.full,
     );
-    if (_session case final old?) {
-      old.removeListener(_onSession);
-      _popOwnRoutes();
+    if (_hasPage) {
+      final old = _session?..removeListener(_onSession);
+      // Over a minimised page the routes are the user's own.
+      if (!_minimised) _popOwnRoutes();
       setState(() => _next = url);
-      unawaited(_ends.run(old.close));
+      if (old != null) unawaited(_ends.run(old.close));
     }
     await _ends.whenSettled();
     if (!mounted || run != _run) return;
-    if (_session == null && routerTopLocation(context) != from) return;
+    if (!_hasPage && routerTopLocation(context) != from) return;
     setState(() {
       _next = null;
+      _dead = null;
       _address = null;
       _session = _newSession(url);
     });
+    if (_minimised) _sheet.currentState!.expand();
   }
+
+  void _onPhase(KMorphPhase phase) => setState(() {
+    // Opening from the strip, over wherever the user has gone since.
+    if (_minimised && phase != KMorphPhase.closed) {
+      _location = routerTopLocation(context);
+      final dead = _dead;
+      if (dead != null && _next == null) {
+        _dead = null;
+        _address = null;
+        _session = _newSession(dead.url);
+      }
+    }
+    _phase = phase;
+  });
 
   WebViewSession _newSession(Uri url) => WebViewSession(
     url: _opening = url,
@@ -170,6 +225,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     if (!mounted || _session == null) return;
     final state = _session!.state;
     if (state.processGone) {
+      if (_minimised) return _drop();
       unawaited(_leave(toast: AppLocalizations.of(context).pluginsWebPageGone));
     }
     if (state.url != _address) {
@@ -177,6 +233,27 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _questions.allowDownloads();
     }
     setState(() {});
+  }
+
+  /// Ends the session of a minimised page that died, keeping what the strip
+  /// shows and where to load it again.
+  void _drop() {
+    final session = _session!..removeListener(_onSession);
+    setState(
+      () => _dead = (
+        url: session.state.url ?? _opening,
+        title: session.state.title,
+      ),
+    );
+    unawaited(
+      _ends.run(() async {
+        await session.close();
+        // Not sooner: the view has to leave before its widget does.
+        if (mounted && identical(_session, session)) {
+          setState(() => _session = null);
+        }
+      }),
+    );
   }
 
   /// ⟳ or Retry of the user.
@@ -189,26 +266,27 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// tree once both are done.
   Future<void> _leave({WebPageExit? exit, String? toast}) async {
     final session = _session;
-    if (_leaving != null || session == null) return;
+    if (_leaving != null || !_hasPage) return;
     final leaving = _leaving = Completer<void>();
     _run++;
     final messenger = ScaffoldMessenger.of(context);
     try {
       setState(() {});
-      _popOwnRoutes();
+      if (!_minimised) _popOwnRoutes();
       final gone = _sheet.currentState!.close().timeout(
         _slideLimit,
         onTimeout: () {},
       );
-      await session.close();
+      await session?.close();
       await gone;
       if (mounted) {
-        session.removeListener(_onSession);
+        session?.removeListener(_onSession);
         _stopEditing();
         setState(() {
           _session = null;
+          _dead = null;
           _next = null;
-          _slid = false;
+          _phase = KMorphPhase.moving;
         });
         // The sheet has to see the page go before the next one is handed over.
         await WidgetsBinding.instance.endOfFrame;
@@ -221,6 +299,16 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     if (!mounted) return;
     if (toast != null) showAppSnackBarOn(messenger, toast);
     if (exit != null) openOnlineLink(context, exit.installId, exit.url);
+  }
+
+  /// 🧩: what was picked opens behind the page, which shrinks to show it.
+  void _pick(WebPageExit exit) {
+    if (!widget.canMinimise) {
+      unawaited(_leave(exit: exit));
+      return;
+    }
+    openOnlineLink(context, exit.installId, exit.url);
+    _minimise();
   }
 
   /// A pull on the top bar; released far or fast enough, it closes the page.
@@ -248,8 +336,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   Future<bool> _onBack() async {
     // A dialog, sheet or menu above the app closes first.
     if (!mounted ||
-        _session == null ||
-        _slid ||
+        !_hasPage ||
+        _minimised ||
+        _phase == KMorphPhase.closed ||
         ModalRoute.of(context)?.isCurrent == false) {
       return false;
     }
@@ -365,14 +454,44 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         onOpenBrowser: () => unawaited(_openBrowser(url)),
         onCopy: () => unawaited(_copy(url)),
         onClear: () => unawaited(_clearData()),
+        onMinimise: widget.canMinimise ? _minimise : null,
       ),
+    );
+  }
+
+  /// The minimised page: its name, and its host or the way back to a page
+  /// that died.
+  ({Widget widget, String label}) _strip(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final dead = _dead;
+    final url = dead != null && _next == null ? dead.url : _shown;
+    final state = _session?.state;
+    final own = dead != null
+        ? dead.title
+        // An error page of the engine names itself.
+        : state!.error != null || state.errorPage || _next != null
+        ? null
+        : state.title;
+    final host = webHostLabel(url);
+    final title = own == null || own.trim().isEmpty ? host : own.trim();
+    final detail = dead != null && _next == null
+        ? l10n.pluginsWebTapReload
+        : host;
+    return (
+      widget: WebPageStrip(
+        installId: _installId,
+        title: title,
+        detail: detail == title ? null : detail,
+        onClose: () => unawaited(_leave()),
+      ),
+      label: l10n.pluginsWebStripLabel(title, detail),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     // The plugin was removed while its page was open.
-    if (_session != null) {
+    if (_hasPage) {
       ref.listen(installedPluginsProvider, (_, next) {
         final rows = next.value;
         if (rows != null && !rows.any((r) => r.installId == _installId)) {
@@ -380,14 +499,17 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         }
       });
     }
+    final strip = widget.canMinimise && _hasPage ? _strip(context) : null;
     // Lets Android know that the app takes Back while a page is open.
     return PopScope(
-      canPop: _session == null,
+      canPop: !_hasPage || _minimised,
       child: KMorphSheet(
         key: _sheet,
         behind: widget.child,
-        onPhase: (phase) => setState(() => _slid = phase == KMorphPhase.closed),
-        page: _session == null ? null : WebPageView._(this),
+        onPhase: _onPhase,
+        page: _hasPage ? WebPageView._(this) : null,
+        strip: strip?.widget,
+        stripLabel: strip?.label,
         onClosing: () => unawaited(_leave()),
       ),
     );

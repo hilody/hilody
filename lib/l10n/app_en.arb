@@ -9174,6 +9174,20 @@
     }
   },
   "pluginsWebOpenInApp": "Open in app",
+  "pluginsWebMinimise": "Minimise",
+  "pluginsWebTapReload": "Tap to reload",
+  "pluginsWebCloseStrip": "Close the web page",
+  "pluginsWebStripLabel": "Web page {title}, {host}",
+  "@pluginsWebStripLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."

@@ -8928,6 +8928,10 @@
     }
   },
   "pluginsWebOpenInApp": "Mở trong app",
+  "pluginsWebMinimise": "Thu nhỏ",
+  "pluginsWebTapReload": "Chạm để tải lại",
+  "pluginsWebCloseStrip": "Đóng trang web",
+  "pluginsWebStripLabel": "Trang web {title}, {host}",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",
