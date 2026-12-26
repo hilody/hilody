@@ -53,6 +53,20 @@ const double _codeMaxTextScale = 1.3;
 const double _rowHeight = 1.45;
 
 const double _numberWidth = 40;
+
+/// A letter the cut of the code font does not hold (tool/subset_code_font.sh).
+final _foreignLetter = RegExp(
+  r'(?![\u0041-\u007A\u00AA-\u017F\u01A0-\u01B0\u1E00-\u1EFF])\p{L}',
+  unicode: true,
+);
+
+/// [style], or with the [app] font for a text the code font cannot write: the
+/// list draws those letters with it, and a monospace one asked for first would
+/// have the system pick its own.
+TextStyle _writing(TextStyle style, String text, String? app) =>
+    app != null && _foreignLetter.hasMatch(text)
+    ? style.copyWith(fontFamily: app, fontFamilyFallback: const [])
+    : style;
 const EdgeInsets _rowPadding = EdgeInsets.only(right: 14, top: 3, bottom: 3);
 
 /// Opacity of a sung line by its distance from the current one; one not sung
@@ -489,14 +503,16 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final rtl = direction == TextDirection.rtl;
 
     final small = style.copyWith(fontSize: codeSize);
-    final lyric = style.copyWith(
+    final app = Theme.of(context).textTheme.bodyLarge!.fontFamily;
+    final lyric = _writing(style, text, app).copyWith(
       fontSize: _parts.size * codeWordScale,
       height: _rowHeight,
       fontWeight: FontWeight.w700,
       color: colors.words,
     );
-    final quote = lyric.copyWith(
-      fontWeight: FontWeight.w400,
+    final quote = style.copyWith(
+      fontSize: lyric.fontSize,
+      height: _rowHeight,
       color: colors.code,
     );
     final head = TextSpan(
@@ -504,7 +520,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       children: [
         TextSpan(
           text: name,
-          style: TextStyle(color: colors.name, fontWeight: FontWeight.w500),
+          style: _writing(
+            TextStyle(color: colors.name, fontWeight: FontWeight.w500),
+            name,
+            app,
+          ),
         ),
         const TextSpan(text: '.'),
         TextSpan(
@@ -641,7 +661,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     const medium = TranslationSize.medium;
     Widget commented(String text, double ratio) => Text.rich(
       TextSpan(
-        style: comment.copyWith(fontSize: commentAt(ratio)),
+        style: _writing(
+          comment,
+          text,
+          app,
+        ).copyWith(fontSize: commentAt(ratio)),
         children: [
           const TextSpan(text: '// '),
           TextSpan(text: text),
@@ -872,7 +896,14 @@ class _CodeGap extends ConsumerWidget {
             ),
           ),
           if (phase == LyricPhase.current)
-            TextSpan(text: ' ${l10n.lyricsChatGapLeft(left)}'),
+            TextSpan(
+              text: ' ${l10n.lyricsChatGapLeft(left)}',
+              style: _writing(
+                style,
+                l10n.lyricsChatGapLeft(left),
+                Theme.of(context).textTheme.bodyLarge!.fontFamily,
+              ),
+            ),
           if (caret != null)
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,

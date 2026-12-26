@@ -929,4 +929,42 @@ void main() {
     await tester.tapAt(Offset(300, well.center.dy));
     expect(taps, [0]);
   });
+
+  testWidgets('a script the code font lacks is written in the font of the '
+      'list', (tester) async {
+    for (final (text, own) in [
+      ('Đêm ơi, một người', true),
+      ('اللي فات', false),
+      ('Ночь', false),
+    ]) {
+      await pump(
+        tester,
+        lines: [LyricLine(Duration.zero, text)],
+        translation: text,
+      );
+      final app = Theme.of(tester.element(row(0)))
+          .textTheme
+          .bodyLarge!
+          .fontFamily;
+      for (final found in [
+        find.descendant(of: row(0), matching: find.byType(KTextSweep)).first,
+        find.textContaining('// ', findRichText: true),
+      ]) {
+        final rich = tester.widget<RichText>(
+          found.evaluate().single.widget is RichText
+              ? found
+              : find
+                    .descendant(of: found, matching: find.byType(RichText))
+                    .first,
+        );
+        final span = (rich.text as TextSpan).children!.first as TextSpan;
+        expect(
+          span.style!.fontFamily,
+          own ? codeFontFamily : app,
+          reason: text,
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 }
