@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -13,9 +15,6 @@ import '../../state/lyric_portrait_provider.dart';
 
 /// Cells across the scene.
 const int _sceneCells = 28;
-
-/// The middle share of a cover a portrait is cut from.
-const double _coverCut = 0.6;
 
 const double _blur = 40;
 
@@ -114,7 +113,7 @@ class DialogPortrait extends ConsumerWidget {
         filterQuality: quality,
       );
     } else {
-      final whole = inner / _coverCut;
+      final whole = inner / portraitCoverCut;
       picture = SizedBox.square(
         dimension: inner,
         child: OverflowBox(
@@ -125,7 +124,9 @@ class DialogPortrait extends ConsumerWidget {
             size: CoverSize.full,
             dimension: whole,
             radius: BorderRadius.zero,
-            decodePixels: cells == 0 ? null : (cells / _coverCut).round(),
+            decodePixels: cells == 0
+                ? null
+                : (cells / portraitCoverCut).round(),
             filterQuality: quality,
           ),
         ),
@@ -139,9 +140,13 @@ class DialogPortrait extends ConsumerWidget {
       ),
     );
     if (spec.duotone case (final dark, final light)) {
-      if (spec.hard) {
-        picture = ColorFiltered(colorFilter: _threshold, child: picture);
-      }
+      final tones =
+          ref.watch(portraitTonesProvider(trackId)).value ??
+          const (low: 0.0, mid: 127.5, high: 255.0);
+      picture = ColorFiltered(
+        colorFilter: dialogGreyFilter(tones, hard: spec.hard),
+        child: picture,
+      );
       picture = ColorFiltered(
         colorFilter: _twoTones(dark, light),
         child: picture,
@@ -151,11 +156,20 @@ class DialogPortrait extends ConsumerWidget {
       return ExcludeSemantics(
         child: ShaderMask(
           blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => const RadialGradient(
-            radius: .55,
-            colors: [Colors.black, Colors.black, Colors.transparent],
-            stops: [0, .62, 1],
-          ).createShader(bounds),
+          // An oval that has faded out before it reaches any side.
+          shaderCallback: (bounds) => ui.Gradient.radial(
+            Offset.zero,
+            1,
+            const [Colors.black, Colors.black, Colors.transparent],
+            const [0, .62, 1],
+            TileMode.clamp,
+            Float64List.fromList([
+              bounds.width * .5, 0, 0, 0, //
+              0, bounds.height * .56, 0, 0, //
+              0, 0, 1, 0, //
+              bounds.width * .5, bounds.height * .56, 0, 1,
+            ]),
+          ),
           child: picture,
         ),
       );
@@ -190,13 +204,14 @@ class DialogPortrait extends ConsumerWidget {
   }
 }
 
-/// Black or white by how light a pixel is.
-const _threshold = ColorFilter.matrix([
-  15, 29.5, 5.5, 0, -6375, //
-  15, 29.5, 5.5, 0, -6375, //
-  15, 29.5, 5.5, 0, -6375, //
-  0, 0, 0, 1, 0,
-]);
+/// Grey by how light a pixel is against [tones]: black or white about the
+/// middle one with [hard], else stretched from the low one to the high one.
+ColorFilter dialogGreyFilter(PictureTones tones, {required bool hard}) {
+  final from = hard ? tones.mid : tones.low;
+  final gain = hard ? 50.0 : 255 / math.max(1.0, tones.high - tones.low);
+  final row = [.3 * gain, .59 * gain, .11 * gain, 0.0, -from * gain];
+  return ColorFilter.matrix([...row, ...row, ...row, 0, 0, 0, 1, 0]);
+}
 
 /// The darkest pixel in [dark], the lightest in [light], the rest between.
 ColorFilter _twoTones(int dark, int light) {
