@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../k_row_lift.dart';
 import 'k_switch_row.dart';
 
 /// One row of a [ReorderableToggleList].
@@ -91,6 +92,11 @@ class ReorderableToggleList<T> extends StatelessWidget {
       buildDefaultDragHandles: false,
       itemCount: items.length,
       onReorderItem: (from, to) => onReorder(from, to),
+      proxyDecorator: (child, _, _) => kRowLift(
+        context,
+        child,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      ),
       itemBuilder: (context, index) {
         final item = items[index];
         final locked = keepOneOn && item.enabled && enabledCount == 1;
@@ -115,22 +121,25 @@ class ReorderableToggleList<T> extends StatelessWidget {
     // A tap on the handle must not reach the row, which would flip the
     // switch; only a drag does something here. The no-op tap and the tooltip
     // stay out of semantics so the handle is one node (the label below).
-    final handle = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: () {},
-      child: ReorderableDragStartListener(
-        index: index,
-        child: Tooltip(
-          message: dragLabel,
-          excludeFromSemantics: true,
-          child: Semantics(
-            container: true,
-            label: dragLabel,
-            child: const SizedBox(
-              width: KSpace.x7,
-              height: KLayout.minTarget,
-              child: Icon(KIcons.dragIndicator),
+    final handle = MouseRegion(
+      cursor: SystemMouseCursors.grab,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () {},
+        child: ReorderableDragStartListener(
+          index: index,
+          child: Tooltip(
+            message: dragLabel,
+            excludeFromSemantics: true,
+            child: Semantics(
+              container: true,
+              label: dragLabel,
+              child: const SizedBox(
+                width: KSpace.x7,
+                height: KLayout.minTarget,
+                child: Icon(KIcons.dragIndicator),
+              ),
             ),
           ),
         ),
