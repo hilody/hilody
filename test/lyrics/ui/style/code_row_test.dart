@@ -60,6 +60,12 @@ final _lines = [
   LyricLine(_s(27), 'Night'),
 ];
 
+/// A line of one letter [length] times that has a picture, of the letters from
+/// [first].
+String pictured(int length, {int first = 97}) =>
+    [for (var i = 0; i < 26; i++) String.fromCharCode(first + i) * length]
+        .firstWhere((text) => (codeHash(text) >> 5) % 3 == 0);
+
 void main() {
   late LyricsUiHost host;
   late ValueNotifier<int> active;
@@ -1207,11 +1213,6 @@ void main() {
     skin: LyricsSpec(kind: LyricsSkinKind.code, code: code),
   );
 
-  /// A line of one letter [length] times that has a picture.
-  String pictured(int length) =>
-      [for (var i = 0; i < 26; i++) String.fromCharCode(97 + i) * length]
-          .firstWhere((text) => (codeHash(text) >> 5) % 3 == 0);
-
   testWidgets('a picture waits for the sung line to be typed, and takes only '
       'the room left on its last row', (tester) async {
     final image = await tester.runAsync(
@@ -1252,6 +1253,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RawImage), findsOneWidget);
     expect(tester.getSize(row(0)).height, before);
+  });
+
+  testWidgets('a picture taller than the closing row is not cut', (
+    tester,
+  ) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    active.value = 0;
+    await pump(
+      tester,
+      lines: [LyricLine(Duration.zero, pictured(3))],
+      reading: const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'k')]),
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(pictures: ['assets/a.png']),
+      ),
+      art: {'assets/a.png': image!},
+    );
+    final picture = find.byType(RawImage);
+    final stack = find
+        .ancestor(of: picture, matching: find.byType(Stack))
+        .first;
+    expect(
+      tester.getTopLeft(picture).dy,
+      lessThan(tester.getTopLeft(stack).dy),
+    );
+    expect(tester.widget<Stack>(stack).clipBehavior, Clip.none);
   });
 
   testWidgets('on ruled paper every part of a row is whole lines tall', (

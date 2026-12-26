@@ -873,6 +873,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? line
         : Stack(
             fit: StackFit.passthrough,
+            // It is taller than the row that closes a statement.
+            clipBehavior: Clip.none,
             children: [
               line,
               Positioned(
