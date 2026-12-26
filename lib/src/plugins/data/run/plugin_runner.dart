@@ -283,6 +283,8 @@ class PluginRunner {
       cancel: jobCancel,
       manifestHosts: prepared.manifestHosts,
       sessionHost: prepared.sessionHost,
+      // A run without a session never asks.
+      sessionAllowed: prepared.sessionAllowed ?? () => false,
     );
 
     var cause = RunCancelCause.none;

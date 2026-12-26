@@ -79,12 +79,20 @@ class HttpPluginFetchHandler implements PluginFetchHandler {
     var headers = judged.headers;
     var timeLeft = judged.timeLeft;
     if (judged.session) {
+      // The permission may have gone while the run waited.
+      if (!context.sessionAllowed()) {
+        return EngineFetchResponse.failure(EngineFetchOutcome.notConsented);
+      }
       final clock = Stopwatch()..start();
       headers = {
         for (final MapEntry(:key, :value) in headers.entries)
           if (_sessionHeaders.contains(key)) key: value,
       };
       final cookie = await _cookieHeader(judged.url, timeLeft);
+      // Again: the read takes time, and the jar may hold another account now.
+      if (!context.sessionAllowed()) {
+        return EngineFetchResponse.failure(EngineFetchOutcome.notConsented);
+      }
       if (cookie != null) {
         headers['cookie'] = cookie;
         // Each cookie on its own: a page may print one of them.

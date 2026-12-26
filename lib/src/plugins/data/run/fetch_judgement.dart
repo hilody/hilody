@@ -25,6 +25,7 @@ class JobContext {
     required this.cancel,
     required Set<String> manifestHosts,
     this.sessionHost,
+    this.sessionAllowed = _never,
   }) : manifestHosts = Set.unmodifiable(manifestHosts);
 
   final String installId;
@@ -42,6 +43,12 @@ class JobContext {
 
   /// The one host this run may send cookies to; null: none.
   final String? sessionHost;
+
+  /// Whether the user still allows [sessionHost], asked again around the
+  /// cookie read: taking the permission back ends a running run's use of it.
+  final bool Function() sessionAllowed;
+
+  static bool _never() => false;
 
   /// Set by the handler when a 429 / 503 answer reached the script: its
   /// `Retry-After` clamped to 1 s .. 15 min, else 60 s.

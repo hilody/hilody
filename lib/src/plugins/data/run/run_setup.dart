@@ -35,6 +35,7 @@ class PreparedRun {
     required this.configSchema,
     required this.storedConfig,
     this.sessionHost,
+    this.sessionAllowed,
   });
 
   final List<EngineFile> files;
@@ -59,6 +60,9 @@ class PreparedRun {
 
   /// The host this run may send cookies to; null: none.
   final String? sessionHost;
+
+  /// Whether [sessionHost] is still what the user allows; null without one.
+  final bool Function()? sessionAllowed;
 }
 
 /// The host the user allowed [row] to send cookies to, or null.
@@ -166,6 +170,9 @@ Future<RunSetup> prepareRun(
         if (sessionHost != null) (webSessionConfigKey, jsonEncode(true)),
       ],
       sessionHost: sessionHost,
+      sessionAllowed: sessionHost == null
+          ? null
+          : () => sessionHostOf!(row, manifest) == sessionHost,
       manifestHosts: manifest.hosts.toSet(),
       storageJson: kept.json,
       storageRev: kept.rev,

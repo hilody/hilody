@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,6 +16,7 @@ import 'package:hilody/src/plugins/data/run/stream_table.dart';
 import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_web_cookie_store.dart';
 import '../data/install_test_support.dart';
 import '../domain/plugin_test_support.dart';
@@ -66,12 +68,16 @@ void main() {
     cookies: cookies,
   );
 
-  JobContext job({String? sessionHost = _host}) => JobContext(
+  JobContext job({
+    String? sessionHost = _host,
+    bool Function()? sessionAllowed,
+  }) => JobContext(
     installId: _id,
     job: 1,
     cancel: RunCancel(),
     manifestHosts: const {_host},
     sessionHost: sessionHost,
+    sessionAllowed: sessionAllowed ?? () => true,
   );
 
   EngineFetchRequest req(
@@ -188,6 +194,32 @@ void main() {
     final r = await handler().handle(req('https://$_host/a'), job());
     expect(r.outcome, EngineFetchOutcome.ok);
     expect(sent('cookie'), isNull);
+  });
+
+  test('allowed no more before the read: no cookie is read', () async {
+    final r = await handler().handle(
+      req('https://$_host/a'),
+      job(sessionAllowed: () => false),
+    );
+    expect(r.outcome, EngineFetchOutcome.notConsented);
+    expect(cookies.reads, 0);
+    expect(server.requests, isEmpty);
+  });
+
+  test('taken back while the cookies are read: nothing is sent', () async {
+    final read = Completer<void>();
+    cookies.hold = read.future;
+    var allowed = true;
+    final answer = handler().handle(
+      req('https://$_host/a'),
+      job(sessionAllowed: () => allowed),
+    );
+    await until(() => cookies.reads == 1);
+    allowed = false;
+    read.complete();
+    expect((await answer).outcome, EngineFetchOutcome.notConsented);
+    expect(server.requests, isEmpty);
+    expect(dialer.dialed, isEmpty);
   });
 
   test('a streamed request cannot ask', () async {
