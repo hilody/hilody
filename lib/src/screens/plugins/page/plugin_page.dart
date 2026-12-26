@@ -30,8 +30,9 @@ import 'update_band.dart';
 
 /// The page of one installed plugin ("Chi tiết plugin"): head card, the update
 /// and error bands, Chi tiết, "Plugin này làm được", the slot of the plugin's
-/// settings, Kết nối and Dữ liệu. The header's 🗑 removes the plugin. While the list is read the
-/// page is blank; an unreadable list and a plugin that is gone each say so.
+/// settings, Kết nối and Dữ liệu. The header's 🗑 removes the plugin. While the
+/// list is read the page is blank; an unreadable list and a plugin that is gone
+/// each say so.
 class PluginPage extends ConsumerStatefulWidget {
   const PluginPage({super.key, required this.installId});
 

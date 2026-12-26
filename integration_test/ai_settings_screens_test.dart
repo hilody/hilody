@@ -575,7 +575,7 @@ void main() {
       });
     });
 
-    group('AI rows on the plugin screens, $shell', () {
+    group('AI chat on the plugin screens, $shell', () {
       testWidgets('12a plugin page of an ai-chat plugin', (tester) async {
         await pumpPlugins(
           tester,
@@ -588,7 +588,7 @@ void main() {
           ),
         );
         expect(find.text(_l.pluginsPageDetails), findsOneWidget);
-        await shot(tester, '12a-plugin-page-ai-row');
+        await shot(tester, '12a-plugin-page-ai-chat');
       });
 
       testWidgets('12b remove dialog of an ai-chat plugin', (tester) async {

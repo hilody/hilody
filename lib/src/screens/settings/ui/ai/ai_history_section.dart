@@ -12,8 +12,8 @@ import '../../../../ai/state/chat_session.dart';
 final _log = Logger('settings.ai_history');
 
 /// "Lịch sử trò chuyện": how many conversations are stored and their size,
-/// and the trash button of "Xoá tất cả cuộc trò chuyện" (disabled with none stored or while the
-/// numbers load; usable when reading them failed).
+/// and the trash button of "Xoá tất cả cuộc trò chuyện" (disabled with none
+/// stored or while the numbers load; usable when reading them failed).
 class AiHistorySection extends ConsumerStatefulWidget {
   const AiHistorySection({super.key});
 
