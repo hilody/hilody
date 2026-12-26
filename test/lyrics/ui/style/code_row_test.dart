@@ -1078,6 +1078,9 @@ void main() {
       clock.value = _lines[line].time;
       await tester.pumpAndSettle();
     }
+    // What draws around it paints again: the ground keeps its own layer.
+    tester.renderObject(find.byType(CodeGround)).markNeedsPaint();
+    await tester.pump();
     expect(CodeGroundPainter.paints, before);
   });
 
