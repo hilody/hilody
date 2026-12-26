@@ -24,6 +24,7 @@ import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/cover_providers.dart';
@@ -34,6 +35,7 @@ import 'package:hilody_subsonic/testing.dart' as subsonic_server;
 import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';
+import '../../online/proxy/support/scripted_network_cost.dart';
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
@@ -809,6 +811,57 @@ void main() {
     )..where((r) => r.id.equals(trackId))).getSingle();
     expect(after.coverScanVersion, cloudCoverVersion);
   });
+  test(
+    'a network that comes back syncs at once, within the metered rule',
+    () async {
+      // Its tags are read already: the fake cannot serve the file.
+      await f.db.customStatement(
+        'UPDATE tracks SET tags_version=?, cover_scan_version=?',
+        [cloudTagsVersion, cloudCoverVersion],
+      );
+      var metered = false;
+      final cost = ScriptedCost(sync: true);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(f.db),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          networkCostProvider.overrideWithValue(cost),
+          cloudServicesProvider.overrideWithValue((
+            connections: testCloudConnections((kind, request) => f),
+            decode: (locator, _) async => TagRead(path: locator),
+            saveCover: (_) async => 'unused',
+            metered: () => metered,
+          )),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(cloudSyncProvider);
+      await until(() async => controller.status(uid).lastSyncAt != null);
+      // Subsonic is not scanned: only the network coming back clears it.
+      final unscanned = await f.add('subsonic', 'https://sub.example');
+
+      for (final (level, expected) in [
+        (NetworkCostLevel.unmetered, SyncPhase.idle),
+        (NetworkCostLevel.metered, SyncPhase.waitingUnmetered),
+      ]) {
+        await controller.whenIdle();
+        cost.emit(NetworkCostLevel.offline);
+        for (final id in [uid, unscanned]) {
+          controller.reportError(
+            id,
+            const SourceError(SourceErrorKind.offline),
+          );
+        }
+        metered = level == NetworkCostLevel.metered;
+        cost.emit(level);
+        await until(
+          () => controller.status(uid).phase == expected,
+          what: '$level: $expected',
+        );
+        expect(controller.status(unscanned).phase, SyncPhase.idle);
+      }
+    },
+  );
   test('evicted cover of a saved remote WebDAV song recovers on regular sync while a paused account skips it', () async {
     const oldKey = 'aa/11111111111111111111111111111111';
     const newKey = 'bb/22222222222222222222222222222222';

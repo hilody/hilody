@@ -15,10 +15,13 @@ import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/online_extension.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 
 import '../../database/support/test_db.dart';
+import '../../online/proxy/support/scripted_network_cost.dart';
 import '../../support/fake_cloud_source.dart';
 import '../../support/memory_settings_store.dart';
 
@@ -37,6 +40,7 @@ class _License implements LicenseService {
 }
 
 class _App {
+  final cost = ScriptedCost(sync: true);
   final db = openTestDb();
   final license = _License();
   var statusAsks = 0;
@@ -56,6 +60,7 @@ class _App {
           ),
       ),
       licenseServiceProvider.overrideWithValue(license),
+      networkCostProvider.overrideWithValue(cost),
       cloudAccountStatesOverride(
         (t) => t.cloudSourceUid == null
             ? null
@@ -145,7 +150,7 @@ void main() {
         null,
         false,
         status(SyncPhase.failed, SourceErrorKind.offline),
-        CloudAvailability.offline,
+        CloudAvailability.unreachable,
       ),
       (
         false,
@@ -168,6 +173,64 @@ void main() {
         reason: '$removed $block $gone ${sync?.phase}',
       );
     }
+  });
+
+  test('no network wins over the sync state, not over the account', () {
+    for (final (removed, gone, expected) in [
+      (true, false, CloudAvailability.removed),
+      (false, true, CloudAvailability.gone),
+      (false, false, CloudAvailability.offline),
+    ]) {
+      expect(
+        cloudAvailabilityOf(
+          removed: removed,
+          block: null,
+          gone: gone,
+          status: const CloudSyncStatus(SyncPhase.needsLogin),
+          offline: true,
+        ),
+        expected,
+      );
+    }
+  });
+
+  testWidgets('a network drop dims an account without any sync', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final app = _App()..license.status = LicenseStatus.granted;
+      await app.add('pro', 'fake-cloud');
+      Future<CloudAvailability?> after(NetworkCostLevel level) async {
+        app.cost.current = level;
+        app.cost.emit(level);
+        return (await app.row(tester, 'pro'))?.availability;
+      }
+
+      expect(
+        await after(NetworkCostLevel.unknown),
+        CloudAvailability.available,
+      );
+      expect(await after(NetworkCostLevel.offline), CloudAvailability.offline);
+      final menu = await readCloudAccountState(
+        app.container,
+        const TrackInfo(
+          id: TrackId(1),
+          title: 'Song',
+          status: TrackAvailability.present,
+          relPath: 'a.flac',
+          cloudSourceUid: 'pro',
+          cloudSourceKind: 'fake-cloud',
+        ),
+        sourceName: 'pro box',
+        sourceRemoved: false,
+      );
+      expect(menu?.availability, CloudAvailability.offline);
+      expect(
+        await after(NetworkCostLevel.unmetered),
+        CloudAvailability.available,
+      );
+      await app.close(tester);
+    });
   });
 
   testWidgets('a licence change moves the state without a write', (

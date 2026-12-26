@@ -64,6 +64,7 @@ class SongTile extends ConsumerWidget {
     this.onDelete,
     this.onUnavailableTap,
     this.onPlay,
+    this.retry,
     this.showRowMark = true,
     this.detailError = false,
     this.dimmed = false,
@@ -138,6 +139,10 @@ class SongTile extends ConsumerWidget {
   /// Plays in place of the default (`ids` from [index]); a tap that selects,
   /// or a song that cannot play, never reaches it.
   final VoidCallback? onPlay;
+
+  /// What "Try again" runs for a row with its own [onPlay]. The row may be
+  /// gone by then, so this holds no `ref` or `context` of it. Null: no button.
+  final VoidCallback? retry;
 
   /// False leaves out the mark an extension draws before the third line (a
   /// list where every row would carry it).
@@ -440,12 +445,16 @@ class SongTile extends ConsumerWidget {
         selection.toggle(info.id);
       case SongClick.play:
         if (block != null && block.blocksPlayback) {
-          showTrackBlock(context, block);
+          showTrackBlock(context, block, retry: _retry(context));
           return;
         }
         (onPlay ?? () => playFrom(ref, context, ids, index, playContext))();
     }
   }
+
+  /// What a tap would have played.
+  VoidCallback? _retry(BuildContext context) =>
+      onPlay == null ? playFromLater(context, ids, index, playContext) : retry;
 
   /// Long press: starts (or adds to) the selection, with a light tick.
   void _select(WidgetRef ref) {

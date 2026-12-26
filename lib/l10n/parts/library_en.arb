@@ -384,6 +384,29 @@
       }
     }
   },
+  "libraryOfflineNoteTitle": "No network",
+  "libraryOfflineNote": "{count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
+  "@libraryOfflineNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryOfflineNoteKept": "{kept, plural, =1{1 offline song still plays} other{{kept} offline songs still play}}. {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
+  "@libraryOfflineNoteKept": {
+    "placeholders": {
+      "kept": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
