@@ -134,8 +134,7 @@ class WebViewSession extends ChangeNotifier {
 
   /// Like [goBack], towards the pages left by going back.
   Future<void> goForward() async {
-    if (!_state.canGoForward || _state.error == WebErrorKind.unavailable)
-      return;
+    if (closed || !_state.canGoForward) return;
     _loadFailed = false;
     _emit(_state.copyWith(failure: () => null));
     await _quiet(() async => _controller?.goForward());
