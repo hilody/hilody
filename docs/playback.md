@@ -48,7 +48,8 @@ UI imports `state/`, never `data/`.
   `http://127.0.0.1:<port>/...` (no `userInfo`). Local fallback
   (`decidePlayable`): missing row (`unknownTrack`), deleted source (`remote` for
   tombstoned cloud sources, else `removedSource`), blocked cloud source
-  (`sourceNotRegistered`/`sourceLocked`, no origin, so no local copy plays),
+  (`sourceNotRegistered`/`sourceLocked`, no origin, so a local copy
+  plays only when the licence has lapsed),
   cloud `scan_error == 'cloud_gone'` (`missing`), `missing`/`hidden`/`remote`, CUE
   `#\d+` (`cue`), non-local (`remote`), bad/disabled mount (`noMount`), else
   `LocalFile` with raw locator bytes. `RemoteStream.toString` hides the URI.
