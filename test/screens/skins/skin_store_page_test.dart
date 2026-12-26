@@ -896,6 +896,14 @@ void main() {
       expect(find.text('Bar'), findsOneWidget);
       expect(find.text('Letters'), findsNothing);
       expect(find.textContaining('Lyrics + seek bar'), findsNothing);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == 'Filter',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Seek bar'), findsOneWidget);
+      expect(find.text('Lyrics'), findsNothing);
     });
   });
 }
