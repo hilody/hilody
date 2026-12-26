@@ -44,6 +44,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/cloud_kinds.dart';
@@ -372,7 +373,7 @@ Future<_DetailEnv> _pumpDetailRoute(
       cloudAccountsProvider.overrideWith((ref) => Stream.value(list)),
       cloudBrowseClockProvider.overrideWithValue(() => now),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => byUid[uid],
+        browseLookup((uid, cancel) async => byUid[uid]),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue((

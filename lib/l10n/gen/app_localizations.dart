@@ -23275,6 +23275,30 @@ abstract class AppLocalizations {
   /// **'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.'**
   String get cloudReconnect;
 
+  /// No description provided for @cloudKeyringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open this device’s keyring'**
+  String get cloudKeyringTitle;
+
+  /// No description provided for @cloudKeyringMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.'**
+  String get cloudKeyringMessage;
+
+  /// No description provided for @cloudKeyringBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'If the keyring is broken for good, sign in again.'**
+  String get cloudKeyringBroken;
+
+  /// No description provided for @cloudSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get cloudSignInAgain;
+
   /// No description provided for @cloudSongs.
   ///
   /// In en, this message translates to:

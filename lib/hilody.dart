@@ -36,6 +36,7 @@ import 'src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
+import 'src/library/state/cloud/cloud_login_vault_provider.dart';
 import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
@@ -619,6 +620,7 @@ Widget buildHilodyRoot({
         // Start the schedule even when no account page is opened.
         ref.watch(cloudSyncProvider);
         ref.watch(cloudPlayTouchBootstrapProvider);
+        ref.watch(cloudLoginCleanupProvider);
         // Keep random seek bar skin reconciliation alive from startup so
         // removing a skin from the store turns random off when <2 remain.
         ref.listen(seekRandomStateProvider, (_, _) {});

@@ -556,6 +556,7 @@ void main() {
             scansIntoLibrary: false,
             hasFileNames: false,
             refreshesSongs: true,
+            loginInKeyring: false,
           )
         : testTraitsOf(kind);
 

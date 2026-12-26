@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hilody_source_api/hilody_source_api.dart' show SourceError;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -88,22 +89,29 @@ class CloudUnreachableView extends StatelessWidget {
     super.key,
     required this.accountName,
     required this.onRetry,
+    this.error,
   });
 
   final String accountName;
 
   /// Null when a retry cannot do anything.
   final VoidCallback? onRetry;
+  final SourceError? error;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final keyring = error?.loginStoreUnavailable ?? false;
     return KEmpty(
       announce: true,
       aboveDock: true,
-      icon: KIcons.serverUnreachable,
-      title: l10n.cloudAccountUnreachableTitle(accountName),
-      message: l10n.cloudAccountUnreachableMessage,
+      icon: keyring ? KIcons.lockClosed : KIcons.serverUnreachable,
+      title: keyring
+          ? l10n.cloudKeyringTitle
+          : l10n.cloudAccountUnreachableTitle(accountName),
+      message: keyring
+          ? l10n.cloudKeyringMessage
+          : l10n.cloudAccountUnreachableMessage,
       actions: [
         if (onRetry case final retry?)
           KErrorAction(label: l10n.onlineRetry, onPressed: retry),

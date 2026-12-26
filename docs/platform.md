@@ -13,6 +13,7 @@ For module DAG rules and Android backup exclusions, see
 |---|---|---|---|---|
 | `AppPaths` | `appPathsProvider` (bootstrap override) | `AndroidAppPaths` (AppSupport `data`/`config`, AppCache) | `IosAppPaths` (AppSupport `data`/`config`, AppCache; never `Documents`) | `LinuxAppPaths` (XDG base dirs + `hilody`) |
 | `SettingsStore`, `SettingsSaveStatus` | `settingsStoreProvider`, `settingsSaveFailingProvider` | `JsonSettingsStore` (`configDir/settings.json`) | `JsonSettingsStore` | `JsonSettingsStore` |
+| `SecretStore` | `secretStoreProvider` | `KeyringSecretStore` (`flutter_secure_storage`, own namespace) | `KeyringSecretStore` | `KeyringSecretStore` (libsecret) |
 | `DeviceIdSource` | `deviceIdProvider` (bootstrap override) | `FileDeviceId` (`dataDir/device_id`) | `FileDeviceId` | `FileDeviceId` |
 | `StorageVolumes` | `storageVolumesProvider` | `AndroidStorageVolumes` | `IosStorageVolumes` (startup override using `Documents` root) | `LinuxStorageVolumes` |
 | `LocalAudioCatalog` | `localAudioCatalogProvider` | `MediaStoreAudioCatalog` (`hilody/media_store`) | `DocumentsAudioCatalog` (`hilody/documents` + security-scoped bookmarks) | `LinuxAudioCatalog` (filesystem walk) |

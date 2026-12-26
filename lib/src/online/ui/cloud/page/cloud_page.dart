@@ -267,6 +267,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     if (status.phase == SyncPhase.failed) {
       return CloudUnreachableView(
         accountName: viewed.name,
+        error: status.error,
         onRetry: ref.watch(cloudSourceBlockProvider(kind.name)) != null
             ? null
             : () => unawaited(_retryAccount(viewed)),
