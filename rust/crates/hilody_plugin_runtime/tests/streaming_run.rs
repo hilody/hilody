@@ -614,3 +614,63 @@ fn dropping_a_streaming_run_cancels_it() {
         thread::sleep(Duration::from_millis(50));
     }
 }
+
+#[test]
+fn dropping_a_run_that_was_never_polled_frees_its_id_and_event_sink() {
+    let _t = common::test();
+    let job = rt::begin_job();
+    let (emitter, events) = collecting_emitter();
+    assert!(common::runtime().attach_job_events(job, emitter));
+    let request = || {
+        request_with(
+            job,
+            vec![file("search.js", "function execute() {}")],
+            "{}",
+            0,
+        )
+    };
+    let host: Arc<dyn PluginHost> = Arc::new(hilody_plugin_runtime::NoNetwork);
+    let first = rt::run_streaming(request(), 0, host.clone(), None);
+    // A second submission of the id is refused and leaves the first alone.
+    let second = block_on(rt::run_streaming(request(), 0, host.clone(), None));
+    assert_eq!(second.status, S::Cancelled);
+    assert_eq!(
+        Arc::strong_count(&events),
+        2,
+        "the first still holds the sink"
+    );
+    drop(first);
+    assert_eq!(Arc::strong_count(&events), 1, "the sink is dropped");
+    let again = block_on(rt::run_streaming(request(), 0, host, None));
+    assert_eq!(again.status, S::Cancelled);
+}
+
+/// A streaming run whose `close()` gets no answer, returning right after it.
+fn close_that_hangs(job: u32, timeout_ms: u32) -> ScriptResult {
+    let host = FakeHost::streams(Arc::new(|call| match call.op {
+        StreamOp::Close => Box::pin(std::future::pending()),
+        _ => Box::pin(async { common::stream_opened() }),
+    }));
+    let code = "function execute() {
+        fetch('https://t.test/s', {stream: true}).close();
+        return Response.success(1);
+    }";
+    let request = request_with(job, vec![file("search.js", code)], "{}", timeout_ms);
+    block_on(rt::run_streaming(request, 0, host, None))
+}
+
+#[test]
+fn a_cancel_or_deadline_during_close_is_not_a_success() {
+    let _t = common::test();
+    let timed_out = close_that_hangs(rt::begin_job(), 300);
+    assert_eq!(timed_out.status, S::Timeout, "{timed_out:?}");
+
+    let job = rt::begin_job();
+    let canceller = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(300));
+        rt::cancel_job(job);
+    });
+    let cancelled = close_that_hangs(job, 0);
+    canceller.join().unwrap();
+    assert_eq!(cancelled.status, S::Cancelled, "{cancelled:?}");
+}

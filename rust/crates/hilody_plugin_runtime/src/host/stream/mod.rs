@@ -51,14 +51,18 @@ fn send_close(env: &HostEnv, state: &RefCell<StreamState>, id: u32) {
         lifetime_ms: 0,
     };
     let until = (Instant::now() + MIN_OP_GRACE).min(env.deadline);
-    // A reply, or a host error: nothing more can be done for this stream.
-    if matches!(
-        ask(|| env.host.stream(call), &env.cancel, until, &env.late),
-        Waited::Answer(_) | Waited::Failed
-    ) {
-        if let Some(s) = state.borrow_mut().streams.get_mut(&id) {
-            s.holds_slot = false;
+    match ask(|| env.host.stream(call), &env.cancel, until, &env.late) {
+        // A reply, or a host error: nothing more can be done for this stream.
+        Waited::Answer(_) | Waited::Failed => {
+            if let Some(s) = state.borrow_mut().streams.get_mut(&id) {
+                s.holds_slot = false;
+            }
         }
+        // The run must not end `ok` just because the script returns before
+        // the next interrupt check.
+        Waited::Cancelled => env.mark_stopped(STOP_CANCELLED),
+        Waited::DeadlinePassed if until >= env.deadline => env.mark_stopped(STOP_TIMEOUT),
+        Waited::DeadlinePassed => {}
     }
 }
 

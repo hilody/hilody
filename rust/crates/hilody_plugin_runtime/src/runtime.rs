@@ -21,7 +21,7 @@ use crate::engine::{self, failure, JobSpec};
 use crate::host::emit::Emitter;
 use crate::host::late::LateDrain;
 use crate::host::{PluginHost, StreamingEnv};
-use crate::jobs::JobRegistry;
+use crate::jobs::{JobGuard, JobRegistry};
 use crate::limits;
 use crate::pool::{completion, Completer, Pool, ThreadStartHook};
 use crate::types::{
@@ -92,6 +92,25 @@ fn handle(job: QueuedJob) -> impl FnOnce() {
     let result = engine::run_job(&spec);
     drop(spec);
     move || done.send(result)
+}
+
+/// Queues `queued`; false when a full or stopped pool refused it. A cancelled
+/// job is completed `Cancelled` instead of waiting or being `Busy`.
+fn admit(pool: &Pool<QueuedJob>, queued: QueuedJob) -> bool {
+    let cancel = queued.spec.cancel.clone();
+    let refused = if cancel.load(Ordering::SeqCst) {
+        Some(queued)
+    } else {
+        pool.try_submit(queued).err()
+    };
+    // Read again: a cancel during the insert may have searched the queue
+    // before the job was in it.
+    if !cancel.load(Ordering::SeqCst) {
+        return refused.is_none();
+    }
+    complete_cancelled(refused.into_iter().collect());
+    complete_cancelled(pool.take_where(|q| Arc::ptr_eq(&q.spec.cancel, &cancel)));
+    true
 }
 
 /// Finishes jobs taken out of a queue because they were cancelled.
@@ -181,6 +200,7 @@ impl Inner {
     /// streaming worker (`emit`, streamed `fetch`, the 300 s cap).
     async fn run(
         &self,
+        claimed: Option<JobGuard>,
         request: ScriptRequest,
         host: Arc<dyn PluginHost>,
         streaming: Option<(StreamOptions, Option<Emitter>)>,
@@ -188,7 +208,7 @@ impl Inner {
         if self.stopped.load(Ordering::SeqCst) {
             return failure(ScriptStatus::Internal, "the plugin runtime was shut down");
         }
-        let Some(mut guard) = self.jobs.claim(request.job) else {
+        let Some(mut guard) = claimed else {
             return failure(ScriptStatus::Cancelled, "unknown or cancelled job id");
         };
         // Taken even for a normal run, so a sink attached to a job that runs
@@ -256,7 +276,7 @@ impl Inner {
         let (done, waiter) = completion();
         // Jobs cancelled while waiting must not hold queue slots.
         complete_cancelled(pool.take_where(|queued| queued.spec.cancel.load(Ordering::SeqCst)));
-        if pool.try_submit(QueuedJob { spec, done }).is_err() {
+        if !admit(pool, QueuedJob { spec, done }) {
             drop(guard);
             return if self.stopped.load(Ordering::SeqCst) {
                 failure(ScriptStatus::Internal, "the plugin runtime was shut down")
@@ -355,7 +375,9 @@ impl PluginRuntime {
     /// full queue is `Busy`.
     pub fn run(&self, request: ScriptRequest, host: Arc<dyn PluginHost>) -> Pending<ScriptResult> {
         let inner = self.inner.clone();
-        Box::pin(async move { inner.run(request, host, None).await })
+        // Claimed here, not at the first poll: dropping the future forgets the id.
+        let claimed = inner.jobs.claim(request.job);
+        Box::pin(async move { inner.run(claimed, request, host, None).await })
     }
 
     /// Hangs the event receiver of a streaming run on job `id`, which must be
@@ -385,7 +407,12 @@ impl PluginRuntime {
         emitter: Option<Emitter>,
     ) -> Pending<ScriptResult> {
         let inner = self.inner.clone();
-        Box::pin(async move { inner.run(request, host, Some((options, emitter))).await })
+        let claimed = inner.jobs.claim(request.job);
+        Box::pin(async move {
+            inner
+                .run(claimed, request, host, Some((options, emitter)))
+                .await
+        })
     }
 
     /// Compile-only syntax check on a thread of its own (`plugin-js-check`,
