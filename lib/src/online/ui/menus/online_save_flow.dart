@@ -60,7 +60,7 @@ const _sayReadingAfter = Duration(seconds: 1);
 final _keeping = Expando<Map<Object, VoidCallback>>('online keeps running');
 
 /// [load] as a [KeepTarget.loadIds] for [id], with a bar while it takes long.
-/// Its Huỷ, and leaving [originRoute], cancel the token and give null at once,
+/// Its Cancel, and leaving [originRoute], cancel the token and give null at once,
 /// whatever [load] does later. A second call while the first runs brings the
 /// bar back and gives null, so nothing is kept twice. [root] is the root
 /// navigator's context.
@@ -103,7 +103,7 @@ Future<List<int>?> Function() guardedKeepIds(
   try {
     return await Future.any([load(cancel), cancelled.future]);
   } finally {
-    timer?.cancel();
+    timer.cancel();
     done.complete();
     running.remove(id);
   }
