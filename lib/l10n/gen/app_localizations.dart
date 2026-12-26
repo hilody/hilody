@@ -24840,7 +24840,7 @@ abstract class AppLocalizations {
   /// **'{path}: unknown value, {fallback}'**
   String skinsWarnUnknownValue(String path, String fallback);
 
-  /// Localized skin.json warning for an invalid hex/role colour value.
+  /// Localized skin.json warning for a colour that does not read on its ground.
   ///
   /// In en, this message translates to:
   /// **'{path}: hard to read, {fallback}'**

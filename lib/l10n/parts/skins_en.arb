@@ -600,7 +600,7 @@
   },
   "skinsWarnLowContrast": "{path}: hard to read, {fallback}",
   "@skinsWarnLowContrast": {
-    "description": "Localized skin.json warning for an invalid hex/role colour value.",
+    "description": "Localized skin.json warning for a colour that does not read on its ground.",
     "placeholders": {
       "path": {
         "type": "String"
