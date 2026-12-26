@@ -25,7 +25,6 @@ import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/scripted_network_cost.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/blocked_source_support.dart';
-import '../../history/state/fake_history_store.dart';
 import '../history/history_page_harness.dart';
 import '../playlists/support/playlist_page_support.dart';
 import '../playlists/support/playlist_ui_harness.dart';

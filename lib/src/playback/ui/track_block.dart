@@ -398,14 +398,14 @@ void showTrackBlock(
     actionLabel: again != null
         ? AppLocalizations.of(context).playbackNoticeRetry
         : block.actionLabel,
-    onAction: again != null
-        ? again
-        : action == null
-        ? null
-        : () {
-            if (anchor.mounted) {
-              action(anchor);
-            }
-          },
+    onAction:
+        again ??
+        (action == null
+            ? null
+            : () {
+                if (anchor.mounted) {
+                  action(anchor);
+                }
+              }),
   );
 }
