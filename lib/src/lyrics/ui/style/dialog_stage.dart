@@ -13,7 +13,6 @@ import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../state/reading/lyrics_reading_provider.dart';
 import '../../state/reading/reading_prefs_provider.dart';
-import '../../state/reading/reading_settings.dart';
 import '../../state/translation/translation_providers.dart';
 import '../../state/translation/translation_view.dart';
 import '../lyric_sweep.dart';
