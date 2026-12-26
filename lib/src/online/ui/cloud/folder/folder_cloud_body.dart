@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/registry_entries.dart' show FolderInsert;
+import '../../../../library/state/browse/selection_providers.dart';
 import '../../../../library/state/cloud/browse/folder_browse_controller.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
@@ -24,6 +27,8 @@ import '../page/cloud_page_states.dart';
 import 'folder_cloud_menu.dart';
 import 'folder_cloud_row.dart';
 import 'folder_search_results.dart';
+
+final _log = Logger('cloud.folder_inserts');
 
 /// Shared content body for folder-capable cloud kinds (e.g. WebDAV).
 ///
@@ -241,6 +246,52 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     );
   }
 
+  /// The source's own rows by the number of songs above them; null for a
+  /// source without any, whose list then stays as it is.
+  Map<int, List<FolderInsert>>? _inserts(FolderBrowseState state) {
+    final ask = widget.kind.entry.folderInserts;
+    if (ask == null) return null;
+    final shown = <int, List<FolderInsert>>{};
+    final uid = widget.account.uid;
+    if (state.accountUid != uid || watchCloudLocked(ref, widget.kind.name)) {
+      return shown;
+    }
+    // Asked while selecting too, so what the source watches stays alive.
+    final selecting = ref.watch(hasSelectionProvider);
+    try {
+      final folderId = state.currentFolderId ?? '';
+      for (final insert in ask(ref, uid: uid, folderId: folderId)) {
+        final at = insert.beforeSong;
+        // The place after the last song read waits for the next page, so a
+        // row never moves from one song to another.
+        final waits = at == state.files.length && state.hasMore;
+        if (selecting || waits) continue;
+        (shown[at] ??= []).add(insert);
+      }
+    } catch (e) {
+      _log.warning('folder inserts failed: ${e.runtimeType}');
+      return {};
+    }
+    return shown;
+  }
+
+  List<Widget> _insertRows(List<FolderInsert>? inserts) => [
+    for (final insert in inserts ?? const <FolderInsert>[])
+      KeyedSubtree(
+        key: insert.key,
+        child: Builder(
+          builder: (context) {
+            try {
+              return insert.builder(context);
+            } catch (e) {
+              _log.warning('folder insert failed: ${e.runtimeType}');
+              return const SizedBox.shrink();
+            }
+          },
+        ),
+      ),
+  ];
+
   Widget _buildContent(
     BuildContext context,
     FolderBrowseState state,
@@ -338,16 +389,31 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     }
 
     if (empty && !state.hasMore) {
+      final rows = _insertRows(_inserts(state)?[0]);
+      final nothing = KEmpty(
+        aboveDock: rows.isEmpty,
+        icon: KIcons.folders,
+        message: AppLocalizations.of(context).cloudFolderEmpty,
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
           Expanded(
-            child: KEmpty(
-              aboveDock: true,
-              icon: KIcons.folders,
-              message: AppLocalizations.of(context).cloudFolderEmpty,
-            ),
+            child: rows.isEmpty
+                ? nothing
+                : CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(child: nothing),
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: libraryRowGutter(context),
+                        ),
+                        sliver: SliverList.list(children: rows),
+                      ),
+                      const SelectionInsetSliver(),
+                    ],
+                  ),
           ),
         ],
       );
@@ -463,6 +529,35 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     if (folders.isEmpty) {
       _folderTarget.itemCount = 0;
     }
+    final inserts = _inserts(state);
+
+    Widget songRow(int i) {
+      final file = files[i];
+      return CloudSongRow(
+        key: ValueKey('file:${file.item.locator}'),
+        kind: kind,
+        accountUid: account.uid,
+        accountName: account.name,
+        listKey: listKey,
+        song: cloudSongForBrowsedFile(file),
+        showAlbum: false,
+        onPlay: () => unawaited(
+          playCloudSongs(
+            ProviderScope.containerOf(context, listen: false),
+            context,
+            accountUid: account.uid,
+            listKey: listKey,
+            items: fileItems,
+            startIndex: i,
+            playContext: PlayContext(
+              PlayContextKind.folder,
+              ref: '${account.uid}:${state.currentFolderId ?? ''}',
+              label: currentLabel,
+            ),
+          ),
+        ),
+      );
+    }
 
     return KFastScroller(
       key: ValueKey('folder-scroller:${account.uid}'),
@@ -523,37 +618,40 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               if (files.isNotEmpty)
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: rowGutter),
-                  sliver: SliverFixedExtentList(
-                    itemExtent: itemExtent,
-                    delegate: SliverChildBuilderDelegate((_, i) {
-                      final file = files[i];
-                      return CloudSongRow(
-                        key: ValueKey('file:${file.item.locator}'),
-                        kind: kind,
-                        accountUid: account.uid,
-                        accountName: account.name,
-                        listKey: listKey,
-                        song: cloudSongForBrowsedFile(file),
-                        showAlbum: false,
-                        onPlay: () => unawaited(
-                          playCloudSongs(
-                            ProviderScope.containerOf(context, listen: false),
-                            context,
-                            accountUid: account.uid,
-                            listKey: listKey,
-                            items: fileItems,
-                            startIndex: i,
-                            playContext: PlayContext(
-                              PlayContextKind.folder,
-                              ref:
-                                  '${account.uid}:${state.currentFolderId ?? ''}',
-                              label: currentLabel,
-                            ),
+                  sliver: inserts == null
+                      ? SliverFixedExtentList(
+                          itemExtent: itemExtent,
+                          delegate: SliverChildBuilderDelegate(
+                            (_, i) => songRow(i),
+                            childCount: files.length,
+                          ),
+                        )
+                      // The source's rows have their own height, and live in
+                      // the item of the song they sit beside, so rows coming
+                      // and going move no song to another index.
+                      // shortcut: no fixed extent for such a source; a jump
+                      // far down lays out the songs on the way.
+                      : SliverList.builder(
+                          itemCount: files.length,
+                          itemBuilder: (_, i) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ..._insertRows(inserts[i]),
+                              SizedBox(
+                                key: ValueKey(files[i].item.locator),
+                                height: itemExtent,
+                                child: songRow(i),
+                              ),
+                              if (i == files.length - 1)
+                                ..._insertRows(inserts[files.length]),
+                            ],
                           ),
                         ),
-                      );
-                    }, childCount: files.length),
-                  ),
+                )
+              else if (inserts?[0] case final rows?)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: rowGutter),
+                  sliver: SliverList.list(children: _insertRows(rows)),
                 ),
               SliverToBoxAdapter(
                 child: CloudPagingFooter(
