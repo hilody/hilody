@@ -161,15 +161,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     if (outcome == null || !mounted) return;
     final (installOutcome, name) = outcome;
     switch (installOutcome.result) {
-      case SkinInstalled(:final installId):
-        final selection = installOutcome.selection;
-        if (selection != null && selection.changed) {
-          showUsedSkinSnackBar(
-            context,
-            installId: installId,
-            name: name!,
-            selection: selection,
-          );
+      case SkinInstalled():
+        if (installOutcome.used case final used?) {
+          showUsedSkinSnackBar(context, name: name!, used: used);
         }
       case final SkinInstallRefused refused:
         await showRefusedSkinInstallDialog(
@@ -306,8 +300,12 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                     onHasWaveformChanged: (v) =>
                         setState(() => _hasWaveform = v),
                     onInstallAndUse: () => unawaited(_installAndUse()),
-                    onUseInstalled: (id, name) =>
-                        useSkinFromPreview(context, installId: id, name: name),
+                    onUseInstalled: (id, name) => useSkinFromPreview(
+                      context,
+                      installId: id,
+                      name: name,
+                      part: 'seekbar',
+                    ),
                     onUpdateInstalled: (id, name) => unawaited(
                       _session.runBusy(
                         () => updateSkinFromPreview(

@@ -1043,5 +1043,19 @@
     }
   },
   "skinsNoRepoWithSkins": "No repository with skins yet",
-  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust.",
+  "skinsRemoveLyrics": "Lyrics go back to {style}.",
+  "@skinsRemoveLyrics": {"description": "Remove skin dialog: what the lyrics style becomes.", "placeholders": {"style": {"type": "String"}}},
+  "skinsRemoveBodyBoth": "The skin will be removed from this device, lyrics and seek bar.",
+  "@skinsRemoveBodyBoth": {"description": "Body of the remove dialog of a skin with both parts."},
+  "skinsFilterKindLyrics": "Lyrics",
+  "@skinsFilterKindLyrics": {"description": "Skin type filter chip for lyrics skins."},
+  "skinsStateWaiting": "Cannot be read · waiting",
+  "@skinsStateWaiting": {"description": "Card of the chosen lyrics skin that cannot be read."},
+  "skinsPreviewTextLabel": "Sample lyrics",
+  "@skinsPreviewTextLabel": {"description": "Accessible label of the original / translated switch in the lyrics skin preview."},
+  "skinsPreviewTextOriginal": "Original",
+  "@skinsPreviewTextOriginal": {"description": "Lyrics skin preview: show the lines alone."},
+  "skinsPreviewTextTranslated": "Translated",
+  "@skinsPreviewTextTranslated": {"description": "Lyrics skin preview: show a sample translation."}
 }

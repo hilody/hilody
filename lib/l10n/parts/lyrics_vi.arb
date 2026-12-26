@@ -1365,5 +1365,6 @@
   "lyricsReadingUnsupportedLine": "Đổi plugin để phiên âm tiếng này",
   "lyricsReadingDone": "Đã phiên âm lại · {plugin}",
   "lyricsReadingBarDiffTitle": "Lựa chọn khác bản đang hiện",
-  "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}"
+  "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}",
+  "lyricsStyleUnreadableNote": "{skin} không đọc được nên lời đang hiện kiểu Danh sách. Khi skin đọc lại được, lời tự quay về {skin}."
 }

@@ -689,5 +689,12 @@
     }
   },
   "skinsNoRepoWithSkins": "Chưa có repository nào có skin",
-  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin."
+  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin.",
+  "skinsRemoveLyrics": "Lời về {style}.",
+  "skinsRemoveBodyBoth": "Skin bị xoá khỏi máy, cả lời và thanh tua.",
+  "skinsFilterKindLyrics": "Lời",
+  "skinsStateWaiting": "Không đọc được · đang chờ",
+  "skinsPreviewTextLabel": "Lời mẫu",
+  "skinsPreviewTextOriginal": "Lời gốc",
+  "skinsPreviewTextTranslated": "Có dịch"
 }
