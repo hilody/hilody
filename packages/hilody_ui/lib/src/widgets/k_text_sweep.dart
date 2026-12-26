@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_motion.dart';
@@ -24,6 +25,27 @@ class KSweepSpan {
   final int to;
 }
 
+/// A caret that stands after the last span [KTextSweep] has reached: before the
+/// first span until then, after the last one without a position. Left of its
+/// character in right to left text.
+class KSweepCaret {
+  const KSweepCaret({
+    required this.paint,
+    required this.on,
+    required this.moved,
+  });
+
+  /// Draws the caret beside [cell], a box of no width as tall as its row.
+  final void Function(Canvas canvas, Rect cell, TextDirection direction) paint;
+
+  /// Whether it is drawn now; a blink turns it.
+  final ValueListenable<bool> on;
+
+  /// Told where the caret stands, in the coordinates of [sweep], each time it
+  /// moves; after the frame, never during it.
+  final void Function(RenderBox sweep, Rect cell) moved;
+}
+
 /// Dims what [position] has not reached yet in the text [child] already draws:
 /// [child] (a [Text] or a [KRubyText]) lays out and paints as always, so
 /// wrapping, "…", ruby and semantics stay its own.
@@ -42,6 +64,7 @@ class KTextSweep extends StatefulWidget {
     required this.position,
     required this.unsung,
     this.ruby = const [],
+    this.caret,
     required this.child,
   });
 
@@ -49,6 +72,7 @@ class KTextSweep extends StatefulWidget {
   final ValueListenable<Duration>? position;
   final double unsung;
   final List<KRubySpan> ruby;
+  final KSweepCaret? caret;
   final Widget child;
 
   @override
@@ -90,6 +114,7 @@ class _KTextSweepState extends State<KTextSweep>
     position: widget.position,
     unsung: widget.unsung,
     ruby: widget.ruby,
+    caret: widget.caret,
     dim: _dim,
     pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     child: widget.child,
@@ -102,6 +127,7 @@ class _Sweep extends SingleChildRenderObjectWidget {
     required this.position,
     required this.unsung,
     required this.ruby,
+    required this.caret,
     required this.dim,
     required this.pixelRatio,
     required super.child,
@@ -111,6 +137,7 @@ class _Sweep extends SingleChildRenderObjectWidget {
   final ValueListenable<Duration>? position;
   final double unsung;
   final List<KRubySpan> ruby;
+  final KSweepCaret? caret;
   final Animation<double> dim;
   final double pixelRatio;
 
@@ -144,6 +171,11 @@ class _RenderSweep extends RenderProxyBox {
   /// Width of each span's boxes, one after the other.
   List<double> _widths = const [];
   double _pixelRatio = 1;
+  KSweepCaret? _caret;
+
+  /// The caret as last painted, and the number of spans it stood after.
+  Rect? _cell;
+  int _reached = 0;
 
   /// [_progress] as last painted; null when the text was drawn as it is.
   double? _painted;
@@ -155,6 +187,12 @@ class _RenderSweep extends RenderProxyBox {
     _ruby = widget.ruby;
     _unsung = widget.unsung;
     _pixelRatio = widget.pixelRatio;
+    if (_caret?.on != widget.caret?.on) {
+      if (attached) _caret?.on.removeListener(markNeedsPaint);
+      if (attached) widget.caret?.on.addListener(markNeedsPaint);
+    }
+    _caret = widget.caret;
+    if (_caret == null) _cell = null;
     _lastEnd = _spans.fold(
       Duration.zero,
       (last, span) => span.end > last ? span.end : last,
@@ -176,12 +214,14 @@ class _RenderSweep extends RenderProxyBox {
     super.attach(owner);
     _position?.addListener(_moved);
     _dim.addListener(markNeedsPaint);
+    _caret?.on.addListener(markNeedsPaint);
   }
 
   @override
   void detach() {
     _position?.removeListener(_moved);
     _dim.removeListener(markNeedsPaint);
+    _caret?.on.removeListener(markNeedsPaint);
     super.detach();
   }
 
@@ -193,10 +233,21 @@ class _RenderSweep extends RenderProxyBox {
     final painted = _painted;
     if (painted != null &&
         _boxes != null &&
-        (_progress(at) - painted).abs() < 1) {
+        (_progress(at) - painted).abs() < 1 &&
+        // The caret moves when a span starts, before the edge does.
+        (_caret == null || _reachedAt(at) == _reached)) {
       return;
     }
     markNeedsPaint();
+  }
+
+  /// The spans, in text order, that have started at [at].
+  int _reachedAt(Duration at) {
+    var reached = 0;
+    while (reached < _spans.length && at >= _spans[reached].start) {
+      reached++;
+    }
+    return reached;
   }
 
   /// How much of span [i] is sung at [at], 0 to 1.
@@ -235,18 +286,65 @@ class _RenderSweep extends RenderProxyBox {
     final at = _shown;
     final done =
         at == null || (_position == null && _dim.value == 0) || at >= _lastEnd;
-    final paragraph = done ? null : _paragraphIn(child);
-    if (paragraph == null || at == null) {
+    final caret = _caret;
+    final paragraph = done && caret == null ? null : _paragraphIn(child);
+    if (paragraph != null &&
+        (_boxes == null || _align != paragraph.textAlign)) {
+      _measure(paragraph);
+    }
+    if (paragraph == null || done) {
       _painted = null;
       super.paint(context, offset);
-      return;
+    } else {
+      _painted = _progress(at);
+      context.canvas.saveLayer(null, Paint());
+      super.paint(context, offset);
+      _dimUnreached(context.canvas, offset, at);
+      context.canvas.restore();
     }
-    if (_boxes == null || _align != paragraph.textAlign) _measure(paragraph);
-    _painted = _progress(at);
-    context.canvas.saveLayer(null, Paint());
-    super.paint(context, offset);
-    _dimUnreached(context.canvas, offset, at);
-    context.canvas.restore();
+    if (caret != null && paragraph != null) {
+      _paintCaret(context.canvas, offset, caret, _position == null ? null : at);
+    }
+  }
+
+  /// Draws [caret] after the last span reached at [at]; null is the end.
+  void _paintCaret(
+    Canvas canvas,
+    Offset offset,
+    KSweepCaret caret,
+    Duration? at,
+  ) {
+    final boxes = _boxes!;
+    final reached = _reached = at == null ? boxes.length : _reachedAt(at);
+    // A mark may have no box of its own.
+    var after = reached - 1;
+    while (after >= 0 && boxes[after].isEmpty) {
+      after--;
+    }
+    final _SweepBox box;
+    if (after >= 0) {
+      box = boxes[after].last;
+    } else {
+      final first = boxes.where((b) => b.isNotEmpty).firstOrNull;
+      if (first == null) return;
+      box = first.first;
+    }
+    // The leading edge before the first span, the trailing one after any.
+    final x = box.rtl == (after >= 0) ? box.text.left : box.text.right;
+    final cell = Rect.fromLTRB(x, box.text.top, x, box.text.bottom);
+    if (cell != _cell) {
+      _cell = cell;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (attached) _caret?.moved(this, cell);
+      });
+    }
+    if (caret.on.value) {
+      caret.paint(
+        canvas,
+        cell.shift(offset),
+        box.rtl ? TextDirection.rtl : TextDirection.ltr,
+      );
+    }
   }
 
   RenderParagraph? _paragraphIn(RenderObject? object) {

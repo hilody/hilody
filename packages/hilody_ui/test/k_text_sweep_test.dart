@@ -72,6 +72,98 @@ Matcher get _lit => closeTo(_full, 3);
 Matcher get _unlit => closeTo(_dim, 3);
 
 void main() {
+  testWidgets('the caret stands after the last span reached', (tester) async {
+    final position = ValueNotifier(_ms(-1));
+    final on = ValueNotifier(true);
+    final cells = <Rect>[];
+    final caret = KSweepCaret(
+      paint: (canvas, cell, direction) => canvas.drawRect(
+        cell.topLeft & const Size(2, 20),
+        Paint()..color = const Color(0xFF000000),
+      ),
+      on: on,
+      moved: (sweep, cell) => cells.add(cell),
+    );
+    Widget host(ValueListenable<Duration>? position, String text) => _host(
+      KTextSweep(
+        spans: _twoWords,
+        position: position,
+        unsung: 0,
+        caret: caret,
+        child: Text(text, style: _style),
+      ),
+      width: 100,
+    );
+    Rect at(double x, double top) => Rect.fromLTRB(x, top, x, top + 20);
+
+    // Before the first span.
+    await tester.pumpWidget(host(position, _twoRows));
+    expect(cells.last, at(0, 0));
+
+    position.value = _ms(0);
+    await tester.pump();
+    expect(cells.last, at(80, 0));
+    // Painted, over what is still hidden.
+    var pixels = await _pixels(tester);
+    expect(pixels(81, 10), _lit);
+    expect(pixels(10, 30), 0);
+
+    // On the second row.
+    position.value = _ms(1000);
+    await tester.pump();
+    expect(cells.last, at(80, 20));
+
+    // It blinks without moving.
+    final told = cells.length;
+    on.value = false;
+    await tester.pump();
+    pixels = await _pixels(tester);
+    expect(pixels(81, 30), 0);
+    expect(cells, hasLength(told));
+
+    // Without a position it is after the last span, over the whole text.
+    on.value = true;
+    cells.clear();
+    await tester.pumpWidget(host(null, _twoRows));
+    await tester.pumpAndSettle();
+    pixels = await _pixels(tester);
+    expect(pixels(81, 30), _lit);
+    expect(pixels(10, 10), _lit);
+  });
+
+  testWidgets('the caret stands left of right to left text', (tester) async {
+    Rect? cell;
+    await tester.pumpWidget(
+      _host(
+        KTextSweep(
+          spans: [_span(0, 4, 0, 0)],
+          position: null,
+          unsung: 0,
+          caret: KSweepCaret(
+            paint: (_, _, _) {},
+            on: ValueNotifier(true),
+            moved: (_, at) => cell = at,
+          ),
+          child: Text(
+            '\u0628\u0628\u0628\u0628',
+            style: _inked,
+            textDirection: TextDirection.rtl,
+          ),
+        ),
+      ),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.byType(RichText),
+    );
+    final left = paragraph
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 4),
+        )
+        .map((box) => box.left)
+        .reduce((a, b) => a < b ? a : b);
+    expect(cell!.left, left);
+  });
+
   testWidgets('keeps the size and rows of the bare text', (tester) async {
     for (final scale in [1.0, 2.0]) {
       Future<(Size, List<TextBox>)> measure(Widget child) async {
