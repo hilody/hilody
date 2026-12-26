@@ -141,6 +141,7 @@ class LyricsOverParts {
 /// What the tall bottom card shows while a song with synced lyrics plays.
 class LyricsDeckCard {
   const LyricsDeckCard({
+    required this.trackId,
     required this.lines,
     required this.index,
     required this.at,
@@ -163,6 +164,7 @@ class LyricsDeckCard {
     required this.readingWords,
   });
 
+  final TrackId trackId;
   final List<LyricLine> lines;
 
   /// The current line, and the one shown for it.

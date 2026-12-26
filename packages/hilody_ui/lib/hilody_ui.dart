@@ -137,6 +137,7 @@ export 'src/widgets/k_swipe_actions.dart';
 export 'src/widgets/k_tail_text.dart';
 export 'src/widgets/k_text_link.dart' show KTextLink, KTextLinkOverflow;
 export 'src/widgets/k_text_sweep.dart' show KSweepCaret, KSweepSpan, KTextSweep;
+export 'src/widgets/k_whole_rows.dart' show KWholeRows;
 export 'src/widgets/k_tonal_toggle_button.dart';
 export 'src/widgets/hilody_logo.dart' show HilodyLogo;
 export 'src/widgets/media/k_blurred_picture.dart';
