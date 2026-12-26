@@ -153,6 +153,7 @@ class DialogLyricsLook extends LyricsStyleLook {
                             key: deckGroundKey,
                             layers: drawing.spec.scene,
                             clock: null,
+                            fromTop: dialogSliceAbove,
                           ),
                   ),
                 ),

@@ -125,6 +125,10 @@ class DialogFramePainter extends CustomPainter {
       old.words != words;
 }
 
+/// How much of a scene tile stands above the top of a picture of it: the slice
+/// with the sky over what stands on the ground.
+const double dialogSliceAbove = 296;
+
 /// The scene of a skin on the ground of its box: each layer a tile repeated
 /// across and standing on the foot of the area, slid by the time of the song.
 /// It stands still with [frozen] and with animations off.

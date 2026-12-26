@@ -271,11 +271,26 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     still: _still,
   );
 
+  /// On the deck: false until the list stands on its line. A view built as
+  /// its page comes in would show the start of the song first.
+  late bool _placed = widget.deck == null;
+
+  /// Two frames: one jumps near the line, one builds it and stands it.
+  void _showAfter(int frames) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (frames == 1) return setState(() => _placed = true);
+      _showAfter(frames - 1);
+      WidgetsBinding.instance.ensureVisualUpdate();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     initPlayback();
     revealAfterLayout();
+    if (!_placed) _showAfter(2);
     if (widget.sample case final sample?) _look.songLasts(sample.length);
     if (widget.sample == null &&
         (widget.deck != null ||
@@ -630,7 +645,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               const LyricsDimFloor(0, added: .82),
             ],
           ),
-          child: _look.wrap(list),
+          child: Opacity(opacity: _placed ? 1 : 0, child: _look.wrap(list)),
         ),
       ),
     );

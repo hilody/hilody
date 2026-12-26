@@ -666,15 +666,35 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : lyricShownWords(_parts.line.words, _parts.line.text, original);
     final direction = lyricDirectionOf(text);
     final rtl = direction == TextDirection.rtl;
+    final deck = _parts.deck;
 
     final small = style.copyWith(fontSize: codeSize);
     final app = Theme.of(context).textTheme.bodyLarge!.fontFamily;
-    final lyric = codeWriting(style, text, app).copyWith(
+    final face = codeWriting(style, text, app).copyWith(
       fontSize: _parts.size * _face.scale,
       height: _face.rowHeight,
       fontWeight: _face.weight,
       color: colors.words,
     );
+    // On the deck the words roll: every row of them is one height, that of a
+    // row with readings when there are some.
+    final size = MediaQuery.textScalerOf(context).scale(face.fontSize!);
+    final deckRow = deck == null
+        ? null
+        : kRollRowHeight(
+            size,
+            ratio: _face.rowHeight,
+            ruby: ruby.isEmpty
+                ? 0
+                : size *
+                      _parts.readingSize.lineScale /
+                      _face.scale *
+                      KRubyText.rubySizeRatio,
+          );
+    final lyric = deckRow == null ? face : face.copyWith(height: 1);
+    final strut = deckRow == null
+        ? null
+        : kRollStrut(face, deckRow, MediaQuery.textScalerOf(context));
     // A marker lies behind the words alone, and shows as far as they are typed.
     final marker = _current && _code.activeLine == CodeActiveLine.marker
         ? skin?.line
@@ -799,6 +819,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ? KRubyText(
               text,
               spans: ruby,
+              strutStyle: strut,
               style: words.copyWith(backgroundColor: marker),
               readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
@@ -808,6 +829,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             )
           : Text.rich(
               TextSpan(style: words, children: sentence.children),
+              strutStyle: strut,
               locale: _parts.locale,
               textDirection: direction,
             ),
@@ -833,15 +855,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             ),
           )
         : written(lyric);
-    final opening = Text(statement.open, style: quote);
+    final opening = Text(statement.open, style: quote, strutStyle: strut);
     final headText = Text.rich(
       head,
       maxLines: 1,
       softWrap: false,
       // On ruled paper, on the words' baseline: apart, the row passes a line.
-      strutStyle: step == null
-          ? null
-          : StrutStyle.fromTextStyle(quote, forceStrutHeight: true),
+      strutStyle:
+          strut ??
+          (step == null
+              ? null
+              : StrutStyle.fromTextStyle(quote, forceStrutHeight: true)),
     );
 
     final whole =
@@ -954,7 +978,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         if (tailRow != null)
           pictured(
             swept(
-              Text.rich(tailRow),
+              Text.rich(tailRow, strutStyle: strut),
               spans: [
                 KSweepSpan(start: end, end: end, from: 0, to: close.length),
               ],
@@ -1030,7 +1054,6 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
-    final deck = _parts.deck;
     if (deck == null) {
       return stacked([
         stacked(lines),
@@ -1041,8 +1064,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       ]);
     }
     final scaler = MediaQuery.textScalerOf(context);
-    final size = scaler.scale(lyric.fontSize!);
-    _wordRow = (size * _face.rowHeight).roundToDouble();
+    _wordRow = deckRow!;
     final position = deck.positionFor(
       current: _current,
       sung: _parts.active.value > _parts.index,

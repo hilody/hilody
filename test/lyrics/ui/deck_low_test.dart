@@ -6,8 +6,10 @@ import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/deck_ground.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
@@ -15,13 +17,17 @@ import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,6 +76,10 @@ Future<LyricsUiHost> _page(
   double foot = _foot,
   String? translation,
   LyricPlayback? playback,
+  List<Override> extra = const [],
+
+  /// The page comes in when this turns true, and nothing is pumped after.
+  ValueNotifier<bool>? comesIn,
 }) async {
   final shown = lyrics ?? LyricsShown(syncedLyrics(6));
   final host = LyricsUiHost(
@@ -82,6 +92,7 @@ Future<LyricsUiHost> _page(
         playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
       resolvedLyricsStyleProvider.overrideWithValue(resolved),
       installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new),
+      ...extra,
     ],
   );
   final playing = PlayingLyrics(
@@ -96,24 +107,32 @@ Future<LyricsUiHost> _page(
     visible: true,
     onOpen: null,
   );
-  await host.pump(
-    tester,
-    Align(
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: 360,
-        height: height + foot,
-        child: Builder(
-          builder: (context) => page.build(context, (
-            size: Size(360, height + foot),
-            foot: foot,
-            line: height <= 46,
-            moves: const AlwaysStoppedAnimation(0),
-          )),
-        ),
+  final page0 = Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(
+      width: 360,
+      height: height + foot,
+      child: Builder(
+        builder: (context) => page.build(context, (
+          size: Size(360, height + foot),
+          foot: foot,
+          line: height <= 46,
+          moves: const AlwaysStoppedAnimation(0),
+        )),
       ),
     ),
   );
+  await host.pump(
+    tester,
+    comesIn == null
+        ? page0
+        : ValueListenableBuilder(
+            valueListenable: comesIn,
+            builder: (context, shown, _) =>
+                shown ? page0 : const SizedBox.shrink(),
+          ),
+  );
+  if (comesIn != null) return host;
   await tester.pump();
   if (translation != null) {
     host.container
@@ -302,6 +321,167 @@ void main() {
       }
     }
   }
+
+  testWidgets('one sung line at most stands over the one being sung', (
+    tester,
+  ) async {
+    for (final resolved in [
+      _chat,
+      const ResolvedLyricsStyle(LyricsStyle.route),
+      _scene,
+      const ResolvedLyricsStyle(LyricsStyle.code),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await _page(
+        tester,
+        resolved: resolved,
+        lyrics: LyricsShown(syncedLyrics(12)),
+        line: 6,
+        height: 400,
+      );
+      final seen = [
+        for (final e in find.byType(LyricsLine).evaluate())
+          if ((e.widget as LyricsLine).index < 6)
+            if (tester.getRect(find.byWidget(e.widget)).bottom > 8.5)
+              (e.widget as LyricsLine).index,
+      ];
+      expect(seen, [5], reason: '${resolved.style}');
+    }
+  });
+
+  testWidgets('a view built far into the song is not drawn before it stands '
+      'on its line', (tester) async {
+    final comesIn = ValueNotifier(false);
+    addTearDown(comesIn.dispose);
+    await _page(
+      tester,
+      resolved: _chat,
+      lyrics: LyricsShown(syncedLyrics(40)),
+      line: 30,
+      comesIn: comesIn,
+    );
+    comesIn.value = true;
+    for (var frame = 1; frame <= 3; frame++) {
+      await tester.pump();
+      final shown = tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(SyncedLyricsList),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .fold(1.0, (all, veil) => all * veil.opacity);
+      if (frame == 3) expect(shown, 1);
+      if (shown > 0) {
+        final line = find.byWidgetPredicate(
+          (w) => w is LyricsLine && w.index == 30,
+        );
+        expect(line, findsOneWidget, reason: 'drawn at frame $frame');
+        expect(
+          tester.getRect(line).top,
+          inInclusiveRange(0, 144),
+          reason: 'frame $frame',
+        );
+      }
+    }
+  });
+
+  testWidgets('rows of code with readings are all one height', (tester) async {
+    final text = '夜空の下で' * 8;
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(LyricsStyle.code),
+      lyrics: LyricsShown(
+        Lyrics(
+          lines: [LyricLine(Duration.zero, text)],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+      ),
+      line: 0,
+      extra: [
+        lyricsReadingProvider.overrideWith(
+          (ref, key) => AsyncData(
+            LyricsReading(
+              source: InlineReadingSource(),
+              language: 'ja',
+              byText: {
+                text: const LineReading(
+                  ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+                ),
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+    final words = find.byType(KRubyText);
+    final rows = tester.widget<KRollText>(
+      find.ancestor(of: words, matching: find.byType(KRollText)),
+    );
+    final height = tester.getSize(words).height;
+    expect(height, greaterThan(2 * rows.row));
+    expect(height % rows.row, moreOrLessEquals(0, epsilon: .01));
+  });
+
+  testWidgets('the seconds of a stretch are as large as a skin\'s face looks', (
+    tester,
+  ) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.route,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.route,
+          font: LyricsSkinFont.vt323,
+        ),
+      ),
+      lyrics: LyricsShown(
+        Lyrics(
+          lines: const [
+            LyricLine(Duration.zero, 'A'),
+            LyricLine(Duration(seconds: 8), ''),
+            LyricLine(Duration(seconds: 20), 'B'),
+          ],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+      ),
+      line: 1,
+    );
+    final seconds = tester.widget<Text>(
+      find.text(AppLocalizationsEn().lyricsChatGapLeft(12)),
+    );
+    expect(seconds.style!.fontSize, greaterThanOrEqualTo(14 * 1.28));
+  });
+
+  testWidgets('a scene behind a dialog page shows the slice its preview does', (
+    tester,
+  ) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.dialog,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.dialog,
+          dialog: LyricsDialog(
+            scene: [
+              (
+                image: 'assets/s.png',
+                darkImage: null,
+                drift: 0,
+                pixelated: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<DialogSkinScene>(find.byKey(deckGroundKey)).fromTop,
+      dialogSliceAbove,
+    );
+  });
 
   testWidgets('a train line stretch is lower on the deck', (tester) async {
     final song = Lyrics(
@@ -610,8 +790,7 @@ void main() {
     expect(tester.getRect(find.byType(KGroundFade)).right, 360);
   });
 
-  testWidgets('a sung line of code is in the ink of the page and fades no '
-      'further than 72 %', (tester) async {
+  testWidgets('a sung line of code is in the ink of the page', (tester) async {
     await _page(
       tester,
       resolved: const ResolvedLyricsStyle(LyricsStyle.code),
@@ -619,12 +798,12 @@ void main() {
       height: 400,
     );
     final row = find.byWidgetPredicate(
-      (w) => w is LyricsLine && w.index == 1,
+      (w) => w is LyricsLine && w.index == 3,
       skipOffstage: false,
     );
     final words = find.descendant(
       of: row,
-      matching: find.textContaining('Line 1', findRichText: true),
+      matching: find.textContaining('Line 3', findRichText: true),
       skipOffstage: false,
     );
     expect(
@@ -641,7 +820,7 @@ void main() {
             ),
           )
           .opacity,
-      .72,
+      .9,
     );
   });
 

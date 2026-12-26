@@ -644,7 +644,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         if (_pages.length > 1)
           Positioned(
             right: insets.markSide + 24,
-            bottom: insets.pageFoot,
+            // The box of the deck is shorter under its words: the number
+            // stands clear of the line inside the frame.
+            bottom: insets.pageFoot + (widget.roll == null ? 0 : 4),
             child: Text(
               '${math.min(_page, _pages.length - 1) + 1}/${_pages.length}',
               key: dialogPageKey,
