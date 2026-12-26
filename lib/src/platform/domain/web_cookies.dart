@@ -77,8 +77,10 @@ abstract interface class WebCookieStore {
   /// Removes the cookie with this name, domain (null = host only) and path.
   Future<void> delete(Uri url, WebCookie cookie);
 
-  /// Removes the localStorage of the origin of [url].
-  Future<void> clearSiteStorage(Uri url);
+  /// Removes the site data of [url] in one go: all of it, cookies included, on
+  /// Android (the whole registrable domain), the localStorage on iOS. False,
+  /// with nothing removed, when the system cannot.
+  Future<bool> clearSite(Uri url);
 }
 
 /// The cookies of [cookies] that belong to [url]. The system's own filter is
@@ -235,11 +237,13 @@ Future<bool> saveSiteCookies(
   );
 }
 
-/// Removes the site's cookies and localStorage. False when cookies are left.
+/// Removes the site's cookies and storage. False when the system cannot remove
+/// the storage or cookies are left.
 Future<bool> clearSiteData(WebCookieStore store, Uri url) async {
+  final whole = await store.clearSite(url);
+  // What the call above left: every cookie on iOS and on an old WebView.
   for (final cookie in await readSiteCookies(store, url)) {
     await _delete(store, url, cookie);
   }
-  await store.clearSiteStorage(url);
-  return (await readSiteCookies(store, url)).isEmpty;
+  return whole && (await readSiteCookies(store, url)).isEmpty;
 }

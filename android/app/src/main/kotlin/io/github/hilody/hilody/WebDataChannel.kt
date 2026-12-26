@@ -26,6 +26,7 @@ object WebDataChannel {
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "clear" -> clear(result)
+                "clearSite" -> guarded(result) { clearSite(call.argument<String>("url")!!, result) }
                 "cookies" -> guarded(result) { cookies(call.argument<String>("url")!!, result) }
                 "setCookie" -> guarded(result) {
                     setCookie(call.argument<String>("url")!!, call.argument<String>("line")!!, result)
@@ -40,9 +41,17 @@ object WebDataChannel {
             block()
         } catch (e: RuntimeException) {
             // The type only: the message could carry a cookie.
-            Log.w("WebDataChannel", "cookie call failed: ${e.javaClass.simpleName}")
+            Log.w("WebDataChannel", "site call failed: ${e.javaClass.simpleName}")
             result.error("failed", null, null)
         }
+    }
+
+    private fun clearSite(url: String, result: MethodChannel.Result) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+            result.success(false)
+            return
+        }
+        WebStorageCompat.deleteBrowsingDataForSite(WebStorage.getInstance(), url) { result.success(true) }
     }
 
     private fun cookies(url: String, result: MethodChannel.Result) {

@@ -40,14 +40,20 @@ String _jar(FakeWebCookieStore store) =>
         .join(' ');
 
 /// The Android side of the channel: answers [lines] for `cookies` and records
-/// every written line.
-List<String> _android(List<String> lines) {
+/// every written line. `clearSite` empties [lines] a little later, or answers
+/// false when [clearsSite] is off.
+List<String> _android(List<String> lines, {bool clearsSite = true}) {
   const channel = MethodChannel('hilody/web_data');
   final written = <String>[];
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(channel, (call) async {
     if (call.method == 'cookies') return lines;
+    if (call.method == 'clearSite') {
+      await Future<void>.delayed(Duration.zero);
+      if (clearsSite) lines.clear();
+      return clearsSite;
+    }
     if (call.method == 'setCookie') {
       written.add((call.arguments as Map)['line'] as String);
     }
@@ -111,6 +117,20 @@ void main() {
         WebCookie('n', '1', expiresDate: _now.millisecondsSinceEpoch),
       );
       expect(written, ['n=1; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT']);
+    });
+  });
+
+  group('android clear all', () {
+    test('removes the whole site and reads back after it is done', () async {
+      final written = _android([_sid, _hostSid]);
+      expect(await clearSiteData(const WebViewCookieStore(), _url), isTrue);
+      expect(written, isEmpty);
+    });
+
+    test('is not done on a WebView that cannot remove a site', () async {
+      final lines = <String>[];
+      _android(lines, clearsSite: false);
+      expect(await clearSiteData(const WebViewCookieStore(), _url), isFalse);
     });
   });
 
@@ -311,6 +331,15 @@ void main() {
       expect(await clearSiteData(store, _url), isTrue);
       expect(_jar(store), 'other=1@.example.com');
       expect(store.clearedStorage, [_url]);
+    });
+
+    test('a system that cannot clear a site is not done', () async {
+      final store = FakeWebCookieStore([
+        _c('a', '1'),
+        _c('other', '1', domain: '.example.com'),
+      ])..clearsSite = false;
+      expect(await clearSiteData(store, _url), isFalse);
+      expect(_jar(store), 'other=1@.example.com');
     });
 
     test('cookies left behind are reported', () async {

@@ -130,6 +130,8 @@ class WebViewCookieStore implements WebCookieStore {
   @override
   Future<void> delete(Uri url, WebCookie cookie) async {
     if (!Platform.isIOS) return setWebCookieLine(url, _deleteLine(cookie));
+    // The package refuses a nameless cookie; reading back reports it.
+    if (cookie.name.isEmpty) return;
     await _cookies.deleteCookie(
       url: WebUri.uri(url),
       name: cookie.name,
@@ -139,14 +141,11 @@ class WebViewCookieStore implements WebCookieStore {
   }
 
   @override
-  Future<void> clearSiteStorage(Uri url) async {
+  Future<bool> clearSite(Uri url) async {
+    if (!Platform.isIOS) return clearWebSite(url);
     final storage = PlatformWebStorageManager(
       const PlatformWebStorageManagerCreationParams(),
     );
-    if (!Platform.isIOS) {
-      await storage.deleteOrigin(origin: url.origin);
-      return;
-    }
     final types = {WebsiteDataType.WKWebsiteDataTypeLocalStorage};
     // iOS names a record by the registrable domain.
     final records = [
@@ -156,5 +155,6 @@ class WebViewCookieStore implements WebCookieStore {
           r,
     ];
     await storage.removeDataFor(dataTypes: types, dataRecords: records);
+    return true;
   }
 }

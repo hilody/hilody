@@ -17,6 +17,9 @@ class FakeWebCookieStore implements WebCookieStore {
   /// Writes throw an error that carries the value, as a channel error may.
   bool throwsValue = false;
 
+  /// An old Android WebView cannot remove the data of one site.
+  bool clearsSite = true;
+
   final writes = <WebCookie>[];
   final deletes = <WebCookie>[];
   final clearedStorage = <Uri>[];
@@ -61,5 +64,8 @@ class FakeWebCookieStore implements WebCookieStore {
   }
 
   @override
-  Future<void> clearSiteStorage(Uri url) async => clearedStorage.add(url);
+  Future<bool> clearSite(Uri url) async {
+    if (clearsSite) clearedStorage.add(url);
+    return clearsSite;
+  }
 }
