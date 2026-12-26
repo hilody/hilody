@@ -461,7 +461,8 @@ the previous availability. Errors are reported through `DictStatus`.
     lines just sung; under it the next one. The box keeps one height for the
     song (the longest lines are measured, three rows of words at most); a line
     timed word by word that is longer turns pages with the voice
-    (`lyric_pages.dart`), any other makes the box taller for that line. Over a
+    (`lyric_pages.dart`), any other makes the box taller for that line and
+    scrolls inside when still too tall. The bottom card has no page name. Over a
     break too short to show, the line just sung stays. The log closes by itself
     (after 5 s when auto return is off), never under a screen reader; Back and
     Esc close it before the screen. Alignment and the dim level do not apply.
