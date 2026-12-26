@@ -229,6 +229,11 @@ void main() {
       await tester.pumpAndSettle();
       final rows = tester.getRect(find.byType(KRollRows));
       expect(rows.height, height);
+      if (!translated) {
+        // The words stand in rows of that height, not in taller ones cut off.
+        final words = tester.getSize(find.text(long, findRichText: true));
+        expect(words.height % height, 0);
+      }
       expect(
         rows.bottom,
         lessThanOrEqualTo(tester.getRect(find.byType(KBottomDeck)).bottom),
