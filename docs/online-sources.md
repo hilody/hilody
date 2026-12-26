@@ -176,7 +176,8 @@ nothing).
   is not one the user typed in the plugin's settings (as a URL or as
   `host[:port]`; `localStorage` does not count). A query parameter named like a
   credential (`t`, `s`, `u`, `sig`, `jwt`, `sid`, ..., any name holding
-  `token`, `auth`, `secret`, `session` or `signature`, or ending in `key`), or
+  `token`, `auth`, `secret`, `session`, `signature`, `pass` or `credential`, or
+  ending in `key`), or
   a query value or path segment equal to a setting or `localStorage` value,
   refuses the link. A refused `web_url` clears stale links; a refused picture
   is still shown while browsing. `LinkOpener` (`hilody/links` mobile,
