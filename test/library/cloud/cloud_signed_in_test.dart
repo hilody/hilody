@@ -26,7 +26,6 @@ import 'package:hilody/src/platform/domain/secret_store.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/secret_store_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 
 import '../../database/support/test_db.dart';
