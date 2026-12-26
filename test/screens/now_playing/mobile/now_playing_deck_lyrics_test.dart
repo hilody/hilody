@@ -177,7 +177,7 @@ void main() {
     expect(_shows('Lyrics'), findsNothing);
   });
 
-  testWidgets('a long line at 200 % stays one line', (tester) async {
+  testWidgets('a long line at 200 % stays one row', (tester) async {
     final long = 'Một câu rất dài để thử cắt chữ ' * 4;
     await _open(
       tester,
@@ -185,7 +185,7 @@ void main() {
       line: 1,
       textScale: 2,
     );
-    expect(tester.widget<Text>(find.text(long)).maxLines, 1);
+    expect(tester.getSize(find.byType(KRollRows)).height, 46);
     expect(tester.takeException(), isNull);
   });
 }

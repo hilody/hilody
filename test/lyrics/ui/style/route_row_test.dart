@@ -693,13 +693,13 @@ void main() {
     // A timer left running fails the test on its own.
   });
 
-  testWidgets('large text keeps the line and the leg only', (tester) async {
+  testWidgets('large text draws the words, without the leg', (tester) async {
     await card(tester, translation: true);
     expect(find.text('Dòng'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await card(tester, textScale: 2, translation: true);
-    expect(find.text('Dòng'), findsNothing);
-    expect(find.byKey(deckLegKey), findsOneWidget);
+    expect(find.text('Dòng'), findsOneWidget);
+    expect(find.byKey(deckLegKey), findsNothing);
     expect(find.text('0:04'), findsNothing);
     playback.playing.value = false;
     await tester.pump();
