@@ -434,8 +434,10 @@ the previous availability. Errors are reported through `DictStatus`.
     (the translation instead of it with "replace line"), two lines and no
     translation with large text.
   - **The low row (`DeckLyricLine`):** one row of the line and one of its
-    translation, or of its reading without one; large text has the words
-    alone. A longer text rolls its row.
+    translation, or of its reading without one, inside the height the page
+    has: the rows close up first, then the second one is left out; large text
+    has the words alone. A longer text rolls its row. Without times it holds
+    the first line and the action, as the name already says the state.
   - A translation is asked for and kept by `DeckTranslation`: only while the
     lyrics page shows.
   - **Large text (from 160 %)** draws every style this way, with no label of
@@ -444,7 +446,9 @@ the previous availability. Errors are reported through `DictStatus`.
     `55 × scale − 21` for it and may take the room over a square cover down to
     8 (`KBottomDeck.tallRowHeights`, `tallGap`).
   - Every row has one height (a forced strut, `kRollRowHeight`), ruby and
-    fallback fonts included. A line with a translation on a row under 120 dp
+    fallback fonts included. Accents that reach over a row stay in sight: a
+    rolling window starts a little higher, and so does the edge of a deck
+    page. A line with a translation on a row under 120 dp
     at 100 % text drops its ruby (`deckReading`).
 - **Lyrics styles:** `LyricsBody` reads the chosen style (`lyrics.style`);
   the lyrics on the cover stay the list. The tall bottom card
