@@ -30,6 +30,9 @@ import 'translation/line_translation.dart';
 const double _top = 4;
 const double _side = 24;
 
+/// The action of a state looks this tall; the whole page takes the tap.
+const double _actionHeight = 36;
+
 /// From this text scale on the card shows less.
 const double _bigText = 1.6;
 
@@ -117,11 +120,15 @@ class DeckLyrics extends ConsumerWidget {
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
     );
-    var left = room;
-    if (state.action != null) {
-      final line = scaler.scale(actionStyle.fontSize!) * actionStyle.height!;
-      left -= (line - 1e-6).ceilToDouble() + 2 * KSpace.x1 + KSpace.x2;
-    }
+    // Large text keeps the smaller sentence: two rows have to fit.
+    final sentence = big ? SungLineRow.line : SungLineRow.deckState;
+    final actionHeight = math.max(
+      _actionHeight,
+      (scaler.scale(actionStyle.fontSize!) * actionStyle.height! - 1e-6)
+              .ceilToDouble() +
+          2 * KSpace.x1,
+    );
+    final left = state.action == null ? room : room - actionHeight - KSpace.x2;
     Widget page(double end) => Padding(
       padding: const EdgeInsets.only(left: _side).copyWith(right: end),
       child: Column(
@@ -167,12 +174,11 @@ class DeckLyrics extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Flexible(
-                    child: SungLineRow.line.deckText(
+                    child: sentence.deckText(
                       context,
                       state.text,
                       color: theme.colorScheme.onSurface,
-                      maxLines:
-                          left + 0.001 >= 2 * SungLineRow.line.heightIn(context)
+                      maxLines: left + 0.001 >= 2 * sentence.heightIn(context)
                           ? 2
                           : 1,
                       overflow: TextOverflow.ellipsis,
@@ -189,14 +195,19 @@ class DeckLyrics extends ConsumerWidget {
                           ),
                           borderRadius: KRadius.sm,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KSpace.x3,
-                            vertical: KSpace.x1,
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(action, style: actionStyle),
+                        child: SizedBox(
+                          height: actionHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.x3,
+                            ),
+                            child: Center(
+                              widthFactor: 1,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(action, style: actionStyle),
+                              ),
+                            ),
                           ),
                         ),
                       ),

@@ -170,17 +170,27 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
         color: onSurface.withValues(alpha: .72),
       ),
     );
+    final layout = widget.layout;
+    final view = widget.view;
     Widget line(LyricLine line) {
+      // "Thay dòng" replaces every line that has a translation by now.
+      final replaced = layout != null && layout.replace && view != null
+          ? lineTranslationOf(line, view).text
+          : null;
       final text =
-          widget.reading?.readingFor(line)?.shownText(line.text) ?? line.text;
+          replaced ??
+          widget.reading?.readingFor(line)?.shownText(line.text) ??
+          line.text;
       return SizedBox(
         height: row,
         child: Text(
           text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          textDirection: lyricDirectionOf(text),
-          locale: widget.locale,
+          textDirection: replaced != null && layout!.rtl
+              ? TextDirection.rtl
+              : lyricDirectionOf(text),
+          locale: replaced == null ? widget.locale : null,
           style: next,
           strutStyle: kRollStrut(next, row, scaler),
         ),
@@ -244,6 +254,12 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: ChatGapContent(
+                  // The seconds as large as four fifths of the sung words.
+                  timeStyle: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: (widget.big ? 16 : 23) * .8,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
                   end: stretch.end,
                   line: stretch.line,
                   phase: LyricPhase.current,
@@ -282,8 +298,9 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final read = chosen(readingSize.lineScale, ReadingSize.medium.lineScale);
     final big = widget.big;
     final scaler = MediaQuery.textScalerOf(context);
-    final size = big ? 17.0 : 23.0;
-    var row = scaler.scale(size) * (big ? 20 / 17 : 30 / 23);
+    // At 17 the accents of large text are taller than its row.
+    final size = big ? 16.0 : 23.0;
+    var row = scaler.scale(size) * (big ? 20 / 16 : 30 / 23);
     // Two large rows of words have to fit where there is nothing else.
     if (big) row = math.min(row, (widget.room / 2).floorToDouble());
     final addedSize = big ? 14.0 : 16.0;
