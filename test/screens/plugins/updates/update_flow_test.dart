@@ -312,6 +312,23 @@ void main() {
         );
       });
 
+      testWidgets('Update all that broke off says so', (tester) async {
+        final ops = FakeInstallOps()
+          ..onUpdateAll = () async => const UpdateAllState(stopped: true);
+        await pumpPlugins(
+          tester,
+          _store(),
+          size: size,
+          overrides: [installOpsProvider.overrideWithValue(ops)],
+        );
+        await tester.tap(find.text('Update all (1)'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Couldn’t update: something went wrong'),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('while it runs the header button shows the progress', (
         tester,
       ) async {
