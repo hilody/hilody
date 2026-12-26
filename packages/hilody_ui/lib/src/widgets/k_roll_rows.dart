@@ -501,20 +501,23 @@ class _RenderRollRows extends RenderBox
         continue;
       }
       if (data.shown == 0) continue;
-      final at = data.offset + Offset(0, data.drop - _scroll(data));
+      final scroll = _scroll(data);
+      final at = data.offset + Offset(0, data.drop - scroll);
       if (data.shown >= data.rows) {
         data.clip.layer = null;
         context.paintChild(child, offset + at);
         continue;
       }
+      // Over the first row there is no other to hide: its accents stay whole.
+      final over = scroll == 0 ? data.row : 0.0;
       data.clip.layer = context.pushClipRect(
         needsCompositing,
         offset,
         Rect.fromLTWH(
           -bleed,
-          data.offset.dy,
+          data.offset.dy - over,
           size.width + 2 * bleed,
-          data.shown * data.row,
+          data.shown * data.row + over,
         ),
         (context, offset) => context.paintChild(child, offset + at),
         oldLayer: data.clip.layer,

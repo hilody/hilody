@@ -361,10 +361,17 @@ void main() {
             reason: 'in the window, row $sung',
           );
           expect(
-            [...one.sublist(0, from), ...one.sublist(to)],
+            [if (sung > 0) ...one.sublist(0, from), ...one.sublist(to)],
             everyElement(0),
             reason: 'outside the window, row $sung',
           );
+          if (sung == 0) {
+            expect(
+              [for (var i = 0; i < from; i++) (one[i] - alone[i]).abs()],
+              everyElement(lessThan(3)),
+              reason: 'the accents of the first row',
+            );
+          }
         }
       });
     }
