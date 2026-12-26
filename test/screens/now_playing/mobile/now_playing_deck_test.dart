@@ -35,6 +35,7 @@ TrackInfo _info(
   String? artist = 'Ed Sheeran',
   String? album = 'Divide',
   int playCount = 0,
+  int? durationMs,
   bool plugin = false,
 }) => TrackInfo(
   id: TrackId(id),
@@ -42,6 +43,7 @@ TrackInfo _info(
   artist: artist,
   album: album,
   playCount: playCount,
+  durationMs: durationMs,
   status: plugin ? TrackAvailability.remote : TrackAvailability.present,
   relPath: '$id.mp3',
   remote: plugin
@@ -546,6 +548,33 @@ void main() {
     );
     expect(find.byType(KGroundFade), findsOneWidget);
   });
+
+  for (final (scale, lengths) in [(1.0, 1), (2.0, 0)]) {
+    testWidgets('text ×$scale: a tall queue row has the artist under the '
+        'title and ${lengths == 1 ? 'the' : 'no'} length', (tester) async {
+      await _pump(
+        tester,
+        infos: {
+          1: _shape,
+          2: _info(
+            2,
+            'Blinding Lights',
+            artist: 'The Weeknd',
+            durationMs: 200000,
+          ),
+        },
+        row: 176,
+        textScale: scale,
+      );
+      expect(
+        tester.getRect(find.text('The Weeknd')).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text('Blinding Lights')).bottom - .001,
+        ),
+      );
+      expect(find.text('3:20'), findsNWidgets(lengths));
+    });
+  }
 
   testWidgets('text that is not scaled in proportion: the queue rows and the '
       'tiles hold their lines', (tester) async {
