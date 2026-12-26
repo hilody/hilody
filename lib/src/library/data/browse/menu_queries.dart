@@ -95,9 +95,6 @@ Future<TrackLinks?> trackLinks(
       : dir.isEmpty
       ? row.read<String>('source_name')
       : _lastSegment(dir);
-  final siblings = path.isEmpty
-      ? 0
-      : await _directCount(db, sourceId, dir, directly: directly);
   return TrackLinks(
     inLibrary: row.read<int>('lib') == 1,
     albumKey: titleKey == null || aKey == null
@@ -107,6 +104,7 @@ Future<TrackLinks?> trackLinks(
     artists: artists,
     albumArtists: albumArtists,
     // A folder that never had a name cannot be linked without showing its id.
+    // The link never shows a song count, so none is read.
     folder: path.isEmpty || folderName == null
         ? null
         : FolderRef(
@@ -115,7 +113,7 @@ Future<TrackLinks?> trackLinks(
             folderKey: dir,
             name: folderName,
             wholeName: directly && dir.isNotEmpty,
-            songCount: siblings,
+            songCount: 0,
           ),
     filePath: path.isEmpty
         ? null
@@ -123,27 +121,6 @@ Future<TrackLinks?> trackLinks(
     sourceName: row.read<String>('source_name'),
     sourceRemoved: row.read<bool>('source_removed'),
   );
-}
-
-Future<int> _directCount(
-  AppDatabase db,
-  int sourceId,
-  String dir, {
-  required bool directly,
-}) async {
-  final where = SqlWhere()..add(localFileWhere('t'));
-  addScope(
-    where,
-    SongScope.folder(sourceId, dir, direct: !(directly && dir.isNotEmpty)),
-  );
-  final row = await db
-      .customSelect(
-        'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',
-        variables: where.vars,
-        readsFrom: {db.tracks},
-      )
-      .getSingle();
-  return row.read<int>('n');
 }
 
 /// The exact statement [foldersOf] runs; public for the plan test.

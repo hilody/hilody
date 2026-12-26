@@ -143,7 +143,7 @@ void main() {
       ))!.folder!;
       expect(
         (folder.folderKey, folder.name, folder.songCount),
-        ('100', name, 2),
+        ('100', name, 0),
       );
       expect(folderLine(folder), name);
       final all = (await foldersOf(
