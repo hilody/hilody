@@ -30,6 +30,7 @@ data class BackgroundNotice(
 /** What the system counts the work as; the one place a service type comes from. */
 enum class BackgroundWork(val wire: String, val serviceType: Int) {
     TRANSFER("transfer", ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC),
+    SERVE("serve", ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE),
 }
 
 /** Everything about one task; kept for the whole run, so its ids are stable. */
