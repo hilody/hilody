@@ -187,7 +187,7 @@ is set in JetBrains Mono.
 | `caret` | `bar` \| `block` \| `underline` \| `{ "image": "assets/…" }` | `bar` |
 | `texture` | `halo` \| `scanlines` \| `ruled` \| `guides` \| `dots` | none |
 | `glow` | number 0 to 8 (clamped): the words of the sung line glow once typed to their end | 0 |
-| `pictures` | at most 6 images, drawn 24 dp after the last row of about one line in three, once typed and only where there is room; none with large text, on right to left words or on the card's sung line | none |
+| `pictures` | at most 6 images, drawn 24 dp after the last row of about one line in three, once typed and only where there is room; none with large text, on right to left words or on the card's sung line; none either on words that take a row of their own (readings above them, long closing marks) with no closing row under them | none |
 
 A quote mark against `{text}` is one of `"` `'` `“` before it and `"` `'` `”`
 after it. With `ruled`, rows lose their vertical padding and every part of a row
