@@ -83,7 +83,9 @@ void main() {
     expect(h.container.read(lyricsChatReplyProvider), isTrue);
   });
 
-  testWidgets('the hint switch shows for the styles that type their lines', (tester) async {
+  testWidgets('the hint switch shows for the styles that type their lines', (
+    tester,
+  ) async {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,

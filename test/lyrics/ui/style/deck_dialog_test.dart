@@ -96,7 +96,9 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('it fits a short card at $scale times the text', (tester) async {
+    testWidgets('it fits a short card at $scale times the text', (
+      tester,
+    ) async {
       await pump(tester, index: 0, room: 120, textScale: scale);
       expect(tester.takeException(), isNull);
     });

@@ -100,10 +100,8 @@ void main() {
   );
 
   /// The row of the log that holds [text].
-  Finder logRow(String text) => find.descendant(
-    of: find.byType(DialogLogRow),
-    matching: find.text(text),
-  );
+  Finder logRow(String text) =>
+      find.descendant(of: find.byType(DialogLogRow), matching: find.text(text));
 
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -339,10 +337,7 @@ void main() {
     final handle = tester.ensureSemantics();
     playback.report(25000);
     await settle(tester);
-    expect(
-      find.bySemanticsLabel(': ${_long(24).text}'),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel(': ${_long(24).text}'), findsOneWidget);
     handle.dispose();
   });
 
