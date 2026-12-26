@@ -121,6 +121,7 @@ void main() {
     String kind = 'subsonic',
     String? target = 'add',
     SyncPhase phase = SyncPhase.idle,
+    SourceError? error,
     double scale = 1,
     double width = 420,
     bool disableAnimations = false,
@@ -175,7 +176,13 @@ void main() {
         if ((!realServices && !realSync) || phase != SyncPhase.idle)
           cloudStatusProvider.overrideWith(
             (ref, uid) => Stream.value(
-              CloudSyncStatus(phase, done: 4, pending: 5, listed: 8),
+              CloudSyncStatus(
+                phase,
+                error: error,
+                done: 4,
+                pending: 5,
+                listed: 8,
+              ),
             ),
           ),
         if (!realSongCount)
@@ -771,6 +778,30 @@ void main() {
       expect(find.text('Thử lại'), locked ? findsNothing : findsOneWidget);
     });
   }
+
+  testWidgets('a closed keyring offers a retry and a new sign-in', (t) async {
+    final uid = await lockedAccount();
+    await start(
+      t,
+      kind: 'fake-cloud',
+      target: uid,
+      phase: SyncPhase.failed,
+      error: const SourceError(
+        SourceErrorKind.unreachable,
+        loginStoreUnavailable: true,
+      ),
+      registry: thirdCloudRegistry(scans: true),
+    );
+    expect(find.text('Không mở được kho khoá của máy'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+
+    await tap(t, 'Đăng nhập lại');
+
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/online/cloud/fake-cloud/accounts/add',
+    );
+  });
 
   testWidgets('a nested root keeps contained folders without asking', (
     t,

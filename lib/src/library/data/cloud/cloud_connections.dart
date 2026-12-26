@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../extension/domain/cloud_source_block.dart';
 import 'cloud_credentials.dart';
+import 'cloud_login_vault.dart';
 
 final _log = Logger('cloud.connections');
 
@@ -37,10 +38,15 @@ final class CloudConnections {
     required this.http,
     required this.sourceOf,
     required this.blockOf,
+    this.vault,
   });
   final SourceHttpClient http;
   final CloudSource? Function(String kind) sourceOf;
   final CloudSourceCheck blockOf;
+
+  /// The logins of `loginInKeyring` sources. A call, so that the keyring and
+  /// its settings are only asked for when an account needs them.
+  final CloudLoginVault Function()? vault;
 
   final _open = Map<StorageProvider, _Open>.identity();
 
@@ -63,14 +69,18 @@ final class CloudConnections {
   StorageProvider openAccount(Source account) {
     final root = account.root;
     if (root == null) throw StateError('Invalid cloud mount');
+    final kind = source(account.kind);
+    final keyring = kind.traits.loginInKeyring;
     return _track(
-      source(account.kind),
+      kind,
       CloudOpenRequest(
         http: http,
         root: root,
         user: account.account,
         accountUid: account.uid,
-        storedAuth: cloudAuth(account.configJson),
+        storedAuth: keyring ? null : cloudAuth(account.configJson),
+        login: keyring ? vault?.call().loginOf(account) : null,
+        loginGeneration: keyring ? account.credentialRef : null,
       ),
     );
   }

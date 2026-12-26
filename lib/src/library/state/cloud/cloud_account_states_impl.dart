@@ -24,6 +24,7 @@ import '../../data/cloud/cloud_connections.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/enrich_runner.dart';
 import 'cloud_accounts_providers.dart';
+import 'cloud_login_vault_provider.dart';
 import 'cloud_play_touch.dart';
 import 'cloud_sync_controller.dart';
 
@@ -86,6 +87,7 @@ Override cloudServicesOverride({
     sourceOf: (kind) =>
         ref.read(extensionRegistryProvider).cloudSource(kind)?.source,
     blockOf: (kind) => ref.read(cloudSourceBlockProvider(kind)),
+    vault: () => ref.read(cloudLoginVaultProvider),
   );
   // Providers start to close before their client does.
   ref.onDispose(() => unawaited(connections.closeAll()));

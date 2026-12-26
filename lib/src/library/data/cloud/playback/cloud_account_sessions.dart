@@ -174,6 +174,7 @@ class CloudAccountSessions {
         mount.root ?? source.root ?? '',
         source.account ?? '',
         source.configJson,
+        source.credentialRef,
       );
       final prev = _entries[source.uid];
       final entry = _Entry(source: source, mount: mount, connectionKey: key);

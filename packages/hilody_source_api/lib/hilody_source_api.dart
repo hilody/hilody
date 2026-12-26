@@ -25,6 +25,7 @@ export 'src/cloud/scan_state_reader.dart';
 export 'src/cloud/song_refresh_provider.dart';
 export 'src/cloud/source_error.dart';
 export 'src/cloud/storage_provider.dart';
+export 'src/cloud/stored_login.dart';
 export 'src/cloud/sidecar_match.dart';
 export 'src/local_audio_rules.dart';
 export 'src/net/source_address.dart';

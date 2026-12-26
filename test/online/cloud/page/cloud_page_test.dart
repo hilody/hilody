@@ -51,11 +51,17 @@ CloudAccountView _account(
 class _FakePluginRows extends Fake implements PluginRows {}
 
 class _StubLibraryBrowse implements LibraryCloudBrowse {
+  _StubLibraryBrowse([this.newestError]);
+  final SourceError? newestError;
+
   @override
   Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> newest({
     String? pageToken,
     required CancelToken cancel,
-  }) async => const Ok(BrowsePage(items: []));
+  }) async => switch (newestError) {
+    final error? => Err(error),
+    null => const Ok(BrowsePage(items: [])),
+  };
 
   @override
   Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> albums({
@@ -200,6 +206,7 @@ Future<_Env> _pumpRoot(
   bool disableAnimations = false,
   List<Override> overrides = const [],
   ExtensionRegistry? registry,
+  CloudBrowseLookup? lookup,
 }) async {
   tester.view.physicalSize = Size(width, 840);
   tester.view.devicePixelRatio = 1;
@@ -237,7 +244,7 @@ Future<_Env> _pumpRoot(
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
       cloudBrowseLookupProvider.overrideWithValue(
-        browseLookup((uid, cancel) async => _StubLibraryBrowse()),
+        lookup ?? browseLookup((uid, cancel) async => _StubLibraryBrowse()),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue(
@@ -332,6 +339,7 @@ class _FolderSource extends FakeCloudSource {
     scansIntoLibrary: false,
     hasFileNames: true,
     refreshesSongs: false,
+    loginInKeyring: false,
   );
 }
 
@@ -612,5 +620,31 @@ void main() {
       ],
     );
     expect(tester.takeException(), isNull);
+  });
+
+  const closed = SourceError(
+    SourceErrorKind.unreachable,
+    loginStoreUnavailable: true,
+  );
+  const title = 'Không mở được kho khoá của máy';
+
+  testWidgets('a failed account with a closed keyring says so', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('a', 'subsonic', 'Home')],
+      statuses: const {'a': CloudSyncStatus(SyncPhase.failed, error: closed)},
+    );
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets('a library that meets a closed keyring says so', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('a', 'subsonic', 'Home')],
+      lookup: browseLookup((uid, cancel) async => _StubLibraryBrowse(closed)),
+    );
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
   });
 }
