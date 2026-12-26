@@ -3,7 +3,13 @@ import 'package:flutter/rendering.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
+import '../../domain/lyrics_display_prefs.dart';
+import '../../domain/reading/reading_prefs.dart';
+import '../translation/line_translation.dart';
 import 'code_row.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
@@ -63,6 +69,51 @@ class CodeLyricsLook extends LyricsStyleLook {
     data: _rows[parts.index],
     browsing: _browsing,
     onCaret: _caretMoved,
+  );
+
+  @override
+  double plainPadding(double side) => 0;
+
+  /// A finished file: the same rows, no caret and nothing to press.
+  @override
+  Widget plainRow({
+    required int index,
+    required LyricLine line,
+    required double size,
+    required double column,
+    required TrackId? trackId,
+    required LineTranslation? translation,
+    required LineReading? reading,
+    required ReadingSize readingSize,
+    required Locale? locale,
+  }) => CodeRow(
+    plain: true,
+    data: LyricRow(index: index),
+    parts: LyricsRowParts(
+      index: index,
+      line: line,
+      phase: LyricPhase.current,
+      dim: LyricsDim.off,
+      align: LyricsAlign.start,
+      size: size,
+      duration: Duration.zero,
+      onTap: () {},
+      words: (_) => const SizedBox.shrink(),
+      reply: null,
+      replies: false,
+      ruby: false,
+      nextRuby: false,
+      art: TrackArt.none,
+      bubbleMax: ({required big}) => double.infinity,
+      active: const AlwaysStoppedAnimation(-1),
+      trackId: trackId,
+      column: column,
+      translation: translation,
+      reading: reading,
+      readingSize: readingSize,
+      locale: locale,
+      clock: null,
+    ),
   );
 
   void _caretMoved(int index, RenderBox sweep, Rect cell) {

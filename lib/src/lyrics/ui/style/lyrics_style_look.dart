@@ -264,6 +264,22 @@ abstract class LyricsStyleLook {
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);
 
+  /// The row of one line of lyrics without times; null leaves them plain text.
+  Widget? plainRow({
+    required int index,
+    required LyricLine line,
+    required double size,
+    required double column,
+    required TrackId? trackId,
+    required LineTranslation? translation,
+    required LineReading? reading,
+    required ReadingSize readingSize,
+    required Locale? locale,
+  }) => null;
+
+  /// Space the list without times leaves beside its rows.
+  double plainPadding(double side) => side;
+
   /// Height a row has besides its words, before it is measured.
   double rowExtra(TextScaler scaler, {required bool centered}) =>
       2 * KSpace.x2 + KSpace.x1;

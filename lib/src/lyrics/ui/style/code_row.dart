@@ -98,8 +98,9 @@ class CodeRow extends ConsumerStatefulWidget {
     super.key,
     required this.parts,
     required this.data,
-    required this.browsing,
-    required this.onCaret,
+    this.browsing,
+    this.onCaret,
+    this.plain = false,
   });
 
   final LyricsRowParts parts;
@@ -109,7 +110,10 @@ class CodeRow extends ConsumerStatefulWidget {
   final ValueListenable<KLocateSide>? browsing;
 
   /// Told where the caret of line `index` stands.
-  final void Function(int index, RenderBox sweep, Rect cell) onCaret;
+  final void Function(int index, RenderBox sweep, Rect cell)? onCaret;
+
+  /// A line without times: no line is the sung one, and none is pressed.
+  final bool plain;
 
   @override
   ConsumerState<CodeRow> createState() => _CodeRowState();
@@ -123,7 +127,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   LyricsRowParts get _parts => widget.parts;
 
-  bool get _current => _parts.phase == LyricPhase.current;
+  bool get _current => !widget.plain && _parts.phase == LyricPhase.current;
 
   @override
   void dispose() {
@@ -155,6 +159,24 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : translation == null
         ? original
         : '$original, $translation';
+    if (widget.plain) {
+      return Semantics(
+        container: true,
+        label: _parts.line.isGap ? null : label,
+        child: ExcludeSemantics(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: KLyricsMetrics.codeMaxColumn,
+              ),
+              child: KGroundAccent(
+                builder: (context, accent) => _content(context, accent, null),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final browsing = widget.browsing;
     final blink = _blinkNow(context);
 
@@ -579,7 +601,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     moved: (sweep, cell) {
       if (!mounted || !_current) return;
       blink.moved();
-      widget.onCaret(_parts.index, sweep, cell);
+      widget.onCaret?.call(_parts.index, sweep, cell);
     },
   );
 }

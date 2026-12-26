@@ -5,6 +5,7 @@ import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/style/code_look.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
@@ -246,4 +247,37 @@ void main() {
     expect(tester.getSize(row(5)).height, greaterThan(20));
     expect(within(5, DecoratedBox).evaluate().length, lessThan(8));
   });
+
+  testWidgets(
+    'lyrics without times are a finished file, with nothing to press',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      host = LyricsUiHost(
+        extra: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      await host.pump(
+        tester,
+        PlainLyricsView(
+          lyrics: plainLyrics(3, text: (i) => i == 1 ? '' : 'line $i'),
+          lineSize: 25,
+          sidePadding: 24,
+          align: LyricsAlign.start,
+          look: CodeLyricsLook(const []),
+          column: 400,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CodeRow), findsNWidgets(3));
+      expect(find.byType(InkWell), findsNothing);
+      expect(sweep(tester, 0).caret, isNull);
+      expect(find.textContaining('.', findRichText: true), findsWidgets);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('line 0')),
+        isSemantics(isButton: false),
+      );
+      semantics.dispose();
+    },
+  );
 }

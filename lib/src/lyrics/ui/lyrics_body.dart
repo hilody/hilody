@@ -136,6 +136,8 @@ class LyricsBody extends ConsumerWidget {
         align: align,
         trackId: playing.trackId,
         dictPrompt: surface != KLyricsSurface.cover,
+        look: look,
+        column: metrics.codeColumn,
       );
     }
     // A new style lays the rows out again from the sung line, and so does a
