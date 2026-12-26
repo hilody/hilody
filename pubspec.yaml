@@ -109,6 +109,8 @@ flutter:
     - assets/fonts/XanhMono-OFL.txt
     - assets/fonts/HilodySlabMono-OFL.txt
     - assets/fonts/MPLUS1Code-OFL.txt
+    - assets/fonts/Alegreya-OFL.txt
+    - assets/fonts/Itim-OFL.txt
 
   fonts:
     - family: Inter
@@ -155,3 +157,11 @@ flutter:
           weight: 500
         - asset: assets/fonts/MPLUS1Code-Bold.ttf
           weight: 700
+    - family: HilodyAlegreya
+      fonts:
+        - asset: assets/fonts/Alegreya-Regular.ttf
+        - asset: assets/fonts/Alegreya-SemiBold.ttf
+          weight: 600
+    - family: HilodyItim
+      fonts:
+        - asset: assets/fonts/Itim-Regular.ttf

@@ -14,6 +14,8 @@ String? lyricsSkinFamily(LyricsSkinFont font) => switch (font) {
   LyricsSkinFont.xanhMono => 'HilodyXanh',
   LyricsSkinFont.plexMono => 'HilodySlab',
   LyricsSkinFont.mplusCode => 'HilodyRound',
+  LyricsSkinFont.alegreya => 'HilodyAlegreya',
+  LyricsSkinFont.itim => 'HilodyItim',
 };
 
 /// A letter the cut of the code font does not hold (tool/subset_code_font.sh).

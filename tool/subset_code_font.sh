@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds in assets/fonts/ the code fonts and their licences: JetBrains Mono
 # without ligatures (NL) for the lyrics style "code", and the faces a lyrics
-# skin can pick, all cut down to Latin and Vietnamese. The pinned nixpkgs and
+# skin can pick (code and dialog), all cut down to Latin and Vietnamese. The pinned nixpkgs and
 # google/fonts commit give the same files on every run.
 # "Plex" is a Reserved Font Name, so that cut is renamed; the others keep none.
 set -euo pipefail
@@ -60,7 +60,17 @@ for weight in Regular Medium Bold; do
   command rm "$work/renamed.ttf" "$work/name.ttx"
 done
 
-for pair in VT323:vt323 XanhMono:xanhmono MPLUS1Code:mplus1code HilodySlabMono:ibmplexmono; do
+# The faces of the dialog style; neither reserves a name.
+get alegreya.ttf 'alegreya/Alegreya%5Bwght%5D.ttf'
+for pair in Regular:400 SemiBold:600; do
+  tools fonttools varLib.instancer "$work/alegreya.ttf" "wght=${pair#*:}" \
+    --no-recalc-timestamp -o "$work/alegreya-${pair%:*}.ttf"
+  cut "$work/alegreya-${pair%:*}.ttf" "Alegreya-${pair%:*}"
+done
+get itim.ttf itim/Itim-Regular.ttf
+cut "$work/itim.ttf" Itim-Regular
+
+for pair in Alegreya:alegreya Itim:itim VT323:vt323 XanhMono:xanhmono MPLUS1Code:mplus1code HilodySlabMono:ibmplexmono; do
   get OFL.txt "${pair#*:}/OFL.txt"
   install -m 644 "$work/OFL.txt" "$out/${pair%:*}-OFL.txt"
 done

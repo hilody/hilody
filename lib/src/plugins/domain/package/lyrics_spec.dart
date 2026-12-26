@@ -14,6 +14,8 @@ enum LyricsSkinFont {
   xanhMono,
   plexMono,
   mplusCode,
+  alegreya,
+  itim,
 }
 
 /// Height of one tile of a lyrics scene, in dp.

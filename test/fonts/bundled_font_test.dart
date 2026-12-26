@@ -54,6 +54,9 @@ void main() {
     'MPLUS1Code-Regular',
     'MPLUS1Code-Medium',
     'MPLUS1Code-Bold',
+    'Alegreya-Regular',
+    'Alegreya-SemiBold',
+    'Itim-Regular',
   ];
 
   test('the bundled fonts hold every Vietnamese letter', () {
@@ -92,6 +95,8 @@ void main() {
         'Xanh Mono',
         'Hilody Slab Mono',
         'M PLUS 1 Code',
+        'Alegreya',
+        'Itim',
       ]),
     );
   });

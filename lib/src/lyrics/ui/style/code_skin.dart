@@ -61,6 +61,13 @@ CodeFace codeFace(LyricsSkinFont font) => switch (font) {
     weight: FontWeight.w700,
     rowHeight: 1.38,
   ),
+  // Faces of the dialog style: a code skin may still ask for them.
+  LyricsSkinFont.alegreya || LyricsSkinFont.itim => (
+    family: lyricsSkinFamily(font)!,
+    scale: 0.84,
+    weight: FontWeight.w400,
+    rowHeight: 1.38,
+  ),
 };
 
 /// The colours of a skin in one theme. [faintest]: how far a sung line may
