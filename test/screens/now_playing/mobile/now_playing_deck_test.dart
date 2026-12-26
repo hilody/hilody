@@ -603,6 +603,19 @@ void main() {
     );
   });
 
+  for (final (row, lines) in [(90.0, 1), (144.0, 2)]) {
+    testWidgets('text that is not scaled in proportion: the end of the queue '
+        'takes $lines lines in a row of $row', (tester) async {
+      await _pump(
+        tester,
+        next: const NoNeighbour(),
+        row: row,
+        scaler: const _NonLinear(),
+      );
+      expect(tester.widget<Text>(find.text('Hết hàng đợi')).maxLines, lines);
+    });
+  }
+
   testWidgets('a tall queue page: no artist leaves the title alone in the '
       'middle of the row, a song that is gone reads as unknown', (
     tester,
