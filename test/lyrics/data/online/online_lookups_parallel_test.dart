@@ -124,7 +124,9 @@ void main() {
   });
 
   test('skipped sources are asked once a walk', () async {
-    r.sources = [for (final id in ['a', 'b', 'c', 'd']) fakeSource(id)];
+    r.sources = [
+      for (final id in ['a', 'b', 'c', 'd']) fakeSource(id),
+    ];
     r.runner.answer('a', 'search', const RunNeedsConfig(['Key']));
     r.runner.answer(
       'b',
@@ -190,6 +192,22 @@ void main() {
     expect(await r.cache.readFresh(ownItem.cacheKey, now: r.nowMs), isEmpty);
     expect(r.ownRuns.isRunning(ownItem.cacheKey), isFalse);
     expect(r.outcomes, isEmpty);
+  });
+
+  test('an answer of the own source dropped before it is written leaves no '
+      'run marked', () async {
+    final own = r.sourceLyrics.block('own');
+    gated(['a'], own: true);
+    r.lookups.watch(target);
+    await r.settle();
+    expect(r.ownRuns.isRunning(ownItem.cacheKey), isTrue);
+    // Both return before the walk writes the first.
+    gates['a']!.complete(hit(_synced));
+    own.complete(lyricsAnswer(synced: _synced));
+    await r.settle();
+    expect(await saved(), ['a']);
+    expect(r.ownRuns.isRunning(ownItem.cacheKey), isFalse);
+    expect(r.lookups.runningJobs, 0);
   });
 
   test('reset under the walk: only the new questions count', () async {

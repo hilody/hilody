@@ -61,7 +61,7 @@ void main() {
     final from = states.indexWhere((s) => s is LyricsShown);
     expect(from, isNonNegative);
     expect(states.skip(from).every((s) => s is LyricsShown), isTrue);
-    // Hours later nothing wakes it: still 3.
+    // Hours later nothing wakes it: still 4.
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
     expect(h.runner.callsOf(b, 'search'), 4);
