@@ -122,7 +122,12 @@ class CodeLyricsLook extends LyricsStyleLook {
     ),
   );
 
-  void _caretMoved(int index, RenderBox sweep, Rect cell) {
+  void _caretMoved(
+    int index,
+    RenderBox sweep,
+    Rect cell, {
+    required bool timed,
+  }) {
     final before = _caret;
     _caret = (index: index, sweep: sweep, cell: cell);
     // Along its row the caret asks for no scroll.

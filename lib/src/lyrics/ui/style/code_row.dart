@@ -91,6 +91,15 @@ String codeQuotes(String text) {
   });
 }
 
+/// Where the caret stands: [cell] in the coordinates of [sweep]. [timed]: it
+/// follows the singer; else it only marks the end of the line.
+typedef CodeCaretMoved = void Function(
+  int index,
+  RenderBox sweep,
+  Rect cell, {
+  required bool timed,
+});
+
 /// The row of one line written as code.
 class CodeRow extends ConsumerStatefulWidget {
   const CodeRow({
@@ -111,7 +120,7 @@ class CodeRow extends ConsumerStatefulWidget {
   final ValueListenable<KLocateSide>? browsing;
 
   /// Told where the caret of line `index` stands.
-  final void Function(int index, RenderBox sweep, Rect cell)? onCaret;
+  final CodeCaretMoved? onCaret;
 
   /// A row of a list, which fades with the lines around it and seeks when
   /// pressed; else it stands as its phase says.
@@ -490,7 +499,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       position: _current ? _parts.clock : null,
       unsung: hint ? codeHintUnsung : 0,
       ruby: ruby,
-      caret: blink == null ? null : _caretOf(blink, accent, lyric.fontSize!),
+      caret: blink == null
+          ? null
+          : _caretOf(
+              blink,
+              accent,
+              lyric.fontSize!,
+              timed:
+                  words.isNotEmpty &&
+                  _parts.clock != null &&
+                  !MediaQuery.disableAnimationsOf(context),
+            ),
       child: child,
     );
     final sung = swept(
@@ -617,7 +636,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     return width;
   }
 
-  KSweepCaret _caretOf(_Blink blink, Color color, double size) => KSweepCaret(
+  KSweepCaret _caretOf(
+    _Blink blink,
+    Color color,
+    double size, {
+    required bool timed,
+  }) => KSweepCaret(
     on: blink,
     paint: (canvas, cell, direction) => canvas.drawRect(
       Rect.fromLTWH(
@@ -631,7 +655,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     moved: (sweep, cell) {
       if (!mounted || !_current) return;
       blink.moved();
-      widget.onCaret?.call(_parts.index, sweep, cell);
+      widget.onCaret?.call(_parts.index, sweep, cell, timed: timed);
     },
   );
 }

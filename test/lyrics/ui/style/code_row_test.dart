@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -460,6 +463,104 @@ void main() {
               );
             }
           }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('a line taller than the card starts at its start, or follows '
+      'its caret, a whole row at a time', (tester) async {
+    const text =
+        'We traded maps for coffee stains and a photograph of somewhere warm';
+    final timed = [
+      for (var i = 0, from = 0; i < 12; i++)
+        LyricWord(_s(i), _s(i + 1), from, from = from + (i < 11 ? 6 : 1)),
+    ];
+    for (final words in [const <LyricWord>[], timed]) {
+      for (final (room, scale) in [(96.0, 1.0), (72.0, 1.0), (96.0, 2.0)]) {
+        final line = LyricLine(Duration.zero, text, words: words);
+        final host = LyricsUiHost(
+          extra: [
+            trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+          ],
+        );
+        await host.pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 312,
+              child: CodeDeck(
+                rows: lyricRows([line]),
+                card: LyricsDeckCard(
+                  trackId: const TrackId(1),
+                  lines: [line],
+                  index: 0,
+                  at: 0,
+                  sung: line,
+                  room: room,
+                  width: 312,
+                  visible: true,
+                  big: scale > 1,
+                  bare: false,
+                  replies: false,
+                  original: text,
+                  readingText: null,
+                  translated: null,
+                  pending: false,
+                  replace: false,
+                  rtl: null,
+                  locale: null,
+                  position: ValueNotifier(_s(60)),
+                  words: words,
+                  readingWords: const [],
+                ),
+              ),
+            ),
+          ),
+          textScale: scale,
+        );
+        await tester.pump();
+        await tester.pump();
+        final reason = '${words.length} words, $room at $scale';
+        final deck = tester.getRect(find.byType(CodeDeck));
+        final clip = tester.widget<ClipRect>(
+          find
+              .descendant(
+                of: find.byType(CodeDeck),
+                matching: find.byType(ClipRect),
+              )
+              .first,
+        );
+        final bottom = deck.top + clip.clipper!.getClip(deck.size).height;
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(KTextSweep),
+            matching: find.byType(RichText),
+          ),
+        );
+        final rows = [
+          for (final box in paragraph.getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: text.length),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          ))
+            box.toRect().shift(paragraph.localToGlobal(Offset.zero)),
+        ];
+        for (final row in rows) {
+          for (final edge in [deck.top, bottom]) {
+            expect(
+              row.top < edge - 1 && row.bottom > edge + 1,
+              isFalse,
+              reason: '$reason: $row cut at $edge',
+            );
+          }
+        }
+        if (words.isEmpty) {
+          expect(rows.first.top, greaterThan(deck.top), reason: reason);
+        } else {
+          expect(rows.last.top, greaterThan(deck.top - 1), reason: reason);
+          expect(rows.last.bottom, lessThan(bottom + 1), reason: reason);
         }
         await tester.pumpWidget(const SizedBox());
       }
