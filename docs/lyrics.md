@@ -447,7 +447,8 @@ the previous availability. Errors are reported through `DictStatus`.
     music-only stretch is dashed and counts its seconds, the last line has no
     track on. The sung station stands 34 % down; its name is in
     `KGroundAccent` and the others are drawn at 0.8 (their boxes keep the full
-    size). Centred, the track stops at the names and the train passes behind
+    size). The translation and readings under the sung name keep the surface
+    ink, and a mouse over another name brings it to full. Centred, the track stops at the names and the train passes behind
     them; from 160 % text on the times go. With reduced motion the train waits
     at the station of the sung line. The tall bottom card shows the sung line,
     one level leg of the track and the next line.
