@@ -2110,36 +2110,6 @@ abstract class AppLocalizations {
   /// **'Next up · {count} left'**
   String playbackDeckNextLeft(int count);
 
-  /// No description provided for @playbackDeckLastPlayed.
-  ///
-  /// In en, this message translates to:
-  /// **'Last played {date}'**
-  String playbackDeckLastPlayed(String date);
-
-  /// No description provided for @playbackDeckYear.
-  ///
-  /// In en, this message translates to:
-  /// **'Year {year}'**
-  String playbackDeckYear(String year);
-
-  /// No description provided for @playbackDeckAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to library {date}'**
-  String playbackDeckAdded(String date);
-
-  /// No description provided for @playbackDeckSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Source {name}'**
-  String playbackDeckSource(String name);
-
-  /// No description provided for @playbackDeckPublished.
-  ///
-  /// In en, this message translates to:
-  /// **'Published {date}'**
-  String playbackDeckPublished(String date);
-
   /// No description provided for @playbackEqTitle.
   ///
   /// In en, this message translates to:
@@ -14801,6 +14771,12 @@ abstract class AppLocalizations {
   /// **'The saved one used {plugin} · {from}, now chosen {to}'**
   String lyricsReadingBarModel(String plugin, String from, String to);
 
+  /// Under the lyrics style grid when the chosen skin cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.'**
+  String lyricsStyleUnreadableNote(String skin);
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
@@ -24667,6 +24643,12 @@ abstract class AppLocalizations {
   /// **'Install and use'**
   String get skinsPreviewInstallAndUse;
 
+  /// Screen reader label of the spinner over a skin preview while its pictures are still being read
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the skin…'**
+  String get skinsPreviewLoading;
+
   /// Primary action button label while installing a skin from Preview.
   ///
   /// In en, this message translates to:
@@ -24827,6 +24809,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path}: unknown value, {fallback}'**
   String skinsWarnUnknownValue(String path, String fallback);
+
+  /// Localized skin.json warning for a colour that does not read on its ground.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: hard to read, {fallback}'**
+  String skinsWarnLowContrast(String path, String fallback);
 
   /// Localized skin.json warning for an invalid hex/role colour value.
   ///
@@ -25200,6 +25188,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust.'**
   String get skinsNoRepoBodyAlone;
+
+  /// Remove skin dialog: what the lyrics style becomes.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics go back to {style}.'**
+  String skinsRemoveLyrics(String style);
+
+  /// Body of the remove dialog of a skin with both parts.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin will be removed from this device, lyrics and seek bar.'**
+  String get skinsRemoveBodyBoth;
+
+  /// Skin type filter chip for lyrics skins.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get skinsFilterKindLyrics;
+
+  /// Card of the chosen lyrics skin that cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read · waiting'**
+  String get skinsStateWaiting;
+
+  /// Accessible label of the original / translated switch in the lyrics skin preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample lyrics'**
+  String get skinsPreviewTextLabel;
+
+  /// Lyrics skin preview: show the lines alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get skinsPreviewTextOriginal;
+
+  /// Lyrics skin preview: show a sample translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated'**
+  String get skinsPreviewTextTranslated;
+
+  /// Card of a skin with both parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics + seek bar'**
+  String get skinsBothParts;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the whole set'**
+  String get skinsPreviewUseSet;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and use the set'**
+  String get skinsPreviewInstallAndUseSet;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole set'**
+  String get skinsPreviewSetInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics only'**
+  String get skinsPreviewOnlyLyrics;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar only'**
+  String get skinsPreviewOnlySeekbar;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the lyrics part.'**
+  String get skinsPreviewLyricsInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar part.'**
+  String get skinsPreviewSeekbarInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole “{name}” set.'**
+  String skinsUsingSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole “{name}” set. Random skin turned off.'**
+  String skinsUsingSetRandomOff(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the lyrics of “{name}”.'**
+  String skinsUsingLyricsOfSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar of “{name}”.'**
+  String skinsUsingSeekbarOfSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar of “{name}”. Random skin turned off.'**
+  String skinsUsingSeekbarOfSetRandomOff(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -22,15 +22,19 @@ import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
 import 'package:hilody/src/screens/plugins/updates/update_failures.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
+import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, SnackBar, TextButton, TextField;
 
+import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
+import '../settings/support/settings_host.dart';
 import 'support/skin_store_fixtures.dart';
 
 const _hilodyRepo = RepoView(
@@ -834,5 +838,72 @@ void main() {
         expect(keys.single.sha256, expectedSha);
       },
     );
+  });
+
+  group('lyrics part', () {
+    SkinStoreItem skin(int n, String name, List<String> parts) => SkinStoreItem(
+      installId: skinInstallIdOf(n),
+      id: name,
+      name: name,
+      author: '',
+      description: '',
+      version: 1,
+      parts: parts,
+      state: SkinStoreItemState.notInstalled,
+    );
+    SkinStoreFixture store() => SkinStoreFixture(
+      repos: const [_communityRepo],
+      items: [
+        skin(1, 'Bar', const ['seekbar']),
+        skin(2, 'Letters', const ['lyrics']),
+        skin(3, 'Garden', const ['lyrics', 'seekbar']),
+      ],
+    );
+
+    // A new page each time, as a push from a settings page makes one.
+    Future<void> open(
+      WidgetTester tester,
+      SettingsHarness h,
+      String part,
+    ) async {
+      h.router.go(SettingsPaths.root);
+      await tester.pumpAndSettle();
+      h.router.go(SkinPaths.storeFor(part));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opened for lyrics it shows the lyrics skins, a pair with '
+        'both parts named', (tester) async {
+      final h = await pumpSkinStore(tester, store());
+      await open(tester, h, 'lyrics');
+
+      expect(find.text('Letters'), findsOneWidget);
+      expect(find.text('Garden'), findsOneWidget);
+      expect(find.text('Bar'), findsNothing);
+      expect(find.textContaining('Lyrics + seek bar'), findsOneWidget);
+
+      await open(tester, h, 'seekbar');
+      expect(find.text('Letters'), findsNothing);
+      expect(find.text('Bar'), findsOneWidget);
+    });
+
+    testWidgets('while the app cannot draw it there is no lyrics filter', (
+      tester,
+    ) async {
+      hideLyricsPart();
+      final h = await pumpSkinStore(tester, store());
+      await open(tester, h, 'lyrics');
+      expect(find.text('Bar'), findsOneWidget);
+      expect(find.text('Letters'), findsNothing);
+      expect(find.textContaining('Lyrics + seek bar'), findsNothing);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == 'Filter',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Seek bar'), findsOneWidget);
+      expect(find.text('Lyrics'), findsNothing);
+    });
   });
 }

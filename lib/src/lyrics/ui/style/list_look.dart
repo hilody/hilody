@@ -1,13 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../domain/lyrics_display_prefs.dart';
-import '../now_playing_sung_line.dart';
-import 'deck_rows.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
@@ -72,48 +68,6 @@ class ListLyricsLook extends LyricsStyleLook {
           ),
         ),
       ),
-    );
-  }
-
-  /// The sung line, then as many next lines, dimmed, as there is room for.
-  @override
-  Widget deckBody(BuildContext context, LyricsDeckCard card) {
-    const main = SungLineRow.line;
-    final room = card.room;
-    final others = deckOthersHeight(context, card);
-    final mainLines = others + 2 * main.heightIn(context) <= room ? 2 : 1;
-    final drawn = card.replace ? card.translated : card.original;
-    // The next lines go by what the sung one really takes.
-    final taken = drawn == null
-        ? 1
-        : main.linesIn(
-            context,
-            drawn,
-            width: card.width,
-            maxLines: mainLines,
-            locale: card.replace ? null : card.locale,
-          );
-    final left =
-        room - others - taken * main.heightIn(context) - KSpace.x1 + 1e-6;
-    final next = card.lines
-        .skip(card.index + 1)
-        .where((l) => !l.isGap)
-        .take(math.max(0, left ~/ SungLineRow.deckNext.heightIn(context)))
-        .toList();
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...deckSungRows(context, card, mainLines: mainLines),
-        if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
-        for (final l in next)
-          SungLineRow.deckNext.deckText(
-            context,
-            l.text,
-            color: scheme.onSurface.withValues(alpha: 0.4),
-            locale: card.locale,
-          ),
-      ],
     );
   }
 }

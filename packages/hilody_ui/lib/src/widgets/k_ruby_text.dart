@@ -330,6 +330,8 @@ class KRubyText extends StatelessWidget {
       height: 1.0,
       letterSpacing: 0,
       color: rubyColor ?? baseStyle.color,
+      // A ground behind the words is not one behind their readings.
+      backgroundColor: Colors.transparent,
     );
   }
 }

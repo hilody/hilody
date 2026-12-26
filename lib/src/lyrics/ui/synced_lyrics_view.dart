@@ -1,15 +1,23 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../playback/state/playback_position_provider.dart';
+import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../text/domain/romanizer.dart';
+import '../domain/lyric_stanzas.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/lyrics_style.dart';
+import '../domain/reading/deck_reading.dart';
 import '../domain/reading/lyrics_reading.dart';
 import '../domain/reading/reading_prefs.dart';
+import '../domain/translation/translation_size.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/reading/reading_settings.dart';
@@ -19,6 +27,9 @@ import 'lyric_clock.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
+import 'lyrics_low_anchor.dart';
+import 'lyrics_text_styles.dart' show LyricsDimFloor;
+import 'style/lyrics_skin_paint.dart';
 import 'style/lyrics_style_look.dart';
 import 'reading/lyrics_dict_prompt.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
@@ -28,6 +39,17 @@ import 'synced_lyrics_scroll.dart';
 import 'synced_lyrics_translation.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
+
+/// The view low on the Now Playing deck. Its sung line stands as low as the
+/// words still end by [floor], with the lines before it above; rows rest [top]
+/// under the top of the view. It takes no touch of its own, shows no notice,
+/// credit or button, and does not fade.
+typedef LyricsDeckView = ({
+  double top,
+  double floor,
+  bool low,
+  bool translates,
+});
 
 /// Synced lyrics that follow playback: the current line is highlighted and
 /// kept at [anchor]; a scroll by hand stops that and shows the round
@@ -51,6 +73,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.align,
     required this.autoReturn,
     this.style = plainLyricsStyle,
+    this.skin,
     this.reply = false,
     this.art = TrackArt.none,
     this.bubbleMax = _anyWidth,
@@ -60,7 +83,15 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     this.dictPrompt = true,
     this.unsung = lyricUnsung,
     this.wideScene = false,
+    this.sample,
+    this.deck,
   });
+
+  /// Set for the view low on the Now Playing deck.
+  final LyricsDeckView? deck;
+
+  /// See [SyncedLyricsPlayback.sample].
+  final LyricsSample? sample;
 
   final Lyrics lyrics;
 
@@ -76,6 +107,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
 
   /// Fixed for the life of the view: the owner keys it by the style.
   final LyricsStyle style;
+
+  /// The skin over [style], fixed like it.
+  final LyricsSpec? skin;
 
   /// The setting for a translation as a reply, for a style that can.
   final bool reply;
@@ -124,11 +158,20 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   @override
   LyricClock? get lyricClock => _clock;
 
+  @override
+  LyricsSample? get sample => widget.sample;
+
+  /// The position the rows are drawn by.
+  ValueListenable<Duration>? get _time => widget.sample?.position ?? _clock;
+
   /// Reduced motion: nothing is swept.
   bool _still = false;
 
   /// Tickers are off: the view is covered.
   bool _covered = false;
+
+  @override
+  bool get covered => _covered;
 
   TextScaler? _textScaler;
 
@@ -139,31 +182,82 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   Duration? get autoReturnDelay =>
       _look.autoReturn(context, widget.autoReturn.delay);
 
+  /// The lines drawn: on the deck, a long wait for the first one is a line of
+  /// its own.
+  late final List<LyricLine> _lines =
+      widget.deck != null && lyricStretch(widget.lyrics.lines, -1) != null
+      ? [const LyricLine(Duration.zero, ''), ...widget.lyrics.lines]
+      : widget.lyrics.lines;
+  late final List<Duration?> _ends = lyricLineEnds(_lines);
+
   @override
-  int get lineCount => widget.lyrics.lines.length;
+  int get linesBefore => _lines.length - widget.lyrics.lines.length;
+
+  @override
+  int get lineCount => _lines.length;
+
+  /// On the deck: the lines with rows out of sight, whose clock has to run.
+  final Set<int> _rolling = {};
+
+  /// How long the song is.
+  Duration? _length;
+
+  void _onRolls(int index, bool rolls) {
+    final changed = rolls ? _rolling.add(index) : _rolling.remove(index);
+    if (mounted && changed && index == activeLine.value) _watchLine();
+  }
 
   /// The view is built for one set of lyrics and one style.
   late final LyricsStyleLook _look = lyricsStyleLook(
     widget.style,
-    widget.lyrics.lines,
+    _lines,
+    skin: widget.skin,
   );
 
   /// Replies show: the setting is on and a translation is shown under the
   /// lines. Set by build.
   bool _replies = false;
 
+  // On the deck a jump brings the line to the top, then places it.
   @override
-  double get anchor => _look.anchor(replies: _replies);
+  double get anchor =>
+      widget.deck != null ? 0 : _look.anchor(replies: _replies);
 
   @override
-  void setActiveIndex(int index) =>
-      super.setActiveIndex(_look.shownLine(index));
+  void setActiveIndex(int index) => super.setActiveIndex(
+    widget.deck != null
+        ? lyricShownLine(
+            _lines,
+            _ends,
+            math.min(index + linesBefore, _lines.length - 1),
+          )
+        : _look.shownLine(index),
+  );
 
   @override
-  bool get anchorsFoot => _look.anchorsFoot;
+  bool get anchorsFoot => widget.deck == null && _look.anchorsFoot;
 
   @override
-  bool get anchorsTop => _look.anchorsTop;
+  bool get anchorsTop => widget.deck == null && _look.anchorsTop;
+
+  @override
+  bool get placesItself => widget.deck != null;
+
+  @override
+  double? ownOffset(RenderObject object) {
+    final deck = widget.deck;
+    if (deck == null) return null;
+    return lyricsLowOffset(
+      current: object,
+      index: lineIndex < 0 ? 0 : lineIndex,
+      lineAt: (i) {
+        final line = _built[i]?.findRenderObject();
+        return line != null && line.attached ? line : null;
+      },
+      room: deck.floor - deck.top,
+      tail: _look.deckTail(deck.low),
+    );
+  }
 
   @override
   BuildContext? builtLine(int index) => _built[index];
@@ -182,21 +276,35 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
-    if (_look.clocksEveryLine ||
-        widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
+    if (widget.sample case final sample?) _look.songLasts(sample.length);
+    if (widget.sample == null &&
+        (widget.deck != null ||
+            _look.clocksEveryLine ||
+            widget.lyrics.lines.any((line) => line.words.isNotEmpty))) {
       _clock = LyricClock(
         ref,
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
+      // The length may arrive after the line it ends.
+      ref.listenManual(
+        playbackPositionProvider.select((report) => report.value?.duration),
+        (before, length) {
+          _length = length;
+          _look.songLasts(length);
+          if (before != length) _watchLine();
+        },
+        fireImmediately: true,
+      );
     }
     _look.attach(
       active: activeLine,
       scroll: scroll,
-      clock: _clock,
+      clock: _time,
       browsing: locateSide,
       follow: () {
-        if (mounted && !paused) reveal(animate: true);
+        // The deck stands the line by itself.
+        if (mounted && !paused && widget.deck == null) reveal(animate: true);
       },
     );
   }
@@ -205,7 +313,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    final was = _covered;
     _covered = !TickerMode.valuesOf(context).enabled;
+    if (was && !_covered) revealAfterLayout();
     _watchLine();
     final scaler = MediaQuery.textScalerOf(context);
     // A line anchored by its foot can grow out of the view; the others stay as
@@ -218,14 +328,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   void _watchLine() {
     final index = activeLine.value;
-    _clock?.watch(
-      (_still && !_look.clocksStill(index)) || _covered || index < 0
-          ? null
-          : _look.clockRange(
-              index,
-              lyricSweepRange(widget.lyrics.lines[index].words),
-            ),
-    );
+    final rolls = _rolling.contains(index);
+    final LyricRange? range;
+    if (_covered || (_still && !rolls && !_look.clocksStill(index))) {
+      range = null;
+    } else if (index < 0) {
+      range = _look.introRange;
+    } else {
+      final words = lyricSweepRange(_lines[index].words);
+      range = rolls && words == null
+          ? lyricRollRange(_lines, index, const [], _length)
+          : _look.clockRange(index, words);
+    }
+    _clock?.watch(range);
   }
 
   @override
@@ -234,6 +349,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (oldWidget.viewportHeight != widget.viewportHeight) {
       onViewportHeight(widget.viewportHeight);
     }
+    if (oldWidget.deck != widget.deck) reanchor();
     // Sizes changed (font scale setting): lines may have grown or shrunk,
     // the measured heights of lines not on screen are stale.
     if (oldWidget.lineSize != widget.lineSize) {
@@ -265,7 +381,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       : _look.extent(index, _estimatedLine, _textScaler!);
 
   bool _hasRuby(LyricsReading? reading, int index) =>
-      reading?.readingFor(widget.lyrics.lines[index])?.hasRuby ?? false;
+      reading?.readingFor(_lines[index])?.hasRuby ?? false;
 
   Widget _line(
     int i,
@@ -275,7 +391,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     ReadingSize readingSize,
     Locale? lyricsLocale,
   ) {
-    final lyricLine = widget.lyrics.lines[i];
+    final lyricLine = _lines[i];
+    final deck = widget.deck;
     final lineReading = reading?.readingFor(lyricLine);
     Widget make(LineTranslation? translation) => LyricsLine(
       index: i,
@@ -287,9 +404,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       align: widget.align,
       translation: translation,
       translationSize: ref.read(translationSizeProvider),
-      reading: lineReading,
+      reading: deck == null
+          ? lineReading
+          : deckReading(
+              lineReading,
+              translating:
+                  translation != null &&
+                  (translation.text != null || translation.pending),
+              low: deck.low,
+              big: false,
+            ),
       readingSize: readingSize,
       locale: lyricsLocale,
+      deck: deck == null ? null : _lineDeck(i, deck, readingSize),
       look: _look,
       art: widget.art,
       bubbleMax: widget.bubbleMax,
@@ -297,9 +424,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       trackId: id,
       column: widget.column,
       nextRuby: _look.nextRuby(i, (next) => _hasRuby(reading, next)),
-      clock: _still ? null : _clock,
+      clock: _still ? null : _time,
       unsung: _look.unsung(widget.unsung),
     );
+    if (widget.sample?.translation case final translated?) {
+      return make(LineTranslation(text: translated(i)));
+    }
     return translatedLine(
       trackId: id,
       layout: layout,
@@ -308,14 +438,42 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     );
   }
 
+  /// What line [i] is given on the deck: the sizes chosen for the full lyrics
+  /// against the usual ones, which a low row does not go over.
+  LyricsLineDeck _lineDeck(int i, LyricsDeckView deck, ReadingSize reading) {
+    double chosen(double of, double usual) =>
+        deck.low && of > usual ? 1 : of / usual;
+    return LyricsLineDeck(
+      limit: deck.floor - deck.top - _look.wordsRoom(deck.low),
+      range: lyricRollRange(_lines, i, _lines[i].words, _length),
+      position: _time,
+      onRolls: (rolls) => _onRolls(i, rolls),
+      translationSize:
+          _look.deckTranslationSize *
+          chosen(
+            ref.read(translationSizeProvider).translation,
+            TranslationSize.medium.translation,
+          ),
+      readingSize: 14 * chosen(reading.lineScale, ReadingSize.medium.lineScale),
+      low: deck.low,
+      rtl:
+          !_look.rtlStaysLeft &&
+          lyricDirectionOf(_lines[i].text) == TextDirection.rtl,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lyrics = widget.lyrics;
-    ref.listen<int>(playingLyricsLineProvider, (_, i) => onLineChanged(i));
-    final height = widget.viewportHeight;
+    if (widget.sample == null) {
+      ref.listen<int>(playingLyricsLineProvider, (_, i) => onLineChanged(i));
+    }
+    final height = widget.viewportHeight - (widget.deck?.top ?? 0);
     final id = widget.trackId;
     final readingKey = (trackId: id, lyrics: lyrics);
-    final layout = id == null ? null : ref.watch(translationLayoutProvider(id));
+    final layout = id == null || widget.deck?.translates == false
+        ? null
+        : ref.watch(translationLayoutProvider(id));
     // Listen to translation layout changes even when translation starts off so
     // an off -> on transition with cached data still re-anchors the active line.
     if (id != null) {
@@ -364,40 +522,44 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             : scaler.scale(widget.lineSize * trSize.translation) * 1.3 +
                   _look.translationExtra(replies: _replies));
     final side = _look.listPadding(widget.sidePadding, centered: centered);
-    final over = _look.over(
-      LyricsOverParts(
-        built: _built,
-        list: listController,
-        size: widget.lineSize,
-        ruby: (i) => _hasRuby(reading, i),
-        centered: centered,
-        scaler: scaler,
-        scheme: Theme.of(context).colorScheme,
-        still: _still,
-        context: context,
-      ),
+    final drawn = LyricsOverParts(
+      built: _built,
+      list: listController,
+      size: widget.lineSize,
+      ruby: (i) => _hasRuby(reading, i),
+      centered: centered,
+      scaler: scaler,
+      scheme: Theme.of(context).colorScheme,
+      still: _still,
+      context: context,
     );
+    final under = _look.under(drawn);
+    final over = _look.over(drawn);
     final topRoom = _look.topRoom;
     Widget listFor(double height) => SyncedLyricsList(
       scroll: scroll,
       listController: listController,
       locateSide: locateSide,
-      locates: _look.locates,
+      locates: widget.deck == null && _look.locates,
+      fades: widget.deck == null,
       onPointerInput: onPointerInput,
       onScrollUpdate: onScrollUpdate,
       onBackToLine: backToLine,
       estimateExtent: _estimateExtent,
       sidePadding: side,
+      endPadding: _look.listEnd(scaler),
       viewportHeight: height,
       fadeTopOnlyScrolled: topRoom != null,
+      under: under,
       over: over,
-      topRoom: topRoom ?? height * anchor,
+      topRoom: widget.deck != null ? 0 : topRoom ?? height * anchor,
       bottomRoom: height * (1 - anchor),
-      lineCount: lyrics.lines.length,
+      lineCount: lineCount,
       builtLines: _built,
       lineBuilder: (context, i) =>
           _line(i, id, layout, reading, readingSize, lyricsLocale),
-      creditBuilder: hasCreditItem(lyrics, layout, reading: reading)
+      creditBuilder:
+          widget.deck == null && hasCreditItem(lyrics, layout, reading: reading)
           ? (_) => lyricsCreditItem(
               lyrics,
               translatedTrack: layout == null ? null : id,
@@ -410,9 +572,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       lyrics: lyrics,
       height: height,
       size: widget.lineSize,
+      dim: widget.dim,
       activeLine: activeLine,
       paused: pausedChanges,
-      clock: _clock,
+      clock: _time,
       scroll: scroll,
       onPointerInput: onPointerInput,
       backToLine: backToLine,
@@ -423,11 +586,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       trackId: id,
       art: widget.art,
       layout: layout,
-      reading: (i) => reading?.readingFor(lyrics.lines[i]),
+      reading: (i) => reading?.readingFor(_lines[i]),
       readings: reading,
       readingSize: readingSize,
       locale: lyricsLocale,
       wideScene: widget.wideScene,
+      sample: widget.sample,
     );
     final list = TranslationPresence(
       trackId: id,
@@ -441,10 +605,34 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               sidePadding: widget.sidePadding,
               onDownload: widget.onDownloadDict,
             ),
-          Expanded(child: _look.frame(stage, listFor)),
+          Expanded(
+            child: lyricsSkinFace(
+              widget.skin,
+              widget.deck == null
+                  ? _look.frame(stage, listFor)
+                  : _look.deckStage(stage, listFor),
+            ),
+          ),
         ],
       ),
     );
-    return _look.wrap(list);
+    final deck = widget.deck;
+    if (deck == null) return _look.wrap(list);
+    final theme = Theme.of(context);
+    return IgnorePointer(
+      // The rows that leave at the top are cut where the first one rests.
+      child: Padding(
+        padding: EdgeInsets.only(top: deck.top),
+        child: Theme(
+          data: theme.copyWith(
+            extensions: [
+              ...theme.extensions.values,
+              const LyricsDimFloor(0, added: .82),
+            ],
+          ),
+          child: _look.wrap(list),
+        ),
+      ),
+    );
   }
 }

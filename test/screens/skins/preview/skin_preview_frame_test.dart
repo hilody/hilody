@@ -468,8 +468,8 @@ void main() {
         'timestamps across time zones', () {
       final light = Uint8List.fromList([1, 2, 3, 4]);
       final dark = Uint8List.fromList([5, 6, 7, 8, 9]);
-      final zipA = buildSkinPreviewZip(lightPng: light, darkPng: dark);
-      final zipB = buildSkinPreviewZip(lightPng: light, darkPng: dark);
+      final zipA = buildSkinPreviewZip({'seekbar': (light: light, dark: dark)});
+      final zipB = buildSkinPreviewZip({'seekbar': (light: light, dark: dark)});
       expect(zipA, equals(zipB));
 
       // 2025-01-01 00:00:00 UTC -> DOS time 0x0000, DOS date 0x5A21.

@@ -16,7 +16,17 @@ import 'support/player_panel_harness.dart';
 import 'support/pull_page_walk.dart';
 
 final _page = find.byType(KOverlayPageScope);
-final _chevron = find.byIcon(KIcons.chevronRight).first;
+
+/// The first one of the menu, not the one of the pages under Now Playing.
+final _chevron = find
+    .byElementPredicate(
+      (e) =>
+          e.widget is Icon &&
+          (e.widget as Icon).icon == KIcons.chevronRight &&
+          e.findAncestorWidgetOfExactType<KBottomDeck>() == null,
+      description: 'a chevron of the menu',
+    )
+    .first;
 
 Future<void> _openInfo(WidgetTester t, Finder trigger) async {
   await t.tap(trigger);

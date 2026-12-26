@@ -4,23 +4,16 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../foundation/format/duration_clock.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyric_clock.dart';
 import '../lyric_sweep.dart';
-import '../now_playing_sung_line.dart';
-import 'deck_rows.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 import 'route_row.dart';
 import 'route_train.dart';
-
-/// Room of the leg of track on the card.
-const double _legHeight = 28;
-
-/// Finds the leg on the card (tests read its painter).
-const Key deckLegKey = ValueKey('deck-leg');
 
 /// The top of the sung station stands this far down.
 const double _anchor = 0.34;
@@ -30,11 +23,27 @@ const double _anchor = 0.34;
 const double _edge = 12;
 const double _inset = 28;
 
+const double _stillTrain = 28;
+
+class _StillTrainPainter extends CustomPainter {
+  const _StillTrainPainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintRouteTrain(canvas, Offset.zero & size, scheme);
+
+  @override
+  bool shouldRepaint(_StillTrainPainter old) => old.scheme != scheme;
+}
+
 /// The train line: a station per line, and a train that runs between them.
 class RouteLyricsLook extends LyricsStyleLook {
-  RouteLyricsLook(this.lines);
+  RouteLyricsLook(this.lines, {this.skin});
 
   final List<LyricLine> lines;
+  final LyricsSpec? skin;
   late final List<LyricRow> _rows = lyricRows(lines);
   late final List<Duration?> _ends = routeLegEnds(lines, _rows);
   RouteTrain? _train;
@@ -85,6 +94,9 @@ class RouteLyricsLook extends LyricsStyleLook {
 
   @override
   Widget row(BuildContext context, LyricsRowParts parts) => RouteRow(
+    deck: parts.deck == null
+        ? null
+        : (low: parts.deck!.low, rtl: parts.deck!.rtl),
     data: _rows[parts.index],
     line: parts.line,
     phase: parts.phase,
@@ -96,6 +108,7 @@ class RouteLyricsLook extends LyricsStyleLook {
     duration: parts.duration,
     onTap: parts.onTap,
     words: parts.words,
+    skin: skin,
   );
 
   @override
@@ -153,25 +166,57 @@ class RouteLyricsLook extends LyricsStyleLook {
       ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
     return RepaintBoundary(
       key: routeTrainKey,
-      child: CustomPaint(
-        key: train.frame,
-        painter: RouteTrainPainter(
-          train: train,
-          built: parts.built,
-          list: parts.list,
-          station: (i) => routeStation(
-            parts.scaler,
-            size: parts.size,
-            ruby: parts.ruby(i),
+      child: lyricsSkinTrack(
+        skin,
+        (context, scheme) => CustomPaint(
+          key: train.frame,
+          painter: RouteTrainPainter(
+            train: train,
+            built: parts.built,
+            list: parts.list,
+            station: (i) => routeStation(
+              parts.scaler,
+              size: parts.size,
+              ruby: parts.ruby(i),
+              centered: parts.centered,
+            ),
             centered: parts.centered,
+            scaler: parts.scaler,
+            scheme: scheme,
           ),
-          centered: parts.centered,
-          scaler: parts.scaler,
-          scheme: parts.scheme,
         ),
       ),
     );
   }
+
+  @override
+  Widget stillRow(Widget row, {required double size}) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      row,
+      // Just under the station, on its way to the next.
+      Positioned(
+        left:
+            routeTrackX(TextScaler.noScaling, width: 0, centered: false) -
+            _stillTrain / 2,
+        top:
+            routeStation(
+              TextScaler.noScaling,
+              size: size,
+              ruby: false,
+              centered: false,
+            ) +
+            KSpace.x2,
+        child: lyricsSkinTrack(
+          skin,
+          (context, scheme) => CustomPaint(
+            size: const Size.square(_stillTrain),
+            painter: _StillTrainPainter(scheme),
+          ),
+        ),
+      ),
+    ],
+  );
 
   // A row can grow without a scroll: a translation arriving while paused.
   @override
@@ -187,93 +232,13 @@ class RouteLyricsLook extends LyricsStyleLook {
   void dispose() => _train?.dispose();
 
   @override
-  bool get deckLabelYields => true;
+  bool get scrollsOnDeck => true;
 
-  // With large text, the line and the leg only.
+  // The space under a station.
   @override
-  bool deckBare(bool big) => big;
+  double deckTail(bool low) => low ? 10 : 14;
 
-  /// Where the leg from line [index] ends; the last station has no leg to run,
-  /// as in the list.
-  Duration? _legEnd(int index) =>
-      index < 0 || index >= lines.length || _rows[index].last
-      ? null
-      : _ends[index];
-
+  // The names stay by their track.
   @override
-  LyricRange? deckSpan(int index) {
-    final at = shownLine(index);
-    final end = _legEnd(at);
-    return end == null ? null : (from: lines[at].time, to: end);
-  }
-
-  /// The leg takes its room first, then the next line when there is some
-  /// left; large text shows no next line.
-  @override
-  Widget deckBody(BuildContext context, LyricsDeckCard card) {
-    const main = SungLineRow.line;
-    final room = card.room;
-    final others = deckOthersHeight(context, card);
-    final after = lines.skip(card.at + 1).where((l) => !l.isGap).firstOrNull;
-    final nextHeight = SungLineRow.deckNext.heightIn(context);
-    final used = main.heightIn(context) + others;
-    final leg = used + _legHeight <= room + 1e-6;
-    final nextRow =
-        leg &&
-        !card.big &&
-        after != null &&
-        used + _legHeight + nextHeight <= room + 1e-6;
-    final free = room - (leg ? _legHeight : 0) - (nextRow ? nextHeight : 0);
-    final mainLines = others + 2 * main.heightIn(context) <= free ? 2 : 1;
-    final scheme = Theme.of(context).colorScheme;
-    final quiet = scheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...deckSungRows(context, card, mainLines: mainLines),
-        if (leg)
-          RepaintBoundary(
-            child: ExcludeSemantics(
-              child: CustomPaint(
-                key: deckLegKey,
-                size: const Size(double.infinity, _legHeight),
-                painter: RouteLegPainter(
-                  line: card.at < 0 || card.at >= lines.length
-                      ? null
-                      : lines[card.at],
-                  end: _legEnd(card.at),
-                  position: card.position,
-                  scheme: scheme,
-                ),
-              ),
-            ),
-          ),
-        if (nextRow)
-          Row(
-            spacing: KSpace.x4,
-            children: [
-              ExcludeSemantics(
-                child: SungLineRow.deckNext.deckText(
-                  context,
-                  formatClock(after.time),
-                  color: quiet,
-                ),
-              ),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: SungLineRow.deckNext.deckText(
-                    context,
-                    after.text,
-                    color: quiet,
-                    locale: card.locale,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
+  bool get rtlStaysLeft => true;
 }

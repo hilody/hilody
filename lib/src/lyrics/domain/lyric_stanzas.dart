@@ -70,6 +70,27 @@ bool lyricGapShown(List<LyricLine> lines, List<Duration?> ends, int index) {
   return end != null && end - lines[index].time >= _shortGap;
 }
 
+/// The wordless stretch at line [index] that is long enough to be counted,
+/// and at -1 the one before the first line; null without one.
+({LyricLine line, Duration end})? lyricStretch(
+  List<LyricLine> lines,
+  int index,
+) {
+  if (lines.isEmpty || index >= lines.length) return null;
+  if (index < 0) {
+    const start = LyricLine(Duration.zero, '');
+    final first = lines.first.time;
+    return lyricGapShown([start], [first], 0)
+        ? (line: start, end: first)
+        : null;
+  }
+  if (!lines[index].isGap) return null;
+  final ends = lyricLineEnds(lines);
+  return lyricGapShown(lines, ends, index)
+      ? (line: lines[index], end: ends[index]!)
+      : null;
+}
+
 /// The line to show while line [active] is the current one. An empty line
 /// that is not shown (a short stretch, the end of the song) leaves the line
 /// just sung there; -1 before the first.

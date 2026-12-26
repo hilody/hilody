@@ -1,11 +1,17 @@
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../lyrics/ui/lyrics_spinner.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../plugins/install/install_progress.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
+import '../parts/skin_part_preview.dart';
 import '../state/skin_preview_view_provider.dart';
+import 'skin_preview_controls.dart';
 import 'skin_preview_stage.dart';
 import 'skin_preview_target.dart';
 
@@ -24,6 +30,7 @@ class SkinPreviewStageArea extends StatelessWidget {
     required this.onCancelPrepare,
     required this.trackIndex,
     required this.hasWaveform,
+    required this.translated,
     required this.fullscreen,
     required this.onRetryPrepare,
     required this.onPrevTrack,
@@ -41,6 +48,7 @@ class SkinPreviewStageArea extends StatelessWidget {
   final VoidCallback onCancelPrepare;
   final int trackIndex;
   final bool hasWaveform;
+  final bool translated;
   final bool fullscreen;
   final VoidCallback onRetryPrepare;
   final VoidCallback onPrevTrack;
@@ -84,7 +92,12 @@ class SkinPreviewStageArea extends StatelessWidget {
               ),
             );
           }
-          if (downloadFailed || data.draw == null) {
+          if (!downloadFailed) {
+            if (data.partPreview case final preview?) {
+              return _partStage(context, preview);
+            }
+          }
+          if (downloadFailed || data.broken || data.draw == null) {
             return ColoredBox(
               color: scheme.surface,
               child: Center(
@@ -95,20 +108,20 @@ class SkinPreviewStageArea extends StatelessWidget {
                     spacing: KSpace.x3,
                     children: [
                       Icon(
-                        data.isInstalled
+                        data.isInstalled || data.broken
                             ? KIcons.errorCircle
                             : KIcons.offlineNetwork,
                         size: KIconSize.xl,
                         color: scheme.onSurfaceVariant,
                       ),
                       Text(
-                        data.isInstalled
+                        data.isInstalled || data.broken
                             ? l10n.skinsSeekBarUnreadableTitle
                             : l10n.skinsPreviewLoadFailed,
                         style: text.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
-                      if (!data.isInstalled)
+                      if (!data.isInstalled && !data.broken)
                         FilledButton.tonal(
                           onPressed: onRetryPrepare,
                           child: Text(l10n.pluginsRetry),
@@ -134,4 +147,106 @@ class SkinPreviewStageArea extends StatelessWidget {
       ),
     );
   }
+
+  /// A part's own stage over the player buttons, with the seek bar of the set
+  /// between them on the same clock.
+  Widget _partStage(BuildContext context, SkinPartPreview preview) {
+    final track = samplePreviewTracks[trackIndex % samplePreviewTracks.length];
+    // Fullscreen and beside the panel the stage reaches the system bar.
+    final bottom = fullscreen || KPreviewSplitLayout.isSideBySideOf(context)
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Stack(
+        children: [
+          KAreaBuilder(
+            // A short stage scrolls instead of losing its buttons.
+            builder: (context, area) => SingleChildScrollView(
+              child: SizedBox(
+                height: math.max(area.height, skinPartStageMinHeight),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          preview.stage(
+                            translated: translated,
+                            clock: clock,
+                            cover: track.title,
+                            artist: track.artist,
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) =>
+                                preview.watchLoading(ref)
+                                ? Center(
+                                    child: LyricsSpinner(
+                                      size: KIconSize.xl,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      label: AppLocalizations.of(context)
+                                          .skinsPreviewLoading,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _partControlsMaxWidth,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            KSpace.x6,
+                            KSpace.x2,
+                            KSpace.x6,
+                            KSpace.x2 + bottom,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: KSpace.x2,
+                            children: [
+                              if (data.draw case final draw?)
+                                PreviewSeekBar(
+                                  clock: clock,
+                                  draw: draw,
+                                  decoded: data.decoded,
+                                  hasWaveform: hasWaveform,
+                                ),
+                              PreviewTransport(
+                                clock: clock,
+                                onPrevTrack: onPrevTrack,
+                                onNextTrack: onNextTrack,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          PreviewFullscreenButton(
+            fullscreen: fullscreen,
+            onPressed: onToggleFullscreen,
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+/// The least height of a part's stage: a few lines over the buttons.
+const double skinPartStageMinHeight = 300;
+
+/// The widest the seek bar and buttons of a part's stage get.
+const double _partControlsMaxWidth = 560;

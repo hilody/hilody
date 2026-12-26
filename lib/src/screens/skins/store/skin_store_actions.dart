@@ -33,7 +33,9 @@ class SkinStoreActions {
     this.onInstallFromFile,
   });
 
-  final void Function(BuildContext context, SkinStoreItem item)? onOpenPreview;
+  /// [part] is the one the card showed.
+  final void Function(BuildContext context, SkinStoreItem item, {String? part})?
+  onOpenPreview;
   final void Function(BuildContext context, SkinStoreItem item)? onUpdate;
   final void Function(BuildContext context)? onUpdateAll;
   final void Function(BuildContext context, SkinStoreItem item)? onRemove;
@@ -47,10 +49,10 @@ final skinStoreActionsProvider = Provider<SkinStoreActions>(
 SkinStoreActions _wiredSkinStoreActions(Ref ref) {
   SkinOps ops() => ref.read(skinOpsProvider);
   return SkinStoreActions(
-    onOpenPreview: (context, item) {
+    onOpenPreview: (context, item, {part}) {
       final target = item.installed != null
-          ? InstalledSkinPreviewTarget(item.installId)
-          : CatalogSkinPreviewTarget(item);
+          ? InstalledSkinPreviewTarget(item.installId, part: part)
+          : CatalogSkinPreviewTarget(item, part: part);
       unawaited(context.push(SkinPaths.preview, extra: target));
     },
     onUpdate: (context, item) => unawaited(

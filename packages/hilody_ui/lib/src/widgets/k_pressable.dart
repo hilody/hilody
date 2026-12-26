@@ -20,6 +20,7 @@ class KPressable extends StatefulWidget {
     this.onLongPress,
     this.radius,
     this.focusRing = false,
+    this.shrinks = true,
   });
 
   final Widget child;
@@ -27,6 +28,10 @@ class KPressable extends StatefulWidget {
   final VoidCallback? onLongPress;
   final BorderRadius? radius;
   final bool focusRing;
+
+  /// Whether the surface scales down while pressed; off for one that covers
+  /// other widgets, which would stand still under it.
+  final bool shrinks;
 
   /// Gap between the surface and its keyboard ring, ring width included.
   static const double ringInset = 4;
@@ -89,7 +94,7 @@ class _KPressableState extends State<KPressable> {
     final animate = !MediaQuery.disableAnimationsOf(context);
     final longPress = widget.onLongPress;
     final surface = AnimatedScale(
-      scale: _pressed && animate ? 0.97 : 1,
+      scale: widget.shrinks && _pressed && animate ? 0.97 : 1,
       duration: KMotion.fast,
       child: Material(
         type: MaterialType.transparency,

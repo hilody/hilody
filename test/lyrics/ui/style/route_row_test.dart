@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -10,16 +11,12 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
-import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
-import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
-import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/route_look.dart';
 import 'package:hilody/src/lyrics/ui/style/route_row.dart';
 import 'package:hilody/src/lyrics/ui/style/route_train.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -139,6 +136,19 @@ Override _readings({
   ),
 );
 
+/// The accent: not the plain ink, and read even before it is sung, at 80 %.
+void _expectAccent(WidgetTester tester, Color? colour) {
+  final scheme = _scheme(tester);
+  expect(colour, isNot(scheme.onSurface));
+  expect(
+    contrastRatio(
+      Color.alphaBlend(colour!.withValues(alpha: .8), scheme.surface),
+      scheme.surface,
+    ),
+    greaterThanOrEqualTo(4.5),
+  );
+}
+
 void main() {
   late LyricsUiHost host;
   late LyricPlayback playback;
@@ -173,7 +183,9 @@ void main() {
       ],
     );
     final c = host.container;
-    await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.route);
+    await c
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.route));
     await c.read(lyricsAlignProvider.notifier).set(align);
     if (translation) await turnTranslationOn(c, replace: replace);
     await host.pump(
@@ -347,7 +359,7 @@ void main() {
           if (replace) {
             expect(_color(tester, 'Line 0'), swept);
             // The translation has taken the line's place and its colour.
-            expect(_color(tester, 'Dòng'), _scheme(tester).primary);
+            _expectAccent(tester, _color(tester, 'Dòng'));
           } else {
             expect(_color(tester, 'Dòng'), faint);
             expect(
@@ -364,7 +376,7 @@ void main() {
   testWidgets('the sung name is in the accent colour', (tester) async {
     await open(tester);
     expect(_scheme(tester).primary, isNot(_scheme(tester).onSurface));
-    expect(_color(tester, 'Line 0'), _scheme(tester).primary);
+    _expectAccent(tester, _color(tester, 'Line 0'));
   });
 
   testWidgets('other names are as faint as the dim setting says', (
@@ -570,139 +582,6 @@ void main() {
     host.setLine(1);
     await settleScroll(tester);
     expect([for (var i = 0; i < 4; i++) tester.getSize(_row(i))], heights);
-  });
-
-  Future<void> card(
-    WidgetTester tester, {
-    bool visible = true,
-    bool disableAnimations = false,
-    double textScale = 1,
-    bool translation = false,
-    Lyrics? song,
-    int line = 0,
-    int at = 0,
-  }) async {
-    playback = LyricPlayback();
-    addTearDown(playback.dispose);
-    playback
-      ..playing.value = true
-      ..report(at);
-    final lyrics = LyricsShown(song ?? _song);
-    host = LyricsUiHost(
-      lyrics: lyrics,
-      line: line,
-      extra: [
-        ...playback.overrides,
-        if (translation) ...translationOverrides(target: 'vi'),
-      ],
-    );
-    await host.container
-        .read(lyricsStyleProvider.notifier)
-        .set(LyricsStyle.route);
-    final playing = PlayingLyrics(
-      entryId: 1,
-      trackId: const TrackId(1),
-      lyrics: lyrics,
-    );
-    await host.pump(
-      tester,
-      Align(
-        alignment: Alignment.topCenter,
-        child: SizedBox(
-          width: 312,
-          height: 200,
-          child: DeckLyrics(
-            playing: playing,
-            state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
-            size: const Size(312, 200),
-            visible: visible,
-          ),
-        ),
-      ),
-      textScale: textScale,
-      disableAnimations: disableAnimations,
-    );
-    await tester.pump();
-    if (translation) {
-      host.container.read(viewBox.notifier).set(readyView({'Line 0': 'Dòng'}));
-      await turnTranslationOn(host.container);
-      await tester.pump();
-      await tester.pump();
-    }
-    expect(tester.takeException(), isNull);
-  }
-
-  RouteLegPainter leg(WidgetTester tester) =>
-      tester.widget<CustomPaint>(find.byKey(deckLegKey)).painter!
-          as RouteLegPainter;
-
-  testWidgets('the card runs the train on a leg, over the next line', (
-    tester,
-  ) async {
-    await card(tester);
-    expect(find.text('0:04'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(leg(tester).share, greaterThan(.15));
-    playback.playing.value = false;
-    await tester.pump();
-  });
-
-  testWidgets('the card waits on a last line that a blank one ends', (
-    tester,
-  ) async {
-    await card(
-      tester,
-      song: Lyrics(
-        lines: [
-          for (final (s, t) in [(0, 'A'), (4, 'B'), (8, '')])
-            LyricLine(Duration(seconds: s), t),
-        ],
-        synced: true,
-        origin: LyricsOrigin.tag,
-      ),
-      line: 1,
-      at: 6000,
-    );
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(leg(tester).share, 0);
-    playback.playing.value = false;
-    await tester.pump();
-  });
-
-  testWidgets('the card keeps the line and its leg over a short stretch', (
-    tester,
-  ) async {
-    await card(tester, song: _shortStretch, line: 1, at: 4500);
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('B'), findsOneWidget);
-    expect(leg(tester).line, _shortStretch.lines.first);
-    expect(leg(tester).end, const Duration(seconds: 5));
-    playback.playing.value = false;
-    await tester.pump();
-  });
-
-  testWidgets('a hidden or still card asks for no frame', (tester) async {
-    for (final still in [false, true]) {
-      await card(tester, visible: still, disableAnimations: still);
-      await tester.pumpAndSettle();
-      expect(tester.binding.hasScheduledFrame, isFalse);
-      await tester.pump(const Duration(seconds: 1));
-      expect(leg(tester).share, 0);
-      await tester.pumpWidget(const SizedBox());
-    }
-    // A timer left running fails the test on its own.
-  });
-
-  testWidgets('large text keeps the line and the leg only', (tester) async {
-    await card(tester, translation: true);
-    expect(find.text('Dòng'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await card(tester, textScale: 2, translation: true);
-    expect(find.text('Dòng'), findsNothing);
-    expect(find.byKey(deckLegKey), findsOneWidget);
-    expect(find.text('0:04'), findsNothing);
-    playback.playing.value = false;
-    await tester.pump();
   });
 
   testWidgets('the sung station stands 34 percent down', (tester) async {

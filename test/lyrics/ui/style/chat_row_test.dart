@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -110,7 +111,9 @@ void main() {
       ],
     );
     final c = host.container;
-    await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.chat);
+    await c
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.chat));
     await c.read(lyricsAlignProvider.notifier).set(align);
     await c.read(lyricsDimProvider.notifier).set(dim);
     await c.read(lyricsChatReplyProvider.notifier).set(reply);
@@ -195,11 +198,11 @@ void main() {
     tester,
   ) async {
     await open(tester, lyrics: syncedLyrics(60), line: 30);
-    final style = host.container.read(lyricsStyleProvider.notifier);
-    await style.set(LyricsStyle.list);
+    final style = host.container.read(lyricsStyleChoiceProvider.notifier);
+    await style.set(BuiltinLyricsStyle(LyricsStyle.list));
     await settleScroll(tester);
     expect(find.byKey(chatBubbleKey), findsNothing);
-    await style.set(LyricsStyle.chat);
+    await style.set(BuiltinLyricsStyle(LyricsStyle.chat));
     await settleScroll(tester);
     await settleScroll(tester);
     expect(tester.getRect(_bubble(_row(30))).bottom, closeTo(576, 2));

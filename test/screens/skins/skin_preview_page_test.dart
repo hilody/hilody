@@ -1724,7 +1724,7 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
         await tester.pumpAndSettle();
         expect(
-          logs.any((r) => r.message.contains('Installing seek bar skin threw')),
+          logs.any((r) => r.message.contains('Installing a skin threw')),
           isTrue,
         );
         expect(find.text('Close'), findsOneWidget);

@@ -9,6 +9,38 @@ import 'k_seek_skin.dart';
 /// Width of the soft edge of the played picture at the position.
 const double _fade = 16;
 
+/// [draw] with a paint repeating [image] along [axis] in tiles [tile] big,
+/// moved [shift] along it. The shader lives only for this call.
+void withSkinTiles(
+  ui.Image image, {
+  required Size tile,
+  Axis axis = Axis.horizontal,
+  double shift = 0,
+  required void Function(Paint paint) draw,
+}) {
+  final across = axis == Axis.horizontal;
+  final matrix = Float64List(16)
+    ..[0] = tile.width / image.width
+    ..[5] = tile.height / image.height
+    ..[10] = 1
+    ..[12] = across ? shift : 0
+    ..[13] = across ? 0 : shift
+    ..[15] = 1;
+  final shader = ui.ImageShader(
+    image,
+    across ? TileMode.repeated : TileMode.clamp,
+    across ? TileMode.clamp : TileMode.repeated,
+    matrix,
+    filterQuality: FilterQuality.medium,
+  );
+  draw(
+    Paint()
+      ..shader = shader
+      ..filterQuality = FilterQuality.medium,
+  );
+  shader.dispose();
+}
+
 /// The scene of a skin over the whole box it gets (the inner band): the rest
 /// tile repeated and tinted, the played tile over it up to [progress].
 class ScenePainter extends CustomPainter {
@@ -71,33 +103,12 @@ class ScenePainter extends CustomPainter {
     });
   }
 
-  /// [draw] with a paint repeating [image] in tiles [tile] wide. The shader
-  /// lives only for this paint.
   void _tiled(
     ui.Image image,
     double tile,
     Size size,
     void Function(Paint paint) draw,
-  ) {
-    final matrix = Float64List(16)
-      ..[0] = tile / image.width
-      ..[5] = size.height / image.height
-      ..[10] = 1
-      ..[15] = 1;
-    final shader = ui.ImageShader(
-      image,
-      TileMode.repeated,
-      TileMode.clamp,
-      matrix,
-      filterQuality: FilterQuality.medium,
-    );
-    draw(
-      Paint()
-        ..shader = shader
-        ..filterQuality = FilterQuality.medium,
-    );
-    shader.dispose();
-  }
+  ) => withSkinTiles(image, tile: Size(tile, size.height), draw: draw);
 
   /// Only asserting builds can tell; the owner disposes after the last use.
   static bool _disposed(ui.Image image) {

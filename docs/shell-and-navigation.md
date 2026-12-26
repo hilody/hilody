@@ -221,12 +221,18 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   The room left is shared by the gap over the cover, the cover and the deck's
   row (`nowPlayingLayout`): the cover gives up to 40 so the row grows to what
   `KBottomDeck.tallRowHeights` asks (at most 176), and where even the least
-  does not fit the row stays compact. A tall page adds rows of 32 (scaled with
-  text): the songs that play after the next one (`upcomingProvider`, label
-  "Next up · n left"), or what the app already knows of the song
+  does not fit the row stays compact, one line a page. The deck has no card:
+  its pages are `DeckInfoPage`, `DeckQueuePage` and `DeckLyricsPage` under a
+  name row that stands still. A tall page counts for itself what fits: the next
+  songs as rows with cover and artist (`upcomingProvider`, name "Next up · n
+  left"), two sharing the height where two rows do not fit, else one more fading
+  under the system bar; what the app already knows of the song as tiles
   (`songCardDetailsProvider`, which refreshes nothing from a server and is read
-  only while that page shows); the lyrics page shows the sung line, its reading
-  and translation and the next line (`DeckLyrics`). Hiding the lyrics leaves
+  only while that page shows), a missing fact leaving no tile; album, genre and
+  source take what the short facts, as wide as their text, leave; the lyrics page
+  shows the sung line, its reading and translation and the next lines, or the
+  first lines of lyrics without times, under the name "Lyrics without times"
+  (`DeckLyrics`; `docs/lyrics.md`). Hiding the lyrics leaves
   the cover and the row as they are. The page keeps one watcher of the
   playing lyrics, so the automatic search runs in every case. With the
   lyrics on the cover (`NowPlayingCoverSides`; a cover of 192 or more, sharing
@@ -330,7 +336,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   bar bent along it (`KArcSeekBar`), the text on the left and ♥ · Ask AI ·
   sleep timer · ⋮ on the right. `nowPlayingArcLayout` places them: spare height
   goes to the deck's row first (up to 82, with the lyrics page 144, at least
-  78 / 96), then to the cover (at most 30 % of the width). The lyrics block,
+  78 / 96; 82 with the lyrics page below 160 % text), then to the cover (at most
+  30 % of the width). The lyrics block,
   which on this kind stands over the title, is drawn for both "under the cover" and "under the title";
   where it does not fit they move to the deck, and where the text or column
   still does not fit the page is the full bleed (the square in a window not
