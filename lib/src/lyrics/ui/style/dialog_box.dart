@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/domain/package/seekbar_spec.dart' show SeekbarMotion;
 import '../../domain/lyrics.dart';
 import '../../state/lyrics_settings.dart';
 import '../lyric_pages.dart';
@@ -897,42 +899,63 @@ class _DialogMarkState extends State<_DialogMark>
     final image = skin == null || widget.paused
         ? null
         : CodeArtScope.of(context, skin.image);
-    Widget mark = image == null
-        ? CustomPaint(
-            size: const Size(16, 16),
-            painter: _MarkPainter(widget.paused, widget.color),
-          )
-        : RawImage(image: image, width: 16, height: 16, fit: BoxFit.contain);
-    final bob = skin?.bob;
-    if (bob != null || (skin?.spin ?? false)) {
-      mark = AnimatedBuilder(
-        animation: _motion,
-        builder: (context, child) => bob != null
-            ? Transform.translate(
-                offset: Offset(
-                  0,
-                  bob.amount * math.sin(2 * math.pi * _motion.value),
-                ),
-                child: child,
-              )
-            : RotationTransition(turns: _motion, child: child),
-        child: mark,
-      );
-    }
-    return Opacity(opacity: _on ? 1 : 0, child: mark);
+    final moves = skin != null && (skin.bob != null || skin.spin);
+    // A moving mark is painted again, never built again: a build would lay
+    // out and paint the whole stage at every frame.
+    return Opacity(
+      opacity: _on ? 1 : 0,
+      child: CustomPaint(
+        size: const Size(16, 16),
+        painter: _MarkPainter(
+          widget.paused,
+          widget.color,
+          image: image,
+          motion: moves ? _motion : null,
+          bob: skin?.bob,
+        ),
+      ),
+    );
   }
 }
 
 class _MarkPainter extends CustomPainter {
-  const _MarkPainter(this.paused, this.color);
+  _MarkPainter(this.paused, this.color, {this.image, this.motion, this.bob})
+    : super(repaint: motion);
 
   final bool paused;
   final Color color;
 
+  /// The skin's mark, drawn in place of the built-in shape.
+  final ui.Image? image;
+
+  /// One cycle of a mark that moves; it turns unless it bobs.
+  final Animation<double>? motion;
+  final SeekbarMotion? bob;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = color;
-    if (paused) {
+    if (motion case final motion?) {
+      final turn = 2 * math.pi * motion.value;
+      if (bob case final bob?) {
+        canvas.translate(0, bob.amount * math.sin(turn));
+      } else {
+        final middle = size.center(Offset.zero);
+        canvas
+          ..translate(middle.dx, middle.dy)
+          ..rotate(turn)
+          ..translate(-middle.dx, -middle.dy);
+      }
+    }
+    if (image case final image?) {
+      paintImage(
+        canvas: canvas,
+        rect: Offset.zero & size,
+        image: image,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+      );
+    } else if (paused) {
       canvas
         ..drawRect(const Rect.fromLTWH(3, 2, 3.5, 12), paint)
         ..drawRect(const Rect.fromLTWH(9.5, 2, 3.5, 12), paint);
@@ -950,7 +973,11 @@ class _MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MarkPainter old) =>
-      old.paused != paused || old.color != color;
+      old.paused != paused ||
+      old.color != color ||
+      old.image != image ||
+      old.motion != motion ||
+      old.bob != bob;
 }
 
 /// Three dots that fill and the seconds left of a stretch without words.
