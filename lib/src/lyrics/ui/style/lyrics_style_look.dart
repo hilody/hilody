@@ -1,0 +1,442 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
+
+import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../text/domain/line_reading.dart';
+import '../../domain/lyrics.dart';
+import '../../domain/lyrics_display_prefs.dart';
+import '../../domain/lyrics_style.dart';
+import '../../domain/reading/reading_prefs.dart';
+import '../../state/translation/translation_layout_provider.dart';
+import '../lyric_clock.dart';
+import '../synced_lyrics_scroll.dart' show lyricsAnchor;
+import '../translation/line_translation.dart';
+import 'chat_look.dart';
+import 'code_look.dart';
+import 'dialog_look.dart';
+import 'list_look.dart';
+import 'lyric_rows.dart';
+import 'route_look.dart';
+
+/// The style of a place that offers no choice: the lyrics on the cover, the
+/// card of a song without synced lyrics.
+const LyricsStyle plainLyricsStyle = LyricsStyle.list;
+
+/// Its look, which keeps nothing about a song.
+const LyricsStyleLook plainLyricsLook = ListLyricsLook();
+
+/// The one place that turns a style into what draws it.
+LyricsStyleLook lyricsStyleLook(LyricsStyle style, List<LyricLine> lines) =>
+    switch (style) {
+      LyricsStyle.list => const ListLyricsLook(),
+      LyricsStyle.chat => ChatLyricsLook(lines),
+      LyricsStyle.route => RouteLyricsLook(lines),
+      LyricsStyle.code => CodeLyricsLook(lines),
+      LyricsStyle.dialog => DialogLyricsLook(lines),
+    };
+
+/// What the row of one line is made of.
+class LyricsRowParts {
+  const LyricsRowParts({
+    required this.index,
+    required this.line,
+    required this.phase,
+    required this.dim,
+    required this.align,
+    required this.size,
+    required this.duration,
+    required this.onTap,
+    required this.words,
+    required this.reply,
+    required this.replies,
+    required this.ruby,
+    required this.nextRuby,
+    required this.art,
+    required this.bubbleMax,
+    required this.active,
+    required this.trackId,
+    required this.column,
+    required this.translation,
+    required this.reading,
+    required this.readingSize,
+    required this.locale,
+    required this.clock,
+  });
+
+  final int index;
+  final LyricLine line;
+  final LyricPhase phase;
+  final LyricsDim dim;
+  final LyricsAlign align;
+
+  /// Font size of a line.
+  final double size;
+  final Duration duration;
+  final VoidCallback onTap;
+
+  /// The words (or the gap mark), styled from the context given.
+  final WidgetBuilder words;
+
+  /// The translation that stands apart from the words, and whether
+  /// translations do in this view.
+  final LyricReply? reply;
+  final bool replies;
+
+  /// Readings stand above the words, here and in the next row shown.
+  final bool ruby;
+  final bool nextRuby;
+
+  /// Cover of the playing song and the widest a bubble may be.
+  final TrackArt art;
+  final double Function({required bool big}) bubbleMax;
+
+  /// Index of the current line, -1 for none.
+  final ValueListenable<int> active;
+
+  /// The track of the lyrics, and the width of the column of a style that
+  /// sets its rows in one.
+  final TrackId? trackId;
+  final double column;
+
+  /// What a style that draws the text itself is given, apart from [words].
+  final LineTranslation? translation;
+  final LineReading? reading;
+  final ReadingSize readingSize;
+  final Locale? locale;
+  final ValueListenable<Duration>? clock;
+}
+
+/// What a layer drawn over the list is made from.
+class LyricsOverParts {
+  const LyricsOverParts({
+    required this.built,
+    required this.list,
+    required this.size,
+    required this.ruby,
+    required this.centered,
+    required this.scaler,
+    required this.scheme,
+    required this.still,
+    required this.context,
+  });
+
+  final Map<int, BuildContext> built;
+  final ListController list;
+  final double size;
+
+  /// Whether line [index] has readings above its words.
+  final bool Function(int index) ruby;
+  final bool centered;
+  final TextScaler scaler;
+  final ColorScheme scheme;
+
+  /// Animations are off.
+  final bool still;
+
+  /// The view's, for what only one style depends on.
+  final BuildContext context;
+}
+
+/// What a style that lays out the whole area of the synced view is given.
+class LyricsStage {
+  const LyricsStage({
+    required this.lyrics,
+    required this.height,
+    required this.size,
+    required this.activeLine,
+    required this.paused,
+    required this.clock,
+    required this.scroll,
+    required this.onPointerInput,
+    required this.backToLine,
+    required this.takeOver,
+    required this.seekToLine,
+    required this.onHeight,
+    required this.rewatch,
+    required this.trackId,
+    required this.art,
+    required this.layout,
+    required this.reading,
+    required this.readings,
+    required this.readingSize,
+    required this.locale,
+    required this.wideScene,
+  });
+
+  final Lyrics lyrics;
+
+  /// Height of the area, and the font size of a line.
+  final double height;
+  final double size;
+  final ValueListenable<int> activeLine;
+
+  /// The user has the scroll.
+  final ValueListenable<bool> paused;
+  final ValueListenable<Duration>? clock;
+  final ScrollController scroll;
+  final void Function(PointerEvent event) onPointerInput;
+  final VoidCallback backToLine;
+  final VoidCallback takeOver;
+  final void Function(int index) seekToLine;
+
+  /// Told the height of the list when it is not that of the area.
+  final void Function(double height) onHeight;
+
+  /// Asks [LyricsStyleLook.clocksStill] again.
+  final VoidCallback rewatch;
+  final TrackId? trackId;
+  final TrackArt art;
+  final TranslationLayout? layout;
+  final LineReading? Function(int index) reading;
+
+  /// Changes when what [reading] answers does.
+  final Object? readings;
+  final ReadingSize readingSize;
+  final Locale? locale;
+
+  /// The area is wide enough for a blurred picture behind it.
+  final bool wideScene;
+}
+
+/// What the tall bottom card shows while a song with synced lyrics plays.
+class LyricsDeckCard {
+  const LyricsDeckCard({
+    required this.trackId,
+    required this.lines,
+    required this.index,
+    required this.at,
+    required this.sung,
+    required this.room,
+    required this.width,
+    required this.visible,
+    required this.big,
+    required this.bare,
+    required this.replies,
+    required this.original,
+    required this.readingText,
+    required this.translated,
+    required this.pending,
+    required this.replace,
+    required this.rtl,
+    required this.locale,
+    required this.position,
+    required this.words,
+    required this.readingWords,
+  });
+
+  final TrackId trackId;
+  final List<LyricLine> lines;
+
+  /// The current line, and the one shown for it.
+  final int index;
+  final int at;
+
+  /// Line [at]; null without one to show.
+  final LyricLine? sung;
+
+  /// Height and width of the page under its label.
+  final double room;
+  final double width;
+  final bool visible;
+
+  /// The text scale is large, and the card shows less for it.
+  final bool big;
+  final bool bare;
+
+  /// Translations stand apart from their lines.
+  final bool replies;
+
+  /// The line as shown, its reading and translation.
+  final String? original;
+  final String? readingText;
+  final String? translated;
+  final bool pending;
+  final bool replace;
+  final TextDirection? rtl;
+  final Locale? locale;
+
+  /// What sweeps [words] and [readingWords]; null sweeps nothing.
+  final ValueListenable<Duration>? position;
+  final List<LyricWord> words;
+  final List<LyricWord> readingWords;
+
+  LyricLine? get line =>
+      index < 0 || index >= lines.length ? null : lines[index];
+}
+
+/// Everything that differs between the lyrics styles; the values here are
+/// those of the list. A view makes one of its own for its song, so what a
+/// style works out about the whole song is kept in it, and disposes it.
+abstract class LyricsStyleLook {
+  const LyricsStyleLook();
+
+  /// Where the sung line stands, as a share of the height; [replies]:
+  /// translations stand apart under their lines.
+  double anchor({required bool replies}) => lyricsAnchor;
+
+  /// The line's bottom edge, or its top edge, stands at [anchor].
+  bool get anchorsFoot => false;
+  bool get anchorsTop => false;
+
+  /// Room above the first line of a list that starts at the top and fades
+  /// only what has scrolled away; null when the first line can reach the
+  /// anchor.
+  double? get topRoom => null;
+
+  /// The rows always start at the left, whatever the alignment setting.
+  bool get alignsLeft => false;
+
+  /// The sung line is typed, and the setting `lyrics.hint` applies.
+  bool get hints => false;
+
+  /// The alignment changes the shape of the rows, not only of their text.
+  bool get shapedByAlign => false;
+
+  /// The cover of the playing song is shown beside the lines.
+  bool get showsCover => false;
+
+  /// A translation can stand apart, as the answer to its line.
+  bool get answers => false;
+
+  /// Whether translations do; the setting is read only for a style that can.
+  bool watchReplies(WidgetRef ref) => false;
+
+  /// Space the area leaves beside the lines.
+  double sidePadding(KLyricsMetrics metrics) => metrics.sidePadding;
+
+  /// Space the list leaves beside its rows, of the [side] of the area.
+  double listPadding(double side, {required bool centered}) =>
+      (side - lyricsLineInset).clamp(0.0, double.infinity);
+
+  /// Size of the words, against the line size.
+  double get wordScale => 1;
+
+  /// The words take no more width than they need.
+  bool get hugsWords => false;
+
+  /// The dim level the words are styled with, of the [set] one.
+  LyricsDim wordsDim(LyricsDim set) => set;
+
+  /// Opacity of the unsung part of a line, [place] being that of the area.
+  double unsung(double place) => place;
+
+  /// The sung line's words are recoloured, the rows added under it are not.
+  bool get tintsSungName => false;
+
+  /// A row looks different once its line has been sung.
+  bool get marksPast => false;
+
+  /// The next row shown has readings above its words.
+  bool nextRuby(int index, bool Function(int index) ruby) => false;
+
+  /// The row of one line.
+  Widget row(BuildContext context, LyricsRowParts parts);
+
+  /// Whether lines without times have rows of this style's own.
+  bool get ownPlainRows => false;
+
+  /// The row of one line of lyrics without times; null leaves them plain text.
+  Widget? plainRow({
+    required int index,
+    required LyricLine line,
+    required double size,
+    required double column,
+    required TrackId? trackId,
+    required LineTranslation? translation,
+    required LineReading? reading,
+    required ReadingSize readingSize,
+    required Locale? locale,
+  }) => null;
+
+  /// Space the list without times leaves beside its rows.
+  double plainPadding(double side) => side;
+
+  /// Height a row has besides its words, before it is measured.
+  double rowExtra(TextScaler scaler, {required bool centered}) =>
+      2 * KSpace.x2 + KSpace.x1;
+
+  /// What a translation adds to that besides its own text row.
+  double translationExtra({required bool replies}) => 0;
+
+  /// Height of line [index] before it is measured, [line] being that of a row
+  /// of one line of words.
+  double extent(int? index, double line, TextScaler scaler) => line;
+
+  /// The line that stands as the sung one while line [index] is the current
+  /// one.
+  int shownLine(int index) => index;
+
+  /// The clock runs for every line, word times or not.
+  bool get clocksEveryLine => false;
+
+  /// The stretch of line [index] the clock runs over; [words] is that of its
+  /// word times.
+  LyricRange? clockRange(int index, LyricRange? words) => words;
+
+  /// The card names its page.
+  bool get deckLabelled => true;
+
+  /// Large text takes the room of the card's label.
+  bool get deckLabelYields => false;
+
+  /// The line the card shows while line [index] is the current one.
+  int deckLine(int index) => shownLine(index);
+
+  /// The card drops what it can.
+  bool deckBare(bool big) => false;
+
+  /// A stretch the card's clock also runs over.
+  LyricRange? deckSpan(int index) => null;
+
+  /// The card's clock runs with animations off too.
+  bool get deckClocksStill => false;
+
+  /// The card under its label.
+  Widget deckBody(BuildContext context, LyricsDeckCard card);
+
+  /// Called once by the view that draws with this look.
+  void attach({
+    required ValueListenable<int> active,
+    required Listenable scroll,
+    required ValueListenable<Duration>? clock,
+    required ValueListenable<KLocateSide> browsing,
+    required VoidCallback follow,
+  }) {}
+
+  /// [want], the scroll offset that stands [line] (line [index]) at [anchor]
+  /// in a view [height] tall, moved so that what matters of the line is seen.
+  /// [still]: animations are off.
+  double keptOffset(
+    RenderObject line,
+    double want, {
+    required int index,
+    required double height,
+    required bool still,
+  }) => want;
+
+  /// Drawn over the lines; see `SyncedLyricsList.over`.
+  Widget? over(LyricsOverParts parts) => null;
+
+  /// Around the whole view.
+  Widget wrap(Widget view) => view;
+
+  /// Lays the lines out in their area; [list] makes them for a height.
+  Widget frame(LyricsStage stage, Widget Function(double height) list) =>
+      list(stage.height);
+
+  /// The round button back to the sung line is the list's.
+  bool get locates => true;
+
+  /// How long after the last scroll the view returns, [set] being the
+  /// setting's; null: never.
+  Duration? autoReturn(BuildContext context, Duration? set) => set;
+
+  /// The clock runs over line [index] with animations off too.
+  bool clocksStill(int index) => false;
+
+  void dispose() {}
+}

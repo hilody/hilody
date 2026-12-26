@@ -868,11 +868,12 @@ void main() {
       expect(fixture.listings, 2);
     },
   );
-  CloudSyncController startProvider(_Cost cost) {
+  CloudSyncController startProvider(_Cost cost, {bool mobileData = true}) {
     addTearDown(cost.dispose);
     final container = ProviderContainer(
       overrides: [
         networkCostProvider.overrideWithValue(cost),
+        mobileDataDeviceProvider.overrideWithValue(mobileData),
         appDatabaseProvider.overrideWithValue(f.db),
         settingsStoreProvider.overrideWithValue(
           MemorySettingsStore()..write('cloud.fullRescanInterval', 'launch'),
@@ -895,6 +896,17 @@ void main() {
         .firstWhere((s) => s.phase == phase)
         .timeout(const Duration(seconds: 3));
   }
+
+  test('a metered network does not hold a scan on Linux', () async {
+    final fixture = CountingFixture();
+    await setup(fixture);
+    f.files[''] = [];
+    await f.repo.addLibraryFolder(uid, '');
+    final controller = startProvider(_Cost(), mobileData: false);
+    await waitFor(controller, SyncPhase.checking);
+    await waitFor(controller, SyncPhase.idle);
+    expect(fixture.listings, 1);
+  });
 
   test('Wi-Fi resumes startup and deferred scans only while waiting', () async {
     final fixture = CountingFixture();

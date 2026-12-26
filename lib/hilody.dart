@@ -24,6 +24,7 @@ import 'src/database/state/database_providers.dart';
 import 'src/extension/domain/local_copies.dart' show localCopiesDirName;
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
+import 'src/fonts/data/bundled_font_licenses.dart';
 import 'src/fonts/data/font_downloader.dart';
 import 'src/fonts/data/font_registrar.dart';
 import 'src/fonts/data/font_storage.dart';
@@ -300,6 +301,9 @@ export 'src/screens/settings/ui/soon_row.dart' show SoonRow;
 export 'src/playback/domain/outside_listens.dart' show OutsideListens;
 export 'src/playback/state/listen_recorder_provider.dart'
     show outsideListensProvider;
+export 'src/router/state/router_provider.dart' show routerProvider;
+export 'src/screens/settings/state/appearance_settings.dart'
+    show AppLanguage, appLanguageProvider;
 
 // What the account page of an extension's cloud source needs.
 export 'src/library/data/cloud/cloud_account_repository.dart'
@@ -555,6 +559,8 @@ Widget buildHilodyRoot({
     db: started.database,
   );
   return ProviderScope(
+    // A failed read shows at once; the screen has its own Retry.
+    retry: (_, _) => null,
     overrides: [
       if (documents != null)
         storageVolumesProvider.overrideWithValue(IosStorageVolumes(documents)),
@@ -791,6 +797,7 @@ Future<void> _launchHilody({
   );
   final edgeToEdge = await resolveWindowMode();
 
+  registerBundledFontLicenses();
   // Licences of downloaded fonts: not needed for the first frame.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);

@@ -11,6 +11,7 @@ import '../../domain/skins/skin_limits.dart';
 import '../../domain/skins/skin_manifest.dart';
 import '../../domain/skins/skin_manifest_parser.dart';
 import '../../domain/skins/skin_package.dart';
+import '../../domain/skins/skin_parts.dart';
 import '../store/plugin_store_rules.dart';
 
 final _log = Logger('skin_store');
@@ -51,7 +52,7 @@ class SkinDraft {
   }) => SkinDraft(
     id: package.manifest.id,
     version: package.manifest.version,
-    parts: const ['seekbar'],
+    parts: List.unmodifiable(package.manifest.parts.keys),
     manifestJson: package.manifestText.startsWith('\uFEFF')
         ? package.manifestText.substring(1)
         : package.manifestText,
@@ -94,7 +95,7 @@ extension SkinRowView on SkinRow {
     return const [];
   }
 
-  bool get hasSupportedPart => skinParts.any(supportedSkinParts.contains);
+  bool get hasSupportedPart => skinParts.any(isDrawableSkinPart);
 
   SkinHeldSource? get heldSource => switch (originKind) {
     SkinOrigin.repo when repoUrl != null => RepoSkinSource(
@@ -267,15 +268,29 @@ class SkinRows {
       });
 
   /// Parses `manifest_json` once per `(install_id, updated_at)`. Null when the
-  /// stored manifest no longer parses (shown as broken).
+  /// stored manifest no longer parses (shown as broken). Parts the row did not
+  /// save are left out: their files are not on disk.
   ParsedSkinManifest? parsedManifestOf(SkinRow row) {
     final cached = _manifests[row.installId];
     if (cached != null && cached.updatedAt == row.updatedAt) {
       return cached.parsed;
     }
-    final parsed = parseSkinManifest(row.manifestJson)
+    var parsed = parseSkinManifest(row.manifestJson)
         .fold<ParsedSkinManifest?>((m) => m, (_) => null);
     if (parsed == null) _log.warning('A stored skin.json does not parse');
+    // An unreadable column keeps every part.
+    final saved = row.skinParts;
+    if (parsed != null && saved.isNotEmpty) {
+      final manifest = parsed.manifest;
+      parsed = ParsedSkinManifest(
+        manifest: manifest.without({
+          for (final part in manifest.parts.keys)
+            if (!saved.contains(part)) part,
+        }),
+        warnings: parsed.warnings,
+        outsideParts: parsed.outsideParts,
+      );
+    }
     _manifests[row.installId] = (updatedAt: row.updatedAt, parsed: parsed);
     return parsed;
   }

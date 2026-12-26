@@ -38,6 +38,7 @@ class TranslatedLineText extends StatelessWidget {
     this.rubyColor,
     this.locale,
     this.sweep,
+    this.addedSung,
     this.originalDirection,
     this.originalAlign,
     required this.textAlign,
@@ -79,6 +80,10 @@ class TranslatedLineText extends StatelessWidget {
 
   /// Sweeps the sung line word by word; null leaves it as it is.
   final LyricSweep? sweep;
+
+  /// The full colour of swept ruby and added rows, where it is not the one of
+  /// the words ([LyricSweep.sung]).
+  final Color? addedSung;
 
   /// Direction and alignment of the original's own rows ([lyricTextLayout]).
   final TextDirection? originalDirection;
@@ -133,7 +138,9 @@ class TranslatedLineText extends StatelessWidget {
 
   /// [color], or the full one for a swept row of the current line.
   Color? _sung(List<LyricWord> words, Color? color) =>
-      words.isEmpty || sweep!.position == null ? color : sweep!.sung;
+      words.isEmpty || sweep!.position == null
+      ? color
+      : addedSung ?? sweep!.sung;
 
   Widget _originalRow(String shown, List<KRubySpan> rubySpans) {
     if (rubySpans.isEmpty) {

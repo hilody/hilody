@@ -7,7 +7,6 @@ import 'package:hilody/hilody.dart';
 import 'package:hilody/src/ai/state/chat_return.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
 import 'package:hilody_ui/hilody_ui.dart';

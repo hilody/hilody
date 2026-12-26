@@ -1,6 +1,6 @@
-import 'package:intl/intl.dart';
-
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/format/date_text.dart';
+import '../../foundation/format/time_of_day_text.dart';
 import '../domain/browse/language_names.dart';
 import '../domain/playlists/playlist_models.dart';
 
@@ -28,8 +28,7 @@ String playlistDisplayName(AppLocalizations l10n, PlaylistSummary summary) {
 
 /// The name an exported file starts from: it never says "Today", the file
 /// outlives the day (`Queue 21/11/2026 21:17`).
-String savedQueueExportName(AppLocalizations l10n, int savedAt) =>
-    l10n.savedQueueExportName(
-      DateFormat('dd/MM/yyyy HH:mm')
-          .format(DateTime.fromMillisecondsSinceEpoch(savedAt)),
-    );
+String savedQueueExportName(AppLocalizations l10n, int savedAt) {
+  final at = DateTime.fromMillisecondsSinceEpoch(savedAt);
+  return l10n.savedQueueExportName('${dayText(at)} ${timeOfDayText(at)}');
+}

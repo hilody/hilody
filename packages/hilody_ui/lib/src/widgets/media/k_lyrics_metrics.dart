@@ -27,7 +27,9 @@ class KLyricsMetrics {
     required this.viewportHeight,
     this.chatSidePadding = chatEdge,
     this.chatColumn = double.infinity,
+    this.codeColumn = double.infinity,
     this.chatBubbleCap = double.infinity,
+    this.wideScene = false,
   });
 
   /// Chat style: space at each side of the column, the column's widest on the
@@ -36,6 +38,9 @@ class KLyricsMetrics {
   static const double chatTabEdge = 24;
   static const double chatTabColumn = 760;
   static const double chatTabBubble = 560;
+
+  /// The widest the column of the lyrics written as code may be.
+  static const double codeMaxColumn = 760;
 
   /// Room a bubble leaves in its column; with large text its share instead.
   static const double chatBubbleRoom = 84;
@@ -46,7 +51,13 @@ class KLyricsMetrics {
 
   /// Width of the chat column.
   final double chatColumn;
+
+  /// Width of a row of the lyrics written as code, its paddings in it.
+  final double codeColumn;
   final double chatBubbleCap;
+
+  /// The desktop tab is wide enough to blur the cover behind the dialog style.
+  final bool wideScene;
 
   /// Widest a chat bubble may be; [big] for large text.
   double chatBubbleMax({required bool big}) {
@@ -123,10 +134,12 @@ class KLyricsMetrics {
     return KLyricsMetrics(
       chatSidePadding: (width - column) / 2,
       chatColumn: column,
+      codeColumn: width < codeMaxColumn ? width : codeMaxColumn,
       chatBubbleCap: tab ? chatTabBubble : double.infinity,
       lineSize: size,
       sidePadding: padding,
       viewportHeight: height,
+      wideScene: tab && width >= narrowPaneWidth,
     );
   }
 
@@ -138,7 +151,9 @@ class KLyricsMetrics {
       other.viewportHeight == viewportHeight &&
       other.chatSidePadding == chatSidePadding &&
       other.chatColumn == chatColumn &&
-      other.chatBubbleCap == chatBubbleCap;
+      other.codeColumn == codeColumn &&
+      other.chatBubbleCap == chatBubbleCap &&
+      other.wideScene == wideScene;
 
   @override
   int get hashCode => Object.hash(
@@ -148,6 +163,8 @@ class KLyricsMetrics {
     chatSidePadding,
     chatColumn,
     chatBubbleCap,
+    codeColumn,
+    wideScene,
   );
 }
 

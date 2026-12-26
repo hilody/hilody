@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/state/cloud/cloud_settings.dart';
+import '../../../../platform/state/network_cost_provider.dart';
 import 'sync_action.dart';
 
 class RescanActions extends ConsumerStatefulWidget {
@@ -40,7 +41,7 @@ class _RescanActionsState extends ConsumerState<RescanActions> {
   Future<void> _start(CloudAccountView account) async {
     final l = AppLocalizations.of(context);
     final ask =
-        FormFactor.of(context) != FormFactor.desktop &&
+        ref.read(mobileDataDeviceProvider) &&
         ref.read(cloudServicesProvider).metered() &&
         !ref.read(cloudUseMeteredDataProvider);
     var allowMetered = false;

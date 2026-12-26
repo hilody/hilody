@@ -76,6 +76,8 @@ class KCover extends StatelessWidget {
     this.errorFallback,
     this.blankUntilImage = false,
     this.decodeSize,
+    this.decodePixels,
+    this.filterQuality = FilterQuality.medium,
   }) : loading = false;
 
   /// Skeleton for "not yet known which image this is": a plain
@@ -93,6 +95,8 @@ class KCover extends StatelessWidget {
        errorFallback = null,
        blankUntilImage = false,
        decodeSize = null,
+       decodePixels = null,
+       filterQuality = FilterQuality.medium,
        loading = true;
 
   final ImageProvider? image;
@@ -114,6 +118,14 @@ class KCover extends StatelessWidget {
   /// cover can keep one constant cache key while its box resizes.
   final double? decodeSize;
 
+  /// Cells of the decoded picture along each side, in real pixels whatever the
+  /// screen: with [FilterQuality.none] that many blocks are seen. Wins over
+  /// [decodeSize].
+  final int? decodePixels;
+
+  /// How the decoded picture is stretched to [size].
+  final FilterQuality filterQuality;
+
   /// Drawing the skeleton of [KCover.loading].
   final bool loading;
 
@@ -129,7 +141,7 @@ class KCover extends StatelessWidget {
       );
     }
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final px = ((decodeSize ?? size) * dpr).ceil();
+    final px = decodePixels ?? ((decodeSize ?? size) * dpr).ceil();
     final provider = image;
     if (blankUntilImage) {
       if (provider == null) return SizedBox.square(dimension: size);
@@ -143,6 +155,7 @@ class KCover extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        filterQuality: filterQuality,
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => SizedBox.square(dimension: size),
         frameBuilder: (context, child, frame, sync) {
@@ -171,6 +184,7 @@ class KCover extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
+            filterQuality: filterQuality,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => errorFallback ?? placeholder,
             frameBuilder: (context, child, frame, sync) {

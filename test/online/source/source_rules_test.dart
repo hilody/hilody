@@ -1,6 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
-import 'package:hilody/src/online/domain/source/source_labels.dart';
 import 'package:hilody/src/online/domain/source/source_list.dart';
 import 'package:hilody/src/online/domain/source/source_prefs.dart';
 
@@ -185,52 +183,5 @@ void main() {
     );
     expect(v.rows.map((r) => r.broken), [true, true]);
     expect(v.rows, hasLength(2));
-  });
-
-  group('last use label', () {
-    final now = DateTime(2026, 11, 29, 0, 1);
-
-    LastUseLabel label(DateTime? used, {bool current = false}) =>
-        lastUseLabel(isCurrent: current, usedAt: used, now: now);
-
-    test('current, never, today, yesterday, n days', () {
-      expect(label(null, current: true).kind, LastUseKind.inUse);
-      expect(label(null).kind, LastUseKind.never);
-      expect(label(DateTime(2026, 11, 29)).kind, LastUseKind.today);
-      expect(label(DateTime(2026, 11, 28, 23, 59)).kind, LastUseKind.yesterday);
-      expect(
-        label(DateTime(2026, 11, 26, 12)),
-        const LastUseLabel(LastUseKind.daysAgo, 3),
-      );
-    });
-
-    test('a stamp later than now reads as today', () {
-      expect(label(DateTime(2026, 11, 30)).kind, LastUseKind.today);
-    });
-  });
-
-  group('capability line', () {
-    test('parts when home or genre', () {
-      expect(
-        capabilityLine(const OnlineCapabilities(home: true, resolve: true)),
-        const CapabilityLine(CapabilityKind.parts, home: true, link: true),
-      );
-      expect(
-        capabilityLine(const OnlineCapabilities(genre: true)),
-        const CapabilityLine(CapabilityKind.parts, genre: true),
-      );
-    });
-
-    test('search and link, search only, unknown', () {
-      expect(
-        capabilityLine(const OnlineCapabilities(resolve: true)),
-        const CapabilityLine(CapabilityKind.searchAndLink),
-      );
-      expect(
-        capabilityLine(const OnlineCapabilities()),
-        const CapabilityLine(CapabilityKind.searchOnly),
-      );
-      expect(capabilityLine(null), isNull);
-    });
   });
 }

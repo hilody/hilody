@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
@@ -16,6 +17,7 @@ import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart'
     show
+        KFocusRing,
         KMarqueeText,
         KSeekGestureArea,
         KTimeRow,
@@ -75,6 +77,20 @@ Future<DesktopHost> _open(
   await settleSlide(tester);
   await settleIo(tester);
   return host;
+}
+
+/// Tabs until the ring around [inside] reports focus.
+Future<bool> _tabToRing(WidgetTester tester, Finder inside) async {
+  final ring = find.ancestor(of: inside, matching: find.byType(KFocusRing));
+  for (var i = 0; i < 30; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    if (ring.evaluate().isNotEmpty &&
+        tester.widget<KFocusRing>(ring.first).focused) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void main() {
@@ -177,6 +193,14 @@ void main() {
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
       LibraryLocations.album(AlbumKey('art one', 'alb')),
     );
+  });
+
+  testWidgets('the artist line is a button with a focus ring', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester, tagged: true);
+    expect(tester.getSemantics(_label('Art One')), isSemantics(isButton: true));
+    expect(await _tabToRing(tester, _label('Art One')), isTrue);
+    handle.dispose();
   });
 
   testWidgets('the artist and album lines are marquee labels', (tester) async {

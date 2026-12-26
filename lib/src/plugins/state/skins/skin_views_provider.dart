@@ -241,7 +241,7 @@ List<SkinStoreItem> buildSkinStoreItems({
     final skins = catalogs.catalogOf(repo)?.skins ?? const <CatalogSkinEntry>[];
     for (final entry in skins) {
       if (!seenSkinIds.add(entry.id)) continue;
-      final state = (entry.needsNewerApp || !entry.hasSeekbar)
+      final state = entry.needsNewerApp
           ? SkinStoreItemState.needsNewerApp
           : SkinStoreItemState.notInstalled;
       items.add(

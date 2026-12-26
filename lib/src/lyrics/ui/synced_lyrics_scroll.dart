@@ -44,7 +44,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
 
   /// True while the user has taken over: the back button is shown and line
   /// changes do not scroll.
-  bool _paused = false;
+  final ValueNotifier<bool> _paused = ValueNotifier(false);
 
   /// Which way the current line lies from the anchor while the user has the
   /// scroll (the back button's arrow); none otherwise. Notifies only on a
@@ -86,10 +86,24 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// that keeps its top at [_tallTop].
   bool get anchorsFoot => false;
 
+  /// True: the line's top edge stands at [anchor].
+  bool get anchorsTop => false;
+
   static const double _tallTop = 0.12;
+
+  /// [want], the offset that stands the current line's [object] at [anchor],
+  /// moved for what else has to be in view.
+  double keptOffset(RenderObject object, double want) => want;
 
   double _revealOffset(RenderObject object) {
     final viewport = RenderAbstractViewport.of(object);
+    if (anchorsTop) {
+      return keptOffset(
+        object,
+        viewport.getOffsetToReveal(object, 0).offset -
+            anchor * scroll.position.viewportDimension,
+      );
+    }
     if (!anchorsFoot) {
       return viewport.getOffsetToReveal(object, anchor).offset;
     }
@@ -101,7 +115,10 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     return foot < top ? foot : top;
   }
 
-  bool get paused => _paused;
+  bool get paused => _paused.value;
+
+  /// [paused], to listen to.
+  ValueListenable<bool> get pausedChanges => _paused;
 
   int get _target => lineIndex < 0 ? 0 : lineIndex;
 
@@ -130,6 +147,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
     _pulling?.removeListener(_onPullChanged);
     _autoReturn?.cancel();
     locateSide.dispose();
+    _paused.dispose();
     listController.dispose();
     scroll.dispose();
   }
@@ -235,8 +253,8 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       if (paused) return;
       if (!instant) {
         _reveal(animate: true, approached: true);
-      } else if (anchorsFoot && !footed) {
-        // The jump put a point of the line at the anchor, not its foot.
+      } else if ((anchorsFoot || anchorsTop) && !footed) {
+        // The jump put a point of the line at the anchor, not its edge.
         _reveal(animate: false, approached: true, footed: true);
       }
     });
@@ -359,7 +377,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// The user took over: stop auto-scroll, show the back button, start the
   /// auto-return timer when the setting asks for one.
   void takeOver() {
-    _paused = true;
+    _paused.value = true;
     _noteReadingLine();
     updateDirection();
     _autoReturn?.cancel();
@@ -409,7 +427,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   void backToLine() {
     _autoReturn?.cancel();
     _autoReturn = null;
-    _paused = false;
+    _paused.value = false;
     locateSide.value = KLocateSide.none;
     reveal(animate: true);
   }

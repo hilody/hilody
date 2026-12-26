@@ -6,13 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/async/download_progress.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../library/ui/downloads/download_status.dart';
 import '../../../plugins/domain/package/image_header.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../../plugins/state/skins/skin_services_provider.dart';
 import '../../../plugins/state/skins/skin_store_providers.dart';
-import '../../plugins/common/plugin_labels.dart';
 
 /// Height-to-width ratio of a seek bar preview image (800 × 320 = 5:2).
 const double skinPreviewTileAspect = 2 / 5;
@@ -105,7 +105,9 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
         progress == null && item.state == SkinStoreItemState.updateAvailable
         ? widget.error
         : null;
-    final sizeText = item.size != null ? formatPackageSize(item.size!) : '';
+    final sizeText = item.size != null
+        ? formatBytes(item.size!, l10n.localeName)
+        : '';
 
     final String line2;
     final bool line2Primary;

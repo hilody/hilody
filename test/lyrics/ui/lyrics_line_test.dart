@@ -3,6 +3,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 

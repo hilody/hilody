@@ -1,7 +1,7 @@
 import '../install/install_result.dart';
 import '../install/install_rules.dart';
 import 'catalog_skin_entry.dart';
-import 'skin_limits.dart';
+import 'skin_parts.dart';
 import 'skin_package.dart';
 
 /// Origin of an installed skin (`skins.origin`).
@@ -202,7 +202,7 @@ InstallDecision decideSkinInstall({
   if (!sameSkinOrigin(installed.source, source)) {
     return const InstallDecision.refuse(InstallFailure.otherOrigin);
   }
-  if (!installed.parts.any(supportedSkinParts.contains)) {
+  if (!installed.parts.any(isDrawableSkinPart)) {
     return const InstallDecision.refuse(InstallFailure.kindChange);
   }
   final next = package.manifest.version;
@@ -226,7 +226,16 @@ List<String> skinCatalogMatches(CatalogSkinEntry entry, SkinPackage package) {
   if (entry.id != package.manifest.id) mismatches.add('id');
   if (entry.version != package.manifest.version) mismatches.add('version');
   if (entry.schema != package.manifest.schema) mismatches.add('schema');
-  if (!entry.hasSeekbar) mismatches.add('parts');
+  // Only the parts this build draws: the rest are not read from the package.
+  final listed = entry.parts.where(isDrawableSkinPart).toSet();
+  final manifest = package.manifest;
+  final packed = {
+    ...manifest.parts.keys,
+    ...manifest.skippedParts,
+  }.where(isDrawableSkinPart).toSet();
+  if (listed.length != packed.length || !listed.containsAll(packed)) {
+    mismatches.add('parts');
+  }
   if (entry.size != package.size) mismatches.add('size');
   if (entry.sha256 != package.sha256) mismatches.add('sha256');
   return mismatches;

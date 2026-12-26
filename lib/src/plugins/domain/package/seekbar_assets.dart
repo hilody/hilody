@@ -57,19 +57,7 @@ void checkSeekbarAssets(SeekbarSpec spec, Map<String, Uint8List> assets) {
       }
       continue;
     }
-    final header = readImageHeader(name, data);
-    if (header.problem != null) {
-      throw PackageProblemError(
-        header.problem == ImageProblem.size
-            ? InvalidAsset(
-                path,
-                ImageProblem.size,
-                width: header.width,
-                height: header.height,
-              )
-            : InvalidAsset(path, header.problem!),
-      );
-    }
+    final header = checkSkinImage(path, assets);
     final thumb = spec.thumb;
     if (thumb is SpriteThumb &&
         thumb.image == path &&
@@ -78,17 +66,38 @@ void checkSeekbarAssets(SeekbarSpec spec, Map<String, Uint8List> assets) {
     }
   }
   final track = spec.track;
-  if (track is SceneTrack) {
-    // Both passed the header check in the loop above.
-    ImageHeader of(String path) {
-      final name = assetNameOf(path)!;
-      return readImageHeader(name, assets[name]!);
-    }
+  if (track is SceneTrack) checkImagePair(track.rest, track.played, assets);
+}
 
-    final rest = of(track.rest);
-    final played = of(track.played);
-    if (rest.width != played.width || rest.height != played.height) {
-      throw PackageProblemError(InvalidAsset(track.played, 'pair'));
-    }
+/// The header of image [path], which must be in [assets] and pass the header
+/// checks (never decoded).
+ImageHeader checkSkinImage(String path, Map<String, Uint8List> assets) {
+  final name = assetNameOf(path);
+  final data = name == null ? null : assets[name];
+  if (name == null || data == null) {
+    throw PackageProblemError(MissingAsset(path));
+  }
+  final header = readImageHeader(name, data);
+  if (header.problem != null) {
+    throw PackageProblemError(
+      header.problem == ImageProblem.size
+          ? InvalidAsset(
+              path,
+              ImageProblem.size,
+              width: header.width,
+              height: header.height,
+            )
+          : InvalidAsset(path, header.problem!),
+    );
+  }
+  return header;
+}
+
+/// The two pictures of a scene: both readable and of one pixel size.
+void checkImagePair(String rest, String played, Map<String, Uint8List> assets) {
+  final a = checkSkinImage(rest, assets);
+  final b = checkSkinImage(played, assets);
+  if (a.width != b.width || a.height != b.height) {
+    throw PackageProblemError(InvalidAsset(played, 'pair'));
   }
 }

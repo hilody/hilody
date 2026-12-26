@@ -6357,9 +6357,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsLibraryGotIt => 'Đã hiểu';
-
-  @override
   String settingsLibraryExclusionRemoved(String name) {
     return 'Thôi loại trừ “$name” · đang quét lại';
   }
@@ -7978,6 +7975,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsRouteAgain(int count) {
+    return 'Qua lần $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
@@ -8017,6 +8019,53 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsStyleChatDesc =>
       'Mỗi câu một bong bóng, đổi phía theo từng khổ.';
+
+  @override
+  String get lyricsStyleRoute => 'Tuyến tàu';
+
+  @override
+  String get lyricsStyleRouteDesc =>
+      'Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.';
+
+  @override
+  String get lyricsStyleCode => 'Viết code';
+
+  @override
+  String get lyricsStyleCodeDesc =>
+      'Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.';
+
+  @override
+  String get lyricsStyleDialog => 'Hộp thoại game';
+
+  @override
+  String get lyricsStyleDialogDesc =>
+      'Lời hiện trong khung thoại, như đang chơi game.';
+
+  @override
+  String get lyricsDialogLog => 'Nhật ký';
+
+  @override
+  String get lyricsDialogBack => 'Về câu đang hát';
+
+  @override
+  String get lyricsDialogNext => 'Câu sau';
+
+  @override
+  String get lyricsDialogEnd => 'Hết bài';
+
+  @override
+  String get lyricsDialogReplay => 'hát lại';
+
+  @override
+  String lyricsDialogBoxLabel(String name, String line) {
+    return '$name: $line';
+  }
+
+  @override
+  String get lyricsStyleHint => 'Gợi ý trước';
+
+  @override
+  String get lyricsStyleHintDesc => 'Phần chưa hát hiện mờ để hát theo.';
 
   @override
   String get lyricsStyleReply => 'Câu dịch là tin trả lời';
@@ -8250,6 +8299,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsSizeLarge => 'Lớn';
+
+  @override
+  String get lyricsSettingsAlignLeftStyle => 'Kiểu lời này luôn căn trái.';
 
   @override
   String get lyricsSettingsAlign => 'Căn lời';
@@ -10329,7 +10381,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsAddDialogHelper =>
-      'Địa chỉ tệp plugins.json. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).';
+      'Địa chỉ danh mục của repository. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).';
 
   @override
   String get pluginsAddDialogConfirm => 'Thêm';
@@ -16547,6 +16599,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String skinsWarnDroppedPart(String path, String part) {
     return '$path: không hợp lệ, bỏ phần $part';
+  }
+
+  @override
+  String skinsWarnUnsupportedPart(String path, String part) {
+    return '$path: cần bản app mới, bỏ phần $part';
   }
 
   @override

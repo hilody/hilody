@@ -5043,7 +5043,6 @@
       }
     }
   },
-  "settingsLibraryGotIt": "Got it",
   "settingsLibraryExclusionRemoved": "“{name}” is no longer excluded · rescanning",
   "@settingsLibraryExclusionRemoved": {
     "placeholders": {
@@ -6313,6 +6312,14 @@
       }
     }
   },
+  "lyricsRouteAgain": "Sung again, time {count}",
+  "@lyricsRouteAgain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lyricsGapLabel": "Instrumental break",
   "lyricsHide": "Hide",
   "lyricsHideLabel": "Hide lyrics until the next song",
@@ -6326,6 +6333,30 @@
   "lyricsStyleListDesc": "The lines stack as a list and the line being sung lights up.",
   "lyricsStyleChat": "Two-sided chat",
   "lyricsStyleChatDesc": "Each line is a bubble, changing sides with every stanza.",
+  "lyricsStyleRoute": "Train line",
+  "lyricsStyleRouteDesc": "Each line is a station. The train reaches the next one as the next line starts.",
+  "lyricsStyleCode": "Code",
+  "lyricsStyleCodeDesc": "Each line is a line of code, typed as it is sung.",
+  "lyricsStyleDialog": "Game dialog",
+  "lyricsStyleDialogDesc": "Lyrics show in a dialog box, as in a game.",
+  "lyricsDialogLog": "Log",
+  "lyricsDialogBack": "Back to the sung line",
+  "lyricsDialogNext": "Next",
+  "lyricsDialogEnd": "End of song",
+  "lyricsDialogReplay": "sing it again",
+  "lyricsDialogBoxLabel": "{name}: {line}",
+  "@lyricsDialogBoxLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStyleHint": "Show what comes next",
+  "lyricsStyleHintDesc": "The part not sung yet shows faintly, to sing along.",
   "lyricsStyleReply": "Translation as a reply",
   "lyricsStyleReplyDesc": "Not used when the translation replaces the line.",
   "lyricsStyleUsing": "Using {name}.",
@@ -6433,6 +6464,7 @@
   "lyricsSettingsSizeSmall": "Small",
   "lyricsSettingsSizeMedium": "Medium",
   "lyricsSettingsSizeLarge": "Large",
+  "lyricsSettingsAlignLeftStyle": "This lyrics style always starts at the left.",
   "lyricsSettingsAlign": "Lyrics alignment",
   "lyricsSettingsAlignStyle": "Follow lyrics style",
   "lyricsSettingsAlignCaption": "Follow lyrics style: Two-sided chat uses both sides, other styles align left.",
@@ -7991,7 +8023,7 @@
   "pluginsReposFooter": "Removing a repository keeps the plugins installed from it, but they no longer get updates.",
   "pluginsAddDialogUrlLabel": "URL",
   "pluginsAddDialogUrlHint": "https://…/plugins.json",
-  "pluginsAddDialogHelper": "The address of the plugins.json file. Must be https, except for machines on your home network (localhost, 192.168.x…).",
+  "pluginsAddDialogHelper": "The address of the repository's catalog. Must be https, except for machines on your home network (localhost, 192.168.x…).",
   "pluginsAddDialogConfirm": "Add",
   "pluginsAddDialogLoading": "Loading…",
   "pluginsCancel": "Cancel",
@@ -14127,7 +14159,19 @@
   },
   "skinsWarnDroppedPart": "{path}: invalid, dropped {part}",
   "@skinsWarnDroppedPart": {
-    "description": "Localized skin.json warning when an optional seekbar part (thumb or emitter) was dropped.",
+    "description": "Localized skin.json warning when a broken optional part (thumb, emitter or a whole skin part) was dropped.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnUnsupportedPart": "{path}: needs a newer app, dropped {part}",
+  "@skinsWarnUnsupportedPart": {
+    "description": "Localized skin.json warning when a whole skin part needs a newer app and was left out.",
     "placeholders": {
       "path": {
         "type": "String"

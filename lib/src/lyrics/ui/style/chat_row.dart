@@ -11,15 +11,12 @@ import '../../../playback/ui/track_cover.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
-import 'chat_layout.dart';
+import 'lyric_rows.dart';
 
 /// Finds the bubble of a row (tests read its decoration).
 const Key chatBubbleKey = ValueKey('chat-bubble');
 const Key chatAvatarKey = ValueKey('chat-avatar');
 const Key chatReplyKey = ValueKey('chat-reply');
-
-/// Where a line stands against the one being sung.
-enum LyricPhase { past, current, upcoming }
 
 /// What the rows of one chat view share.
 class ChatStyle {
@@ -38,25 +35,6 @@ class ChatStyle {
   /// A translation is a bubble of its own that answers the line, and every
   /// line is then on the first side.
   final bool replies;
-}
-
-/// The translation of a line, as the answer to it.
-class ChatReply {
-  const ChatReply({
-    required this.text,
-    required this.original,
-    required this.size,
-    this.rtl = false,
-  });
-
-  final String text;
-
-  /// The line as it is shown, for the one label of the two bubbles.
-  final String original;
-
-  /// Font size of the reply.
-  final double size;
-  final bool rtl;
 }
 
 const double _radius = 22;
@@ -86,7 +64,7 @@ class ChatRow extends StatefulWidget {
     this.reply,
   });
 
-  final ChatLine data;
+  final LyricRow data;
   final ChatStyle style;
   final LyricLine line;
   final LyricPhase phase;
@@ -99,7 +77,7 @@ class ChatRow extends StatefulWidget {
   final WidgetBuilder words;
 
   /// The second bubble, when the style answers with the translation.
-  final ChatReply? reply;
+  final LyricReply? reply;
 
   @override
   State<ChatRow> createState() => _ChatRowState();
@@ -325,7 +303,7 @@ class _ChatRowState extends State<ChatRow> {
   /// speaks and takes the focus for both.
   Widget _reply(
     BuildContext context,
-    ChatReply reply, {
+    LyricReply reply, {
     required bool big,
     required double alpha,
   }) {
@@ -446,6 +424,26 @@ class _Avatar extends StatelessWidget {
   );
 }
 
+/// Whole seconds of the stretch from [start] to [end], and those still to
+/// come; only a [running] one listens to the position.
+({int total, int left}) lyricGapSeconds(
+  WidgetRef ref, {
+  required Duration start,
+  required Duration end,
+  required bool running,
+}) {
+  int seconds(Duration d) => (d.inMilliseconds / 1000).ceil();
+  final total = seconds(end - start);
+  if (!running) return (total: total, left: total);
+  final left = ref.watch(
+    playbackPositionProvider.select((p) {
+      final at = p.value?.position;
+      return at == null ? total : seconds(end - at).clamp(0, total);
+    }),
+  );
+  return (total: total, left: left);
+}
+
 /// Three dots that fill over a music-only stretch, and the seconds left.
 class ChatGapContent extends ConsumerWidget {
   const ChatGapContent({
@@ -462,17 +460,12 @@ class ChatGapContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    int seconds(Duration d) => (d.inMilliseconds / 1000).ceil();
-    final total = seconds(end - line.time);
-    // Only the running stretch listens, and only to whole seconds.
-    final left = phase == LyricPhase.current
-        ? ref.watch(
-            playbackPositionProvider.select((p) {
-              final at = p.value?.position;
-              return at == null ? total : seconds(end - at).clamp(0, total);
-            }),
-          )
-        : total;
+    final (:total, :left) = lyricGapSeconds(
+      ref,
+      start: line.time,
+      end: end,
+      running: phase == LyricPhase.current,
+    );
     final filled = switch (phase) {
       LyricPhase.past => 1.0,
       LyricPhase.upcoming => 0.0,

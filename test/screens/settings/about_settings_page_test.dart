@@ -5,6 +5,8 @@ import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/app_edition.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/settings_host.dart';
 
@@ -70,5 +72,17 @@ void main() {
     await tester.tap(find.text('Open source licenses'));
     await tester.pumpAndSettle();
     expect(find.text('Licenses'), findsWidgets);
+  });
+
+  testWidgets('the licences row is as tall as a settings row on a phone', (
+    tester,
+  ) async {
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.about,
+      size: const Size(393, 800),
+    );
+    final row = find.widgetWithText(SetupRowFrame, 'Open source licenses');
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
   });
 }

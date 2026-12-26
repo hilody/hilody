@@ -212,7 +212,8 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.style` | `list` | `list`, `chat`, `route`, `code` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.hint` | `false` | Code: what is not sung yet of the sung line shows faintly |
 | `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
@@ -414,13 +415,58 @@ the previous availability. Errors are reported through `DictStatus`.
     line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
-- **Lyrics styles:** `LyricsBody` is the one place that picks the style
-  (`lyrics.style`); the lyrics on the cover stay the list. The tall bottom card
+- **Lyrics styles:** `LyricsBody` reads the chosen style (`lyrics.style`);
+  the lyrics on the cover stay the list. The tall bottom card
   follows the style (`DeckLyrics`), the one-line card does not.
   A style changes the shell of a row and where the sung line stands; seeking,
   manual scrolling, readings and translation are shared. The view is keyed by
-  the style (and, for chat, the alignment), so a change rebuilds it at the sung
-  line.
+  the style (and, but for the list, the alignment), so a change rebuilds it at
+  the sung line.
+  - **What differs** is in one `LyricsStyleLook` per style (`ui/style/`):
+    where the sung line stands, paddings and estimated heights, the row, the
+    clock's range, a layer over the list, the layout of the whole area
+    (`frame`), auto return and the bottom card. The view, the
+    line and the card ask the look and never name a style. A view makes a look
+    for its song and disposes it, so what is worked out about the whole song
+    (stanzas, line ends) is kept there.
+  - **Adding a style:** a value in `LyricsStyle`; a class in its own file under
+    `ui/style/` with `row` and `deckBody`, overriding only what differs from
+    the list; its case in `lyricsStyleLook` (no `default`, so it does not
+    compile without one); its name, sample picture and description on the
+    style page in Settings.
+  - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,
+    `name.call("words");`, numbered, typed with a caret as it is sung
+    (`lyricTypedSpans`). The name is the only artist, else the title
+    (`lyric_speaker.dart`, `code_name.dart`); the call comes from a fixed hash
+    of the words. Always starts at the left. The first row stands at 46 %; a
+    line timed word by word is followed row by row, the caret's row off the
+    outer 12 %, any other line that does not fit stands as high as it has to,
+    its top no higher than 12 %. A line not sung is laid out and not shown (it
+    takes no press unless the user is scrolling). Translation and reading are
+    comments under the line, 0.56 of the line size (14 at least) at the medium
+    of their size settings. The quieter colours of a row are lifted until they
+    read 3 to 1 on the page ground it is drawn on (`code_colors.dart`). Words
+    that are right to left or have readings above them take a row of their own,
+    closed by `);` under them. The tall card holds whole rows of the sung line:
+    it follows a timed caret, else stands at the start. Lyrics without times are
+    the same rows with no caret. The code font is JetBrains Mono cut to Latin
+    and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
+    script is written in the app font, as the list does (`code_font.dart`).
+  - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
+    line typed in a box at the foot, with the singer's name
+    (`lyric_speaker.dart`) and picture (`lyric_portrait_provider.dart`: the one
+    the user chose for the artist, else the song's cover, in big cells). The
+    view's list is the log: always laid out as a log and shown only while the
+    user has the scroll, so opening it moves no row. Above the box stand the
+    lines just sung; under it the next one. The box keeps one height for the
+    song (the longest lines are measured, three rows of words at most); a line
+    timed word by word that is longer turns pages with the voice
+    (`lyric_pages.dart`), any other makes the box taller for that line and
+    scrolls inside when still too tall. The bottom card has no page name. Over a
+    break too short to show, the line just sung stays. The log closes by itself
+    (after 5 s when auto return is off), never under a screen reader; Back and
+    Esc close it before the screen. Alignment and the dim level do not apply.
+    The scene is the cover in big cells, blurred on a desktop tab from 900 dp.
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A
@@ -435,6 +481,24 @@ the previous availability. Errors are reported through `DictStatus`.
     the bubble when there is no room), without the label from 160 % text on.
     It never shows a next line: a music-only stretch has the counting bubble,
     a shorter empty line keeps the line just sung.
+  - **Train line** (`route_row.dart`, `route_train.dart`): each line is a
+    station with its time, and a note train runs down the track, reaching the
+    next station as the next line starts (a stretch without words under three
+    seconds belongs to the line before it). A row's track is only passed or not;
+    the part being run and the train are one layer over the list
+    (`SyncedLyricsList.over`), which measures the rows while it paints
+    (`lyrics_row_geometry.dart`). The layer is drawn again after a scroll, a
+    change of line or of row heights, and for `LyricClock` only when the train
+    has moved by a screen pixel; the clock runs for every line, word times or
+    not. A stanza sung again starts at a double ring with its count, a
+    music-only stretch is dashed and counts its seconds, the last line has no
+    track on. The sung station stands 34 % down; its name is in
+    `KGroundAccent` and the others are drawn at 0.8 (their boxes keep the full
+    size). The translation and readings under the sung name keep the surface
+    ink, and a mouse over another name brings it to full. Centred, the track stops at the names and the train passes behind
+    them; from 160 % text on the times go. With reduced motion the train waits
+    at the station of the sung line. The tall bottom card shows the sung line,
+    one level leg of the track and the next line.
 - **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`,
   `sung_clock.dart`):** a synced view
   whose lines have word times sweeps its current line (`KTextSweep` around the
@@ -469,8 +533,7 @@ the previous availability. Errors are reported through `DictStatus`.
     song is seen moving. A seek that fails, or finds the file being opened,
     gives the line and the clock back to the last report. Only the end of the
     last press counts.
-  - **Typed lines** (`lyric_typing.dart`, `lyricTypedSpans`; no style uses it
-    yet): the spans of a `KTextSweep` at `unsung: 0`, one character as
+  - **Typed lines** (`lyric_typing.dart`, `lyricTypedSpans`; the code style): the spans of a `KTextSweep` at `unsung: 0`, one character as
     displayed at a time, the characters of a word sharing its time evenly.
     A word of a joining script (Hebrew, Arabic, Indic, Mongolian) and a
     furigana cell light whole; text added before the first word shows from the

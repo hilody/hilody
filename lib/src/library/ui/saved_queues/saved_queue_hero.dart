@@ -58,6 +58,7 @@ class _SavedQueueHeroState extends ConsumerState<SavedQueueHero> {
       coverBuilder: (context, side, radius) => PlaylistCover(
         uid: summary.uid,
         autoCovers: summary.autoCovers,
+        automaticOnly: true,
         dimension: side,
         radius: radius,
       ),

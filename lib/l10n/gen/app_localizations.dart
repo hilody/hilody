@@ -9156,12 +9156,6 @@ abstract class AppLocalizations {
   /// **'The library needs at least one music folder. Add another folder first, then remove “{name}”.'**
   String settingsLibraryLastFolderBody(String name);
 
-  /// No description provided for @settingsLibraryGotIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Got it'**
-  String get settingsLibraryGotIt;
-
   /// No description provided for @settingsLibraryExclusionRemoved.
   ///
   /// In en, this message translates to:
@@ -11544,6 +11538,12 @@ abstract class AppLocalizations {
   /// **'Sung again, time {count}'**
   String lyricsChatAgain(int count);
 
+  /// No description provided for @lyricsRouteAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sung again, time {count}'**
+  String lyricsRouteAgain(int count);
+
   /// No description provided for @lyricsGapLabel.
   ///
   /// In en, this message translates to:
@@ -11621,6 +11621,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Each line is a bubble, changing sides with every stanza.'**
   String get lyricsStyleChatDesc;
+
+  /// No description provided for @lyricsStyleRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Train line'**
+  String get lyricsStyleRoute;
+
+  /// No description provided for @lyricsStyleRouteDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a station. The train reaches the next one as the next line starts.'**
+  String get lyricsStyleRouteDesc;
+
+  /// No description provided for @lyricsStyleCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get lyricsStyleCode;
+
+  /// No description provided for @lyricsStyleCodeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a line of code, typed as it is sung.'**
+  String get lyricsStyleCodeDesc;
+
+  /// No description provided for @lyricsStyleDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Game dialog'**
+  String get lyricsStyleDialog;
+
+  /// No description provided for @lyricsStyleDialogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics show in a dialog box, as in a game.'**
+  String get lyricsStyleDialogDesc;
+
+  /// No description provided for @lyricsDialogLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get lyricsDialogLog;
+
+  /// No description provided for @lyricsDialogBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the sung line'**
+  String get lyricsDialogBack;
+
+  /// No description provided for @lyricsDialogNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get lyricsDialogNext;
+
+  /// No description provided for @lyricsDialogEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End of song'**
+  String get lyricsDialogEnd;
+
+  /// No description provided for @lyricsDialogReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'sing it again'**
+  String get lyricsDialogReplay;
+
+  /// No description provided for @lyricsDialogBoxLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {line}'**
+  String lyricsDialogBoxLabel(String name, String line);
+
+  /// No description provided for @lyricsStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show what comes next'**
+  String get lyricsStyleHint;
+
+  /// No description provided for @lyricsStyleHintDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The part not sung yet shows faintly, to sing along.'**
+  String get lyricsStyleHintDesc;
 
   /// No description provided for @lyricsStyleReply.
   ///
@@ -12059,6 +12143,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Large'**
   String get lyricsSettingsSizeLarge;
+
+  /// No description provided for @lyricsSettingsAlignLeftStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'This lyrics style always starts at the left.'**
+  String get lyricsSettingsAlignLeftStyle;
 
   /// No description provided for @lyricsSettingsAlign.
   ///
@@ -15296,7 +15386,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsAddDialogHelper.
   ///
   /// In en, this message translates to:
-  /// **'The address of the plugins.json file. Must be https, except for machines on your home network (localhost, 192.168.x…).'**
+  /// **'The address of the repository\'s catalog. Must be https, except for machines on your home network (localhost, 192.168.x…).'**
   String get pluginsAddDialogHelper;
 
   /// No description provided for @pluginsAddDialogConfirm.
@@ -24750,11 +24840,17 @@ abstract class AppLocalizations {
   /// **'{path}: invalid path, {fallback}'**
   String skinsWarnInvalidPath(String path, String fallback);
 
-  /// Localized skin.json warning when an optional seekbar part (thumb or emitter) was dropped.
+  /// Localized skin.json warning when a broken optional part (thumb, emitter or a whole skin part) was dropped.
   ///
   /// In en, this message translates to:
   /// **'{path}: invalid, dropped {part}'**
   String skinsWarnDroppedPart(String path, String part);
+
+  /// Localized skin.json warning when a whole skin part needs a newer app and was left out.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: needs a newer app, dropped {part}'**
+  String skinsWarnUnsupportedPart(String path, String part);
 
   /// Localized warning when a declared preview image is missing from the zip.
   ///

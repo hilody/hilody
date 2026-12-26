@@ -286,10 +286,11 @@ class SkinFiles {
         throw ArgumentError.value(name, 'assets', 'not an asset file name');
       }
     }
-    final previews = _previewFilesToWrite(
-      package.manifest.seekbarPreview,
-      package.seekbarPreview,
-    );
+    final previews = {
+      for (final MapEntry(key: part, value: entry)
+          in package.manifest.parts.entries)
+        ..._previewFilesToWrite(entry.preview, package.previewImagesOf(part)),
+    };
     final version = package.manifest.version;
     var stamp = _clock();
     var name = 'v$version-$stamp';

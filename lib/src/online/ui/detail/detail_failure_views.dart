@@ -6,6 +6,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/failure/online_failure.dart';
 import '../source/tab_failure_view.dart';
 import '../states/failure_style.dart';
+import '../states/first_page_states.dart' show aboveDock;
 import '../states/gone_view.dart';
 import '../states/online_failure_band.dart';
 import '../states/online_failure_view.dart';
@@ -39,11 +40,6 @@ class DetailFailedView extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final kind = failure.kind;
     final retry = onRetry;
-    // Under a floating dock the message still sits in the middle.
-    Widget centred(Widget child) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      child: child,
-    );
     if (retry == null) {
       // Nothing can be tried again: the band alone, with no Thử lại.
       return _Strip(
@@ -57,7 +53,8 @@ class DetailFailedView extends StatelessWidget {
       );
     }
     if (kind == OnlineFailureKind.gone) {
-      return centred(
+      return aboveDock(
+        context,
         GoneView(
           title: l10n.onlineDetailGone(name, sourceName),
           onRetry: retry,
@@ -65,14 +62,16 @@ class DetailFailedView extends StatelessWidget {
       );
     }
     if (kind == OnlineFailureKind.busy || kind == OnlineFailureKind.internal) {
-      return centred(TabFailureView(tabTitle: name, onRetry: retry));
+      return aboveDock(context, TabFailureView(tabTitle: name, onRetry: retry));
     }
     return switch (failureStyleOf(kind)) {
       OnlineFailureStyle.pluginMissing => const SizedBox.shrink(),
-      OnlineFailureStyle.offline => centred(
+      OnlineFailureStyle.offline => aboveDock(
+        context,
         OnlineFailureView.offline(onRetry: retry),
       ),
-      OnlineFailureStyle.serverDown => centred(
+      OnlineFailureStyle.serverDown => aboveDock(
+        context,
         OnlineFailureView.serverDown(sourceName: sourceName, onRetry: retry),
       ),
       _ => _Strip(

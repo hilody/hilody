@@ -16,6 +16,7 @@ import 'lyrics_credit_line.dart';
 import 'lyrics_text_styles.dart';
 import 'reading/lyrics_dict_prompt.dart';
 import 'reading/reading_text_styles.dart';
+import 'style/lyrics_style_look.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translated_line_text.dart';
@@ -34,6 +35,8 @@ class PlainLyricsView extends ConsumerWidget {
     this.trackId,
     this.onDownloadDict,
     this.dictPrompt = true,
+    this.look = plainLyricsLook,
+    this.column = double.infinity,
   });
 
   final Lyrics lyrics;
@@ -53,6 +56,11 @@ class PlainLyricsView extends ConsumerWidget {
 
   /// Whether the notice about a missing dictionary may take room here.
   final bool dictPrompt;
+
+  /// The lyrics style, for one that writes lines without times its own way,
+  /// and the width of the column it may set them in.
+  final LyricsStyleLook look;
+  final double column;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,9 +131,9 @@ class PlainLyricsView extends ConsumerWidget {
                     ? DragStartBehavior.down
                     : DragStartBehavior.start,
                 padding: EdgeInsets.fromLTRB(
-                  sidePadding,
+                  look.plainPadding(sidePadding),
                   0,
-                  sidePadding,
+                  look.plainPadding(sidePadding),
                   KSpace.x6 + MediaQuery.paddingOf(context).bottom,
                 ),
                 // Online, translated, or transliterated: one more item for credit.
@@ -134,16 +142,46 @@ class PlainLyricsView extends ConsumerWidget {
                     (hasCreditItem(lyrics, layout, reading: reading) ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i == lines.length) {
-                    return LyricsCreditLine(
-                      sourceName: lyrics.online?.providerName,
-                      translatedTrack: layout == null ? null : id,
-                      readingSource: reading?.source,
-                      centered: align == LyricsAlign.center,
+                    // A style whose rows run to the edges of the list leaves
+                    // the margin of this line to it.
+                    return Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal:
+                            sidePadding - look.plainPadding(sidePadding),
+                      ),
+                      child: LyricsCreditLine(
+                        sourceName: lyrics.online?.providerName,
+                        translatedTrack: layout == null ? null : id,
+                        readingSource: reading?.source,
+                        centered: align == LyricsAlign.center,
+                      ),
                     );
                   }
                   final line = lines[i];
                   final text = line.text;
                   final lineReading = reading?.readingFor(line);
+                  Widget? styled(LineTranslation? translation) => look.plainRow(
+                    index: i,
+                    line: line,
+                    size: lineSize,
+                    column: column,
+                    trackId: id,
+                    translation: translation,
+                    reading: lineReading,
+                    readingSize: readingSize,
+                    locale: lyricsLocale,
+                  );
+                  if (look.ownPlainRows) {
+                    return id == null || layout == null || text.isEmpty
+                        ? styled(null)!
+                        : TranslatedLineScope(
+                            trackId: id,
+                            line: line,
+                            layout: layout,
+                            builder: (context, translation) =>
+                                styled(translation)!,
+                          );
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: KSpace.x3),
                     // A blank line is the break between two stanzas.

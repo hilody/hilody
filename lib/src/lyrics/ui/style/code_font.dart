@@ -1,0 +1,18 @@
+import 'package:material_ui/material_ui.dart';
+
+/// The code font the app ships (pubspec.yaml).
+const String codeFontFamily = 'HilodyMono';
+
+/// A letter the cut of the code font does not hold (tool/subset_code_font.sh).
+final _foreignLetter = RegExp(
+  r'(?![\u0041-\u007A\u00AA-\u017F\u01A0-\u01B0\u1E00-\u1EFF])\p{L}',
+  unicode: true,
+);
+
+/// [style], or with the [app] font for a text the code font cannot write: the
+/// list draws those letters with it, and a monospace one asked for first would
+/// have the system pick its own.
+TextStyle codeWriting(TextStyle style, String text, String? app) =>
+    app != null && _foreignLetter.hasMatch(text)
+    ? style.copyWith(fontFamily: app, fontFamilyFallback: const [])
+    : style;

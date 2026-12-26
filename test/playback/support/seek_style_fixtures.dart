@@ -62,7 +62,7 @@ InstalledSkinSeekStyle sampleStyle(
     revision: revision,
     author: manifest.author.isEmpty ? null : manifest.author,
     description: manifest.description,
-    spec: manifest.seekbar,
+    spec: manifest.seekbar!,
     readAsset: (name) async => pkg.assets[name],
     readPreview: (path) async => path == manifest.seekbarPreview.dark
         ? pkg.seekbarPreview.dark

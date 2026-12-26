@@ -30,9 +30,6 @@ class CatalogFont {
 
   Uri get downloadUri => Uri.parse('$catalogReleaseBase/$filename');
 
-  /// Size of the zip for the row, e.g. `163 KB`.
-  String get formattedSize => '${(sizeBytes / 1024).round()} KB';
-
   AppFont get asAppFont =>
       AppFont(id: id, label: label, family: family, kind: AppFontKind.catalog);
 }

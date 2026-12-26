@@ -18,8 +18,16 @@ class SungClock extends ConsumerWidget {
     required this.lyrics,
     required this.line,
     this.visible = true,
+    this.span,
+    this.runsStill = false,
     required this.builder,
   });
+
+  /// Runs with animations off too.
+  final bool runsStill;
+
+  /// Also runs the clock over this stretch, words or not.
+  final LyricRange? span;
 
   final Lyrics lyrics;
   final LyricLine? line;
@@ -28,7 +36,7 @@ class SungClock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (lyrics.lines.every((line) => line.words.isEmpty)) {
+    if (span == null && lyrics.lines.every((line) => line.words.isEmpty)) {
       return builder(context, null);
     }
     final entryId = ref.watch(playingLyricsProvider.select((p) => p.entryId));
@@ -38,6 +46,8 @@ class SungClock extends ConsumerWidget {
       entryId: entryId,
       words: line?.words ?? const [],
       visible: visible,
+      span: span,
+      runsStill: runsStill,
       builder: builder,
     );
   }
@@ -49,9 +59,13 @@ class _Clock extends ConsumerStatefulWidget {
     required this.entryId,
     required this.words,
     required this.visible,
+    required this.span,
+    required this.runsStill,
     required this.builder,
   });
 
+  final LyricRange? span;
+  final bool runsStill;
   final int? entryId;
   final List<LyricWord> words;
   final bool visible;
@@ -76,11 +90,22 @@ class _ClockState extends ConsumerState<_Clock> {
     super.dispose();
   }
 
+  LyricRange? _range() {
+    final words = lyricSweepRange(widget.words);
+    final span = widget.span;
+    if (words == null) return span;
+    if (span == null) return words;
+    return (
+      from: span.from < words.from ? span.from : words.from,
+      to: span.to > words.to ? span.to : words.to,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = !widget.runsStill && MediaQuery.disableAnimationsOf(context);
     final runs = widget.visible && TickerMode.valuesOf(context).enabled;
-    _clock.watch(still || !runs ? null : lyricSweepRange(widget.words));
+    _clock.watch(still || !runs ? null : _range());
     return widget.builder(context, still ? null : _clock);
   }
 }

@@ -16,6 +16,14 @@ SkinWarnings _sampleWarnings() {
         fallback: SkinWarningFallback.value,
         replacement: 16,
       ),
+    )
+    ..add(
+      const SkinWarning(
+        path: 'lyrics',
+        problem: SkinWarningProblem.unsupportedPart,
+        part: 'lyrics',
+        fallback: SkinWarningFallback.dropped,
+      ),
     );
   return collector.build();
 }
@@ -100,6 +108,10 @@ void main() {
       );
       expect(
         find.text('seekbar.height: out of range (0–16), using 16'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('lyrics: needs a newer app, dropped lyrics'),
         findsOneWidget,
       );
       final scroll = tester.widget<SingleChildScrollView>(

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../search/online_locations.dart';
 
@@ -24,14 +23,9 @@ class OnlineRootFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-        child: PageHeader(title: title, actions: actions, shellActions: false),
-      ),
-      Expanded(child: child),
-    ],
+  Widget build(BuildContext context) => KPageFrame(
+    header: PageHeader(title: title, actions: actions, shellActions: false),
+    child: child,
   );
 }
 

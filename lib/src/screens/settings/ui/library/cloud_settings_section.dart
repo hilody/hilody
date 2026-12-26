@@ -6,6 +6,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/cloud_accounts_providers.dart';
 import '../../../../library/state/cloud/cloud_settings.dart';
+import '../../../../platform/state/network_cost_provider.dart';
 
 class CloudSettingsSection extends ConsumerStatefulWidget {
   const CloudSettingsSection({super.key});
@@ -33,7 +34,7 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
         true) {
       return const SizedBox.shrink();
     }
-    final mobile = FormFactor.of(context) != FormFactor.desktop;
+    final mobile = ref.watch(mobileDataDeviceProvider);
     final l = AppLocalizations.of(context);
     final intervals = {
       'launch': l.cloudLaunch,

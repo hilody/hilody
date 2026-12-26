@@ -2,8 +2,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../playback/domain/seek_bar_style.dart';
-import '../../plugins/common/plugin_labels.dart';
 import '../state/skin_preview_view_provider.dart';
 import 'skin_warnings_sheet.dart';
 
@@ -62,7 +62,7 @@ class SkinPreviewPanel extends StatelessWidget {
         if (data.author.isNotEmpty) data.author,
         if (data.version != null) l10n.skinsPreviewMetaVersion(data.version!),
       ],
-      if (data.size != null) formatPackageSize(data.size!),
+      if (data.size != null) formatBytes(data.size!, l10n.localeName),
       if (data.externalRepoName != null)
         l10n.skinsFromRepo(data.externalRepoName!),
     ];

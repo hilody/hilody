@@ -4958,7 +4958,6 @@
       }
     }
   },
-  "settingsLibraryGotIt": "Đã hiểu",
   "settingsLibraryExclusionRemoved": "Thôi loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExclusionRemoved": {
     "placeholders": {
@@ -6192,6 +6191,7 @@
   },
   "lyricsChatGapLeft": "{seconds} giây",
   "lyricsChatAgain": "Hát lại lần {count}",
+  "lyricsRouteAgain": "Qua lần {count}",
   "lyricsGapLabel": "Khoảng nhạc không lời",
   "lyricsHide": "Ẩn",
   "lyricsHideLabel": "Ẩn lời tới bài sau",
@@ -6205,6 +6205,30 @@
   "lyricsStyleListDesc": "Các câu xếp thành danh sách, câu đang hát sáng lên.",
   "lyricsStyleChat": "Chat hai phía",
   "lyricsStyleChatDesc": "Mỗi câu một bong bóng, đổi phía theo từng khổ.",
+  "lyricsStyleRoute": "Tuyến tàu",
+  "lyricsStyleRouteDesc": "Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.",
+  "lyricsStyleCode": "Viết code",
+  "lyricsStyleCodeDesc": "Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.",
+  "lyricsStyleDialog": "Hộp thoại game",
+  "lyricsStyleDialogDesc": "Lời hiện trong khung thoại, như đang chơi game.",
+  "lyricsDialogLog": "Nhật ký",
+  "lyricsDialogBack": "Về câu đang hát",
+  "lyricsDialogNext": "Câu sau",
+  "lyricsDialogEnd": "Hết bài",
+  "lyricsDialogReplay": "hát lại",
+  "lyricsDialogBoxLabel": "{name}: {line}",
+  "@lyricsDialogBoxLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStyleHint": "Gợi ý trước",
+  "lyricsStyleHintDesc": "Phần chưa hát hiện mờ để hát theo.",
   "lyricsStyleReply": "Câu dịch là tin trả lời",
   "lyricsStyleReplyDesc": "Không áp dụng khi bản dịch đang ở kiểu Thay dòng.",
   "lyricsStyleUsing": "Đang dùng {name}.",
@@ -6305,6 +6329,7 @@
   "lyricsSettingsSizeSmall": "Nhỏ",
   "lyricsSettingsSizeMedium": "Vừa",
   "lyricsSettingsSizeLarge": "Lớn",
+  "lyricsSettingsAlignLeftStyle": "Kiểu lời này luôn căn trái.",
   "lyricsSettingsAlign": "Căn lời",
   "lyricsSettingsAlignStyle": "Theo kiểu lời",
   "lyricsSettingsAlignCaption": "Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.",
@@ -7760,7 +7785,7 @@
   "pluginsReposFooter": "Gỡ một repository thì plugin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.",
   "pluginsAddDialogUrlLabel": "URL",
   "pluginsAddDialogUrlHint": "https://…/plugins.json",
-  "pluginsAddDialogHelper": "Địa chỉ tệp plugins.json. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).",
+  "pluginsAddDialogHelper": "Địa chỉ danh mục của repository. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).",
   "pluginsAddDialogConfirm": "Thêm",
   "pluginsAddDialogLoading": "Đang tải…",
   "pluginsCancel": "Huỷ",
@@ -13533,6 +13558,17 @@
   },
   "skinsWarnDroppedPart": "{path}: không hợp lệ, bỏ phần {part}",
   "@skinsWarnDroppedPart": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnUnsupportedPart": "{path}: cần bản app mới, bỏ phần {part}",
+  "@skinsWarnUnsupportedPart": {
     "placeholders": {
       "path": {
         "type": "String"

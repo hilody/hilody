@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Material;
 
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
@@ -65,6 +66,24 @@ void main() {
     await settlePlaylistPage(t);
     expect(rowOrder(t, _all), ['Bravo', 'Alpha', 'Cello', 'Delta']);
     await expectStoredOrder(t, h, uid, ['Bravo', 'Alpha', 'Cello', 'Delta']);
+  });
+
+  pageTest('the dragged row lifts off the list', (t) async {
+    await _edit(t);
+    label = pageL10n(t).playlistDragHandle;
+    final g = await dragHandle(t, 'Alpha', label, 1.2);
+    expect(
+      t.widgetList<Material>(
+        find.ancestor(of: find.text('Alpha'), matching: find.byType(Material)),
+      ),
+      contains(
+        predicate<Material>(
+          (m) => m.elevation > 0 && m.color != null && m.color!.a == 1,
+        ),
+      ),
+    );
+    await release(t, g);
+    await settlePlaylistPage(t);
   });
 
   pageTest('dragging up to the top and down to the end', (t) async {

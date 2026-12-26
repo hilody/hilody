@@ -99,10 +99,7 @@ void main() {
     expect(tester.getSize(find.byType(OutlinedButton)).height, 40);
     useWindow(tester, const Size(1400, 900));
     await tester.pumpWidget(host(_card(actions: [_act('Thử lại')])));
-    expect(
-      tester.getSize(find.byType(OutlinedButton)).height,
-      KLayout.compactButton,
-    );
+    expect(tester.getSize(find.byType(OutlinedButton)).height, 32);
   });
 
   testWidgets('read-only card has no live actions and no ticker', (

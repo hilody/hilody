@@ -67,7 +67,9 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
   final launchedAt = DateTime.now();
   CloudNetwork network() => CloudNetwork(
-    metered: services().metered(),
+    // Only a device with a data plan waits for Wi-Fi; elsewhere the switch
+    // that lifts the wait is not shown.
+    metered: ref.read(mobileDataDeviceProvider) && services().metered(),
     useMeteredData: ref.read(cloudUseMeteredDataProvider),
   );
   final controller = CloudSyncController(
