@@ -40,7 +40,6 @@ import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_still.dart';
-import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
