@@ -397,25 +397,44 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final words = said.gap == null ? _words(context) : null;
     if (words == null) _pages = const [];
 
+    final onTap = widget.onTap;
+    Widget content = Padding(
+      padding: _padding.copyWith(left: inside ? side + 30 : null),
+      child: SizedBox(
+        width: double.infinity,
+        height: widget.height,
+        child:
+            words ??
+            _DialogGap(
+              line: widget.line,
+              end: said.gap!.end,
+              start: said.gap!.start,
+              running: widget.running,
+              size: widget.size,
+            ),
+      ),
+    );
+    if (onTap != null) {
+      // Inside the frame, so the ink is seen on its ground and the words
+      // under it still take a drag and the wheel.
+      content = Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          excludeFromSemantics: true,
+          borderRadius: KRadius.lg,
+          hoverColor: scheme.onSurface.withValues(alpha: .08),
+          highlightColor: scheme.onSurface.withValues(alpha: .16),
+          focusColor: Colors.transparent,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: content,
+        ),
+      );
+    }
     final frame = CustomPaint(
       key: dialogBoxKey,
       painter: _FramePainter(scheme),
-      child: Padding(
-        padding: _padding.copyWith(left: inside ? side + 30 : null),
-        child: SizedBox(
-          width: double.infinity,
-          height: widget.height,
-          child:
-              words ??
-              _DialogGap(
-                line: widget.line,
-                end: said.gap!.end,
-                start: said.gap!.start,
-                running: widget.running,
-                size: widget.size,
-              ),
-        ),
-      ),
+      child: content,
     );
 
     final marked = said.gap == null && said.text.isNotEmpty;
@@ -493,7 +512,6 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     );
     // The frame reads as one; its parts are pictures of what the label says.
     box = ExcludeSemantics(child: box);
-    final onTap = widget.onTap;
     if (onTap == null) {
       if (said.gap == null) return box;
       return Semantics(
@@ -505,6 +523,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     return Semantics(
       container: true,
       button: true,
+      focusable: true,
+      focused: _focused,
       label: widget.label,
       onTap: onTap,
       onTapHint: AppLocalizations.of(context).lyricsDialogReplay,
@@ -516,23 +536,6 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
           clipBehavior: Clip.none,
           children: [
             box,
-            // Above the frame: ink under it would not be seen.
-            Positioned.fill(
-              top: rise,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: onTap,
-                  excludeFromSemantics: true,
-                  borderRadius: KRadius.lg,
-                  hoverColor: scheme.onSurface.withValues(alpha: .08),
-                  highlightColor: scheme.onSurface.withValues(alpha: .16),
-                  focusColor: Colors.transparent,
-                  onFocusChange: (focused) =>
-                      setState(() => _focused = focused),
-                ),
-              ),
-            ),
             if (_focused &&
                 FocusManager.instance.highlightMode ==
                     FocusHighlightMode.traditional)

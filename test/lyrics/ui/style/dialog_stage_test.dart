@@ -456,6 +456,52 @@ void main() {
     expect(position.physics.shouldAcceptUserOffset(position), isFalse);
   });
 
+  for (final how in ['a drag', 'the wheel']) {
+    testWidgets('$how on a box too short for its line scrolls it', (
+      tester,
+    ) async {
+      await open(tester, line: 12, size: const Size(400, 500));
+      final position = tester.state<ScrollableState>(scrollOfBox).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      if (how == 'a drag') {
+        await tester.drag(box, const Offset(0, -100));
+      } else {
+        final mouse = TestPointer(1, PointerDeviceKind.mouse);
+        mouse.hover(tester.getCenter(box));
+        await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+      }
+      await tester.pump();
+      expect(position.pixels, greaterThan(0));
+      expect(host.player.seekTargets, isEmpty);
+    });
+  }
+
+  testWidgets('hover and press show on the ground of the frame', (
+    tester,
+  ) async {
+    await open(tester);
+    final ink = find.descendant(of: box, matching: find.byType(InkWell));
+    final surface = Theme.of(tester.element(box)).colorScheme.onSurface;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(box));
+    await settle(tester);
+    expect(
+      Material.of(tester.element(ink)),
+      paints..rect(color: surface.withValues(alpha: .08)),
+    );
+    await mouse.down(tester.getCenter(box));
+    await settle(tester);
+    expect(
+      Material.of(tester.element(ink)),
+      paints
+        ..rect()
+        ..rect(color: surface.withValues(alpha: .16)),
+    );
+    await mouse.up();
+  });
+
   testWidgets('a translation in place of the line leaves the original above, '
       'both in view', (tester) async {
     await open(tester, trackId: trackOne, extra: translationOverrides());
