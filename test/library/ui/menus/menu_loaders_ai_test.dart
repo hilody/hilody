@@ -8,6 +8,7 @@ import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/track_search_provider.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
+import 'package:hilody/src/library/ui/menus/menu_actions.dart';
 import 'package:hilody/src/library/ui/menus/menu_items.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
@@ -22,9 +23,14 @@ import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
 
 class _Ask implements AskAiEntry {
+  AskAiTarget? target;
+
   @override
-  Future<void> ask(BuildContext context, AskAiTarget target) async {}
+  Future<void> ask(BuildContext context, AskAiTarget target) async =>
+      this.target = target;
 }
+
+class _Context extends Fake implements BuildContext {}
 
 void main() {
   late AppDatabase db;
@@ -98,6 +104,30 @@ void main() {
         .singleWhere((item) => item.id == MenuItemId.ai);
     expect(ai.enabled, isFalse);
     expect(ai.subtitle, l10n.libraryAiNotForSongs);
+  });
+
+  test('blocked songs take no place in the cut of a selection', () async {
+    final selection = container.read(librarySelectionProvider.notifier);
+    final source = await addSource(db, name: 'Big', kind: 'webdav');
+    for (var i = 0; i < askAiMaxSongs; i++) {
+      selection.toggle(
+        TrackId(await addLibraryTrack(db, source: source, locator: 'x$i.flac')),
+      );
+    }
+    selection.toggle(open);
+    final asked = _Ask();
+    final spec = await selectionMenuSpec(
+      container,
+      MenuEnv(l10n: l10n, canReveal: false, pathOf: (_) => null, askAi: asked),
+    );
+    final ai = spec.groups
+        .expand((group) => group)
+        .singleWhere((item) => item.id == MenuItemId.ai);
+    expect(ai.enabled, isTrue);
+    await (ai.action! as RunAction).run(_Context());
+    final target = asked.target! as AskAiSongs;
+    expect([for (final t in target.tracks) t.id], [open.value]);
+    expect(target.total, 1);
   });
 
   test('the menus of an album and an artist of blocked songs', () async {

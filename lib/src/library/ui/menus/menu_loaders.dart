@@ -555,6 +555,11 @@ Future<MenuSpec> selectionMenuSpec(
               (i) =>
                   (local: i.localIds.length, remote: i.remoteInLibrary.length),
             );
+  final aiIds = env.askAi == null
+      ? null
+      : await allowedForAi(container.read(aiSourceFilterProvider), [
+          for (final id in ids) id.value,
+        ]);
   return buildSelectionMenu(
     SelectionMenuData(
       ids: ids,
@@ -564,6 +569,7 @@ Future<MenuSpec> selectionMenuSpec(
       titles: titles,
       covers: covers,
       keep: await loadKeepRows(container, env, ids),
+      aiIds: aiIds == null ? null : [for (final id in aiIds) TrackId(id)],
     ),
     await menuEnvForAi(container, env, ids),
   );

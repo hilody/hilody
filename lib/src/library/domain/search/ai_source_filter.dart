@@ -39,3 +39,16 @@ Future<bool> allBlockedFromAi(AiSourceFilter filter, List<int> ids) async {
   }
   return unique.isNotEmpty;
 }
+
+/// The songs of a selection that "Ask AI" carries: [ids] without those kept
+/// from the AI, so that these take no place when the chat cuts the list. All
+/// of [ids] when every one is kept from it: the send then says why.
+Future<List<int>> allowedForAi(AiSourceFilter filter, List<int> ids) async {
+  final blocked = await filter.blockedOf(ids);
+  if (blocked.isEmpty) return ids;
+  final allowed = [
+    for (final id in ids)
+      if (!blocked.contains(id)) id,
+  ];
+  return allowed.isEmpty ? ids : allowed;
+}
