@@ -15450,6 +15450,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineSavedCutShort(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Đã lưu $countString bài vào “$name”. Nguồn còn bài nhưng không tải thêm được.';
+  }
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

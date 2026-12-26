@@ -17,7 +17,8 @@ import '../scan_providers.dart';
 /// Reads an M3U file and creates the playlist. Tests override it.
 final m3uImportServiceProvider = Provider<M3uImportService>((ref) {
   final catalog = ref.watch(localAudioCatalogProvider);
-  final short = ShortTrackRule(enabled: ref.watch(skipShortTracksProvider));
+  final minMs = ref.watch(minDurationMsProvider);
+  final short = ShortTrackRule(enabled: minMs > 0, thresholdMs: minMs);
   return M3uImportService(
     ref.watch(appDatabaseProvider),
     ref.watch(playlistStoreProvider),

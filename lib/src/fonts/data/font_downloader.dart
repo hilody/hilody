@@ -65,7 +65,7 @@ class FontDownloader {
     try {
       final zip = await _fetch(font, cancel, onProgress);
       final files = await _extractor(zip);
-      _stage(staging, files);
+      await _stage(staging, files);
       _install(font, staging, target);
       moved = true;
       await _registrar.ensureLoaded(font.asAppFont, _storage);
@@ -112,11 +112,12 @@ class FontDownloader {
     return bytes;
   }
 
-  void _stage(Directory staging, Map<String, Uint8List> files) {
+  /// Async: a family is several MB, too much to flush on the UI isolate.
+  Future<void> _stage(Directory staging, Map<String, Uint8List> files) async {
     if (staging.existsSync()) staging.deleteSync(recursive: true);
     staging.createSync(recursive: true);
     for (final e in files.entries) {
-      File('${staging.path}/${e.key}').writeAsBytesSync(e.value, flush: true);
+      await File('${staging.path}/${e.key}').writeAsBytes(e.value, flush: true);
     }
   }
 

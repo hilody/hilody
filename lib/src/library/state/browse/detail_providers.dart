@@ -178,7 +178,7 @@ final albumArtistNameProvider = StreamProvider.autoDispose
       final db = ref.watch(appDatabaseProvider);
       return throttledQuery(
         db,
-        {db.trackAlbumArtists},
+        {db.tracks, db.trackAlbumArtists},
         () => albumArtistName(db, key),
         interval: ref.watch(browseRefreshIntervalProvider),
       );

@@ -322,6 +322,24 @@ void main() {
     },
   );
 
+  test('Favorites leaves hidden duplicates out, like its page', () async {
+    final a = await addTrack(env.db, env.source, locator: 'a.mp3', title: 'A');
+    final b = await addTrack(env.db, env.source, locator: 'b.mp3', title: 'B');
+    await env.repo.addToPlaylists(
+      playlistUids: [PlaylistUids.favorites],
+      tracks: [TrackId(a), TrackId(b)],
+    );
+    await env.db.customStatement(
+      'UPDATE tracks SET dup_hidden = 1 WHERE id = ?',
+      [b],
+    );
+    final entries = (await loadM3uExportEntries(
+      env.db,
+      PlaylistUids.favorites,
+    ))!;
+    expect([for (final e in entries) e.title], ['A']);
+  });
+
   test('Favorites without a row exports an empty file', () async {
     final res = ok(
       await service().exportPlaylist(

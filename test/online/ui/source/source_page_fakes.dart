@@ -60,6 +60,7 @@ class BrowsePlay extends FakePlay {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
+    bool Function()? cancelled,
   }) {
     shuffles.add(shuffle);
     return super.playFrom(
