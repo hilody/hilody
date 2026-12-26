@@ -47,6 +47,7 @@ final class _Source implements CloudSource {
     scansIntoLibrary: scans,
     hasFileNames: false,
     refreshesSongs: refreshes,
+    loginInKeyring: false,
   );
 
   @override

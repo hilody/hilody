@@ -20,7 +20,11 @@ final class SourceError implements Exception {
     this.statusCode,
     this.retryAfter,
     this.trackGone = false,
-  });
+    this.loginStoreUnavailable = false,
+  }) : assert(
+         !loginStoreUnavailable || kind == SourceErrorKind.unreachable,
+         'loginStoreUnavailable goes with unreachable',
+       );
 
   factory SourceError.fromNetwork(SourceNetError error) => SourceError(
     switch (error.kind) {
@@ -57,4 +61,8 @@ final class SourceError implements Exception {
   /// longer exists. A bare 404 can also come from a proxy in front of it. The
   /// app marks the song as lost and keeps it in the Library.
   final bool trackGone;
+
+  /// The device keyring did not answer. Not a refused login: nothing is
+  /// deleted and nobody is asked to sign in again.
+  final bool loginStoreUnavailable;
 }
