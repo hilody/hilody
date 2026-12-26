@@ -424,7 +424,8 @@ class SceneDrift extends ChangeNotifier {
     final row = at(math.max(0, i));
     final rect = row.rect;
     if (rect == null) {
-      _span = 0;
+      // Out of sight nothing moves: the clock has nothing to draw.
+      _span = _travel = 0;
       return row.side == KLocateSide.below
           ? double.infinity
           : double.negativeInfinity;

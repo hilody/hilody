@@ -169,6 +169,25 @@ void main() {
     expect(_edgeShare(tester, 1), moreOrLessEquals(.25, epsilon: .02));
   });
 
+  testWidgets('with the sung line scrolled away the playing clock draws '
+      'nothing', (tester) async {
+    await open(tester, playing: true);
+    await report(tester, 8700);
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(find.byType(SuperListView), const Offset(0, -600));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(_row(1), findsNothing);
+    final painter = _painter(tester)..drawn = null;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_painter(tester), same(painter));
+    expect(painter.drawn, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('before the first line the light comes down to it', (
     tester,
   ) async {
