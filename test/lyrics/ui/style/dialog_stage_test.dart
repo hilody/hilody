@@ -41,6 +41,7 @@ Lyrics _lyrics() => Lyrics(
     LyricLine(_s(74), 'after the break'),
     LyricLine(_s(76), ''),
     LyricLine(_s(86), 'last'),
+    LyricLine(_s(90), List.filled(40, 'abcdef').join(' ')),
   ],
   synced: true,
   origin: LyricsOrigin.lrc,
@@ -148,14 +149,40 @@ void main() {
       find.descendant(of: box, matching: find.byType(KTextSweep)),
       findsNothing,
     );
-    for (var at = 25000; at <= 60000; at += 1000) {
-      playback.report(at);
-      await tester.pump(const Duration(seconds: 1));
+    String page() => tester.widget<Text>(find.byKey(dialogPageKey)).data!;
+    final first = page();
+    // Where the second page starts, found by the reports alone.
+    var turn = 25000;
+    while (page() == first) {
+      playback.report(turn += 500);
+      await tester.pump();
     }
-    expect(
-      tester.widget<Text>(find.byKey(dialogPageKey)).data,
-      isNot(startsWith('1/')),
-    );
+    playback.report(turn - 800);
+    await tester.pump();
+    // A second report ahead of the first: the song is seen moving.
+    playback.report(turn - 700);
+    await tester.pump();
+    expect(page(), first);
+    // No report: only the clock can carry the song over the turn.
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(page(), isNot(first));
+  });
+
+  testWidgets('a tall line without word times grows the box, but not while '
+      'the log is open', (tester) async {
+    await open(tester);
+    final height = tester.getSize(box).height;
+    await tester.tap(button);
+    await settle(tester);
+    final held = tester.getSize(box).height;
+    host.setLine(12);
+    await settle(tester);
+    expect(tester.getSize(box).height, held);
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.getSize(box).height, greaterThan(height));
   });
 
   testWidgets('a short break keeps the line just sung, once', (tester) async {
