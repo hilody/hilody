@@ -292,4 +292,53 @@ void main() {
     expect(_page(tester).top, 56);
     expect(rig.web.views, hasLength(1));
   });
+
+  testWidgets('an error or the keyboard ends the swipe under way', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    var finger = await tester.startGesture(const Offset(180, 400));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await rig.settle();
+    await finger.moveBy(const Offset(0, -20));
+    await finger.up();
+    await rig.settle();
+    expect(_barHeight(tester), 56);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await rig.settle();
+    finger = await tester.startGesture(const Offset(180, 400));
+    await rig.fail('${homeUrl}c', WebResourceErrorType.TIMEOUT);
+    await finger.moveBy(const Offset(0, -20));
+    await finger.up();
+    await rig.settle();
+    expect(_barHeight(tester), 56);
+  });
+
+  testWidgets('a screen reader turned on brings the bars back', (tester) async {
+    final rig = await open(tester);
+    await _fold(rig);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await rig.settle();
+
+    expect(_barHeight(tester), 56);
+  });
+
+  testWidgets('closed folded, the next page opens with its bars', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    await _fold(rig);
+    await rig.systemBack();
+    expect(rig.screenOpen, isFalse);
+
+    await tester.tap(find.text('host page'));
+    await rig.settle();
+
+    expect(_barHeight(tester), 56);
+    expect(tester.takeException(), isNull);
+  });
 }

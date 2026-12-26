@@ -16,7 +16,6 @@ class WebPageView extends StatelessWidget {
   Widget build(BuildContext context) {
     // A page that died minimised has no session until it is opened again.
     if (_host._session == null) return const SizedBox.expand();
-    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     // While the data goes the screen shows a blank page that is loading.
     final clearing = _host._next != null;

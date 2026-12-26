@@ -361,11 +361,18 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   }
 
   /// Whether a swipe on the page may fold the bars now.
-  /// An error or a blank page covers the page, so no swipe reaches it there.
-  bool _canFold() =>
-      _editing == null &&
-      MediaQuery.viewInsetsOf(context).bottom == 0 &&
-      !MediaQuery.accessibleNavigationOf(context);
+  /// An error or a blank page covers the page, but a finger already down on it
+  /// still reports its moves.
+  bool _canFold() {
+    final state = _session?.state;
+    return state != null &&
+        state.error == null &&
+        !state.errorPage &&
+        _editing == null &&
+        _next == null &&
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+        !MediaQuery.accessibleNavigationOf(context);
+  }
 
   /// Back: stop editing, then the page before, then out.
   void _back() {

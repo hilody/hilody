@@ -11,8 +11,8 @@ class WebPageFoldArea extends StatefulWidget {
     required this.child,
   });
 
-  /// Asked when a finger comes down; a gesture that starts while false counts
-  /// for nothing.
+  /// Asked when a finger comes down and at each of its moves: once false, the
+  /// rest of the gesture counts for nothing.
   final bool Function() enabled;
   final ValueChanged<bool> onFold;
   final Widget child;
@@ -41,6 +41,10 @@ class _WebPageFoldAreaState extends State<WebPageFoldArea> {
 
   void _onMove(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
+    if (!widget.enabled()) {
+      _pointer = null;
+      return;
+    }
     final at = event.position;
     // Turned round: count afresh from the turn.
     if ((at.dy - _last.dy) * (_last.dy - _from.dy) < 0) _from = _last;

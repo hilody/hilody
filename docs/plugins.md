@@ -470,7 +470,8 @@ of layout keeps the page. It runs one `WebViewSession`
   new load, an error, the keyboard and opening from the strip bring both back
   (`web_page_fold.dart`). It follows the finger, not the scroll position: the
   engine reports no scroll of an inner frame. Nothing folds while the address is
-  edited or with a screen reader's navigation. The page is never laid out again:
+  edited, over an error, with the keyboard up or with a screen reader's
+  navigation. The page is never laid out again:
   it keeps the size it has under the folded bar and is moved down, and cut at
   the system bar, while the bar is in full.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
