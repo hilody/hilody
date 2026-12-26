@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,18 @@ void main() {
       expect(await _rows(tester, pageData(manifest: manifest)), rows);
     });
   }
+
+  testWidgets('a long row is not cut off at twice the text size', (
+    tester,
+  ) async {
+    final (manifest, rows) = cases['a music source with everything']!;
+    final data = pageData(manifest: manifest);
+    expect(await _rows(tester, data, textScale: 2), rows);
+    final abilities = tester.renderObject<RenderParagraph>(
+      find.textContaining('Search music'),
+    );
+    expect(abilities.didExceedMaxLines, isFalse);
+  });
 
   testWidgets('a broken package has no block', (tester) async {
     final data = PluginPageData(

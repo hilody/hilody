@@ -160,7 +160,8 @@ void main() {
         expect(find.text('Own storage cleared'), findsNothing);
         expect(
           records.where((r) => r.loggerName == 'plugins.page').single.message,
-          startsWith('clearing plugin data failed: '),
+          // The type only: the message could carry what the plugin stored.
+          'clearing plugin data failed: StateError',
         );
       });
 
