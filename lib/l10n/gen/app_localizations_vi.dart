@@ -1310,31 +1310,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String playbackDeckLastPlayed(String date) {
-    return 'Nghe lần cuối $date';
-  }
-
-  @override
-  String playbackDeckYear(String year) {
-    return 'Năm $year';
-  }
-
-  @override
-  String playbackDeckAdded(String date) {
-    return 'Thêm vào thư viện $date';
-  }
-
-  @override
-  String playbackDeckSource(String name) {
-    return 'Nguồn $name';
-  }
-
-  @override
-  String playbackDeckPublished(String date) {
-    return 'Đăng $date';
-  }
-
-  @override
   String get playbackEqTitle => 'Bộ cân bằng';
 
   @override

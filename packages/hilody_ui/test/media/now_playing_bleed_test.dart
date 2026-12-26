@@ -394,6 +394,35 @@ void main() {
     });
   });
 
+  testWidgets('a fade repaints when it is told that it was moved', (
+    tester,
+  ) async {
+    final moves = ValueNotifier(0.0);
+    addTearDown(moves.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        home: Center(
+          child: SizedBox.square(
+            dimension: 100,
+            child: KGroundFade(moves: moves),
+          ),
+        ),
+      ),
+    );
+    final fade = tester
+        .renderObject<RenderRepaintBoundary>(
+          find.descendant(
+            of: find.byType(KGroundFade),
+            matching: find.byType(RepaintBoundary),
+          ),
+        )
+        .child!;
+    expect(fade.debugNeedsPaint, isFalse);
+    moves.value = 1;
+    expect(fade.debugNeedsPaint, isTrue);
+  });
+
   test('the full bleed is drawn only in a window higher than it is wide', () {
     expect(NowPlayingBleed.drawnIn(const Size(393, 873)), isTrue);
     expect(NowPlayingBleed.drawnIn(const Size(800, 801)), isTrue);

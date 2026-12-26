@@ -1013,46 +1013,6 @@
       }
     }
   },
-  "playbackDeckLastPlayed": "Last played {date}",
-  "@playbackDeckLastPlayed": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckYear": "Year {year}",
-  "@playbackDeckYear": {
-    "placeholders": {
-      "year": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckAdded": "Added to library {date}",
-  "@playbackDeckAdded": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckSource": "Source {name}",
-  "@playbackDeckSource": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckPublished": "Published {date}",
-  "@playbackDeckPublished": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "playbackEqTitle": "Equalizer",
   "playbackEqEntry": "Equalizer · {value}",
   "@playbackEqEntry": {

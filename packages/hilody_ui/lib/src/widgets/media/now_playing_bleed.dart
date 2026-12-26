@@ -72,10 +72,19 @@ class NowPlayingBleed extends InheritedWidget {
 /// over). A mesh of the ground's own colours with their alpha
 /// ramped: no layer of its own and no mask over the picture underneath.
 class KGroundFade extends StatelessWidget {
-  const KGroundFade({super.key, this.solid = false, this.axis = Axis.vertical});
+  const KGroundFade({
+    super.key,
+    this.solid = false,
+    this.axis = Axis.vertical,
+    this.moves,
+  });
 
   final bool solid;
   final Axis axis;
+
+  /// Notifies when something above moves the fade without laying it out or
+  /// scrolling it, such as a page being swiped.
+  final Listenable? moves;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -84,6 +93,7 @@ class KGroundFade extends StatelessWidget {
         ground: KPageGround.maybeOf(context),
         surface: Theme.of(context).colorScheme.surface,
         scroll: Scrollable.maybeOf(context)?.position,
+        moves: moves,
         solid: solid,
         axis: axis,
       ),
@@ -96,6 +106,7 @@ class _Fade extends LeafRenderObjectWidget {
     required this.ground,
     required this.surface,
     required this.scroll,
+    required this.moves,
     required this.solid,
     required this.axis,
   });
@@ -104,21 +115,23 @@ class _Fade extends LeafRenderObjectWidget {
   final KPageGroundPaint? ground;
   final Color surface;
   final Listenable? scroll;
+  final Listenable? moves;
   final bool solid;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderFade()..set(ground, surface, scroll, solid, axis);
+      _RenderFade()..set(ground, surface, scroll, moves, solid, axis);
 
   @override
   void updateRenderObject(BuildContext context, _RenderFade renderObject) =>
-      renderObject.set(ground, surface, scroll, solid, axis);
+      renderObject.set(ground, surface, scroll, moves, solid, axis);
 }
 
 class _RenderFade extends RenderBox {
   KPageGroundPaint? _ground;
   Color _surface = const Color(0x00000000);
   Listenable? _scroll;
+  Listenable? _moves;
   bool _solid = false;
   Axis _axis = Axis.vertical;
   RenderPageGround? _groundBox;
@@ -127,6 +140,7 @@ class _RenderFade extends RenderBox {
     KPageGroundPaint? ground,
     Color surface,
     Listenable? scroll,
+    Listenable? moves,
     bool solid,
     Axis axis,
   ) {
@@ -134,21 +148,24 @@ class _RenderFade extends RenderBox {
     _ground = ground;
     _surface = surface;
     _scroll = scroll;
+    _moves = moves;
     _solid = solid;
     _axis = axis;
     if (attached) _listen();
     markNeedsPaint();
   }
 
-  // Scrolling moves this box over the ground without repainting it.
+  // Scrolling and moving carry this box over the ground without repainting it.
   void _listen() {
     _ground?.addListener(markNeedsPaint);
     _scroll?.addListener(markNeedsPaint);
+    _moves?.addListener(markNeedsPaint);
   }
 
   void _unlisten() {
     _ground?.removeListener(markNeedsPaint);
     _scroll?.removeListener(markNeedsPaint);
+    _moves?.removeListener(markNeedsPaint);
   }
 
   @override
