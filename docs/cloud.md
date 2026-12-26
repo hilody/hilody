@@ -265,7 +265,14 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `CloudAccountRepository.addSignedIn` or `signInAgain`. The session is checked
   with `openCheck` (`storedAuth`), which must answer `ConnectionResult.account`;
   the check is closed before the account is written. From that call on the
-  repository owns the session: it is kept, or signed out at the server.
+  repository owns the session: it is kept, or signed out at the server, also
+  when the licence refuses the source (not for a `signInAgain` of a uid that
+  was never added: the kind is unknown). A sign out that follows a slow or
+  failed check waits until that check has closed. A session is known by its
+  content, so a page hands each one in once: one that was kept is answered
+  without being opened again, one that was not is refused with `authFailed`
+  (memory only, this run). The check has no time limit of its own; the caller
+  gives it one (`cancel` or `checkingRepository`).
   `addSignedIn` answers `AlreadyAdded` only for a live account that has not been
   told to sign in again and whose stored login can be read (no network);
   otherwise the new session takes its place. `signInAgain` answers false for a
@@ -275,7 +282,10 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   It removes the account whatever the answer, and answers false when a session
   may still be alive. The call is outside the account's lock, so the source may
   `write` its login meanwhile; nothing is changed before it, so an app killed
-  there leaves a live account that needs a new sign-in.
+  there leaves a live account that needs a new sign-in. A sign-in stored while
+  `remove` runs wins: the account stays and `remove` throws a `StateError`. A
+  login it has asked the server to end no longer counts as signed in (memory
+  only).
 - **A page of the source** borrows the account's connection with
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
 
