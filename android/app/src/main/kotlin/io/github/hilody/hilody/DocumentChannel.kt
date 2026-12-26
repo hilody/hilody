@@ -296,6 +296,7 @@ object DocumentChannel {
                     DocumentsContract.deleteDocument(context.contentResolver, uri)
                     null
                 }
+            }
         }
     }
 
