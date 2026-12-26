@@ -753,6 +753,7 @@ class _Blink extends ValueNotifier<bool> {
   late final AppLifecycleListener _lifecycle;
   Timer? _timer;
   bool _allowed = false;
+  bool _disposed = false;
 
   set allowed(bool allowed) {
     if (allowed == _allowed) return;
@@ -763,6 +764,10 @@ class _Blink extends ValueNotifier<bool> {
     } else {
       _timer?.cancel();
       _timer = null;
+      // Stopped in the dark half, it has to show again.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed && !_allowed) value = true;
+      });
     }
   }
 
@@ -787,6 +792,7 @@ class _Blink extends ValueNotifier<bool> {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     _lifecycle.dispose();
     super.dispose();

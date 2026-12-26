@@ -805,4 +805,19 @@ void main() {
     }
     expect(beside, greaterThan(3));
   });
+
+  testWidgets('a caret stopped while dark stands shown', (tester) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await pump(tester, shown: shown);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    final on = sweep(tester, 2).caret!.on;
+    expect(on.value, isFalse);
+    shown.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sweep(tester, 2).caret!.on.value, isTrue);
+  });
 }
