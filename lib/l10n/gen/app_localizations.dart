@@ -11424,6 +11424,12 @@ abstract class AppLocalizations {
   /// **'Paused · {songs}'**
   String savedQueueLivePaused(String songs);
 
+  /// No description provided for @lyricsLabelTagKaraoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics in tag · Karaoke'**
+  String get lyricsLabelTagKaraoke;
+
   /// No description provided for @lyricsLabelTagSynced.
   ///
   /// In en, this message translates to:
@@ -11435,6 +11441,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics in tag · Plain'**
   String get lyricsLabelTagPlain;
+
+  /// No description provided for @lyricsLabelLrcKaraoke.
+  ///
+  /// In en, this message translates to:
+  /// **'LRC file · Karaoke'**
+  String get lyricsLabelLrcKaraoke;
 
   /// No description provided for @lyricsLabelLrcSynced.
   ///
@@ -11874,6 +11886,12 @@ abstract class AppLocalizations {
   /// **'Don’t show lyrics'**
   String get lyricsChoiceOff;
 
+  /// No description provided for @lyricsChoiceSubTagKaraoke.
+  ///
+  /// In en, this message translates to:
+  /// **'In tag · Karaoke'**
+  String get lyricsChoiceSubTagKaraoke;
+
   /// No description provided for @lyricsChoiceSubTagSynced.
   ///
   /// In en, this message translates to:
@@ -11885,6 +11903,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In tag · Plain'**
   String get lyricsChoiceSubTagPlain;
+
+  /// No description provided for @lyricsChoiceSubLrcKaraoke.
+  ///
+  /// In en, this message translates to:
+  /// **'LRC file · Karaoke'**
+  String get lyricsChoiceSubLrcKaraoke;
 
   /// No description provided for @lyricsChoiceSubLrcSynced.
   ///
@@ -12407,6 +12431,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The lyrics sources are paused until {time}: the server reported too many requests. Hilody searches again then.'**
   String lyricsPausedMessage(String time);
+
+  /// No description provided for @lyricsKindKaraoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Karaoke'**
+  String get lyricsKindKaraoke;
 
   /// No description provided for @lyricsKindSynced.
   ///

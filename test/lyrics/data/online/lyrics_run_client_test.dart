@@ -88,7 +88,7 @@ void main() {
         'search',
         RunOk(searchAnswer([searchItem()]).outputJson, fetchFailure: sticky),
       );
-      expect(await search(), isA<SourceOk<Object?>>());
+      expect(((await search()) as SourceOk).partial, isTrue);
       runner.answer(
         _id,
         'lyrics',
@@ -98,7 +98,9 @@ void main() {
           rateLimitSeen: const Duration(seconds: 5),
         ),
       );
-      expect(await lyrics(), isA<SourceOk<Object?>>());
+      expect(((await lyrics()) as SourceOk).partial, isTrue);
+      runner.answer(_id, 'lyrics', lyricsAnswer(plain: 'words'));
+      expect(((await lyrics()) as SourceOk).partial, isFalse);
     });
 
     test('script errors', () async {

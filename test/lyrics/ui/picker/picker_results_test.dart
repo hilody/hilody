@@ -13,6 +13,7 @@ import '../lyrics_spinner_finders.dart';
 import 'picker_harness.dart';
 
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_output_reader.dart';
 
 SearchScript _script() => SearchScript()
   ..enabled = ['lrclib', 'netease']
@@ -108,6 +109,41 @@ void main() {
         expect(find.widgetWithText(TextField, 'Song Singer'), findsOneWidget);
         expect(find.text('Plain'), findsOneWidget);
         expect(find.text('Synced'), findsNothing);
+      });
+
+      testWidgets('word times make a result "Karaoke", broken ones do not', (
+        tester,
+      ) async {
+        const broken =
+            '[00:05.00]<00:09.00>a <00:01.00>b<00:10.00>\n'
+            '[00:11.00]<00:15.00>c <00:12.00>d<00:16.00>';
+        await openPicker(
+          tester,
+          script: SearchScript()
+            ..answers['*'] = {
+              'lrclib': results([
+                candidate(
+                  'lrclib',
+                  'w',
+                  body: lyricsBodyOf(
+                    '[00:01.00]<00:01.00>hel <00:01.50>lo<00:02.00>',
+                    'lrc',
+                  ),
+                ),
+                candidate('lrclib', 'b', body: lyricsBodyOf(broken, 'lrc')),
+              ]),
+            },
+          overrides: _sources(),
+          size: size,
+        );
+        await settle(tester);
+        expect(find.text('Karaoke'), findsOneWidget);
+        expect(find.text('Synced'), findsOneWidget);
+        if (name == 'mobile') {
+          await tester.tap(find.text('Song w'));
+          await settle(tester);
+          expect(find.textContaining('· Karaoke ·'), findsOneWidget);
+        }
       });
 
       testWidgets('loading: every source says it is being searched', (

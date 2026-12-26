@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:hilody/src/lyrics/data/online/store_result.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/playing_run.dart';
 import 'package:hilody/src/lyrics/domain/online/playing_source_info.dart';
@@ -43,7 +44,7 @@ PlayingSourceInfo _row(
   PlayingRowState state, {
   String name = 'ZingMP3',
   bool selected = false,
-  bool synced = true,
+  LyricsKind kind = LyricsKind.synced,
   bool instrumental = false,
   Duration? duration = const Duration(minutes: 3, seconds: 20),
   PlayingRunFailure? failure,
@@ -52,7 +53,7 @@ PlayingSourceInfo _row(
   name: name,
   state: state,
   selected: selected,
-  synced: synced,
+  kind: kind,
   instrumental: instrumental,
   duration: duration,
   failure: failure,
@@ -149,10 +150,19 @@ void main() {
           expect(find.byType(SnackBar), findsNothing);
         });
 
+        testWidgets('found, with word times', (tester) async {
+          await open(
+            tester,
+            _row(PlayingRowState.found, kind: LyricsKind.karaoke),
+          );
+          expect(find.text('Karaoke · 3:20'), findsOneWidget);
+          expect(find.textContaining('Synced'), findsNothing);
+        });
+
         testWidgets('found, plain, no length known', (tester) async {
           await open(
             tester,
-            _row(PlayingRowState.found, synced: false, duration: null),
+            _row(PlayingRowState.found, kind: LyricsKind.plain, duration: null),
           );
           expect(find.text('Plain'), findsOneWidget);
         });

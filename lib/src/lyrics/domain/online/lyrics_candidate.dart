@@ -1,3 +1,4 @@
+import '../lyrics.dart';
 import '../reading/lyrics_reading.dart';
 
 /// What to look for: the tags of a song, or the free text of the manual
@@ -31,6 +32,7 @@ class LyricsBody {
     this.syncedLrc,
     this.plain,
     this.instrumental = false,
+    this.wordTimed = false,
     this.romanizedText,
     this.romanizedLanguage,
     this.reading,
@@ -41,6 +43,9 @@ class LyricsBody {
 
   /// The plugin says the song has no words.
   final bool instrumental;
+
+  /// [syncedLrc] has word times; found when the plugin's answer is read.
+  final bool wordTimed;
 
   /// Cleaned romanized LRC or plain text returned by the plugin, stored in
   /// `romanized_text`. Null when absent, malformed, or misaligned.
@@ -53,6 +58,9 @@ class LyricsBody {
   /// Sanitized [LyricsReading] built from the plugin's `romanized` and/or
   /// `ruby` output.
   final LyricsReading? reading;
+
+  LyricsKind get kind =>
+      LyricsKind.of(synced: syncedLrc != null, wordTimed: wordTimed);
 
   bool get hasLyrics => syncedLrc != null || plain != null;
 

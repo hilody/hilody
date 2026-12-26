@@ -3,10 +3,13 @@ import 'lyrics_status.dart';
 
 /// One-word description of a track's lyrics, for subtitles and labels.
 enum LyricsSummary {
+  tagKaraoke,
   tagSynced,
   tagPlain,
+  lrcKaraoke,
   lrcSynced,
   lrcPlain,
+  onlineKaraoke,
   onlineSynced,
   onlinePlain,
   instrumental,
@@ -18,13 +21,16 @@ enum LyricsSummary {
 }
 
 LyricsSummary summaryOfLyrics(Lyrics lyrics) =>
-    switch ((lyrics.origin, lyrics.synced)) {
-      (LyricsOrigin.tag, true) => LyricsSummary.tagSynced,
-      (LyricsOrigin.tag, false) => LyricsSummary.tagPlain,
-      (LyricsOrigin.lrc, true) => LyricsSummary.lrcSynced,
-      (LyricsOrigin.lrc, false) => LyricsSummary.lrcPlain,
-      (LyricsOrigin.online, true) => LyricsSummary.onlineSynced,
-      (LyricsOrigin.online, false) => LyricsSummary.onlinePlain,
+    switch ((lyrics.origin, lyrics.kind)) {
+      (LyricsOrigin.tag, LyricsKind.karaoke) => LyricsSummary.tagKaraoke,
+      (LyricsOrigin.tag, LyricsKind.synced) => LyricsSummary.tagSynced,
+      (LyricsOrigin.tag, LyricsKind.plain) => LyricsSummary.tagPlain,
+      (LyricsOrigin.lrc, LyricsKind.karaoke) => LyricsSummary.lrcKaraoke,
+      (LyricsOrigin.lrc, LyricsKind.synced) => LyricsSummary.lrcSynced,
+      (LyricsOrigin.lrc, LyricsKind.plain) => LyricsSummary.lrcPlain,
+      (LyricsOrigin.online, LyricsKind.karaoke) => LyricsSummary.onlineKaraoke,
+      (LyricsOrigin.online, LyricsKind.synced) => LyricsSummary.onlineSynced,
+      (LyricsOrigin.online, LyricsKind.plain) => LyricsSummary.onlinePlain,
     };
 
 LyricsSummary summaryOf(TrackLyrics lyrics) => switch (lyrics) {

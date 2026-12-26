@@ -1,6 +1,8 @@
 {
+  "lyricsLabelTagKaraoke": "Lyrics in tag · Karaoke",
   "lyricsLabelTagSynced": "Lyrics in tag · Synced",
   "lyricsLabelTagPlain": "Lyrics in tag · Plain",
+  "lyricsLabelLrcKaraoke": "LRC file · Karaoke",
   "lyricsLabelLrcSynced": "LRC file · Synced",
   "lyricsLabelLrcPlain": "LRC file · Plain",
   "lyricsLabelOff": "Lyrics off",
@@ -104,8 +106,10 @@
   "lyricsChoiceFile": "Lyrics in file",
   "lyricsChoiceFileNone": "No lyrics in the file",
   "lyricsChoiceOff": "Don’t show lyrics",
+  "lyricsChoiceSubTagKaraoke": "In tag · Karaoke",
   "lyricsChoiceSubTagSynced": "In tag · Synced",
   "lyricsChoiceSubTagPlain": "In tag · Plain",
+  "lyricsChoiceSubLrcKaraoke": "LRC file · Karaoke",
   "lyricsChoiceSubLrcSynced": "LRC file · Synced",
   "lyricsChoiceSubLrcPlain": "LRC file · Plain",
   "lyricsFindOnline": "Find lyrics online…",
@@ -273,6 +277,7 @@
       }
     }
   },
+  "lyricsKindKaraoke": "Karaoke",
   "lyricsKindSynced": "Synced",
   "lyricsKindPlain": "Plain",
   "lyricsOnlineLabel": "{plugin} · {kind}",

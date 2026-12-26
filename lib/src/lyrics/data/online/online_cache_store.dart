@@ -157,11 +157,38 @@ class OnlineCacheStore {
           ))
           .go();
 
-  /// "Xoá lời đã lưu": drops everything cached for [providerId]; returns how
-  /// many rows went.
-  Future<int> deleteByProvider(String providerId) => (_db.delete(
-    _db.onlineLyrics,
-  )..where((t) => t.providerId.equals(providerId))).go();
+  /// The plugins that already had no word times for [cacheKey], however long
+  /// ago ([readFresh] drops old "not found" rows; these marks do not expire).
+  Future<Set<String>> wordMarks(String cacheKey) async {
+    final rows =
+        await (_db.select(_db.onlineLyrics)..where(
+              (t) =>
+                  t.cacheKey.equals(cacheKey) &
+                  t.providerId.like('$wordTimesMarkPrefix%'),
+            ))
+            .get();
+    return {
+      for (final r in rows) r.providerId.substring(wordTimesMarkPrefix.length),
+    };
+  }
+
+  /// Records that [installId] has no word times for [cacheKey].
+  Future<void> markWordsAsked(
+    String cacheKey,
+    String installId, {
+    required int now,
+  }) => putNotFound(cacheKey, '$wordTimesMarkPrefix$installId', now: now);
+
+  /// "Xoá lời đã lưu": drops everything cached for [providerId], its word
+  /// marks too; returns how many rows went.
+  Future<int> deleteByProvider(String providerId) =>
+      (_db.delete(_db.onlineLyrics)..where(
+            (t) => t.providerId.isIn([
+              providerId,
+              '$wordTimesMarkPrefix$providerId',
+            ]),
+          ))
+          .go();
 
   /// Rows holding a result and their text + reading size in UTF-8 bytes, per
   /// plugin. "Not found" rows are not counted: they hold no lyrics.

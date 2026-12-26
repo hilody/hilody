@@ -8700,10 +8700,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricsLabelTagKaraoke => 'Lyrics in tag · Karaoke';
+
+  @override
   String get lyricsLabelTagSynced => 'Lyrics in tag · Synced';
 
   @override
   String get lyricsLabelTagPlain => 'Lyrics in tag · Plain';
+
+  @override
+  String get lyricsLabelLrcKaraoke => 'LRC file · Karaoke';
 
   @override
   String get lyricsLabelLrcSynced => 'LRC file · Synced';
@@ -8948,10 +8954,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsChoiceOff => 'Don’t show lyrics';
 
   @override
+  String get lyricsChoiceSubTagKaraoke => 'In tag · Karaoke';
+
+  @override
   String get lyricsChoiceSubTagSynced => 'In tag · Synced';
 
   @override
   String get lyricsChoiceSubTagPlain => 'In tag · Plain';
+
+  @override
+  String get lyricsChoiceSubLrcKaraoke => 'LRC file · Karaoke';
 
   @override
   String get lyricsChoiceSubLrcSynced => 'LRC file · Synced';
@@ -9279,6 +9291,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String lyricsPausedMessage(String time) {
     return 'The lyrics sources are paused until $time: the server reported too many requests. Hilody searches again then.';
   }
+
+  @override
+  String get lyricsKindKaraoke => 'Karaoke';
 
   @override
   String get lyricsKindSynced => 'Synced';

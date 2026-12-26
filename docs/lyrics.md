@@ -394,6 +394,12 @@ the previous availability. Errors are reported through `DictStatus`.
   (`packages/hilody_ui/lib/src/widgets/media/k_lyrics_metrics.dart`) compute
   responsive line size and padding; `lib/src/lyrics/` uses no `LayoutBuilder`
   (shell widgets outside `lyrics/` do).
+- **Kind label (`LyricsKind`, `lyrics/domain/lyrics.dart`):** every place that
+  names the kind of a text says one of "Karaoke" (synced, at least one line with
+  word times after parsing), "Đồng bộ" or "Thường" (`onlineKindLabel`). A
+  search result learns it when the plugin's answer is read
+  (`LyricsBody.wordTimed`). It is a label only: scrolling and seeking follow
+  `synced`.
 - **Synced scrolling (`synced_lyrics_view.dart`, `synced_lyrics_scroll.dart`):**
   - `super_sliver_list` (`SuperListView` + `ListController`) is confined to
     synced lyrics so thousand-line files jump to unbuilt lines without building
