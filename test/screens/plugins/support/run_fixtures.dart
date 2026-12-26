@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:hilody/src/platform/domain/file_manager.dart';
@@ -68,7 +67,6 @@ class RunState {
     this.pausedUntil,
     this.pauses,
     this.summaryOf,
-    this.sources = const [],
     FakeDataOps? ops,
     FakeFileManager? files,
   }) : ops = ops ?? FakeDataOps(),
@@ -85,7 +83,6 @@ class RunState {
 
   /// Replaces the fixed log summary (to count reads).
   final Future<PluginLogSummary> Function(String installId)? summaryOf;
-  final List<LyricsSource> sources;
   final FakeDataOps ops;
   final FakeFileManager files;
 
@@ -112,18 +109,10 @@ class RunState {
       pluginPausesProvider.overrideWithValue(pauses!)
     else
       pluginPauseProvider.overrideWith((ref, id) => pausedUntil),
-    lyricsSourcesProvider.overrideWithValue(sources),
+    lyricsSourcesProvider.overrideWithValue(const []),
     streamingLyricsSourcesProvider.overrideWithValue(const {}),
   ];
 }
-
-LyricsSource lyricsSource(String id, {bool enabled = true}) => LyricsSource(
-  id: id,
-  name: id,
-  version: 1,
-  origin: LyricsSourceOrigin.repo,
-  enabled: enabled,
-);
 
 /// An entry of the log, [ago] before now.
 RunLogEvent logEvent({
