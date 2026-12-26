@@ -480,4 +480,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(host.phases.last, KMorphPhase.strip);
   });
+
+
+  testWidgets('a strip removed while shrinking leaves the frame as it is', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    host.sheet.minimize();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final before = _frame(tester);
+
+    host.strip.value = false;
+    await tester.pump();
+    expect(_frame(tester).width, moreOrLessEquals(before.width, epsilon: 5));
+    expect(_frame(tester).height, moreOrLessEquals(before.height, epsilon: 5));
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.strip);
+
+    // The page then comes back up at full width.
+    host.sheet.expand();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(_frame(tester).width, 400);
+    await tester.pumpAndSettle();
+  });
 }

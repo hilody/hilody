@@ -258,9 +258,13 @@ class KMorphSheetState extends State<KMorphSheet>
   /// Opens the page from the strip, or back up from wherever it is.
   void expand() {
     if (!_usable || _phase == KMorphPhase.full) return;
+    // With no strip left there is no shape to grow from.
+    if (_phase == KMorphPhase.closed ||
+        _phase == KMorphPhase.strip && widget.strip == null) {
+      _m0 = _mTo = 0;
+    }
     if (_phase == KMorphPhase.closed) {
       _bottom = true;
-      _m0 = _mTo = 0;
       _anim.value = 0;
     }
     _go(1);
@@ -401,7 +405,7 @@ class KMorphSheetState extends State<KMorphSheet>
     final full = _phase == KMorphPhase.full;
     final slot = _slot;
     final top = slot.top * (1 - _anim.value);
-    final m = widget.strip == null ? 0.0 : _m;
+    final m = _m;
     final place = _place;
     double ramp(double value, double over) => (value / over).clamp(0.0, 1.0);
     final frame = Rect.fromLTRB(
