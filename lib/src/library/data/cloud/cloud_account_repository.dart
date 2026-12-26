@@ -278,7 +278,7 @@ class CloudAccountRepository {
     String displayName, {
     CancelToken? cancel,
   }) async => (await _keepSignIn(
-    connections.usable(kind),
+    connections.source(kind),
     auth,
     cancel ?? defaultCancel,
     displayName: displayName,
@@ -287,6 +287,10 @@ class CloudAccountRepository {
   /// Gives the account [uid] the new session [auth], signed out like the one of
   /// [addSignedIn] when it is not kept. False when the sign-in is of someone
   /// else.
+  ///
+  /// [uid] must be an account that was added. For any other the kind of source,
+  /// and so how to sign [auth] out, is unknown: it throws a [StateError] and the
+  /// session stays alive.
   Future<bool> signInAgain(
     String uid,
     Map<String, Object?> auth, {
@@ -295,7 +299,7 @@ class CloudAccountRepository {
     final row = await accounts.find(uid);
     if (row == null) throw StateError('Unknown cloud account');
     final result = await _keepSignIn(
-      connections.usable(row.source.kind),
+      connections.source(row.source.kind),
       auth,
       cancel ?? defaultCancel,
       only: uid,
@@ -368,6 +372,8 @@ class CloudAccountRepository {
     var kept = false;
     var checkRuns = false;
     try {
+      // In here, so that a refused session is signed out too.
+      connections.usable(source.kind);
       final checked = _openCheck(
         source.kind,
         _normalized(source, ''),

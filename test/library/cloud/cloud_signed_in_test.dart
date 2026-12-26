@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
@@ -492,6 +493,28 @@ void main() {
     expect((await app.row()).deletedAt, isNotNull);
     expect(app.secrets.entries, isEmpty);
     expect(app.server.signedOut, ['two']);
+  });
+
+  test('a sign-in that the licence refuses is signed out', () async {
+    final app = _App(locked: true);
+    final id = await addSource(
+      app.db,
+      kind: 'fake-login',
+      uid: 'acc',
+      root: '',
+    );
+    await addMount(app.db, id, root: '');
+    final blocked = throwsA(isA<CloudSourceBlocked>());
+
+    await expectLater(app.add('one'), blocked);
+    await expectLater(
+      app.repo.signInAgain('acc', {'token': 'two', 'who': 'ann'}),
+      blocked,
+    );
+
+    expect(app.server.signedOut, ['one', 'two']);
+    expect(app.secrets.entries, isEmpty);
+    await app.settled();
   });
 
   test('a sign-in again that is not stored keeps the old session', () async {
