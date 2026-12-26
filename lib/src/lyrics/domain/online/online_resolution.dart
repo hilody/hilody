@@ -43,8 +43,8 @@ class LyricsResolution {
   /// Open sources to ask, in the user's order: not closed by a cache row, not
   /// paused, not in backoff, not needing configuration. Non-empty when a
   /// lookup has to start: [state] is [LyricsSearching], or cached lyrics are
-  /// on screen and a source that can still improve them is to ask (any source
-  /// over plain lyrics, the track's own source above synced ones).
+  /// on screen and a source that can still improve them is to ask (plain
+  /// lyrics, or timed ones of another or unknown length).
   final List<String> sourcesToAsk;
 
   bool get needsLookup => sourcesToAsk.isNotEmpty;
@@ -114,13 +114,11 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// 4. [local] lyrics.
 /// 4b. [sourcesLoaded] false: [LyricsLoading] (the plugin list or a plugin's
 ///    configuration is not known yet; nothing is asked).
-/// 5. a cached result of a known source (synced text, else any text, else
-///    the instrumental flag; sources in order within each; a duration further
-///    than [maxDurationDelta] from [trackDuration] ignored). It is shown
-///    whatever is still to ask and the state is never [LyricsSearching]:
-///    [openSources] says which sources are still asked, over plain lyrics all
-///    of them (except those that [resting] holds back), over synced or
-///    instrumental ones the track's own source when it is above them.
+/// 5. a cached result of a known source ([lyricsFromCache]: the best rank,
+///    then the one saved first). It is shown whatever is still to ask and the
+///    state is never [LyricsSearching]: [openSources] says which sources are
+///    still asked: none over synced or instrumental results of this recording,
+///    else all of them (except those that [resting] holds back).
 /// 6. no source at all: [LyricsNoSource]; [autoOn] false: [LyricsNone] (auto
 ///    off).
 /// 7. nothing eligible ([openSources]): the own source held back until
@@ -205,6 +203,7 @@ LyricsResolution resolveTrackLyrics({
       sources: sources,
       cache: cache,
       autoSearchable: autoSearchable,
+      trackDuration: trackDuration,
       now: now,
       started: started,
       backoff: backoff,
@@ -311,6 +310,7 @@ LyricsResolution _cachedResolution(
   required List<LyricsSource> sources,
   required List<OnlineCacheEntry> cache,
   required bool autoSearchable,
+  required Duration? trackDuration,
   required DateTime now,
   required bool started,
   required Map<String, SourceBackoff> backoff,
@@ -326,6 +326,7 @@ LyricsResolution _cachedResolution(
     rejected: rejected,
     searchable: autoSearchable,
     shown: cached,
+    trackDuration: trackDuration,
     resting: resting,
     started: started,
   );
