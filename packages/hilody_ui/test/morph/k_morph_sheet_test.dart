@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -638,5 +640,57 @@ void main() {
 
     final once = await topAfterShrinking(again: false);
     expect(await topAfterShrinking(again: true), once);
+  });
+
+  testWidgets('a tap on a moving page lets it go where it was going', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    Future<void> tapMoving() async {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(host.phases.last, KMorphPhase.moving);
+      await tester.tapAt(const Offset(200, 700));
+      await tester.pumpAndSettle();
+    }
+
+    // The first open.
+    host.page.value = false;
+    await tester.pumpAndSettle();
+    host.page.value = true;
+    await tester.pump();
+    await tapMoving();
+    expect(host.phases.last, KMorphPhase.full);
+
+    host.sheet.minimize();
+    await tester.pump();
+    await tapMoving();
+    expect(host.phases.last, KMorphPhase.strip);
+
+    host.sheet.expand();
+    await tester.pump();
+    await tapMoving();
+    expect(host.phases.last, KMorphPhase.full);
+
+    unawaited(host.sheet.close());
+    await tester.pump();
+    await tapMoving();
+    expect(host.phases.last, KMorphPhase.closed);
+  });
+
+  testWidgets('without a strip a tap does not close an opening page', (
+    tester,
+  ) async {
+    final host = await _pump(tester, strip: false);
+    host.page.value = false;
+    await tester.pumpAndSettle();
+    host.page.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tapAt(const Offset(200, 700));
+    await tester.pumpAndSettle();
+
+    expect(host.phases.last, KMorphPhase.full);
+    expect(host.closingAfter, isEmpty);
   });
 }

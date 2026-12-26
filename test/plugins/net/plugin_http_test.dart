@@ -27,6 +27,7 @@ void main() {
       'inner.test': ['10.1.2.3'],
       'loop.test': ['127.0.0.1'],
       'mapped.test': ['::ffff:127.0.0.1'],
+      'public.test': [fakePublicIp],
     });
   });
 
@@ -46,9 +47,10 @@ void main() {
     String path = '/',
     Map<String, String> headers = const {},
     List<int> body = const [],
+    String scheme = 'https',
   }) => PluginHttpRequest(
     method: method,
-    url: Uri.parse('https://$host:${tls.port}$path'),
+    url: Uri.parse('$scheme://$host:${tls.port}$path'),
     headers: headers,
     body: Uint8List.fromList(body),
   );
@@ -339,47 +341,74 @@ void main() {
     });
   });
 
-  group('public only', () {
+  group('plain http only to the local network', () {
+    for (final host in ['public.test', '8.8.8.8']) {
+      test('$host is refused after the lookup and never dialed', () async {
+        var sent = 0;
+        expect(
+          await failed(
+            client().send(
+              request(host: host, scheme: 'http'),
+              deadline: deadline,
+              onSending: () => sent++,
+            ),
+          ),
+          PluginHttpFailure.blockedAddress,
+        );
+        expect(sent, 0);
+        expect(dialer.dialed, isEmpty);
+      });
+    }
+
     for (final host in [
       'inner.test',
       'loop.test',
       'mixed.test',
       'mapped.test',
+      '10.0.0.1',
     ]) {
-      test('$host is refused after the lookup and never dialed', () async {
-        expect(
-          await failed(client().send(request(host: host), deadline: deadline)),
-          PluginHttpFailure.blockedAddress,
-        );
-        expect(resolver.lookups, [host]);
-        expect(dialer.dialed, isEmpty);
-        expect(tls.requests, isEmpty);
-      });
-
-      test('$host refused never reports a send', () async {
-        var sent = 0;
-        await failed(
+      test('$host is dialed on its local address only', () async {
+        final plain = await TestServer.start();
+        addTearDown(plain.close);
+        plain.handler = (r) async => r.response.close();
+        dialer = RecordingDialer((_, _) => plain.port);
+        await ok(
           client().send(
-            request(host: host),
+            request(host: host, scheme: 'http'),
             deadline: deadline,
-            onSending: () => sent++,
           ),
         );
-        expect(sent, 0);
+        expect(dialer.dialed, hasLength(1));
+        expect(dialer.dialed.single.address, isNot(fakePublicIp));
       });
     }
 
-    test('an IP literal is judged without a lookup', () async {
-      expect(
-        await failed(
-          client().send(request(host: '10.0.0.1'), deadline: deadline),
+    test('a skipped public address does not hide an unreachable one', () async {
+      resolver.answers['both.test'] = [
+        '192.168.1.2',
+        '2606:2800:220:1:248:1893:25c8:1946',
+      ];
+      final failure = await failed(
+        PluginHttpClient(
+          resolver: resolver.call,
+          dialer: (_, _) =>
+              Future.error(SocketException('x', osError: OSError('x', 113))),
+        ).send(
+          request(host: 'both.test', scheme: 'http'),
+          deadline: deadline,
         ),
-        PluginHttpFailure.blockedAddress,
       );
-      expect(resolver.lookups, isEmpty);
-      expect(dialer.dialed, isEmpty);
+      expect(failure, PluginHttpFailure.unreachable);
     });
 
+    test('https may reach a private address', () async {
+      resolver.answers['repo.example.test'] = ['10.1.2.3'];
+      await ok(client().send(request(), deadline: deadline));
+      expect(dialer.dialed.single.address, '10.1.2.3');
+    });
+  });
+
+  group('failures', () {
     test('an unknown name is unreachable (the lookup failed)', () async {
       expect(
         await failed(

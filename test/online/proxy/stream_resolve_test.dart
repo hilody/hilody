@@ -15,13 +15,11 @@ import '../../support/async_settle.dart';
 
 const _id = 'inst';
 
-InstallView _view(List<String> hosts) => InstallView(
+const _view = InstallView(
   installId: _id,
   name: 'Audius',
   installedAt: 1,
   account: null,
-  manifestHosts: hosts.toSet(),
-  consentedHosts: hosts.toSet(),
 );
 
 void main() {
@@ -37,12 +35,11 @@ void main() {
     cancel = RunCancel();
   });
 
-  Future<ResolveResult> resolve(
-    List<String> hosts, {
+  Future<ResolveResult> resolve({
     Duration deadline = const Duration(seconds: 26),
   }) => resolveStream(
     client,
-    _view(hosts),
+    _view,
     'item',
     cancel: cancel,
     deadline: deadline,
@@ -56,25 +53,13 @@ void main() {
 
   test('an allowed answer resolves', () async {
     runner.answer(_id, 'stream', RunOk(fixture('audius')));
-    final r = await resolve(['creatornode.audius.co']);
+    final r = await resolve();
     expect((r as ResolvedStream).answer.url.host, 'creatornode.audius.co');
-  });
-
-  test('an undeclared host is blocked-host', () async {
-    runner.answer(_id, 'stream', RunOk(fixture('audius')));
-    final f = failure(await resolve(['other.example.com']));
-    expect(f.kind, RemoteFailureKind.track);
-    expect(f.code, 'blocked-host');
-    expect(f.installId, _id);
-    expect(f.sourceName, 'Audius');
   });
 
   test('a webm answer is allowed, a transport stream is unsupported', () async {
     runner.answer(_id, 'stream', RunOk(fixture('youtube')));
-    expect(
-      await resolve(['rr1---sn-fixture.googlevideo.com']),
-      isA<ResolvedStream>(),
-    );
+    expect(await resolve(), isA<ResolvedStream>());
     runner.answer(
       _id,
       'stream',
@@ -85,26 +70,17 @@ void main() {
         }),
       ),
     );
-    expect(
-      failure(await resolve(['cdn.example.com'])).code,
-      'format-unsupported',
-    );
+    expect(failure(await resolve()).code, 'format-unsupported');
   });
 
   test('a plugin timeout is busy', () async {
     runner.answer(_id, 'stream', const RunFailed(RunFailReason.timeout));
-    expect(
-      failure(await resolve(['a.example.com'])).kind,
-      RemoteFailureKind.busy,
-    );
+    expect(failure(await resolve()).kind, RemoteFailureKind.busy);
   });
 
   test('auth is authRequired', () async {
     runner.answer(_id, 'stream', const RunScriptError(RunErrorKind.auth, 'no'));
-    expect(
-      failure(await resolve(['a.example.com'])).kind,
-      RemoteFailureKind.authRequired,
-    );
+    expect(failure(await resolve()).kind, RemoteFailureKind.authRequired);
   });
 
   test('a 429 is rateLimited with until', () async {
@@ -117,7 +93,7 @@ void main() {
         retryAfter: Duration(seconds: 30),
       ),
     );
-    final f = failure(await resolve(['a.example.com']));
+    final f = failure(await resolve());
     expect(f.kind, RemoteFailureKind.rateLimited);
     expect(f.until, clock.now().add(const Duration(seconds: 30)));
   });
@@ -132,17 +108,12 @@ void main() {
         fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
       ),
     );
-    expect(
-      failure(await resolve(['a.example.com'])).kind,
-      RemoteFailureKind.offline,
-    );
+    expect(failure(await resolve()).kind, RemoteFailureKind.offline);
   });
 
   test('the deadline cancels the run and is busy timeout', () async {
     runner.blockUntilCancelled(_id, 'stream');
-    final pending = resolve([
-      'a.example.com',
-    ], deadline: const Duration(seconds: 5));
+    final pending = resolve(deadline: const Duration(seconds: 5));
     await until(
       () => runner.callsOf(_id, 'stream') == 1 && clock.pendingTimers > 0,
       what: 'the run to start under its deadline timer',
@@ -157,7 +128,7 @@ void main() {
 
   test('a caller cancel is abandoned and records nothing', () async {
     runner.blockUntilCancelled(_id, 'stream');
-    final pending = resolve(['a.example.com']);
+    final pending = resolve();
     await until(
       () => runner.callsOf(_id, 'stream') == 1,
       what: 'the run to start',

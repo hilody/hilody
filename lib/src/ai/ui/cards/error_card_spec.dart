@@ -22,16 +22,12 @@ class ErrorCardSpec {
 class ErrorCardNames {
   const ErrorCardNames({
     required this.plugin,
-    this.host,
     this.model,
     this.code = 'server',
   });
 
   /// The chat plugin's name, or the generic "Plugin" when it is gone.
   final String plugin;
-
-  /// The host a network or permission card names, when known.
-  final String? host;
 
   /// The model of the failed message.
   final String? model;
@@ -59,12 +55,11 @@ ErrorCardSpec? errorCardSpec(
     case ChatCardKind.limitReached:
       return null;
     case ChatCardKind.network:
-      final host = names.host;
+      // No host: the server that did not answer is often one the user typed,
+      // not the plugin's first declared host.
       return ErrorCardSpec(
         icon: KIcons.errorCircle,
-        title: host == null
-            ? l10n.aiChatErrNetworkTitleNoHost
-            : l10n.aiChatErrNetworkTitle(host),
+        title: l10n.aiChatErrNetworkTitle,
         body: l10n.aiChatErrNetworkBody,
       );
     case ChatCardKind.rateLimited:
@@ -140,12 +135,10 @@ ErrorCardSpec? errorCardSpec(
         body: l10n.aiChatErrEmptyBody(model),
       );
     case ChatCardKind.hostNotAllowed:
-      final host = names.host;
+      // No host, for the same reason as the network card.
       return ErrorCardSpec(
         icon: KIcons.online,
-        title: host == null
-            ? l10n.aiChatErrHostTitleNoHost
-            : l10n.aiChatErrHostTitle(host),
+        title: l10n.aiChatErrHostTitle,
         body: l10n.aiChatErrHostBody,
       );
     case ChatCardKind.pluginUpdated:

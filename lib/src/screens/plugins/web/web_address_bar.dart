@@ -12,6 +12,7 @@ class WebAddressBar extends StatelessWidget {
     required this.url,
     required this.secure,
     required this.editing,
+    required this.focusNode,
     required this.onEdit,
     required this.onSubmit,
     required this.onDone,
@@ -22,6 +23,9 @@ class WebAddressBar extends StatelessWidget {
   /// Whether the connection to [url] is encrypted and trusted.
   final bool secure;
   final TextEditingController? editing;
+
+  /// The field's focus; whoever sets [editing] asks for it.
+  final FocusNode focusNode;
 
   /// Null while the address cannot be changed.
   final VoidCallback? onEdit;
@@ -121,7 +125,7 @@ class WebAddressBar extends StatelessWidget {
                   // reuse-ok: raw-text-field: a borderless line inside the 40 dp address pill; both shared fields draw their own box
                   child: TextField(
                     controller: controller,
-                    autofocus: true,
+                    focusNode: focusNode,
                     autocorrect: false,
                     enableSuggestions: false,
                     keyboardType: TextInputType.url,

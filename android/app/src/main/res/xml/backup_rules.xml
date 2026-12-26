@@ -2,6 +2,10 @@
 <!-- Android 11 and older auto backup. The device id must be new on a restored phone; custom cover images could pass the 25 MB backup quota (rows restore, the automatic cover shows until the user picks again). Plugin and skin packages are left out: the database restores the installed lists and each repository package installs again from its source; plugin logs are not worth backing up. Reading dictionaries (about 40 MB each) are left out for the quota and download again. Local copies of remote songs are left out too: they are large and download again. The in-app web page's data (app_webview: cookies, sign-ins) stays on this phone. -->
 <full-backup-content>
     <exclude domain="file" path="data/device_id"/>
+    <!-- Cloud logins are encrypted with a key that stays on this phone. -->
+    <exclude domain="sharedpref" path="hilody_sessions.xml"/>
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage:hilody_sessions.xml"/>
+    <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:hilody_sessions.xml"/>
     <!-- Sign-in files belong to one install. -->
     <exclude domain="file" path="data/account"/>
     <exclude domain="file" path="data/custom_covers"/>

@@ -59,9 +59,7 @@ void main() {
 
     tester.testTextInput.log.clear();
     await tester.dragFrom(_bar(tester), const Offset(0, 300));
-    // Closed while it slides, not after.
     await tester.pump();
-    expect(rig.web.log, contains('stopLoading'));
     expect(
       tester.testTextInput.log.map((c) => c.method),
       contains('TextInput.hide'),
@@ -106,10 +104,56 @@ void main() {
 
     await tester.dragFrom(_bar(tester), const Offset(0, 500));
     await rig.settle();
+    await tester.dragFrom(
+      tester.getCenter(byIconButton('Close')),
+      const Offset(0, 500),
+    );
+    await rig.settle();
 
     expect(tester.getTopLeft(find.byType(AppBar)).dy, 0);
     expect(find.byType(TextField), findsOneWidget);
     expect(rig.web.log, isNot(contains('load about:blank')));
+  });
+
+  // A WebView or a button that holds the focus makes autofocus do nothing.
+  testWidgets('a tap on the address focuses it though another has the focus', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    void takeFocus() => Focus.of(
+      tester.element(
+        find.descendant(of: byIconButton('Close'), matching: find.byType(Icon)),
+      ),
+    ).requestFocus();
+    takeFocus();
+    await tester.pump();
+
+    await tester.tap(find.textContaining('example.com'));
+    await rig.settle();
+
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    takeFocus();
+    await rig.settle();
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('✕ ends the page only once it has slid away', (tester) async {
+    final rig = await open(tester);
+
+    await tester.tap(byIconButton('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(find.byType(AppBar)).dy, greaterThan(0));
+    expect(rig.web.log, isNot(contains('stopLoading')));
+
+    await rig.settle();
+    expect(
+      rig.web.log,
+      containsAllInOrder(['stopLoading', 'load about:blank', 'dispose']),
+    );
   });
 
   testWidgets('a process that dies under the finger closes the page', (

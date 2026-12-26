@@ -46,7 +46,7 @@ class BrowseSongActions {
 /// order:
 ///
 /// - Group 2 (Save): "Add to library" when [library] is outside or unknown
-///   (dimmed when unknown).
+///   (dimmed when unknown), then [keep].
 /// - Group 3b (Go to + Copy): [goTo] and [copy].
 /// - Group 4 (Advanced ›): A1 [source], A4 "Remove from library" when
 ///   [library] is inside.
@@ -62,6 +62,7 @@ MenuSpec buildBrowseSongMenu({
   required BrowseLibraryState library,
   required BrowseSongActions actions,
   List<MenuItemSpec> source = const [],
+  List<MenuItemSpec> keep = const [],
 }) {
   final goResult = buildGoToRow(l10n, goTo);
   final copyResult = buildCopyRow(l10n, copy);
@@ -93,6 +94,7 @@ MenuSpec buildBrowseSongMenu({
         enabled: !unknown,
         action: unknown ? null : MenuAction.run(actions.addToLibrary),
       ),
+    ...keep,
   ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 

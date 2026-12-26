@@ -435,7 +435,9 @@ class WebViewSession extends ChangeNotifier {
     return PlatformInAppWebViewWidget(
       PlatformInAppWebViewWidgetCreationParams(
         initialSettings: InAppWebViewSettings(
-          useHybridComposition: true,
+          // Drawn through a texture: a dragged page then moves far more
+          // smoothly on a real phone.
+          useHybridComposition: false,
           javaScriptEnabled: true,
           domStorageEnabled: true,
           javaScriptBridgeEnabled: false,

@@ -13,6 +13,7 @@ class WebPageStrip extends StatelessWidget {
     required this.installId,
     required this.title,
     required this.detail,
+    required this.detailIsHost,
     required this.onClose,
   });
 
@@ -23,6 +24,7 @@ class WebPageStrip extends StatelessWidget {
 
   /// The host, or how to load a dead page again; null when [title] says it.
   final String? detail;
+  final bool detailIsHost;
   final VoidCallback onClose;
 
   @override
@@ -42,7 +44,13 @@ class WebPageStrip extends StatelessWidget {
                     kind: PluginKind.streaming,
                     dimension: _icon,
                   ),
-                  Expanded(child: KKeptDetailLine(title, detail: detail)),
+                  Expanded(
+                    child: KKeptDetailLine(
+                      title,
+                      detail: detail,
+                      keepDetailEnd: detailIsHost,
+                    ),
+                  ),
                 ],
               ),
             ),

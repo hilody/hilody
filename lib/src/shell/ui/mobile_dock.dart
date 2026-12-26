@@ -6,8 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'dock_geometry.dart';
 
 /// The mobile shell's bottom dock: the selection panel, the strip of the
-/// minimised web page, the mini player and the bottom bar, top to bottom, painted in that order (the bar last, so a
-/// mini player card swiped down slides behind it).
+/// minimised web page, the mini player and the bottom bar, top to bottom,
+/// painted in that order (the bar last, so a mini player card swiped down
+/// slides behind it).
 ///
 /// The dock shows the blocks it is given and no others: the shell passes no
 /// bar from [KBreakpoints.compactSheet] wide (see [dockHasBar]), where the

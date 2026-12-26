@@ -155,12 +155,12 @@ class HlsUpstream {
       );
       slice = Uint8List.sublistView(body, span.start, span.end + 1);
     }
+    for (final encoding in encodings) {
+      response.headers.add('content-encoding', encoding);
+    }
     if (gzip) {
       response.headers.set('content-encoding', 'gzip');
       slice = Uint8List.fromList(GZipCodec().encode(slice));
-    }
-    for (final e in encodings) {
-      response.headers.add('content-encoding', e);
     }
     if (!omitLength && !gzip) {
       response.contentLength = lieLength ?? slice.length;

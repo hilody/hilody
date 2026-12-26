@@ -128,13 +128,13 @@ void main() {
 
   group('url', () {
     const url = InputField(key: 'u', title: 'U', format: InputFormat.url);
-    test('https only, trimmed', () {
+    test('no public http, trimmed', () {
       expect(
         checkInputText(url, ' https://a.example.com/x ').value,
         'https://a.example.com/x',
       );
       expect(
-        _kind(checkInputText(url, 'http://a.example.com')),
+        _kind(checkInputText(url, 'http://8.8.8.8')),
         ConfigIssueKind.badUrl,
       );
       expect(
@@ -154,7 +154,7 @@ void main() {
     test('bad items are named by position', () {
       final check = checkList(urls, [
         'https://a.example.com',
-        'http://b.example.com',
+        'http://8.8.8.8',
       ]);
       expect(check.bad, {1});
       expect(check.issue!.kind, ConfigIssueKind.badItem);

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
 import '../../../foundation/async/cancel_token.dart';
+import '../../domain/net/address_class.dart';
 import '../../domain/net/fetch_failure.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
 import 'capped_body.dart';
@@ -71,10 +72,10 @@ enum PluginHttpFailure {
 /// Exactly one HTTP exchange for a plugin, on the pinned transport.
 ///
 /// Every request builds a new `HttpClient` that never uses a proxy; the host
-/// is resolved once and every address of that answer must be public (a
-/// private, loopback, reserved or mixed answer is refused before a socket is
-/// opened); TLS checks the original name and no bad-certificate callback
-/// exists. Redirects are not followed and connections are not reused. The
+/// is resolved once and any address of that answer may be reached, except that
+/// plain `http` goes only to the user's own machine or network
+/// ([AddressClass.local]); TLS checks the original name and no bad-certificate
+/// callback exists. Redirects are not followed and connections are not reused. The
 /// whole exchange is bounded by the deadline given to [send]; a timeout or a
 /// cancel destroys the sockets. Nothing is thrown.
 class PluginHttpClient {
@@ -151,7 +152,10 @@ class PluginHttpClient {
         if (session.stopped) {
           throw const FetchFailure(FetchFailureKind.cancelled);
         }
-        if (!isPublicOnly([for (final a in addresses) a.rawAddress])) {
+        // Refused here only when no address of the answer may carry `http`:
+        // the dialer skips the others one by one, so a home server that is
+        // off stays a network failure.
+        if (url.isScheme('http') && !addresses.any(_isLocal)) {
           throw const _BlockedAddress();
         }
       },
@@ -159,6 +163,9 @@ class PluginHttpClient {
       dialer: (address, port) {
         if (session.stopped) {
           throw const FetchFailure(FetchFailureKind.cancelled);
+        }
+        if (request.url.isScheme('http') && !_isLocal(address)) {
+          throw const SkippedAddress();
         }
         if (!session.dialing) {
           session.dialing = true;
@@ -282,6 +289,9 @@ class PluginHttpSession {
     return response;
   }
 }
+
+bool _isLocal(InternetAddress address) =>
+    classifyAddress(address.rawAddress) == AddressClass.local;
 
 /// The name resolved to an address a plugin may not reach.
 class _BlockedAddress implements Exception {

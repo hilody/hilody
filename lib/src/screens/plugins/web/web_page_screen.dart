@@ -35,6 +35,7 @@ class WebPageView extends StatelessWidget {
         secure:
             url.isScheme('https') && state.error != WebErrorKind.certificate,
         editing: _host._editing,
+        focusNode: _host._addressFocus,
         onEdit: clearing ? null : _host._edit,
         onSubmit: _host._submit,
         onDone: _host._stopEditing,
@@ -57,10 +58,14 @@ class WebPageView extends StatelessWidget {
       child: KModalEscScope(
         onDismiss: _host._back,
         child: Scaffold(
-          // A pull down on the top bar closes the page.
+          // A pull down on the top bar closes the page. The bar counts as
+          // part of the address field, or that pull would first end the edit
+          // and then close the page.
           appBar: PreferredSize(
             preferredSize: bar.preferredSize,
-            child: KPullArea(onStart: _host._startDrag, child: bar),
+            child: TextFieldTapRegion(
+              child: KPullArea(onStart: _host._startDrag, child: bar),
+            ),
           ),
           body: _body(context, state, url),
           bottomNavigationBar: WebPageFooter(
@@ -101,7 +106,7 @@ class WebPageView extends StatelessWidget {
               // Only once it has shrunk, so that it draws while it moves. A
               // page behind a full route (the chat) stops too: it has no
               // ticker there and would never finish shrinking.
-              paused: _host._minimised || !TickerMode.valuesOf(context).enabled,
+              paused: !TickerMode.valuesOf(context).enabled,
             ),
           ),
         ),

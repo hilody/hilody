@@ -76,9 +76,23 @@ class KPageGroundPaint extends ChangeNotifier {
 
 /// Exposes the [KPageGroundPaint] of the nearest `CoverTintBackground` above.
 class KPageGround extends InheritedWidget {
-  const KPageGround({super.key, required this.paint, required super.child});
+  const KPageGround({
+    super.key,
+    required KPageGroundPaint this.paint,
+    required super.child,
+  });
 
-  final KPageGroundPaint paint;
+  /// Under an opaque ground of its own: nothing below reads the colours of the
+  /// page or fades into them.
+  const KPageGround.covered({super.key, required super.child}) : paint = null;
+
+  final KPageGroundPaint? paint;
+
+  /// Whether the nearest ground is [KPageGround.covered].
+  static bool coveredOf(BuildContext context) {
+    final ground = context.dependOnInheritedWidgetOfExactType<KPageGround>();
+    return ground != null && ground.paint == null;
+  }
 
   /// The nearest ground, registering [context] to rebuild when the ground
   /// above it is replaced; null when there is none. The colours themselves

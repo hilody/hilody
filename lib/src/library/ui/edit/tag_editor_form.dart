@@ -768,7 +768,9 @@ class TagFileRows extends StatelessWidget {
           l10n.tagEditRowSource,
           '${song.sourceName} · ${tagSourceKindName(context, song.sourceKind)}',
         ),
-        (KIcons.folders, l10n.tagEditRowPath, song.relPath),
+        // A Subsonic song has no path.
+        if (song.relPath.isNotEmpty)
+          (KIcons.folders, l10n.tagEditRowPath, song.relPath),
       ],
       .file => [
         (

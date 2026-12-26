@@ -222,6 +222,7 @@ void main() {
         scansIntoLibrary: false,
         hasFileNames: kind == 'x-files',
         refreshesSongs: false,
+        loginInKeyring: false,
       ),
       _ => testTraitsOf(kind),
     };

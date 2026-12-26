@@ -101,10 +101,16 @@ void main() {
   group('url', () {
     final f = _input(InputFormat.url);
 
-    test('https with a host only', () {
+    test('https, or http inside the home network, with a host', () {
       expectProblem(f, 'https://example.com:8443/a?b=1', null);
       expectProblem(f, 'HTTPS://example.com', null);
-      expectProblem(f, 'http://example.com', ValueProblem.badUrl);
+      expectProblem(f, 'http://192.168.1.5:4533', null);
+      expectProblem(f, 'http://nas.lan', null);
+      expectProblem(f, 'http://localhost:8080', null);
+      // Not known until a request is made.
+      expectProblem(f, 'http://example.com', null);
+      expectProblem(f, 'http://8.8.8.8', ValueProblem.badUrl);
+      expectProblem(f, 'http://u:p@192.168.1.5', ValueProblem.badUrl);
       expectProblem(f, 'ftp://example.com', ValueProblem.badUrl);
       expectProblem(f, 'https://', ValueProblem.badUrl);
       expectProblem(f, 'https://u:p@example.com', ValueProblem.badUrl);
@@ -217,7 +223,7 @@ void main() {
     test('url items', () {
       final f = _list(ListFormat.url);
       expectProblem(f, ['https://a.io'], null);
-      expectProblem(f, ['http://a.io'], ValueProblem.badItem);
+      expectProblem(f, ['http://8.8.8.8'], ValueProblem.badItem);
     });
   });
 

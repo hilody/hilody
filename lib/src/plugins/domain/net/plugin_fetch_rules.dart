@@ -1,4 +1,3 @@
-import '../package/host_rules.dart';
 import 'address_class.dart';
 
 /// Largest response body a plugin fetch may read (4 MiB).
@@ -31,97 +30,42 @@ enum PluginUrlVerdict {
   allowed,
 }
 
-/// [verdict] and, when allowed, the parsed [uri] (fragment removed) and
-/// [reportedHost] (exact host for exact manifest entries and user-saved
-/// endpoints, or the `*.base` rule pattern when matched only by a wildcard
-/// manifest rule).
+/// [verdict] and, when allowed, the parsed [uri] (fragment removed).
 class PluginUrlJudgement {
-  const PluginUrlJudgement._(this.verdict, this.uri, this.reportedHost);
+  const PluginUrlJudgement._(this.verdict, this.uri);
 
-  const PluginUrlJudgement.invalid()
-    : this._(PluginUrlVerdict.invalid, null, null);
-  const PluginUrlJudgement.blocked()
-    : this._(PluginUrlVerdict.blocked, null, null);
-  const PluginUrlJudgement.allowed(Uri uri, {String? reportedHost})
-    : this._(PluginUrlVerdict.allowed, uri, reportedHost);
+  const PluginUrlJudgement.invalid() : this._(PluginUrlVerdict.invalid, null);
+  const PluginUrlJudgement.blocked() : this._(PluginUrlVerdict.blocked, null);
+  const PluginUrlJudgement.allowed(Uri uri)
+    : this._(PluginUrlVerdict.allowed, uri);
 
   final PluginUrlVerdict verdict;
   final Uri? uri;
-
-  /// The host string safe to report as contacted when this request is sent;
-  /// null when not allowed or when judged by [judgePluginRedirect].
-  final String? reportedHost;
 }
 
-/// Whether a plugin may request [raw], decided before any lookup.
-///
-/// The URL must be `https` without user info, name a host that is not an IP
-/// literal and not a local-looking name, and carry no explicit port. Then the
-/// host (no port) must be covered by both [manifestHosts] and
-/// [consentedHosts]; failing that, host and port must equal those of a value
-/// the user saved in a `format: url` field ([userEndpoints]), which may carry
-/// a port. Nothing else is allowed.
-PluginUrlJudgement judgePluginUrl(
-  String raw, {
-  required Set<String> manifestHosts,
-  required Set<String> consentedHosts,
-  required Set<String> userEndpoints,
-}) {
+/// Whether a plugin's script may request [raw]: any `http` or `https` URL
+/// without user info, whatever its host or port (`localhost`, IP literals and
+/// the home network included). Plain `http` to a public address is refused
+/// later, by the transport, which sees what the name resolves to.
+PluginUrlJudgement judgeRequestUrl(String raw) {
   final uri = Uri.tryParse(raw);
   if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
     return const PluginUrlJudgement.invalid();
   }
-  if (!_isPublicHttpsName(uri)) return const PluginUrlJudgement.blocked();
-  final host = uri.host.toLowerCase();
-  final covered =
-      !uri.hasPort &&
-      hostSetCovers(consentedHosts, [host]) &&
-      hostSetCovers(manifestHosts, [host]);
-  if (covered) {
-    final reported =
-        manifestHosts.contains(host) || _isUserEndpoint(uri, userEndpoints)
-        ? host
-        : (_matchingWildcard(manifestHosts, host) ?? host);
-    return PluginUrlJudgement.allowed(
-      uri.removeFragment(),
-      reportedHost: reported,
-    );
-  }
-  if (_isUserEndpoint(uri, userEndpoints)) {
-    return PluginUrlJudgement.allowed(uri.removeFragment(), reportedHost: host);
-  }
-  return const PluginUrlJudgement.blocked();
-}
-
-String? _matchingWildcard(Set<String> manifestHosts, String host) {
-  for (final entry in manifestHosts) {
-    final pattern = HostPattern.tryParse(entry);
-    if (pattern != null && pattern.isWildcard && pattern.matches(host)) {
-      return pattern.entry;
-    }
-  }
-  return null;
-}
-
-/// Whether the app may follow a redirect to [raw] while it loads media for a
-/// plugin: the rules of [judgePluginUrl] without the host list.
-///
-/// A media server picks its CDN host itself, often a new one each time, so a
-/// plugin cannot declare them all. Call it only for the target of a redirect
-/// from a permitted host; a URL a script gives goes through [judgePluginUrl],
-/// since it could carry data. Accepted limit: a permitted host that redirects
-/// wherever its URL says lets a script pick the target.
-PluginUrlJudgement judgePluginRedirect(String raw) {
-  final uri = Uri.tryParse(raw);
-  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
-    return const PluginUrlJudgement.invalid();
-  }
-  if (!_isPublicHttpsName(uri) ||
-      uri.hasPort ||
-      routableHostProblem(uri.host) != null) {
+  if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.userInfo.isNotEmpty ||
+      uri.port < 1 ||
+      uri.port > 65535) {
     return const PluginUrlJudgement.blocked();
   }
   return PluginUrlJudgement.allowed(uri.removeFragment());
+}
+
+/// [raw] parsed, when it is `https` without user info and names a public host
+/// (no IP literal, no local or single-label name); else null.
+Uri? publicHttpsUrl(String raw) {
+  final uri = Uri.tryParse(raw);
+  return uri != null && _isPublicHttpsName(uri) ? uri : null;
 }
 
 /// `https`, no user info, a real public-looking name, a usable port.
@@ -141,15 +85,6 @@ bool _isPublicHttpsName(Uri uri) {
 final _hostName = RegExp(
   r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$',
 );
-
-bool _isUserEndpoint(Uri request, Set<String> endpoints) {
-  for (final saved in endpoints) {
-    final uri = Uri.tryParse(saved);
-    if (uri == null || !uri.hasAuthority || !_isPublicHttpsName(uri)) continue;
-    if (uri.host == request.host && uri.port == request.port) return true;
-  }
-  return false;
-}
 
 /// Request headers a script may not set: the host owns them.
 const _droppedHeaders = {
@@ -246,14 +181,6 @@ Set<String> setCookieSecrets(String value) {
   }
   return out;
 }
-
-/// Whether every address of one DNS answer is globally routable: the check
-/// of plugin traffic, which never reaches the user's own network. Mixed
-/// answers, local, reserved and empty answers fail. `198.18.0.0/15` counts as
-/// public (fake-ip proxies), IPv4-mapped and NAT64 addresses take the class
-/// of the IPv4 address they carry.
-bool isPublicOnly(Iterable<List<int>> addresses) =>
-    classifyAddresses(addresses) == AddressClass.public;
 
 /// The wait a `Retry-After` header asks for, clamped to
 /// [minRetryAfter] .. [maxRetryAfter]; [defaultRetryAfter] when [value] is

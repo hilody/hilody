@@ -1,3 +1,4 @@
+import '../net/address_rules.dart';
 import '../package/text_clean.dart';
 import 'config_field.dart';
 import 'config_value_problem.dart';
@@ -39,7 +40,9 @@ String? _authorityOf(String value) {
   return value.substring(start, end);
 }
 
-/// https only, with a host, no credentials, no whitespace, control or format
+/// `https`, or `http` to the user's own machine or network (a name that is not
+/// local-looking is taken: what it resolves to is judged when a request is
+/// made); with a host, no credentials, no whitespace, control or format
 /// characters, within the text cap. Null when [value] fits.
 ValueProblem? urlProblem(String value) {
   if (value.runes.length > configMaxText) return ValueProblem.tooLong;
@@ -47,7 +50,8 @@ ValueProblem? urlProblem(String value) {
   final uri = Uri.tryParse(value);
   if (value != cleanText(value)) return ValueProblem.badUrl;
   if (uri == null ||
-      uri.scheme.toLowerCase() != 'https' ||
+      (uri.scheme != 'https' &&
+          (uri.scheme != 'http' || !judgeAddress(uri).isAllowed)) ||
       uri.host.isEmpty ||
       _authorityOf(value)?.contains('@') != false) {
     return ValueProblem.badUrl;

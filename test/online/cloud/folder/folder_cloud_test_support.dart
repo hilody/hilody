@@ -24,6 +24,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_favorites.dart';
@@ -376,7 +377,7 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
         BrowseTrackWriter(db, traitsOf: testTraitsOf),
       ),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => adapters[uid],
+        browseLookup((uid, cancel) async => adapters[uid]),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue(

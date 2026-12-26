@@ -202,7 +202,11 @@ mutating settings, and clear on first write.
   caches <= 4 recoloured `LottieDrawable`s. Reduced motion freezes frame 0 and
   disables particles/effects. The ticker runs only for what moves with time: an
   animated thumb, particles, `bob`, `sway`, and `bounce` / `pulse` once there
-  is a waveform, never on a bar that cannot seek. When wrapped in `KSeekFrozenTime(time: t)`
+  is a waveform, never on a bar that cannot seek. A one-frame thumb that only
+  bobs or sways (no particles, `bounce` or `pulse`) is too slow for every frame:
+  `SeekClock` stops its ticker between frames and a `Timer` of the time the
+  thumb takes to move one pixel starts it again; fades and drags run every
+  frame. When wrapped in `KSeekFrozenTime(time: t)`
   (used only for off-screen preview capture, never on Now Playing), every seek
   clock/ticker owner (`KSeekSkinLayer`, `KSquiggleTrack`, `KStrandsTrack`,
   `KFlatSeekTrack`, `KWaveformSeekBar`) switches to `SeekClock.frozen(t)`

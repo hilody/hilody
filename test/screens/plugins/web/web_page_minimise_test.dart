@@ -25,6 +25,8 @@ import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_strip.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
+import 'package:hilody/src/shell/ui/mobile_shell.dart';
+import 'package:hilody/src/shell/ui/mobile_dock.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -159,6 +161,213 @@ void _test(String name, Future<void> Function(WidgetTester) body) =>
     });
 
 void main() {
+  _test('progress and title do not rebuild the shell', (tester) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    var rebuilt = 0;
+
+    Future<void> progress() async {
+      debugOnRebuildDirtyWidget = (e, _) {
+        if (e.widget is MobileShell || e.widget is MobileDock) rebuilt++;
+      };
+      for (var i = 1; i <= 10; i++) {
+        rig.view.params.onProgressChanged!(rig.view.controller, i * 9);
+        rig.view.params.onTitleChanged!(rig.view.controller, 'Song $i');
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      debugOnRebuildDirtyWidget = null;
+    }
+
+    await progress();
+    await rig.minimise();
+    await progress();
+    expect(rebuilt, 0);
+    expect(find.text('Song 10'), findsOneWidget);
+  });
+
+  _test('a dialog while the new page slides up is shown', (tester) async {
+    final rig = await _Rig.pump(tester);
+    unawaited(rig.host.open(sourceId, Uri.parse(_home)));
+    for (var i = 0; i < 10 && rig.web.views.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    rig.view.create();
+    await tester.pump(const Duration(milliseconds: 100));
+    unawaited(
+      Future.sync(
+        () => rig.view.params.onJsConfirm!(
+          rig.view.controller,
+          JsConfirmRequest(url: WebUri(_home), message: 'Sure?'),
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(_page, findsOneWidget);
+    expect(find.text('Sure?'), findsOneWidget);
+  });
+
+  _test('a dialog while the finger holds the page is refused', (tester) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byType(KPullArea).first),
+    );
+    await drag.moveBy(const Offset(0, 60));
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.moveBy(const Offset(0, 60));
+    await tester.pump(const Duration(milliseconds: 100));
+    final answer = await rig.view.params.onJsConfirm!(
+      rig.view.controller,
+      JsConfirmRequest(url: WebUri(_home), message: 'Sure?'),
+    );
+    expect(answer!.action, JsConfirmResponseAction.CANCEL);
+    await drag.up();
+    await _settle(tester);
+  });
+
+  _test('a dead page opened before its session has closed loads again', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.commit(_album);
+    await rig.minimise();
+    rig.die();
+    // Same frame: the old session has not closed yet.
+    tester.state<KMorphSheetState>(find.byType(KMorphSheet)).expand();
+    await _settle(tester);
+    expect(rig.web.views, hasLength(2));
+    expect(rig.web.views.first.disposed, isTrue);
+    rig.view.create();
+    await _settle(tester);
+    expect(rig.web.log, contains('load $_album'));
+    expect(_page, findsOneWidget);
+    expect(rig.view.disposed, isFalse);
+  });
+
+  _test('opened again elsewhere, a way back to the first place minimises it', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    rig.tabs.router.go('/online');
+    await _settle(tester);
+    await rig.expand();
+    rig.tabs.router.go('/');
+    await _settle(tester);
+    expect(_page, findsNothing);
+    expect(_strip, findsOneWidget);
+  });
+
+  _test('a page opened over a minimised one leaves the dialogs of the '
+      'user', (tester) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    unawaited(
+      showDialog<void>(
+        context: rig.host.context,
+        builder: (_) => const AlertDialog(content: Text('mine')),
+      ),
+    );
+    await _settle(tester);
+    unawaited(rig.host.open(sourceId, Uri.parse(_album)));
+    await _settle(tester);
+    expect(find.text('mine'), findsOneWidget);
+  });
+
+  _test('at Home Android is told that Back is taken while minimised', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    final takes = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          takes.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await rig.open();
+    await rig.minimise();
+    expect(takes.last, isTrue);
+    await tester.tap(byIconButton('Close the web page'));
+    await _settle(tester);
+    expect(takes.last, isFalse);
+  });
+
+  _test('wide, minimised: the page is closed when the app goes', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    tester.view.physicalSize = const Size(1300, 800);
+    await _settle(tester);
+    rig.web.log.clear();
+    void to(List<AppLifecycleState> states) {
+      for (final state in states) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    to([AppLifecycleState.resumed, AppLifecycleState.inactive]);
+    to([AppLifecycleState.hidden, AppLifecycleState.paused]);
+    await _settle(tester);
+    expect(rig.web.log, isNot(contains('dispose')));
+    to([AppLifecycleState.detached]);
+    await _settle(tester);
+    // No frame is drawn here, yet the page has already been left.
+    expect(rig.web.log, contains('load about:blank'));
+    to([AppLifecycleState.resumed]);
+    await _settle(tester);
+    expect(rig.web.log, contains('dispose'));
+    expect(_held, findsNothing);
+  });
+
+  for (final (title, long) in [('NCT', false), ('A very long ' * 8, true)]) {
+    _test('393 wide, the strip keeps the end of the host (long name $long)', (
+      tester,
+    ) async {
+      final rig = await _Rig.pump(tester, width: 393);
+      await rig.open('https://nhaccua.vn/');
+      rig.view.params.onTitleChanged!(rig.view.controller, title);
+      await rig.minimise();
+      final detail = tester.widget<Text>(find.textContaining(' · ')).data!;
+      if (long) {
+        expect(detail, startsWith(' · …'));
+        expect(detail, endsWith('.vn'));
+      } else {
+        expect(detail, ' · nhaccua.vn');
+      }
+    });
+  }
+
+  _test('a page without a title is named once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    expect(find.bySemanticsLabel('Web page music.example.com'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  _test('393 wide, the way to reload a dead page is not cut at its start', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester, width: 393);
+    await rig.open();
+    rig.view.params.onTitleChanged!(rig.view.controller, 'A very long ' * 8);
+    await rig.minimise();
+    rig.die();
+    await _settle(tester);
+    expect(find.text(' · Tap to reload'), findsOneWidget);
+  });
+
   _test('minimised, the page stays; opened again it is not loaded again', (
     tester,
   ) async {
@@ -186,7 +395,8 @@ void main() {
     await rig.minimise();
 
     expect(find.text('Top songs'), findsOneWidget);
-    expect(find.text(' · music.example.com'), findsOneWidget);
+    // The test font is too wide for the whole host: its end stays.
+    expect(find.textContaining(RegExp(r'^ · .*\.com$')), findsOneWidget);
     expect(
       find.bySemanticsLabel('Web page Top songs, music.example.com'),
       findsOneWidget,

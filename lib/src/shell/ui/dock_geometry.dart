@@ -36,4 +36,4 @@ bool dockHasBar(double width, double insetLeft, double insetRight) =>
     width - insetLeft - insetRight < KBreakpoints.compactSheet;
 
 /// Height of the minimised web page's strip.
-const double dockStripHeight = 48;
+const double dockStripHeight = KMorphSheetState.stripHeight;

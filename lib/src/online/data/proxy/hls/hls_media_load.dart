@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../../../foundation/result.dart';
 import '../../../../plugins/data/net/plugin_http.dart';
+import '../../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../domain/contract/stream_answer.dart';
 import '../../../../playback/domain/remote_playback.dart';
@@ -14,6 +15,7 @@ import '../install_view.dart';
 import '../../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../upstream_fetch.dart' show UpstreamResult;
 import '../upstream_judge.dart';
+import '../upstream_request.dart' show crossOriginHeaders;
 import 'hls_failure.dart';
 import 'hls_fetch.dart';
 import 'hls_raw_check.dart';
@@ -26,7 +28,7 @@ const hlsInlineParseBytes = 64 * 1024;
 
 /// A media playlist of the stream and where it was read.
 class LoadedMedia {
-  const LoadedMedia(this.media, this.url, this.hasGap);
+  const LoadedMedia(this.media, this.url, this.hasGap, this.headers);
 
   final HlsMediaPlaylist media;
 
@@ -35,6 +37,9 @@ class LoadedMedia {
 
   /// The playlist holds `EXT-X-GAP`, which the parser does not model.
   final bool hasGap;
+
+  /// The plugin headers everything [media] names is requested with.
+  final Map<String, String> headers;
 
   @override
   String toString() => 'LoadedMedia(${media.segments.length} segments)';
@@ -103,8 +108,11 @@ Future<ParseOutcome> parseHlsBodyOffThread(Uint8List bytes, Uri base) async {
 
 /// Fetches and parses the audio media playlist of [answer]: the playlist
 /// itself, or the variant a master picks (a master behind a master is
-/// invalid). Every derived URI is judged against the install: one refused
-/// refuses the stream (`blockedHost`). Each step takes at most `left()`. The
+/// invalid). Every derived URI is judged: one refused, or one that leaves the
+/// playlist's `https` for `http`, refuses the stream (`blockedHost`). Once a
+/// playlist came from another origin than the answer's, everything it names is
+/// requested with the cut headers, a URI back on the answer's origin included:
+/// the other server picked that path. Each step takes at most `left()`. The
 /// failure is ready to record, null when cancelled.
 Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
   StreamAnswer answer,
@@ -118,6 +126,8 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
   final site = view.site;
   RemoteFailure refused(HlsRefusalKind kind) => failureOfHlsRefusal(kind, site);
   var url = answer.url;
+  final headerOrigin = answer.url.origin;
+  var headers = answer.headers;
   var name = 'playlist';
   bool? mediaRaw;
   // The playlist, then at most the media playlist a master points to.
@@ -127,8 +137,8 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
     final timer = Stopwatch()..start();
     final got = await fetchWhole(
       url,
-      answer.headers,
-      originHost: answer.url.host,
+      headers,
+      headerOrigin: headerOrigin,
       site: site,
       client: client,
       limits: limits,
@@ -140,11 +150,7 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
       final took = timer.elapsed;
       return Err(failureOfWhole(got, name, site, clock, took: took));
     }
-    // What a playlist names is requested with the plugin's headers, so the
-    // playlist itself must come from a declared host, redirects included.
-    if (judgeKnownUrl(got.finalUrl, site) == null) {
-      return Err(refused(HlsRefusalKind.blockedHost));
-    }
+    if (got.crossed) headers = crossOriginHeaders(headers);
     final outcome = await parseHlsBodyOffThread(got.bytes, got.finalUrl);
     if (cancel.isCancelled) return const Err(null);
     if (outcome is! ParseOk) {
@@ -165,10 +171,10 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
           timer.elapsedMilliseconds,
           note: '(${playlist.segments.length} seg)',
         );
-        if (!_derivedAllowed(playlist, site)) {
+        if (!_derivedAllowed(playlist, got.finalUrl)) {
           return Err(refused(HlsRefusalKind.blockedHost));
         }
-        return Ok(LoadedMedia(playlist, got.finalUrl, outcome.hasGap));
+        return Ok(LoadedMedia(playlist, got.finalUrl, outcome.hasGap, headers));
       case HlsMasterPlaylist():
         if (depth > 0) return Err(refused(HlsRefusalKind.invalid));
         logHlsTiming('master', timer.elapsedMilliseconds);
@@ -177,7 +183,7 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
         } on HlsRefusal catch (e) {
           return Err(refused(e.kind));
         }
-        if (judgeKnownUrl(url, site) == null) {
+        if (!_allowedFrom(got.finalUrl, url)) {
           return Err(refused(HlsRefusalKind.blockedHost));
         }
         // A log line only: not worth lexing a large master on this isolate.
@@ -190,15 +196,19 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
   return Err(refused(HlsRefusalKind.invalid));
 }
 
+/// Whether the app may request [uri], named by the playlist at [playlist].
+bool _allowedFrom(Uri playlist, Uri uri) =>
+    judgeRequestUrl(uri.toString()).uri != null && !downgrades(playlist, uri);
+
 /// Whether every URI [media] derives (segments, init sections, keys) is one
-/// the install may request. The verdict depends only on scheme and
-/// authority, so each one is judged once.
-bool _derivedAllowed(HlsMediaPlaylist media, UpstreamSite site) {
+/// the app may request. The verdict depends only on scheme and authority, so
+/// each one is judged once.
+bool _derivedAllowed(HlsMediaPlaylist media, Uri playlist) {
   final seen = <String>{};
   bool ok(Uri? uri) {
     if (uri == null) return true;
     if (!seen.add('${uri.scheme}://${uri.authority}')) return true;
-    return judgeKnownUrl(uri, site) != null;
+    return _allowedFrom(playlist, uri);
   }
 
   for (final s in media.segments) {
