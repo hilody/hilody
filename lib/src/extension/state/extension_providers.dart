@@ -63,7 +63,8 @@ final songsDirectlyKindsProvider = Provider<Set<String>>((ref) {
         if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
     };
   } on Object catch (e) {
-    _uiLog.warning('source kinds failed: ${e.runtimeType}');
+    // Tests without a registry end up here, so not a warning.
+    _uiLog.fine('source kinds failed: ${e.runtimeType}');
     return const {};
   }
 });
