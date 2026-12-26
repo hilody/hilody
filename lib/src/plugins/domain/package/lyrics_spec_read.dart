@@ -1,5 +1,6 @@
 import 'json_read.dart';
 import 'lyrics_code_read.dart';
+import 'lyrics_dialog_read.dart';
 import 'lyrics_spec.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';
@@ -28,8 +29,8 @@ LyricsSpec? readLyricsSpec(
     LyricsSkinFont.values,
     LyricsSkinFont.sans,
   );
-  // A code skin has colours of its own shape, read with the rest of it.
-  final colors = kind == LyricsSkinKind.code
+  // These have colours of their own shape, read with the rest of them.
+  final colors = kind == LyricsSkinKind.code || kind == LyricsSkinKind.dialog
       ? (primary: null, secondary: null)
       : f.colors(raw, 'lyrics.colors');
   return LyricsSpec(
@@ -39,6 +40,7 @@ LyricsSpec? readLyricsSpec(
     secondary: colors.secondary,
     scene: kind == LyricsSkinKind.scene ? _scene(raw, f) : null,
     code: kind == LyricsSkinKind.code ? readLyricsCode(raw, f) : null,
+    dialog: kind == LyricsSkinKind.dialog ? readLyricsDialog(raw, f) : null,
   );
 }
 

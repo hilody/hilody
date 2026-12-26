@@ -17,6 +17,7 @@ import '../state/translation/translation_providers.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'style/code_font.dart' show lyricsFaceWeight;
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
@@ -78,14 +79,19 @@ class SungLineRow {
   double heightIn(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(fontSize) * lineHeight / fontSize;
 
-  TextStyle styleOf(BuildContext context, Color color) =>
-      Theme.of(context).textTheme.bodyLarge!.copyWith(
-        fontSize: fontSize,
-        height: lineHeight / fontSize,
-        fontWeight: this == line ? FontWeight.w700 : FontWeight.w400,
-        letterSpacing: letterSpacing,
-        color: color,
-      );
+  TextStyle styleOf(BuildContext context, Color color) => lyricsFaceWeight(
+    Theme.of(context).textTheme.bodyLarge!.copyWith(
+      fontSize: fontSize,
+      height: lineHeight / fontSize,
+      fontWeight: switch (this) {
+        line => FontWeight.w700,
+        deckNext => FontWeight.w600,
+        _ => FontWeight.w400,
+      },
+      letterSpacing: letterSpacing,
+      color: color,
+    ),
+  );
 
   /// How many rows [text] takes in [width], [maxLines] at most.
   int linesIn(
@@ -122,7 +128,6 @@ class SungLineRow {
     TextOverflow? overflow,
   }) {
     var style = styleOf(context, color);
-    if (this == deckNext) style = style.copyWith(fontWeight: FontWeight.w600);
     if (locale != null) style = style.copyWith(locale: locale);
     return Text(
       text,

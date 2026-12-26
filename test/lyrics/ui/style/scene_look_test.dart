@@ -18,9 +18,11 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_look.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -165,6 +167,8 @@ void main() {
     WidgetTester tester, {
     bool playing = false,
     void Function(LyricsSceneKey key)? scenes,
+    Lyrics? song,
+    int line = 1,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -172,8 +176,8 @@ void main() {
       ..playing.value = playing
       ..report(8000);
     host = LyricsUiHost(
-      lyrics: LyricsShown(_song),
-      line: 1,
+      lyrics: LyricsShown(song ?? _song),
+      line: line,
       extra: [
         ...playback.overrides,
         installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
@@ -195,11 +199,12 @@ void main() {
   Future<void> pumpCard(
     WidgetTester tester, {
     Brightness brightness = Brightness.light,
+    Lyrics? song,
   }) async {
     final playing = PlayingLyrics(
       entryId: 1,
       trackId: const TrackId(1),
-      lyrics: LyricsShown(_song),
+      lyrics: LyricsShown(song ?? _song),
     );
     await host.pump(
       tester,
@@ -218,6 +223,43 @@ void main() {
       brightness: brightness,
     );
   }
+
+  testWidgets('a stretch without words counts down in dots and seconds, on '
+      'the page and the card', (tester) async {
+    final song = Lyrics(
+      lines: const [
+        LyricLine(Duration(seconds: 4), 'One'),
+        LyricLine(Duration(seconds: 8), ''),
+        LyricLine(Duration(seconds: 20), 'Two'),
+        LyricLine(Duration(seconds: 24), ''),
+        LyricLine(Duration(seconds: 25), 'Three'),
+      ],
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    final left = find.text(AppLocalizationsEn().lyricsChatGapLeft(12));
+    await open(tester, song: song, line: 1, at: 8000);
+    expect(left, findsOneWidget);
+    // The short stretch has no dots, and neither one has notes.
+    expect(find.byType(ChatGapContent), findsOneWidget);
+    expect(find.byType(LyricsGapMark), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    await openCard(tester, song: song);
+    await pumpCard(tester, song: song);
+    await tester.pumpAndSettle();
+    expect(left, findsOneWidget);
+    expect(find.byType(LyricsGapMark), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    // Too short to count: nothing stands for it.
+    await openCard(tester, song: song, line: 3);
+    await pumpCard(tester, song: song);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatGapContent), findsNothing);
+    expect(find.byType(LyricsGapMark), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('a drag moves the pictures exactly as far as the rows', (
     tester,

@@ -1,7 +1,10 @@
+import 'lyrics_dialog_spec.dart';
 import 'seekbar_spec.dart';
 
+export 'lyrics_dialog_spec.dart';
+
 /// How a lyrics skin draws the lines (`lyrics.kind`).
-enum LyricsSkinKind { chat, route, scene, code }
+enum LyricsSkinKind { chat, route, scene, code, dialog }
 
 /// `lyrics.font`; a character the face lacks falls back to the app's font.
 /// The names after `mono` are the faces the app ships.
@@ -14,6 +17,8 @@ enum LyricsSkinFont {
   xanhMono,
   plexMono,
   mplusCode,
+  alegreya,
+  itim,
 }
 
 /// Height of one tile of a lyrics scene, in dp.
@@ -125,6 +130,7 @@ class LyricsSpec {
     this.secondary,
     this.scene,
     this.code,
+    this.dialog,
   });
 
   final LyricsSkinKind kind;
@@ -137,4 +143,7 @@ class LyricsSpec {
 
   /// Set exactly when [kind] is [LyricsSkinKind.code].
   final LyricsCode? code;
+
+  /// Set exactly when [kind] is [LyricsSkinKind.dialog].
+  final LyricsDialog? dialog;
 }

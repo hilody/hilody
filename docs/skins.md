@@ -147,15 +147,15 @@ A broken `seekbar` block is never dropped in favour of another part.
 
 ### `lyrics` block (`lyrics_spec_read.dart`)
 
-This build draws `chat`, `route`, `scene` and `code` (`appSkinParts`). The two
+This build draws `chat`, `route`, `scene`, `code` and `dialog` (`appSkinParts`). The two
 pictures of a `scene` are each complete on their own: `played` replaces `rest`
 above the lit edge, it is not drawn over it. A wrong optional value gives its
 default with a warning; a missing or unreadable required one breaks the block.
 
 | Key | For | Value | Default |
 |---|---|---|---|
-| `kind` | required | `chat` \| `route` \| `scene` \| `code` | |
-| `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` (cut to Latin and Vietnamese) | `sans` |
+| `kind` | required | `chat` \| `route` \| `scene` \| `code` \| `dialog` | |
+| `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` \| `alegreya` \| `itim` (cut to Latin and Vietnamese) | `sans` |
 | `colors.primary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
 | `colors.secondary` | `chat` | theme role or `#rrggbb` | the app's |
 | `rest`, `played` | `scene`, required | `assets/<name>.png\|webp`, same pixel size, caps as above | |
@@ -207,6 +207,61 @@ read: 3 : 1 on the bare ground. Words that cannot reach their ratio keep only
 the first background stop, then lose `line`, then `pattern`. A theme role cannot
 be checked in the reader: it is measured on the same grounds when drawn, and the
 words' colour takes its place where it does not read.
+
+#### `kind: "dialog"` (`lyrics_dialog_read.dart`)
+
+The lines in the box of a game, the built-in Game dialog with a skin's own
+pieces. Every key is optional; what is left out or wrong is the built-in's, with
+a warning. A skin brings no picture of a person: whose picture shows is the
+app's choice.
+
+| Key | Value | Default |
+|---|---|---|
+| `colors.background` | `#rrggbb`: the box, rows and log | the app's colours, and no other colour of the skin applies |
+| `colors.text` | `#rrggbb` | black or white |
+| `colors.primary`, `secondary` | theme role or `#rrggbb`: name box, picture ring, marks (`secondary` is read, not drawn yet) | the words' |
+| `dark` | what changes in the dark theme: `colors` (laid over `colors`, or alone for a skin with colours in the dark only), `frame.image` (needs `frame`), `scene[].image` by position | one set for both |
+| `frame` | `{image, slice 8..40 dp, edge stretch\|repeat, inset 0..16 dp}`: two pixels to the dp; the middle piece is never drawn. `inset`: how far in from the edge the ground starts to be filled, not the margin of the words | drawn lines; `slice` 18, `stretch`, `inset` 9 |
+| `mark` | `{image, bob [dp 0..6, s 1..8] or spin true}`: the end of a line; `❚❚` stays while paused | ▼, blinking |
+| `portrait` | `{place inside\|above\|stand, shape square\|round\|arch\|soft, cells 0 or 8..48, duotone [#rrggbb dark, light], hard bool}` | above, square, 16 cells |
+| `corners` | `round` or `square`: the name box, a `square` portrait and the rows of lines beside the box | `round` |
+| `scene` | 1 or 2 layers `{image, drift -8..8 dp/s, pixelated bool}`: a 480 x 520 dp tile repeated across, on the foot of the area, scaled up over a taller one; smooth unless `pixelated` keeps its dots sharp | the cover of the song |
+
+A face of its own keeps rows of 29 dp at the phone's line size (`sans` and the
+other code faces keep the app's). The words stand `max(18, slice x 0.75)` dp in from the sides of the box (at
+least 20 above and below); the mark and the page number move in with them. No
+part of the frame picture is drawn inside that room, so the words always stand
+on `colors.background`. The name, the column, the log and the next line are set
+in the skin's font at its size; translation and reading grow at most 1.2 times.
+
+`place: stand` is for a picture of the artist the user chose. With only the
+cover of the song (or the note tile) the picture stands above the frame in a
+round ring instead, so a cover is never a blur behind the box. While the artist's picture is
+still looked for, its place stays empty and nothing moves. A preview picture
+draws a sample figure, so it stands, over one slice of the scene with the
+sliding layers moved along.
+
+Words must read 4.5 : 1 on the box and on the box at 86 % over black and over
+white (a row over the scene); else they become black or white. On a middle grey
+where neither black nor white can do that, they only have to read on the box,
+and the column and next line are drawn solid, the oldest row unfaded. `primary` and `secondary` must
+read 3 : 1 on the box, or are dropped. Faded text (translation, unsung part with
+the hint, oldest row of the column) is made more solid where the skin's colours
+need it. `duotone` colours the portrait by the tones of its own picture (the 4 %,
+50 % and 96 % points): stretched between the two colours, or cut in two with
+`hard`. The cut is the middle point; in a picture with a large flat area, or one
+it would leave almost all of one colour, it goes between the dark and the light
+part. A picture of one grey is all the light colour.
+
+Pictures: frame at most 384 pixels a side and `slice` under a quarter of its
+shorter side in pixels, mark 96, scene 1440 x 1560. A layer is decoded at the
+size it is drawn over the display, never larger than its file (at most 9 MB a
+layer). Its offset is the song's time times `drift`; it is redrawn only when it
+moves a whole pixel, and stands still while paused, covered, with the log open
+or with reduced motion. Only the pictures of the theme in use are decoded; one
+that cannot be read leaves the built-in dialog, the choice kept. Large text
+shows the small picture above the frame. The bottom card keeps the picture
+inside the frame and has no scene.
 
 ## Catalog `skins` array
 
@@ -321,13 +376,17 @@ card.
     original/translated toggles. Play, previous and next stand under it, and a
     package of both parts has its seek bar between them, on the same
     `SeekPreviewClock`. A scene whose pictures cannot be decoded shows as
-    unreadable and cannot be installed or chosen. The part the page was opened
-    for only decides the "only" button and what an export draws.
+    unreadable and cannot be installed or chosen; one that is only too slow to
+    read (`lyricsSkinSlowProvider`) shows a loading spinner over the preview
+    and is tried again. The part the page is about (what the "only" button
+    takes) is the one it was opened for, else the one on the stage: the lyrics
+    when the package has some, else the seek bar.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical
-    previews off-screen and exports them in one deterministic `.zip`
-    (`<skin-id>-preview.zip` containing `preview/seekbar-light.png` and
-    `preview/seekbar-dark.png`) via `DocumentPicker` (iOS `exportDocument`,
+    previews of every part of the package off-screen, wherever the page was
+    opened from, and exports them in one deterministic `.zip`
+    (`<skin-id>-preview.zip` containing `preview/<part>-light.png` and
+    `preview/<part>-dark.png`) via `DocumentPicker` (iOS `exportDocument`,
     other platforms `createDocument` + Linux overwrite prompt + `discard` on
     write error). Refuses while decoding or when `DecodedSkin.problems` is
     non-empty.

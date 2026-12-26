@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec_read.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/skins/lyrics_skin_part.dart';
 
 const _all = {LyricsSkinKind.chat, LyricsSkinKind.route, LyricsSkinKind.scene};
 
@@ -30,6 +33,165 @@ String _broken(Object? block) {
   }
   fail('accepted unexpectedly');
 }
+
+(LyricsDialog, List<String>) _dialog(Map<String, Object?> over) {
+  final warnings = <SkinWarning>[];
+  final spec = readLyricsSpec(
+    {'kind': 'dialog', ...over},
+    kinds: const {LyricsSkinKind.dialog},
+    onWarning: warnings.add,
+  )!;
+  return (spec.dialog!, [for (final w in warnings) w.path]);
+}
+
+/// The header of a PNG of [width] by [height], enough for the checks.
+Uint8List _png(int width, int height) => Uint8List.fromList([
+  0x89,
+  0x50,
+  0x4e,
+  0x47,
+  0x0d,
+  0x0a,
+  0x1a,
+  0x0a,
+  0,
+  0,
+  0,
+  13,
+  ...'IHDR'.codeUnits,
+  for (final side in [width, height])
+    for (var shift = 24; shift >= 0; shift -= 8) (side >> shift) & 0xFF,
+  8,
+  6,
+  0,
+  0,
+  0,
+]);
+
+String? _refused(Map<String, Object?> over, Map<String, Uint8List> assets) {
+  final (dialog, _) = _dialog(over);
+  const part = LyricsSkinPart(kinds: {LyricsSkinKind.dialog});
+  try {
+    part.checkAssets(
+      LyricsSpec(kind: LyricsSkinKind.dialog, dialog: dialog),
+      assets,
+    );
+  } on PackageProblemError catch (e) {
+    return (e.problem as InvalidAsset).reason;
+  }
+  return null;
+}
+
+Map<String, Object?> _frame(int slice, [String edge = 'stretch']) => {
+  'image': 'assets/frame.png',
+  'slice': slice,
+  'edge': edge,
+};
+
+/// The four sample skins of the mockup.
+const _dialogSkins = <String, Map<String, Object?>>{
+  'pixel': {
+    'font': 'vt323',
+    'colors': {
+      'background': '#1b2250',
+      'text': '#ffffff',
+      'primary': '#ffd23f',
+      'secondary': '#7ce0c3',
+    },
+    'frame': {'image': 'assets/frame.png', 'slice': 18, 'edge': 'stretch'},
+    'mark': {'image': 'assets/mark.png'},
+    'portrait': {'place': 'inside', 'shape': 'square', 'cells': 16},
+    'scene': [
+      {'image': 'assets/town.png'},
+      {'image': 'assets/clouds.png', 'drift': 5},
+    ],
+  },
+  'anime': {
+    'colors': {
+      'background': '#ffffff',
+      'text': '#2c2350',
+      'primary': '#c23a70',
+      'secondary': '#2f6fd0',
+    },
+    'frame': {'image': 'assets/frame.webp', 'slice': 24, 'inset': 2},
+    'mark': {'image': 'assets/petal.webp', 'spin': true},
+    'portrait': {'place': 'stand', 'shape': 'soft', 'cells': 0},
+    'scene': [
+      {'image': 'assets/sky.webp'},
+      {'image': 'assets/clouds.webp', 'drift': 3},
+    ],
+    'dark': {
+      'colors': {
+        'background': '#1d1b3a',
+        'text': '#f3eeff',
+        'primary': '#ff9cc4',
+        'secondary': '#9cc7ff',
+      },
+      'frame': {'image': 'assets/frame-dark.webp'},
+      'scene': [
+        {'image': 'assets/night.webp'},
+        {'image': 'assets/clouds-dark.webp'},
+      ],
+    },
+  },
+  'scroll': {
+    'font': 'alegreya',
+    'colors': {
+      'background': '#efdcb0',
+      'text': '#3a2412',
+      'primary': '#8c2f22',
+      'secondary': '#2f5a4a',
+    },
+    'frame': {'image': 'assets/frame.webp', 'slice': 30, 'edge': 'repeat'},
+    'mark': {
+      'image': 'assets/point.webp',
+      'bob': [3, 1.8],
+    },
+    'portrait': {
+      'place': 'above',
+      'shape': 'round',
+      'cells': 0,
+      'duotone': ['#3a2412', '#f0dcae'],
+    },
+    'scene': [
+      {'image': 'assets/map.webp'},
+    ],
+    'dark': {
+      'colors': {
+        'background': '#3b2a19',
+        'text': '#f3e2bb',
+        'primary': '#e0a35a',
+        'secondary': '#8fc0a4',
+      },
+      'frame': {'image': 'assets/frame-dark.webp'},
+      'scene': [
+        {'image': 'assets/map-dark.webp'},
+      ],
+    },
+  },
+  'puppet': {
+    'font': 'itim',
+    'colors': {
+      'background': '#21130b',
+      'text': '#ffe9c4',
+      'primary': '#f2b13c',
+      'secondary': '#e8694a',
+    },
+    'frame': {'image': 'assets/frame.webp', 'slice': 28},
+    'mark': {'image': 'assets/flame.webp'},
+    'portrait': {
+      'place': 'above',
+      'shape': 'arch',
+      'cells': 0,
+      'duotone': ['#1a0d06', '#ffc766'],
+      'hard': true,
+    },
+    'scene': [
+      {'image': 'assets/stage.webp'},
+      {'image': 'assets/boat.webp', 'drift': 4},
+    ],
+  },
+};
 
 void main() {
   test('defaults: app font, app colours, no scene', () {
@@ -326,6 +488,244 @@ void main() {
         },
       );
     });
+  });
+
+  test('the sample dialog skins read without a warning', () {
+    for (final MapEntry(key: name, value: block) in _dialogSkins.entries) {
+      expect(_dialog(block).$2, isEmpty, reason: name);
+    }
+  });
+
+  test('a dialog skin without keys is the built-in set', () {
+    final (dialog, warned) = _dialog(const {});
+    expect(warned, isEmpty);
+    expect(dialog.light, isNull);
+    expect(dialog.frame, isNull);
+    expect(dialog.mark, isNull);
+    expect(dialog.scene, isEmpty);
+    expect(dialog.portrait, dialogDefaultPortrait);
+  });
+
+  test('corners are round unless a skin asks for square ones', () {
+    expect(_dialog(const {}).$1.corners, DialogCorners.round);
+    final (square, warned) = _dialog(const {'corners': 'square'});
+    expect(square.corners, DialogCorners.square);
+    expect(warned, isEmpty);
+    final (wrong, named) = _dialog(const {'corners': 'bevel'});
+    expect(wrong.corners, DialogCorners.round);
+    expect(named, ['lyrics.corners']);
+  });
+
+  test('every dialog key is read', () {
+    final (dialog, _) = _dialog(_dialogSkins['scroll']!);
+    expect(dialog.light!.background, 0xefdcb0);
+    expect(dialog.light!.text, 0x3a2412);
+    expect((dialog.light!.primary! as SkinRgbColor).rgb, 0x8c2f22);
+    expect(dialog.dark!.background, 0x3b2a19);
+    expect(dialog.frame!.edge, DialogFrameEdge.repeat);
+    expect(dialog.frame!.slice, 30);
+    expect(dialog.frame!.darkImage, 'assets/frame-dark.webp');
+    expect(dialog.mark!.bob, (amount: 3.0, seconds: 1.8));
+    expect(dialog.portrait.shape, DialogShape.round);
+    expect(dialog.portrait.duotone, (0x3a2412, 0xf0dcae));
+    expect(dialog.scene.single.darkImage, 'assets/map-dark.webp');
+    expect(dialog.images, hasLength(5));
+  });
+
+  test('a wrong dialog value gives the default and names its path', () {
+    for (final (over, path) in <(Map<String, Object?>, String)>[
+      ({'colors': 1}, 'lyrics.colors'),
+      (
+        {
+          'colors': {'text': '#000000'},
+        },
+        'lyrics.colors.background',
+      ),
+      (
+        {
+          'colors': {'background': 'red'},
+        },
+        'lyrics.colors.background',
+      ),
+      ({'frame': 'x'}, 'lyrics.frame'),
+      ({'frame': <String, Object?>{}}, 'lyrics.frame.image'),
+      ({'frame': _frame(99)}, 'lyrics.frame.slice'),
+      ({'frame': _frame(18, 'mirror')}, 'lyrics.frame.edge'),
+      (
+        {
+          'mark': {'image': '../x.png'},
+        },
+        'lyrics.mark.image',
+      ),
+      (
+        {
+          'portrait': {'image': 'assets/me.png'},
+        },
+        'lyrics.portrait.image',
+      ),
+      (
+        {
+          'portrait': {'place': 'left'},
+        },
+        'lyrics.portrait.place',
+      ),
+      (
+        {
+          'portrait': {'cells': 3},
+        },
+        'lyrics.portrait.cells',
+      ),
+      (
+        {
+          'portrait': {'cells': 99},
+        },
+        'lyrics.portrait.cells',
+      ),
+      (
+        {
+          'portrait': {
+            'duotone': ['#000000'],
+          },
+        },
+        'lyrics.portrait.duotone',
+      ),
+      (
+        {
+          'portrait': {'hard': 1},
+        },
+        'lyrics.portrait.hard',
+      ),
+      ({'scene': 'x'}, 'lyrics.scene'),
+    ]) {
+      expect(_dialog(over).$2, [path], reason: '$over');
+    }
+  });
+
+  test('a third scene layer is left out with one warning', () {
+    final (dialog, warned) = _dialog({
+      'scene': [
+        for (final name in ['a', 'b', 'c'])
+          {'image': 'assets/$name.png', 'drift': name == 'a' ? 20 : 0},
+      ],
+    });
+    expect(dialog.scene.map((l) => l.image), ['assets/a.png', 'assets/b.png']);
+    expect(dialog.scene.first.drift, 8);
+    expect(warned, ['lyrics.scene', 'lyrics.scene.drift']);
+  });
+
+  test('dialog words and accents are held to their ground', () {
+    final (dialog, warned) = _dialog({
+      'colors': {
+        'background': '#ffffff',
+        'text': '#dddddd',
+        'primary': '#eeeeee',
+        'secondary': 'primary',
+      },
+    });
+    expect(dialog.light!.text, 0x000000);
+    expect(dialog.light!.primary, isNull);
+    expect(dialog.light!.secondary, isA<SkinRoleColor>());
+    expect(warned, ['lyrics.colors.text', 'lyrics.colors.primary']);
+  });
+
+  test('colours given for the dark theme alone are kept', () {
+    final (dialog, warned) = _dialog({
+      'dark': {
+        'colors': {'background': '#102030'},
+      },
+    });
+    expect(warned, isEmpty);
+    expect(dialog.light, isNull);
+    expect(dialog.dark!.background, 0x102030);
+  });
+
+  test('a dark part that would be skipped is told of', () {
+    final (_, flat) = _dialog({
+      'dark': {'background': '#102030'},
+    });
+    expect(flat, ['lyrics.dark.background']);
+    final (_, frame) = _dialog({
+      'dark': {
+        'frame': {'image': 'assets/frame-dark.png'},
+      },
+    });
+    expect(frame, ['lyrics.dark.frame']);
+    final (_, layer) = _dialog({
+      'scene': [
+        {'image': 'assets/a.png'},
+      ],
+      'dark': {
+        'scene': ['assets/a-dark.png'],
+      },
+    });
+    expect(layer, ['lyrics.dark.scene']);
+  });
+
+  test('a turning mark, the fill inset and sharp dots are read', () {
+    final (dialog, warned) = _dialog({
+      'frame': {'image': 'assets/frame.png', 'inset': 4},
+      'mark': {'image': 'assets/mark.png', 'spin': true},
+      'scene': [
+        {'image': 'assets/a.png', 'pixelated': true},
+        {'image': 'assets/b.png'},
+      ],
+    });
+    expect(warned, isEmpty);
+    expect(dialog.frame!.inset, 4);
+    expect(dialog.mark!.spin, isTrue);
+    expect(dialog.scene.map((l) => l.pixelated), [true, false]);
+  });
+
+  test('words are held to the rows over a scene, not only to the box', () {
+    // Reads 5.9 : 1 on the box, under 4.5 : 1 over a white scene.
+    final (dialog, warned) = _dialog({
+      'colors': {'background': '#102030', 'text': '#999999'},
+    });
+    expect(warned, ['lyrics.colors.text']);
+    expect(dialog.light!.text, 0xffffff);
+  });
+
+  test('on a middle grey the words only have to read on the box', () {
+    final (dialog, warned) = _dialog({
+      'colors': {'background': '#747474', 'text': '#ffffff'},
+    });
+    expect(warned, isEmpty);
+    expect(dialog.light!.text, 0xffffff);
+  });
+
+  test('the pictures of a dialog skin are held to their sizes', () {
+    final frame = {'frame': _frame(18)};
+    expect(_refused(frame, {'frame.png': _png(96, 96)}), isNull);
+    // Both corners of a side must leave room for the edge between them.
+    expect(_refused(frame, {'frame.png': _png(72, 72)}), 'slice');
+    expect(_refused(frame, {'frame.png': _png(73, 73)}), isNull);
+    final dark = {
+      'scene': [
+        {'image': 'assets/a.png'},
+      ],
+      'dark': {
+        'scene': [
+          {'image': 'assets/b.png'},
+        ],
+      },
+    };
+    expect(
+      _refused(dark, {'a.png': _png(10, 10), 'b.png': _png(1441, 100)}),
+      'side',
+    );
+    expect(_refused(frame, {'frame.png': _png(64, 64)}), 'slice');
+    expect(_refused(frame, {'frame.png': _png(385, 96)}), 'side');
+    final mark = {
+      'mark': {'image': 'assets/mark.png'},
+    };
+    expect(_refused(mark, {'mark.png': _png(97, 16)}), 'side');
+    final scene = {
+      'scene': [
+        {'image': 'assets/a.png'},
+      ],
+    };
+    expect(_refused(scene, {'a.png': _png(1440, 1560)}), isNull);
+    expect(_refused(scene, {'a.png': _png(1441, 100)}), 'side');
   });
 }
 

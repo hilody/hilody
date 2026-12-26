@@ -24673,6 +24673,12 @@ abstract class AppLocalizations {
   /// **'Install and use'**
   String get skinsPreviewInstallAndUse;
 
+  /// Screen reader label of the spinner over a skin preview while its pictures are still being read
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the skin…'**
+  String get skinsPreviewLoading;
+
   /// Primary action button label while installing a skin from Preview.
   ///
   /// In en, this message translates to:

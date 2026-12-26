@@ -10,6 +10,8 @@ const Map<String, String> _licenses = {
   'Xanh Mono': 'assets/fonts/XanhMono-OFL.txt',
   'Hilody Slab Mono': 'assets/fonts/HilodySlabMono-OFL.txt',
   'M PLUS 1 Code': 'assets/fonts/MPLUS1Code-OFL.txt',
+  'Alegreya': 'assets/fonts/Alegreya-OFL.txt',
+  'Itim': 'assets/fonts/Itim-OFL.txt',
 };
 
 /// Adds them to the licenses page; the files are read when it opens.

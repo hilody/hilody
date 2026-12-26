@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/lyric_stanzas.dart' show lyricGapShown;
+import '../../domain/lyric_stanzas.dart' show lyricStretch;
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
@@ -183,15 +183,9 @@ class ChatLyricsLook extends LyricsStyleLook {
   Widget _stretch(BuildContext context, LyricsDeckCard card) {
     final index = card.index;
     final bubbleTop = _deckTop(card.big);
-    var line = const LyricLine(Duration.zero, '');
-    Duration? end;
-    if (index >= 0 && index < lines.length) {
-      line = lines[index];
-      end = _rows[index].gapEnd;
-    } else if (lines.isNotEmpty && lyricGapShown([line], [lines[0].time], 0)) {
-      end = lines[0].time;
-    }
-    if (end == null) return SizedBox(height: card.room);
+    final stretch = lyricStretch(lines, index);
+    if (stretch == null) return SizedBox(height: card.room);
+    final (:line, :end) = stretch;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return SizedBox(

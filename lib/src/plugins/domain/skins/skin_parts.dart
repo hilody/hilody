@@ -14,6 +14,7 @@ List<SkinPart> appSkinParts = const [
       LyricsSkinKind.route,
       LyricsSkinKind.scene,
       LyricsSkinKind.code,
+      LyricsSkinKind.dialog,
     },
   ),
 ];

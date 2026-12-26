@@ -14,6 +14,7 @@ LyricsStyle lyricsSkinBaseStyle(LyricsSkinKind kind) => switch (kind) {
   LyricsSkinKind.route => LyricsStyle.route,
   LyricsSkinKind.scene => LyricsStyle.list,
   LyricsSkinKind.code => LyricsStyle.code,
+  LyricsSkinKind.dialog => LyricsStyle.dialog,
 };
 
 /// What the chosen style draws.
@@ -58,9 +59,12 @@ final resolvedLyricsStyleProvider = Provider<ResolvedLyricsStyle>((ref) {
           (failed) => failed.contains(record?.scene?.id),
         ),
       );
-      final spec = broken ? null : record?.spec;
-      return spec == null
-          ? const ResolvedLyricsStyle(LyricsStyle.list)
-          : ResolvedLyricsStyle(lyricsSkinBaseStyle(spec.kind), skin: spec);
+      final spec = record?.spec;
+      if (spec == null) return const ResolvedLyricsStyle(LyricsStyle.list);
+      // A skin whose pictures are broken leaves the built-in style it drew on.
+      return ResolvedLyricsStyle(
+        lyricsSkinBaseStyle(spec.kind),
+        skin: broken ? null : spec,
+      );
   }
 });

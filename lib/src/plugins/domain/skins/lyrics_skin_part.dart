@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../package/image_header.dart';
 import '../package/lyrics_spec.dart';
 import '../package/lyrics_spec_read.dart';
 import '../package/package_problem.dart';
@@ -33,26 +35,64 @@ class LyricsSkinPart extends SkinPart {
     if (spec.scene case final scene?) ...[scene.rest, scene.played],
     ?spec.code?.caretImage,
     ...?spec.code?.pictures,
+    ...?spec.dialog?.images,
   };
 
   @override
   void checkAssets(LyricsSpec spec, Map<String, Uint8List> assets) {
     final scene = spec.scene;
     if (scene != null) checkImagePair(scene.rest, scene.played, assets);
-    if (spec.code == null) return;
-    for (final path in assetsOf(spec)) {
-      final header = checkSkinImage(path, assets);
-      if (header.width > codeImageSide || header.height > codeImageSide) {
-        throw PackageProblemError(
-          InvalidAsset(
-            path,
-            'side',
-            width: header.width,
-            height: header.height,
-          ),
-        );
+    if (spec.code != null) {
+      for (final path in assetsOf(spec)) {
+        _checkSides(path, assets, codeImageSide, codeImageSide);
       }
     }
+    final dialog = spec.dialog;
+    if (dialog == null) return;
+    if (dialog.frame case final frame?) {
+      for (final path in [frame.image, ?frame.darkImage]) {
+        final header = _checkSides(
+          path,
+          assets,
+          dialogFrameSide,
+          dialogFrameSide,
+        );
+        // Two pixels to the dp: both corners of a side have to fit in it.
+        if (frame.slice * 4 >= math.min(header.width, header.height)) {
+          throw PackageProblemError(
+            InvalidAsset(
+              path,
+              'slice',
+              width: header.width,
+              height: header.height,
+            ),
+          );
+        }
+      }
+    }
+    if (dialog.mark case final mark?) {
+      _checkSides(mark.image, assets, dialogMarkSide, dialogMarkSide);
+    }
+    for (final layer in dialog.scene) {
+      for (final path in [layer.image, ?layer.darkImage]) {
+        _checkSides(path, assets, dialogSceneWidth, dialogSceneHeight);
+      }
+    }
+  }
+
+  ImageHeader _checkSides(
+    String path,
+    Map<String, Uint8List> assets,
+    int width,
+    int height,
+  ) {
+    final header = checkSkinImage(path, assets);
+    if (header.width > width || header.height > height) {
+      throw PackageProblemError(
+        InvalidAsset(path, 'side', width: header.width, height: header.height),
+      );
+    }
+    return header;
   }
 
   @override

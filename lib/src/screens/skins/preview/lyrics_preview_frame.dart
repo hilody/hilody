@@ -12,6 +12,7 @@ import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../lyrics/ui/lyrics_line.dart';
 import '../../../lyrics/ui/style/code_art.dart';
 import '../../../lyrics/ui/style/code_skin.dart';
+import '../../../lyrics/ui/style/dialog_skin.dart';
 import '../../../lyrics/ui/style/lyrics_skin_paint.dart';
 import '../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../../lyrics/ui/style/scene_layer.dart';
@@ -147,9 +148,13 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   ui.FlutterView? view,
   Future<LyricsScenePictures?> Function(LyricsSceneKey key) decode =
       decodeLyricsScene,
-  Future<ui.Image?> Function(LyricsSceneFiles files, String path, double dpr)
+  Future<ui.Image?> Function(
+        LyricsSceneFiles files,
+        LyricsArtRequest request,
+        double dpr,
+      )
       decodeArt =
-      decodeLyricsCodeArt,
+      decodeLyricsArt,
 }) async {
   LyricsScenePictures? scene;
   if (spec.scene != null && files != null) {
@@ -179,11 +184,18 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   );
   try {
     if (files != null) {
-      for (final path in CodeDrawing.of(spec).art) {
-        final image = await decodeArt(files, path, skinPreviewPixelRatio);
+      final drawing = DialogDrawing.of(spec);
+      final requests = <LyricsArtRequest>{
+        for (final path in CodeDrawing.of(spec).art)
+          (path: path, width: codeArtBox, height: codeArtBox, full: false),
+        // Both themes are drawn below.
+        for (final brightness in Brightness.values) ...drawing.art(brightness),
+      };
+      for (final request in requests) {
+        final image = await decodeArt(files, request, skinPreviewPixelRatio);
         // Nor one without a picture it brings.
         if (image == null) throw StateError('a picture did not decode');
-        art[path] = image;
+        art[request.path] = image;
       }
     }
     return (

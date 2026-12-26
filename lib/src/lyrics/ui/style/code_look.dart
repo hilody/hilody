@@ -59,9 +59,7 @@ class CodeLyricsLook extends LyricsStyleLook {
   @override
   Widget backdrop(Widget view) {
     final ground = CodeGround(drawing: drawing, child: view);
-    return drawing.art.isEmpty
-        ? ground
-        : CodeArt(drawing: drawing, child: ground);
+    return drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
   }
 
   // Its rows are consumers, which read nothing in a still picture.
