@@ -48,6 +48,7 @@ Future<DesktopHost> _open(
   WidgetTester tester, {
   Size size = const Size(1280, 800),
   bool tagged = false,
+  List<String> artists = const [],
   String? title,
 }) async {
   final host = await pumpDesktopShell(
@@ -62,6 +63,13 @@ Future<DesktopHost> _open(
         "UPDATE tracks SET album = 'Alb', artist = 'Art One', "
         "album_title_key = 'alb', album_artist_key = 'art one' "
         "WHERE title = 'T0'",
+      );
+    }
+    for (final (i, name) in artists.indexed) {
+      await host.h.db.customStatement(
+        'INSERT INTO track_artists (track_id, artist_key, artist_name, '
+        "position) SELECT id, '${groupKey(name)}', '$name', $i "
+        "FROM tracks WHERE title = 'T0'",
       );
     }
     if (title != null) {
@@ -279,6 +287,35 @@ void main() {
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
       LibraryLocations.artist(ArtistKey(groupKey('Art One'))),
     );
+  });
+
+  testWidgets('a link to the page already shown closes Now Playing', (
+    tester,
+  ) async {
+    final host = await _open(tester, tagged: true);
+    host.router!.go(LibraryLocations.artist(ArtistKey(groupKey('Art One'))));
+    await tester.pumpAndSettle();
+    host.container.read(nowPlayingPanelProvider.notifier).open();
+    await tester.pump();
+    await settleSlide(tester);
+    await tester.tap(find.text('Art One'));
+    await tester.pump();
+    expect(host.container.read(nowPlayingPanelProvider).open, isFalse);
+  });
+
+  testWidgets('the header stays while the artist picker is open', (
+    tester,
+  ) async {
+    await _open(tester, tagged: true, artists: ['Art One', 'Art Two']);
+    final chrome = tester
+        .widget<DesktopTrackColumn>(find.byType(DesktopTrackColumn))
+        .chrome;
+    await tester.tap(find.text('Art One, Art Two'));
+    await tester.pump();
+    await settleSlide(tester);
+    expect(find.text('Art Two'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(chrome.visible.value, isTrue);
   });
 
   testWidgets('a position change does not rebuild the title', (tester) async {

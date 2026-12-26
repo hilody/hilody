@@ -36,12 +36,14 @@ final onlineSourceScriptsProvider = Provider.autoDispose
         case ManifestScriptsUnreadable():
           return const SourceUnreadable();
         case ManifestScripts(:final keyToFile):
-          final activity = ref.watch(pluginActivityProvider);
+          final (activityFailed, activityReady) = ref.watch(
+            pluginActivityProvider.select((a) => (a.hasError, a.hasValue)),
+          );
           final sources = ref.watch(onlineSourcesProvider);
-          if (activity.hasError || sources.hasError) {
+          if (activityFailed || sources.hasError) {
             return const SourceUnreadable();
           }
-          if (!activity.hasValue || !sources.hasValue) {
+          if (!activityReady || !sources.hasValue) {
             return const SourceScriptsLoading();
           }
           if (sources.requireValue.lockedIds.contains(installId)) {

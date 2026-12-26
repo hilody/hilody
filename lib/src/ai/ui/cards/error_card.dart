@@ -152,7 +152,7 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
     );
     if (spec == null) return const SizedBox.shrink();
 
-    final action = _action(context, l10n, spec.action);
+    final action = _action(context, l10n, kind.action);
     final clock = ref.watch(chatCardClockProvider);
     return KActionCard(
       tone: KActionCardTone.error,
@@ -162,7 +162,7 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
       readOnly: !live,
       actions: action == null ? const [] : [action],
       countdown:
-          until != null && counting && spec.action == ChatCardAction.retry
+          until != null && counting && kind.action == ChatCardAction.retry
           ? KActionCardCountdown(
               until: until,
               labelOf: (left) => _countdownLabel(l10n, left),

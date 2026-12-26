@@ -109,7 +109,11 @@ final pluginPageProvider = Provider.autoDispose
       if (!row.hasValue || !alerts.hasValue) return const AsyncLoading();
       final installed = row.requireValue;
       if (installed == null) return const AsyncData(null);
-      final activity = ref.watch(pluginActivityProvider).value;
+      final (needsReview, missing) = ref.watch(
+        pluginActivityProvider.select(
+          (a) => (a.value?.needsReview, a.value?.missing),
+        ),
+      );
       final config = ref.watch(pluginConfigStatusProvider(installId)).value;
       final manifest = ref.watch(pluginRowsProvider).manifestOf(installed);
       final updates = ref.watch(updatesProvider).value;
@@ -127,7 +131,7 @@ final pluginPageProvider = Provider.autoDispose
                   version: candidate.entry.version,
                   needsReview:
                       candidate.needsReview ||
-                      (activity?.needsReview.contains(installId) ?? false),
+                      (needsReview?.contains(installId) ?? false),
                   newHosts: candidate.diff.newHosts,
                   repoId: candidate.repo.id,
                 ),
@@ -146,8 +150,8 @@ final pluginPageProvider = Provider.autoDispose
           ],
           alerts: alerts.requireValue.of(installId),
           updating: ref.watch(updatingIdsProvider).contains(installId),
-          waitingReview: activity?.needsReview.contains(installId) ?? false,
-          missing: activity?.missing[installId],
+          waitingReview: needsReview?.contains(installId) ?? false,
+          missing: missing?[installId],
         ),
       );
     });
@@ -195,15 +199,17 @@ class InstalledByKind {
 }
 
 final installedByKindProvider = Provider<AsyncValue<InstalledByKind>>((ref) {
-  final activity = ref.watch(pluginActivityProvider).value;
+  final (updating, missing) = ref.watch(
+    pluginActivityProvider.select((a) => (a.value?.updating, a.value?.missing)),
+  );
   return ref.watch(installedPluginsProvider).whenData((rows) {
     final byKind = <PluginKind, List<InstalledEntry>>{};
     final unknown = <InstalledEntry>[];
     for (final row in rows) {
       final entry = InstalledEntry(
         row: row,
-        updating: activity?.updating.contains(row.installId) ?? false,
-        missing: activity?.missing[row.installId],
+        updating: updating?.contains(row.installId) ?? false,
+        missing: missing?[row.installId],
       );
       final kind = row.pluginKind;
       kind == null ? unknown.add(entry) : (byKind[kind] ??= []).add(entry);

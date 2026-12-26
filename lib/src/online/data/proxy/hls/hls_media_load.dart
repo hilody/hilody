@@ -186,7 +186,10 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
         if (!_allowedFrom(got.finalUrl, url)) {
           return Err(refused(HlsRefusalKind.blockedHost));
         }
-        mediaRaw = rawEqualOf(got.bytes, got.finalUrl, url);
+        // A log line only: not worth lexing a large master on this isolate.
+        mediaRaw = got.bytes.length > hlsInlineParseBytes
+            ? null
+            : rawEqualOf(got.bytes, got.finalUrl, url);
         name = 'media';
     }
   }

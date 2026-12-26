@@ -44,8 +44,9 @@ class HlsUpstream {
   /// Answer with `content-encoding: gzip`.
   bool gzip = false;
 
-  /// `content-encoding` values to send, the body itself left as it is.
-  List<String> encodings = const [];
+  /// Extra `content-encoding` headers, sent as they are (the body is not
+  /// changed).
+  var encodings = <String>[];
 
   /// `content-length` header to send instead of the real length.
   int? lieLength;

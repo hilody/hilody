@@ -10,6 +10,7 @@ import '../../../database/track_names_write.dart';
 import '../../../database/track_details_write.dart';
 import '../../../database/track_snapshot_batch.dart';
 import '../../../library/data/edits/track_edits_store.dart';
+import '../../../library/data/favorites_repository.dart';
 import '../../../library/data/membership/membership_writes.dart';
 import '../../../library/data/membership/saved_item_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
@@ -305,6 +306,21 @@ class OnlineTrackWriter {
     _checkCount(cards, maxUpsertCards);
     return _write(installId, cards, (db, _, ids, now) async => ids);
   }
+
+  /// Writes [card] and adds it to Favorites in one transaction; true when
+  /// that also put an online song into the Library.
+  Future<bool> favorite(String installId, OnlineCard card) =>
+      _write(installId, [card], (db, _, ids, now) async {
+        final outside = await db
+            .customSelect(
+              "SELECT 1 FROM tracks WHERE status = 'remote' "
+              'AND in_library = 0 AND id = ?',
+              variables: [Variable<int>(ids.single.value)],
+            )
+            .get();
+        await FavoritesRepository(db, now: () => now).setFavorite(ids, true);
+        return outside.isNotEmpty;
+      });
 
   /// Inserts only track cards of [installId] that have no existing row for
   /// `(source, rel_path)` and returns every card's id in input order.

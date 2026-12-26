@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,12 +23,16 @@ import '../detail/detail_support.dart';
 class _Writer implements OnlineTrackWriter {
   final written = <List<String>>[];
 
+  /// The write waits for this.
+  Future<void>? held;
+
   @override
   Future<List<TrackId>> upsertCards(
     String installId,
     List<OnlineCard> cards,
   ) async {
     written.add([for (final c in cards) c.id]);
+    await held;
     return [for (var i = 0; i < cards.length; i++) TrackId(100 + i)];
   }
 
@@ -167,6 +172,21 @@ void main() {
     expect(await result, OnlinePlayResult.superseded);
     expect(plays(), isEmpty);
     expect(writer.written, isEmpty);
+  });
+
+  test('a page closed while the rows are written plays nothing', () async {
+    final write = Completer<void>();
+    writer.held = write.future;
+    final cancel = RunCancel();
+    final result = press(OnlineCardKind.album, cancel: cancel);
+    await settle();
+    client.details.single.answer(detailOk(tracks: ['a']));
+    await settle();
+    expect(writer.written, hasLength(1));
+    cancel.cancel();
+    write.complete();
+    expect(await result, OnlinePlayResult.superseded);
+    expect(plays(), isEmpty);
   });
 
   test(

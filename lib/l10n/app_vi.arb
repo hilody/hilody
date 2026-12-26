@@ -12701,6 +12701,18 @@
       }
     }
   },
+  "onlineSavedCutShort": "Đã lưu {count} bài vào “{name}”. Nguồn còn bài nhưng không tải thêm được.",
+  "@onlineSavedCutShort": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineSaved": "Đã lưu “{name}” thành playlist ({count} bài)",
   "@onlineSaved": {
     "placeholders": {

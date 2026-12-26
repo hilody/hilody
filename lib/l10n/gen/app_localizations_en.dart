@@ -16715,6 +16715,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String onlineSavedCutShort(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs',
+      one: '1 song',
+    );
+    return 'Saved $_temp0 to “$name”. The source has more, but they could not be loaded.';
+  }
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

@@ -100,17 +100,18 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
-  test('every content-encoding value counts, whatever its case', () async {
-    up.put('/a', data);
-    up.encodings = ['identity', 'gzip'];
-    expect(codeOf(await fetch(url)), 'bad-answer');
-    up.encodings = ['Identity'];
-    expect((await fetch(url) as WholeOk).bytes, data);
-  });
-
   test('an encoded body is a bad answer', () async {
     up.put('/a', data);
     up.gzip = true;
+    expect(codeOf(await fetch(url)), 'bad-answer');
+    expect(await up.settledSockets(), 0);
+  });
+
+  test('every content-encoding header is read, whatever its case', () async {
+    up.put('/a', data);
+    up.encodings = ['Identity'];
+    expect((await fetch(url) as WholeOk).bytes, data);
+    up.encodings = ['identity', 'gzip'];
     expect(codeOf(await fetch(url)), 'bad-answer');
     expect(await up.settledSockets(), 0);
   });

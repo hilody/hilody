@@ -4,6 +4,7 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/online/data/lookup/link_rule_inputs.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/logs/log_redaction.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
@@ -63,6 +64,13 @@ void main() {
       expect(rule.typedHosts, isNot(contains('abc')));
       expect(rule.configValues, containsAll(['sk-123', 'abc']));
     });
+  });
+
+  test('storage secrets: nested keys only for the link rule', () {
+    const json = '{"session":{"token-key":["abc"]}}';
+    expect(storageStrings(json), ['abc']);
+    expect(storageStrings(json, nestedKeys: true), ['token-key', 'abc']);
+    expect(storageStrings('not json'), isEmpty);
   });
 
   group('copyableLinkProvider', () {

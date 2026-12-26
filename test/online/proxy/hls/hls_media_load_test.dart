@@ -13,6 +13,7 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../../../playback/support/manual_open_clock.dart';
 import 'support/fmp4_builder.dart';
+import '../../search/search_test_support.dart' show captureLogs;
 import 'support/hls_fixtures.dart';
 import 'support/hls_upstream.dart';
 
@@ -50,6 +51,21 @@ void main() {
     final r = await load('/media.m3u8');
     expect(okValue(r).url.path, '/audio.m3u8');
     expect(up.hits('/video.m3u8'), 0);
+  });
+
+  test('a large master is not lexed again for the raw-URI log', () async {
+    final logs = captureLogs();
+    up.text('/audio.m3u8', mediaText());
+    for (final padding in ['', '# ${'x' * 100}\n' * 700]) {
+      up.text('/media.m3u8', '${masterText()}$padding');
+      okValue(await load('/media.m3u8'));
+    }
+    final lines = [
+      for (final r in logs)
+        if (r.message.startsWith('hls uri raw-equal')) r.message,
+    ];
+    expect(lines.first, contains('media=true'));
+    expect(lines.last, contains('media=n/a'));
   });
 
   test('a master behind a master is refused', () async {

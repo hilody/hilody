@@ -38,14 +38,22 @@ impl Wake for UnparkWaker {
 }
 
 /// Calls `call` and blocks the calling thread until the future completes,
-/// `cancel` is set or `deadline` passes. An unfinished future that was polled
-/// is handed to the late-answers drain `late`, not dropped.
+/// `cancel` is set or `deadline` passes; `call` is not made when either is
+/// already so. An answer seen after the deadline is discarded. An unfinished
+/// future that was polled is handed to the late-answers drain `late`, not
+/// dropped.
 pub fn ask<T: Send + 'static>(
     call: impl FnOnce() -> Pending<T>,
     cancel: &AtomicBool,
     deadline: Instant,
     late: &LateDrain,
 ) -> Waited<T> {
+    if cancel.load(Ordering::SeqCst) {
+        return Waited::Cancelled;
+    }
+    if Instant::now() >= deadline {
+        return Waited::DeadlinePassed;
+    }
     let Some(mut future) = quietly(call) else {
         return Waited::Failed;
     };
@@ -57,8 +65,9 @@ pub fn ask<T: Send + 'static>(
             if polled {
                 late.hand_over(future);
             } else {
-                // Never polled: the call has not started and no reply channel
-                // exists, so dropping is safe and starts nothing.
+                // Never polled: nothing on this thread drives it yet, so
+                // dropping starts nothing (an eager host only logs the lost
+                // reply).
                 let _ = quietly(|| drop(future));
             }
             return Waited::Cancelled;
@@ -71,6 +80,7 @@ pub fn ask<T: Send + 'static>(
                 std::mem::forget(future);
                 return Waited::Failed;
             }
+            Some(Poll::Ready(_)) if Instant::now() >= deadline => return Waited::DeadlinePassed,
             Some(Poll::Ready(answer)) => return Waited::Answer(answer),
             Some(Poll::Pending) => {}
         }
@@ -164,11 +174,15 @@ mod tests {
             Arc::new(AtomicBool::new(false)),
         );
         let (p, d) = (polls.clone(), dropped.clone());
-        let cancel = AtomicBool::new(true);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flip = cancel.clone();
         let late = drain();
         assert!(matches!(
             ask(
-                move || -> Pending<FetchResponse> { Box::pin(Lazy(p, d)) },
+                move || -> Pending<FetchResponse> {
+                    flip.store(true, Ordering::SeqCst);
+                    Box::pin(Lazy(p, d))
+                },
                 &cancel,
                 Instant::now() + Duration::from_secs(60),
                 &late
@@ -182,6 +196,38 @@ mod tests {
             0,
             "never polled, not even by the drain"
         );
+    }
+
+    #[test]
+    fn a_cancelled_or_expired_wait_never_makes_the_call() {
+        let late = drain();
+        let call = || -> Pending<u8> { panic!("the call must not be made") };
+        let later = Instant::now() + Duration::from_secs(60);
+        assert!(matches!(
+            ask(call, &AtomicBool::new(true), later, &late),
+            Waited::Cancelled
+        ));
+        assert!(matches!(
+            ask(call, &AtomicBool::new(false), Instant::now(), &late),
+            Waited::DeadlinePassed
+        ));
+    }
+
+    #[test]
+    fn an_answer_that_comes_after_the_deadline_does_not_win() {
+        let slow = || -> Pending<u8> {
+            Box::pin(async {
+                thread::sleep(Duration::from_millis(80));
+                7
+            })
+        };
+        let outcome = ask(
+            slow,
+            &AtomicBool::new(false),
+            Instant::now() + Duration::from_millis(20),
+            &drain(),
+        );
+        assert!(matches!(outcome, Waited::DeadlinePassed));
     }
 
     #[test]

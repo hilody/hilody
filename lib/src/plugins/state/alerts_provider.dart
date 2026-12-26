@@ -49,8 +49,13 @@ final pluginAlertsProvider = Provider<AsyncValue<PluginAlerts>>((ref) {
   }
   if (!live.hasValue) return const AsyncLoading();
   final rows = ref.watch(pluginRowsProvider);
+  final configs = ref.watch(pluginConfigsProvider);
+  if (configs.hasError) {
+    return asyncFailure(configs.error!, configs.stackTrace!, 'alerts');
+  }
+  if (!configs.hasValue) return const AsyncLoading();
   final missing =
-      ref.watch(pluginActivityProvider).value?.missing ??
+      ref.watch(pluginActivityProvider.select((a) => a.value?.missing)) ??
       const <String, RestoreAction>{};
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final byId = <String, Set<PluginAlert>>{};
@@ -70,14 +75,11 @@ final pluginAlertsProvider = Provider<AsyncValue<PluginAlerts>>((ref) {
     if (manifest == null || row.pluginKind == null) {
       alerts.add(PluginAlert.broken);
     } else {
-      final config = ref.watch(pluginConfigProvider(row.installId));
-      if (config.hasError) {
-        return asyncFailure(config.error!, config.stackTrace!, 'alerts');
-      }
-      if (!config.hasValue) return const AsyncLoading();
+      final config =
+          configs.requireValue[row.installId] ?? const PluginConfigData();
       if (missingRequiredConfig(
         manifest.config,
-        resolveRunConfig(manifest.config, config.requireValue),
+        resolveRunConfig(manifest.config, config),
       ).isNotEmpty) {
         alerts.add(PluginAlert.missingRequiredConfig);
       }
