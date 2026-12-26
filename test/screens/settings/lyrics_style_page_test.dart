@@ -42,6 +42,17 @@ class _Skins extends InstalledLyricsSkinsSourceNotifier {
   void unreadable() => state = AsyncData([_skin(null)]);
 }
 
+class _Listed extends InstalledLyricsSkinsSourceNotifier {
+  _Listed(this.first);
+
+  final List<InstalledLyricsSkinRecord> first;
+
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => AsyncData(first);
+
+  void tell(List<InstalledLyricsSkinRecord> next) => state = AsyncData(next);
+}
+
 Finder _card(String name) => find.byWidgetPredicate(
   (w) => w is KSeekStyleCard && w.title == name,
   description: 'the card $name',
@@ -105,6 +116,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cannot be read · waiting'), findsOneWidget);
     expect(find.textContaining('show as a list'), findsOneWidget);
+  });
+
+  testWidgets('a skin card reads its picture once while the list is told '
+      'again', (tester) async {
+    showLyricsPart();
+    var reads = 0;
+    const spec = LyricsSpec(kind: LyricsSkinKind.chat);
+    // A new reader every time, as the source makes one.
+    List<InstalledLyricsSkinRecord> listed() => [
+      InstalledLyricsSkinRecord(
+        installId: 'skin-00000000000000000000000000000001',
+        name: 'Letters',
+        spec: spec,
+        readPreview: (_) async {
+          reads++;
+          return null;
+        },
+        previewLight: 'preview/light.png',
+        previewDark: null,
+        hasUpdate: false,
+      ),
+    ];
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      overrides: [
+        installedLyricsSkinsSourceProvider.overrideWith(
+          () => _Listed(listed()),
+        ),
+      ],
+    );
+    expect(reads, 1);
+    (h.container.read(installedLyricsSkinsSourceProvider.notifier) as _Listed)
+        .tell(listed());
+    await tester.pumpAndSettle();
+    expect(reads, 1);
   });
 
   testWidgets('the lyrics row names the style and opens its page', (
