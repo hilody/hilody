@@ -283,7 +283,12 @@ class KMorphSheetState extends State<KMorphSheet>
   void minimize() {
     if (!_usable ||
         _phase == KMorphPhase.strip ||
-        _phase == KMorphPhase.closed) {
+        _phase == KMorphPhase.closed ||
+        // Already on its way: a second spring would start from rest.
+        _phase == KMorphPhase.moving &&
+            !_pull.dragging &&
+            !_bottom &&
+            _vTo == 0) {
       return;
     }
     widget.strip == null ? close() : _go(0);

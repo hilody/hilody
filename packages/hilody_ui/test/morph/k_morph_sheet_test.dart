@@ -619,4 +619,24 @@ void main() {
 
     expect(done, isTrue);
   });
+
+  testWidgets('a second minimize does not restart the shrink', (tester) async {
+    final host = await _pump(tester);
+    Future<double> topAfterShrinking({required bool again}) async {
+      host.sheet.minimize();
+      await tester.pump();
+      for (var frame = 0; frame < 18; frame++) {
+        if (frame == 12 && again) host.sheet.minimize();
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final top = _frame(tester).top;
+      await tester.pumpAndSettle();
+      host.sheet.expand();
+      await tester.pumpAndSettle();
+      return top;
+    }
+
+    final once = await topAfterShrinking(again: false);
+    expect(await topAfterShrinking(again: true), once);
+  });
 }
