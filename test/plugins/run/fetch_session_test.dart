@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/net/plugin_fetch_rules.dart';
 import 'package:hilody/src/plugins/data/logs/plugin_log_reader.dart';
 import 'package:hilody/src/plugins/data/net/plugin_http.dart';
@@ -26,6 +28,7 @@ import 'package:hilody/src/plugins/state/web_session_provider.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/fake_web_cookie_store.dart';
+import '../../support/memory_settings_store.dart';
 import '../data/install_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import '../net/net_test_support.dart';
@@ -37,6 +40,13 @@ const _id = 'plug-1';
 const _host = 'repo.example.test';
 const _secret = 'sessionvalue0123456789';
 const _ask = ('X-Hilody-Session', '1');
+
+class _FlushCountingStore extends MemorySettingsStore {
+  int flushes = 0;
+
+  @override
+  Future<void> flush() async => flushes++;
+}
 
 /// Records what would have gone out and answers 200.
 class _RecordingHttp extends PluginHttpClient {
@@ -286,6 +296,19 @@ void main() {
       timeout: Duration.zero,
     );
     expect(request.webSession, isFalse);
+  });
+
+  test('a permission taken back is flushed to disk at once', () async {
+    final store = _FlushCountingStore();
+    final container = ProviderContainer(
+      overrides: [settingsStoreProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+    final grants = container.read(webSessionProvider.notifier);
+    await grants.allow(_id, (installedAt: 1, host: _host));
+    expect(store.flushes, 0);
+    await grants.revoke(_id);
+    expect(store.flushes, 1);
   });
 
   group('through the runner', () {

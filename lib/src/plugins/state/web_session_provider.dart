@@ -63,7 +63,15 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
       for (final e in state.entries)
         if (!gone(e.key, e.value)) e.key: e.value,
     };
-    return next.length == state.length ? Future.value() : _save(next);
+    return next.length == state.length ? Future.value() : _saveNow(next);
+  }
+
+  /// A permission taken back reaches the disk at once: a killed app must not
+  /// open with it again.
+  Future<void> _saveNow(Map<String, WebSessionGrant> next) async {
+    final store = ref.read(settingsStoreProvider);
+    await _save(next);
+    await store.flush();
   }
 
   Future<void> _save(Map<String, WebSessionGrant> next) async {
