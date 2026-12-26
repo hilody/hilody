@@ -182,6 +182,11 @@ void main() {
     // Without a name the stored one stays.
     await addRemoteLibraryFolder(db, source, '100', '100', 3);
     await expectNamed('Old');
+    // A blank name never replaces it.
+    for (final blank in ['', '  ']) {
+      await addRemoteLibraryFolder(db, source, '100', blank, 3);
+      await expectNamed('Old');
+    }
     // A removed folder keeps its name in the texts of a song still held.
     await removeRemoteLibraryFolder(db, source, '100', 4);
     expect(await libraryFolderName(db, source, '100'), 'Old');
@@ -210,9 +215,27 @@ void main() {
     expect(await name(), 'News');
     await repo.addLibraryFolder('c', '100', displayPath: 'Renamed');
     expect(await name(), 'Renamed');
-    await repo.addLibraryFolder('c', '100');
-    expect(await name(), 'Renamed');
+    for (final missing in [null, '', '  ']) {
+      await repo.addLibraryFolder('c', '100', displayPath: missing);
+      expect(await name(), 'Renamed');
+    }
     expect(f.scans, 1);
+
+    // A removed folder added again without a name takes its old one.
+    for (final missing in [null, '  ']) {
+      await removeRemoteLibraryFolder(db, source, '100', 9);
+      await repo.addLibraryFolder('c', '100', displayPath: missing);
+      expect(await name(), 'Renamed');
+    }
+
+    // Never named: refused, so the id does not become its name.
+    for (final missing in [null, '  ']) {
+      await expectLater(
+        repo.addLibraryFolder('c', '200', displayPath: missing),
+        throwsStateError,
+      );
+    }
+    expect(await name(), 'Renamed');
   });
 
   test('a song of a folder never added shows only its file name', () async {

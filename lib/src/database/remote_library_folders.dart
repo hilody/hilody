@@ -70,7 +70,8 @@ Future<List<RemoteLibraryFolder>> liveRemoteLibraryFolders(
 
 /// Names the live folder [key] again. Only `display_path` changes: no track or
 /// scan node. A source without `songsDirectlyInFolder` builds its tree from
-/// that column, so only such a source may call this.
+/// that column, so only such a source may call this. A blank [name] is
+/// ignored.
 Future<void> renameRemoteLibraryFolder(
   DatabaseConnectionUser db,
   int sourceId,
@@ -78,6 +79,7 @@ Future<void> renameRemoteLibraryFolder(
   String name,
   int now,
 ) async {
+  if (name.trim().isEmpty) return;
   final changed = await db.customUpdate(
     'UPDATE remote_library_folders SET display_path=?,updated_at=max(updated_at+1,?) WHERE source_id=? AND folder_key=? AND deleted_at IS NULL AND display_path<>?',
     variables: [
