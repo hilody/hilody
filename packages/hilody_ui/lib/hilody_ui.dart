@@ -81,6 +81,7 @@ export 'src/widgets/k_fab_menu.dart';
 export 'src/widgets/k_floating_block.dart';
 export 'src/widgets/k_esc_claim.dart';
 export 'src/widgets/k_focus_ring.dart';
+export 'src/widgets/k_kept_detail_line.dart';
 export 'src/widgets/k_modal_esc_scope.dart';
 export 'src/widgets/k_gap.dart';
 export 'src/widgets/k_help_icon.dart';
