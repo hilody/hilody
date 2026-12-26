@@ -258,7 +258,7 @@ void main() {
       'bubble', (tester) async {
     await _pump(
       tester,
-      96,
+      72,
       style: LyricsStyle.chat,
       reply: true,
       view: readyView({'Sung': 'Hát'}),
@@ -273,21 +273,19 @@ void main() {
     );
   });
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('a chat card of 96 with a reading at ×$scale overflows '
+  for (final (scale, height) in [(1.0, 72.0), (2.0, 89.0)]) {
+    testWidgets('a chat card of $height with a reading at ×$scale overflows '
         'nothing', (tester) async {
       await _pump(
         tester,
-        96,
+        height,
         style: LyricsStyle.chat,
         reading: 'utatta',
         textScale: scale,
       );
       expect(find.text('Sung'), findsOneWidget);
-      expect(
-        find.text(AppLocalizationsEn().playbackLyricsCard),
-        scale == 1 ? findsOneWidget : findsNothing,
-      );
+      // The deck's name row names the page, not the card.
+      expect(find.text(AppLocalizationsEn().playbackLyricsCard), findsNothing);
     });
   }
 
@@ -335,12 +333,12 @@ void main() {
     expect(find.text('Later'), findsOneWidget);
   });
 
-  // 80 holds one next line, each further one takes 24.
+  // 56 holds one next line, each further one takes 24.
   for (final (height, count) in [
-    (103.0, 1),
-    (104.0, 2),
-    (127.0, 2),
-    (128.0, 3),
+    (79.0, 1),
+    (80.0, 2),
+    (103.0, 2),
+    (104.0, 3),
   ]) {
     testWidgets('a row of $height shows $count next lines', (tester) async {
       await _pump(tester, height, lines: ['Sung', 'A', '', 'B', 'C', 'D']);
@@ -353,7 +351,7 @@ void main() {
     });
   }
 
-  for (final (height, rows) in [(113.0, 1), (114.0, 2)]) {
+  for (final (height, rows) in [(89.0, 1), (90.0, 2)]) {
     testWidgets('with reading and translation a row of $height gives the sung '
         'line $rows', (tester) async {
       await _pump(
@@ -368,10 +366,10 @@ void main() {
   }
 
   for (final (height, sung, shown) in [
-    (79.0, 'Sung', false),
-    (80.0, 'Sung', true),
-    (103.0, _long, false),
-    (104.0, _long, true),
+    (55.0, 'Sung', false),
+    (56.0, 'Sung', true),
+    (79.0, _long, false),
+    (80.0, _long, true),
   ]) {
     testWidgets('a row of $height ${shown ? 'keeps' : 'leaves out'} the next '
         'line under a sung line of ${sung == _long ? 'two rows' : 'one'}', (
