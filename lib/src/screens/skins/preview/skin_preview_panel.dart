@@ -209,7 +209,9 @@ class SkinPreviewPanel extends StatelessWidget {
   Widget _setButtons(AppLocalizations l10n) {
     VoidCallback? take(List<String> parts) {
       if (!data.isInstalled) {
-        return !waiting && canInstall ? () => onInstallAndUse(parts) : null;
+        return !waiting && canInstall && !data.broken
+            ? () => onInstallAndUse(parts)
+            : null;
       }
       return data.drawable
           ? () => onUseInstalled(data.installId!, data.name, parts)
@@ -266,7 +268,7 @@ class SkinPreviewPanel extends StatelessWidget {
     }
     if (!data.isInstalled) {
       return FilledButton(
-        onPressed: !waiting && canInstall
+        onPressed: !waiting && canInstall && !data.broken
             ? () => onInstallAndUse([data.part])
             : null,
         child: Text(l10n.skinsPreviewInstallAndUse),

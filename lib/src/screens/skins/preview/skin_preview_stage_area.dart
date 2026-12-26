@@ -91,7 +91,7 @@ class SkinPreviewStageArea extends StatelessWidget {
               return preview.stage(translated: translated);
             }
           }
-          if (downloadFailed || data.draw == null) {
+          if (downloadFailed || data.broken || data.draw == null) {
             return ColoredBox(
               color: scheme.surface,
               child: Center(
@@ -102,20 +102,20 @@ class SkinPreviewStageArea extends StatelessWidget {
                     spacing: KSpace.x3,
                     children: [
                       Icon(
-                        data.isInstalled
+                        data.isInstalled || data.broken
                             ? KIcons.errorCircle
                             : KIcons.offlineNetwork,
                         size: KIconSize.xl,
                         color: scheme.onSurfaceVariant,
                       ),
                       Text(
-                        data.isInstalled
+                        data.isInstalled || data.broken
                             ? l10n.skinsSeekBarUnreadableTitle
                             : l10n.skinsPreviewLoadFailed,
                         style: text.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
-                      if (!data.isInstalled)
+                      if (!data.isInstalled && !data.broken)
                         FilledButton.tonal(
                           onPressed: onRetryPrepare,
                           child: Text(l10n.pluginsRetry),

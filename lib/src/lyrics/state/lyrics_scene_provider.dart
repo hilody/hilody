@@ -64,6 +64,9 @@ final lyricsSceneProvider = FutureProvider.autoDispose
             () => decodeLyricsScene(key, loader),
             isCancelled: isCancelled,
           );
+        } on TimeoutException {
+          // A busy machine: one more try before the scene counts as broken.
+          _log.warning('Reading a lyrics scene timed out');
         } on Object catch (e) {
           _log.warning('A lyrics scene failed to decode: ${e.runtimeType}');
           break;
