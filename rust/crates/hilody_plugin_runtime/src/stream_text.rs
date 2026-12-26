@@ -11,6 +11,9 @@ use encoding_rs::{CoderResult, Decoder, UTF_8};
 #[derive(Debug, PartialEq, Eq)]
 pub struct LineTooLong;
 
+/// Unused capacity up to this size is not worth a reallocation.
+const KEEP_CAPACITY: usize = 128 * 1024;
+
 pub struct StreamText {
     decoder: Decoder,
     /// Decoded text; `text[pos..]` is what was not consumed yet.
@@ -66,9 +69,27 @@ impl StreamText {
         self.text.len() - self.pos
     }
 
+    /// Bytes of memory the text holds, consumed or not.
+    #[cfg(test)]
+    fn retained_capacity(&self) -> usize {
+        self.text.capacity()
+    }
+
+    /// Gives back the memory of consumed text: the run's budget counts only
+    /// what is buffered, so an allocation must not outlive its content.
+    fn shrink(&mut self) {
+        if self.pos == self.text.len() {
+            self.clear();
+        } else if self.pos >= self.buffered_len() && self.text.capacity() > KEEP_CAPACITY {
+            self.text.drain(..self.pos);
+            self.pos = 0;
+            self.text.shrink_to_fit();
+        }
+    }
+
     /// Drops everything buffered.
     pub fn clear(&mut self) {
-        self.text.clear();
+        self.text = String::new();
         self.pos = 0;
         self.scanned = 0;
     }
@@ -104,6 +125,7 @@ impl StreamText {
         if self.text.as_bytes()[self.pos] == b'\n' {
             self.pos += 1;
             self.scanned = 0;
+            self.shrink();
         }
         self.skip_lf = false;
     }
@@ -143,6 +165,7 @@ impl StreamText {
             self.skip_lf = true;
             self.settle_skip_lf();
         }
+        self.shrink();
         Ok(Some(line))
     }
 
@@ -308,6 +331,22 @@ mod tests {
         let mut t = StreamText::new();
         t.push(b"xxxxxxxxxxx\nok\n");
         assert_eq!(t.take_line(10), Err(LineTooLong));
+    }
+
+    #[test]
+    fn consumed_text_gives_its_memory_back() {
+        let mut t = StreamText::new();
+        let mut big = vec![b'x'; BIG];
+        big.push(b'\n');
+        t.push(&big);
+        t.take_line(BIG).unwrap().unwrap();
+        assert_eq!(t.retained_capacity(), 0, "last line taken");
+        t.push(&big);
+        t.push(b"tail");
+        t.take_line(BIG).unwrap().unwrap();
+        assert!(t.retained_capacity() <= KEEP_CAPACITY, "a small rest");
+        t.clear();
+        assert_eq!(t.retained_capacity(), 0, "discarded");
     }
 
     #[test]
