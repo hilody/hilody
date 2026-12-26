@@ -1,7 +1,6 @@
 import 'dart:ui' show PointerDeviceKind, SemanticsAction;
 
 import 'package:flutter/rendering.dart' show RendererBinding;
-import 'package:flutter/services.dart' show SystemMouseCursors;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';

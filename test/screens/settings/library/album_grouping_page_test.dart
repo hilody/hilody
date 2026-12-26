@@ -5,7 +5,6 @@ import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/icon_button_finders.dart';
