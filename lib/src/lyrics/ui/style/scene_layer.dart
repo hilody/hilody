@@ -105,7 +105,7 @@ class LyricsSceneLayer extends ConsumerWidget {
               )
               .value;
           if (pictures == null) return const SizedBox.expand();
-          return _Tinted(
+          return SceneTinted(
             image: pictures.rest,
             tint: tint,
             builder: (rest) => RepaintBoundary(
@@ -147,8 +147,9 @@ ui.Image tintedSceneTile(ui.Image image, Color tint) {
 
 /// Tints [image] once for each picture and colour: a filter on the painter's
 /// shader would run over the whole tile again at every frame.
-class _Tinted extends StatefulWidget {
-  const _Tinted({
+class SceneTinted extends StatefulWidget {
+  const SceneTinted({
+    super.key,
     required this.image,
     required this.tint,
     required this.builder,
@@ -159,14 +160,14 @@ class _Tinted extends StatefulWidget {
   final Widget Function(ui.Image tinted) builder;
 
   @override
-  State<_Tinted> createState() => _TintedState();
+  State<SceneTinted> createState() => _SceneTintedState();
 }
 
-class _TintedState extends State<_Tinted> {
+class _SceneTintedState extends State<SceneTinted> {
   late ui.Image _tinted = tintedSceneTile(widget.image, widget.tint);
 
   @override
-  void didUpdateWidget(_Tinted old) {
+  void didUpdateWidget(SceneTinted old) {
     super.didUpdateWidget(old);
     if (identical(old.image, widget.image) && old.tint == widget.tint) return;
     // What was painted with it keeps its own hold on the pixels.
