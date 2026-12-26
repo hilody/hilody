@@ -8,6 +8,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_models.dart';
 import '../../state/history/history_providers.dart';
 import '../../state/history/history_year_selection.dart';
+import '../browse/library_list_scaffold.dart';
+import '../browse/offline_note.dart';
 import '../browse/page_layer_scope.dart';
 import '../detail/detail_tint.dart';
 import '../selection/selection_inset.dart';
@@ -192,6 +194,28 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
                 onChanged: _onQuery,
                 onClose: () => setState(() => _filterOpen = false),
               ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: OfflineNote(
+              // The plays listed below: the filter's hits, or the year.
+              ids: [
+                for (final play
+                    in (_applied.isEmpty
+                            ? list
+                            : ref
+                                  .watch(
+                                    historyFilterProvider((
+                                      year: shown,
+                                      query: _applied,
+                                    )),
+                                  )
+                                  .value
+                                  ?.plays) ??
+                        const <HistoryPlay>[])
+                  play.track.id,
+              ],
+              gutter: libraryGutter(context),
             ),
           ),
           if (_applied.isNotEmpty)

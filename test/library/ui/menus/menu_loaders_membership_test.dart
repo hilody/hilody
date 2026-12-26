@@ -332,7 +332,7 @@ void main() {
       expect(goneSpec.header.note, '6:18 · No longer on Navidrome');
       expect(goneSpec.header.noteDanger, isTrue);
 
-      // Live sync states (needsLogin, offline, unreachable) on a synced WebDAV track.
+      // Live sync states (needsLogin, no route, unreachable) on a synced WebDAV track.
       final davSrc = await addSource(
         db,
         kind: SourceKind.webdav,
@@ -405,13 +405,14 @@ void main() {
       expect(unreachableSpec.header.note, '6:18 · Can’t connect · Rclone');
       expect(unreachableSpec.header.noteDanger, isFalse);
 
+      // The device has a network here: only the server has no route.
       final offlineSpec = await loadWithStatus(
         const CloudSyncStatus(
           SyncPhase.failed,
           error: SourceError(SourceErrorKind.offline),
         ),
       );
-      expect(offlineSpec.header.note, '6:18 · Network required · Rclone');
+      expect(offlineSpec.header.note, '6:18 · Can’t connect · Rclone');
       expect(offlineSpec.header.noteDanger, isFalse);
 
       final loginSpec = await loadWithStatus(

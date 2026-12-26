@@ -177,8 +177,12 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   var previous = cost.current;
   final subscription = cost.changes.listen((level) {
     if (level == previous) return;
+    final was = previous;
     previous = level;
-    if (level == NetworkCostLevel.unmetered) controller.resumeWaiting();
+    final back = was == NetworkCostLevel.offline;
+    if (back || level == NetworkCostLevel.unmetered) controller.resumeWaiting();
+    // Else a pass that failed offline keeps its songs dimmed until the timer.
+    if (back) unawaited(controller.scheduled());
   });
   ref.onDispose(subscription.cancel);
   controller.startSchedule();

@@ -61,6 +61,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// Location of the last build, to close Now Playing when it changes.
   String? _lastLocation;
 
+  /// Location each branch last showed.
+  final Map<int, String> _branchLocations = {};
+
   final SongInfoKey _songInfoKey = SongInfoKey();
   final FocusNode _historyNode = FocusNode(debugLabel: 'desktop history input');
 
@@ -85,8 +88,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     ].indexOf(item);
     if (branch < 0) return;
     // Another tab keeps the sub-page it last showed; re-selecting the open tab
-    // goes to its root. The footer item (Settings) always opens its root.
-    final initial = item.footer || branch == shell.currentIndex;
+    // goes to its root, and so does a tab left on a page with its own sidebar
+    // row. The footer item (Settings) always opens its root.
+    final initial =
+        item.footer ||
+        branch == shell.currentIndex ||
+        leftOnChildItem(widget.items, item, _branchLocations[branch]);
     _leaveThen(() => shell.goBranch(branch, initialLocation: initial));
   }
 
@@ -362,6 +369,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final l10n = AppLocalizations.of(context);
     final covered = ref.watch(nowPlayingPanelProvider.select((s) => s.covered));
     final panelOpen = ref.watch(rightPanelProvider) != RightPanelKind.closed;
+    _branchLocations[widget.navigationShell.currentIndex] = location;
     _closeOnNavigation(location);
     return DesktopSnackBarTheme(
       sidebarExpanded: _expanded,

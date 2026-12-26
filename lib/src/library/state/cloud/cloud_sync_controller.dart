@@ -487,8 +487,13 @@ class CloudSyncController implements AccountSync {
     if (_disposed) return;
     for (final entry in _sessions.entries) {
       final session = entry.value;
-      if (!session.busy && session.status.phase == SyncPhase.waitingUnmetered) {
+      if (session.busy) continue;
+      if (session.status.phase == SyncPhase.waitingUnmetered) {
         unawaited(_start(entry.key, background: true));
+      } else if (session.status.error?.kind == SourceErrorKind.offline &&
+          session.status.phase == SyncPhase.failed) {
+        // A source with no scan has no pass that would clear this.
+        _set(entry.key, const CloudSyncStatus(SyncPhase.idle));
       }
     }
   }

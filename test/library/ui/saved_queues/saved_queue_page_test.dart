@@ -1,13 +1,16 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/ui/saved_queues/saved_queue_hero.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,6 +72,7 @@ Future<SavedQueueHarness> _pump(
   double textScale = 1,
   bool animations = true,
   Brightness brightness = Brightness.light,
+  List<Override> overrides = const [],
 }) => pumpSavedQueues(
   t,
   store: store ?? FakeSavedQueueStore([queue]),
@@ -78,6 +82,7 @@ Future<SavedQueueHarness> _pump(
   textScale: textScale,
   animations: animations,
   brightness: brightness,
+  overrides: overrides,
 );
 
 FilledButton _play(WidgetTester t) => t.widget<FilledButton>(
@@ -282,6 +287,37 @@ void main() {
         call.context,
         const PlayContext(PlayContextKind.genre, label: 'Indie'),
       );
+    });
+
+    testWidgets('Try again plays after the page is gone', (t) async {
+      final playback = FakePlaybackCommands();
+      final h = await _pump(
+        t,
+        _q(),
+        playback: playback,
+        overrides: [
+          cloudAccountResolverProvider.overrideWithValue(
+            (_, _) => (
+              uid: 'box',
+              kind: 'webdav',
+              name: 'Box',
+              availability: CloudAvailability.offline,
+              block: null,
+              refreshesSongs: false,
+            ),
+          ),
+        ],
+      );
+      await t.tap(find.text('Song 3'));
+      await settle(t);
+      h.router.go('/');
+      await settle(t);
+      expect(find.byType(SongTile), findsNothing);
+
+      await t.tap(find.text(l10nOf(t).playbackNoticeRetry));
+      await settle(t);
+      expect(t.takeException(), isNull);
+      expect((playback.calls.single as PlayTracksCall).startIndex, 2);
     });
 
     testWidgets('online songs are not dimmed and a tap plays from them', (
