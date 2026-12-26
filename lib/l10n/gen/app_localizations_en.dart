@@ -12699,6 +12699,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebCloseStrip => 'Close the web page';
 
   @override
+  String pluginsWebStripLabelNameOnly(String title) {
+    return 'Web page $title';
+  }
+
+  @override
   String pluginsWebStripLabel(String title, String host) {
     return 'Web page $title, $host';
   }

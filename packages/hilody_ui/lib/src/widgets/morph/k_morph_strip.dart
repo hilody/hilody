@@ -48,7 +48,7 @@ class _KMorphStripState extends State<KMorphStrip> {
               excludeFromSemantics: true,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  minHeight: KMorphSheetState._height,
+                  minHeight: KMorphSheetState.stripHeight,
                 ),
                 child: strip,
               ),

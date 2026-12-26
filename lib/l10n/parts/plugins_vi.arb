@@ -1445,5 +1445,6 @@
   "pluginsWebMinimise": "Thu nhỏ",
   "pluginsWebTapReload": "Chạm để tải lại",
   "pluginsWebCloseStrip": "Đóng trang web",
+  "pluginsWebStripLabelNameOnly": "Trang web {title}",
   "pluginsWebStripLabel": "Trang web {title}, {host}"
 }

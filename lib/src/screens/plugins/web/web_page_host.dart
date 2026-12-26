@@ -62,6 +62,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
 
   final _sheet = GlobalKey<KMorphSheetState>();
   GoRouter? _router;
+  late final AppLifecycleListener _lifecycle;
 
   /// Null while there is no page.
   WebViewSession? _session;
@@ -97,11 +98,22 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// new session loads it once it is opened.
   ({Uri url, String? title})? _dead;
 
+  /// A new page is sliding up for the first time: it may already ask.
+  var _arriving = false;
+
   bool get _hasPage => _session != null || _dead != null;
   bool get _minimised => _phase == KMorphPhase.strip;
 
   /// Counts what was asked of the page: a newer one wins.
   var _run = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // The activity is gone, on any layout; the engine can outlive it
+    // (playback), the page's view cannot. A screen turned off only pauses.
+    _lifecycle = AppLifecycleListener(onDetach: () => unawaited(_leave()));
+  }
 
   @override
   void didChangeDependencies() {
@@ -114,6 +126,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _router?.routerDelegate.removeListener(_onRoute);
     _session?.removeListener(_onSession);
     _editing?.dispose();
@@ -138,6 +151,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// Shrinks the page into the strip.
   void _minimise() {
     if (_leaving != null || _minimised) return;
+    _arriving = false;
     _stopEditing();
     // The keyboard of the page would stay over the app.
     unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
@@ -169,7 +183,10 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _questions = WebPageQuestions(
       context,
       // A page that is not on screen asks nothing: refused at once.
-      closing: () => !mounted || _leaving != null || _phase != KMorphPhase.full,
+      closing: () =>
+          !mounted ||
+          _leaving != null ||
+          _phase != KMorphPhase.full && !_arriving,
     );
     if (_hasPage) {
       final old = _session?..removeListener(_onSession);
@@ -185,6 +202,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _next = null;
       _dead = null;
       _address = null;
+      _arriving = _phase != KMorphPhase.full;
       _session = _newSession(url);
     });
     if (_minimised) _sheet.currentState!.expand();
@@ -202,6 +220,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       }
     }
     _phase = phase;
+    if (phase != KMorphPhase.moving) _arriving = false;
   });
 
   WebViewSession _newSession(Uri url) => WebViewSession(
@@ -474,17 +493,19 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         : state.title;
     final host = webHostLabel(url);
     final title = own == null || own.trim().isEmpty ? host : own.trim();
-    final detail = dead != null && _next == null
-        ? l10n.pluginsWebTapReload
-        : host;
+    final reload = dead != null && _next == null;
+    final detail = reload ? l10n.pluginsWebTapReload : host;
     return (
       widget: WebPageStrip(
         installId: _installId,
         title: title,
         detail: detail == title ? null : detail,
+        detailIsHost: !reload,
         onClose: () => unawaited(_leave()),
       ),
-      label: l10n.pluginsWebStripLabel(title, detail),
+      label: detail == title
+          ? l10n.pluginsWebStripLabelNameOnly(title)
+          : l10n.pluginsWebStripLabel(title, detail),
     );
   }
 

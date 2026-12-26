@@ -1445,6 +1445,14 @@
   "pluginsWebMinimise": "Minimise",
   "pluginsWebTapReload": "Tap to reload",
   "pluginsWebCloseStrip": "Close the web page",
+  "pluginsWebStripLabelNameOnly": "Web page {title}",
+  "@pluginsWebStripLabelNameOnly": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsWebStripLabel": "Web page {title}, {host}",
   "@pluginsWebStripLabel": {
     "placeholders": {

@@ -17548,6 +17548,12 @@ abstract class AppLocalizations {
   /// **'Close the web page'**
   String get pluginsWebCloseStrip;
 
+  /// No description provided for @pluginsWebStripLabelNameOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Web page {title}'**
+  String pluginsWebStripLabelNameOnly(String title);
+
   /// No description provided for @pluginsWebStripLabel.
   ///
   /// In en, this message translates to:

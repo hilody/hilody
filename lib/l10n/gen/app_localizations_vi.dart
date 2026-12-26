@@ -11749,6 +11749,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebCloseStrip => 'Đóng trang web';
 
   @override
+  String pluginsWebStripLabelNameOnly(String title) {
+    return 'Trang web $title';
+  }
+
+  @override
   String pluginsWebStripLabel(String title, String host) {
     return 'Trang web $title, $host';
   }

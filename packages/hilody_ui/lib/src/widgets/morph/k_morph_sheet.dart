@@ -68,8 +68,10 @@ class KMorphSheet extends StatefulWidget {
       context.getInheritedWidgetOfExactType<_KMorphScope>()!.state;
 
   /// Whether the enclosing sheet has a strip to place in a [KMorphStrip].
+  /// Rebuilds [context] only when that changes, not with the strip's content.
   static bool hasStripOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_KMorphScope>()?.strip != null;
+      InheritedModel.inheritFrom<_KMorphScope>(context, aspect: true)?.strip !=
+      null;
 
   @override
   State<KMorphSheet> createState() => KMorphSheetState();
@@ -83,7 +85,7 @@ class KMorphSheetState extends State<KMorphSheet>
   static const double _share = 0.25;
 
   /// The strip's place while no [KMorphStrip] is on screen.
-  static const double _height = 48;
+  static const double stripHeight = 48;
   static const double _margin = 16;
 
   /// 1 is the open page, 0 the strip (or below the screen).
@@ -133,9 +135,9 @@ class KMorphSheetState extends State<KMorphSheet>
     return _stripRect ??
         Rect.fromLTWH(
           _margin,
-          _size.height - math.max(_inset, 8) - _height,
+          _size.height - math.max(_inset, 8) - stripHeight,
           _size.width - 2 * _margin,
-          _height,
+          stripHeight,
         );
   }
 
@@ -554,7 +556,8 @@ extension on KMorphPhase {
   bool get isUp => this == KMorphPhase.moving || this == KMorphPhase.full;
 }
 
-class _KMorphScope extends InheritedWidget {
+/// The one aspect: whether there is a strip.
+class _KMorphScope extends InheritedModel<bool> {
   const _KMorphScope({
     required this.state,
     required this.phase,
@@ -571,4 +574,8 @@ class _KMorphScope extends InheritedWidget {
   @override
   bool updateShouldNotify(_KMorphScope old) =>
       phase != old.phase || strip != old.strip || label != old.label;
+
+  @override
+  bool updateShouldNotifyDependent(_KMorphScope old, Set<bool> aspects) =>
+      (strip == null) != (old.strip == null);
 }

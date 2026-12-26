@@ -8931,6 +8931,7 @@
   "pluginsWebMinimise": "Thu nhỏ",
   "pluginsWebTapReload": "Chạm để tải lại",
   "pluginsWebCloseStrip": "Đóng trang web",
+  "pluginsWebStripLabelNameOnly": "Trang web {title}",
   "pluginsWebStripLabel": "Trang web {title}, {host}",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",

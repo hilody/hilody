@@ -101,7 +101,7 @@ class WebPageView extends StatelessWidget {
               // Only once it has shrunk, so that it draws while it moves. A
               // page behind a full route (the chat) stops too: it has no
               // ticker there and would never finish shrinking.
-              paused: _host._minimised || !TickerMode.valuesOf(context).enabled,
+              paused: !TickerMode.valuesOf(context).enabled,
             ),
           ),
         ),
