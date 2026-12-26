@@ -215,6 +215,8 @@ class CloudPagingFooter extends StatelessWidget {
     required this.offline,
     required this.error,
     required this.onRetry,
+    this.stalled = false,
+    this.empty = false,
   });
 
   final bool loadingMore;
@@ -222,6 +224,12 @@ class CloudPagingFooter extends StatelessWidget {
   final bool offline;
   final SourceError? error;
   final VoidCallback onRetry;
+
+  /// The load stopped at its page limit; [onRetry] reads on.
+  final bool stalled;
+
+  /// Nothing is listed yet.
+  final bool empty;
 
   @override
   Widget build(BuildContext context) {
@@ -234,6 +242,19 @@ class CloudPagingFooter extends StatelessWidget {
           icon: offline ? KIcons.offlineNetwork : KIcons.warning,
           message: offline ? l10n.cloudOfflineTitle : l10n.onlineNextPageFailed,
           actionLabel: l10n.onlineRetry,
+          onAction: onRetry,
+        ),
+      );
+    }
+    if (stalled) {
+      return Padding(
+        padding: const EdgeInsets.all(KSpace.x4),
+        child: KInlineNotice(
+          icon: KIcons.search,
+          message: empty
+              ? l10n.cloudPagingStalledEmpty
+              : l10n.cloudPagingStalled,
+          actionLabel: l10n.cloudPagingReadMore,
           onAction: onRetry,
         ),
       );
@@ -301,7 +322,7 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
     final Widget child;
     if (state.loading && state.items.isEmpty) {
       child = const PagedListSkeleton(grid: true);
-    } else if (state.items.isEmpty) {
+    } else if (state.items.isEmpty && !state.stalled) {
       if (state.offline) {
         child = CloudOfflineView(onRetry: () => unawaited(onRefresh()));
       } else if (state.error?.kind == SourceErrorKind.authFailed) {
@@ -332,6 +353,7 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
       final grid = RefreshIndicator(
         onRefresh: onRefresh,
         child: NearEndListener(
+          stalled: state.stalled,
           onNearEnd: () {
             if (!state.offline && state.error == null) onLoadMore();
           },
@@ -358,6 +380,8 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
                   offline: state.offline,
                   error: isRefreshBusy ? null : state.error,
                   onRetry: onLoadMore,
+                  stalled: state.stalled,
+                  empty: state.items.isEmpty,
                 ),
               ),
               const SelectionInsetSliver(),

@@ -21,6 +21,7 @@ final class CloudPagedListState<T> {
     this.offline = false,
     this.error,
     this.loadMoreFailed = false,
+    this.stalled = false,
   });
 
   final String? accountUid;
@@ -31,6 +32,9 @@ final class CloudPagedListState<T> {
   final bool offline;
   final SourceError? error;
   final bool loadMoreFailed;
+
+  /// The load stopped at [maxEmptyPages]; only the user goes on.
+  final bool stalled;
 
   bool get hasMore => nextPageToken != null;
 }
@@ -115,7 +119,7 @@ final class CloudPagedListController<T>
       loadingMore: true,
     );
     try {
-      final (:result, :asked, :looped) = await _loadFilled(
+      final (:result, :asked, :looped, :capped) = await _loadFilled(
         service,
         uid,
         from: nextToken,
@@ -131,6 +135,7 @@ final class CloudPagedListController<T>
             accountUid: uid,
             items: [...current.items, ...value.items],
             nextPageToken: looped ? null : value.nextPageToken,
+            stalled: capped,
           );
         case BrowseOffline():
           state = CloudPagedListState<T>(
@@ -182,7 +187,7 @@ final class CloudPagedListController<T>
       );
     }
     try {
-      final (:result, asked: _, :looped) = await _loadFilled(
+      final (:result, asked: _, :looped, :capped) = await _loadFilled(
         service,
         uid,
         from: null,
@@ -198,6 +203,7 @@ final class CloudPagedListController<T>
             accountUid: uid,
             items: value.items,
             nextPageToken: looped ? null : value.nextPageToken,
+            stalled: capped,
           );
         case BrowseOffline():
           state = CloudPagedListState<T>(accountUid: uid, offline: true);
@@ -231,7 +237,14 @@ final class CloudPagedListController<T>
     }
   }
 
-  Future<({BrowseResult<BrowsePage<T>> result, String? asked, bool looped})>
+  Future<
+    ({
+      BrowseResult<BrowsePage<T>> result,
+      String? asked,
+      bool looped,
+      bool capped,
+    })
+  >
   _loadFilled(
     LibraryBrowseService service,
     String uid, {

@@ -1344,4 +1344,68 @@ void main() {
       },
     );
   }
+
+  testWidgets('a folder stopped at the page limit says so and reads on', (
+    tester,
+  ) async {
+    var calls = 0;
+    final browse = FakeFolderBrowse(
+      onLevel: (folderId, pageToken, cancel) async {
+        calls++;
+        return Ok(
+          FolderBrowsePage(
+            folders: const [],
+            files: const [],
+            nextPageToken: '$calls',
+          ),
+        );
+      },
+    );
+    await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+    expect(calls, 20);
+    expect(find.textContaining('Chưa thấy bài nào'), findsOneWidget);
+    expect(find.text('Thư mục này trống.'), findsNothing);
+
+    await tester.tap(find.text('Tải tiếp'));
+    await tester.pumpAndSettle();
+    expect(calls, 40);
+    expect(find.textContaining('Chưa thấy bài nào'), findsOneWidget);
+  });
+
+  testWidgets('scrolling to the end again reads on after the page limit', (
+    tester,
+  ) async {
+    var calls = 0;
+    final browse = FakeFolderBrowse(
+      onLevel: (folderId, pageToken, cancel) async {
+        calls++;
+        return Ok(
+          FolderBrowsePage(
+            folders: const [],
+            files: [
+              if (calls == 1)
+                for (var i = 0; i < 30; i++) webDavFile('dav-1', 'Song $i.mp3'),
+            ],
+            nextPageToken: '$calls',
+          ),
+        );
+      },
+    );
+    await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+    final list = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final position = tester.state<ScrollableState>(list).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    // One page with songs, then twenty with nothing.
+    expect(calls, 21);
+
+    await tester.drag(list, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(calls, 41);
+  });
 }

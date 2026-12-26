@@ -4729,6 +4729,72 @@ void main() {
       expect(shown(container).nextPageToken, '2');
     });
 
+    test('a list stops at the page limit and reads on when asked', () async {
+      // Twenty pages with nothing each time, then a song.
+      final pages = {
+        for (var i = 0; i < 45; i++)
+          i == 0 ? null : '$i': albums([], '${i + 1}'),
+        '45': albums(['x']),
+      };
+      final (container, asked) = await openAlbums(pages);
+      expect(asked, hasLength(maxEmptyPages));
+      expect(shown(container).stalled, isTrue);
+      expect(shown(container).nextPageToken, '20');
+
+      final list = container.read(
+        cloudAlbumsProvider(SourceKind.subsonic).notifier,
+      );
+      await list.loadMore();
+      expect(asked, hasLength(maxEmptyPages * 2));
+      expect(shown(container).stalled, isTrue);
+      expect(shown(container).nextPageToken, '40');
+
+      await list.loadMore();
+      expect(asked, hasLength(46));
+      expect(shown(container).stalled, isFalse);
+      expect(shown(container).items.single.id, 'x');
+    });
+
+    test('a folder and a folder search stop at the page limit too', () async {
+      var levels = 0;
+      var searches = 0;
+      FolderBrowsePage nothing(int page) => FolderBrowsePage(
+        folders: const [],
+        files: const [],
+        nextPageToken: '$page',
+      );
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.webdav)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            supportsServerSearch: true,
+            onLevel: (_, _, _) async => Ok(nothing(++levels)),
+            onFolderSearch: (_, _, _) async => Ok(nothing(++searches)),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final folder = folderBrowseControllerProvider(SourceKind.webdav);
+      final search = cloudFolderSearchProvider(SourceKind.webdav);
+      container.listen(folder, (_, _) {});
+      container.listen(search, (_, _) {});
+      await pumpEventQueue();
+      expect(levels, maxEmptyPages);
+      expect(container.read(folder).stalled, isTrue);
+      expect(container.read(folder).nextPageToken, '20');
+      await container.read(folder.notifier).loadMore();
+      expect(levels, maxEmptyPages * 2);
+      expect(container.read(folder).stalled, isTrue);
+
+      await container.read(search.notifier).refresh('q');
+      expect(searches, maxEmptyPages);
+      await container.read(search.notifier).loadMore();
+      expect(searches, maxEmptyPages * 2);
+      final found = container.read(search) as CloudSearchFolderResults;
+      expect(found.stalled, isTrue);
+      expect(found.nextPageToken, '40');
+    });
+
     test('a list that is gone asks for no further page', () async {
       final asked = <String?>[];
       final gate = Completer<void>();

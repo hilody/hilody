@@ -474,6 +474,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: NearEndListener(
+          stalled: state.stalled,
           onNearEnd: () {
             if (!state.offline && state.error == null) _loadMore();
           },
@@ -562,6 +563,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                   offline: state.offline,
                   error: isRefreshBusy ? null : state.error,
                   onRetry: _loadMore,
+                  stalled: state.stalled,
+                  empty: folders.isEmpty && files.isEmpty,
                 ),
               ),
               const SelectionInsetSliver(),

@@ -3169,4 +3169,48 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   });
+
+  testWidgets('an album tab stopped at the page limit says so and reads on', (
+    tester,
+  ) async {
+    var calls = 0;
+    final browse = _FakeLibraryBrowse(
+      onNewest: (_) async =>
+          Ok(BrowsePage(items: const [], nextPageToken: '${++calls}')),
+    );
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    expect(calls, 20);
+    expect(find.textContaining('Chưa thấy bài nào'), findsOneWidget);
+    expect(find.textContaining('Chưa có album nào'), findsNothing);
+
+    await tester.tap(find.text('Tải tiếp'));
+    await tester.pumpAndSettle();
+    expect(calls, 40);
+  });
+
+  testWidgets('a search stopped at the page limit is not an empty result', (
+    tester,
+  ) async {
+    var calls = 0;
+    final browse = _FakeLibraryBrowse(
+      onSearch: (query, token) async => Ok(
+        CloudLibrarySearchResult(
+          songs: BrowsePage(items: const [], nextPageToken: '${++calls}'),
+          albums: const BrowsePage(items: []),
+          artists: const BrowsePage(items: []),
+        ),
+      ),
+    );
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    await tester.enterText(find.byType(TextField), 'Halo');
+    await tester.pump(CloudSearchController.debounceDuration);
+    await tester.pumpAndSettle();
+    expect(calls, 20);
+    expect(find.textContaining('Chưa thấy bài nào'), findsOneWidget);
+    expect(find.textContaining('Không có kết quả'), findsNothing);
+
+    await tester.tap(find.text('Tải tiếp'));
+    await tester.pumpAndSettle();
+    expect(calls, 40);
+  });
 }
