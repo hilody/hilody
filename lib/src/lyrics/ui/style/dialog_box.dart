@@ -67,9 +67,10 @@ TextStyle dialogTextStyle(
   double size,
   Locale? locale, {
   FontWeight weight = FontWeight.w700,
+  double height = 1.4,
 }) => Theme.of(context).textTheme.bodyLarge!.copyWith(
   fontSize: size,
-  height: 1.4,
+  height: height,
   fontWeight: weight,
   letterSpacing: 0,
   color: Theme.of(context).colorScheme.onSurface,
@@ -476,20 +477,29 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final skinFrame = widget.drawing.spec.frame;
     final insets = dialogInsets(skinFrame);
     final room = _room(context, skinFrame);
+    // The words scroll, so they are clipped: the room for marks that rise
+    // above their row is taken from the margin over them.
+    final over = _over(context);
     Widget content = Padding(
-      padding: room.copyWith(left: inside ? insets.side + side + 12 : null),
+      padding: room.copyWith(
+        top: room.top - over,
+        left: inside ? insets.side + side + 12 : null,
+      ),
       child: SizedBox(
         width: double.infinity,
-        height: widget.height,
+        height: widget.height + over,
         child:
             words ??
-            _DialogGap(
-              line: widget.line,
-              end: said.gap!.end,
-              start: said.gap!.start,
-              running: widget.running,
-              size: widget.size,
-              weight: widget.drawing.type.weight,
+            Padding(
+              padding: EdgeInsets.only(top: over),
+              child: _DialogGap(
+                line: widget.line,
+                end: said.gap!.end,
+                start: said.gap!.start,
+                running: widget.running,
+                size: widget.size,
+                weight: widget.drawing.type.weight,
+              ),
             ),
       ),
     );
@@ -664,6 +674,11 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     );
   }
 
+  double _over(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(widget.size) *
+              widget.drawing.type.over)
+          .ceilToDouble();
+
   /// The words of the current page and the rows under them.
   Widget _words(BuildContext context) {
     final said = widget.said;
@@ -674,6 +689,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       widget.size,
       said.locale,
       weight: widget.drawing.type.weight,
+      height: widget.drawing.type.height,
     );
     final whole = said.rubyText(style, widget.readingScale);
     final measured = dialogRows(context, whole, width: width);
@@ -773,6 +789,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     return SingleChildScrollView(
       key: ValueKey(said.text),
       primary: false,
+      padding: EdgeInsets.only(top: _over(context)),
       physics: widget.scrolls
           ? const _ScrollsWhenLonger()
           : const NeverScrollableScrollPhysics(),

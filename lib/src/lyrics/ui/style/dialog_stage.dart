@@ -533,6 +533,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     size,
     _stage.locale,
     weight: widget.look.drawing.type.weight,
+    height: widget.look.drawing.type.height,
   );
 
   /// A line of reading is set to show: its row is kept before it arrives.

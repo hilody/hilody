@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -22,6 +23,7 @@ import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_log_row.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_skin.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
@@ -1386,6 +1388,68 @@ void main() {
       );
     });
   }
+
+  testWidgets('the faces of the skins keep rows of 29 and do not cut stacked '
+      'marks', (tester) async {
+    const marks = 'Ỗ Ễ Ẵ Ặ ỹ ự';
+    await tester.runAsync(() async {
+      for (final (font, family, file) in [
+        (LyricsSkinFont.vt323, 'HilodyTerm', 'VT323-Regular'),
+        (LyricsSkinFont.alegreya, 'HilodyAlegreya', 'Alegreya-SemiBold'),
+        (LyricsSkinFont.itim, 'HilodyItim', 'Itim-Regular'),
+      ]) {
+        final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
+        await (FontLoader(
+          family,
+        )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+        final type = dialogType(font);
+        final size = 20 * type.scale;
+        final text = TextPainter(
+          text: TextSpan(
+            text: marks,
+            style: TextStyle(
+              fontFamily: family,
+              fontSize: size,
+              height: type.height,
+              color: const Color(0xFF000000),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        expect(text.height, closeTo(29, .6), reason: family);
+        const top = 20.0;
+        final recorder = ui.PictureRecorder();
+        text.paint(Canvas(recorder), const Offset(0, top));
+        final image = await recorder.endRecording().toImage(200, 70);
+        final rgba = (await image.toByteData())!;
+        final inked = [
+          for (var y = 0; y < 70; y++)
+            if (Iterable<int>.generate(200)
+                .any((x) => rgba.getUint8((y * 200 + x) * 4 + 3) > 60))
+              y,
+        ];
+        image.dispose();
+        final over = (size * type.over).ceilToDouble();
+        expect(inked.first, greaterThanOrEqualTo(top - over), reason: family);
+        expect(inked.last, lessThan(top + text.height), reason: family);
+        text.dispose();
+      }
+    });
+  });
+
+  testWidgets('the rows of a skin leave room over them for marks that rise', (
+    tester,
+  ) async {
+    await openSkin(tester, font: LyricsSkinFont.vt323);
+    final words = find.descendant(of: box, matching: find.text('line 3'));
+    expect(tester.widget<Text>(words).style!.height, 29 / 26);
+    final scroll = find.descendant(
+      of: box,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final over = tester.getTopLeft(words).dy - tester.getTopLeft(scroll).dy;
+    expect(over, (26 * .24).ceilToDouble());
+  });
 
   testWidgets('a skin with a large face grows the small rows less', (
     tester,

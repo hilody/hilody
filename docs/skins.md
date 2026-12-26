@@ -226,7 +226,8 @@ app's choice.
 | `portrait` | `{place inside\|above\|stand, shape square\|round\|arch\|soft, cells 0 or 8..48, duotone [#rrggbb dark, light], hard bool}` | above, square, 16 cells |
 | `scene` | 1 or 2 layers `{image, drift -8..8 dp/s, pixelated bool}`: a 480 x 520 dp tile repeated across, on the foot of the area, scaled up over a taller one; smooth unless `pixelated` keeps its dots sharp | the cover of the song |
 
-The words stand `max(18, slice x 0.75)` dp in from the sides of the box (at
+A face of its own keeps rows of 29 dp at the phone's line size (`sans` and the
+other code faces keep the app's). The words stand `max(18, slice x 0.75)` dp in from the sides of the box (at
 least 20 above and below); the mark and the page number move in with them. No
 part of the frame picture is drawn inside that room, so the words always stand
 on `colors.background`. The name, the column, the log and the next line are set

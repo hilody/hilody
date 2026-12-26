@@ -85,6 +85,7 @@ class DialogDeck extends ConsumerWidget {
       size,
       card.locale,
       weight: drawing.type.weight,
+      height: drawing.type.height,
     );
     final chrome = dialogChrome(context, face, drawing.spec.frame);
     final rise = face.rise(

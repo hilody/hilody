@@ -13,20 +13,55 @@ import '../../state/lyrics_code_art_provider.dart';
 import 'lyrics_skin_paint.dart';
 
 /// How a face sets the words of the box: their size against that of the app's
-/// font, and their weight.
-typedef DialogType = ({double scale, FontWeight weight});
+/// font, their weight, the height of a row against the size, and how far its
+/// stacked marks rise above that row, against the size too.
+typedef DialogType = ({
+  double scale,
+  FontWeight weight,
+  double height,
+  double over,
+});
 
+/// The app's own setting of the words.
+const DialogType _appType = (
+  scale: 1,
+  weight: FontWeight.w700,
+  height: 1.4,
+  over: 0,
+);
+
+/// Rows of 29 dp at the phone's line size for the faces the skins are drawn in.
 DialogType dialogType(LyricsSkinFont font) => switch (font) {
-  LyricsSkinFont.vt323 => (scale: 1.3, weight: FontWeight.w400),
-  LyricsSkinFont.alegreya => (scale: 1.12, weight: FontWeight.w600),
-  LyricsSkinFont.itim => (scale: 1.08, weight: FontWeight.w400),
-  LyricsSkinFont.xanhMono => (scale: 1, weight: FontWeight.w400),
+  LyricsSkinFont.vt323 => (
+    scale: 1.3,
+    weight: FontWeight.w400,
+    height: 29 / 26,
+    over: 0.24,
+  ),
+  LyricsSkinFont.alegreya => (
+    scale: 1.12,
+    weight: FontWeight.w600,
+    height: 29 / 22.4,
+    over: 0.08,
+  ),
+  LyricsSkinFont.itim => (
+    scale: 1.08,
+    weight: FontWeight.w400,
+    height: 29 / 21.6,
+    over: 0.08,
+  ),
+  LyricsSkinFont.xanhMono => (
+    scale: 1,
+    weight: FontWeight.w400,
+    height: 1.4,
+    over: 0,
+  ),
   LyricsSkinFont.sans ||
   LyricsSkinFont.serif ||
   LyricsSkinFont.mono ||
   LyricsSkinFont.jetbrainsMono ||
   LyricsSkinFont.plexMono ||
-  LyricsSkinFont.mplusCode => (scale: 1, weight: FontWeight.w700),
+  LyricsSkinFont.mplusCode => _appType,
 };
 
 /// How solid the oldest row of the column is in the built-in style, and in a
@@ -77,7 +112,7 @@ class DialogDrawing {
   const DialogDrawing({
     this.skin,
     this.spec = const LyricsDialog(),
-    this.type = (scale: 1, weight: FontWeight.w700),
+    this.type = _appType,
   });
 
   factory DialogDrawing.of(LyricsSpec? skin) => skin?.dialog == null
