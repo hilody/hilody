@@ -29,7 +29,7 @@ if (!args.ips.length || args.ips.some((ip) => !ip || ip.startsWith('--'))) usage
 if (args.check) runCheck(args);
 const [clone, outDir] = args.pos;
 if (!clone || !outDir) usage('missing <plugins-clone> <out-dir>');
-const { runScript } = require(path.join(clone, 'tools', 'source_harness.js'));
+const { runScript } = require(path.join(clone, 'tools', 'harness', 'source_harness.js'));
 
 /** One run; never throws. */
 function run(slug, script, input, storage) {
