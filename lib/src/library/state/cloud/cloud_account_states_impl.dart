@@ -321,10 +321,8 @@ CloudAvailability cloudAvailabilityOf({
     ? CloudAvailability.offline
     : switch (status?.phase) {
         SyncPhase.needsLogin => CloudAvailability.needsLogin,
-        SyncPhase.failed =>
-          status?.error?.kind == SourceErrorKind.offline
-              ? CloudAvailability.offline
-              : CloudAvailability.unreachable,
+        // Even a "no route" error: the device does have a network here.
+        SyncPhase.failed => CloudAvailability.unreachable,
         _ => CloudAvailability.available,
       };
 

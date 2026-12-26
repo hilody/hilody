@@ -150,7 +150,7 @@ void main() {
         null,
         false,
         status(SyncPhase.failed, SourceErrorKind.offline),
-        CloudAvailability.offline,
+        CloudAvailability.unreachable,
       ),
       (
         false,
