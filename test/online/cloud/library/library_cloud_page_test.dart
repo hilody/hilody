@@ -586,6 +586,110 @@ void main() {
     expect(env.pushed, ['/online/cloud/subsonic/playlist/sub-1/pl-1']);
   });
 
+  for (final artist in [null, '  ']) {
+    testWidgets('an album without an artist says Album and the source (artist: '
+        '${artist == null ? 'none' : 'blank'})', (tester) async {
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async => Ok(
+          BrowsePage(
+            items: [
+              CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-1',
+                title: 'After Hours',
+                artist: artist,
+              ),
+            ],
+          ),
+        ),
+      );
+      await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      expect(find.text('Album · Subsonic'), findsOneWidget);
+    });
+  }
+
+  Future<void> openPlaylists(WidgetTester tester, {int? songCount}) async {
+    final browse = _FakeLibraryBrowse(
+      onPlaylists: (_) async => Ok(
+        BrowsePage(
+          items: [
+            CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-1',
+              name: 'Late Night Drive',
+              songCount: songCount,
+            ),
+          ],
+        ),
+      ),
+    );
+    await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+    await tester.ensureVisible(find.text('Playlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlist'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a playlist without a count says Playlist and the source', (
+    tester,
+  ) async {
+    await openPlaylists(tester);
+    expect(find.text('Playlist · Subsonic'), findsOneWidget);
+  });
+
+  testWidgets('a playlist with a count keeps it', (tester) async {
+    await openPlaylists(tester, songCount: 24);
+    expect(find.text('24 bài'), findsOneWidget);
+    expect(find.text('Playlist · Subsonic'), findsNothing);
+  });
+
+  testWidgets(
+    'the menu of a playlist without a count keeps its plain heading',
+    (tester) async {
+      await openPlaylists(tester);
+      await tester.longPress(find.text('Late Night Drive'));
+      await tester.pumpAndSettle();
+      expect(find.text('Late Night Drive'), findsNWidgets(2));
+      expect(find.text('Playlist · Subsonic'), findsOneWidget);
+    },
+  );
+
+  for (final (albumCount, line) in [
+    (5, '5 album'),
+    (null, 'Nghệ sĩ · Subsonic'),
+  ]) {
+    testWidgets('the artist shelf of a search shows the album count '
+        '($albumCount)', (tester) async {
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: const BrowsePage(items: []),
+            albums: const BrowsePage(items: []),
+            artists: BrowsePage(
+              items: [
+                CloudArtistCard(
+                  accountUid: 'sub-1',
+                  id: 'ar-ed',
+                  name: 'Ed Sheeran',
+                  albumCount: albumCount,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      await tester.enterText(find.byType(TextField), 'Ed');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      expect(
+        find.text('Nghệ sĩ · Subsonic'),
+        albumCount == null ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
   testWidgets(
     'tab pagination keeps page 1 cards when page 2 fails and retries cleanly',
     (tester) async {
