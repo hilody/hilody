@@ -104,6 +104,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/fonts/Nunito-OFL.txt
+    - assets/fonts/JetBrainsMono-OFL.txt
 
   fonts:
     - family: Inter
@@ -119,4 +120,13 @@ flutter:
         - asset: assets/fonts/Nunito-Medium.ttf
           weight: 500
         - asset: assets/fonts/Nunito-Bold.ttf
+          weight: 700
+    # The lyrics written as code (tool/subset_code_font.sh). Not the name of
+    # the downloadable "JetBrains Mono", which is the whole font.
+    - family: HilodyMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
           weight: 700
