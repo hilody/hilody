@@ -11,6 +11,9 @@ import '../../../playback/state/track_info_providers.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
+import '../../state/reading/lyrics_reading_provider.dart';
+import '../../state/reading/reading_prefs_provider.dart';
+import '../../state/reading/reading_settings.dart';
 import '../../state/translation/translation_providers.dart';
 import '../../state/translation/translation_view.dart';
 import '../lyric_sweep.dart';
@@ -64,6 +67,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
 
   /// The measure of the box, kept while nothing it is made from changes.
   (Object?, DialogFit)? _fit;
+
+  /// What [_height] was taken for, readings aside.
+  Object? _room;
 
   /// The height of the box, held while the log is open: the list must not move
   /// under a finger.
@@ -204,18 +210,23 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     // In place of the words, a translation leaves the original a small row.
     final translated = layout != null;
 
-    final key = (
+    final room = (
       textWidth,
       textSize,
       scaler,
       area.height,
       translated,
-      stage.readings,
       stage.readingSize,
       MediaQuery.boldTextOf(context),
     );
-    if (_fit?.$1 != key) {
+    // Readings that arrive do not move the box under an open log.
+    if (_room != room) {
+      _room = room;
       _height = null;
+    }
+    final expects = _expectsReading();
+    final key = (room, stage.readings, expects);
+    if (_fit?.$1 != key) {
       _fit = (
         key,
         dialogFit(
@@ -231,6 +242,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           },
           ruby: (i) => stage.reading(i)?.hasRuby ?? false,
           translated: translated,
+          minReadingRows: expects ? 1 : 0,
           width: textWidth,
           maxHeight: math.max(
             0,
@@ -405,6 +417,19 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         ),
       ],
     );
+  }
+
+  /// A line of reading is set to show: its row is kept before it arrives.
+  bool _expectsReading() {
+    final id = _stage.trackId;
+    final lang = ref.watch(
+      lyricsReadingLangProvider((trackId: id, lyrics: _stage.lyrics)),
+    );
+    if (lang == null) return false;
+    final prefs = id == null
+        ? ref.watch(globalReadingPrefsProvider)
+        : ref.watch(readingPrefsProvider((id, lang.bcp47))).value;
+    return prefs?.showsText(lang) ?? false;
   }
 
   /// What the box says for line [index], -1 being before the first.

@@ -136,6 +136,7 @@ DialogFit dialogFit(
   required String? Function(int index) reading,
   required bool translated,
   bool Function(int index)? ruby,
+  int minReadingRows = 0,
   required double width,
   required double maxHeight,
   int maxRows = _rows,
@@ -147,7 +148,7 @@ DialogFit dialogFit(
   ]..sort((a, b) => lines[b].text.length.compareTo(lines[a].text.length));
   var rows = math.min(2, maxRows);
   var row = 0.0;
-  var readingRows = 0;
+  var readingRows = math.min(minReadingRows, maxSubRows);
   final sub = dialogSubStyle(context);
   final scaler = MediaQuery.textScalerOf(context);
   var wordsFull = false;
