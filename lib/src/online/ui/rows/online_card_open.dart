@@ -10,11 +10,13 @@ import '../../../playback/state/playback_providers.dart';
 import '../../data/contract/card_reader.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/actions/online_track_resolve.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
 import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../detail/detail_hint.dart';
 import '../menus/online_card_menu_present.dart';
+import '../menus/online_song_info_tap.dart';
 import '../search/online_locations.dart';
 import 'online_card_lines.dart' show onlineCardArtist;
 import 'online_row_actions.dart';
@@ -133,11 +135,18 @@ class OnlineCardActions extends ConsumerWidget {
             );
     }
     final opener = open;
-    final child = builder(
+    var child = builder(
       context,
       onTap,
       opener == null ? null : () => opener(viaKeyboard: true),
     );
+    if (card.kind == OnlineCardKind.track) {
+      child = remoteSongInfoShortcut(
+        context,
+        resolve: (container) => resolveOnlineTrack(container, installId, card),
+        child: child,
+      );
+    }
     if (opener == null) return child;
     return KContextRegion(
       onOpen: (at) => opener(viaKeyboard: at == null),
