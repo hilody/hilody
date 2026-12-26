@@ -10,7 +10,6 @@ import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
-import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
@@ -402,7 +401,7 @@ void main() {
 
   testWidgets('a row hidden behind the scene takes no press', (tester) async {
     await open(tester);
-    await tester.tapAt(Offset(390, tester.getCenter(logRow('line 4')).dy));
+    await tester.tapAt(Offset(370, tester.getCenter(logRow('line 4')).dy));
     await tester.pump();
     expect(host.player.seekTargets, isEmpty);
   });
@@ -426,7 +425,9 @@ void main() {
     final handle = tester.ensureSemantics();
     expect(find.semantics.byLabel('line 2'), findsOne);
     await tester.tap(button);
-    await settle(tester);
+    // While it still fades out.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     // The row of the log alone.
     expect(find.semantics.byLabel('line 2'), findsOne);
     handle.dispose();
@@ -484,6 +485,8 @@ void main() {
       of: find.byType(DialogBox),
       matching: find.text(''),
     );
+    // Its whole row, not squeezed into the room of a small one.
+    expect(tester.getSize(name).height, greaterThanOrEqualTo(52));
     expect(
       tester.getRect(name).bottom,
       lessThanOrEqualTo(tester.getRect(inBox('line 3')).top),
