@@ -26,6 +26,9 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// Kept by a listener (no rebuild); true until the player says otherwise.
   bool _seekable = true;
 
+  /// Line presses so far: only the last one says which line is sung.
+  int _presses = 0;
+
   /// The lyrics currently shown by this view.
   Lyrics get currentLyrics;
 
@@ -85,6 +88,7 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     // The file is not open: a seek has nothing to act on, and marking the
     // line first would leave it marked while the song stays where it is.
     if (!_seekable) return;
+    final press = ++_presses;
     final time = currentLyrics.lines[index].time;
     // Before the line changes: the clock still has the old place, which would
     // show the pressed line as sung until the seek is done.
@@ -96,7 +100,8 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     // The song did not move: highlight the line it is really on.
     void stayed() {
       release?.call(moved: false);
-      if (mounted) setActiveIndex(ref.read(playingLyricsLineProvider));
+      if (!mounted || press != _presses) return;
+      setActiveIndex(ref.read(playingLyricsLineProvider));
     }
 
     unawaited(

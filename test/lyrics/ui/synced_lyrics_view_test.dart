@@ -247,6 +247,25 @@ void main() {
       await tester.pump();
     });
 
+    testWidgets('an earlier seek that fails leaves the newer line', (
+      tester,
+    ) async {
+      await open(tester);
+      final first = Completer<void>();
+      host.player.seekGate = first.future;
+      await tester.tap(find.text('line 1'));
+      await settleScroll(tester);
+      final second = Completer<void>();
+      host.player.seekGate = second.future;
+      await tester.tap(find.text('line 0'));
+      await tester.pump();
+      first.completeError(StateError('no seek'));
+      await tester.pump();
+      await staysHidden(tester, 'line 0', 90);
+      second.complete();
+      await tester.pump();
+    });
+
     testWidgets('a seek of the seek bar into a sung line', (tester) async {
       await open(tester);
       final whole = await ink(tester, 'line 0');

@@ -35,9 +35,6 @@ class KSweepSpan {
 /// A `null` [position] draws [child] as it is; losing it keeps the edge where it
 /// was while the dimming fades out. [ruby] is the list given to a [KRubyText]
 /// child.
-///
-/// The text is measured again only for another [spans] or [ruby] list or a new
-/// layout: keep one list, and do not change it in place.
 class KTextSweep extends StatefulWidget {
   const KTextSweep({
     super.key,
@@ -154,9 +151,6 @@ class _RenderSweep extends RenderProxyBox {
   double _soft = 0;
 
   void update(_Sweep widget) {
-    if (!identical(_spans, widget.spans) || !identical(_ruby, widget.ruby)) {
-      _boxes = null;
-    }
     _spans = widget.spans;
     _ruby = widget.ruby;
     _unsung = widget.unsung;
@@ -170,6 +164,7 @@ class _RenderSweep extends RenderProxyBox {
       _position = widget.position;
       if (attached) _position?.addListener(_moved);
     }
+    _boxes = null;
     markNeedsPaint();
   }
 
