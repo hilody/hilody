@@ -7,7 +7,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show Navigator, ScaffoldMessenger, ScaffoldMessengerState;
+    show ScaffoldMessenger, ScaffoldMessengerState;
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/extension_providers.dart';
@@ -28,7 +28,6 @@ import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../../library/ui/menus/menu_renderer.dart';
 import '../../../../library/ui/menus/song_menu_header.dart';
-import '../../../../library/ui/router_top_location.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';

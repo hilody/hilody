@@ -171,14 +171,14 @@ class _KMenuActionBarState extends State<KMenuActionBar> {
           : action.onRunOver != null
           ? (onRunOver == null
                 ? () => unawaited(_runOverFallback(action.onRunOver!))
-                : () => onRunOver!(action.onRunOver!))
+                : () => onRunOver(action.onRunOver!))
           : action.onPressed == null
           ? null
           : closes
           ? () => onActivate(action.onPressed!)
           : onToggle == null
           ? action.onPressed
-          : () => onToggle!(action.onPressed!);
+          : () => onToggle(action.onPressed!);
       return Tooltip(
         message: name,
         excludeFromSemantics: true,
