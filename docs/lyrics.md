@@ -508,6 +508,11 @@ the previous availability. Errors are reported through `DictStatus`.
     (after 5 s when auto return is off), never under a screen reader; Back and
     Esc close it before the screen. Alignment and the dim level do not apply.
     The scene is the cover in big cells, blurred on a desktop tab from 900 dp.
+    A skin of kind `dialog` is the same style drawn from a `DialogDrawing`
+    (`dialog_skin.dart`): colours laid over the theme, frame, mark, portrait and
+    a scene that slides with the song (`dialog_skin_art.dart`; its clock then
+    runs over the whole song). The built-in style is the drawing that changes
+    nothing. See `skins.md`.
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A

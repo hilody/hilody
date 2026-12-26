@@ -147,14 +147,14 @@ A broken `seekbar` block is never dropped in favour of another part.
 
 ### `lyrics` block (`lyrics_spec_read.dart`)
 
-This build draws `chat`, `route`, `scene` and `code` (`appSkinParts`). The two
+This build draws `chat`, `route`, `scene`, `code` and `dialog` (`appSkinParts`). The two
 pictures of a `scene` are each complete on their own: `played` replaces `rest`
 above the lit edge, it is not drawn over it. A wrong optional value gives its
 default with a warning; a missing or unreadable required one breaks the block.
 
 | Key | For | Value | Default |
 |---|---|---|---|
-| `kind` | required | `chat` \| `route` \| `scene` \| `code` | |
+| `kind` | required | `chat` \| `route` \| `scene` \| `code` \| `dialog` | |
 | `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` \| `alegreya` \| `itim` (cut to Latin and Vietnamese) | `sans` |
 | `colors.primary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
 | `colors.secondary` | `chat` | theme role or `#rrggbb` | the app's |
@@ -207,6 +207,37 @@ read: 3 : 1 on the bare ground. Words that cannot reach their ratio keep only
 the first background stop, then lose `line`, then `pattern`. A theme role cannot
 be checked in the reader: it is measured on the same grounds when drawn, and the
 words' colour takes its place where it does not read.
+
+#### `kind: "dialog"` (`lyrics_dialog_read.dart`)
+
+The lines in the box of a game, the built-in Game dialog with a skin's own
+pieces. Every key is optional; what is left out or wrong is the built-in's, with
+a warning. A skin brings no picture of a person: whose picture shows is the
+app's choice.
+
+| Key | Value | Default |
+|---|---|---|
+| `colors.background` | `#rrggbb`: the box, rows and log | the app's colours, and no other colour of the skin applies |
+| `colors.text` | `#rrggbb` | black or white |
+| `colors.primary`, `secondary` | theme role or `#rrggbb`: name box, picture ring, marks (`secondary` is read, not drawn yet) | the words' |
+| `dark` | `colors` keys laid over them, `frame.image`, `scene[].image` | one set for both |
+| `frame` | `{image, slice 8..40 dp, edge stretch\|repeat, inset 0..16 dp}`: two pixels to the dp; the middle piece is never drawn, the box is filled `inset` dp in from the edge | drawn lines; `slice` 18, `stretch`, `inset` 9 |
+| `mark` | `{image, bob [dp 0..6, s 1..8] or spin true}`: the end of a line; `❚❚` stays while paused | ▼, blinking |
+| `portrait` | `{place inside\|above\|stand, shape square\|round\|arch\|soft, cells 0 or 8..48, duotone [#rrggbb dark, light], hard bool}` | above, square, 16 cells |
+| `scene` | 1 or 2 layers `{image, drift -8..8 dp/s}`: a 480 x 520 dp tile repeated across, on the foot of the area | the cover of the song |
+
+Words must read 4.5 : 1 on the box and on the box at 86 % over black and over
+white (a row over the scene); else they become black or white. `primary` and
+`secondary` must read 3 : 1 on the box, or are dropped. Faded text (translation,
+unsung part with the hint, oldest row of the column) is made more solid where
+the skin's colours need it. Pictures: frame at most 384 pixels a side and
+`slice` at most a quarter of its shorter side in pixels, mark 96, scene
+1440 x 1560. A layer's offset is the song's time times `drift`; it is redrawn
+only when it moves a whole pixel, and stands still while paused, covered, with
+the log open or with reduced motion. Only the pictures of the theme in use are
+decoded; one that cannot be read leaves the built-in dialog, the choice kept.
+Large text shows the small picture above the frame. The bottom card keeps the
+picture inside the frame and has no scene.
 
 ## Catalog `skins` array
 
