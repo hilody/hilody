@@ -1,3 +1,4 @@
+import 'radicals.dart';
 import 'romanizer.dart';
 
 /// Script-based language detection result for a song and its individual lines.
@@ -195,9 +196,11 @@ bool isHangulCodePoint(int codePoint) =>
     (codePoint >= 0xD7B0 && codePoint <= 0xD7FF) ||
     (codePoint >= 0xFFA0 && codePoint <= 0xFFDC);
 
-/// Whether [codePoint] is a CJK ideograph (Han/Kanji/Hanja) or `々` (U+3005).
+/// Whether [codePoint] is a CJK ideograph (Han/Kanji/Hanja), a radical standing
+/// for one, or `々` (U+3005).
 bool isHanCodePoint(int codePoint) =>
     codePoint == 0x3005 ||
+    radicalIdeograph(codePoint) != null ||
     (codePoint >= 0x4E00 && codePoint <= 0x9FFF) ||
     (codePoint >= 0x3400 && codePoint <= 0x4DBF) ||
     (codePoint >= 0xF900 && codePoint <= 0xFAFF) ||

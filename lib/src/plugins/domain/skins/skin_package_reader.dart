@@ -42,32 +42,69 @@ SkinPackage _read(Uint8List bytes) {
     Ok(:final value) => value,
     Err(:final error) => throw PackageProblemError(error),
   };
-  final manifest = parsed.manifest;
-  final warnings = SkinWarningCollector()..addAll(parsed.warnings);
+  var manifest = parsed.manifest;
 
-  // Referenced seekbar assets are required and must pass header/Lottie checks.
+  // Referenced assets are required and must pass header/Lottie checks.
   final assets = <String, Uint8List>{};
-  for (final path in referencedAssets(manifest.seekbar)) {
-    final name = assetNameOf(path);
-    final entry = name == null ? null : contents.assetHeaders[name];
-    if (name == null || entry == null) {
-      throw PackageProblemError(MissingAsset(path));
+  final dropped = <String>{};
+  for (final MapEntry(key: part, value: entry) in manifest.parts.entries) {
+    final found = <String, Uint8List>{};
+    try {
+      for (final path in entry.part.assetsOf(entry.spec)) {
+        final name = assetNameOf(path);
+        final header = name == null ? null : contents.assetHeaders[name];
+        if (name == null || header == null) {
+          throw PackageProblemError(MissingAsset(path));
+        }
+        found[name] = header.inflate(assetByteCap(name));
+      }
+      entry.part.checkAssets(entry.spec, found);
+    } on PackageProblemError {
+      // Left out only while another part remains to install.
+      if (!entry.part.dropsWhenBroken ||
+          manifest.parts.length - dropped.length == 1) {
+        rethrow;
+      }
+      dropped.add(part);
+      continue;
     }
-    assets[name] = entry.inflate(assetByteCap(name));
+    assets.addAll(found);
   }
-  checkSeekbarAssets(manifest.seekbar, assets);
+  var found = parsed.warnings;
+  if (dropped.isNotEmpty) {
+    manifest = manifest.without(dropped);
+    // A part left out reports one line, not what was wrong inside it.
+    final kept = SkinWarningCollector()..addAll(parsed.outsideParts);
+    for (final entry in manifest.parts.values) {
+      kept.addAll(entry.warnings);
+    }
+    for (final part in dropped) {
+      kept.add(droppedSkinPart(part));
+    }
+    found = kept.build();
+  }
+  final warnings = SkinWarningCollector()..addAll(found);
 
   // Preview images are validated non-fatally: wrong dimensions warn and keep;
   // missing/corrupt/oversized warn and fall back to an empty tile.
-  final (:preview, :previewBytesTotal) = _readSeekbarPreviews(
-    manifest.seekbarPreview,
-    contents.previewHeaders,
-    warnings,
-  );
+  final previews = <String, SkinPreviewImages>{};
+  final cache = <String, Uint8List?>{};
+  for (final MapEntry(key: part, value: entry) in manifest.parts.entries) {
+    previews[part] = _readPreviews(
+      part,
+      entry.preview,
+      cache,
+      contents.previewHeaders,
+      warnings,
+    );
+  }
 
-  var unpacked = contents.manifest.length + previewBytesTotal;
+  var unpacked = contents.manifest.length;
   for (final data in assets.values) {
     unpacked += data.length;
+  }
+  for (final data in cache.values) {
+    unpacked += data?.length ?? 0;
   }
   if (unpacked > maxSeekbarUnpackedBytes) {
     throw const PackageProblemError(PackageTooLarge());
@@ -78,31 +115,22 @@ SkinPackage _read(Uint8List bytes) {
     manifestText: manifestText,
     manifest: manifest,
     assets: Map.unmodifiable(assets),
-    seekbarPreview: preview,
+    previews: Map.unmodifiable(previews),
     warnings: warnings.build(),
     sha256: crypto.sha256.convert(bytes).toString(),
     size: bytes.length,
   );
 }
 
-({SkinPreviewImages preview, int previewBytesTotal}) _readSeekbarPreviews(
+/// The pictures of one part. [cache] holds what was already read, by path, so
+/// a file two keys name is read and counted once.
+SkinPreviewImages _readPreviews(
+  String part,
   SkinPreviewPaths paths,
+  Map<String, Uint8List?> cache,
   Map<String, ZipAssetEntry> previewHeaders,
   SkinWarningCollector warnings,
 ) {
-  if (paths.isSinglePath && paths.light != null) {
-    final bytes = _readOnePreview(
-      paths.light!,
-      'preview.seekbar',
-      previewHeaders,
-      warnings,
-    );
-    return (
-      preview: SkinPreviewImages(light: bytes, dark: bytes),
-      previewBytesTotal: bytes?.length ?? 0,
-    );
-  }
-  final cache = <String, Uint8List?>{};
   Uint8List? load(String? relPath, String warnPath) {
     if (relPath == null) return null;
     if (cache.containsKey(relPath)) return cache[relPath];
@@ -111,15 +139,13 @@ SkinPackage _read(Uint8List bytes) {
     return bytes;
   }
 
-  final light = load(paths.light, 'preview.seekbar.light');
-  final dark = load(paths.dark, 'preview.seekbar.dark');
-  var total = 0;
-  for (final data in cache.values) {
-    if (data != null) total += data.length;
+  if (paths.isSinglePath) {
+    final bytes = load(paths.light, 'preview.$part');
+    return SkinPreviewImages(light: bytes, dark: bytes);
   }
-  return (
-    preview: SkinPreviewImages(light: light, dark: dark),
-    previewBytesTotal: total,
+  return SkinPreviewImages(
+    light: load(paths.light, 'preview.$part.light'),
+    dark: load(paths.dark, 'preview.$part.dark'),
   );
 }
 

@@ -53,6 +53,10 @@ String formatSkinWarning(AppLocalizations l10n, SkinWarning warning) {
       path,
       warning.part ?? '',
     ),
+    SkinWarningProblem.unsupportedPart => l10n.skinsWarnUnsupportedPart(
+      path,
+      warning.part ?? '',
+    ),
     SkinWarningProblem.previewNotFound => l10n.skinsWarnPreviewNotFound(
       path,
       fallback,
