@@ -18,6 +18,7 @@ import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
 import 'chat_row.dart' show lyricGapSeconds;
+import 'code_colors.dart';
 import 'code_look.dart' show codeWordScale;
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
@@ -49,7 +50,6 @@ const EdgeInsets _rowPadding = EdgeInsets.only(right: 14, top: 3, bottom: 3);
 /// Opacity of a sung line by its distance from the current one; one not sung
 /// shows only while the user scrolls.
 const List<double> _fadeLight = [1, 0.9, 0.8, 0.64, 0.58];
-const double _fadeStrong = 0.58;
 const double _browsed = 0.8;
 
 /// Opacity of the unsung part of the sung line with the hint on.
@@ -209,7 +209,20 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           maxWidth: KLyricsMetrics.codeMaxColumn,
         ),
         child: KGroundAccent(
-          builder: (context, accent) => _content(context, accent, blink, faded),
+          builder: (context, accent) {
+            final scheme = Theme.of(context).colorScheme;
+            return KGroundColors<CodeColors>(
+              resolve: (grounds) => codeColors(
+                scheme,
+                accent: accent,
+                grounds: grounds,
+                phase: _parts.phase,
+                dim: _parts.dim,
+              ),
+              builder: (context, colors) =>
+                  _content(context, accent, colors, blink, faded),
+            );
+          },
         ),
       ),
     );
@@ -269,7 +282,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     if (distance < 0) return browsed ? _browsed : 0;
     final faded = switch (_parts.dim) {
       LyricsDim.off => 1.0,
-      LyricsDim.strong => _fadeStrong,
+      LyricsDim.strong => codeFaintest,
       LyricsDim.light => _fadeLight[distance.clamp(0, _fadeLight.length - 1)],
     };
     return browsed && faded < _browsed ? _browsed : faded;
@@ -278,6 +291,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   Widget _content(
     BuildContext context,
     Color accent,
+    CodeColors colors,
     _Blink? blink,
     Widget Function(Widget) faded,
   ) {
@@ -285,7 +299,6 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final scheme = theme.colorScheme;
     final scaler = MediaQuery.textScalerOf(context);
     final big = scaler.scale(10) > 10 * _codeMaxTextScale;
-    final colors = _CodeColors(scheme, accent, _parts.phase, _parts.dim);
     final base = theme.textTheme.bodyLarge!;
     final app = base.fontFamily;
     final style = TextStyle(
@@ -365,7 +378,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       key: codeRowKey,
       decoration: _current
           ? BoxDecoration(
-              color: accent.withValues(alpha: .16),
+              color: accent.withValues(alpha: codeBandAlpha),
               border: Border(left: BorderSide(color: accent, width: 3)),
             )
           : const BoxDecoration(),
@@ -403,7 +416,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required TextStyle style,
     required double codeSize,
     required TextStyle comment,
-    required _CodeColors colors,
+    required CodeColors colors,
     required Color accent,
     required _Blink? blink,
     required double column,
@@ -673,44 +686,6 @@ class _Blink extends ValueNotifier<bool> {
     _timer?.cancel();
     _lifecycle.dispose();
     super.dispose();
-  }
-}
-
-/// The colours of a row, from the theme. A line not sung is one colour; a sung
-/// one that fades moves its quieter colours towards the words' until they read
-/// 3 to 1 at the faintest the setting fades to.
-class _CodeColors {
-  _CodeColors(ColorScheme scheme, Color accent, LyricPhase phase, LyricsDim dim)
-    : words = scheme.onSurface,
-      name = _lifted(accent, scheme, phase, dim),
-      call = _lifted(scheme.secondary, scheme, phase, dim),
-      code = _lifted(scheme.onSurfaceVariant, scheme, phase, dim),
-      comment = scheme.onSurface;
-
-  final Color words;
-  final Color name;
-  final Color call;
-  final Color code;
-  final Color comment;
-
-  static Color _lifted(
-    Color color,
-    ColorScheme scheme,
-    LyricPhase phase,
-    LyricsDim dim,
-  ) {
-    if (phase == LyricPhase.upcoming) return scheme.onSurface;
-    if (phase == LyricPhase.current || dim == LyricsDim.off) return color;
-    final ground = scheme.surface;
-    for (var share = 0.0; share < 1; share += 0.1) {
-      final mixed = Color.lerp(color, scheme.onSurface, share)!;
-      final seen = Color.alphaBlend(
-        mixed.withValues(alpha: _fadeStrong),
-        ground,
-      );
-      if (contrastRatio(seen, ground) >= 3) return mixed;
-    }
-    return scheme.onSurface;
   }
 }
 

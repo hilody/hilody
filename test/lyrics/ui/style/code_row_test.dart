@@ -356,4 +356,113 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('name, call and code read 3 to 1 on the ground of any cover', (
+    tester,
+  ) async {
+    const covers = <List<Color>?>[
+      null,
+      [Color(0xFFFF6D00), Color(0xFFFFAB00)],
+      [Color(0xFFFFF59D), Color(0xFFFFFFFF)],
+      [Color(0xFF7F0000), Color(0xFFB71C1C)],
+      [Color(0xFFE53935), Color(0xFF43A047), Color(0xFF1E88E5)],
+      [Color(0xFF6A1B9A), Color(0xFFFDD835)],
+    ];
+    for (final brightness in Brightness.values) {
+      for (final (i, cover) in covers.indexed) {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: cover?.first ?? const Color(0xFF6750A4),
+          brightness: brightness,
+        );
+        final look = CodeLyricsLook(_lines);
+        final host = LyricsUiHost(
+          extra: [
+            trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+          ],
+        );
+        await host.pump(
+          tester,
+          Theme(
+            data: ThemeData(colorScheme: scheme),
+            child: CoverTintBackground(
+              palette: cover,
+              child: Column(
+                children: [
+                  // A sung line, then the one being sung.
+                  for (final index in [0, 1])
+                    LyricsLine(
+                      index: index,
+                      line: _lines[index],
+                      active: ValueNotifier(1),
+                      onTap: () {},
+                      size: 25,
+                      dim: LyricsDim.light,
+                      align: LyricsAlign.start,
+                      look: look,
+                      trackId: const TrackId(1),
+                      column: 400,
+                      clock: clock,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        final paint = KPageGround.maybeOf(tester.element(row(0)))!;
+        final grounds = <Color>[
+          for (final (j, stop) in paint.stops.indexed) ...[
+            Color.alphaBlend(stop, scheme.surface),
+            if (j > 0)
+              Color.alphaBlend(
+                Color.lerp(paint.stops[j - 1], stop, .5)!,
+                scheme.surface,
+              ),
+          ],
+        ];
+        for (final index in [0, 1]) {
+          final band =
+              tester
+                      .widget<DecoratedBox>(
+                        find.descendant(
+                          of: row(index),
+                          matching: find.byKey(codeRowKey),
+                        ),
+                      )
+                      .decoration
+                  as BoxDecoration;
+          final head = tester
+              .widgetList<Text>(within(index, Text))
+              .map((t) => t.textSpan)
+              .whereType<TextSpan>()
+              .expand((t) => [t, ...?t.children?.whereType<TextSpan>()])
+              .firstWhere((t) => t.children?.length == 4);
+          final spans = head.children!.cast<TextSpan>();
+          final colors = [
+            spans[0].style!.color!,
+            spans[2].style!.color!,
+            head.style!.color!,
+          ];
+          for (final ground in grounds) {
+            final behind = band.color == null
+                ? ground
+                : Color.alphaBlend(band.color!, ground);
+            for (final color in colors) {
+              final seen = Color.alphaBlend(
+                color.withValues(alpha: index == 0 ? .58 : 1),
+                behind,
+              );
+              expect(
+                contrastRatio(seen, behind),
+                greaterThanOrEqualTo(3),
+                reason: '$brightness cover $i line $index $color on $behind',
+              );
+            }
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
 }
