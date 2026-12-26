@@ -10486,12 +10486,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgFromLink => 'Từ đường dẫn';
 
   @override
-  String get pluginsPkgSendTo => 'Gửi dữ liệu tới';
-
-  @override
-  String get pluginsPkgNoHosts => 'Không có địa chỉ cố định.';
-
-  @override
   String get pluginsPkgConsentInstall =>
       'Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.';
 
@@ -10970,81 +10964,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPageDetails => 'Chi tiết';
 
   @override
-  String get pluginsPageFrom => 'Cài từ';
-
-  @override
-  String pluginsPageFromRepo(String name) {
-    return 'Repo: $name';
-  }
-
-  @override
-  String pluginsPageFromFile(String name) {
-    return 'File: $name';
-  }
-
-  @override
-  String pluginsPageFromLink(String name) {
-    return 'Đường dẫn: $name';
-  }
-
-  @override
-  String get pluginsPageNoUpdatesFile =>
-      'Plugin này cài từ file nên không có cập nhật. Hãy gỡ rồi cài file mới.';
-
-  @override
-  String get pluginsPageNoUpdatesLink =>
-      'Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.';
-
-  @override
-  String get pluginsPageNotEntered => '(chưa nhập)';
-
-  @override
-  String pluginsPageEndpointLine(String field, String hosts) {
-    return 'Địa chỉ bạn nhập ở ô $field: $hosts';
-  }
-
-  @override
-  String get pluginsPageInstalledAt => 'Cài lúc';
-
-  @override
-  String pluginsPageInstalledDates(String installed, String updated) {
-    return '$installed · cập nhật $updated';
-  }
-
-  @override
   String get pluginsPageDescription => 'Mô tả';
-
-  @override
-  String get pluginsPageType => 'Loại';
-
-  @override
-  String pluginsPageTypeValue(String kind, int api) {
-    return '$kind · API plugin $api';
-  }
-
-  @override
-  String pluginsPageTypeValueAi(String kind, int api) {
-    return '$kind · AI · API plugin $api';
-  }
-
-  @override
-  String get pluginsPageUseLyrics => 'Tự tìm lời';
-
-  @override
-  String get pluginsPageUseTranslate => 'Dịch vụ dịch mặc định';
-
-  @override
-  String get pluginsPageUseTranslateAt => 'Đổi ở Cài đặt › Lời bài › Dịch lời';
-
-  @override
-  String get pluginsPageUseTranslateHint =>
-      'Bài chưa chọn dịch vụ riêng dùng dịch vụ mặc định.';
-
-  @override
-  String get pluginsPageUseTranslateIs => 'Mặc định';
-
-  @override
-  String get pluginsPageUseTranslateSet => 'Đặt làm mặc định';
 
   @override
   String get pluginsRemoveKeepTranslations =>
@@ -11055,6 +10975,42 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPageConnection => 'Kết nối';
+
+  @override
+  String get pluginsPageAbilities => 'Plugin này làm được';
+
+  @override
+  String get pluginsAbilitySearchMusic => 'Tìm nhạc';
+
+  @override
+  String get pluginsAbilityDiscover => 'Trang khám phá';
+
+  @override
+  String get pluginsAbilityRadio => 'Radio';
+
+  @override
+  String get pluginsAbilitySourceLyrics => 'Lời của bài từ nguồn này';
+
+  @override
+  String get pluginsAbilityFindLyrics => 'Tìm lời';
+
+  @override
+  String get pluginsAbilityWordTimed => 'Theo chữ (karaoke)';
+
+  @override
+  String get pluginsAbilityTranslate => 'Dịch lời';
+
+  @override
+  String get pluginsAbilityTranslateAi => 'Dịch lời bằng AI';
+
+  @override
+  String get pluginsAbilityRomanizeAi => 'Phiên âm lời bằng AI';
+
+  @override
+  String get pluginsAbilityMetadata => 'Tìm thông tin bài hát để điền vào tag';
+
+  @override
+  String get pluginsAbilityAiChat => 'Kết nối một dịch vụ AI để trò chuyện';
 
   @override
   String get pluginsPageData => 'Dữ liệu';
@@ -11209,21 +11165,18 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsPageUseLyricsOn(int position, int total) {
-    return 'Đang dùng · thứ $position / $total · đổi ở Cài đặt › Lời bài › Nguồn lời';
-  }
-
-  @override
-  String get pluginsPageUseLyricsOff =>
-      'Tắt: chỉ tìm khi bạn bấm “Tìm lời trực tuyến…” · đổi ở Cài đặt › Lời bài › Nguồn lời';
-
-  @override
   String pluginsDataStorageValue(int used, int quota) {
     return '$used KB / $quota KB';
   }
 
   @override
   String get pluginsDataClear => 'Xoá';
+
+  @override
+  String get pluginsDataClearStorageTooltip => 'Xoá bộ nhớ riêng của plugin';
+
+  @override
+  String get pluginsDataClearLyricsTooltip => 'Xoá lời đã lưu từ nguồn này';
 
   @override
   String get pluginsDataClearStorageTitle => 'Xoá bộ nhớ riêng của plugin?';
@@ -13883,9 +13836,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Prompt mẫu, skill và cài đặt giữ nguyên. Không hoàn tác được';
 
   @override
-  String get aiSetHistClearButton => 'Xoá';
-
-  @override
   String get aiSetHistDialogTitle => 'Xoá tất cả cuộc trò chuyện?';
 
   @override
@@ -13937,16 +13887,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetConfirmToast => 'Chọn Tự động trong chat sẽ hỏi lại';
-
-  @override
-  String get aiSetPluginUse => 'Dùng trong Trò chuyện AI';
-
-  @override
-  String get aiSetPluginUseDesc =>
-      'Chọn ở ô nhập của chat; cuộc mới dùng dịch vụ chọn gần nhất.';
-
-  @override
-  String get aiSetPluginUseAt => 'Đổi ở Cài đặt › Trò chuyện AI';
 
   @override
   String get aiSetRemoveKeepChats =>

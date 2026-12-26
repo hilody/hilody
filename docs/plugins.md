@@ -391,6 +391,14 @@ at `/settings/skins/repositories` and Cửa hàng skill at
 (`PluginPage`, `?section=config` via `pluginPageLocation`),
 `/settings/plugins/p/:installId/logs` (`PluginLogsPage`).
 
+`PluginPage` blocks, in order: head card (no use row: each job picks its plugin
+in its own Settings page), update and error bands, "Chi tiết" (the manifest
+description behind the title's ⓘ, the "coming soon" rows, "Mở trong app"),
+"Plugin này làm được" (`abilities_block.dart`: one read-only row per role,
+derived from `scripts`, `regexp`, `lyrics` and `romanize` of the manifest;
+hidden when the manifest no longer parses), the plugin's settings, Kết nối,
+Dữ liệu (trash buttons that ask first, off when there is nothing).
+
 State seams (widgets never import `plugins/data/`; state providers map DB
 errors to `AsyncError` with one type-only log line via `joinAsync` /
 `asyncFailure`):

@@ -25,7 +25,6 @@ import 'package:hilody/src/screens/plugins/page/data_block.dart';
 import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KChip, KIconButton;
-import 'package:material_ui/material_ui.dart' show TextButton;
 
 import 'support/harness.dart';
 
@@ -200,12 +199,13 @@ void main() {
     await shot('03b-page-data');
 
     // 3. Clear-storage confirm, then cancel.
-    final clear = find
-        .descendant(
-          of: find.byType(DataBlock),
-          matching: find.widgetWithText(TextButton, t.pluginsDataClear),
-        )
-        .first;
+    final clear = find.descendant(
+      of: find.byType(DataBlock),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is KIconButton && w.tooltip == t.pluginsDataClearStorageTooltip,
+      ),
+    );
     await scrollTo(clear);
     await tester.tap(clear);
     await tester.pumpAndSettle();

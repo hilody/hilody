@@ -11358,12 +11358,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgFromLink => 'From link';
 
   @override
-  String get pluginsPkgSendTo => 'Sends data to';
-
-  @override
-  String get pluginsPkgNoHosts => 'No fixed address.';
-
-  @override
   String get pluginsPkgConsentInstall =>
       'The plugin chooses where it sends data. Only install plugins you trust.';
 
@@ -11863,82 +11857,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPageDetails => 'Details';
 
   @override
-  String get pluginsPageFrom => 'Installed from';
-
-  @override
-  String pluginsPageFromRepo(String name) {
-    return 'Repo: $name';
-  }
-
-  @override
-  String pluginsPageFromFile(String name) {
-    return 'File: $name';
-  }
-
-  @override
-  String pluginsPageFromLink(String name) {
-    return 'Link: $name';
-  }
-
-  @override
-  String get pluginsPageNoUpdatesFile =>
-      'This plugin was installed from a file, so it gets no updates. Remove it and install the new file.';
-
-  @override
-  String get pluginsPageNoUpdatesLink =>
-      'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.';
-
-  @override
-  String get pluginsPageNotEntered => '(not entered)';
-
-  @override
-  String pluginsPageEndpointLine(String field, String hosts) {
-    return 'Address you enter in $field: $hosts';
-  }
-
-  @override
-  String get pluginsPageInstalledAt => 'Installed';
-
-  @override
-  String pluginsPageInstalledDates(String installed, String updated) {
-    return '$installed · updated $updated';
-  }
-
-  @override
   String get pluginsPageDescription => 'Description';
-
-  @override
-  String get pluginsPageType => 'Type';
-
-  @override
-  String pluginsPageTypeValue(String kind, int api) {
-    return '$kind · plugin API $api';
-  }
-
-  @override
-  String pluginsPageTypeValueAi(String kind, int api) {
-    return '$kind · AI · plugin API $api';
-  }
-
-  @override
-  String get pluginsPageUseLyrics => 'Find lyrics automatically';
-
-  @override
-  String get pluginsPageUseTranslate => 'Default translation service';
-
-  @override
-  String get pluginsPageUseTranslateAt =>
-      'Change in Settings › Lyrics › Translation';
-
-  @override
-  String get pluginsPageUseTranslateHint =>
-      'Songs with no service of their own use the default service.';
-
-  @override
-  String get pluginsPageUseTranslateIs => 'Default';
-
-  @override
-  String get pluginsPageUseTranslateSet => 'Set as default';
 
   @override
   String get pluginsRemoveKeepTranslations =>
@@ -11950,6 +11869,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPageConnection => 'Connection';
+
+  @override
+  String get pluginsPageAbilities => 'What this plugin does';
+
+  @override
+  String get pluginsAbilitySearchMusic => 'Search music';
+
+  @override
+  String get pluginsAbilityDiscover => 'Discover page';
+
+  @override
+  String get pluginsAbilityRadio => 'Radio';
+
+  @override
+  String get pluginsAbilitySourceLyrics => 'Lyrics of songs from this source';
+
+  @override
+  String get pluginsAbilityFindLyrics => 'Find lyrics';
+
+  @override
+  String get pluginsAbilityWordTimed => 'Word by word (karaoke)';
+
+  @override
+  String get pluginsAbilityTranslate => 'Translate lyrics';
+
+  @override
+  String get pluginsAbilityTranslateAi => 'Translate lyrics with AI';
+
+  @override
+  String get pluginsAbilityRomanizeAi => 'Transliterate lyrics with AI';
+
+  @override
+  String get pluginsAbilityMetadata => 'Finds song info to fill in tags';
+
+  @override
+  String get pluginsAbilityAiChat => 'Connects an AI service you can chat with';
 
   @override
   String get pluginsPageData => 'Data';
@@ -12107,21 +12062,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsPageUseLyricsOn(int position, int total) {
-    return 'In use · $position of $total · change in Settings › Lyrics › Sources';
-  }
-
-  @override
-  String get pluginsPageUseLyricsOff =>
-      'Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources';
-
-  @override
   String pluginsDataStorageValue(int used, int quota) {
     return '$used KB / $quota KB';
   }
 
   @override
   String get pluginsDataClear => 'Clear';
+
+  @override
+  String get pluginsDataClearStorageTooltip => 'Clear the plugin’s own storage';
+
+  @override
+  String get pluginsDataClearLyricsTooltip =>
+      'Clear the lyrics saved from this source';
 
   @override
   String get pluginsDataClearStorageTitle => 'Clear the plugin’s own storage?';
@@ -15084,9 +15037,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Prompt templates, skills and settings stay. Cannot be undone';
 
   @override
-  String get aiSetHistClearButton => 'Delete';
-
-  @override
   String get aiSetHistDialogTitle => 'Delete all conversations?';
 
   @override
@@ -15140,16 +15090,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiSetConfirmToast =>
       'Choosing Automatic in the chat will ask again';
-
-  @override
-  String get aiSetPluginUse => 'Use in AI chat';
-
-  @override
-  String get aiSetPluginUseDesc =>
-      'Pick it in the chat input; new chats use the service picked last.';
-
-  @override
-  String get aiSetPluginUseAt => 'Change in Settings › AI chat';
 
   @override
   String get aiSetRemoveKeepChats =>

@@ -15,14 +15,12 @@ import 'install_fixtures.dart';
 const repoAddress = 'https://repo1.example.com/plugins.json';
 
 /// An installed row for the page: [origin] `repo` (default), `file` or
-/// `link`; the dates are epoch ms.
+/// `link`.
 PluginRow pageRow({
   String origin = 'repo',
   String name = 'Demo',
   String kind = 'lyrics',
   String? author = 'hilody',
-  int installedAt = 1762041600000,
-  int updatedAt = 1762041600000,
   String? packageDir,
 }) => PluginRow(
   installId: 'id-demo',
@@ -43,8 +41,8 @@ PluginRow pageRow({
     _ => null,
   },
   consentedHostsJson: '[]',
-  installedAt: installedAt,
-  updatedAt: updatedAt,
+  installedAt: 1762041600000,
+  updatedAt: 1762041600000,
 );
 
 PluginManifest pageManifest({
@@ -64,7 +62,6 @@ PluginPageData pageData({
   Set<PluginAlert> alerts = const {},
   bool updating = false,
   PluginPageUpdate? update,
-  List<PageEndpoint> endpoints = const [],
   List<String> missingConfig = const [],
   RestoreAction? missing,
 }) => PluginPageData(
@@ -74,7 +71,6 @@ PluginPageData pageData({
   updating: updating,
   missing: missing,
   update: update,
-  endpoints: endpoints,
   missingConfig: missingConfig,
 );
 

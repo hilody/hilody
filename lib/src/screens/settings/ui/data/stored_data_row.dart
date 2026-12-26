@@ -18,6 +18,7 @@ class StoredDataRow extends StatefulWidget {
   });
 
   final StoredData data;
+  /// Also the trash button's name: word it as the action ("Clear the cache").
   final String title;
   final String description;
   final String confirmTitle;
@@ -81,40 +82,36 @@ class _StoredDataRowState extends State<StoredDataRow> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return SetupRowFrame(
-      leading: const Icon(KIcons.delete),
-      title: Text(widget.title),
-      subtitle: FutureBuilder<int?>(
-        future: _size,
-        builder: (context, snapshot) {
-          final bytes = snapshot.data;
-          final size = switch (bytes) {
-            null =>
-              snapshot.connectionState == ConnectionState.done
-                  ? l.settingsDataUnknown
-                  : '…',
-            _ => formatBytes(bytes, l.localeName),
-          };
-          final detail = _failed
-              ? l.settingsDataError
-              : _cleared && bytes == 0
-              ? l.settingsDataCleared
-              : widget.description;
-          return Text(
+    return FutureBuilder<int?>(
+      future: _size,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        final measuring = snapshot.connectionState != ConnectionState.done;
+        final size = switch (bytes) {
+          null => measuring ? '…' : l.settingsDataUnknown,
+          _ => formatBytes(bytes, l.localeName),
+        };
+        final detail = _failed
+            ? l.settingsDataError
+            : _cleared && bytes == 0
+            ? l.settingsDataCleared
+            : widget.description;
+        return SetupRowFrame(
+          title: Text(widget.title),
+          subtitle: Text(
             '$size · $detail',
             style: _failed
                 ? TextStyle(color: Theme.of(context).colorScheme.error)
                 : null,
-          );
-        },
-      ),
-      trailing: FilledButton.tonal(
-        onPressed: _busy ? null : _clear,
-        child: Text(
-          l.settingsDataClear,
-          semanticsLabel: '${l.settingsDataClear} ${widget.title}',
-        ),
-      ),
+          ),
+          // Off while measuring or empty; an unreadable size may still hold data.
+          trailing: KIconButton(
+            icon: KIcons.delete,
+            tooltip: widget.title,
+            onPressed: _busy || measuring || bytes == 0 ? null : _clear,
+          ),
+        );
+      },
     );
   }
 }

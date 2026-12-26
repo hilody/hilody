@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/screens/settings/ui/data/stored_data_row.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,8 +15,12 @@ class _Data implements StoredData {
   bool failSize = false;
   bool failClear = false;
   int calls = 0;
+
+  /// Holds the measurement back until it is completed.
+  Completer<int>? pending;
   @override
   Future<int> sizeBytes() async {
+    if (pending case final gate?) return gate.future;
     if (failSize) throw StateError('measurement failed');
     return calls == 0 ? 2048 : 0;
   }
@@ -32,7 +39,7 @@ Future<void> _open(WidgetTester tester, _Data data) async {
     home: Scaffold(
       body: StoredDataRow(
         data: data,
-        title: 'Cache',
+        title: 'Clear cache',
         description: 'Recreated on demand',
         confirmTitle: 'Clear cache?',
         confirmMessage: 'Kept copies remain.',
@@ -41,10 +48,15 @@ Future<void> _open(WidgetTester tester, _Data data) async {
   );
 }
 
+/// The row's trash; its tooltip is the row's title.
+final _trash = find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Clear cache',
+);
+
 Future<void> _confirm(WidgetTester tester) async {
-  await tester.tap(find.text('Clear'));
+  await tester.tap(_trash);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Clear').last);
+  await tester.tap(find.text('Clear'));
   await tester.pumpAndSettle();
 }
 
@@ -72,9 +84,35 @@ void main() {
     },
   );
 
-  testWidgets('clear button names the storage category', (tester) async {
+  testWidgets('the trash is named by the row title, which is not doubled', (
+    tester,
+  ) async {
     await _open(tester, _Data());
-    expect(find.bySemanticsLabel('Clear Cache'), findsOneWidget);
+    expect(find.bySemanticsLabel('Clear cache'), findsWidgets);
+    expect(find.bySemanticsLabel('Clear Clear cache'), findsNothing);
+    final row = tester.widget<SetupRowFrame>(find.byType(SetupRowFrame));
+    expect(row.leading, isNull);
+    expect(tester.widget<KIconButton>(_trash).icon, KIcons.delete);
+  });
+
+  testWidgets('nothing stored: the trash is off', (tester) async {
+    await _open(tester, _Data()..calls = 1);
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
+  });
+
+  testWidgets('while the size is read the trash is off', (tester) async {
+    final data = _Data()..pending = Completer<int>();
+    await _open(tester, data);
+    expect(find.text('… · Recreated on demand'), findsOneWidget);
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
+    data.pending!.complete(2048);
+    await tester.pumpAndSettle();
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNotNull);
+  });
+
+  testWidgets('an unreadable size leaves the trash on', (tester) async {
+    await _open(tester, _Data()..failSize = true);
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNotNull);
   });
 
   testWidgets('failed clear keeps the size and allows retry', (tester) async {
@@ -99,7 +137,7 @@ void main() {
       final data = _Data();
       await _open(tester, data);
       expect(find.text('2 KB · Recreated on demand'), findsOneWidget);
-      await tester.tap(find.text('Clear'));
+      await tester.tap(_trash);
       await tester.pumpAndSettle();
       expect(find.text('Clear cache?'), findsOneWidget);
       expect(data.calls, 0);
