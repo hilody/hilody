@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -17,10 +18,12 @@ import '../../../plugins/state/plugin_run_provider.dart'
 import '../../settings/ui/soon_row.dart';
 import '../plugin_paths.dart';
 
+final _log = Logger('plugins.page');
+
 /// "Dữ liệu": what the plugin keeps and the way to its log. The own-storage
 /// row is for every plugin, the saved-lyrics row for lyrics plugins and for
 /// music sources whose manifest has a `lyrics` script; each
-/// [Xoá] asks first and is dimmed (not hidden) when there is nothing. The
+/// trash button asks first and is dimmed (not hidden) when there is nothing. The
 /// track cache of music sources is not built yet and stays dimmed "Sắp có".
 class DataBlock extends ConsumerWidget {
   const DataBlock({super.key, required this.installId, required this.kind});
@@ -62,6 +65,7 @@ class DataBlock extends ConsumerWidget {
                   (bytes / 1024).ceil(),
                   pluginStorageQuotaKb,
                 ),
+          clearTooltip: l10n.pluginsDataClearStorageTooltip,
           canClear: (bytes ?? 0) > 0,
           onClear: () => _clear(
             context,
@@ -85,6 +89,7 @@ class DataBlock extends ConsumerWidget {
                 : saved.misses > 0
                 ? l10n.pluginsDataSavedLyricsMisses(saved.misses)
                 : l10n.pluginsDataSavedLyricsNone,
+            clearTooltip: l10n.pluginsDataClearLyricsTooltip,
             canClear: saved?.hasAny ?? false,
             onClear: () => _clear(
               context,
@@ -148,37 +153,41 @@ class DataBlock extends ConsumerWidget {
     var succeeded = true;
     try {
       await run(installId);
-    } on Object {
+    } on Object catch (e) {
+      // The type only: the message could carry what the plugin stored.
+      _log.warning('clearing plugin data failed: ${e.runtimeType}');
       succeeded = false;
     }
     showAppSnackBarOn(messenger, succeeded ? done : failed);
   }
 }
 
-/// A static row of the block: title, the value under it, a text [Xoá] at the
-/// end. [value] is null while it is still being read.
+/// A static row of the block: title, the value under it, a trash button at
+/// the end. [value] is null while it is still being read.
 class _DataRow extends StatelessWidget {
   const _DataRow({
     required this.title,
     required this.value,
+    required this.clearTooltip,
     required this.canClear,
     required this.onClear,
   });
 
   final String title;
   final String? value;
+  final String clearTooltip;
   final bool canClear;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     return SetupRowFrame(
       title: Text(title),
       subtitle: value == null ? null : Text(value!),
-      trailing: TextButton(
+      trailing: KIconButton(
+        icon: KIcons.delete,
+        tooltip: clearTooltip,
         onPressed: canClear ? onClear : null,
-        child: Text(l10n.pluginsDataClear),
       ),
     );
   }

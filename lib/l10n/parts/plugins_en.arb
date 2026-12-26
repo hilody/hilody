@@ -1007,6 +1007,8 @@
     }
   },
   "pluginsDataClear": "Clear",
+  "pluginsDataClearStorageTooltip": "Clear the plugin’s own storage",
+  "pluginsDataClearLyricsTooltip": "Clear the lyrics saved from this source",
   "pluginsDataClearStorageTitle": "Clear the plugin’s own storage?",
   "pluginsDataClearStorageBody": "The plugin may need to sign in or be set up again.",
   "pluginsDataStorageCleared": "Own storage cleared",

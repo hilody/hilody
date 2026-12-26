@@ -12108,6 +12108,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsDataClear => 'Clear';
 
   @override
+  String get pluginsDataClearStorageTooltip => 'Clear the plugin’s own storage';
+
+  @override
+  String get pluginsDataClearLyricsTooltip =>
+      'Clear the lyrics saved from this source';
+
+  @override
   String get pluginsDataClearStorageTitle => 'Clear the plugin’s own storage?';
 
   @override

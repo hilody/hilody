@@ -7,8 +7,8 @@ import 'package:hilody/src/plugins/state/plugin_run_info_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
     show PluginConfigStatus, pluginConfigStatusProvider;
 import 'package:hilody/src/screens/plugins/page/soon_blocks.dart';
-import 'package:hilody_ui/hilody_ui.dart' show SetupRowFrame;
-import 'package:material_ui/material_ui.dart' show TextButton;
+import 'package:hilody_ui/hilody_ui.dart' show KIconButton, SetupRowFrame;
+import 'package:logging/logging.dart';
 
 import '../../settings/support/settings_host.dart' show SettingsHarness;
 import '../support/install_fixtures.dart';
@@ -65,18 +65,15 @@ Future<SettingsHarness> _pump(
   );
 }
 
-/// Whether the [Clear] button of the row titled [title] can be pressed.
-bool _clearEnabled(WidgetTester tester, String title) {
-  final row = find.ancestor(
-    of: find.text(title),
-    matching: find.byType(SetupRowFrame),
-  );
-  final button = find.descendant(
-    of: row.first,
-    matching: find.widgetWithText(TextButton, 'Clear'),
-  );
-  return tester.widget<TextButton>(button).onPressed != null;
-}
+Finder _trash(String tooltip) =>
+    find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == tooltip);
+
+final _clearStorage = _trash('Clear the plugin’s own storage');
+final _clearLyrics = _trash('Clear the lyrics saved from this source');
+
+/// Whether the trash button [finder] can be pressed.
+bool _clearEnabled(WidgetTester tester, Finder finder) =>
+    tester.widget<KIconButton>(finder).onPressed != null;
 
 void main() {
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
@@ -96,15 +93,15 @@ void main() {
       testWidgets('empty storage: value shown, Clear dimmed', (tester) async {
         await _pump(tester, run: RunState(), size: size);
         expect(find.text('0 KB / 64 KB'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Plugin’s own storage'), isFalse);
+        expect(_clearEnabled(tester, _clearStorage), isFalse);
       });
 
       testWidgets('Clear asks, clears the storage and says so', (tester) async {
         final run = RunState(storageBytes: 38 * 1024);
         await _pump(tester, run: run, size: size);
         expect(find.text('38 KB / 64 KB'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Plugin’s own storage'), isTrue);
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').first);
+        expect(_clearEnabled(tester, _clearStorage), isTrue);
+        await tester.tap(_clearStorage);
         await tester.pumpAndSettle();
         expect(find.text('Clear the plugin’s own storage?'), findsOneWidget);
         expect(
@@ -123,7 +120,7 @@ void main() {
       ) async {
         final run = RunState(storageBytes: 2048);
         final h = await _pump(tester, run: run, size: size);
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').first);
+        await tester.tap(_clearStorage);
         await tester.pumpAndSettle();
         // The plugin disappears: the page goes while the dialog stays.
         h.container.read(pageHolder.notifier).set(const AsyncData(null));
@@ -138,7 +135,7 @@ void main() {
       testWidgets('Cancel clears nothing', (tester) async {
         final run = RunState(storageBytes: 2048);
         await _pump(tester, run: run, size: size);
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').first);
+        await tester.tap(_clearStorage);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -147,21 +144,28 @@ void main() {
       });
 
       testWidgets('a failing clear says so', (tester) async {
+        final records = <LogRecord>[];
+        final sub = Logger.root.onRecord.listen(records.add);
+        addTearDown(sub.cancel);
         final run = RunState(storageBytes: 2048);
         run.ops.fail = true;
         await _pump(tester, run: run, size: size);
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').first);
+        await tester.tap(_clearStorage);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear').last);
         await tester.pumpAndSettle();
         expect(find.text('Couldn’t clear the data'), findsOneWidget);
         expect(find.text('Own storage cleared'), findsNothing);
+        expect(
+          records.where((r) => r.loggerName == 'plugins.page').single.message,
+          startsWith('clearing plugin data failed: '),
+        );
       });
 
       testWidgets('no saved lyrics: "None yet", Clear dimmed', (tester) async {
         await _pump(tester, run: RunState(), size: size);
         expect(find.text('None yet'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isFalse);
+        expect(_clearEnabled(tester, _clearLyrics), isFalse);
       });
 
       testWidgets('saved lyrics: count and size, Clear keeps pins', (
@@ -172,8 +176,8 @@ void main() {
         );
         await _pump(tester, run: run, size: size);
         expect(find.text('86 songs · 1.2 MB'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isTrue);
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').last);
+        expect(_clearEnabled(tester, _clearLyrics), isTrue);
+        await tester.tap(_clearLyrics);
         await tester.pumpAndSettle();
         expect(
           find.text('Clear the lyrics saved from this source?'),
@@ -209,8 +213,8 @@ void main() {
         );
         await _pump(tester, run: run, size: size);
         expect(find.text('None yet · 3 songs without lyrics'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isTrue);
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').last);
+        expect(_clearEnabled(tester, _clearLyrics), isTrue);
+        await tester.tap(_clearLyrics);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear').last);
         await tester.pumpAndSettle();
@@ -242,7 +246,7 @@ void main() {
           size: size,
         );
         expect(find.text('4 songs · 4 KB'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isTrue);
+        expect(_clearEnabled(tester, _clearLyrics), isTrue);
         // Between its own storage and the cache row, as the mockup draws it.
         double y(String t) => tester.getTopLeft(find.text(t)).dy;
         expect(
@@ -253,7 +257,7 @@ void main() {
           y('Lyrics saved from this source'),
           lessThan(y('Track and cover cache')),
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Clear').last);
+        await tester.tap(_clearLyrics);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear').last);
         await tester.pumpAndSettle();
@@ -289,7 +293,7 @@ void main() {
           size: size,
         );
         expect(find.text('None yet'), findsOneWidget);
-        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isFalse);
+        expect(_clearEnabled(tester, _clearLyrics), isFalse);
       });
 
       testWidgets('a music source has the cache row, no saved lyrics', (

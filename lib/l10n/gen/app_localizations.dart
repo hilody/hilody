@@ -16727,6 +16727,18 @@ abstract class AppLocalizations {
   /// **'Clear'**
   String get pluginsDataClear;
 
+  /// No description provided for @pluginsDataClearStorageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the plugin’s own storage'**
+  String get pluginsDataClearStorageTooltip;
+
+  /// No description provided for @pluginsDataClearLyricsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the lyrics saved from this source'**
+  String get pluginsDataClearLyricsTooltip;
+
   /// No description provided for @pluginsDataClearStorageTitle.
   ///
   /// In en, this message translates to:

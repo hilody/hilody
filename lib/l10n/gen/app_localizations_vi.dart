@@ -11211,6 +11211,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsDataClear => 'Xoá';
 
   @override
+  String get pluginsDataClearStorageTooltip => 'Xoá bộ nhớ riêng của plugin';
+
+  @override
+  String get pluginsDataClearLyricsTooltip => 'Xoá lời đã lưu từ nguồn này';
+
+  @override
   String get pluginsDataClearStorageTitle => 'Xoá bộ nhớ riêng của plugin?';
 
   @override

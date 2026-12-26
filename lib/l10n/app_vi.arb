@@ -8493,6 +8493,8 @@
     }
   },
   "pluginsDataClear": "Xoá",
+  "pluginsDataClearStorageTooltip": "Xoá bộ nhớ riêng của plugin",
+  "pluginsDataClearLyricsTooltip": "Xoá lời đã lưu từ nguồn này",
   "pluginsDataClearStorageTitle": "Xoá bộ nhớ riêng của plugin?",
   "pluginsDataClearStorageBody": "Plugin có thể phải đăng nhập hoặc thiết lập lại.",
   "pluginsDataStorageCleared": "Đã xoá bộ nhớ riêng",
