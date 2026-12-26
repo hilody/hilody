@@ -7,13 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/lyrics/state/lyric_portrait_provider.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
-import 'package:hilody/src/media/domain/cover_files.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
-import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
-import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 
