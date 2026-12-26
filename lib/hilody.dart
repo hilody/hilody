@@ -109,6 +109,9 @@ export 'src/extension/state/extension_providers.dart'
 export 'src/extension/state/extension_registry.dart';
 export 'src/extension/state/registry_entries.dart';
 export 'src/platform/domain/app_paths.dart' show AppPaths;
+export 'src/platform/domain/background_task.dart';
+export 'src/platform/state/background_task_provider.dart'
+    show backgroundTaskProvider;
 // The frame of a page that an extension adds to Settings.
 export 'src/screens/settings/ui/settings_scaffold.dart' show SettingsScaffold;
 // Local copies of remote tracks: what an extension gives the app and what the
