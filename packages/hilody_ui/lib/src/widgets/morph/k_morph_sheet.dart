@@ -135,6 +135,8 @@ class KMorphSheetState extends State<KMorphSheet>
 
   /// Reads where the strip is now. The dock it sits in may have changed.
   void _measure() {
+    // An empty KMorphStrip has no place to give; keep the last one.
+    if (widget.strip == null) return;
     // Render boxes cannot be read while the frame is being built.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
@@ -235,7 +237,8 @@ class KMorphSheetState extends State<KMorphSheet>
       spring: KSpring.gentle,
       animate: !MediaQuery.disableAnimationsOf(context),
     );
-    if (arrived == null || !mounted || widget.page == null) return;
+    if (run != _latestRun || arrived == null) return;
+    if (!mounted || widget.page == null) return;
     if (to == 1) {
       _bottom = false;
       _setPhase(KMorphPhase.full);

@@ -362,6 +362,19 @@ void main() {
     expect(_frame(tester).height, 48);
   });
 
+  testWidgets('close() right after minimize() ends closed, reduced motion', (
+    tester,
+  ) async {
+    final host = await _pump(tester, reduceMotion: true);
+
+    host.sheet.minimize();
+    final closed = host.sheet.close();
+    await tester.pumpAndSettle();
+
+    await closed;
+    expect(host.phases.last, KMorphPhase.closed);
+  });
+
   for (final from in ['the strip', 'a first open']) {
     testWidgets('close() from onPhase(moving), from $from, goes through', (
       tester,
@@ -496,6 +509,13 @@ void main() {
     await tester.pump();
     expect(_frame(tester).width, moreOrLessEquals(before.width, epsilon: 5));
     expect(_frame(tester).height, moreOrLessEquals(before.height, epsilon: 5));
+    // Nor later on the way: the empty slot must not become its destination.
+    var last = _frame(tester).width;
+    while (host.phases.last == KMorphPhase.moving) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_frame(tester).width, moreOrLessEquals(last, epsilon: 20));
+      last = _frame(tester).width;
+    }
     await tester.pumpAndSettle();
     expect(host.phases.last, KMorphPhase.strip);
 
