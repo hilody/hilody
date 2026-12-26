@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
@@ -44,6 +46,9 @@ Future<UiHost> _open(
   (double, double) bars = (0, 0),
   double textScale = 1,
   List<Override> extra = const [],
+
+  /// Lyrics on the card of the deck, not a line under the cover.
+  bool card = false,
 }) async {
   tester.view.padding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
   tester.view.viewPadding = FakeViewPadding(top: bars.$1, bottom: bars.$2);
@@ -65,6 +70,11 @@ Future<UiHost> _open(
     size: size,
     textScale: textScale,
   );
+  if (card) {
+    await host.container
+        .read(lyricsNowPlayingPlaceProvider.notifier)
+        .set(LyricsNowPlayingPlace.card);
+  }
   await openNowPlaying(tester);
   // To the end of the page transition: the rects below are compared exactly.
   await tester.pump(const Duration(seconds: 1));
@@ -157,6 +167,32 @@ void main() {
           ? TargetPlatformVariant.only(TargetPlatform.linux)
           : const DefaultTestVariant(),
     );
+  }
+
+  // The row of the card at large text, over each height of the system bar.
+  // 49 is the row of one line; 89 stands only with the gap over the cover
+  // given up to 8.
+  for (final (size, top, rows) in [
+    (const Size(360, 640), 24.0, [49.0, 49.0, 49.0, 49.0]),
+    (const Size(360, 800), 24.0, [92.0, 49.0, 49.0, 49.0]),
+    (const Size(393, 852), 40.0, [92.0, 89.0, 49.0, 49.0]),
+    (const Size(393, 873), 24.0, [92.0, 92.0, 92.0, 92.0]),
+    (const Size(412, 915), 24.0, [101.0, 92.0, 92.0, 92.0]),
+  ]) {
+    for (final (i, bottom) in [0.0, 24.0, 34.0, 48.0].indexed) {
+      testWidgets('${size.width.toInt()} x ${size.height.toInt()}, bar '
+          '$bottom, text ×2: the row is ${rows[i]}', (tester) async {
+        await _open(
+          tester,
+          size: size,
+          bars: (top, bottom),
+          textScale: 2,
+          card: true,
+        );
+        final deck = find.byType(KBottomDeck);
+        expect(tester.widget<KBottomDeck>(deck).row ?? 49, rows[i]);
+      });
+    }
   }
 
   testWidgets('a body drag scrolls a low page, a cover swipe keeps the '

@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
@@ -7,7 +8,11 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/deck_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/lyric_clock.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_line.dart';
@@ -60,6 +65,7 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
   double height = 141,
   double textScale = 1,
   LyricsStyle? style,
+  List<Override> extra = const [],
 }) async {
   final playback = LyricPlayback()..playing.value = playing;
   addTearDown(playback.dispose);
@@ -68,7 +74,11 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
   final host = LyricsUiHost(
     lyrics: shown,
     line: line,
-    extra: <Override>[...translationOverrides(), ...playback.overrides],
+    extra: <Override>[
+      ...translationOverrides(),
+      ...playback.overrides,
+      ...extra,
+    ],
   );
   if (style != null) {
     await host.container.read(lyricsStyleProvider.notifier).set(style);
@@ -463,6 +473,128 @@ void main() {
       lessThanOrEqualTo(page.bottom),
     );
     expect(find.text('Plain 2'), findsNothing);
+  });
+
+  testWidgets('a low page gives the room of the ruby to the translation', (
+    tester,
+  ) async {
+    final ruby = lyricsReadingProvider.overrideWith(
+      (ref, key) => AsyncData(
+        LyricsReading(
+          source: InlineReadingSource(),
+          language: 'ja',
+          byText: {
+            '夜空': LineReading(
+              text: 'yozora',
+              ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+            ),
+          },
+        ),
+      ),
+    );
+    final lyrics = _timed([const LyricLine(Duration.zero, '夜空')]);
+    for (final (height, has) in [(141.0, true), (89.0, false)]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        lyrics,
+        view: readyView({'夜空': 'Đêm'}),
+        height: height,
+        extra: [ruby],
+      );
+      expect(find.text('Đêm'), findsOneWidget);
+      expect(
+        find.byType(KRubyText),
+        has ? findsOneWidget : findsNothing,
+        reason: '$height',
+      );
+    }
+  });
+
+  testWidgets('a low page keeps the translation at the usual size', (
+    tester,
+  ) async {
+    for (final (height, size) in [(141.0, 16 * .75 / .62), (89.0, 16.0)]) {
+      await tester.pumpWidget(const SizedBox());
+      final (host, _) = await _pump(
+        tester,
+        _timed([const LyricLine(Duration.zero, 'Sung')]),
+        view: readyView({'Sung': 'Hát'}),
+        height: height,
+      );
+      await host.container
+          .read(translationSizeProvider.notifier)
+          .set(TranslationSize.large);
+      await tester.pumpAndSettle();
+      final text = tester.renderObject<RenderParagraph>(find.text('Hát')).text;
+      expect(text.style!.fontSize, closeTo(size, .01), reason: '$height');
+    }
+  });
+
+  testWidgets('the sung line keeps its contrast while dimmed, not yet sung', (
+    tester,
+  ) async {
+    // Reads on white in full, not at the opacity of the unsung words.
+    const primary = Color(0xFF6F6F6F);
+    final lyrics = _timed([const LyricLine(Duration.zero, 'Sung')]);
+    final shown = LyricsShown(lyrics);
+    final host = LyricsUiHost(
+      lyrics: shown,
+      line: 0,
+      extra: [...translationOverrides()],
+    );
+    final state = PlayingLyrics(
+      entryId: 1,
+      trackId: const TrackId(1),
+      lyrics: shown,
+    );
+    await host.pump(
+      tester,
+      Builder(
+        builder: (context) => Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme
+                .copyWith(primary: primary, surface: const Color(0xFFFFFFFF)),
+          ),
+          child: DeckLyrics(
+            playing: state,
+            state: NowPlayingLyricState.of(AppLocalizationsEn(), state),
+            size: const Size(312, 141),
+            visible: true,
+          ),
+        ),
+      ),
+    );
+    final ink = DefaultTextStyle.of(
+      tester.element(find.byType(TranslatedLineText)),
+    ).style.color;
+    expect(ink, isNot(primary));
+  });
+
+  testWidgets('the last line rolls to the end of the song', (tester) async {
+    final (_, playback) = await _pump(
+      tester,
+      _timed([LyricLine(Duration.zero, _long)]),
+    );
+    final rows = _rolled(tester, _long).rows;
+    // Half of three minutes: half of the rows, not all of them.
+    await _at(tester, playback, 90000);
+    expect(_rolled(tester, _long).offset, (rows ~/ 2 - 1) * _row);
+  });
+
+  testWidgets('large text gives the words one row beside a translation', (
+    tester,
+  ) async {
+    // Room for more: two rows of words and the translation would fit.
+    await _pump(
+      tester,
+      _timed([LyricLine(Duration.zero, _long)]),
+      view: readyView({_long: 'Hát'}),
+      height: 200,
+      textScale: 2,
+    );
+    final words = tester.getRect(find.byType(KRollRows));
+    expect(tester.getTopLeft(find.text('Hát')).dy - words.top, 40 + 2);
   });
 
   test(
