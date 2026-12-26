@@ -146,6 +146,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
   }
 
+  Future<void> openCard(WidgetTester tester, {bool playing = false}) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback
+      ..playing.value = playing
+      ..report(8000);
+    host = LyricsUiHost(
+      lyrics: LyricsShown(_song),
+      line: 1,
+      extra: [
+        ...playback.overrides,
+        installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
+        lyricsSceneProvider.overrideWith(
+          (ref, key) async => (
+            rest: _solid(const Color(0xFF00FF00)),
+            played: _solid(const Color(0xFFFF0000)),
+          ),
+        ),
+      ],
+    );
+    await host.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(const SkinLyricsStyle(_id));
+  }
+
+  /// The tall card over a cover's ground.
+  Future<void> pumpCard(
+    WidgetTester tester, {
+    Brightness brightness = Brightness.light,
+  }) async {
+    final playing = PlayingLyrics(
+      entryId: 1,
+      trackId: const TrackId(1),
+      lyrics: LyricsShown(_song),
+    );
+    await host.pump(
+      tester,
+      CoverTintBackground(
+        palette: const [Color(0xFFD9822B)],
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: DeckLyrics(
+            playing: playing,
+            state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
+            size: const Size(312, 200),
+            visible: true,
+          ),
+        ),
+      ),
+      brightness: brightness,
+    );
+  }
+
   testWidgets('a drag moves the pictures exactly as far as the rows', (
     tester,
   ) async {
@@ -352,42 +405,9 @@ void main() {
 
   testWidgets('the sung line on the card reads over the picture on a cover '
       'ground', (tester) async {
-    playback = LyricPlayback();
-    addTearDown(playback.dispose);
-    host = LyricsUiHost(
-      lyrics: LyricsShown(_song),
-      line: 1,
-      extra: [
-        ...playback.overrides,
-        installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
-        lyricsSceneProvider.overrideWith((ref, key) async => null),
-      ],
-    );
-    await host.container
-        .read(lyricsStyleChoiceProvider.notifier)
-        .set(const SkinLyricsStyle(_id));
-    final playing = PlayingLyrics(
-      entryId: 1,
-      trackId: const TrackId(1),
-      lyrics: LyricsShown(_song),
-    );
+    await openCard(tester);
     for (final brightness in Brightness.values) {
-      await host.pump(
-        tester,
-        CoverTintBackground(
-          palette: const [Color(0xFFD9822B)],
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: DeckLyrics(
-              playing: playing,
-              state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
-              size: const Size(312, 200),
-              visible: true,
-            ),
-          ),
-        ),
-        brightness: brightness,
-      );
+      await pumpCard(tester, brightness: brightness);
       await tester.pumpAndSettle();
       final text = find.text('Line 1');
       final colour = tester
@@ -410,6 +430,41 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('the pictures on the card drift with the line, and are drawn '
+      'once a pixel', (tester) async {
+    await openCard(tester, playing: true);
+    await pumpCard(tester);
+    await report(tester, 8700);
+    final painter = _painter(tester);
+    final at = painter.drawn!;
+    expect(
+      at.edge,
+      moreOrLessEquals(.55 * tester.getSize(find.byKey(lyricsSceneKey)).height),
+    );
+    var draws = 0;
+    for (var i = 0; i < 30; i++) {
+      painter.drawn = null;
+      await tester.pump(const Duration(milliseconds: 33));
+      if (painter.drawn != null) draws++;
+    }
+    // 48 dp over a line of 4 s: about 12 pixels in this second.
+    expect(draws, inInclusiveRange(8, 16));
+    playback.playing.value = false;
+    await tester.pumpAndSettle();
+    await report(tester, 11999);
+    await tester.pumpAndSettle();
+    final before = _painter(tester).drawn!.shift;
+    host.setLine(2);
+    await report(tester, 12000);
+    await tester.pumpAndSettle();
+    expect(before, moreOrLessEquals(-96, epsilon: .5));
+    expect(
+      _painter(tester).drawn!.shift,
+      moreOrLessEquals(before, epsilon: .5),
+    );
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the translation under the sung line is no fainter than the '

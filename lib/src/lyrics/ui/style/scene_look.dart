@@ -340,21 +340,87 @@ class _DeckScene extends ConsumerWidget {
         line: null,
         visible: visible,
         span: line == null ? null : (from: line.time, to: end!),
-        builder: (context, position) => LyricsSceneLayer(
+        builder: (context, position) => _DeckLight(
           skin: skin,
-          under: (_) => under,
-          repaint: position,
-          place: (box) {
-            final share = line == null || position == null
-                ? 0.0
-                : routeShare(line, end, position.value);
-            return (
-              shift: -_cardDrift * (math.max(0, index) + share),
-              edge: _cardEdge * box.size.height,
-            );
-          },
+          under: under,
+          index: math.max(0, index),
+          line: line,
+          end: end,
+          position: position,
         ),
       ),
+    );
+  }
+}
+
+/// The pictures of the card, drawn again only once they have moved a pixel of
+/// the screen.
+class _DeckLight extends StatefulWidget {
+  const _DeckLight({
+    required this.skin,
+    required this.under,
+    required this.index,
+    required this.line,
+    required this.end,
+    required this.position,
+  });
+
+  final LyricsSpec skin;
+  final double under;
+  final int index;
+  final LyricLine? line;
+  final Duration? end;
+  final ValueListenable<Duration>? position;
+
+  @override
+  State<_DeckLight> createState() => _DeckLightState();
+}
+
+class _DeckLightState extends State<_DeckLight> {
+  /// Where the pictures stand, in pixels.
+  final _pixels = ValueNotifier(0);
+  double _ratio = 1;
+
+  double get _shift {
+    final line = widget.line;
+    final position = widget.position;
+    final share = line == null || position == null
+        ? 0.0
+        : routeShare(line, widget.end, position.value);
+    return -_cardDrift * (widget.index + share);
+  }
+
+  void _moved() => _pixels.value = (_shift * _ratio).round();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.position?.addListener(_moved);
+  }
+
+  @override
+  void didUpdateWidget(_DeckLight old) {
+    super.didUpdateWidget(old);
+    if (old.position == widget.position) return;
+    old.position?.removeListener(_moved);
+    widget.position?.addListener(_moved);
+  }
+
+  @override
+  void dispose() {
+    widget.position?.removeListener(_moved);
+    _pixels.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _ratio = MediaQuery.devicePixelRatioOf(context);
+    return LyricsSceneLayer(
+      skin: widget.skin,
+      under: (_) => widget.under,
+      repaint: _pixels,
+      place: (box) => (shift: _shift, edge: _cardEdge * box.size.height),
     );
   }
 }
