@@ -55,36 +55,24 @@ class FlutterSkinAssetDecoder implements SkinAssetDecoder {
 
   @override
   Future<SkinDecodeProblem?> checkPackage(SkinPackage package) async {
-    final spec = package.manifest.seekbar;
-    final checkedImages = <String>{};
-
-    final track = spec.track;
-    if (track is SceneTrack) {
-      for (final path in [track.rest, track.played]) {
-        if (!checkedImages.add(path)) continue;
-        final problem = await _checkImage(path, package.assets);
+    final checked = <String>{};
+    for (final entry in package.manifest.parts.values) {
+      for (final item in entry.part.decodeItems(entry.spec)) {
+        final lottie = item.lottie;
+        final SkinDecodeProblem? problem;
+        if (lottie != null) {
+          problem = await _checkLottie(lottie, package.assets);
+        } else {
+          // A sprite is checked again for its frame count.
+          if (!checked.add(item.path) && item.frames == 1) continue;
+          problem = await _checkImage(
+            item.path,
+            package.assets,
+            frames: item.frames,
+          );
+        }
         if (problem != null) return problem;
       }
-    }
-
-    final thumb = spec.thumb;
-    if (thumb is SpriteThumb) {
-      checkedImages.add(thumb.image);
-      final problem = await _checkImage(
-        thumb.image,
-        package.assets,
-        frames: thumb.frames,
-      );
-      if (problem != null) return problem;
-    } else if (thumb is LottieThumb) {
-      final problem = await _checkLottie(thumb, package.assets);
-      if (problem != null) return problem;
-    }
-
-    final emitter = spec.emitter;
-    if (emitter != null && checkedImages.add(emitter.image)) {
-      final problem = await _checkImage(emitter.image, package.assets);
-      if (problem != null) return problem;
     }
     return null;
   }

@@ -1,5 +1,6 @@
 import '../package/seekbar_spec.dart';
 import '../package/skin_warning.dart';
+import 'skin_part.dart';
 
 /// Manifest-declared preview image paths for one skin part, before zip lookup.
 class SkinPreviewPaths {
@@ -17,6 +18,23 @@ class SkinPreviewPaths {
   final bool isSinglePath;
 }
 
+/// One part read from `skin.json`: what [part] made of its block, and the
+/// preview paths under `preview.<name>`.
+class SkinManifestPart {
+  const SkinManifestPart(
+    this.part,
+    this.spec, {
+    this.preview = SkinPreviewPaths.empty,
+  });
+
+  final SkinPart part;
+
+  /// The parsed block; its type belongs to [part].
+  final Object spec;
+
+  final SkinPreviewPaths preview;
+}
+
 /// Parsed fields of a `skin.json` manifest.
 class SkinManifest {
   const SkinManifest({
@@ -27,8 +45,7 @@ class SkinManifest {
     required this.author,
     required this.license,
     required this.description,
-    required this.seekbarPreview,
-    required this.seekbar,
+    required this.parts,
   });
 
   final int schema;
@@ -38,8 +55,24 @@ class SkinManifest {
   final String author;
   final String license;
   final String description;
-  final SkinPreviewPaths seekbarPreview;
-  final SeekbarSpec seekbar;
+
+  /// The parts this app reads, by name.
+  final Map<String, SkinManifestPart> parts;
+
+  /// The parsed block of type [T], or null.
+  T? specOf<T>() {
+    for (final entry in parts.values) {
+      if (entry.spec case final T spec) return spec;
+    }
+    return null;
+  }
+
+  SkinPreviewPaths previewPathsOf(String part) =>
+      parts[part]?.preview ?? SkinPreviewPaths.empty;
+
+  SeekbarSpec get seekbar => specOf<SeekbarSpec>()!;
+
+  SkinPreviewPaths get seekbarPreview => previewPathsOf('seekbar');
 }
 
 /// Result of parsing `skin.json`: the parsed [manifest] plus any non-fatal

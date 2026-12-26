@@ -725,7 +725,7 @@ void main() {
           manifestText: pkg.manifestText,
           manifest: pkg.manifest,
           assets: const {},
-          seekbarPreview: pkg.seekbarPreview,
+          previews: pkg.previews,
           warnings: pkg.warnings,
           sha256: pkg.sha256,
           size: pkg.size,

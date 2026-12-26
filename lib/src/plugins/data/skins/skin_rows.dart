@@ -11,6 +11,7 @@ import '../../domain/skins/skin_limits.dart';
 import '../../domain/skins/skin_manifest.dart';
 import '../../domain/skins/skin_manifest_parser.dart';
 import '../../domain/skins/skin_package.dart';
+import '../../domain/skins/skin_parts.dart';
 import '../store/plugin_store_rules.dart';
 
 final _log = Logger('skin_store');
@@ -51,7 +52,7 @@ class SkinDraft {
   }) => SkinDraft(
     id: package.manifest.id,
     version: package.manifest.version,
-    parts: const ['seekbar'],
+    parts: List.unmodifiable(package.manifest.parts.keys),
     manifestJson: package.manifestText.startsWith('\uFEFF')
         ? package.manifestText.substring(1)
         : package.manifestText,
@@ -94,7 +95,7 @@ extension SkinRowView on SkinRow {
     return const [];
   }
 
-  bool get hasSupportedPart => skinParts.any(supportedSkinParts.contains);
+  bool get hasSupportedPart => skinParts.any(isDrawableSkinPart);
 
   SkinHeldSource? get heldSource => switch (originKind) {
     SkinOrigin.repo when repoUrl != null => RepoSkinSource(

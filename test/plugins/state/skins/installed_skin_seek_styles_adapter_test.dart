@@ -32,6 +32,7 @@ import 'package:hilody/src/plugins/domain/package/package_limits.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/seekbar_skin_part.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
@@ -66,17 +67,22 @@ SkinManifest _manifest({
   author: 'hilody',
   license: 'CC0-1.0',
   description: 'Glowing bars.',
-  seekbarPreview: SkinPreviewPaths(light: previewLight, dark: previewDark),
-  seekbar: const SeekbarSpec(
-    track: FlatTrack(),
-    thumb: SpriteThumb(
-      image: 'assets/t.png',
-      width: 16,
-      height: 16,
-      anchorX: 0.5,
-      anchorY: 0.5,
+  parts: {
+    'seekbar': SkinManifestPart(
+      SeekbarSkinPart(),
+      const SeekbarSpec(
+        track: FlatTrack(),
+        thumb: SpriteThumb(
+          image: 'assets/t.png',
+          width: 16,
+          height: 16,
+          anchorX: 0.5,
+          anchorY: 0.5,
+        ),
+      ),
+      preview: SkinPreviewPaths(light: previewLight, dark: previewDark),
     ),
-  ),
+  },
 );
 
 String _manifestJson({required String id, required String name}) => jsonEncode({
@@ -161,7 +167,7 @@ void main() {
         manifestText: '{}',
         manifest: _manifest(),
         assets: {'t.png': png},
-        seekbarPreview: SkinPreviewImages(light: preview, dark: preview),
+        previews: {'seekbar': SkinPreviewImages(light: preview, dark: preview)},
         warnings: SkinWarnings.empty,
         sha256: 'a' * 64,
         size: 1024,
@@ -654,7 +660,9 @@ void main() {
               previewDark: 'seekbar-dark.png',
             ),
             assets: const {},
-            seekbarPreview: SkinPreviewImages(light: preview, dark: preview),
+            previews: {
+              'seekbar': SkinPreviewImages(light: preview, dark: preview),
+            },
             warnings: SkinWarnings.empty,
             sha256: sha256,
             size: 512,
@@ -786,7 +794,9 @@ void main() {
               previewDark: 'seekbar-dark.png',
             ),
             assets: const {},
-            seekbarPreview: SkinPreviewImages(light: preview, dark: preview),
+            previews: {
+              'seekbar': SkinPreviewImages(light: preview, dark: preview),
+            },
             warnings: SkinWarnings.empty,
             sha256: sha256,
             size: 512,
@@ -974,27 +984,34 @@ void main() {
             author: 'hilody',
             license: 'CC0-1.0',
             description: 'Cold start manual skin',
-            seekbarPreview: SkinPreviewPaths(
-              light: 'seekbar-light.png',
-              dark: 'seekbar-dark.png',
-            ),
-            seekbar: SeekbarSpec(
-              track: FlatTrack(),
-              primary: SkinRgbColor(primaryHex),
-              thumb: SpriteThumb(
-                image: 'assets/t.png',
-                width: 16,
-                height: 16,
-                anchorX: 0.5,
-                anchorY: 0.5,
+            parts: {
+              'seekbar': SkinManifestPart(
+                SeekbarSkinPart(),
+                SeekbarSpec(
+                  track: FlatTrack(),
+                  primary: SkinRgbColor(primaryHex),
+                  thumb: SpriteThumb(
+                    image: 'assets/t.png',
+                    width: 16,
+                    height: 16,
+                    anchorX: 0.5,
+                    anchorY: 0.5,
+                  ),
+                ),
+                preview: SkinPreviewPaths(
+                  light: 'seekbar-light.png',
+                  dark: 'seekbar-dark.png',
+                ),
               ),
-            ),
+            },
           ),
           assets: {'t.png': thumbBytes},
-          seekbarPreview: SkinPreviewImages(
-            light: previewBytes,
-            dark: previewBytes,
-          ),
+          previews: {
+            'seekbar': SkinPreviewImages(
+              light: previewBytes,
+              dark: previewBytes,
+            ),
+          },
           warnings: SkinWarnings.empty,
           sha256: '5' * 64,
           size: 1024,
