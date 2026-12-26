@@ -2279,6 +2279,46 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String libraryOfflineNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString online songs are dimmed and play',
+      one: '1 online song is dimmed and plays',
+    );
+    return 'No network · $_temp0 when you’re back online.';
+  }
+
+  @override
+  String libraryOfflineNoteKept(int kept, int count) {
+    final intl.NumberFormat keptNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String keptString = keptNumberFormat.format(kept);
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      kept,
+      locale: localeName,
+      other: '$keptString offline songs still play',
+      one: '1 offline song still plays',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString online songs are dimmed and play',
+      one: '1 online song is dimmed and plays',
+    );
+    return 'No network · $_temp0. $_temp1 when you’re back online.';
+  }
+
+  @override
   String get libraryRetry => 'Try again';
 
   @override

@@ -384,6 +384,28 @@
       }
     }
   },
+  "libraryOfflineNote": "Không có mạng · {count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
+  "@libraryOfflineNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryOfflineNoteKept": "Không có mạng · {kept} bài offline vẫn nghe được. {count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
+  "@libraryOfflineNoteKept": {
+    "placeholders": {
+      "kept": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "libraryRetry": "Thử lại",
   "libraryPermissionMissing": "Thiếu quyền đọc nhạc",
   "libraryGrantPermission": "Cấp quyền",
