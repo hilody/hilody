@@ -46,6 +46,7 @@ export 'waveform_phase.dart' show KWaveformStatus;
 export 'k_time_row.dart';
 export 'k_status_line.dart';
 export 'k_ground_accent.dart';
+export 'k_ground_colors.dart' show KGroundColors;
 export 'k_toggle_icon_button.dart';
 export 'k_transport_row.dart';
 export 'now_playing_arc_layout.dart' hide nowPlayingPinnedMinHeight;

@@ -54,6 +54,7 @@ export 'src/widgets/k_cover.dart'
 export 'src/widgets/k_capped_list.dart';
 export 'src/widgets/k_confirm_check.dart';
 export 'src/widgets/k_cover_mosaic.dart';
+export 'src/widgets/media/colour_contrast.dart' show contrastRatio;
 export 'src/widgets/back_swipe/k_back_swipe_host.dart';
 export 'src/widgets/k_detail_page.dart';
 export 'src/widgets/k_detail_title.dart'
@@ -138,7 +139,8 @@ export 'src/widgets/k_streaming_dots.dart';
 export 'src/widgets/k_swipe_actions.dart';
 export 'src/widgets/k_tail_text.dart';
 export 'src/widgets/k_text_link.dart' show KTextLink, KTextLinkOverflow;
-export 'src/widgets/k_text_sweep.dart' show KSweepSpan, KTextSweep;
+export 'src/widgets/k_text_sweep.dart' show KSweepCaret, KSweepSpan, KTextSweep;
+export 'src/widgets/k_whole_rows.dart' show KWholeRows;
 export 'src/widgets/k_tonal_toggle_button.dart';
 export 'src/widgets/hilody_logo.dart' show HilodyLogo;
 export 'src/widgets/media/k_blurred_picture.dart';
