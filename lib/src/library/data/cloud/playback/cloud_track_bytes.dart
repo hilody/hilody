@@ -380,10 +380,10 @@ class _Body {
     if (_closed) return;
     _closed = true;
     _unheard?.cancel();
-    _end();
     // An `async*` body throws into the cancel future what the close raised.
     _sub?.cancel().ignore();
     _response.close();
+    _end();
     final sniffing = _sniffing;
     if (sniffing != null && !sniffing.isCompleted) sniffing.complete(null);
     unawaited(_controller.close());
