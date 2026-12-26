@@ -30,7 +30,6 @@ HeldSource? heldSourceOf(PluginSource? source) {
 InstallSnapshot snapshotOfRow(PluginRow row) => InstallSnapshot(
   installId: row.installId,
   version: row.version,
-  consentedHosts: row.consentedHosts,
   packageSha256: row.packageSha256,
   source: heldSourceOf(row.source),
 );

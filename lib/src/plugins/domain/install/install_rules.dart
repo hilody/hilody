@@ -11,7 +11,6 @@ class InstalledPlugin {
     required this.kind,
     required this.packageSha256,
     required this.source,
-    required this.consentedHosts,
   });
 
   final int version;
@@ -22,7 +21,6 @@ class InstalledPlugin {
 
   /// Null for a damaged row.
   final HeldSource? source;
-  final List<String> consentedHosts;
 }
 
 enum InstallMode {

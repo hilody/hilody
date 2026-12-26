@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 
@@ -34,7 +33,7 @@ void main() {
       expect((result as Installed).outcome, InstallOutcome.repaired);
       final row = (await h.rows.liveById(id))!;
       expect(await h.files.exists(row), isTrue);
-      expect(row.consentedHosts, before.consentedHosts);
+      expect(row.consentedHostsJson, before.consentedHostsJson);
       expect(row.installedAt, before.installedAt);
     });
 

@@ -466,7 +466,6 @@ void main() {
       final review = result.review as UpdateReview;
       expect(review.diff.versionOrder, VersionOrder.newer);
       expect(result.snapshot!.version, 3);
-      expect(result.snapshot!.consentedHosts, ['music.example.com']);
       final source = result.snapshot!.source as RepoHeldSource;
       expect(source.slug, 'netease');
     });
@@ -641,7 +640,6 @@ InstallSnapshot? snapshotNow(PluginRow? row) => row == null
     : InstallSnapshot(
         installId: row.installId,
         version: row.version,
-        consentedHosts: row.consentedHosts,
         packageSha256: row.packageSha256,
         source: heldSourceOf(row.source),
       );

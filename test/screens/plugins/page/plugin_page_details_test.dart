@@ -45,8 +45,10 @@ void main() {
       await _pump(
         tester,
         pageData(
-          row: pageRow(
+          manifest: pageManifest(
             hosts: ['music.example.com', '*.googlevideo.com'],
+          ),
+          row: pageRow(
             installedAt: _ms(2026, 11, 2),
             updatedAt: _ms(2026, 11, 10),
           ),
@@ -111,7 +113,7 @@ void main() {
     await _pump(
       tester,
       pageData(
-        row: pageRow(hosts: const []),
+        manifest: pageManifest(hosts: const []),
         endpoints: const [
           PageEndpoint(label: 'Server', hosts: ['lyrics.home.lan']),
           PageEndpoint(label: 'Mirror', hosts: []),
@@ -137,7 +139,7 @@ void main() {
   testWidgets('no hosts and no address field: no fixed address', (
     tester,
   ) async {
-    await _pump(tester, pageData(row: pageRow(hosts: const [])));
+    await _pump(tester, pageData(manifest: pageManifest(hosts: const [])));
     expect(find.text('No fixed address.'), findsOneWidget);
   });
 

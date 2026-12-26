@@ -134,6 +134,5 @@ class PluginInstaller {
     kind: row.pluginKind,
     packageSha256: row.packageSha256,
     source: heldSourceOf(row.source),
-    consentedHosts: row.consentedHosts,
   );
 }

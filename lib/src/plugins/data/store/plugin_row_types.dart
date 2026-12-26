@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../../../database/tables.dart';
 import '../../domain/package/plugin_kind.dart';
 import '../../domain/package/plugin_package.dart';
@@ -178,22 +176,6 @@ class StreamingPluginRow {
 /// Reads of a stored row that need decoding.
 extension PluginRowView on PluginRow {
   bool get isLive => removedAt == null;
-
-  /// The hosts the user agreed to; empty for a damaged value.
-  List<String> get consentedHosts {
-    try {
-      final value = jsonDecode(consentedHostsJson);
-      if (value is List) {
-        return [
-          for (final h in value)
-            if (h is String) h,
-        ];
-      }
-    } on FormatException {
-      // A damaged value counts as no consent: the next update asks again.
-    }
-    return const [];
-  }
 
   PluginOrigin? get originKind => PluginOrigin.fromWire(origin);
 

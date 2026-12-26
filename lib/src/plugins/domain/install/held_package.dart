@@ -57,14 +57,12 @@ class InstallSnapshot {
   const InstallSnapshot({
     required this.installId,
     required this.version,
-    required this.consentedHosts,
     required this.packageSha256,
     required this.source,
   });
 
   final String installId;
   final int version;
-  final List<String> consentedHosts;
 
   /// Hash of the installed zip; null for a row that stored none.
   final String? packageSha256;
@@ -81,9 +79,7 @@ class InstallSnapshot {
           ? other.source == null
           : source!.sameSource(other.source)) &&
       other.version == version &&
-      other.packageSha256 == packageSha256 &&
-      other.consentedHosts.toSet().length == consentedHosts.toSet().length &&
-      other.consentedHosts.toSet().containsAll(consentedHosts);
+      other.packageSha256 == packageSha256;
 }
 
 /// A reason a prepared package cannot be installed. The package is still held

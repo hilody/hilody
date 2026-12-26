@@ -21,7 +21,6 @@ PluginRow pageRow({
   String name = 'Demo',
   String kind = 'lyrics',
   String? author = 'hilody',
-  List<String> hosts = const ['music.example.com'],
   int installedAt = 1762041600000,
   int updatedAt = 1762041600000,
   String? packageDir,
@@ -43,13 +42,21 @@ PluginRow pageRow({
     'link' => 'https://files.example.com/dl/demo.zip',
     _ => null,
   },
-  consentedHostsJson: '[${hosts.map((h) => '"$h"').join(',')}]',
+  consentedHostsJson: '[]',
   installedAt: installedAt,
   updatedAt: updatedAt,
 );
 
-PluginManifest pageManifest({String description = 'Demo plugin'}) =>
-    parseOk(withMeta((m) => m['description'] = description));
+PluginManifest pageManifest({
+  String description = 'Demo plugin',
+  List<String> hosts = const ['music.example.com'],
+}) => parseOk(
+  withMeta(
+    (m) => m
+      ..['description'] = description
+      ..['hosts'] = hosts,
+  ),
+);
 
 PluginPageData pageData({
   PluginRow? row,

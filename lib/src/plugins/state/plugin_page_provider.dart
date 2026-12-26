@@ -76,8 +76,8 @@ class PluginPageData {
   /// The repository address (repository install) or the file name / link.
   String? get originLabel => row.repoUrl ?? row.originLabel;
 
-  /// The hosts the user agreed to.
-  List<String> get consentedHosts => row.consentedHosts;
+  /// The hosts the manifest declares.
+  List<String> get hosts => manifest?.hosts ?? const [];
 }
 
 /// The live plugin [installId]; data null when it is not installed.
