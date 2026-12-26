@@ -65,7 +65,7 @@ Future<int Function(Offset at)> _pixels(WidgetTester tester) async {
     image.dispose();
     return bytes!;
   });
-  return (at) =>
+  return (Offset at) =>
       data!.getUint8((at.dy.floor() * width + at.dx.floor()) * 4 + 3);
 }
 
