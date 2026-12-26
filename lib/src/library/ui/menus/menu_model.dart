@@ -294,6 +294,7 @@ class MenuActionBarSpec {
     this.favoriteToggle,
     this.favoriteDisabledReason,
     this.playlistAction,
+    this.playlistLoad,
     this.selectAction,
     this.selected = false,
     this.selectDisabledReason,
@@ -336,6 +337,13 @@ class MenuActionBarSpec {
 
   final MenuAction? playlistAction;
 
+  /// Instead of [playlistAction], for songs that are not at hand: runs while
+  /// the menu stays usable and gives the step that opens over it, or null when
+  /// there is nothing to open. It throws `KMenuLoadFailed` when they cannot be
+  /// had.
+  final Future<Future<bool> Function(BuildContext context)?> Function()?
+  playlistLoad;
+
   final MenuAction? selectAction;
   final bool selected;
   final String? selectDisabledReason;
@@ -363,6 +371,7 @@ class MenuActionBarSpec {
         ? null
         : favoriteDisabledReason ?? this.favoriteDisabledReason,
     playlistAction: playlistAction,
+    playlistLoad: playlistLoad,
     selectAction: selectAction ?? this.selectAction,
     selected: selected ?? this.selected,
     selectDisabledReason: clearSelectDisabled

@@ -15540,6 +15540,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get onlineMenuBarNoFavoriteAll => 'Mở trang để thích từng bài';
+
+  @override
+  String get onlinePageBarNoFavoriteAll => 'Bấm ♥ ở từng bài trong trang';
+
+  @override
+  String get onlineMenuBarLoading => 'Đang tải bài';
+
+  @override
   String get cloudTitle => 'Đám mây';
 
   @override

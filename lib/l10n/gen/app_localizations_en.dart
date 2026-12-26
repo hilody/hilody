@@ -16820,6 +16820,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get onlineMenuBarNoFavoriteAll => 'Open the page to like each song';
+
+  @override
+  String get onlinePageBarNoFavoriteAll => 'Tap ♥ on each song on this page';
+
+  @override
+  String get onlineMenuBarLoading => 'Loading songs';
+
+  @override
   String get cloudTitle => 'Cloud';
 
   @override

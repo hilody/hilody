@@ -26,7 +26,7 @@ import '../../state/online_data_providers.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 import 'browse_song_menu.dart';
 import 'online_menu_actions.dart';
-import 'online_menu_footer.dart';
+import 'online_source_name.dart';
 import 'online_song_info_tap.dart';
 import 'online_song_menu.dart';
 

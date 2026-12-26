@@ -23197,6 +23197,24 @@ abstract class AppLocalizations {
   /// **'{source} · {link}'**
   String onlineFromLinkLine(String source, String link);
 
+  /// No description provided for @onlineMenuBarNoFavoriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the page to like each song'**
+  String get onlineMenuBarNoFavoriteAll;
+
+  /// No description provided for @onlinePageBarNoFavoriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ♥ on each song on this page'**
+  String get onlinePageBarNoFavoriteAll;
+
+  /// No description provided for @onlineMenuBarLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading songs'**
+  String get onlineMenuBarLoading;
+
   /// No description provided for @cloudTitle.
   ///
   /// In en, this message translates to:

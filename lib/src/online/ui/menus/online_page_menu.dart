@@ -5,11 +5,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/membership/saved_item_flows.dart';
+import '../../../library/ui/menus/copy_menu.dart';
+import '../../../library/ui/menus/go_to_menu.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../media/domain/track_art.dart';
+import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
 import '../../state/actions/online_library_state.dart'
@@ -17,11 +20,12 @@ import '../../state/actions/online_library_state.dart'
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
+import '../../state/online_data_providers.dart';
 import '../rows/online_card_cover.dart' show onlineItemCoverRef;
 import 'online_card_menu.dart';
 import 'online_menu_actions.dart';
-import 'online_menu_footer.dart';
 import 'online_save_flow.dart';
+import 'online_song_menu.dart' show menuArtistRefs;
 
 /// The ⋮ of an album, playlist or artist page as plain data. Play and shuffle
 /// are not here: they are the buttons beside it.
@@ -31,39 +35,26 @@ MenuSpec buildOnlinePageMenu(
   required String sourceName,
   required bool saved,
   Future<void> Function(BuildContext context)? library,
-  Future<bool> Function(BuildContext context)? playlist,
   Future<void> Function(BuildContext context)? save,
   ({String subtitle, Future<void> Function(BuildContext context) run})? radio,
-  Future<void> Function(BuildContext context)? copyLink,
+  List<GoDestination> goTo = const [],
+  List<CopyField> copy = const [],
   Future<void> Function(BuildContext context)? openLink,
-}) => MenuSpec(
+  MenuActionBarSpec? actionBar,
+}) => onlineCollectionMenu(
+  l10n,
   header: header,
-  groups: onlineCollectionGroups(
-    l10n,
-    sourceName: sourceName,
-    saved: saved,
-    library: library,
-    playlist: playlist,
-    save: save,
-    asNewPlaylist: true,
-    radio: radio,
-    copyLink: copyLink,
-    openLink: openLink,
-  ),
+  saved: saved,
+  library: library,
+  save: save,
+  asNewPlaylist: true,
+  radio: radio,
+  goTo: goTo,
+  copy: copy,
+  sourceName: sourceName,
+  openLink: openLink,
+  actionBar: actionBar,
 );
-
-/// The footer of a page's ⋮: play next and add to the queue.
-List<KMenuButton> onlinePageFooter(
-  AppLocalizations l10n,
-  Future<void> Function({required bool next}) queue,
-) => [
-  for (final next in [true, false])
-    onlineQueueButton(
-      l10n,
-      next: next,
-      press: () => unawaited(queue(next: next)),
-    ),
-];
 
 /// Opens the ⋮ of the page [loaded] shows: the cards are the ones its play
 /// button plays, as loaded now. Nothing is written until a row is chosen.
@@ -110,6 +101,15 @@ Future<void> openOnlinePageMenu(
     ).wait;
     final savedRef = savedState.ref;
     final has = cards.isNotEmpty;
+    // The page is already open: only its artists are somewhere else to go.
+    final artists = menuArtistRefs(
+      head.artists,
+      container.read(onlineCapabilitiesProvider(installId)) ??
+          const OnlineCapabilities(),
+      ownArtistId: kind == OnlineCardKind.artist ? detailKey.id : null,
+    );
+    Future<void> queue({required bool next}) =>
+        acts.queue(root, runner, cards, next: next);
     final snapshot = SaveSnapshot(
       key: detailKey,
       title: title,
@@ -159,9 +159,6 @@ Future<void> openOnlinePageMenu(
                     alreadyCapped: loaded.capped,
                   )
           : null,
-      playlist: has
-          ? (ctx) => acts.addCardsToPlaylist(ctx, cards, title, stacked: true)
-          : null,
       save: has ? (ctx) => saveAsNewPlaylist(container, ctx, snapshot) : null,
       radio: onRadio == null
           ? null
@@ -169,22 +166,37 @@ Future<void> openOnlinePageMenu(
               subtitle: l10n.onlinePageRadioHint(title, sourceName),
               run: (_) async => onRadio(),
             ),
-      copyLink: canCopy ? (ctx) => acts.copyLink(ctx, webUrl!) : null,
+      goTo: [
+        for (final a in artists)
+          GoDestination(
+            kind: GoDestKind.artist,
+            name: a.name,
+            action: MenuAction.run((ctx) => acts.goArtist(ctx, a)),
+          ),
+      ],
+      copy: onlineCollectionCopy(
+        kind: kind,
+        title: title,
+        artist: head.artists.isNotEmpty
+            ? head.artists.map((a) => a.name).join(', ')
+            : line,
+        webLink: canCopy ? webUrl : null,
+        sourceName: sourceName,
+        copyLink: canCopy ? (ctx) => acts.copyLink(ctx, webUrl!) : null,
+      ),
       openLink: canCopy ? (ctx) => acts.openLink(ctx, webUrl!) : null,
-    );
-    final page = renderMenu(spec, l10n, runner);
-    return (
-      has
-          ? menuPageWithFooter(
-              page,
-              onlinePageFooter(
-                l10n,
-                ({required next}) =>
-                    acts.queue(root, runner, cards, next: next),
+      actionBar: has
+          ? onlineCollectionBar(
+              playNext: () => unawaited(queue(next: true)),
+              enqueue: () => unawaited(queue(next: false)),
+              noFavoriteReason: l10n.onlinePageBarNoFavoriteAll,
+              playlistAction: MenuAction.runOver(
+                (ctx) =>
+                    acts.addCardsToPlaylist(ctx, cards, title, stacked: true),
               ),
             )
-          : page,
-      runner,
+          : null,
     );
+    return (renderMenu(spec, l10n, runner), runner);
   }, viaKeyboard: viaKeyboard);
 }

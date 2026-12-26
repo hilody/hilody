@@ -13199,6 +13199,9 @@
       }
     }
   },
+  "onlineMenuBarNoFavoriteAll": "Open the page to like each song",
+  "onlinePageBarNoFavoriteAll": "Tap ♥ on each song on this page",
+  "onlineMenuBarLoading": "Loading songs",
   "cloudTitle": "Cloud",
   "cloudConnect": "Connect to a server",
   "cloudChoose": "Choose your server type.",
