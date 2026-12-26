@@ -72,6 +72,7 @@ class CloudAccountRepository {
     this.defaultCancel,
     this.wrapCheck,
     this.limit = const Duration(seconds: 5),
+    this.isOffline,
     this.needsLogin,
   }) : accounts = CloudAccountsQuery(db);
   final AppDatabase db;
@@ -85,6 +86,7 @@ class CloudAccountRepository {
 
   /// For the close of a login check and for a sign out.
   final Duration limit;
+  final bool Function()? isOffline;
 
   /// Whether the app has been told that the account must sign in again.
   final bool Function(String uid)? needsLogin;
@@ -477,11 +479,20 @@ class CloudAccountRepository {
     );
   }
 
-  Future<void> remove(String uid) async {
+  /// Signs out at the server first, then removes whatever the answer is. False
+  /// when a session of the account may still be alive there.
+  Future<bool> remove(String uid) async {
+    final account = (await accounts.live(uid)).source;
+    // Before the lock of the vault: the source may store its session meanwhile,
+    // and that waits for the lock. Nothing is written yet, so an app killed
+    // here leaves a live account that needs a new sign-in.
+    var signedOut = await _signOutStored(account);
     Future<void> change() => sync.exclusive(
       uid,
       () => db.transaction(() async {
         final src = (await accounts.live(uid)).source;
+        // Signed in again meanwhile: that session was not ended.
+        if (src.credentialRef != account.credentialRef) signedOut = false;
         await removeSource(db, src.id, _now);
         await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
           SourcesCompanion(
@@ -497,6 +508,26 @@ class CloudAccountRepository {
     await events.prune(
       (await accounts.watch().first).map((a) => a.uid).toSet(),
     );
+    return signedOut;
+  }
+
+  /// Only the sources this build has, and only with a network.
+  Future<bool> _signOutStored(Source account) async {
+    // Without the source, or a provider, only a keyring session is known of.
+    final unknown = account.credentialRef == null;
+    if (connections.sourceOf(account.kind) == null) return unknown;
+    final StorageProvider provider;
+    try {
+      provider = connections.openAccount(account);
+    } on Object catch (e) {
+      _log.warning('cloud sign out failed (${e.runtimeType})');
+      return unknown;
+    }
+    if (provider is SignOutProvider && (isOffline?.call() ?? false)) {
+      unawaited(connections.giveBack(provider));
+      return false;
+    }
+    return _signOut(provider);
   }
 
   Future<bool> _found(

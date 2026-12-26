@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -417,6 +418,82 @@ void main() {
     expect(await app.row(), before);
     expect(app.tokens, ['one']);
     expect(app.server.signedOut, ['two']);
+  });
+
+  group('removing', () {
+    test('signs the stored session out, then deletes it', () async {
+      final app = _App();
+      final uid = (await app.add('one') as Added).uid;
+
+      expect(await app.repo.remove(uid), isTrue);
+
+      expect(app.server.signedOut, ['one']);
+      expect((await app.row()).deletedAt, isNotNull);
+      expect((await app.row()).credentialRef, isNull);
+      expect(app.secrets.entries, isEmpty);
+      await app.settled();
+    });
+
+    test('a sign out that hangs does not keep the account', () async {
+      final app = _App();
+      final uid = (await app.add('one') as Added).uid;
+      app.server.onSignOut = (_) => Completer<void>().future;
+
+      expect(await app.impatient.remove(uid), isFalse);
+
+      expect((await app.row()).deletedAt, isNotNull);
+      expect(app.secrets.entries, isEmpty);
+      // The one that hangs lost its connection.
+      await app.settled();
+    });
+
+    test('waits 5 seconds for a sign out', () {
+      expect(_App().repo.limit, const Duration(seconds: 5));
+    });
+
+    test('a source that stores while it signs out is not blocked', () async {
+      final app = _App();
+      final uid = (await app.add('one') as Added).uid;
+      app.server.onSignOut = (request) =>
+          request.login!.write({'token': 'last', 'who': 'ann'});
+
+      expect(await app.repo.remove(uid), isTrue);
+
+      expect(app.secrets.entries, isEmpty);
+      expect(app.waiting, isNull);
+    });
+
+    test('does not call the server without a network', () async {
+      final app = _App();
+      final uid = (await app.add('one') as Added).uid;
+      final repo = app.repo;
+      final offline = CloudAccountRepository(
+        repo.db,
+        repo.connections,
+        repo.sync,
+        repo.events,
+        isOffline: () => true,
+      );
+
+      expect(await offline.remove(uid), isFalse);
+
+      expect(app.server.signedOut, isEmpty);
+      expect(app.secrets.entries, isEmpty);
+      await app.settled();
+    });
+
+    test('a kind this build does not have is not signed out', () async {
+      final app = _App();
+      final uid = (await app.add('one') as Added).uid;
+      await app.db
+          .update(app.db.sources)
+          .write(const SourcesCompanion(kind: Value('gone')));
+
+      expect(await app.repo.remove(uid), isFalse);
+
+      expect(app.server.signedOut, isEmpty);
+      expect(app.secrets.entries, isEmpty);
+    });
   });
 
   test('only a keyring source takes a finished sign-in', () async {

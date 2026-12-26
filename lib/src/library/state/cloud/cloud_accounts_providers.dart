@@ -206,6 +206,8 @@ final cloudAccountRepositoryProvider = Provider<CloudAccountRepository>(
     ref.watch(cloudServicesProvider).connections,
     ref.watch(cloudSyncProvider),
     ref.watch(cloudAccountPrefsProvider.notifier),
+    isOffline: () =>
+        ref.read(networkCostProvider).current == NetworkCostLevel.offline,
     needsLogin: (uid) =>
         ref.read(cloudSyncProvider).status(uid).phase == SyncPhase.needsLogin,
   ),

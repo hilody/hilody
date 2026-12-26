@@ -217,6 +217,7 @@ CloudAccountRepository checkingRepository(
   repo.events,
   defaultCancel: token,
   limit: repo.limit,
+  isOffline: repo.isOffline,
   needsLogin: repo.needsLogin,
   wrapCheck: (provider) => _AccountCheck(repo.connections, provider, token),
 );
