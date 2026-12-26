@@ -44,7 +44,7 @@ void main() {
     expect(localCopiesDirName, 'offline');
     expect(trackBytesProvider, isNotNull);
     expect(networkCostProvider, isNotNull);
-    expect(formatBytes(0), isNotEmpty);
+    expect(formatBytes(0, 'en'), isNotEmpty);
   });
 
   test('an extension reaches what it draws the three places with', () {

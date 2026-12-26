@@ -10,6 +10,7 @@ import '../../../../../fonts/state/font_providers.dart';
 import '../../../../../fonts/state/font_selector.dart';
 import '../../../../../fonts/state/installed_catalog_fonts.dart';
 import '../../../../../foundation/async/download_progress.dart';
+import '../../../../../foundation/format/size_text.dart';
 import '../../../../../library/ui/downloads/download_status.dart';
 import 'builtin_fonts_block.dart' show fontSampleText;
 import 'catalog_font_actions.dart';
@@ -114,7 +115,7 @@ class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
         onPressed: () => downloadCatalogFont(context, ref, font),
       );
     } else if (!have) {
-      status = Text(font.formattedSize, maxLines: 1);
+      status = Text(formatBytes(font.sizeBytes, l10n.localeName), maxLines: 1);
       trailing = KDownloadButton(
         icon: KIcons.download,
         tooltip: l10n.fontsDownloadTooltip(font.label),

@@ -1,13 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/async/download_progress.dart';
-
-const _mib = 1024 * 1024;
+import '../../../foundation/format/size_text.dart';
 
 /// The status line of a running download, the same words everywhere.
 String downloadLabel(AppLocalizations l, DownloadProgress p) {
@@ -23,24 +19,6 @@ String downloadLabel(AppLocalizations l, DownloadProgress p) {
               downloadedOf(p.received, p.total, l.localeName),
             ),
   };
-}
-
-/// `4.4 / 10.4 MB` or `24 / 38 KB`: the unit follows the total and is written
-/// once. Without a total only the received part is written.
-String downloadedOf(int received, int? total, String locale) {
-  final whole = total != null && total > 0 ? total : null;
-  final got = whole == null ? received : math.min(received, whole);
-  final mb = (whole ?? got) >= _mib;
-  final decimal = NumberFormat('0.0', locale);
-  String number(int bytes) {
-    if (mb) return decimal.format(bytes / _mib);
-    return '${bytes > 0 ? math.max(1, (bytes / 1024).round()) : 0}';
-  }
-
-  final amount = whole == null
-      ? number(got)
-      : '${number(got)} / ${number(whole)}';
-  return '$amount ${mb ? 'MB' : 'KB'}';
 }
 
 /// [downloadLabel] as a row's status line. A screen reader hears the stage

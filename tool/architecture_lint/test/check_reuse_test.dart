@@ -434,6 +434,7 @@ const _alternatives = {
   'serial-chain': 3,
   'clock-text': 3,
   'time-of-day': 5,
+  'byte-size': 2,
   'path-helper': 2,
   'mpv-property': 2,
   'play-request': 2,
