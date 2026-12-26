@@ -5,9 +5,9 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/selection/selection_row.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
-import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
