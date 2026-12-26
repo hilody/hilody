@@ -9,6 +9,7 @@ import '../../../lyrics/ui/synced_lyrics_view.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
 import 'lyrics_preview_sample.dart';
+import 'skin_preview_controls.dart' show PreviewFullscreenButton;
 
 /// The sample song running in the lyrics view as the skin [spec] draws it,
 /// over the ground of a sample cover, on the pretend [clock]: the player is
@@ -20,6 +21,7 @@ class LyricsPreviewStage extends StatefulWidget {
     required this.translated,
     required this.clock,
     required this.cover,
+    required this.artist,
   });
 
   final LyricsSpec spec;
@@ -28,6 +30,8 @@ class LyricsPreviewStage extends StatefulWidget {
 
   /// Seeds the colours of the sample cover.
   final String cover;
+
+  final String artist;
 
   @override
   State<LyricsPreviewStage> createState() => _LyricsPreviewStageState();
@@ -80,6 +84,8 @@ class _LyricsPreviewStageState extends State<LyricsPreviewStage> {
       seek: _seek,
       length: lyricsPreviewLength,
       playing: widget.clock.playingListenable,
+      speaker: widget.artist,
+      endCorner: PreviewFullscreenButton.corner,
       translation: widget.translated ? lyricsPreviewTranslation : null,
     );
     final cover = KCoverPlaceholderColors.of(

@@ -563,30 +563,32 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
               child: picture(side),
             ),
           ),
-        Positioned(
-          left: picture == null || inside ? 14 : side + 18,
-          right: 14,
-          top: 0,
-          height: rise + DialogFace._nameSink,
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: KRadius.sm,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  face.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: nameStyle,
+        // No name, no name box.
+        if (face.name.isNotEmpty)
+          Positioned(
+            left: picture == null || inside ? 14 : side + 18,
+            right: 14,
+            top: 0,
+            height: rise + DialogFace._nameSink,
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: KRadius.sm,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    face.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: nameStyle,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         if (_pages.length > 1)
           Positioned(
             right: insets.markSide + 24,

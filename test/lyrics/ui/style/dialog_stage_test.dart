@@ -101,6 +101,22 @@ Lyrics _lyrics() => Lyrics(
   origin: LyricsOrigin.lrc,
 );
 
+List<Override> _singer() => [
+  customCoverFileProvider.overrideWith((ref, item) => Stream.value(null)),
+  trackInfoProvider.overrideWith(
+    (ref, id) => Stream.value(
+      const TrackInfo(
+        id: TrackId(1),
+        title: 'Hello',
+        status: TrackAvailability.present,
+        relPath: 'hello.flac',
+        artist: 'Adele',
+        artists: ['Adele'],
+      ),
+    ),
+  ),
+];
+
 void main() {
   late LyricsUiHost host;
   late LyricPlayback playback;
@@ -595,13 +611,26 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('without a name there is no name box', (tester) async {
+    await open(tester);
+    expect(
+      find.descendant(of: find.byType(DialogBox), matching: find.text('')),
+      findsNothing,
+    );
+  });
+
   testWidgets('the name stays clear of the words at twice the text', (
     tester,
   ) async {
-    await open(tester, textScale: 2);
+    await open(
+      tester,
+      textScale: 2,
+      trackId: const TrackId(1),
+      extra: _singer(),
+    );
     final name = find.descendant(
       of: find.byType(DialogBox),
-      matching: find.text(''),
+      matching: find.text('Adele'),
     );
     // Its whole row, not squeezed into the room of a small one.
     expect(tester.getSize(name).height, greaterThanOrEqualTo(52));
@@ -629,14 +658,14 @@ void main() {
 
   testWidgets('the built-in mark stands 16 from the edge, the page number 40, '
       'and the name keeps the spacing of its style', (tester) async {
-    await open(tester, line: 6);
+    await open(tester, line: 6, trackId: const TrackId(1), extra: _singer());
     playback.playing.value = false;
     await settle(tester);
     final right = tester.getRect(box).right;
     expect(right - tester.getRect(find.byKey(dialogMarkKey)).right, 16);
     expect(right - tester.getRect(find.byKey(dialogPageKey)).right, 40);
     final name = tester.widget<Text>(
-      find.descendant(of: find.byType(DialogBox), matching: find.text('')),
+      find.descendant(of: find.byType(DialogBox), matching: find.text('Adele')),
     );
     final spacing = Theme.of(tester.element(box))
         .textTheme

@@ -151,12 +151,14 @@ class _LyricsPartPreview extends SkinPartPreview {
     required bool translated,
     required SeekPreviewClock clock,
     required String cover,
+    required String artist,
   }) {
     final stage = LyricsPreviewStage(
       spec: spec,
       translated: translated,
       clock: clock,
       cover: cover,
+      artist: artist,
     );
     return files == null
         ? stage

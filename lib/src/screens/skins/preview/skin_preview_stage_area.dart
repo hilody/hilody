@@ -176,6 +176,7 @@ class SkinPreviewStageArea extends StatelessWidget {
                             translated: translated,
                             clock: clock,
                             cover: track.title,
+                            artist: track.artist,
                           ),
                           Consumer(
                             builder: (context, ref, _) =>

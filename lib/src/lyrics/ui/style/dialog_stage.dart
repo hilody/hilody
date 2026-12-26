@@ -212,11 +212,13 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final stands = !big && portrait.place == DialogPlace.stand;
     final inside = !big && portrait.place == DialogPlace.inside;
     final face = DialogFace(
-      name: lyricSpeaker(
-        title: info?.title ?? '',
-        artist: info?.artist,
-        artists: info?.artists ?? const [],
-      ),
+      name:
+          stage.sample?.speaker ??
+          lyricSpeaker(
+            title: info?.title ?? '',
+            artist: info?.artist,
+            artists: info?.artists ?? const [],
+          ),
       picture: trackId == null || stands
           ? null
           : (side) => DialogPortrait(
@@ -444,7 +446,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         Positioned(
           // The target is 4 dp taller than the button on each side.
           top: _buttonTop - 4,
-          right: math.max(KSpace.x3, (area.width - boxWidth) / 2),
+          right: math.max(
+            math.max(KSpace.x3, (area.width - boxWidth) / 2),
+            stage.sample?.endCorner ?? 0,
+          ),
           child: _logButton(l10n, open),
         ),
         Positioned(

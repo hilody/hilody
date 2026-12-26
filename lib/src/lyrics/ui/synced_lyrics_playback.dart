@@ -24,6 +24,8 @@ class LyricsSample {
     this.length,
     this.translation,
     this.playing,
+    this.speaker,
+    this.endCorner = 0,
   });
 
   final ValueListenable<int> line;
@@ -34,6 +36,12 @@ class LyricsSample {
 
   /// Whether the made-up song runs; null reads as paused.
   final ValueListenable<bool>? playing;
+
+  /// Who sings it, for a style that names the singer.
+  final String? speaker;
+
+  /// Width of the top end corner the host draws its own button in.
+  final double endCorner;
 
   /// A line was pressed.
   final void Function(int index) seek;

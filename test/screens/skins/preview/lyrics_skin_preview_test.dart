@@ -38,6 +38,8 @@ import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
@@ -214,6 +216,30 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(said('Đèn phố thức dậy từng ngọn một'), findsOneWidget);
+  });
+
+  testWidgets('the preview of a dialog skin names a singer and keeps its log '
+      'button clear of the full screen one', (tester) async {
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(lyrics: '{"kind":"dialog"}')]),
+      target: InstalledSkinPreviewTarget(_id),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => const AsyncData([]),
+        ),
+      ],
+    );
+    expect(
+      find.descendant(
+        of: find.byType(DialogBox),
+        matching: find.text('Ed Sheeran'),
+      ),
+      findsOneWidget,
+    );
+    final log = tester.getRect(find.byKey(dialogLogButtonKey));
+    final full = tester.getRect(find.byType(PreviewFullscreenButton));
+    expect(log.overlaps(full), isFalse, reason: '$log $full');
   });
 
   testWidgets('a set takes both parts at once, and Undo gives both back', (

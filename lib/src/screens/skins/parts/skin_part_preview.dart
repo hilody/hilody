@@ -21,11 +21,12 @@ abstract class SkinPartPreview {
   Duration get length;
 
   /// The moving preview, on the made-up song played by [clock]; [cover] seeds
-  /// its sample cover.
+  /// its sample cover, sung by [artist].
   Widget stage({
     required bool translated,
     required SeekPreviewClock clock,
     required String cover,
+    required String artist,
   });
 
   /// The light and dark still pictures of the package.
