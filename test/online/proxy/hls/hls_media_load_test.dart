@@ -158,6 +158,45 @@ void main() {
     }
   });
 
+  test('a redirect back to the first origin stays crossed', () async {
+    // A redirects to B, B redirects back to A.
+    up.answer('/media.m3u8', 302, {'location': 'https://cdn.example.test/hop'});
+    up.answer('/hop', 302, {
+      'location': 'https://stream.example.test/back.m3u8',
+    });
+    up.text('/back.m3u8', mediaText());
+    up.put('/init.mp4', buildInit());
+    okValue(await openWithKeys());
+    // The init is on A again: the whole chain counts, not only its last hop.
+    for (final path in ['/back.m3u8', '/init.mp4']) {
+      final sent = up.requests.singleWhere((r) => r.path == path).headers;
+      expect(sent.containsKey('cookie'), isFalse, reason: path);
+      expect(sent.containsKey('authorization'), isFalse, reason: path);
+      expect(sent['accept'], 'audio/*', reason: path);
+    }
+  });
+
+  test('segments back on A after a variant on B get no keys', () async {
+    up.text('/media.m3u8', masterText(host: 'cdn.example.test'));
+    up.text('/audio.m3u8', mediaText(host: 'stream.example.test'));
+    final media = okValue(
+      await loadHlsMedia(
+        hlsAnswer('/media.m3u8', keys),
+        testView,
+        client: up.client,
+        limits: const ProxyLimits(),
+        clock: () => DateTime.utc(2026, 12, 2),
+        cancel: CancelToken(),
+        left: () => const Duration(seconds: 5),
+      ),
+    );
+    final variant = up.requests.singleWhere((r) => r.path == '/audio.m3u8');
+    expect(variant.headers.containsKey('cookie'), isFalse);
+    expect(media.headers.containsKey('cookie'), isFalse);
+    expect(media.headers.containsKey('authorization'), isFalse);
+    expect(media.headers['accept'], 'audio/*');
+  });
+
   test('a playlist on the answer origin keeps the keys', () async {
     up.text('/media.m3u8', mediaText());
     up.put('/init.mp4', buildInit());
