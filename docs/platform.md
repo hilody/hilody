@@ -34,6 +34,8 @@ Additional platform helpers:
   opening to `close()`, a `PlatformWebView` shows it. Android and iOS only
   (`webViewSupportedProvider`). The app depends on the `flutter_inappwebview_*`
   platform packages, not the umbrella package, so Linux builds carry no WebView.
+  Android draws the view through a texture (no hybrid composition), so that a
+  dragged page moves smoothly.
   The main frame opens `https` only; sub-frames also `data:`, `blob:`, `about:`.
   A form posted to `http` is not asked about on Android: that it loads nothing
   relies on the app not allowing cleartext traffic (no `usesCleartextTraffic`,
