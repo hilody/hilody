@@ -31,7 +31,8 @@ final class BrowseOffline<T> extends BrowseResult<T> {
 
 /// Reads on from [from] while a page brings nothing but a new token, as a
 /// source that walks message ids often does. Stops at a page with content, at
-/// the last page and at a failure; a cancelled call answers one.
+/// the last page and at a failure; a cancelled call answers one. What [read]
+/// throws becomes a failure through [failed].
 ///
 /// `asked` is the token of the answered page, so a retry goes on from there.
 /// `looped`: the source handed a token back again, so its token leads nowhere.
@@ -41,11 +42,17 @@ readPastEmptyPages<T>({
   required Future<BrowseResult<T>> Function(String? pageToken) read,
   required bool Function(T page) isEmpty,
   required String? Function(T page) next,
+  required SourceError Function(Object error) failed,
 }) async {
   final seen = <String>{?from};
   var token = from;
   while (true) {
-    final result = await read(token);
+    BrowseResult<T> result;
+    try {
+      result = await read(token);
+    } catch (error) {
+      result = BrowseFailure(failed(error));
+    }
     if (result case BrowseItems(:final value) when isEmpty(value)) {
       final following = next(value);
       if (following != null) {

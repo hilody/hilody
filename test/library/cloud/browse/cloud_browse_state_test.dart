@@ -4704,6 +4704,31 @@ void main() {
       expect(shown(container).items.map((a) => a.id), ['x', 'y']);
     });
 
+    test('a throw on the way is retried from the page that threw', () async {
+      final asked = <String?>[];
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.subsonic)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            onAlbums: (token, _) async {
+              asked.add(token);
+              if (token == '2') throw StateError('broken page');
+              return Ok(token == null ? albums(['x'], '1') : albums([], '2'));
+            },
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      container.listen(cloudAlbumsProvider(SourceKind.subsonic), (_, _) {});
+      await pumpEventQueue();
+      await container
+          .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
+          .loadMore();
+      expect(asked, [null, '1', '2']);
+      expect(shown(container).loadMoreFailed, isTrue);
+      expect(shown(container).nextPageToken, '2');
+    });
+
     test('a list that is gone asks for no further page', () async {
       final asked = <String?>[];
       final gate = Completer<void>();

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
+import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import 'folder_session_entries.dart';
 import 'viewed_cloud_account.dart';
@@ -200,6 +201,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             level.folders.every((e) => nextSeenFolders.contains(e.folder.id)) &&
             level.files.every((e) => nextSeenFiles.contains(e.item.locator)),
         next: (level) => level.nextPageToken,
+        failed: (e) => browseOperationError(e, 'folder next page'),
       );
       if (_disposed || gen != _requestGen) return;
 

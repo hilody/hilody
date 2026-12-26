@@ -234,6 +234,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 service.search(uid, query, pageToken: pageToken, cancel: token),
             isEmpty: (page) => page.songs.items.isEmpty,
             next: (page) => page.songs.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search library next page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -306,6 +307,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             ),
             isEmpty: (page) => page.folders.isEmpty && page.files.isEmpty,
             next: (page) => page.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search folder next page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -389,6 +391,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 page.albums.items.isEmpty &&
                 page.artists.items.isEmpty,
             next: (page) => page.songs.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search first page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -427,6 +430,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             ),
             isEmpty: (page) => page.folders.isEmpty && page.files.isEmpty,
             next: (page) => page.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search first page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {

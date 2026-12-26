@@ -245,6 +245,7 @@ final class CloudPagedListController<T>
     ),
     isEmpty: (page) => page.items.isEmpty,
     next: (page) => page.nextPageToken,
+    failed: (e) => browseOperationError(e, 'paged list page'),
   );
 
   CancelToken _startToken() {
