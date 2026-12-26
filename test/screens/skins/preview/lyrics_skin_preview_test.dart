@@ -15,14 +15,14 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
-import 'package:material_ui/material_ui.dart' show SizedBox;
+import 'package:material_ui/material_ui.dart';
 
 import '../support/skin_store_fixtures.dart';
 
 final _id = skinInstallIdOf(7);
 
 /// A package with both parts when [set].
-SkinStoreItem _item({bool set = false}) {
+SkinStoreItem _item({bool set = false, SkinUnreadableReason? unreadable}) {
   final read = parseSkinManifest(
     '{"schema":1,"id":"letters","version":1,"name":"Letters",'
     '"license":"CC0","lyrics":{"kind":"chat"}}',
@@ -65,6 +65,7 @@ SkinStoreItem _item({bool set = false}) {
       installedAt: 1,
       updatedAt: 1,
       manifest: manifest,
+      unreadableReason: unreadable,
     ),
   );
 }
@@ -152,6 +153,26 @@ void main() {
     expect(find.text('Using the lyrics part.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a lyrics skin with its files gone cannot be used, and the '
+      'chosen one still says it is in use', (tester) async {
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(
+        items: [_item(unreadable: SkinUnreadableReason.packageMissing)],
+      ),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+    );
+    expect(find.byType(SyncedLyricsView), findsNothing);
+    final use = find.widgetWithText(FilledButton, 'Use');
+    expect(tester.widget<FilledButton>(use).onPressed, isNull);
+
+    await h.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(SkinLyricsStyle(_id));
+    await tester.pump();
+    expect(find.widgetWithText(FilledButton, 'In use'), findsOneWidget);
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {

@@ -40,11 +40,11 @@ class SkinStoreFilter {
   const SkinStoreFilter({
     this.query = '',
     this.home = SkinKindFilter.seekbar,
-    Set<SkinKindFilter>? kinds,
+    this._kinds,
     this.states = const {},
     this.authors = const {},
     this.repoIds = const {},
-  }) : _kinds = kinds;
+  });
 
   final String query;
 

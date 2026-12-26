@@ -13,9 +13,9 @@ import '../../../../lyrics/domain/lyrics_style_choice.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
+import '../../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../../plugins/domain/skins/skin_parts.dart';
 import '../../../../plugins/state/skins/installed_skin_lyrics_source.dart';
-import '../../../../plugins/state/skins/installed_skin_source.dart';
 import '../../../skins/skin_paths.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
@@ -228,16 +228,21 @@ class _SkinPicture extends ConsumerWidget {
     final path = dark
         ? skin.previewDark ?? skin.previewLight
         : skin.previewLight ?? skin.previewDark;
-    final read = skin.readPreview;
     final empty = Center(
       child: Icon(
         KIcons.imageOff,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
-    final picture = path == null || read == null
+    final picture = path == null || skin.readPreview == null
         ? empty
-        : switch (ref.watch(_pictureProvider((read: read, path: path)))) {
+        : switch (ref.watch(
+            _pictureProvider((
+              installId: skin.installId,
+              spec: skin.spec,
+              path: path,
+            )),
+          )) {
             AsyncData(value: final bytes?) => KPreviewImage(
               bytes: bytes,
               intrinsicSize: const Size(800, 320),
@@ -254,7 +259,18 @@ class _SkinPicture extends ConsumerWidget {
   }
 }
 
+// The reader is new on every list; the manifest is new only with a new
+// package, so the picture is read once per package.
 final _pictureProvider = FutureProvider.autoDispose
-    .family<Uint8List?, ({SkinFileBytesReader read, String path})>(
-      (ref, key) => key.read(key.path),
-    );
+    .family<Uint8List?, ({String installId, LyricsSpec? spec, String path})>((
+      ref,
+      key,
+    ) async {
+      final read = ref
+          .read(installedLyricsSkinsSourceProvider)
+          .value
+          ?.where((s) => s.installId == key.installId)
+          .firstOrNull
+          ?.readPreview;
+      return read?.call(key.path);
+    });

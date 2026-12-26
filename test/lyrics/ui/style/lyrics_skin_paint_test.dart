@@ -9,6 +9,8 @@ import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart' show codeFontFamily;
 import 'package:hilody/src/lyrics/ui/style/lyrics_skin_paint.dart';
+import 'package:hilody/src/lyrics/ui/style/route_row.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
@@ -16,6 +18,7 @@ import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../lyric_playback.dart';
 import '../lyrics_ui_host.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
@@ -48,7 +51,111 @@ final _song = Lyrics(
   origin: LyricsOrigin.tag,
 );
 
+/// Two lines, a stretch without words, then the second voice.
+final _duet = Lyrics(
+  lines: [
+    for (final (s, t) in [(0, 'A'), (4, 'B'), (8, ''), (9, 'C'), (12, 'D')])
+      LyricLine(Duration(seconds: s), t),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
+
+class _Listing extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => const AsyncLoading();
+}
+
+/// The lyrics screen of [_duet] at [line], drawn by [skins] as chosen.
+Future<LyricsUiHost> _open(
+  WidgetTester tester,
+  InstalledLyricsSkinsSourceNotifier Function() skins, {
+  required int line,
+}) async {
+  final playback = LyricPlayback();
+  addTearDown(playback.dispose);
+  final host = LyricsUiHost(
+    lyrics: LyricsShown(_duet),
+    line: line,
+    extra: [
+      ...playback.overrides,
+      trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+      installedLyricsSkinsSourceProvider.overrideWith(skins),
+    ],
+  );
+  await host.container
+      .read(lyricsStyleChoiceProvider.notifier)
+      .set(const SkinLyricsStyle(_id));
+  await host.pump(tester, const LyricsBody(surface: KLyricsSurface.screen));
+  await settleScroll(tester);
+  return host;
+}
+
+Finder _rowOf(int i) =>
+    find.byWidgetPredicate((w) => w is LyricsLine && w.index == i);
+
+Color? _bubbleOf(WidgetTester tester, int i) {
+  final bubble = tester.widget<AnimatedContainer>(
+    find.descendant(of: _rowOf(i), matching: find.byKey(chatBubbleKey)),
+  );
+  return (bubble.decoration! as BoxDecoration).color;
+}
+
 void main() {
+  testWidgets('no lines are drawn while the chosen skin is being listed', (
+    tester,
+  ) async {
+    await _open(tester, _Listing.new, line: 1);
+    expect(find.byType(SyncedLyricsView), findsNothing);
+  });
+
+  testWidgets('a chat skin colours both voices, and keeps some of each '
+      'colour once sung', (tester) async {
+    final host = await _open(
+      tester,
+      () => _Skins(
+        const LyricsSpec(
+          kind: LyricsSkinKind.chat,
+          primary: SkinRgbColor(0xffff00),
+          secondary: SkinRgbColor(0x00ff00),
+        ),
+      ),
+      line: 3,
+    );
+    final scheme = Theme.of(tester.element(find.byType(LyricsBody)))
+        .colorScheme;
+    Color sung(int rgb) => Color.alphaBlend(
+      Color(0xff000000 | rgb).withValues(alpha: .24),
+      scheme.surfaceContainerHighest,
+    );
+    expect(_bubbleOf(tester, 3), const Color(0xff00ff00));
+    expect(_bubbleOf(tester, 1), sung(0xffff00));
+
+    host.setLine(4);
+    await settleScroll(tester);
+    expect(_bubbleOf(tester, 3), sung(0x00ff00));
+  });
+
+  testWidgets('a route skin colours the stations', (tester) async {
+    await _open(
+      tester,
+      () => _Skins(
+        const LyricsSpec(
+          kind: LyricsSkinKind.route,
+          primary: SkinRgbColor(0x2b4c8c),
+        ),
+      ),
+      line: 1,
+    );
+    final station = tester.widget<CustomPaint>(
+      find.descendant(of: _rowOf(1), matching: find.byKey(routeStationKey)),
+    );
+    expect(
+      (station.painter! as RouteStationPainter).scheme.primary,
+      const Color(0xff2b4c8c),
+    );
+  });
+
   test('the ink reads on every skin colour, sung or not', () {
     final scheme = ColorScheme.fromSeed(seedColor: Colors.teal);
     for (final colour in <SkinColor>[

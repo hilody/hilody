@@ -164,16 +164,15 @@ class ChatLyricsLook extends LyricsStyleLook {
   /// One bubble and no next lines; over a long stretch, the counting bubble.
   @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) {
+    Widget body(BuildContext context) =>
+        card.sung == null ? _stretch(context, card) : _bubble(context, card);
+    if (skin == null) return body(context);
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(
         colorScheme: lyricsSkinBubbles(theme.colorScheme, skin),
       ),
-      child: Builder(
-        builder: (context) => card.sung == null
-            ? _stretch(context, card)
-            : _bubble(context, card),
-      ),
+      child: Builder(builder: body),
     );
   }
 

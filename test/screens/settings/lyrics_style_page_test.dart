@@ -8,12 +8,14 @@ import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_style_page.dart';
+import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/memory_settings_store.dart';
+import '../skins/support/skin_store_fixtures.dart';
 import 'support/settings_host.dart';
 
 class _FailingStore extends MemorySettingsStore {
@@ -50,6 +52,17 @@ final _noSkins = [
   installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new),
 ];
 
+class _Listed extends InstalledLyricsSkinsSourceNotifier {
+  _Listed(this.first);
+
+  final List<InstalledLyricsSkinRecord> first;
+
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => AsyncData(first);
+
+  void tell(List<InstalledLyricsSkinRecord> next) => state = AsyncData(next);
+}
+
 Finder _card(String name) => find.byWidgetPredicate(
   (w) => w is KSeekStyleCard && w.title == name,
   description: 'the card $name',
@@ -81,9 +94,19 @@ void main() {
       tester,
       location: SettingsPaths.lyricsStyle,
       scaffold: true,
-      overrides: [installedLyricsSkinsSourceProvider.overrideWith(_Skins.new)],
+      overrides: [
+        ...SkinStoreFixture().overrides(),
+        installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
+      ],
     );
-    expect(find.text('Store'), findsOneWidget);
+    await tester.tap(find.text('Store'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SkinStorePage>(find.byType(SkinStorePage)).part,
+      'lyrics',
+    );
+    h.router.go(SettingsPaths.lyricsStyle);
+    await tester.pumpAndSettle();
     await tester.tap(_card('Letters'));
     await tester.pumpAndSettle();
     expect(
@@ -93,11 +116,56 @@ void main() {
     expect(find.text('Using Letters.'), findsOneWidget);
     expect(find.textContaining('show as a list'), findsNothing);
 
+    // The row on the lyrics page names the skin, not the chat under it.
+    h.router.go(SettingsPaths.lyrics);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Lyrics style'), 100);
+    expect(find.text('Letters'), findsOneWidget);
+    expect(find.text('Two-sided chat'), findsNothing);
+    h.router.go(SettingsPaths.lyricsStyle);
+    await tester.pumpAndSettle();
+
     (h.container.read(installedLyricsSkinsSourceProvider.notifier) as _Skins)
         .unreadable();
     await tester.pumpAndSettle();
     expect(find.text('Cannot be read · waiting'), findsOneWidget);
     expect(find.textContaining('show as a list'), findsOneWidget);
+  });
+
+  testWidgets('a skin card reads its picture once while the list is told '
+      'again', (tester) async {
+    var reads = 0;
+    const spec = LyricsSpec(kind: LyricsSkinKind.chat);
+    // A new reader every time, as the source makes one.
+    List<InstalledLyricsSkinRecord> listed() => [
+      InstalledLyricsSkinRecord(
+        installId: 'skin-00000000000000000000000000000001',
+        name: 'Letters',
+        spec: spec,
+        readPreview: (_) async {
+          reads++;
+          return null;
+        },
+        previewLight: 'preview/light.png',
+        previewDark: null,
+        hasUpdate: false,
+      ),
+    ];
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      overrides: [
+        installedLyricsSkinsSourceProvider.overrideWith(
+          () => _Listed(listed()),
+        ),
+      ],
+    );
+    expect(reads, 1);
+    (h.container.read(installedLyricsSkinsSourceProvider.notifier) as _Listed)
+        .tell(listed());
+    await tester.pumpAndSettle();
+    expect(reads, 1);
   });
 
   testWidgets('the lyrics row names the style and opens its page', (
