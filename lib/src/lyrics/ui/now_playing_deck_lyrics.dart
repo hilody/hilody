@@ -71,7 +71,8 @@ class DeckLyrics extends ConsumerWidget {
         : const ResolvedLyricsStyle(plainLyricsStyle);
     final style = resolved.style;
     final big = scaler.scale(10) >= 10 * _bigText;
-    final labelled = !(big && lyricsStyleLook(style, const []).deckLabelYields);
+    final look = lyricsStyleLook(style, const [], skin: resolved.skin);
+    final labelled = !(big && look.deckLabelYields);
     final room =
         size.height -
         _top -
@@ -89,8 +90,8 @@ class DeckLyrics extends ConsumerWidget {
       final line = scaler.scale(actionStyle.fontSize!) * actionStyle.height!;
       left -= (line - 1e-6).ceilToDouble() + 2 * KSpace.x1 + KSpace.x2;
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _side),
+    Widget page(double end) => Padding(
+      padding: const EdgeInsets.only(left: _side).copyWith(right: end),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -112,7 +113,7 @@ class DeckLyrics extends ConsumerWidget {
               trackId: id,
               lyrics: lyrics.lyrics,
               room: room,
-              width: size.width - 2 * _side,
+              width: size.width - _side - end,
               visible: visible,
               style: style,
               skin: resolved.skin,
@@ -166,6 +167,16 @@ class DeckLyrics extends ConsumerWidget {
             ),
         ],
       ),
+    );
+    if (!synced || resolved.pending) return page(_side);
+    return look.deckFrame(
+      trackId: id,
+      lyrics: lyrics.lyrics,
+      visible: visible,
+      width: size.width,
+      side: _side,
+      scaler: scaler,
+      page: page,
     );
   }
 }

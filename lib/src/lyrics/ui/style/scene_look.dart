@@ -1,19 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable, clampDouble;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../playback/state/playback_position_provider.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../state/lyrics_scene_provider.dart';
+import '../../state/playing_lyrics_providers.dart';
 import '../lyric_clock.dart';
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
+import '../sung_clock.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'lyrics_row_geometry.dart';
@@ -150,6 +155,56 @@ class SceneLyricsLook extends ListLyricsLook {
     );
   }
 
+  // Without times the pictures stand still and are lit as far as the song is.
+  @override
+  Widget plainFrame(double side, Widget Function(double? end) list) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final full = lyricsSceneFull(constraints.maxWidth, side, scaler);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: _PlainScene(skin: skin, under: _under(full)),
+              ),
+              Positioned.fill(child: list(full ? null : lyricsSceneRoom)),
+            ],
+          );
+        },
+      );
+
+  @override
+  double get deckNextAlpha => sceneDimAlpha(LyricsDim.light);
+
+  @override
+  Widget deckFrame({
+    required TrackId trackId,
+    required Lyrics lyrics,
+    required bool visible,
+    required double width,
+    required double side,
+    required TextScaler scaler,
+    required Widget Function(double end) page,
+  }) {
+    final full = lyricsSceneFull(width, side, scaler);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: _DeckScene(
+            skin: skin,
+            lyrics: lyrics,
+            visible: visible,
+            under: full ? lyricsSceneWidth : lyricsSceneWidth - deckSceneRoom,
+          ),
+        ),
+        page(full ? side : deckSceneRoom),
+      ],
+    );
+  }
+
+  double _under(bool full) =>
+      full ? lyricsSceneWidth : lyricsSceneWidth - lyricsSceneRoom;
+
   @override
   void attach({
     required ValueListenable<int> active,
@@ -172,9 +227,7 @@ class SceneLyricsLook extends ListLyricsLook {
       ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
     return LyricsSceneLayer(
       skin: skin,
-      under: (width) => lyricsSceneFull(width, _left, parts.scaler)
-          ? lyricsSceneWidth
-          : lyricsSceneWidth - lyricsSceneRoom,
+      under: (width) => _under(lyricsSceneFull(width, _left, parts.scaler)),
       place: (box) => drift.place(box, parts.built, parts.list),
       repaint: drift,
     );
@@ -192,6 +245,82 @@ class SceneLyricsLook extends ListLyricsLook {
 
   @override
   void dispose() => _drift?.dispose();
+}
+
+class _PlainScene extends ConsumerWidget {
+  const _PlainScene({required this.skin, required this.under});
+
+  final LyricsSpec skin;
+  final double under;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final share = ref.watch(
+      playbackPositionProvider.select((report) {
+        final at = report.value;
+        final length = at?.duration?.inMicroseconds ?? 0;
+        return length <= 0
+            ? 0.0
+            : clampDouble(at!.position.inMicroseconds / length, 0, 1);
+      }),
+    );
+    return IgnorePointer(
+      child: LyricsSceneLayer(
+        skin: skin,
+        under: (_) => under,
+        place: (box) => (shift: 0, edge: share * box.size.height),
+      ),
+    );
+  }
+}
+
+/// How far the pictures move for each line on the card, and where the light
+/// stands there, as a share of the height.
+const double _cardDrift = 48;
+const double _cardEdge = 0.55;
+
+class _DeckScene extends ConsumerWidget {
+  const _DeckScene({
+    required this.skin,
+    required this.lyrics,
+    required this.visible,
+    required this.under,
+  });
+
+  final LyricsSpec skin;
+  final Lyrics lyrics;
+  final bool visible;
+  final double under;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final index = ref.watch(playingLyricsLineProvider);
+    final lines = lyrics.lines;
+    final line = index < 0 || index >= lines.length ? null : lines[index];
+    final end = line == null ? null : lyricLineEnds(lines)[index];
+    return ExcludeSemantics(
+      child: SungClock(
+        lyrics: lyrics,
+        line: null,
+        visible: visible,
+        span: end == null ? null : (from: line!.time, to: end),
+        builder: (context, position) => LyricsSceneLayer(
+          skin: skin,
+          under: (_) => under,
+          repaint: position,
+          place: (box) {
+            final share = line == null || position == null
+                ? 0.0
+                : routeShare(line, end, position.value);
+            return (
+              shift: -_cardDrift * (math.max(0, index) + share),
+              edge: _cardEdge * box.size.height,
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 /// Keeps the pictures with the rows. It follows one row on the screen rather

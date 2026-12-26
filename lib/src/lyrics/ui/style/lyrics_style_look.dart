@@ -364,6 +364,23 @@ abstract class LyricsStyleLook {
     required Locale? locale,
   }) => null;
 
+  /// Lays out the list without times, [side] being its space at each side;
+  /// [list] makes it, with another space at the right or null for the same.
+  Widget plainFrame(double side, Widget Function(double? end) list) =>
+      list(null);
+
+  /// Lays out the tall card's page: [page] makes it for the space it leaves at
+  /// its right, [side] without anything there.
+  Widget deckFrame({
+    required TrackId trackId,
+    required Lyrics lyrics,
+    required bool visible,
+    required double width,
+    required double side,
+    required TextScaler scaler,
+    required Widget Function(double end) page,
+  }) => page(side);
+
   /// Space the list without times leaves beside its rows.
   double plainPadding(double side) => side;
 
