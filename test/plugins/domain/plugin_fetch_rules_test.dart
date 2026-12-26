@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/plugins/domain/net/address_class.dart';
 import 'package:hilody/src/plugins/domain/net/plugin_fetch_rules.dart';
 
 PluginUrlVerdict judge(
@@ -14,6 +15,9 @@ PluginUrlVerdict judge(
 ).verdict;
 
 List<int> ip(String text) => Uri.parseIPv4Address(text);
+
+bool _isPublic(List<List<int>> addresses) =>
+    classifyAddresses(addresses) == AddressClass.public;
 
 void main() {
   group('judgePluginRedirect', () {
@@ -340,34 +344,34 @@ void main() {
     });
   });
 
-  group('isPublicOnly', () {
+  group('public address class', () {
     test('public addresses pass', () {
-      expect(isPublicOnly([ip('93.184.216.34')]), isTrue);
-      expect(isPublicOnly([ip('93.184.216.34'), ip('8.8.8.8')]), isTrue);
+      expect(_isPublic([ip('93.184.216.34')]), isTrue);
+      expect(_isPublic([ip('93.184.216.34'), ip('8.8.8.8')]), isTrue);
     });
 
     test('private, loopback, link-local, mixed and empty fail', () {
       for (final a in ['10.0.0.1', '127.0.0.1', '192.168.1.1', '169.254.1.1']) {
-        expect(isPublicOnly([ip(a)]), isFalse, reason: a);
+        expect(_isPublic([ip(a)]), isFalse, reason: a);
       }
-      expect(isPublicOnly([ip('93.184.216.34'), ip('10.0.0.1')]), isFalse);
-      expect(isPublicOnly(const []), isFalse);
+      expect(_isPublic([ip('93.184.216.34'), ip('10.0.0.1')]), isFalse);
+      expect(_isPublic(const []), isFalse);
     });
 
     test('198.18.0.0/15 counts as public (fake-ip proxies)', () {
-      expect(isPublicOnly([ip('198.18.0.5')]), isTrue);
-      expect(isPublicOnly([ip('198.19.255.1')]), isTrue);
+      expect(_isPublic([ip('198.18.0.5')]), isTrue);
+      expect(_isPublic([ip('198.19.255.1')]), isTrue);
     });
 
     test('IPv4-mapped and NAT64 take the class of the IPv4 they carry', () {
       List<int> v6(String text) => Uri.parseIPv6Address(text);
-      expect(isPublicOnly([v6('::ffff:127.0.0.1')]), isFalse);
-      expect(isPublicOnly([v6('::ffff:10.0.0.1')]), isFalse);
-      expect(isPublicOnly([v6('64:ff9b::192.168.0.1')]), isFalse);
-      expect(isPublicOnly([v6('::ffff:93.184.216.34')]), isTrue);
-      expect(isPublicOnly([v6('64:ff9b::93.184.216.34')]), isTrue);
-      expect(isPublicOnly([v6('::1')]), isFalse);
-      expect(isPublicOnly([v6('fe80::1')]), isFalse);
+      expect(_isPublic([v6('::ffff:127.0.0.1')]), isFalse);
+      expect(_isPublic([v6('::ffff:10.0.0.1')]), isFalse);
+      expect(_isPublic([v6('64:ff9b::192.168.0.1')]), isFalse);
+      expect(_isPublic([v6('::ffff:93.184.216.34')]), isTrue);
+      expect(_isPublic([v6('64:ff9b::93.184.216.34')]), isTrue);
+      expect(_isPublic([v6('::1')]), isFalse);
+      expect(_isPublic([v6('fe80::1')]), isFalse);
     });
   });
 

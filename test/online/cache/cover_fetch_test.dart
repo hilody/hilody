@@ -79,10 +79,13 @@ void main() {
     expect((r as Ok<Uint8List, CoverFetchFailure>).value, body);
   });
 
-  test('a name that resolves to a private address is refused', () async {
+  // Plain http to a public address is refused by the link rules above and, at
+  // the socket, by the transport (plugin_http_test.dart).
+  test('a name that resolves to a private address is reached', () async {
+    final body = jpegBytes(300);
+    up.put('/a', body);
     final r = await fetch('https://lan.example.test/a');
-    expect(failureOf(r), CoverFetchFailure.blockedAddress);
-    expect(up.requests, isEmpty);
+    expect((r as Ok<Uint8List, CoverFetchFailure>).value, body);
   });
 
   test('a body over 2 MiB is too large', () async {

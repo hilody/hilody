@@ -7,8 +7,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
 
 /// A public-looking address for a name that really lives on loopback: the
-/// plugin client refuses private addresses, so the test points its resolver
-/// at a public one and its dialer at the test server.
+/// test points its resolver at it and its dialer at the test server.
 final _publicIp = InternetAddress('93.184.216.34');
 
 void main() {

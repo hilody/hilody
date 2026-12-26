@@ -272,14 +272,6 @@ Set<String> setCookieSecrets(String value) {
   return out;
 }
 
-/// Whether every address of one DNS answer is globally routable: the check
-/// of plugin traffic, which never reaches the user's own network. Mixed
-/// answers, local, reserved and empty answers fail. `198.18.0.0/15` counts as
-/// public (fake-ip proxies), IPv4-mapped and NAT64 addresses take the class
-/// of the IPv4 address they carry.
-bool isPublicOnly(Iterable<List<int>> addresses) =>
-    classifyAddresses(addresses) == AddressClass.public;
-
 /// The wait a `Retry-After` header asks for, clamped to
 /// [minRetryAfter] .. [maxRetryAfter]; [defaultRetryAfter] when [value] is
 /// missing or neither seconds nor an HTTP date (`Sun, 06 Nov 1994 08:49:37
