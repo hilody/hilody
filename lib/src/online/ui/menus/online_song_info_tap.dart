@@ -49,13 +49,11 @@ class RemoteSongInfoOpener {
     _running = true;
     // The menu is the top route now; the info goes over it only if it still is.
     final menu = menuBelow ? pageRouteOf(root) : null;
-    bool stillThere() =>
-        root.mounted &&
-        (menuBelow ? menu?.isCurrent ?? false : pageCanLeave(root));
+    bool onTop() => menuBelow ? menu?.isCurrent ?? false : pageCanLeave(root);
     final l10n = AppLocalizations.of(root);
     try {
       final info = await resolve().timeout(menuLoadLimit);
-      if (!stillThere()) return;
+      if (!root.mounted || !onTop()) return;
       if (info == null) {
         showAppSnackBar(root, l10n.libraryInfoLoadFailed);
         return;
@@ -69,7 +67,9 @@ class RemoteSongInfoOpener {
     } on Object catch (e) {
       // The type only: a message may hold a link.
       _log.warning('opening the song info failed: ${e.runtimeType}');
-      if (stillThere()) showAppSnackBar(root, l10n.libraryInfoLoadFailed);
+      if (root.mounted && onTop()) {
+        showAppSnackBar(root, l10n.libraryInfoLoadFailed);
+      }
     } finally {
       _running = false;
     }
