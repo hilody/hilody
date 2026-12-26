@@ -40,6 +40,7 @@ import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -292,6 +293,33 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
   }
+
+  testWidgets('a set whose seek bar cannot be read exports nothing', (
+    tester,
+  ) async {
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(set: true)]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      extraOverrides: [documentPickerSupportedProvider.overrideWithValue(true)],
+    );
+    final button = find.widgetWithText(OutlinedButton, 'Export preview images');
+    VoidCallback? export() => tester.widget<OutlinedButton>(button).onPressed;
+    await pumpUntil(
+      tester,
+      () => button.evaluate().isNotEmpty && export() != null,
+      what: 'export enabled',
+    );
+    final styles = h.container.read(installedSkinSeekStylesProvider).value!;
+    h.container
+        .read(skinDecodeFailuresProvider.notifier)
+        .markFailed(styles.byId[_id]!);
+    await tester.pump();
+    await tester.pump();
+    expect(export(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
 
   testWidgets('a skin with only a seek bar shows no lyrics', (tester) async {
     final neon = skinStoreItemOf(
