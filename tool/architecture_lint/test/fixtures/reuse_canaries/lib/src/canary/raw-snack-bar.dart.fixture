@@ -1,0 +1,2 @@
+const rawSnackBarCanary = SnackBar(content: Text('x'));
+final rawShowSnackBarCanary = messenger.showSnackBar(bar);

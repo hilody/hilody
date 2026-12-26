@@ -431,6 +431,7 @@ void main() {
 /// Rules whose pattern has several top-level alternatives -> number of
 /// alternatives (one canary line each).
 const _alternatives = {
+  'raw-snack-bar': 2,
   'serial-chain': 3,
   'clock-text': 3,
   'time-of-day': 5,
