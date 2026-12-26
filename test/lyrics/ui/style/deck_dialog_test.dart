@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
+import 'package:hilody/src/lyrics/ui/sung_clock.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -22,16 +24,18 @@ void main() {
     required int index,
     double room = 150,
     double textScale = 1,
+    List<LyricLine>? lines,
   }) async {
+    final song = lines ?? _lines;
     final host = LyricsUiHost(
       extra: [
         isPlayingProvider.overrideWithValue(true),
         trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
       ],
     );
-    final look = DialogLyricsLook(_lines);
+    final look = DialogLyricsLook(song);
     final at = look.deckLine(index);
-    final sung = at < 0 || _lines[at].isGap ? null : _lines[at];
+    final sung = at < 0 || song[at].isGap ? null : song[at];
     var opened = 0;
     await host.pump(
       tester,
@@ -46,7 +50,7 @@ void main() {
                 context,
                 LyricsDeckCard(
                   trackId: const TrackId(1),
-                  lines: _lines,
+                  lines: song,
                   index: index,
                   at: at,
                   sung: sung,
@@ -92,6 +96,54 @@ void main() {
     await pump(tester, index: 1);
     expect(find.text('the line just sung'), findsOneWidget);
     expect(find.textContaining('the next line'), findsNothing);
+  });
+
+  testWidgets('a long line ends in an ellipsis and never scrolls', (
+    tester,
+  ) async {
+    final long = List.filled(40, 'abcdef').join(' ');
+    await pump(
+      tester,
+      index: 0,
+      lines: [LyricLine(const Duration(seconds: 5), long)],
+    );
+    final words = tester.widget<Text>(find.text(long));
+    expect((words.maxLines, words.overflow), (2, TextOverflow.ellipsis));
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position;
+    expect(position.physics.shouldAcceptUserOffset(position), isFalse);
+  });
+
+  testWidgets('a wait too short shows no dots before the first line', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      index: -1,
+      lines: [const LyricLine(Duration(seconds: 1), 'soon')],
+    );
+    expect(find.textContaining('1'), findsNothing);
+  });
+
+  testWidgets('the card\'s clock can run with animations off', (tester) async {
+    final host = LyricsUiHost();
+    ValueListenable<Duration>? position;
+    await host.pump(
+      tester,
+      SungClock(
+        lyrics: syncedLyrics(1),
+        line: null,
+        span: (from: Duration.zero, to: const Duration(seconds: 1)),
+        runsStill: DialogLyricsLook(_lines).deckClocksStill,
+        builder: (context, clock) {
+          position = clock;
+          return const SizedBox.shrink();
+        },
+      ),
+      disableAnimations: true,
+    );
+    expect(position, isNotNull);
   });
 
   for (final scale in [1.0, 2.0]) {
