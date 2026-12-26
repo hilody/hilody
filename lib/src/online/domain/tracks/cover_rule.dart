@@ -13,6 +13,7 @@ const coverSecretParams = {
   'key',
   'sig',
   'signature',
+  'sign',
   'auth',
   'apikey',
   'api_key',
@@ -30,7 +31,15 @@ const coverSecretParams = {
 
 /// A parameter name holding one of these carries a credential too
 /// (`X-Plex-Token`, `X-Emby-Token`, `auth_token`).
-const _secretNameParts = ['token', 'auth', 'secret', 'session', 'signature'];
+const _secretNameParts = [
+  'token',
+  'auth',
+  'secret',
+  'session',
+  'signature',
+  'pass',
+  'credential',
+];
 
 bool _isSecretName(String name) {
   final lower = name.toLowerCase();
