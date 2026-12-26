@@ -383,11 +383,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final hasReadingLine =
         reading != null && reading.byText.values.any((r) => r.hasText);
     // A chat line has smaller words and a bubble around them.
+    final centered = widget.align == LyricsAlign.center;
     _estimatedLine =
         scaler.scale(widget.lineSize * (_chat ? .8 : 1)) * 1.3 +
         (_chat ? KSpace.x1 : 0) +
-        // The space under a station, or the line's own padding and gap.
-        (_route ? 22 : 2 * KSpace.x2 + KSpace.x1) +
+        // What a station adds, or the line's own padding and gap.
+        (_route
+            ? routeRowExtra(scaler, centered: centered)
+            : 2 * KSpace.x2 + KSpace.x1) +
         (hasReadingRuby
             ? scaler.scale(widget.lineSize * readingSize.rubyScale)
             : 0) +
@@ -404,7 +407,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       : _chat
                       ? 12
                       : 0));
-    final centered = widget.align == LyricsAlign.center;
     final side = _chat
         ? widget.sidePadding
         : _route

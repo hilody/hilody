@@ -44,6 +44,12 @@ double routeStation(
   required bool centered,
 }) => centered ? 8 : scaler.scale(size) * (ruby ? .95 : .65);
 
+/// Height a row has besides its words: the space under it, and the time above
+/// a centred name.
+double routeRowExtra(TextScaler scaler, {required bool centered}) => centered
+    ? math.max(_centeredName, scaler.scale(16)) + _centeredRowGap
+    : _rowGap;
+
 /// From the left edge of a row of [width] to the middle of the track.
 double routeTrackX(
   TextScaler scaler, {
