@@ -136,10 +136,32 @@ label (unknown -> `RangeError`), else `content-type` charset, else UTF-8
 Failed calls throw a named `Error` (fixed message, never containing URL,
 headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
 `BlockedHostError` (user info, another scheme, or `http` to a public address),
-`NotConsentedError` (not raised by the current app), `AbortError` (cancelled; ends `Cancelled` even if caught),
+`NotConsentedError` (see [Signed-in requests](#signed-in-requests)), `AbortError` (cancelled; ends `Cancelled` even if caught),
 `InvalidRequestError` (rejected request / GET body / bad header / body > 1 MiB / headers or queries over their limit),
 `InvalidResponseError` (e.g. body > 4 MiB), `RateLimitedError` (optional
 `retryAfterSec`), `TooManyRequestsError` (10-send cap exhausted; nothing sent).
+
+#### Signed-in requests
+
+A plugin with `metadata.webPage` gets the switch "Use the signed-in account" on
+its page (Android and iOS, off by default). Signing in happens on the site, in
+"Open in app". No manifest field is involved.
+
+- `localConfig.getItem('webSession') === true` when the user allowed it for this
+  run; otherwise `null` (also on Linux and older apps). Only the user's own
+  `home` and `tab`, and `search` and `lyrics` of a `lyrics` plugin, can be
+  allowed: never a run the AI makes, `stream` or any other script. A setting of
+  the plugin with that key never reaches the script.
+- Add the header `X-Hilody-Session: 1` to one `fetch` to send the site's
+  cookies with it. The header itself is never sent.
+- Only a one-shot `GET` over `https`, port 443, to exactly the host of
+  `webPage`; anything else (streamed bodies included) throws
+  `InvalidRequestError`, and a run that is not allowed gets `NotConsentedError`.
+- Of the script's headers only `user-agent`, `accept` and `accept-language` are
+  kept. The script cannot read the cookies, and `set-cookie` is removed from the
+  answer.
+- Not signed in: the request goes without cookies. The plugin recognises the
+  signed-out answer and returns `Response.error(…, {kind: 'auth'})`.
 
 **Sticky failure and faults.** First failing `fetch` is recorded even if caught
 (invalid options throwing `TypeError` fail before recording). A bare script
@@ -161,6 +183,8 @@ cancel.
 A saved value takes precedence over the manifest default; missing or invalid
 effective values return `null` (an invalid saved value does not fall back to the
 default). Returns the typed JSON value, read-only, as a fresh copy per call.
+`webSession` is the app's key: see
+[Signed-in requests](#signed-in-requests).
 Never include secrets or input in logs, errors, or URL paths; the app masks
 selected values on a best-effort basis only (selects/toggles excluded, short
 strings survive, hidden-input masking starts at 8 UTF-16 units).
