@@ -13,10 +13,14 @@ import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_log_row.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
+import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
@@ -73,6 +77,7 @@ void main() {
     TrackId? trackId,
     List<Override> extra = const [],
     Widget Function(Widget view)? around,
+    LyricsSpec? skin,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -81,6 +86,7 @@ void main() {
     host = LyricsUiHost(extra: [...playback.overrides, ...extra]);
     final view = SyncedLyricsView(
       style: LyricsStyle.dialog,
+      skin: skin,
       lyrics: lyrics ?? _lyrics(),
       trackId: trackId,
       lineSize: 25,
@@ -928,5 +934,45 @@ void main() {
     expect((roomy.rows, roomy.subRows), (3, 2));
     expect((tight.rows, tight.subRows), (3, 1));
     expect(measured, lessThanOrEqualTo(dialogMeasured));
+  });
+
+  testWidgets('a skin puts its ground, words and frame on the box', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      around: (view) => LyricsSceneScope(
+        files: LyricsSceneFiles('x', (_) async => null),
+        child: view,
+      ),
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.dialog,
+        dialog: LyricsDialog(
+          light: (
+            background: 0x102030,
+            text: 0xfafafa,
+            primary: null,
+            secondary: null,
+          ),
+          frame: (
+            image: 'assets/frame.png',
+            darkImage: null,
+            slice: 18,
+            inset: 9,
+            edge: DialogFrameEdge.stretch,
+          ),
+          scene: [(image: 'assets/a.png', darkImage: null, drift: 0)],
+        ),
+      ),
+    );
+    final painter = tester.widget<CustomPaint>(box).painter;
+    expect(painter, isA<DialogFramePainter>());
+    expect((painter! as DialogFramePainter).fill, const Color(0xFF102030));
+    final words = tester.widget<Text>(
+      find.descendant(of: box, matching: find.text('line 3')),
+    );
+    expect(words.style!.color, const Color(0xFFFAFAFA));
+    expect(find.byType(DialogSkinScene), findsOneWidget);
+    expect(find.byType(DialogScene), findsNothing);
   });
 }

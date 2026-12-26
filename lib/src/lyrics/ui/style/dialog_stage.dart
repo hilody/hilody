@@ -10,6 +10,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/track_info_providers.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyric_stanzas.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../state/reading/lyrics_reading_provider.dart';
 import '../../state/reading/reading_prefs_provider.dart';
@@ -21,6 +22,7 @@ import '../translation/line_translation.dart';
 import 'dialog_art.dart';
 import 'dialog_box.dart';
 import 'dialog_look.dart';
+import 'dialog_skin_art.dart';
 import 'lyrics_style_look.dart';
 
 /// Finds the button of the log, the column of the lines just sung and the row
@@ -44,7 +46,6 @@ const double _bigText = 1.6;
 
 /// Most lines of the column, the oldest of them fainter.
 const int _columnLines = 3;
-const double _oldest = 0.55;
 
 /// The area of the dialog style, from the back: the cover as a scene, a veil
 /// for the log, the log (the view's own list), the lines just sung, the box and
@@ -198,22 +199,37 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       0.0,
       math.min(area.width - 2 * KSpace.x2, dialogMaxWidth),
     );
-    final textSize = dialogTextSize(stage.size);
+    final drawing = look.drawing;
+    final portrait = drawing.spec.portrait;
+    final textSize = dialogTextSize(stage.size) * drawing.type.scale;
     final shown = look.shown(active);
 
     final trackId = stage.trackId;
     final info = trackId == null
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
+    // A small picture above the frame stands in for the rest with large text.
+    final stands = !big && portrait.place == DialogPlace.stand;
+    final inside = !big && portrait.place == DialogPlace.inside;
     final face = DialogFace(
       name: lyricSpeaker(
         title: info?.title ?? '',
         artist: info?.artist,
         artists: info?.artists ?? const [],
       ),
-      picture: trackId == null
+      picture: trackId == null || stands
           ? null
-          : (side) => DialogPortrait(trackId: trackId, side: side),
+          : (side) => DialogPortrait(
+              trackId: trackId,
+              side: side,
+              height: !big && !inside && portrait.shape == DialogShape.arch
+                  ? side + 12
+                  : side,
+              spec: portrait,
+            ),
+      inside: inside,
+      shape: portrait.shape,
+      insideSide: 72,
     );
     final chrome = dialogChrome(context, face);
     final textWidth = math.max(1.0, boxWidth - chrome.width);
@@ -250,10 +266,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         dialogFit(
           context,
           lines: lines,
-          line: (i) => _said(i, null).rubyText(
-            dialogTextStyle(context, textSize, stage.locale),
-            stage.readingSize.lineScale,
-          ),
+          line: (i) => _said(
+            i,
+            null,
+          ).rubyText(_words(context, textSize), stage.readingSize.lineScale),
           reading: (i) {
             final reading = stage.reading(i);
             return reading != null && reading.hasText ? reading.text : null;
@@ -292,10 +308,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     if (shown >= 0 && said.gap == null) {
       final rows = dialogRows(
         context,
-        said.rubyText(
-          dialogTextStyle(context, textSize, stage.locale),
-          stage.readingSize.lineScale,
-        ),
+        said.rubyText(_words(context, textSize), stage.readingSize.lineScale),
         width: textWidth,
       );
       if (said.words.isNotEmpty) {
@@ -344,7 +357,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       children: [
         Positioned.fill(
           child: ExcludeSemantics(
-            child: DialogScene(art: stage.art, wide: stage.wideScene),
+            child: drawing.spec.scene.isEmpty
+                ? DialogScene(art: stage.art, wide: stage.wideScene)
+                : DialogSkinScene(layers: drawing.spec.scene),
           ),
         ),
         Positioned.fill(
@@ -356,6 +371,24 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             ),
           ),
         ),
+        // Behind the words, its foot under the frame.
+        if (stands && trackId != null)
+          Positioned(
+            right: (area.width - boxWidth) / 2 - 6,
+            bottom: boxBottom + chrome.height + height - 22,
+            child: IgnorePointer(
+              child: faded(
+                visible: !open,
+                child: DialogPortrait(
+                  trackId: trackId,
+                  side: low ? 160 : 210,
+                  height: low ? 176 : 236,
+                  spec: portrait,
+                  stands: true,
+                ),
+              ),
+            ),
+          ),
         Positioned(
           top: listTop,
           bottom: listBottom,
@@ -370,7 +403,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           top: listTop,
           bottom: listBottom,
           left: side,
-          right: math.max(side, listRight),
+          // Room for who stands at the right.
+          right: math.max(stands ? boxWidth * .36 : side, listRight),
           child: IgnorePointer(
             ignoring: open,
             child: ExcludeSemantics(
@@ -382,7 +416,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                   shown: shown,
                   width: math.max(
                     0,
-                    area.width - side - math.max(side, listRight),
+                    area.width -
+                        side -
+                        math.max(stands ? boxWidth * .36 : side, listRight),
                   ),
                   height: listHeight,
                   view: view,
@@ -414,6 +450,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             running: shown == active,
             big: big,
             readingScale: stage.readingSize.lineScale,
+            drawing: drawing,
             pending: of.pending,
             onTap: shown < 0 || line.isGap
                 ? null
@@ -468,6 +505,13 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       ),
     );
   }
+
+  TextStyle _words(BuildContext context, double size) => dialogTextStyle(
+    context,
+    size,
+    _stage.locale,
+    weight: widget.look.drawing.type.weight,
+  );
 
   /// A line of reading is set to show: its row is kept before it arrives.
   bool _expectsReading() {
@@ -604,7 +648,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         ),
       );
       if (taken == _columnLines - 1) {
-        row = Opacity(opacity: _oldest, child: row);
+        row = Opacity(
+          opacity: widget.look.drawing.oldestRow(scheme),
+          child: row,
+        );
       }
       rows.insert(0, _passedOn(row));
       taken++;

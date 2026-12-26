@@ -12,6 +12,7 @@ import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../lyrics/ui/lyrics_line.dart';
 import '../../../lyrics/ui/style/code_art.dart';
 import '../../../lyrics/ui/style/code_skin.dart';
+import '../../../lyrics/ui/style/dialog_skin.dart';
 import '../../../lyrics/ui/style/lyrics_skin_paint.dart';
 import '../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../../lyrics/ui/style/scene_layer.dart';
@@ -161,14 +162,20 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   }
   final art = <String, ui.Image>{};
   if (files != null) {
-    for (final path in CodeDrawing.of(spec).art) {
-      final image = await decodeLyricsArt(files, (
-        path: path,
-        width: codeArtBox,
-        height: codeArtBox,
-        full: false,
-      ), skinPreviewPixelRatio);
-      if (image != null) art[path] = image;
+    final drawing = DialogDrawing.of(spec);
+    final requests = <LyricsArtRequest>{
+      for (final path in CodeDrawing.of(spec).art)
+        (path: path, width: codeArtBox, height: codeArtBox, full: false),
+      // Both themes are drawn below.
+      for (final brightness in Brightness.values) ...drawing.art(brightness),
+    };
+    for (final request in requests) {
+      final image = await decodeLyricsArt(
+        files,
+        request,
+        skinPreviewPixelRatio,
+      );
+      if (image != null) art[request.path] = image;
     }
   }
   Future<Uint8List> capture(Brightness brightness) => captureWidgetPng(

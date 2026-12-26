@@ -26,6 +26,9 @@ class DialogDeck extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final info = ref.watch(trackInfoProvider(card.trackId)).value;
+    final drawing = look.drawing;
+    // The card has room for a small picture inside the frame only.
+    final portrait = drawing.spec.portrait;
     final face = DialogFace(
       name: lyricSpeaker(
         title: info?.title ?? '',
@@ -35,7 +38,12 @@ class DialogDeck extends ConsumerWidget {
       // Large text leaves no room beside the words.
       picture: card.big
           ? null
-          : (side) => DialogPortrait(trackId: card.trackId, side: side),
+          : (side) => DialogPortrait(
+              trackId: card.trackId,
+              side: side,
+              spec: portrait,
+              inside: true,
+            ),
       inside: true,
     );
     final sung = card.sung;
@@ -71,7 +79,13 @@ class DialogDeck extends ConsumerWidget {
             rtl: card.rtl == TextDirection.rtl,
             locale: card.locale,
           );
-    final size = dialogTextSize(0);
+    final size = dialogTextSize(0) * drawing.type.scale;
+    TextStyle words() => dialogTextStyle(
+      context,
+      size,
+      card.locale,
+      weight: drawing.type.weight,
+    );
     final chrome = dialogChrome(context, face);
     final rise = face.rise(
       big: card.big,
@@ -81,9 +95,7 @@ class DialogDeck extends ConsumerWidget {
     final fit = dialogFit(
       context,
       lines: card.lines,
-      line: (i) =>
-          DialogSaid(text: card.lines[i].text)
-              .rubyText(dialogTextStyle(context, size, card.locale), .5),
+      line: (i) => DialogSaid(text: card.lines[i].text).rubyText(words(), .5),
       reading: (_) => card.readingText,
       translated: card.replies || card.translated != null || card.pending,
       width: math.max(1, card.width - chrome.width),
@@ -108,6 +120,7 @@ class DialogDeck extends ConsumerWidget {
           big: card.big,
           pending: card.pending,
           scrolls: false,
+          drawing: drawing,
         ),
       ),
     );

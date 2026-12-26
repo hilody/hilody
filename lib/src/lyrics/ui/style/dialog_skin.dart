@@ -1,0 +1,164 @@
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../plugins/domain/package/lyrics_code_read.dart'
+    show codeSideContrast;
+import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../state/lyrics_code_art_provider.dart';
+import 'lyrics_skin_paint.dart';
+
+/// How a face sets the words of the box: their size against that of the app's
+/// font, and their weight.
+typedef DialogType = ({double scale, FontWeight weight});
+
+DialogType dialogType(LyricsSkinFont font) => switch (font) {
+  LyricsSkinFont.vt323 => (scale: 1.3, weight: FontWeight.w400),
+  LyricsSkinFont.alegreya => (scale: 1.12, weight: FontWeight.w600),
+  LyricsSkinFont.itim => (scale: 1.08, weight: FontWeight.w400),
+  LyricsSkinFont.xanhMono => (scale: 1, weight: FontWeight.w400),
+  LyricsSkinFont.sans ||
+  LyricsSkinFont.serif ||
+  LyricsSkinFont.mono ||
+  LyricsSkinFont.jetbrainsMono ||
+  LyricsSkinFont.plexMono ||
+  LyricsSkinFont.mplusCode => (scale: 1, weight: FontWeight.w700),
+};
+
+/// How solid the oldest row of the column is in the built-in style, and in a
+/// skin, whose ground is its own.
+const double _oldest = 0.55;
+const double _skinOldest = 0.68;
+
+/// The colours of a skin in one theme. [unsung] and [oldest]: how far the part
+/// not sung yet, and the oldest row, may fade and still read.
+typedef DialogPalette = ({
+  Color box,
+  Color ink,
+  Color sub,
+  Color name,
+  double unsung,
+  double oldest,
+});
+
+/// Everything a `dialog` skin changes in how the style is drawn. The built-in
+/// style is the one that changes nothing.
+class DialogDrawing {
+  const DialogDrawing({
+    this.skin,
+    this.spec = const LyricsDialog(),
+    this.type = (scale: 1, weight: FontWeight.w700),
+  });
+
+  factory DialogDrawing.of(LyricsSpec? skin) => skin?.dialog == null
+      ? const DialogDrawing()
+      : DialogDrawing(
+          skin: skin,
+          spec: skin!.dialog!,
+          type: dialogType(skin.font),
+        );
+
+  /// The installed spec, by which its files are found.
+  final LyricsSpec? skin;
+  final LyricsDialog spec;
+  final DialogType type;
+
+  /// The pictures shown in the theme of [brightness], to be decoded.
+  List<LyricsArtRequest> art(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    String pick(String light, String? other) => dark ? other ?? light : light;
+    return [
+      if (spec.frame case final frame?)
+        // At their own size: the frame is cut by pixels.
+        (
+          path: pick(frame.image, frame.darkImage),
+          width: dialogFrameSide.toDouble(),
+          height: dialogFrameSide.toDouble(),
+          full: true,
+        ),
+      if (spec.mark case final mark?)
+        (
+          path: mark.image,
+          width: dialogMarkSide.toDouble(),
+          height: dialogMarkSide.toDouble(),
+          full: true,
+        ),
+      for (final layer in spec.scene)
+        (
+          path: pick(layer.image, layer.darkImage),
+          width: dialogTileWidth,
+          height: dialogTileHeight,
+          full: false,
+        ),
+    ];
+  }
+
+  /// Null: the colours are the theme's.
+  DialogPalette? palette(ColorScheme scheme) {
+    final colours = scheme.brightness == Brightness.dark
+        ? spec.dark ?? spec.light
+        : spec.light;
+    if (colours == null) return null;
+    Color rgb(int value) => Color(0xFF000000 | value);
+    final box = rgb(colours.background);
+    final ink = rgb(colours.text);
+
+    /// How solid [ink] has to be on the box to read at [least], from [from].
+    double faded(double from, double least) {
+      var alpha = from;
+      while (alpha < 1 &&
+          contrastRatio(
+                Color.alphaBlend(ink.withValues(alpha: alpha), box),
+                box,
+              ) <
+              least) {
+        alpha += 0.02;
+      }
+      return alpha > 1 ? 1 : alpha;
+    }
+
+    // The reader cannot know what a theme role is.
+    final primary = lyricsSkinColour(colours.primary, scheme);
+    final name =
+        primary != null && contrastRatio(primary, box) >= codeSideContrast
+        ? primary
+        : ink;
+    return (
+      box: box,
+      ink: ink,
+      sub: Color.alphaBlend(ink.withValues(alpha: faded(.85, 4.5)), box),
+      name: name,
+      unsung: faded(.72, 3),
+      oldest: faded(_skinOldest, 3),
+    );
+  }
+
+  /// [child] on the colours of the skin.
+  Widget themed(Widget child) {
+    if (spec.light == null) return child;
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final found = palette(theme.colorScheme);
+        if (found == null) return child;
+        final onName = lyricsSkinInk(found.name);
+        return Theme(
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(
+              surface: found.box,
+              surfaceContainerHigh: found.box,
+              secondaryContainer: found.box,
+              onSurface: found.ink,
+              onSecondaryContainer: found.ink,
+              onSurfaceVariant: found.sub,
+              primary: found.name,
+              onPrimary: onName,
+            ),
+          ),
+          child: child,
+        );
+      },
+    );
+  }
+
+  double oldestRow(ColorScheme scheme) => palette(scheme)?.oldest ?? _oldest;
+}

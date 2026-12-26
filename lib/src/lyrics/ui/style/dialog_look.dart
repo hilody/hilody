@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import 'code_art.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import 'deck_dialog.dart';
 import 'dialog_log_row.dart';
+import 'dialog_skin.dart';
+import 'dialog_skin_art.dart';
 import 'dialog_stage.dart';
 import 'lyrics_style_look.dart';
 
@@ -21,7 +25,10 @@ const double _logScale = 0.6;
 /// out as a log so that opening it moves nothing; it is open while the user has
 /// the scroll.
 class DialogLyricsLook extends LyricsStyleLook {
-  DialogLyricsLook(this.lines);
+  DialogLyricsLook(this.lines, {LyricsSpec? skin})
+    : drawing = DialogDrawing.of(skin);
+
+  final DialogDrawing drawing;
 
   final List<LyricLine> lines;
   late final List<Duration?> ends = lyricLineEnds(lines);
@@ -90,7 +97,7 @@ class DialogLyricsLook extends LyricsStyleLook {
   @override
   Widget frame(LyricsStage stage, Widget Function(double height) list) {
     _open = stage.paused;
-    return DialogStage(look: this, stage: stage, list: list);
+    return _skinned(DialogStage(look: this, stage: stage, list: list));
   }
 
   @override
@@ -106,5 +113,41 @@ class DialogLyricsLook extends LyricsStyleLook {
 
   @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) =>
-      DialogDeck(look: this, card: card);
+      _skinned(DialogDeck(look: this, card: card), scene: false);
+
+  @override
+  Widget stillPicture(Widget lines) => drawing.spec == const LyricsDialog()
+      ? lines
+      : drawing.themed(DialogStill(drawing: drawing, line: _sample));
+
+  String get _sample {
+    final words = [
+      for (final line in lines)
+        if (!line.isGap) line.text,
+    ];
+    return words.isEmpty ? '' : words[words.length ~/ 2];
+  }
+
+  /// [child] on the colours of the skin, with its pictures decoded.
+  Widget _skinned(Widget child, {bool scene = true}) {
+    if (drawing.skin == null) return child;
+    return drawing.themed(
+      Builder(
+        builder: (context) {
+          final art = drawing.art(Theme.of(context).brightness);
+          return CodeArt(
+            skin: drawing.skin,
+            art: scene
+                ? art
+                : [
+                    for (final request in art)
+                      if (request.full) request,
+                  ],
+            strict: true,
+            child: child,
+          );
+        },
+      ),
+    );
+  }
 }

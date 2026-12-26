@@ -8,12 +8,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../state/lyrics_settings.dart';
 import '../lyric_pages.dart';
 import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
 import 'chat_row.dart' show lyricGapSeconds;
+import 'code_art.dart';
+import 'dialog_skin.dart';
+import 'dialog_skin_art.dart';
 
 /// Finds the frame of the dialog box, its page number and its end mark.
 const Key dialogBoxKey = ValueKey('dialog-box');
@@ -55,15 +59,19 @@ const double _hintUnsung = 0.72;
 /// Size of the words of the box: a line size of the area, made smaller.
 double dialogTextSize(double lineSize) => math.max(20, lineSize * 0.8);
 
-TextStyle dialogTextStyle(BuildContext context, double size, Locale? locale) =>
-    Theme.of(context).textTheme.bodyLarge!.copyWith(
-      fontSize: size,
-      height: 1.4,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 0,
-      color: Theme.of(context).colorScheme.onSurface,
-      locale: locale,
-    );
+TextStyle dialogTextStyle(
+  BuildContext context,
+  double size,
+  Locale? locale, {
+  FontWeight weight = FontWeight.w700,
+}) => Theme.of(context).textTheme.bodyLarge!.copyWith(
+  fontSize: size,
+  height: 1.4,
+  fontWeight: weight,
+  letterSpacing: 0,
+  color: Theme.of(context).colorScheme.onSurface,
+  locale: locale,
+);
 
 TextStyle dialogSubStyle(BuildContext context) => Theme.of(context)
     .textTheme
@@ -218,24 +226,37 @@ DialogFit dialogFit(
 
 /// The speaker's picture and name above the frame, or the picture inside it.
 class DialogFace {
-  const DialogFace({required this.name, this.picture, this.inside = false});
+  const DialogFace({
+    required this.name,
+    this.picture,
+    this.inside = false,
+    this.shape = DialogShape.square,
+    this.insideSide = _insideSide,
+  });
 
   final String name;
 
   /// A square picture of the given side.
   final Widget Function(double side)? picture;
   final bool inside;
+  final DialogShape shape;
+
+  /// Side of a picture inside the frame.
+  final double insideSide;
 
   static const double _side = 76;
+  static const double _roundSide = 84;
   static const double _bigSide = 44;
   static const double _insideSide = 52;
 
   double side({required bool big}) => picture == null
       ? 0
       : inside
-      ? _insideSide
+      ? insideSide
       : big
       ? _bigSide
+      : shape == DialogShape.round
+      ? _roundSide
       : _side;
 
   /// The name grows with the text; it sits [_nameSink] into the frame.
@@ -243,8 +264,24 @@ class DialogFace {
   static const double _nameSink = 12;
 
   /// How far the picture stands above the frame.
-  double _pictureRise({required bool big}) =>
-      picture == null || inside ? 14 : side(big: big) - (big ? 10 : 14);
+  double _pictureRise({required bool big}) {
+    if (picture == null || inside) return 14;
+    final overlap = big
+        ? 10
+        : switch (shape) {
+            DialogShape.round => 18,
+            DialogShape.arch => 6,
+            DialogShape.square || DialogShape.soft => 14,
+          };
+    return height(big: big) - overlap;
+  }
+
+  /// An arch is taller than it is wide.
+  double height({required bool big}) =>
+      side(big: big) +
+      (picture != null && !inside && !big && shape == DialogShape.arch
+          ? 12
+          : 0);
 
   /// The room above the frame, for the picture and the name.
   double rise({required bool big, required TextScaler scaler}) => math.max(
@@ -260,7 +297,7 @@ class DialogFace {
 ) => (
   width:
       _padding.horizontal +
-      (face.inside && face.picture != null ? DialogFace._insideSide + 12 : 0),
+      (face.inside && face.picture != null ? face.insideSide + 12 : 0),
   height: _padding.top + _foot(context),
 );
 
@@ -286,6 +323,7 @@ class DialogBox extends ConsumerStatefulWidget {
     this.label,
     this.pending = false,
     this.scrolls = true,
+    this.drawing = const DialogDrawing(),
   });
 
   final DialogSaid said;
@@ -321,6 +359,9 @@ class DialogBox extends ConsumerStatefulWidget {
   /// Words too tall scroll inside; else they end in an ellipsis and every
   /// drag is left to what is around the box.
   final bool scrolls;
+
+  /// The skin's frame, mark and face.
+  final DialogDrawing drawing;
 
   @override
   ConsumerState<DialogBox> createState() => _DialogBoxState();
@@ -448,9 +489,22 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         ),
       );
     }
+    final skinFrame = widget.drawing.spec.frame;
     final frame = CustomPaint(
       key: dialogBoxKey,
-      painter: _FramePainter(scheme),
+      painter: skinFrame == null
+          ? _FramePainter(scheme)
+          : DialogFramePainter(
+              frame: skinFrame,
+              image: CodeArtScope.of(
+                context,
+                theme.brightness == Brightness.dark
+                    ? skinFrame.darkImage ?? skinFrame.image
+                    : skinFrame.image,
+              ),
+              fill: scheme.surfaceContainerHigh,
+              dpr: MediaQuery.devicePixelRatioOf(context),
+            ),
       child: content,
     );
 
@@ -523,6 +577,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
               key: dialogMarkKey,
               paused: !playing,
               color: scheme.primary,
+              skin: widget.drawing.spec.mark,
             ),
           ),
       ],
@@ -582,7 +637,12 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final said = widget.said;
     final fit = widget.fit;
     final width = widget.width;
-    final style = dialogTextStyle(context, widget.size, said.locale);
+    final style = dialogTextStyle(
+      context,
+      widget.size,
+      said.locale,
+      weight: widget.drawing.type.weight,
+    );
     final whole = said.rubyText(style, widget.readingScale);
     final measured = dialogRows(context, whole, width: width);
     // Only word times tell when to turn a page.
@@ -642,7 +702,10 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         key: ValueKey(page),
         spans: spans,
         position: widget.position,
-        unsung: ref.watch(lyricsHintProvider) ? _hintUnsung : 0,
+        unsung: ref.watch(lyricsHintProvider)
+            ? widget.drawing.palette(Theme.of(context).colorScheme)?.unsung ??
+                  _hintUnsung
+            : 0,
         ruby: ruby,
         child: words,
       );
@@ -731,18 +794,30 @@ class _FramePainter extends CustomPainter {
 /// ▼ when the line (or its page) is sung, ❚❚ while paused. It blinks only while
 /// the song plays and animations are on.
 class _DialogMark extends StatefulWidget {
-  const _DialogMark({super.key, required this.paused, required this.color});
+  const _DialogMark({
+    super.key,
+    required this.paused,
+    required this.color,
+    this.skin,
+  });
 
   final bool paused;
   final Color color;
+
+  /// The skin's mark in place of ▼; ❚❚ stays.
+  final DialogMarkSpec? skin;
 
   @override
   State<_DialogMark> createState() => _DialogMarkState();
 }
 
-class _DialogMarkState extends State<_DialogMark> {
+class _DialogMarkState extends State<_DialogMark>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
   bool _on = true;
+
+  /// One cycle of a mark that moves instead of blinking.
+  late final _motion = AnimationController(vsync: this);
 
   @override
   void didChangeDependencies() {
@@ -756,12 +831,29 @@ class _DialogMarkState extends State<_DialogMark> {
     _run();
   }
 
+  static const _turn = Duration(seconds: 3);
+
   void _run() {
-    final blinks =
+    final animates =
         !widget.paused &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
-    if (!blinks) {
+    final bob = widget.skin?.bob;
+    final period = bob != null
+        ? Duration(milliseconds: (bob.seconds * 1000).round())
+        : widget.skin?.spin ?? false
+        ? _turn
+        : null;
+    if (period == null || !animates) {
+      _motion
+        ..stop()
+        ..value = 0;
+    } else if (!_motion.isAnimating || _motion.duration != period) {
+      _motion
+        ..duration = period
+        ..repeat();
+    }
+    if (!animates || period != null) {
       _timer?.cancel();
       _timer = null;
       _on = true;
@@ -776,17 +868,40 @@ class _DialogMarkState extends State<_DialogMark> {
   @override
   void dispose() {
     _timer?.cancel();
+    _motion.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: _on ? 1 : 0,
-    child: CustomPaint(
-      size: const Size(16, 16),
-      painter: _MarkPainter(widget.paused, widget.color),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final skin = widget.skin;
+    final image = skin == null || widget.paused
+        ? null
+        : CodeArtScope.of(context, skin.image);
+    Widget mark = image == null
+        ? CustomPaint(
+            size: const Size(16, 16),
+            painter: _MarkPainter(widget.paused, widget.color),
+          )
+        : RawImage(image: image, width: 16, height: 16, fit: BoxFit.contain);
+    final bob = skin?.bob;
+    if (bob != null || (skin?.spin ?? false)) {
+      mark = AnimatedBuilder(
+        animation: _motion,
+        builder: (context, child) => bob != null
+            ? Transform.translate(
+                offset: Offset(
+                  0,
+                  bob.amount * math.sin(2 * math.pi * _motion.value),
+                ),
+                child: child,
+              )
+            : RotationTransition(turns: _motion, child: child),
+        child: mark,
+      );
+    }
+    return Opacity(opacity: _on ? 1 : 0, child: mark);
+  }
 }
 
 class _MarkPainter extends CustomPainter {
