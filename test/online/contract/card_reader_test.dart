@@ -144,10 +144,8 @@ void main() {
 
   test('links', () {
     for (final url in [
-      'http://h.example/a',
       'https://u:p@h.example/',
-      'https://h.example:443/a',
-      'https://h.example:8443/a',
+      'ftp://h.example/a',
       'https://h.example/${'a' * 2000}',
       'https:///a',
       'https://h.example/a b',
@@ -160,6 +158,16 @@ void main() {
       final (c, _) = readCard(card({'artworkUrl': url, 'webUrl': url}));
       expect(c!.artworkUrl, isNull, reason: '$url');
       expect(c.webUrl, isNull, reason: '$url');
+    }
+    // A picture may sit anywhere; the web link opens in a browser.
+    for (final url in [
+      'http://192.168.1.5:8096/a.jpg',
+      'https://h.example:443/a',
+      'https://h.example:8443/a',
+    ]) {
+      final (c, _) = readCard(card({'artworkUrl': url, 'webUrl': url}));
+      expect(c!.artworkUrl, url);
+      expect(c.webUrl, isNull, reason: url);
     }
   });
 
