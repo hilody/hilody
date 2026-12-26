@@ -98,6 +98,7 @@ void main() {
       expect(find.text('2 songs back to the library'), findsOneWidget);
       // Covers and names come from one batch read, not a stream per row.
       for (final id in [id1, id2]) {
+        // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
         expect(h.settings.container.exists(trackInfoProvider(id)), isFalse);
       }
 
