@@ -14813,6 +14813,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineAuthRefusedMessage(String source) {
+    return '$source không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.';
+  }
+
+  @override
   String get onlineOpenPluginSettings => 'Mở cài đặt plugin';
 
   @override

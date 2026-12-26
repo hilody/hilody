@@ -12108,6 +12108,14 @@
       }
     }
   },
+  "onlineAuthRefusedMessage": "{source} không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.",
+  "@onlineAuthRefusedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "onlineOpenPluginSettings": "Mở cài đặt plugin",
   "onlineRateLimitedTitle": "Tạm dừng {length}: máy chủ báo quá nhiều yêu cầu (429)",
   "@onlineRateLimitedTitle": {

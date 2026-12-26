@@ -16066,6 +16066,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String onlineAuthRefusedMessage(String source) {
+    return '$source did not accept the saved sign-in or key. Open the plugin page to fix it.';
+  }
+
+  @override
   String get onlineOpenPluginSettings => 'Open plugin settings';
 
   @override

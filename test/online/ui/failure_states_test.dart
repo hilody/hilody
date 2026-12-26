@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -211,9 +213,31 @@ void main() {
       ) async {
         await openResults(tester, failed(kind));
         expect(find.text('Audius cần được cấu hình'), findsOneWidget);
+        expect(
+          find.text(
+            'Audius không nhận đăng nhập hoặc khoá đã lưu. '
+            'Mở trang plugin để sửa.',
+          ),
+          findsOneWidget,
+        );
         expect(pluginSettings, findsOneWidget);
       });
     }
+
+    semanticsTest('allowed to sign in: the plugin page opens at the top', (
+      tester,
+    ) async {
+      final (h, _) = await openResults(
+        tester,
+        failed(OnlineFailureKind.authFailed),
+      );
+      await ProviderScope.containerOf(tester.element(pluginSettings))
+          .read(webSessionProvider.notifier)
+          .allow('id-demo', (installedAt: 1, host: 'x.example.com'));
+      await tester.tap(pluginSettings);
+      await tester.pumpAndSettle();
+      expect(h.locationWithQuery, '/settings/plugins/p/id-demo');
+    });
 
     for (final kind in [
       OnlineFailureKind.invalidOutput,

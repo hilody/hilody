@@ -22189,6 +22189,12 @@ abstract class AppLocalizations {
   /// **'{source} needs this field before it can load anything.'**
   String onlineNeedsConfigMessage(String source);
 
+  /// No description provided for @onlineAuthRefusedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} did not accept the saved sign-in or key. Open the plugin page to fix it.'**
+  String onlineAuthRefusedMessage(String source);
+
   /// No description provided for @onlineOpenPluginSettings.
   ///
   /// In en, this message translates to:
