@@ -106,6 +106,7 @@ void main() {
     double textScale = 1,
     bool disableAnimations = false,
     List<Override> extra = const [],
+    bool scenes = true,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -118,12 +119,13 @@ void main() {
       extra: [
         ...playback.overrides,
         installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
-        lyricsSceneProvider.overrideWith(
-          (ref, key) async => (
-            rest: _solid(const Color(0xFF00FF00)),
-            played: _solid(const Color(0xFFFF0000)),
+        if (scenes)
+          lyricsSceneProvider.overrideWith(
+            (ref, key) async => (
+              rest: _solid(const Color(0xFF00FF00)),
+              played: _solid(const Color(0xFFFF0000)),
+            ),
           ),
-        ),
         ...extra,
       ],
     );
@@ -146,7 +148,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
   }
 
-  Future<void> openCard(WidgetTester tester, {bool playing = false}) async {
+  Future<void> openCard(
+    WidgetTester tester, {
+    bool playing = false,
+    void Function(LyricsSceneKey key)? scenes,
+  }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
     playback
@@ -158,12 +164,13 @@ void main() {
       extra: [
         ...playback.overrides,
         installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
-        lyricsSceneProvider.overrideWith(
-          (ref, key) async => (
+        lyricsSceneProvider.overrideWith((ref, key) async {
+          scenes?.call(key);
+          return (
             rest: _solid(const Color(0xFF00FF00)),
             played: _solid(const Color(0xFFFF0000)),
-          ),
-        ),
+          );
+        }),
       ],
     );
     await host.container
@@ -401,6 +408,31 @@ void main() {
     top.value = -200;
     await tester.pump();
     expect(shift(), -300);
+  });
+
+  testWidgets('the page and the card ask for the same pictures', (
+    tester,
+  ) async {
+    final keys = <LyricsSceneKey>{};
+    await open(
+      tester,
+      scenes: false,
+      extra: [
+        lyricsSceneProvider.overrideWith((ref, key) async {
+          keys.add(key);
+          return null;
+        }),
+      ],
+    );
+    final page = keys.single.under;
+    await tester.pumpWidget(const SizedBox());
+    keys.clear();
+    await openCard(tester, scenes: keys.add);
+    await pumpCard(tester);
+    await tester.pumpAndSettle();
+    expect(keys.single.under, page);
+    // Where the card's words end.
+    expect(page, lyricsSceneWidth - deckSceneRoom);
   });
 
   testWidgets('the sung line on the card reads over the picture on a cover '

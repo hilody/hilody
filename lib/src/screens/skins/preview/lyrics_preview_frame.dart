@@ -142,7 +142,7 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
       : await decodeLyricsScene((
           files: files,
           scene: spec.scene!,
-          under: lyricsSceneWidth - lyricsSceneRoom,
+          under: lyricsSceneBeside,
           dpr: skinPreviewPixelRatio,
         ));
   Future<Uint8List> capture(Brightness brightness) => captureWidgetPng(

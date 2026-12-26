@@ -227,7 +227,7 @@ class SceneLyricsLook extends ListLyricsLook {
             skin: skin,
             lyrics: lyrics,
             visible: visible,
-            under: full ? lyricsSceneWidth : lyricsSceneWidth - deckSceneRoom,
+            under: _under(full),
           ),
         ),
         page(full ? side : deckSceneRoom),
@@ -235,8 +235,7 @@ class SceneLyricsLook extends ListLyricsLook {
     );
   }
 
-  double _under(bool full) =>
-      full ? lyricsSceneWidth : lyricsSceneWidth - lyricsSceneRoom;
+  double _under(bool full) => full ? lyricsSceneWidth : lyricsSceneBeside;
 
   @override
   void attach({
