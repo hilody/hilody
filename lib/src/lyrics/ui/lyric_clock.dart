@@ -22,9 +22,10 @@ typedef LyricRange = ({Duration from, Duration to});
 /// jump, a press of play or a wait for sound it stands still until the next
 /// report shows the song moving. Its timer runs only while [watch]'s range is
 /// being played and the app is shown; a place whose tickers are off watches
-/// nothing.
+/// nothing. A seek sent beside it holds it at its target (see [hold]).
 class LyricClock extends ValueNotifier<Duration> {
   LyricClock(WidgetRef ref, {required this.entryId}) : super(Duration.zero) {
+    _made[ref] = this;
     // A hidden or paused app draws no frames; a timer would run on.
     _lifecycle = AppLifecycleListener(onStateChange: (_) => _run());
     ref.listenManual(isPlayingProvider, (before, playing) {
@@ -53,6 +54,11 @@ class LyricClock extends ValueNotifier<Duration> {
     }, fireImmediately: true);
   }
 
+  static final _made = Expando<LyricClock>();
+
+  /// The clock made with [ref], for what seeks in the same widget.
+  static LyricClock? of(WidgetRef ref) => _made[ref];
+
   /// Share of a smaller difference one report corrects.
   static const _correction = 0.2;
 
@@ -75,6 +81,14 @@ class LyricClock extends ValueNotifier<Duration> {
 
   Duration? _reported;
 
+  /// The last report, also one that was not applied.
+  Duration? _latest;
+
+  /// Calls of [hold]; [_holding] while the last one waits for its seek.
+  int _holds = 0;
+  bool _holding = false;
+  bool _disposed = false;
+
   /// The estimate at the last report, and the track time run since.
   Duration _base = Duration.zero;
   Duration _ahead = Duration.zero;
@@ -89,6 +103,32 @@ class LyricClock extends ValueNotifier<Duration> {
   void watch(LyricRange? range) {
     _range = range;
     _run();
+  }
+
+  /// Stands at [at], the target of a seek being sent, until the returned
+  /// function tells how it ended. Reports are only remembered meanwhile: one
+  /// made before the seek must not move the clock. After a seek that moved the
+  /// song it stands until the song is seen moving; otherwise it takes the last
+  /// report. The end of a seek with a newer one after it does nothing.
+  void Function({required bool moved}) hold(Duration at) {
+    final mine = ++_holds;
+    _holding = true;
+    _set(at);
+    _stop();
+    return ({required moved}) {
+      if (_disposed || mine != _holds) return;
+      _holding = false;
+      final latest = _latest;
+      if (moved) {
+        _reported = at;
+        _held = true;
+      } else if (latest != null) {
+        _reported = latest;
+        _held = false;
+        _set(latest);
+      }
+      _run();
+    };
   }
 
   void _set(Duration at) {
@@ -109,6 +149,8 @@ class LyricClock extends ValueNotifier<Duration> {
   void _onReport(PlaybackPosition? report) {
     if (report == null || report.entryId != entryId) return;
     final at = report.position;
+    _latest = at;
+    if (_holding) return;
     final before = _reported;
     // The same position published again keeps the clock running on.
     if (at == before) return;
@@ -139,6 +181,7 @@ class LyricClock extends ValueNotifier<Duration> {
         _playing &&
         !_loading &&
         !_held &&
+        !_holding &&
         value < range.to &&
         value + longestAhead >= range.from;
   }
@@ -179,6 +222,7 @@ class LyricClock extends ValueNotifier<Duration> {
 
   @override
   void dispose() {
+    _disposed = true;
     _stop();
     _lifecycle.dispose();
     super.dispose();
