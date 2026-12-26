@@ -13528,6 +13528,17 @@
       }
     }
   },
+  "skinsWarnLowContrast": "{path}: chữ khó đọc, {fallback}",
+  "@skinsWarnLowContrast": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
   "skinsWarnInvalidColor": "{path}: không phải mã màu, {fallback}",
   "@skinsWarnInvalidColor": {
     "placeholders": {

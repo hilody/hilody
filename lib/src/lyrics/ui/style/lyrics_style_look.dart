@@ -44,7 +44,7 @@ LyricsStyleLook lyricsStyleLook(
         : SceneLyricsLook(lines, skin!),
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
-  LyricsStyle.code => CodeLyricsLook(lines),
+  LyricsStyle.code => CodeLyricsLook(lines, skin: skin),
   LyricsStyle.dialog => DialogLyricsLook(lines),
 };
 
@@ -459,6 +459,13 @@ abstract class LyricsStyleLook {
     required double height,
     required bool still,
   }) => want;
+
+  /// [view], a part that shows lines, on the style's own ground.
+  Widget backdrop(Widget view) => view;
+
+  /// [lines] of a still picture, which is built with nothing of the app's
+  /// state around it.
+  Widget stillPicture(Widget lines) => lines;
 
   /// The sung [row] of a still picture, with what [over] would draw by it.
   Widget stillRow(Widget row, {required double size}) => row;

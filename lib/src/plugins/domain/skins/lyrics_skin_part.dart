@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../package/lyrics_spec.dart';
 import '../package/lyrics_spec_read.dart';
+import '../package/package_problem.dart';
 import '../package/seekbar_assets.dart';
 import '../package/skin_warning.dart';
 import 'skin_part.dart';
@@ -30,12 +31,28 @@ class LyricsSkinPart extends SkinPart {
   @override
   Set<String> assetsOf(LyricsSpec spec) => {
     if (spec.scene case final scene?) ...[scene.rest, scene.played],
+    ?spec.code?.caretImage,
+    ...?spec.code?.pictures,
   };
 
   @override
   void checkAssets(LyricsSpec spec, Map<String, Uint8List> assets) {
     final scene = spec.scene;
     if (scene != null) checkImagePair(scene.rest, scene.played, assets);
+    if (spec.code == null) return;
+    for (final path in assetsOf(spec)) {
+      final header = checkSkinImage(path, assets);
+      if (header.width > codeImageSide || header.height > codeImageSide) {
+        throw PackageProblemError(
+          InvalidAsset(
+            path,
+            'side',
+            width: header.width,
+            height: header.height,
+          ),
+        );
+      }
+    }
   }
 
   @override

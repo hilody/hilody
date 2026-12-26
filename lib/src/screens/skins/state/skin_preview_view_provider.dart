@@ -248,7 +248,9 @@ SkinPreviewViewData _resolveInstalled(
     );
   }
 
-  final files = manifest?.specOf<LyricsSpec>()?.scene == null
+  // Only a scene and a code skin have files to read.
+  final spec = manifest?.specOf<LyricsSpec>();
+  final files = spec?.scene == null && spec?.code == null
       ? null
       : ref.watch(
               installedLyricsSkinsSourceProvider.select(

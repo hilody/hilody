@@ -14135,6 +14135,18 @@
       }
     }
   },
+  "skinsWarnLowContrast": "{path}: hard to read, {fallback}",
+  "@skinsWarnLowContrast": {
+    "description": "Localized skin.json warning for a colour that does not read on its ground.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
   "skinsWarnInvalidColor": "{path}: not a valid colour, {fallback}",
   "@skinsWarnInvalidColor": {
     "description": "Localized skin.json warning for an invalid hex/role colour value.",

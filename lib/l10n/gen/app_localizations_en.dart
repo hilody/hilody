@@ -17908,6 +17908,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: hard to read, $fallback';
+  }
+
+  @override
   String skinsWarnInvalidColor(String path, String fallback) {
     return '$path: not a valid colour, $fallback';
   }

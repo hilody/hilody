@@ -9,6 +9,7 @@ import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -397,6 +398,7 @@ void main() {
     WidgetTester tester,
     SkinStoreItem item, {
     MemorySettingsStore? store,
+    Map<String, Uint8List> assets = const {},
   }) async {
     final held = sampleHeldSkin(
       installId: _id,
@@ -404,7 +406,7 @@ void main() {
         manifestBytes: Uint8List(0),
         manifestText: '{}',
         manifest: item.installed!.manifest!,
-        assets: const {},
+        assets: assets,
         previews: const {},
         warnings: SkinWarnings.empty,
         sha256: 'a' * 64,
@@ -510,6 +512,105 @@ void main() {
           manifest.specOf<LyricsSpec>()!,
           files: LyricsSceneFiles('hill', (_) async => bytes),
           decode: (_) async => null,
+          view: tester.view,
+        ),
+        throwsStateError,
+      );
+    });
+  });
+
+  SkinStoreItem coded() => _item(
+    lyrics:
+        '{"kind":"code","caret":{"image":"assets/a.png"},'
+        '"pictures":["assets/b.png"]}',
+  );
+
+  testWidgets('the preview of an installed code skin is handed its files', (
+    tester,
+  ) async {
+    final item = coded();
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [item]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => AsyncData([
+            InstalledLyricsSkinRecord(
+              installId: _id,
+              name: 'Letters',
+              // Not the manifest's own, by which the rows could find it.
+              spec: null,
+              scene: LyricsSceneFiles('kept', (_) async => null),
+              readPreview: null,
+              previewLight: null,
+              previewDark: null,
+              hasUpdate: false,
+            ),
+          ]),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final scope = tester.widget<LyricsSceneScope>(
+      find.byType(LyricsSceneScope),
+    );
+    expect(scope.files.id, 'kept');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a picked code skin shows its pictures before it is installed', (
+    tester,
+  ) async {
+    await openFile(tester, coded(), assets: {'a.png': Uint8List(1)});
+    final scope = tester.widget<LyricsSceneScope>(
+      find.byType(LyricsSceneScope),
+    );
+    await tester.runAsync(
+      () async => expect(await scope.files.read('a.png'), isNotNull),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the pictures of a code package hold its pictures', (
+    tester,
+  ) async {
+    final manifest = coded().installed!.manifest!;
+    expect(manifest.specOf<LyricsSpec>()!.code!.pictures, ['assets/b.png']);
+    await tester.runAsync(() async {
+      final bytes = await _green();
+      Future<Uint8List> light(LyricsSceneFiles? files) async {
+        final preview = skinPartScreen('lyrics').previewOf(manifest, files)!;
+        return (await preview.capture(tester.view)).light;
+      }
+
+      expect(
+        await light(LyricsSceneFiles('art', (_) async => bytes)),
+        isNot(await light(null)),
+      );
+    });
+  });
+
+  testWidgets('the pictures of a code skin are decoded by the given decoder', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final asked = <String>[];
+      await captureLyricsPreviewPair(
+        coded().installed!.manifest!.specOf<LyricsSpec>()!,
+        files: LyricsSceneFiles('art', (_) async => null),
+        decodeArt: (_, path, _) async {
+          asked.add(path);
+          return createTestImage(width: 8, height: 8);
+        },
+        view: tester.view,
+      );
+      expect(asked, ['assets/a.png', 'assets/b.png']);
+      await expectLater(
+        captureLyricsPreviewPair(
+          coded().installed!.manifest!.specOf<LyricsSpec>()!,
+          files: LyricsSceneFiles('art', (_) async => null),
+          decodeArt: (_, _, _) async => null,
           view: tester.view,
         ),
         throwsStateError,

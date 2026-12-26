@@ -105,6 +105,10 @@ flutter:
     - assets/fonts/OFL.txt
     - assets/fonts/Nunito-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
+    - assets/fonts/VT323-OFL.txt
+    - assets/fonts/XanhMono-OFL.txt
+    - assets/fonts/HilodySlabMono-OFL.txt
+    - assets/fonts/MPLUS1Code-OFL.txt
 
   fonts:
     - family: Inter
@@ -129,4 +133,25 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-Medium.ttf
           weight: 500
         - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+    # The faces a lyrics skin can pick, cut the same way.
+    - family: HilodyTerm
+      fonts:
+        - asset: assets/fonts/VT323-Regular.ttf
+    - family: HilodyXanh
+      fonts:
+        - asset: assets/fonts/XanhMono-Regular.ttf
+    - family: HilodySlab
+      fonts:
+        - asset: assets/fonts/HilodySlabMono-Regular.ttf
+        - asset: assets/fonts/HilodySlabMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HilodySlabMono-Bold.ttf
+          weight: 700
+    - family: HilodyRound
+      fonts:
+        - asset: assets/fonts/MPLUS1Code-Regular.ttf
+        - asset: assets/fonts/MPLUS1Code-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/MPLUS1Code-Bold.ttf
           weight: 700

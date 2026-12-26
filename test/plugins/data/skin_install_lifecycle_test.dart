@@ -1805,7 +1805,7 @@ void main() {
         skinEntry(
           id: 'words',
           parts: const ['seekbar', 'lyrics'],
-          zip: _lyricsZip(seekbar: true, kind: 'code'),
+          zip: _lyricsZip(seekbar: true, kind: 'hologram'),
         ),
       ]);
       expect((await prepare(repoId)).problems, isEmpty);
