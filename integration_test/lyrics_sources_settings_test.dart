@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart' show Scrollable, Size;
+import 'package:flutter/widgets.dart' show Scrollable, Size, debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -29,8 +29,7 @@ import 'support/harness.dart';
 ///
 /// Run: `tool/integration_test.sh linux integration_test/lyrics_sources_settings_test.dart`
 
-const _shots =
-    '/home/hieunm/dev/apps/hilody/plans/261123-0837-online-lyrics-plugins/reports/selfcheck-261123-lyrics-sources-settings';
+final _shots = Platform.environment['SHOT_DIR'] ?? '/tmp/hilody-it/shots';
 
 class _FakeSources extends Notifier<List<LyricsSource>> {
   @override
@@ -49,8 +48,12 @@ Future<void> _shot(WidgetTester tester, String name) async {
   final layer = view.debugLayer as OffsetLayer;
   final image = await layer.toImage(Offset.zero & view.size);
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-  final dir = Directory(_shots)..createSync(recursive: true);
-  File('${dir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  try {
+    final dir = Directory(_shots)..createSync(recursive: true);
+    File('${dir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  } on FileSystemException catch (e) {
+    debugPrint('screenshot $name not saved: $e');
+  }
 }
 
 void main() {
