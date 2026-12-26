@@ -45,7 +45,8 @@ class KMorphSheet extends StatefulWidget {
 
   final Widget behind;
 
-  /// Slides up from the bottom when it stops being null.
+  /// Slides up from the bottom when it stops being null. A page dropped and put
+  /// back within one frame is not taken as a new one.
   final Widget? page;
 
   /// Content of the strip; null makes a pull down close the sheet.
@@ -297,6 +298,9 @@ class KMorphSheetState extends State<KMorphSheet>
       return Future.value();
     }
     final closing = _closing = Completer<void>();
+    widget.onClosing?.call();
+    // The owner may have dropped the page.
+    if (!identical(_closing, closing)) return closing.future;
     if (_phase == KMorphPhase.strip) {
       _closed();
     } else {
@@ -305,7 +309,6 @@ class KMorphSheetState extends State<KMorphSheet>
       _rebase(bottom: true);
       _go(0, speed: speed);
     }
-    widget.onClosing?.call();
     return closing.future;
   }
 

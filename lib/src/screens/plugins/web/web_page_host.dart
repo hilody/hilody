@@ -84,6 +84,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// The ends of old pages, data removal included; the next one waits.
   final _ends = SerialChain();
 
+  /// The page has slid away while its session still ends.
+  var _slid = false;
+
   /// Counts what was asked of the page: a newer one wins.
   var _run = 0;
 
@@ -115,15 +118,17 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// Shows [url] for the plugin [installId]. A page already open is closed
   /// first; one that is leaving is waited for.
   Future<void> open(String installId, Uri url) async {
+    // The user may move on while an old page ends: nothing opens then.
+    final from = routerTopLocation(context);
     while (_leaving != null) {
       await _leaving!.future;
     }
-    if (!mounted) return;
+    if (!mounted || routerTopLocation(context) != from) return;
     final run = ++_run;
     // Read early, so that the level is known when a load fails.
     ref.read(networkCostProvider);
     _installId = installId;
-    _location = routerTopLocation(context);
+    _location = from;
     _questions = WebPageQuestions(
       context,
       closing: () => !mounted || _leaving != null,
@@ -136,6 +141,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     }
     await _ends.whenSettled();
     if (!mounted || run != _run) return;
+    if (_session == null && routerTopLocation(context) != from) return;
     setState(() {
       _next = null;
       _address = null;
@@ -149,11 +155,12 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     onDownload: (url) => unawaited(_offerDownload(url)),
   )..addListener(_onSession);
 
-  /// Dialogs, sheets and menus the page opened over the app.
+  /// Dialogs, sheets and menus the page opened over the app. A pull page (the
+  /// chat, the lyrics) is a popup route too, but never one of the web page.
   void _popOwnRoutes() => Navigator.of(
     context,
     rootNavigator: true,
-  ).popUntil((r) => r is! PopupRoute);
+  ).popUntil((r) => r is! PopupRoute || r is KPullPageRoute);
 
   Future<void> _offerDownload(Uri url) async {
     if (await _questions.download(url)) await _openBrowser(url);
@@ -186,26 +193,31 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     final leaving = _leaving = Completer<void>();
     _run++;
     final messenger = ScaffoldMessenger.of(context);
-    setState(() {});
-    _popOwnRoutes();
-    final gone = _sheet.currentState!.close().timeout(
-      _slideLimit,
-      onTimeout: () {},
-    );
-    await session.close();
-    await gone;
-    if (mounted) {
-      session.removeListener(_onSession);
-      _stopEditing();
-      setState(() {
-        _session = null;
-        _next = null;
-      });
-      // The sheet has to see the page go before the next one is handed over.
-      await WidgetsBinding.instance.endOfFrame;
+    try {
+      setState(() {});
+      _popOwnRoutes();
+      final gone = _sheet.currentState!.close().timeout(
+        _slideLimit,
+        onTimeout: () {},
+      );
+      await session.close();
+      await gone;
+      if (mounted) {
+        session.removeListener(_onSession);
+        _stopEditing();
+        setState(() {
+          _session = null;
+          _next = null;
+          _slid = false;
+        });
+        // The sheet has to see the page go before the next one is handed over.
+        await WidgetsBinding.instance.endOfFrame;
+      }
+    } finally {
+      // Else every later open would wait for this one for good.
+      _leaving = null;
+      leaving.complete();
     }
-    _leaving = null;
-    leaving.complete();
     if (!mounted) return;
     if (toast != null) showAppSnackBarOn(messenger, toast);
     if (exit != null) openOnlineLink(context, exit.installId, exit.url);
@@ -237,6 +249,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     // A dialog, sheet or menu above the app closes first.
     if (!mounted ||
         _session == null ||
+        _slid ||
         ModalRoute.of(context)?.isCurrent == false) {
       return false;
     }
@@ -373,6 +386,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       child: KMorphSheet(
         key: _sheet,
         behind: widget.child,
+        onPhase: (phase) => setState(() => _slid = phase == KMorphPhase.closed),
         page: _session == null ? null : WebPageView._(this),
         onClosing: () => unawaited(_leave()),
       ),

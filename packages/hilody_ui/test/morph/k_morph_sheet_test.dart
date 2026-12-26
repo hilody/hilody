@@ -14,6 +14,9 @@ class _Host {
   final page = ValueNotifier<bool>(true);
   final strip = ValueNotifier<bool>(true);
   final phases = <KMorphPhase>[];
+
+  /// The last phase at each `onClosing`.
+  final closingAfter = <KMorphPhase>[];
   final behindFocus = FocusNode();
   var behindTaps = 0;
 
@@ -96,6 +99,7 @@ Future<_Host> _pump(
           strip: host.strip.value ? const Center(child: Text('strip')) : null,
           stripLabel: 'Web page',
           label: 'Open page',
+          onClosing: () => host.closingAfter.add(host.phases.last),
           onPhase: (phase) {
             host.phases.add(phase);
             final hook = host.onNextPhase;
@@ -209,6 +213,16 @@ void main() {
     host.page.value = true;
     await tester.pumpAndSettle();
     expect(host.phases.last, KMorphPhase.full);
+  });
+
+  testWidgets('from the strip, onClosing comes before closed', (tester) async {
+    final host = await _pump(tester);
+    await _minimize(tester, host);
+
+    await host.sheet.close();
+
+    expect(host.closingAfter, [KMorphPhase.strip]);
+    expect(host.phases.last, KMorphPhase.closed);
   });
 
   testWidgets('3: the page keeps its size and its state', (tester) async {

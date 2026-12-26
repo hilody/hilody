@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 import 'package:hilody/src/shell/ui/desktop_shell.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -272,6 +274,83 @@ void main() {
     expect(rig.screenOpen, isFalse);
   });
 
+  testWidgets('a page held back does not open over where the user went', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    final held = rig.clearHeld = Completer<void>();
+    await rig.tap('Options');
+    await tester.tap(find.text('Clear website data'));
+    await rig.settle();
+    await tester.tap(find.text('Clear'));
+    await rig.settle();
+    await rig.tap('Close');
+    await _open(tester, '${homeUrl}two');
+    await rig.settle();
+    rig.router.go('/other');
+    await rig.settle();
+    expect(rig.screenOpen, isFalse);
+
+    held.complete();
+    await rig.settle();
+
+    expect(rig.screenOpen, isFalse);
+  });
+
+  testWidgets('a dead process leaves a pull page above alone', (tester) async {
+    final rig = await open(tester);
+    unawaited(
+      Navigator.of(
+        tester.element(find.byType(WebPageHost)),
+        rootNavigator: true,
+      ).push(
+        KPullPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('lyrics')),
+        ),
+      ),
+    );
+    await rig.settle();
+
+    rig.view.params.onRenderProcessGone!(
+      rig.view.controller,
+      RenderProcessGoneDetail(didCrash: true),
+    );
+    await rig.settle();
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('lyrics'), findsOneWidget);
+  });
+
+  testWidgets('Back goes behind once a stuck page has slid away', (
+    tester,
+  ) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    await rig.tap('Close');
+    unawaited(rig.router.push('/other'));
+    await rig.settle();
+    await _open(tester, homeUrl);
+    await rig.settle();
+    rig.view.create();
+    await rig.settle();
+    rig.web.finishesBlank = false;
+
+    await tester.tap(byIconButton('Close'));
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(_page, findsNothing);
+    expect(rig.screenOpen, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('other page'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    await rig.settle();
+  });
+
   group('in the app shell', () {
     late FakeWebViewPlatform web;
 
@@ -345,6 +424,22 @@ void main() {
 
       expect(find.byType(WebPageView, skipOffstage: false), findsNothing);
       expect(app.router.state.uri.path, tab);
+    });
+
+    testWidgets('Ctrl+F behind the page does nothing', (tester) async {
+      final app = await start(tester, width: 1300);
+      await openPage(tester);
+      String top() =>
+          app.router.routerDelegate.currentConfiguration.last.matchedLocation;
+      final before = top();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester);
+
+      expect(top(), before);
+      expect(_page, findsOneWidget);
     });
 
     testWidgets('Back leaves a covered selection panel alone', (tester) async {
