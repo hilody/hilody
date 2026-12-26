@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -344,6 +345,19 @@ void main() {
       await tester.tap(find.text('14:32 · 27/11/2026'));
       await tester.pump();
       expect(find.text('14:32 · 27/11/2026'), findsNothing);
+    });
+
+    testWidgets('hovering a message shows the date in a narrow window', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, [_user(1, 'hi'), _answer(2, 'hello')]);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('14:32').first));
+      await tester.pump();
+      expect(find.text('14:32 · 27/11/2026'), findsOneWidget);
     });
 
     testWidgets('the time shows a focus ring and opens on focus', (
