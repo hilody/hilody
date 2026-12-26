@@ -268,15 +268,28 @@ class SkinRows {
       });
 
   /// Parses `manifest_json` once per `(install_id, updated_at)`. Null when the
-  /// stored manifest no longer parses (shown as broken).
+  /// stored manifest no longer parses (shown as broken). Parts the row did not
+  /// save are left out: their files are not on disk.
   ParsedSkinManifest? parsedManifestOf(SkinRow row) {
     final cached = _manifests[row.installId];
     if (cached != null && cached.updatedAt == row.updatedAt) {
       return cached.parsed;
     }
-    final parsed = parseSkinManifest(row.manifestJson)
+    var parsed = parseSkinManifest(row.manifestJson)
         .fold<ParsedSkinManifest?>((m) => m, (_) => null);
     if (parsed == null) _log.warning('A stored skin.json does not parse');
+    // An unreadable column keeps every part.
+    final saved = row.skinParts;
+    if (parsed != null && saved.isNotEmpty) {
+      final manifest = parsed.manifest;
+      parsed = ParsedSkinManifest(
+        manifest: manifest.without({
+          for (final part in manifest.parts.keys)
+            if (!saved.contains(part)) part,
+        }),
+        warnings: parsed.warnings,
+      );
+    }
     _manifests[row.installId] = (updatedAt: row.updatedAt, parsed: parsed);
     return parsed;
   }

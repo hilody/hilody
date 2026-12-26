@@ -1758,7 +1758,7 @@ void main() {
 
         showLyricsPart();
         final row = (await rows.liveById(prep.installId))!;
-        expect(rows.manifestOf(row)!.parts.keys, ['seekbar', 'lyrics']);
+        expect(rows.manifestOf(row)!.parts.keys, ['seekbar']);
         expect(row.skinParts, ['seekbar']);
       },
     );
