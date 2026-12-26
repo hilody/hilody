@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -16,6 +18,7 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../../domain/translation/translation_size.dart';
+import '../../state/lyrics_code_art_provider.dart' show codeArtBox;
 import '../../state/lyrics_settings.dart';
 import '../../state/reading/reading_settings.dart';
 import '../../state/translation/translation_settings.dart';
@@ -23,6 +26,7 @@ import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
 import '../translation/line_translation.dart';
+import 'code_art.dart';
 import 'code_caret.dart';
 import 'code_colors.dart';
 import 'code_font.dart';
@@ -686,6 +690,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         words.isNotEmpty &&
         _parts.clock != null &&
         !MediaQuery.disableAnimationsOf(context);
+    final caretImage = CodeArtScope.of(context, _code.caretImage);
     Widget swept(
       Widget child, {
       required List<KSweepSpan> spans,
@@ -704,6 +709,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               blink,
               accent,
               shape: _code.caret,
+              image: caretImage,
               fontSize: MediaQuery.textScalerOf(context).scale(lyric.fontSize!),
               clock: _parts.clock,
               end: own ? end : null,
@@ -755,25 +761,37 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final opening = Text(statement.open, style: quote);
     final headText = Text.rich(head, maxLines: 1, softWrap: false);
 
+    final whole =
+        _width(context, head) +
+        _width(context, TextSpan(text: statement.open, style: quote)) +
+        _width(context, sentence);
     final shape = codeShape(
       head: _width(context, head),
-      whole:
-          _width(context, head) +
-          _width(context, TextSpan(text: statement.open, style: quote)) +
-          _width(context, sentence),
+      whole: whole,
       column: column,
       own: own,
     );
+    final picture = _picture(
+      context,
+      // Only a sung line in one row with room at its end, so no height moves.
+      _parts.phase == LyricPhase.past &&
+          !own &&
+          whole + 10 + codeArtBox <= column,
+    );
     final lines = switch (shape) {
       CodeShape.hang || CodeShape.one => <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            headText,
-            opening,
-            Flexible(child: sung),
-          ],
+        _with(
+          picture,
+          left: whole + 10,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              headText,
+              opening,
+              Flexible(child: sung),
+            ],
+          ),
         ),
       ],
       CodeShape.broken => <Widget>[
@@ -891,6 +909,33 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     if (from < side.length) pieces.add(side.substring(from));
     return pieces;
   }
+
+  /// The picture of this line: about one line in three has one, always the
+  /// same one.
+  ui.Image? _picture(BuildContext context, bool room) {
+    final pictures = _code.pictures;
+    if (!room || pictures.isEmpty) return null;
+    final hash = codeHash(_parts.line.text) >> 5;
+    return hash % 3 != 0
+        ? null
+        : CodeArtScope.of(context, pictures[(hash >> 4) % pictures.length]);
+  }
+
+  static Widget _with(ui.Image? picture, Widget line, {required double left}) =>
+      picture == null
+      ? line
+      : Stack(
+          children: [
+            line,
+            Positioned(
+              left: left,
+              bottom: 0,
+              width: codeArtBox,
+              height: codeArtBox,
+              child: RawImage(image: picture, fit: BoxFit.contain),
+            ),
+          ],
+        );
 
   double _width(BuildContext context, InlineSpan span) {
     final painter = TextPainter(

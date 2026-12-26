@@ -80,15 +80,25 @@ typedef CodePalette = ({
 /// Everything a `code` skin changes in how the lines are drawn. The built-in
 /// style is the one that changes nothing.
 class CodeDrawing {
-  const CodeDrawing({this.code = const LyricsCode(), this.face = _jetBrains});
+  const CodeDrawing({
+    this.skin,
+    this.code = const LyricsCode(),
+    this.face = _jetBrains,
+  });
 
   factory CodeDrawing.of(LyricsSpec? skin) => CodeDrawing(
+    skin: skin,
     code: skin?.code ?? const LyricsCode(),
     face: codeFace(skin?.font ?? LyricsSkinFont.sans),
   );
 
+  /// The installed spec, by which its files are found.
+  final LyricsSpec? skin;
   final LyricsCode code;
   final CodeFace face;
+
+  /// The paths of the pictures it brings.
+  List<String> get art => [?code.caretImage, ...code.pictures];
 
   List<String> get functions =>
       code.functions.isEmpty ? codeFunctions : code.functions;

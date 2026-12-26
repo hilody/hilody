@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/code_name.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
@@ -20,6 +21,7 @@ import 'package:hilody/src/lyrics/ui/style/deck_code.dart';
 import 'package:hilody/src/lyrics/ui/style/lyric_rows.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
+import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -81,6 +83,7 @@ void main() {
     ValueListenable<KLocateSide>? browsing,
     ValueListenable<bool>? shown,
     LyricsSpec? skin,
+    Map<String, ui.Image>? art,
   }) async {
     final rows = lines ?? _lines;
     host = LyricsUiHost(
@@ -123,7 +126,11 @@ void main() {
         ],
       ),
     );
-    final body = skin == null ? list : look.backdrop(list);
+    final body = skin == null
+        ? list
+        : art == null
+        ? look.backdrop(list)
+        : CodeArtScope(images: art, child: list);
     await host.pump(
       tester,
       shown == null
@@ -1072,6 +1079,36 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(CodeGroundPainter.paints, before);
+  });
+
+  testWidgets('about one sung line in three has a picture, and no row grows '
+      'for it', (tester) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    final lines = [for (var i = 0; i < 12; i++) LyricLine(_s(i), 'la $i')];
+    const skin = LyricsSpec(
+      kind: LyricsSkinKind.code,
+      code: LyricsCode(pictures: ['assets/a.png']),
+    );
+    List<double> tall() => [
+      for (var i = 0; i < 12; i++) tester.getSize(row(i)).height,
+    ];
+    // The last one is sung: those before it are sung lines.
+    active.value = 11;
+    await pump(tester, lines: lines, skin: skin, art: const {});
+    expect(find.byType(RawImage), findsNothing);
+    final before = tall();
+    await tester.pumpWidget(const SizedBox());
+
+    await pump(tester, lines: lines, skin: skin, art: {'assets/a.png': image!});
+    final pictured = [
+      for (var i = 0; i < 11; i++)
+        if ((codeHash('la $i') >> 5) % 3 == 0) i,
+    ];
+    expect(pictured, isNotEmpty);
+    expect(find.byType(RawImage), findsNWidgets(pictured.length));
+    expect(tall(), before);
   });
 
   testWidgets('a still picture of a skin needs nothing of the app', (

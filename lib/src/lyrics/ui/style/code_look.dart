@@ -10,6 +10,7 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../translation/line_translation.dart';
+import 'code_art.dart';
 import 'code_ground.dart';
 import 'code_row.dart';
 import 'code_skin.dart';
@@ -56,12 +57,21 @@ class CodeLyricsLook extends LyricsStyleLook {
   double listPadding(double side, {required bool centered}) => 0;
 
   @override
-  Widget backdrop(Widget view) => CodeGround(drawing: drawing, child: view);
+  Widget backdrop(Widget view) {
+    final ground = CodeGround(drawing: drawing, child: view);
+    return drawing.art.isEmpty
+        ? ground
+        : CodeArt(drawing: drawing, child: ground);
+  }
 
   // Its rows are consumers, which read nothing in a still picture.
   @override
-  Widget stillPicture(Widget lines) =>
-      ProviderScope(child: CodeStillScope(child: backdrop(lines)));
+  Widget stillPicture(Widget lines) => ProviderScope(
+    // The pictures of a still are decoded by whoever draws it.
+    child: CodeStillScope(
+      child: CodeGround(drawing: drawing, child: lines),
+    ),
+  );
 
   @override
   Widget frame(LyricsStage stage, Widget Function(double height) list) =>

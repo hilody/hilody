@@ -227,7 +227,7 @@ SkinPreviewViewData _resolveInstalled(
   final shown = skinPartPreviewOf(
     manifest,
     input.target.part,
-    files: manifest?.specOf<LyricsSpec>()?.scene == null
+    files: manifest?.specOf<LyricsSpec>() == null
         ? null
         : heldPackage != null
         ? _heldScene(heldPackage)

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
@@ -6,6 +7,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../state/lyrics_code_art_provider.dart' show codeArtBox;
 
 /// The caret of the sung line on one of its sweeps: the words, or with [end]
 /// set the side of it that [closing] names. Only the sweep of the words tells
@@ -19,6 +21,7 @@ KSweepCaret codeCaret(
   required void Function(RenderBox sweep, Rect cell) moved,
   CodeCaretShape shape = CodeCaretShape.bar,
   double fontSize = 0,
+  ui.Image? image,
 }) => KSweepCaret(
   on: end == null ? blink : _CaretSide(blink, clock, end, closing: closing),
   paint: (canvas, cell, direction) {
@@ -33,6 +36,25 @@ KSweepCaret codeCaret(
       ),
       Paint()..color = color,
     );
+    if (image != null) {
+      // At the foot of the row.
+      paintImage(
+        canvas: canvas,
+        rect: Rect.fromLTWH(
+          direction == TextDirection.rtl
+              ? cell.left - codeArtBox - 1
+              : cell.left + 1,
+          cell.bottom - codeArtBox - cell.height * .1,
+          codeArtBox,
+          codeArtBox,
+        ),
+        image: image,
+        fit: BoxFit.contain,
+        alignment: Alignment.bottomCenter,
+        filterQuality: FilterQuality.none,
+      );
+      return;
+    }
     switch (shape) {
       case CodeCaretShape.bar:
         draw(3, .08, .84);

@@ -6,9 +6,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../lyrics/domain/lyrics_display_prefs.dart';
+import '../../../lyrics/state/lyrics_code_art_provider.dart';
 import '../../../lyrics/state/lyrics_scene_provider.dart';
 import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../lyrics/ui/lyrics_line.dart';
+import '../../../lyrics/ui/style/code_art.dart';
+import '../../../lyrics/ui/style/code_skin.dart';
 import '../../../lyrics/ui/style/lyrics_skin_paint.dart';
 import '../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../../lyrics/ui/style/scene_layer.dart';
@@ -30,7 +33,11 @@ class LyricsPreviewFrame extends StatelessWidget {
     required this.spec,
     required this.brightness,
     this.scene,
+    this.art = const {},
   });
+
+  /// The decoded pictures of a code skin, owned by the caller.
+  final Map<String, ui.Image> art;
 
   /// The decoded pictures of a scene skin, owned by the caller.
   final LyricsScenePictures? scene;
@@ -65,6 +72,29 @@ class LyricsPreviewFrame extends StatelessWidget {
       skin: spec,
     );
     final active = ValueNotifier(lyricsPreviewStillLine);
+    final lines = ClipRect(
+      // The sung line stays in the middle; the others run off.
+      child: OverflowBox(
+        maxHeight: double.infinity,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: KSpace.x4,
+            right: scene == null ? KSpace.x4 : lyricsSceneRoom,
+          ),
+          child: lyricsSkinFace(
+            spec,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = -1; i <= 1; i++)
+                  _row(look, active, lyricsPreviewStillLine + i),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return Localizations(
       locale: const Locale('en'),
       delegates: AppLocalizations.localizationsDelegates,
@@ -83,31 +113,7 @@ class LyricsPreviewFrame extends StatelessWidget {
               size: skinPreviewLogicalSize,
               child: _behind(
                 theme.colorScheme,
-                look.stillPicture(
-                  ClipRect(
-                    // The sung line stays in the middle; the others run off.
-                    child: OverflowBox(
-                      maxHeight: double.infinity,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: KSpace.x4,
-                          right: scene == null ? KSpace.x4 : lyricsSceneRoom,
-                        ),
-                        child: lyricsSkinFace(
-                          spec,
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var i = -1; i <= 1; i++)
-                                _row(look, active, lyricsPreviewStillLine + i),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                CodeArtScope(images: art, child: look.stillPicture(lines)),
               ),
             ),
           ),
@@ -148,6 +154,17 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
           under: lyricsSceneWidth - lyricsSceneRoom,
           dpr: skinPreviewPixelRatio,
         ));
+  final art = <String, ui.Image>{};
+  if (files != null) {
+    for (final path in CodeDrawing.of(spec).art) {
+      final image = await decodeLyricsCodeArt(
+        files,
+        path,
+        skinPreviewPixelRatio,
+      );
+      if (image != null) art[path] = image;
+    }
+  }
   Future<Uint8List> capture(Brightness brightness) => captureWidgetPng(
     Directionality(
       textDirection: TextDirection.ltr,
@@ -155,6 +172,7 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
         spec: spec,
         brightness: brightness,
         scene: scene,
+        art: art,
       ),
     ),
     logicalSize: skinPreviewLogicalSize,
@@ -169,5 +187,8 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   } finally {
     scene?.rest.dispose();
     scene?.played.dispose();
+    for (final image in art.values) {
+      image.dispose();
+    }
   }
 }
