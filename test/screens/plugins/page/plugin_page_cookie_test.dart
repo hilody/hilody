@@ -106,6 +106,7 @@ void main() {
     expect(field.autocorrect, isFalse);
     expect(field.enableSuggestions, isFalse);
     expect(field.enableIMEPersonalizedLearning, isFalse);
+    expect(field.autofillHints, isNull);
 
     await _type(tester, 'SID=$_secret; c=3');
     await _tap(tester, 'Save');

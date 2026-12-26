@@ -28,7 +28,8 @@ import 'k_text_field_footer.dart';
 /// - [number]: number / integer field with in-field − / + buttons, see
 ///   [KNumberSpec].
 /// - [verbatim]: a secret kept in the open (a cookie): the keyboard neither
-///   corrects, suggests nor learns it. For [rows] fields too.
+///   corrects, suggests nor learns it, and autofill is off. For [rows] fields
+///   too.
 /// - [latin]: Latin-only text (url, email, code): matching keyboard, no
 ///   autocorrect or personalised learning, and no suggestions but for email.
 /// - [isRequired]: a `*` after the label.
@@ -223,8 +224,8 @@ class KTextFieldRow extends StatelessWidget {
             defaultTargetPlatform == TargetPlatform.iOS);
     return TextField(
       controller: controller,
-      // Null would turn autofill off; empty is the TextField default.
-      autofillHints: autofillHints ?? const <String>[],
+      // Null turns autofill off (a secret); empty is the TextField default.
+      autofillHints: verbatim ? null : autofillHints ?? const <String>[],
       obscureText: obscure && !visible,
       focusNode: focusNode,
       autofocus: autofocus,
