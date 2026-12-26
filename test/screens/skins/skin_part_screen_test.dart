@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/screens/skins/parts/seekbar_part_screen.dart';
+import 'package:hilody/src/screens/skins/parts/lyrics_part_screen.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
@@ -62,6 +64,20 @@ Future<void> _choose(ProviderContainer c, LyricsStyleChoice choice) =>
     c.read(lyricsStyleChoiceProvider.notifier).set(choice);
 
 void main() {
+  test('a set of which only one part was taken names that part', () {
+    final l10n = AppLocalizationsEn();
+    final taken = SkinUsed(message: (_, _) => '', undo: () {});
+    final used = useSkinParts(
+      {
+        const LyricsPartScreen(): () => null,
+        const SeekbarPartScreen(): () => taken,
+      },
+      set: true,
+      fresh: true,
+    )!;
+    expect(used.message(l10n, 'Hill'), l10n.skinsUsingSeekbarOfSet('Hill'));
+  });
+
   test('installing a lyrics skin chooses it and leaves the seek bar and '
       'random alone', () async {
     final c = _container();
