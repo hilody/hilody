@@ -34,6 +34,23 @@ class MainActivity : AudioServiceActivity() {
         WebDataChannel.register(flutterEngine)
         WebViewChannel.register(flutterEngine)
         DocumentChannel.attach(flutterEngine, this, restored)
+        BackgroundTaskChannel.attach(flutterEngine, this)
+        // A re-created activity carries the intent already handled.
+        if (!restored) BackgroundTaskChannel.onIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        BackgroundTaskChannel.onIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        BackgroundTaskChannel.onRequestPermissionsResult(applicationContext, requestCode, permissions)
     }
 
     @Deprecated("Deprecated in Java")
@@ -44,6 +61,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onDestroy() {
         DocumentChannel.detach(this)
+        BackgroundTaskChannel.detach(this)
         super.onDestroy()
     }
 }
