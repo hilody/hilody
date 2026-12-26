@@ -38,7 +38,14 @@ class FakeNetwork implements NetworkCost {
 
 class FakeOpener implements LinkOpener {
   final opened = <Uri>[];
+  final shared = <Uri>[];
   var works = true;
+
+  @override
+  Future<bool> share(Uri link) async {
+    shared.add(link);
+    return works;
+  }
 
   @override
   Future<bool> open(Uri link) async {
