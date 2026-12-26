@@ -23,14 +23,17 @@ import '../../../../library/ui/membership/remove_from_library_flow.dart';
 import '../../../../library/ui/membership/saved_item_flows.dart';
 import '../../../../library/ui/menus/copy_menu.dart';
 import '../../../../library/ui/menus/go_to_menu.dart';
+import '../../../../library/ui/menus/keep_rows.dart';
 import '../../../../library/ui/menus/menu_action_runner.dart';
 import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../../library/ui/menus/menu_renderer.dart';
 import '../../../../library/ui/menus/song_menu_header.dart';
+import '../../../../media/domain/cloud_account_states.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
+import '../../../../playback/state/playback_data_providers.dart';
 import '../../../../playback/ui/track_block.dart';
 import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../../domain/contract/online_card.dart' show OnlineCardKind;
@@ -44,7 +47,7 @@ import '../../menus/online_menu_present.dart'
 import '../../menus/online_song_info_tap.dart';
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../../menus/online_save_flow.dart'
-    show guardOnlineLibrarySave, guardOnlinePlaylistSave;
+    show guardOnlineLibrarySave, guardOnlinePlaylistSave, guardedKeepIds;
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
 import 'cloud_cover.dart';
@@ -135,12 +138,31 @@ Future<void> openCloudSongMenu(
               tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
         ),
       );
+      late final rows = container
+          .read(browseTrackWriterProvider)
+          .existingIds(accountUid, [song.locator])
+          .then((ids) => [for (final id in ids) id.value]);
+      // Started beside the account state read, so two slow reads do not add
+      // up. It never fails.
+      final keepRows = loadBrowsedKeepRows(
+        container,
+        l10n,
+        title: title,
+        readIds: () => rows,
+        loadIds: _keepIds(
+          container,
+          root,
+          accountUid: accountUid,
+          id: song.locator,
+          load: () async => [song],
+        ),
+      );
       final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
       // A source this build cannot use has no status worth waiting for.
       final cloudStatus = sourceBlock != null
           ? null
           : await readCloudSyncStatus(container, accountUid);
-      final block = cloudTrackBlock(l10n, (
+      final account = (
         uid: accountUid,
         kind: kind.name,
         name: accountName,
@@ -152,7 +174,21 @@ Future<void> openCloudSongMenu(
         ),
         block: sourceBlock,
         refreshesSongs: kind.traits.refreshesSongs,
-      ));
+      );
+      // A song with a local copy plays whatever the account says.
+      final copies = container.read(localCopiesProvider);
+      var hasCopy = false;
+      if (copies != null &&
+          account.availability != CloudAvailability.available) {
+        try {
+          hasCopy = (await rows.timeout(menuLoadLimit))
+              .any(copies.ready.containsKey);
+        } on Object catch (e) {
+          _log.warning('cloud local copy check failed: ${e.runtimeType}');
+        }
+      }
+      final block = cloudTrackBlock(l10n, shownWithCopy(account, hasCopy));
+      final keep = await keepRows;
       final artistName = cloudSongArtist(song);
       final albumId = tags?.albumId?.trim();
       final artistId = tags?.artistId?.trim();
@@ -186,6 +222,7 @@ Future<void> openCloudSongMenu(
           duration: cloudSongDuration(song),
           block: block,
         ),
+        keep: keep,
         goTo: [
           if (albumId != null && albumId.isNotEmpty && albumId != ownAlbumId)
             GoDestination(
@@ -427,6 +464,21 @@ Future<void> openCloudCardMenu(
       },
     );
 
+    final keep = await loadBrowsedKeepRows(
+      container,
+      l10n,
+      kind: isPlaylist ? 'playlist' : 'album',
+      key: '$accountUid:$id',
+      title: title,
+      loadIds: _keepIds(
+        container,
+        root,
+        accountUid: accountUid,
+        id: id,
+        load: fetchTracks,
+      ),
+    );
+
     final trimmedCoverRef = coverRef?.trim();
     final hasRemoteCover =
         localCoverKey == null &&
@@ -469,6 +521,7 @@ Future<void> openCloudCardMenu(
         ),
       ],
       saved: savedState ?? false,
+      keep: keep,
       library: savedState == null
           ? null
           : (ctx) => savedState
@@ -644,6 +697,23 @@ Future<void> openCloudPageMenu(
       );
     }
 
+    final keep = isArtist || remoteId == null
+        ? const <MenuItemSpec>[]
+        : await loadBrowsedKeepRows(
+            container,
+            l10n,
+            kind: isPlaylist ? 'playlist' : 'album',
+            key: '$accountUid:$remoteId',
+            title: title,
+            loadIds: _keepIds(
+              container,
+              root,
+              accountUid: accountUid,
+              id: remoteId,
+              load: loadSongs,
+            ),
+          );
+
     final spec = buildOnlinePageMenu(
       l10n,
       header: MenuHeader(
@@ -681,6 +751,7 @@ Future<void> openCloudPageMenu(
       ),
       sourceName: accountName,
       saved: savedState ?? false,
+      keep: keep,
       library: savedState != null && savedRef != null
           ? (ctx) => savedState
                 ? unsaveItemAndSay(
@@ -946,6 +1017,35 @@ Future<List<CloudSongItem>?> _loadCardTracks(
     return null;
   }
 }
+
+/// [KeepTarget.loadIds] of a browsed song, album or playlist: [load] gives the
+/// songs (null = it failed and said so), then they get rows the way play does.
+Future<List<int>?> Function() _keepIds(
+  ProviderContainer container,
+  BuildContext root, {
+  required String accountUid,
+  required String id,
+  required Future<List<CloudSongItem>?> Function() load,
+}) => guardedKeepIds(container, (accountUid, id), () async {
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  final songs = await load();
+  if (songs == null) return null;
+  if (songs.isEmpty) {
+    _sayLoadFailed(messenger, l10n.libraryNothingToPlay, null);
+    return null;
+  }
+  try {
+    final ids = await container
+        .read(browseTrackWriterProvider)
+        .ensureTrack(accountUid, songs);
+    return [for (final id in ids) id.value];
+  } on Object catch (e) {
+    _log.warning('cloud keep write failed: ${e.runtimeType}');
+    _sayLoadFailed(messenger, l10n.libraryActionFailed, null);
+    return null;
+  }
+});
 
 Future<void> _setFavorite(
   ProviderContainer container,

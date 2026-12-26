@@ -1,0 +1,314 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/playback/state/playback_data_providers.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
+import 'package:hilody/src/online/state/actions/online_library_state.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../database/support/test_db.dart';
+import '../../../playback/support/fake_local_copies.dart';
+import '../../../support/cloud_kinds.dart';
+import '../../../support/memory_settings_store.dart';
+import '../../../support/test_cloud_connections.dart';
+
+final _en = lookupAppLocalizations(const Locale('en'));
+
+CloudSongItem _song(String locator) => CloudSongItem(
+  accountUid: 'sub-1',
+  locator: locator,
+  relPath: locator,
+  serverTags: CloudSongTags(title: locator),
+);
+
+class _Port {
+  final targets = <KeepTarget>[];
+
+  LocalCopiesUi get ui => LocalCopiesUi(
+    menuRows: (target, _) async {
+      targets.add(target);
+      return [KeepRow(icon: KIcons.download, title: 'Keep', run: (_) async {})];
+    },
+  );
+}
+
+class _NotInLibrary implements OnlineLibraryLocators {
+  @override
+  Future<Set<String>> read(String sourceUid, Iterable<String> locators) async =>
+      const {};
+}
+
+/// Any use of the writer is a failure.
+class _NoWriter implements BrowseTrackWriter {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+typedef _Env = ({AppDatabase db, BuildContext context, List<String?> levels});
+
+Future<_Env> _pump(
+  WidgetTester tester, {
+  _Port? port,
+  BrowseTrackWriter? writer,
+  Map<String?, FolderBrowsePage> tree = const {},
+  SyncPhase phase = SyncPhase.idle,
+  LocalCopies? copies,
+}) async {
+  final db = openTestDb();
+  addTearDown(db.close);
+  final source = await addSource(
+    db,
+    kind: SourceKind.subsonic,
+    uid: 'sub-1',
+    name: 'Nhà',
+  );
+  await addMount(db, source, root: 'https://nas.example/');
+  final levels = <String?>[];
+  final container = ProviderContainer(
+    overrides: [
+      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+      appDatabaseProvider.overrideWithValue(db),
+      settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+      cloudStatusProvider.overrideWith(
+        (ref, uid) => Stream.value(CloudSyncStatus(phase)),
+      ),
+      localLibraryCoverKeyLookupProvider.overrideWithValue(
+        (_, {cancel}) async => null,
+      ),
+      cloudBrowseCoverProvider.overrideWith((ref, request) async => null),
+      cloudFavoriteLocatorsProvider('sub-1')
+          .overrideWith((_) => Stream.value(const <String>{})),
+      onlineLibraryLocatorsProvider.overrideWithValue(_NotInLibrary()),
+      viewedCloudAccountUidProvider('webdav').overrideWithValue('sub-1'),
+      cloudBrowseAuthProvider.overrideWithValue((
+        isNeedsLogin: (_) => false,
+        reportAuthFailed: (_) {},
+      )),
+      cloudBrowseTouchProvider.overrideWithValue((_) async {}),
+      cloudBrowseLookupProvider.overrideWithValue(
+        (uid, cancel) async => FakeCloudBrowse(
+          onLevel: (folderId, _, _) async {
+            levels.add(folderId);
+            return Ok(tree[folderId]!);
+          },
+        ),
+      ),
+      // Without a resolver the account status is not read at all.
+      cloudAccountStatesOverride((_) => null),
+      localCopiesProvider.overrideWithValue(copies),
+      if (port != null) localCopiesUiProvider.overrideWithValue(port.ui),
+      browseTrackWriterProvider.overrideWithValue(
+        writer ?? BrowseTrackWriter(db, traitsOf: testTraitsOf),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  late BuildContext context;
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+  return (db: db, context: context, levels: levels);
+}
+
+Future<List<String>> _rows(AppDatabase db) async => [
+  for (final t in await db.select(db.tracks).get())
+    '${t.locator} ${t.inLibrary}',
+];
+
+void _openSong(BuildContext context) => unawaited(
+  openCloudSongMenu(
+    context,
+    kind: subsonicKind,
+    accountUid: 'sub-1',
+    accountName: 'Nhà',
+    song: _song('s-1'),
+  ),
+);
+
+void _openPage(
+  BuildContext context, {
+  String? remoteId = 'al-1',
+  bool isArtist = false,
+  List<CloudSongItem>? songs,
+}) => unawaited(
+  openCloudPageMenu(
+    context,
+    kind: subsonicKind,
+    accountUid: 'sub-1',
+    accountName: 'Nhà',
+    remoteId: remoteId,
+    title: 'Tides',
+    isPlaylist: false,
+    isArtist: isArtist,
+    loadSongs: ({onFailed}) async => songs,
+  ),
+);
+
+/// [row] sits under [above].
+void _expectUnder(WidgetTester tester, String above, String row) => expect(
+  tester.getTopLeft(find.text(row)).dy,
+  greaterThan(tester.getTopLeft(find.text(above)).dy),
+);
+
+void main() {
+  testWidgets('without an extension a song menu reads nothing for it', (
+    tester,
+  ) async {
+    final env = await _pump(tester, writer: _NoWriter());
+    _openSong(env.context);
+    await tester.pumpAndSettle();
+    expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+    expect(find.text('Keep'), findsNothing);
+  });
+
+  testWidgets('song: the row is under the library row, opening writes '
+      'nothing, loadIds makes the row outside the library', (tester) async {
+    final port = _Port();
+    final env = await _pump(tester, port: port);
+    _openSong(env.context);
+    await tester.pumpAndSettle();
+    _expectUnder(tester, _en.libraryMenuAddToLibrary, 'Keep');
+    final target = port.targets.single;
+    expect(target.trackIds, isEmpty);
+    expect((target.kind, target.key, target.title), (null, null, 's-1'));
+    expect(await _rows(env.db), isEmpty);
+
+    final ids = await tester.runAsync(target.loadIds!);
+    expect(ids, hasLength(1));
+    expect(await _rows(env.db), ['s-1 0']);
+
+    // The row is there now, so the next menu names it.
+    Navigator.of(env.context).pop();
+    await tester.pumpAndSettle();
+    _openSong(env.context);
+    await tester.pumpAndSettle();
+    expect(port.targets.last.trackIds, ids);
+  });
+
+  testWidgets('a song with a local copy shows no blocked line', (tester) async {
+    final copies = FakeLocalCopies();
+    final env = await _pump(
+      tester,
+      phase: SyncPhase.needsLogin,
+      copies: copies,
+    );
+    _openSong(env.context);
+    await tester.pumpAndSettle();
+    final blocked = find.text('${_en.cloudLogin} · Nhà');
+    expect(blocked, findsOneWidget);
+    Navigator.of(env.context).pop();
+    await tester.pumpAndSettle();
+
+    final ids = await tester.runAsync(
+      () => BrowseTrackWriter(
+        env.db,
+        traitsOf: testTraitsOf,
+      ).ensureTrack('sub-1', [_song('s-1')]),
+    );
+    copies.ready = {
+      ids!.single.value: const LocalCopyFile(fileName: 'x.mp3', format: 'mp3'),
+    };
+    _openSong(env.context);
+    await tester.pumpAndSettle();
+    expect(blocked, findsNothing);
+  });
+
+  testWidgets('album page: under the library row, ids in the order of the '
+      'songs, one run at a time', (tester) async {
+    final port = _Port();
+    final env = await _pump(tester, port: port);
+    _openPage(env.context, songs: [_song('b'), _song('a')]);
+    await tester.pumpAndSettle();
+    _expectUnder(tester, _en.libraryMenuAddToLibrary, 'Keep');
+    _expectUnder(tester, 'Keep', _en.onlineSaveAsNewPlaylist);
+    final target = port.targets.single;
+    expect(target.trackIds, isEmpty);
+    expect(
+      (target.kind, target.key, target.title),
+      ('album', 'sub-1:al-1', 'Tides'),
+    );
+    expect(await _rows(env.db), isEmpty);
+
+    final both = await tester.runAsync(
+      () => Future.wait([target.loadIds!(), target.loadIds!()]),
+    );
+    expect(both![1], isNull);
+    final byId = {
+      for (final t in await env.db.select(env.db.tracks).get()) t.id: t.locator,
+    };
+    expect([for (final id in both[0]!) byId[id]], ['b', 'a']);
+  });
+
+  testWidgets('an artist page and a page without a server id have no row', (
+    tester,
+  ) async {
+    final port = _Port();
+    final env = await _pump(tester, port: port);
+    _openPage(env.context, isArtist: true);
+    await tester.pumpAndSettle();
+    Navigator.of(env.context).pop();
+    await tester.pumpAndSettle();
+    _openPage(env.context, remoteId: null);
+    await tester.pumpAndSettle();
+    expect(find.text('Keep'), findsNothing);
+    expect(port.targets, isEmpty);
+  });
+
+  testWidgets('playlist card: under the library row, above save', (
+    tester,
+  ) async {
+    final port = _Port();
+    final env = await _pump(tester, port: port, writer: _NoWriter());
+    unawaited(
+      openCloudCardMenu(
+        env.context,
+        kind: subsonicKind,
+        accountUid: 'sub-1',
+        accountName: 'Nhà',
+        id: 'pl-1',
+        title: 'Road',
+        isPlaylist: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    _expectUnder(tester, _en.libraryMenuAddToLibrary, 'Keep');
+    _expectUnder(tester, 'Keep', _en.onlineSaveAsPlaylist);
+    final target = port.targets.single;
+    expect(target.trackIds, isEmpty);
+    expect(
+      (target.kind, target.key, target.title),
+      ('playlist', 'sub-1:pl-1', 'Road'),
+    );
+  });
+}

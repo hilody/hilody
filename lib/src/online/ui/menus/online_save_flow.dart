@@ -51,6 +51,21 @@ final class _ContainerActionGuard {
   }
 }
 
+/// Running [KeepTarget.loadIds] reads, per app container.
+final _keeping = _ContainerActionGuard('online keeps running');
+
+/// [load] as a [KeepTarget.loadIds] for [id]: a second call while the first
+/// runs gives null, so nothing is kept twice.
+Future<List<int>?> Function() guardedKeepIds(
+  ProviderContainer container,
+  Object id,
+  Future<List<int>?> Function() load,
+) => () async {
+  List<int>? ids;
+  await _keeping.run(container, id, () async => ids = await load());
+  return ids;
+};
+
 /// Saves [snapshot] as a new playlist and says so. No `next` to follow: it
 /// saves at once. Otherwise a dialog loads the pages first; Huỷ, Esc, Back or
 /// the scrim write nothing. [root] is the root navigator's context and
