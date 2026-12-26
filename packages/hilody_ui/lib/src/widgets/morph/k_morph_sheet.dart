@@ -40,6 +40,7 @@ class KMorphSheet extends StatefulWidget {
     this.stripLabel,
     this.label,
     this.onPhase,
+    this.onClosing,
   });
 
   final Widget behind;
@@ -57,6 +58,10 @@ class KMorphSheet extends StatefulWidget {
   final String? label;
 
   final ValueChanged<KMorphPhase>? onPhase;
+
+  /// A close has started, by [KMorphSheetState.close] or by a pull. Its end is
+  /// [KMorphPhase.closed], which a sheet without a ticker reaches late.
+  final VoidCallback? onClosing;
 
   static KMorphSheetState of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_KMorphScope>()!.state;
@@ -300,6 +305,7 @@ class KMorphSheetState extends State<KMorphSheet>
       _rebase(bottom: true);
       _go(0, speed: speed);
     }
+    widget.onClosing?.call();
     return closing.future;
   }
 
