@@ -5,7 +5,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../lyrics/domain/lyrics_status.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/now_playing_lyric_state.dart';
 import '../../../../lyrics/ui/now_playing_lyric_tap.dart';
