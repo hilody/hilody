@@ -268,7 +268,9 @@ never blocks a result.
   own-source result + clear choice), `storePlaying` (atomic cache + conditional
   pin after `PlayingChoiceSnapshot` check), `reject` (writes `lyrics_rejects`
   with `contentHash`, deletes non-own cache row, clears pin if shown, notifies
-  lookup), `useFile`, `useOnline`. `PinStore` / `RejectStore` use
+  lookup), `useFile`, `useOnline`. `reject` writes nothing and returns
+  `notStored` when the kept copy is no longer the shown one, including one
+  kept while the hash ran. `PinStore` / `RejectStore` use
   `INSERT ... SELECT ... FROM tracks WHERE id = ?` so GC'd tracks return
   `StoreResult.notStored` instead of throwing.
 - **Manual search (`online_search.dart`, `online_search_provider.dart`):**

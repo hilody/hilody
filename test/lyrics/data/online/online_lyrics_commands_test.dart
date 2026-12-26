@@ -196,6 +196,78 @@ void main() {
     expect(rejectedTracks, isEmpty);
   });
 
+  test('a copy kept while the refusal hashes stays', () async {
+    final long = List.filled(1000, '[00:01.00]a long enough line').join('\n');
+    var keepNewer = false;
+    final racing = OnlineLyricsCommands(
+      db: db,
+      pins: pins,
+      cache: cache,
+      rejects: rejects,
+      now: () => 5000,
+      shownOnline: (_) => shown,
+      cacheKeyOf: (_, _) => 'key',
+      onRejected: rejectedTracks.add,
+      playingOf: (_) => null,
+      run: <R>(f) async {
+        if (keepNewer) {
+          keepNewer = false;
+          await pins.put(
+            track,
+            providerId: 'p',
+            providerName: 'P',
+            remoteId: 'r2',
+            plainText: 'newer',
+            now: 6000,
+          );
+        }
+        return f();
+      },
+    );
+    await racing.keep(
+      track,
+      result(body: LyricsBody(syncedLrc: long)),
+      providerName: 'P',
+    );
+    shown = ref(OnlineHow.kept);
+    keepNewer = true;
+    expect(await racing.reject(track), StoreResult.notStored);
+    expect((await pins.read(track))!.remoteId, 'r2');
+    expect(await rejects.list(track), isEmpty);
+    expect(rejectedTracks, isEmpty);
+  });
+
+  test('reject refuses nothing when another copy is kept by now', () async {
+    await pins.put(
+      track,
+      providerId: 'p',
+      providerName: 'P',
+      remoteId: 'r2',
+      plainText: 'newer',
+      now: 1000,
+    );
+    shown = ref(OnlineHow.kept);
+    expect(await commands.reject(track), StoreResult.notStored);
+    expect((await pins.read(track))!.remoteId, 'r2');
+    expect(await rejects.list(track), isEmpty);
+    expect(rejectedTracks, isEmpty);
+  });
+
+  test('reject takes no text from a cache row of another result', () async {
+    await cache.putFound(
+      'key',
+      'p',
+      remoteId: 'r2',
+      syncedText: inlineLyrics,
+      now: 1000,
+    );
+    shown = ref(OnlineHow.auto);
+    expect(await commands.reject(track), StoreResult.stored);
+    final row = (await rejects.list(track)).single;
+    expect((row.remoteId, row.contentHash), ('r1', null));
+    expect(await cache.readFresh('key', now: 6000), hasLength(1));
+  });
+
   group('the track own source', () {
     OnlineLyricsRef ownRef(OnlineHow how) => OnlineLyricsRef(
       providerId: 'own',
