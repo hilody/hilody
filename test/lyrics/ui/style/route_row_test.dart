@@ -1,0 +1,351 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/style/route_row.dart';
+import 'package:hilody/src/lyrics/ui/style/route_train.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lyric_playback.dart';
+import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
+
+/// Lines 4 s apart, the second long enough to wrap, a stretch of 10 s, then
+/// more lines.
+final _song = Lyrics(
+  lines: [
+    for (final (s, t) in [
+      (0, 'Line 0'),
+      (
+        4,
+        'Line 1 is a long line that has to wrap onto more rows than one does',
+      ),
+      (8, ''),
+      (18, 'Line 3'),
+      (22, 'Line 4'),
+      (26, 'Line 5'),
+    ])
+      LyricLine(Duration(seconds: s), t),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
+
+Finder _row(int i) =>
+    find.byWidgetPredicate((w) => w is LyricsLine && w.index == i);
+
+RouteTrainPainter _painter(WidgetTester tester) =>
+    tester
+            .widget<CustomPaint>(
+              find.descendant(
+                of: find.byKey(routeTrainKey),
+                matching: find.byType(CustomPaint),
+              ),
+            )
+            .painter!
+        as RouteTrainPainter;
+
+RouteStationPainter _station(WidgetTester tester, int i) =>
+    tester
+            .widget<CustomPaint>(
+              find.descendant(
+                of: _row(i),
+                matching: find.byKey(routeStationKey),
+              ),
+            )
+            .painter!
+        as RouteStationPainter;
+
+/// Where the train is, on the screen.
+Offset? _train(WidgetTester tester) {
+  final drawn = _painter(tester).train.drawn;
+  if (drawn == null) return null;
+  return tester.getTopLeft(find.byKey(routeTrainKey)) + drawn;
+}
+
+/// How far down row [i] the train is, from its station, as a share of the row.
+double _share(WidgetTester tester, int i) {
+  final rect = tester.getRect(_row(i));
+  return (_train(tester)!.dy - rect.top - _painter(tester).station(i)) /
+      rect.height;
+}
+
+void main() {
+  late LyricsUiHost host;
+  late LyricPlayback playback;
+
+  Future<void> open(
+    WidgetTester tester, {
+    Lyrics? lyrics,
+    int line = 0,
+    int at = 0,
+    bool playing = false,
+    LyricsAlign align = LyricsAlign.style,
+    KLyricsSurface surface = KLyricsSurface.screen,
+    Size size = const Size(400, 800),
+    double textScale = 1,
+    bool disableAnimations = false,
+    bool translation = false,
+  }) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback
+      ..playing.value = playing
+      ..report(at);
+    host = LyricsUiHost(
+      lyrics: LyricsShown(lyrics ?? _song),
+      line: line,
+      extra: [
+        ...playback.overrides,
+        if (translation) ...translationOverrides(target: 'vi'),
+      ],
+    );
+    final c = host.container;
+    await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.route);
+    await c.read(lyricsAlignProvider.notifier).set(align);
+    if (translation) await turnTranslationOn(c);
+    await host.pump(
+      tester,
+      LyricsBody(surface: surface),
+      size: size,
+      textScale: textScale,
+      disableAnimations: disableAnimations,
+    );
+    await settleScroll(tester);
+  }
+
+  Future<void> report(WidgetTester tester, int ms) async {
+    playback.report(ms);
+    await tester.pump(const Duration(milliseconds: 40));
+  }
+
+  for (final (name, line, start, end) in [
+    ('a line of one row', 0, 0, 4000),
+    ('a line that wraps', 1, 4000, 8000),
+    ('a music-only stretch', 2, 8000, 18000),
+  ]) {
+    testWidgets('the train is at the start, middle and end of $name', (
+      tester,
+    ) async {
+      await open(tester, line: line, at: start);
+      expect(_share(tester, line), moreOrLessEquals(0, epsilon: .01));
+      await report(tester, (start + end) ~/ 2);
+      expect(_share(tester, line), moreOrLessEquals(.5, epsilon: .01));
+      await report(tester, end);
+      expect(_share(tester, line), moreOrLessEquals(1, epsilon: .01));
+    });
+  }
+
+  testWidgets('a line with only its own time moves the train as it plays', (
+    tester,
+  ) async {
+    await open(tester, playing: true);
+    await report(tester, 700);
+    final before = _train(tester)!.dy;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(_train(tester)!.dy, greaterThan(before + 5));
+    playback.playing.value = false;
+    await tester.pump();
+  });
+
+  testWidgets('the last line has no track on and the train waits', (
+    tester,
+  ) async {
+    await open(tester, line: 5, at: 30000);
+    expect(_station(tester, 5).last, isTrue);
+    expect(_station(tester, 4).last, isFalse);
+    expect(_share(tester, 5), moreOrLessEquals(0, epsilon: .01));
+  });
+
+  testWidgets('a drag keeps the train on its row, gone once the row is', (
+    tester,
+  ) async {
+    final lyrics = syncedLyrics(60);
+    await open(tester, lyrics: lyrics, line: 10, at: 42000);
+    final share = _share(tester, 10);
+    await tester.drag(find.byType(LyricsBody), const Offset(0, -120));
+    await tester.pump();
+    expect(_share(tester, 10), moreOrLessEquals(share, epsilon: .01));
+    await tester.drag(find.byType(LyricsBody), const Offset(0, -2000));
+    await tester.pump();
+    expect(_train(tester), isNull);
+  });
+
+  testWidgets('a translation arriving while paused moves the train with it', (
+    tester,
+  ) async {
+    await open(tester, line: 1, at: 6000, translation: true);
+    final height = tester.getSize(_row(1)).height;
+    host.container
+        .read(viewBox.notifier)
+        .set(
+          readyView({
+            for (final line in _song.lines)
+              if (!line.isGap) line.text: 'Một bản dịch đủ dài để thêm hàng',
+          }),
+        );
+    await settleScroll(tester);
+    expect(tester.getSize(_row(1)).height, greaterThan(height));
+    expect(_share(tester, 1), moreOrLessEquals(.5, epsilon: .01));
+  });
+
+  testWidgets('a seek back leaves the later stations not reached', (
+    tester,
+  ) async {
+    await open(tester, line: 4);
+    expect(_station(tester, 3).passed, isTrue);
+    expect(_station(tester, 4).reached, isTrue);
+    host.setLine(1);
+    await settleScroll(tester);
+    expect(_station(tester, 0).passed, isTrue);
+    expect(_station(tester, 1).passed, isFalse);
+    for (final i in [3, 4]) {
+      expect(_station(tester, i).reached, isFalse, reason: 'row $i');
+      expect(_station(tester, i).passed, isFalse, reason: 'row $i');
+    }
+  });
+
+  testWidgets('sixty frames build no row and draw the train only per pixel', (
+    tester,
+  ) async {
+    await open(tester, playing: true);
+    await report(tester, 700);
+    final rows = <int, Element>{
+      for (var i = 0; i < 4; i++) i: tester.element(_row(i)),
+    };
+    var built = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (rows.containsValue(element) || element.widget is RouteRow) built++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    final train = _painter(tester).train;
+    final paints = train.paints;
+    final from = train.drawn!.dy;
+    for (var frame = 0; frame < 60; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(built, 0);
+    expect(train.paints, greaterThan(paints));
+    expect(
+      train.paints - paints,
+      lessThanOrEqualTo(((train.drawn!.dy - from) / train.pixel).ceil()),
+    );
+    playback.playing.value = false;
+    await tester.pump();
+  });
+
+  testWidgets('paused: no frame is asked for', (tester) async {
+    await open(tester, line: 1, at: 5000);
+    await tester.pumpAndSettle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.binding.transientCallbackCount, 0);
+    final paints = _painter(tester).train.paints;
+    await tester.pump(const Duration(seconds: 2));
+    expect(_painter(tester).train.paints, paints);
+  });
+
+  testWidgets('reduced motion: the train waits at the station, no clock', (
+    tester,
+  ) async {
+    await open(tester, at: 100, playing: true, disableAnimations: true);
+    await report(tester, 2000);
+    expect(_share(tester, 0), moreOrLessEquals(0, epsilon: .01));
+    final paints = _painter(tester).train.paints;
+    await tester.pump(const Duration(seconds: 1));
+    expect(_painter(tester).train.paints, paints);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    // A timer left running fails the test on its own.
+  });
+
+  testWidgets('the next line leaves every row as tall as it was', (
+    tester,
+  ) async {
+    await open(tester);
+    final heights = [for (var i = 0; i < 4; i++) tester.getSize(_row(i))];
+    host.setLine(1);
+    await settleScroll(tester);
+    expect([for (var i = 0; i < 4; i++) tester.getSize(_row(i))], heights);
+  });
+
+  testWidgets('the sung station stands 34 percent down', (tester) async {
+    await open(tester, lyrics: syncedLyrics(60), line: 30);
+    final view = tester.getRect(find.byType(LyricsBody));
+    expect(
+      tester.getRect(_row(30)).top - view.top,
+      moreOrLessEquals(view.height * .34, epsilon: 1),
+    );
+  });
+
+  testWidgets('a stretch counts its seconds, then leaves only the station', (
+    tester,
+  ) async {
+    await open(tester, line: 2, at: 12000);
+    expect(find.text('6 s'), findsOneWidget);
+    expect(tester.getSize(_row(2)).height, greaterThanOrEqualTo(100));
+    host.setLine(3);
+    await settleScroll(tester);
+    expect(find.text('6 s'), findsNothing);
+    expect(find.text('10 s'), findsNothing);
+    expect(find.textContaining('Nhạc dạo'), findsNothing);
+  });
+
+  testWidgets('semantics has the lines, not the track, train or times', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    expect(
+      tester.getSemantics(
+        find.descendant(of: _row(0), matching: find.byType(InkWell)),
+      ),
+      isSemantics(label: 'Line 0', isButton: true, isSelected: true),
+    );
+    expect(find.bySemanticsLabel(RegExp(r'\d:\d\d')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(routeTrainKey),
+        matching: find.byType(Semantics),
+      ),
+      findsNothing,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('centred, 200 percent, 320 wide: nothing overflows or covers', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      line: 1,
+      at: 5000,
+      align: LyricsAlign.center,
+      size: const Size(320, 800),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('0:04'), findsNothing);
+    final words = tester.getRect(
+      find.textContaining('Line 1 is a long', findRichText: true),
+    );
+    final station = tester.getRect(_row(1)).top + _painter(tester).station(1);
+    expect(words.top, greaterThan(station + 8));
+    expect(words.left, greaterThanOrEqualTo(0));
+    expect(words.right, lessThanOrEqualTo(320));
+    // Behind the name the train is not drawn.
+    final layer = find.descendant(
+      of: find.byKey(routeTrainKey),
+      matching: find.byType(CustomPaint),
+    );
+    expect(layer, isNot(paints..rrect()));
+    await report(tester, 4000);
+    expect(layer, paints..rrect());
+  });
+}
