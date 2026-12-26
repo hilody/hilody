@@ -339,6 +339,46 @@ void main() {
     expect(find.text('Next'), findsOneWidget);
   });
 
+  testWidgets('a state says itself in 20 of 28 over a button 36 tall', (
+    tester,
+  ) async {
+    const lyrics = LyricsNoSource();
+    const playing = PlayingLyrics(
+      entryId: 1,
+      trackId: TrackId(1),
+      lyrics: lyrics,
+    );
+    final l10n = AppLocalizationsEn();
+    final state = NowPlayingLyricState.of(l10n, playing);
+    final host = LyricsUiHost(lyrics: lyrics, line: 0);
+    await host.pump(
+      tester,
+      Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 312,
+          height: 141,
+          child: DeckLyrics(
+            playing: playing,
+            state: state,
+            size: const Size(312, 141),
+            visible: true,
+          ),
+        ),
+      ),
+    );
+    final style = tester.widget<Text>(find.text(state.text)).style!;
+    expect(style.fontSize, 20);
+    expect(style.fontSize! * style.height!, closeTo(28, .01));
+    final button = find
+        .ancestor(
+          of: find.text(l10n.lyricsStateInstall),
+          matching: find.byType(DecoratedBox),
+        )
+        .first;
+    expect(tester.getSize(button).height, 36);
+  });
+
   testWidgets('the next line skips a break', (tester) async {
     await _pump(tester, 160, lines: ['Sung', '', 'Later']);
     expect(find.text('Later'), findsOneWidget);
