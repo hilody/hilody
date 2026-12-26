@@ -10,8 +10,9 @@ enum LyricsFontScale {
   final double factor;
 }
 
-/// Alignment of the lyrics lines (setting `lyrics.align`).
-enum LyricsAlign { start, center }
+/// Alignment of the lyrics lines (setting `lyrics.align`). [style] leaves it
+/// to the lyrics style: two sides for the chat, the left edge for the others.
+enum LyricsAlign { style, start, center }
 
 /// Seconds without touch before the view returns to the current line
 /// (setting `lyrics.auto_return`).

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/local_lyrics_pick.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 
@@ -20,7 +21,7 @@ void main() {
 
   test('defaults', () {
     expect(c.read(lyricsFontScaleProvider), LyricsFontScale.medium);
-    expect(c.read(lyricsAlignProvider), LyricsAlign.start);
+    expect(c.read(lyricsAlignProvider), LyricsAlign.style);
     expect(c.read(lyricsAutoReturnProvider), LyricsAutoReturn.off);
     expect(c.read(lyricsDimProvider), LyricsDim.light);
     expect(c.read(lyricsLocalFirstProvider), LocalFirst.tag);
@@ -34,6 +35,33 @@ void main() {
     expect(lyricsDimSetting.key, 'lyrics.dim');
     expect(lyricsLocalFirstSetting.key, 'lyrics.local_first');
     expect(lyricsNowPlayingPlaceSetting.key, 'lyrics.now_playing_place');
+  });
+
+  test('a stored alignment is kept; none or an unknown one follows the '
+      'style', () async {
+    for (final (stored, read) in [
+      ('start', LyricsAlign.start),
+      ('center', LyricsAlign.center),
+      (null, LyricsAlign.style),
+      ('justify', LyricsAlign.style),
+    ]) {
+      final store = MemorySettingsStore();
+      if (stored != null) await store.write('lyrics.align', stored);
+      final c = ProviderContainer(
+        overrides: [settingsStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(c.dispose);
+      expect(c.read(lyricsAlignProvider), read, reason: '$stored');
+    }
+  });
+
+  test('the style and the chat reply are stored', () async {
+    expect(c.read(lyricsStyleProvider), LyricsStyle.list);
+    expect(c.read(lyricsChatReplyProvider), isFalse);
+    await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.chat);
+    await c.read(lyricsChatReplyProvider.notifier).set(true);
+    expect(store.read('lyrics.style'), 'chat');
+    expect(store.read('lyrics.chat_reply'), true);
   });
 
   test('the place of the lyrics round trips', () async {
@@ -59,7 +87,7 @@ void main() {
     await store.write('lyrics.dim', true);
     await store.write('lyrics.local_first', 'both');
     expect(c.read(lyricsFontScaleProvider), LyricsFontScale.medium);
-    expect(c.read(lyricsAlignProvider), LyricsAlign.start);
+    expect(c.read(lyricsAlignProvider), LyricsAlign.style);
     expect(c.read(lyricsAutoReturnProvider), LyricsAutoReturn.off);
     expect(c.read(lyricsDimProvider), LyricsDim.light);
     expect(c.read(lyricsLocalFirstProvider), LocalFirst.tag);

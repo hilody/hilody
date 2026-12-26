@@ -211,7 +211,9 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 | Key | Default | Values / role |
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
-| `lyrics.align` | `start` | `start`, `center` (`LyricsAlign`) |
+| `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
+| `lyrics.style` | `list` | `list`, `chat` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
 | `lyrics.local_first` | `tag` | `tag`, `lrc` (`LocalFirst`) |
@@ -402,9 +404,31 @@ the previous availability. Errors are reported through `DictStatus`.
   - User drag/wheel/trackpad pauses auto-scroll (`takeOver`), updates
     `locateSide` (`KLocateSide`), and starts the `lyrics.auto_return` timer if
     configured. Coordinates with `KPullScope` so pull-to-dismiss gestures defer
-    reveals until release.
+    reveals until release. A glide that reaches its end is checked once and the
+    line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **Lyrics styles:** `LyricsBody` is the one place that picks the style
+  (`lyrics.style`); the lyrics on the cover stay the list. The tall bottom card
+  follows the style (`DeckLyrics`), the one-line card does not.
+  A style changes the shell of a row and where the sung line stands; seeking,
+  manual scrolling, readings and translation are shared. The view is keyed by
+  the style (and, for chat, the alignment), so a change rebuilds it at the sung
+  line.
+  - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
+    (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
+    a run of more than six lines at its longest wait; stanzas take sides. A
+    music-only stretch of 3 s or more has a bubble that counts down. The foot
+    of the sung bubble stands at 72 % of the height (a row too tall for that:
+    its top at 12 %). A bubble only changes `onSurface` and `LyricsDimFloor`
+    for the words inside it. With `lyrics.chat_reply` on and a translation shown
+    under the lines (not replacing them), the translation is a second bubble,
+    every line is on the first side and the foot stands at 84 %; the two bubbles
+    are one button for a screen reader. The bottom card shows the sung line
+    alone in one bubble (and its reply of one row, or the translation inside
+    the bubble when there is no room), without the label from 160 % text on.
+    It never shows a next line: a music-only stretch has the counting bubble,
+    a shorter empty line keeps the line just sung.
 - **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`,
   `sung_clock.dart`):** a synced view
   whose lines have word times sweeps its current line (`KTextSweep` around the
@@ -414,7 +438,8 @@ the previous availability. Errors are reported through `DictStatus`.
     (`DeckLyrics`, `DeckLyricLine`) sweep the sung line too, and its reading
     where they show one; their clock (`SungClock`) runs only while their deck
     page is shown. In the accent colour the unsung part is at 80 %, in the text
-    colour at 65 %. A translation and the next lines are never swept.
+    colour at 65 %; in a chat bubble, on the screen and the card, at 80 %. A
+    translation, a reply and the next lines are never swept.
   - `LyricClock` runs the reported position on by the playback speed, at most
     1 s past a report. While playing, what is shown never goes back for a
     difference within 300 ms, also after a press of play, a wait for sound or
@@ -432,7 +457,8 @@ the previous availability. Errors are reported through `DictStatus`.
     report before is a seek back: it takes its line and stands until a later
     report. `lyrics/domain/position_report.dart` holds the rules it shares with
     `LyricClock`, which starts a range watched late where the song is by then.
-  - Unsung text is at 65 % (80 % over the cover and in the accent colour). Furigana is swept with its
+  - Unsung text is at 65 % (80 % over the cover, in the accent colour and in a
+    chat bubble). Furigana is swept with its
     base text; the reading line under it follows `readingSweep` (segment
     alignment), so a reading without segments is not swept. Both are at full
     `onSurface` once sung. With "replace line" the small original and reading
@@ -475,11 +501,13 @@ the previous availability. Errors are reported through `DictStatus`.
   - Deep-link locations declared in `lib/src/lyrics/ui/lyrics_settings_link.dart`
     so `lyrics/` never imports `screens/`: `/settings/lyrics`,
     `?section=sources`, `?section=translation`, `/settings/lyrics/reading`,
-    `/settings/lyrics/now-playing` and `/settings/plugins?kind=lyrics`.
+    `/settings/lyrics/now-playing` and `/settings/plugins?kind=lyrics`;
+    `/settings/lyrics/style` (`LyricsStylePage`: one card per style, applied at
+    once with Undo) is a `SettingsPaths` constant only.
     `LyricsSettingsPage` waits for `lyricsSourcesLoadedProvider` (`revealReady`)
     before scrolling to a deep-linked section.
-  - Sections in order: `LyricsDisplaySection` (4 live pickers, a link to
-    transliteration settings, on the mobile shell the link to
+  - Sections in order: `LyricsDisplaySection` (a link to
+    `LyricsStylePage`, 4 live pickers, a link to transliteration settings, on the mobile shell the link to
     `LyricsNowPlayingPage`, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
     switch, `lyrics.local_first` picker, `SoonRow` auto-save),
     `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`

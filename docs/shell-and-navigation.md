@@ -353,7 +353,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
   desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; on the phone
   also "Hide lyrics" / "Show lyrics" (no Hide with nothing playing) and
-  "Lyrics style…", which opens `LyricsNowPlayingPage` over Now Playing; go-to rows
+  "Lyrics in Now Playing…", which opens `LyricsNowPlayingPage` over Now Playing; go-to rows
   close Now Playing via `beforeNavigate`. It always opens: without the song's
   data within a second it holds only the rows that need none, and a player
   collapsed during the wait gets no menu.

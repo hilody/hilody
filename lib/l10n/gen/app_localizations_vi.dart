@@ -7937,6 +7937,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsChatGapLeft(int seconds) {
+    return '$seconds giây';
+  }
+
+  @override
+  String lyricsChatAgain(int count) {
+    return 'Hát lại lần $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
@@ -7955,7 +7965,39 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsOpenScreen => 'Mở màn lời';
 
   @override
-  String get lyricsPlaceRow => 'Kiểu lời…';
+  String get lyricsPlaceRow => 'Lời ở Đang phát…';
+
+  @override
+  String get lyricsStyleSetting => 'Kiểu lời';
+
+  @override
+  String get lyricsStyleBuiltIn => 'Có sẵn';
+
+  @override
+  String get lyricsStyleList => 'Danh sách';
+
+  @override
+  String get lyricsStyleListDesc =>
+      'Các câu xếp thành danh sách, câu đang hát sáng lên.';
+
+  @override
+  String get lyricsStyleChat => 'Chat hai phía';
+
+  @override
+  String get lyricsStyleChatDesc =>
+      'Mỗi câu một bong bóng, đổi phía theo từng khổ.';
+
+  @override
+  String get lyricsStyleReply => 'Câu dịch là tin trả lời';
+
+  @override
+  String get lyricsStyleReplyDesc =>
+      'Không áp dụng khi bản dịch đang ở kiểu Thay dòng.';
+
+  @override
+  String lyricsStyleUsing(String name) {
+    return 'Đang dùng $name.';
+  }
 
   @override
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
@@ -8174,6 +8216,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsAlign => 'Căn lời';
+
+  @override
+  String get lyricsSettingsAlignStyle => 'Theo kiểu lời';
+
+  @override
+  String get lyricsSettingsAlignCaption =>
+      'Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.';
 
   @override
   String get lyricsSettingsAlignStart => 'Trái';

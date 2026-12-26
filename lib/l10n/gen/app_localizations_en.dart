@@ -8745,6 +8745,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lyricsChatGapLeft(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String lyricsChatAgain(int count) {
+    return 'Sung again, time $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Instrumental break';
 
   @override
@@ -8763,7 +8773,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsOpenScreen => 'Open lyrics screen';
 
   @override
-  String get lyricsPlaceRow => 'Lyrics style…';
+  String get lyricsPlaceRow => 'Lyrics in Now Playing…';
+
+  @override
+  String get lyricsStyleSetting => 'Lyrics style';
+
+  @override
+  String get lyricsStyleBuiltIn => 'Built in';
+
+  @override
+  String get lyricsStyleList => 'List';
+
+  @override
+  String get lyricsStyleListDesc =>
+      'The lines stack as a list and the line being sung lights up.';
+
+  @override
+  String get lyricsStyleChat => 'Two-sided chat';
+
+  @override
+  String get lyricsStyleChatDesc =>
+      'Each line is a bubble, changing sides with every stanza.';
+
+  @override
+  String get lyricsStyleReply => 'Translation as a reply';
+
+  @override
+  String get lyricsStyleReplyDesc =>
+      'Not used when the translation replaces the line.';
+
+  @override
+  String lyricsStyleUsing(String name) {
+    return 'Using $name.';
+  }
 
   @override
   String get lyricsHiddenNotice =>
@@ -8984,6 +9026,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsAlign => 'Lyrics alignment';
+
+  @override
+  String get lyricsSettingsAlignStyle => 'Follow lyrics style';
+
+  @override
+  String get lyricsSettingsAlignCaption =>
+      'Follow lyrics style: Two-sided chat uses both sides, other styles align left.';
 
   @override
   String get lyricsSettingsAlignStart => 'Left';

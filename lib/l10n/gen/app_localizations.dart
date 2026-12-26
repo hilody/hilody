@@ -11502,6 +11502,18 @@ abstract class AppLocalizations {
   /// **'Seek to {time}'**
   String lyricsSeekHint(String time);
 
+  /// No description provided for @lyricsChatGapLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String lyricsChatGapLeft(int seconds);
+
+  /// No description provided for @lyricsChatAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sung again, time {count}'**
+  String lyricsChatAgain(int count);
+
   /// No description provided for @lyricsGapLabel.
   ///
   /// In en, this message translates to:
@@ -11541,8 +11553,62 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceRow.
   ///
   /// In en, this message translates to:
-  /// **'Lyrics style…'**
+  /// **'Lyrics in Now Playing…'**
   String get lyricsPlaceRow;
+
+  /// No description provided for @lyricsStyleSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics style'**
+  String get lyricsStyleSetting;
+
+  /// No description provided for @lyricsStyleBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built in'**
+  String get lyricsStyleBuiltIn;
+
+  /// No description provided for @lyricsStyleList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get lyricsStyleList;
+
+  /// No description provided for @lyricsStyleListDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The lines stack as a list and the line being sung lights up.'**
+  String get lyricsStyleListDesc;
+
+  /// No description provided for @lyricsStyleChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-sided chat'**
+  String get lyricsStyleChat;
+
+  /// No description provided for @lyricsStyleChatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a bubble, changing sides with every stanza.'**
+  String get lyricsStyleChatDesc;
+
+  /// No description provided for @lyricsStyleReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation as a reply'**
+  String get lyricsStyleReply;
+
+  /// No description provided for @lyricsStyleReplyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used when the translation replaces the line.'**
+  String get lyricsStyleReplyDesc;
+
+  /// No description provided for @lyricsStyleUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {name}.'**
+  String lyricsStyleUsing(String name);
 
   /// No description provided for @lyricsHiddenNotice.
   ///
@@ -11957,6 +12023,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics alignment'**
   String get lyricsSettingsAlign;
+
+  /// No description provided for @lyricsSettingsAlignStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow lyrics style'**
+  String get lyricsSettingsAlignStyle;
+
+  /// No description provided for @lyricsSettingsAlignCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow lyrics style: Two-sided chat uses both sides, other styles align left.'**
+  String get lyricsSettingsAlignCaption;
 
   /// No description provided for @lyricsSettingsAlignStart.
   ///

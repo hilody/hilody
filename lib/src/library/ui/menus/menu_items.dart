@@ -74,7 +74,7 @@ MenuItemSpec hideLyricsRow(
   action: MenuAction.run((context) async => hide(context)),
 );
 
-/// "Lyrics style…" of Now Playing, with [current] as the place in use.
+/// "Lyrics in Now Playing…" of Now Playing, with [current] as the place in use.
 MenuItemSpec lyricsPlaceRow(
   AppLocalizations l10n,
   String current,
