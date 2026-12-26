@@ -235,7 +235,7 @@ in the skin's font at its size; translation and reading grow at most 1.2 times.
 Words must read 4.5 : 1 on the box and on the box at 86 % over black and over
 white (a row over the scene); else they become black or white. On a middle grey
 where neither black nor white can do that, they only have to read on the box,
-and the column and next line are drawn solid. `primary` and `secondary` must
+and the column and next line are drawn solid, the oldest row unfaded. `primary` and `secondary` must
 read 3 : 1 on the box, or are dropped. Faded text (translation, unsung part with
 the hint, oldest row of the column) is made more solid where the skin's colours
 need it. `duotone` colours the portrait by the tones of its own picture (the 4 %,

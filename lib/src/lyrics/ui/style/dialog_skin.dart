@@ -64,7 +64,8 @@ DialogInsets dialogInsets(DialogFrame? frame) {
   return (
     side: side,
     top: math.max(20.0, side),
-    markSide: math.max(16.0, side),
+    // The built-in's mark stands nearer the edge than its words.
+    markSide: side == 18 ? 16 : side,
     markFoot: 6 + lift,
     pageFoot: 4 + lift,
   );

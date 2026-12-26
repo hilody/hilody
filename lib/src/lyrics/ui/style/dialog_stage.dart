@@ -657,7 +657,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ),
         ),
       );
-      if (taken == _columnLines - 1) {
+      // A row drawn solid has no contrast to spare for a fade.
+      if (taken == _columnLines - 1 && drawing.rowAlpha(scheme) < 1) {
         row = Opacity(
           opacity: widget.look.drawing.oldestRow(scheme),
           child: row,

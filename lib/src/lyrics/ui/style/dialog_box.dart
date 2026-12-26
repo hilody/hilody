@@ -528,7 +528,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
             .copyWith(
               fontSize: nameSize,
               height: 26 / nameSize,
-              letterSpacing: 0,
+              letterSpacing: drawing.skin == null ? null : 0,
               fontWeight: drawing.skin == null
                   ? FontWeight.w700
                   : drawing.type.weight,
