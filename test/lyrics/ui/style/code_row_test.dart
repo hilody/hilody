@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
@@ -15,6 +16,8 @@ import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,39 +67,63 @@ void main() {
     double textScale = 1,
     bool hint = false,
     bool still = false,
+    bool replace = false,
+    List<LyricLine>? lines,
+    LineReading? reading,
+    ValueListenable<KLocateSide>? browsing,
+    ValueListenable<bool>? shown,
   }) async {
+    final rows = lines ?? _lines;
     host = LyricsUiHost(
       extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
     );
     if (hint) {
       await host.container.read(lyricsHintProvider.notifier).set(true);
     }
-    final look = CodeLyricsLook(_lines);
+    final look = CodeLyricsLook(rows);
+    if (browsing != null) {
+      look.attach(
+        active: active,
+        scroll: active,
+        clock: clock,
+        browsing: browsing,
+        follow: () {},
+      );
+    }
+    final body = SingleChildScrollView(
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++)
+            LyricsLine(
+              index: i,
+              line: rows[i],
+              active: active,
+              onTap: () => taps.add(i),
+              size: 25,
+              dim: LyricsDim.light,
+              align: LyricsAlign.start,
+              look: look,
+              trackId: const TrackId(1),
+              column: width,
+              translation: translation == null || i != 0
+                  ? null
+                  : LineTranslation(text: translation, replace: replace),
+              reading: i == 0 ? reading : null,
+              clock: clock,
+            ),
+        ],
+      ),
+    );
     await host.pump(
       tester,
-      SingleChildScrollView(
-        child: Column(
-          children: [
-            for (var i = 0; i < _lines.length; i++)
-              LyricsLine(
-                index: i,
-                line: _lines[i],
-                active: active,
-                onTap: () => taps.add(i),
-                size: 25,
-                dim: LyricsDim.light,
-                align: LyricsAlign.start,
-                look: look,
-                trackId: const TrackId(1),
-                column: width,
-                translation: translation == null || i != 0
-                    ? null
-                    : LineTranslation(text: translation),
-                clock: clock,
-              ),
-          ],
-        ),
-      ),
+      shown == null
+          ? body
+          : ValueListenableBuilder(
+              valueListenable: shown,
+              child: body,
+              builder: (context, on, child) =>
+                  TickerMode(enabled: on, child: child!),
+            ),
       size: Size(width, 900),
       textScale: textScale,
       disableAnimations: still,
@@ -350,8 +377,10 @@ void main() {
       expect(box.height, room);
       // Nobody sees the page: the caret does not blink.
       final on = sweep(tester, 0).caret!.on;
-      await tester.pump(const Duration(seconds: 2));
-      expect(on.value, isTrue);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 530));
+        expect(on.value, isTrue, reason: '$room $scale $i');
+      }
       if (room > 200) {
         final translation = find.textContaining('Cô ấy', findRichText: true);
         expect(tester.getRect(translation).bottom, lessThan(box.bottom));
@@ -565,5 +594,112 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       }
     }
+  });
+
+  testWidgets('while the user scrolls, a line to come shows and seeks', (
+    tester,
+  ) async {
+    final browsing = ValueNotifier(KLocateSide.none);
+    addTearDown(browsing.dispose);
+    await pump(tester, browsing: browsing);
+    active.value = 0;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 2), 0);
+    browsing.value = KLocateSide.below;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 2), 0.8);
+    await tester.tap(row(2));
+    expect(taps, [2]);
+    browsing.value = KLocateSide.none;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 2), 0);
+    await tester.tap(row(2), warnIfMissed: false);
+    expect(taps, [2]);
+  });
+
+  testWidgets('the quote marks of the words are drawn as the other pair', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(
+      find.textContaining('She said “go”', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a replacing translation is the words, the line a comment; a '
+      'reading is a comment too', (tester) async {
+    await pump(
+      tester,
+      translation: 'Cô ấy bảo đi',
+      replace: true,
+      reading: const LineReading(text: 'shi sed go'),
+    );
+    final words = find.descendant(
+      of: within(0, KTextSweep),
+      matching: find.textContaining('Cô ấy bảo đi', findRichText: true),
+    );
+    expect(words, findsOneWidget);
+    for (final comment in ['// She said "go"', '// shi sed go']) {
+      expect(find.textContaining(comment, findRichText: true), findsOneWidget);
+    }
+    expect(find.textContaining('// Cô ấy', findRichText: true), findsNothing);
+  });
+
+  testWidgets('right to left words and words with readings above them take a '
+      'row of their own', (tester) async {
+    for (final (text, reading) in [
+      ('اللي فات', null),
+      ('漢字', const LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'か')])),
+    ]) {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        lines: [LyricLine(Duration.zero, text)],
+        reading: reading,
+      );
+      active.value = 0;
+      await tester.pumpAndSettle();
+      final head = find.textContaining('.', findRichText: true).first;
+      expect(
+        tester.getRect(within(0, KTextSweep).first).top,
+        greaterThanOrEqualTo(tester.getRect(head).bottom - 1),
+        reason: text,
+      );
+      expect(find.bySemanticsLabel(text), findsOneWidget);
+      semantics.dispose();
+      active.value = -1;
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a covered view blinks no caret', (tester) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await pump(tester, shown: shown);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    shown.value = false;
+    await tester.pump();
+    final on = sweep(tester, 2).caret!.on;
+    final first = on.value;
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 530));
+      expect(on.value, first, reason: '$i');
+    }
+  });
+
+  testWidgets('the code grows no further than to 130 %', (tester) async {
+    await pump(tester, textScale: 2);
+    final head = tester
+        .widgetList<Text>(within(0, Text))
+        .map((t) => t.textSpan)
+        .whereType<TextSpan>()
+        .expand((t) => [t, ...?t.children?.whereType<TextSpan>()])
+        .firstWhere((t) => t.children?.length == 4);
+    expect(
+      const TextScaler.linear(2).scale(head.style!.fontSize!),
+      closeTo(25 * 0.56 * 1.3, 0.01),
+    );
   });
 }
