@@ -29,6 +29,7 @@ void main() {
     List<LyricLine>? lines,
     double foot = 0,
     String? translated,
+    List<LyricWord> words = const [],
   }) async {
     final song = lines ?? _lines;
     final host = LyricsUiHost(
@@ -76,7 +77,7 @@ void main() {
                   rtl: null,
                   locale: null,
                   position: null,
-                  words: const [],
+                  words: words,
                 ),
               ),
             ),
@@ -127,6 +128,33 @@ void main() {
     expect(tester.getRect(rows).right, lessThanOrEqualTo(box.right - 46));
     expect(tester.getRect(rows).bottom, lessThanOrEqualTo(box.bottom - 18));
     expect(tester.widget<Text>(find.textContaining('abc abc')).maxLines, 2);
+  });
+
+  testWidgets('the page number stands clear of the line inside the frame', (
+    tester,
+  ) async {
+    final text = List.filled(40, 'abc').join(' ');
+    await pump(
+      tester,
+      index: 0,
+      room: 141,
+      foot: 24,
+      lines: [LyricLine(const Duration(seconds: 5), text)],
+      translated: 'xyz',
+      words: [
+        LyricWord(
+          const Duration(seconds: 5),
+          const Duration(seconds: 8),
+          0,
+          text.length,
+        ),
+      ],
+    );
+    // The line inside the frame is 7 from its edge.
+    expect(
+      tester.getRect(find.byKey(dialogPageKey)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byKey(dialogBoxKey)).bottom - 8),
+    );
   });
 
   testWidgets('a low row has no picture or name, one row of words and one of '
