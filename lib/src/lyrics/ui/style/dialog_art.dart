@@ -30,9 +30,9 @@ class DialogScene extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final side = math.max(box.maxWidth, box.maxHeight);
+    return KAreaBuilder(
+      builder: (context, area) {
+        final side = math.max(area.width, area.height);
         if (side <= 0) return const SizedBox.shrink();
         return ClipRect(
           child: Stack(
@@ -49,7 +49,7 @@ class DialogScene extends StatelessWidget {
                   // Cells across the area, not across the square.
                   decodePixels: wide
                       ? null
-                      : (_sceneCells * side / box.maxWidth).round(),
+                      : (_sceneCells * side / area.width).round(),
                   filterQuality: FilterQuality.none,
                   blurSigma: wide ? _blur : null,
                 ),

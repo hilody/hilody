@@ -55,6 +55,7 @@ class KRubyText extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.strutStyle,
+    this.trailing,
   });
 
   /// Ratio of ruby font size to the reading line scale (`0.84 * readingScale`).
@@ -89,13 +90,16 @@ class KRubyText extends StatelessWidget {
   final TextOverflow? overflow;
   final StrutStyle? strutStyle;
 
+  /// Drawn right after [text], on its last row, in a style of its own.
+  final TextSpan? trailing;
+
   @override
   Widget build(BuildContext context) {
     final defaultTextStyle = DefaultTextStyle.of(context);
     final mergedBase = defaultTextStyle.style.merge(style);
     final effectiveLocale = locale ?? mergedBase.locale;
     final valid = _sanitizeSpans(spans, text);
-    if (valid.isEmpty) {
+    if (valid.isEmpty && trailing == null) {
       final plainStyle = effectiveLocale == null
           ? style
           : (style ?? const TextStyle()).copyWith(locale: effectiveLocale);
@@ -150,7 +154,7 @@ class KRubyText extends StatelessWidget {
     final valid = _sanitizeSpans(spans, text);
     final scaler = MediaQuery.textScalerOf(context);
     final align = textAlign ?? defaults.textAlign;
-    if (valid.isEmpty) {
+    if (valid.isEmpty && trailing == null) {
       return _layOut(
         context,
         TextSpan(
@@ -257,6 +261,7 @@ class KRubyText extends StatelessWidget {
     if (cursor < text.length) {
       children.add(TextSpan(text: text.substring(cursor)));
     }
+    if (trailing != null) children.add(trailing!);
     return children;
   }
 

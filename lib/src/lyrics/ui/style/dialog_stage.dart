@@ -11,6 +11,8 @@ import '../../../playback/state/track_info_providers.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
+import '../../state/reading/lyrics_reading_provider.dart';
+import '../../state/reading/reading_prefs_provider.dart';
 import '../../state/translation/translation_providers.dart';
 import '../../state/translation/translation_view.dart';
 import '../lyric_sweep.dart';
@@ -65,12 +67,21 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   /// The measure of the box, kept while nothing it is made from changes.
   (Object?, DialogFit)? _fit;
 
+  /// What [_height] was taken for, readings aside.
+  Object? _room;
+
   /// The height of the box, held while the log is open: the list must not move
   /// under a finger.
   double? _height;
 
   /// The finger on the column, passed to the list.
   Drag? _drag;
+
+  /// The button has focus only so that Esc is heard.
+  bool _tookFocus = false;
+
+  /// The log, made once for a height: a new line must not build it again.
+  (double, Widget)? _list;
 
   LyricsStage get _stage => widget.stage;
 
@@ -83,6 +94,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   @override
   void didUpdateWidget(DialogStage old) {
     super.didUpdateWidget(old);
+    _list = null;
     if (old.stage.paused != _stage.paused) {
       old.stage.paused.removeListener(_onOpen);
       _stage.paused.addListener(_onOpen);
@@ -96,11 +108,21 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     super.dispose();
   }
 
-  /// Esc reaches the stage only from a node inside it.
+  /// Esc reaches the stage only from a node inside it. Focus taken for that
+  /// is given back when the log closes, and never taken from a text field.
   void _onOpen() {
-    if (!_stage.paused.value) return;
+    if (!_stage.paused.value) {
+      if (_tookFocus && _button.hasPrimaryFocus) {
+        _button.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+      }
+      _tookFocus = false;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _stage.paused.value) _button.requestFocus();
+      if (!mounted || !_stage.paused.value || textInputFocused()) return;
+      if (_button.hasPrimaryFocus) return;
+      _tookFocus = true;
+      _button.requestFocus();
     });
   }
 
@@ -129,11 +151,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _stage.backToLine();
         },
-        child: LayoutBuilder(
-          builder: (context, box) => ValueListenableBuilder<int>(
+        child: KAreaBuilder(
+          builder: (context, area) => ValueListenableBuilder<int>(
             valueListenable: _stage.activeLine,
             builder: (context, active, _) =>
-                _layers(context, box.biggest, active, open),
+                _layers(context, area, active, open),
           ),
         ),
       ),
@@ -174,7 +196,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     );
     final chrome = dialogChrome(face);
     final textWidth = math.max(1.0, boxWidth - chrome.width);
-    final rise = face.rise(big: big);
+    final rise = face.rise(big: big, scaler: scaler);
     final nextHeight = math.max(32.0, scaler.scale(13) * 1.4 + 14);
     final boxBottom = nextHeight + KSpace.x4;
 
@@ -182,20 +204,26 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final view = layout == null || trackId == null
         ? null
         : ref.watch(trackTranslationProvider(trackId));
-    final translated = layout != null && !layout.replace;
+    // In place of the words, a translation leaves the original a small row.
+    final translated = layout != null;
 
-    final key = (
+    final room = (
       textWidth,
       textSize,
       scaler,
       area.height,
       translated,
-      stage.readings,
       stage.readingSize,
       MediaQuery.boldTextOf(context),
     );
-    if (_fit?.$1 != key) {
+    // Readings that arrive do not move the box under an open log.
+    if (_room != room) {
+      _room = room;
       _height = null;
+    }
+    final expects = _expectsReading();
+    final key = (room, stage.readings, expects);
+    if (_fit?.$1 != key) {
       _fit = (
         key,
         dialogFit(
@@ -209,7 +237,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             final reading = stage.reading(i);
             return reading != null && reading.hasText ? reading.text : null;
           },
+          ruby: (i) => stage.reading(i)?.hasRuby ?? false,
           translated: translated,
+          minReadingRows: expects ? 1 : 0,
           width: textWidth,
           maxHeight: math.max(
             0,
@@ -276,12 +306,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final side = (area.width - boxWidth) / 2 + KSpace.x1;
     final listRight = low ? _lowSide : 0.0;
     stage.onHeight(listHeight);
+    if (_list?.$1 != listHeight) _list = (listHeight, widget.list(listHeight));
 
     final line = shown >= 0 ? lines[shown] : const LyricLine(Duration.zero, '');
     final l10n = AppLocalizations.of(context);
-    final words = said.translation == null
-        ? said.text
-        : '${said.text}, ${said.translation}';
+    final words = [?said.above, said.text, ?said.translation].join(', ');
 
     Widget faded({required bool visible, required Widget child}) =>
         AnimatedOpacity(
@@ -311,7 +340,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           bottom: listBottom,
           left: 0,
           right: listRight,
-          child: faded(visible: open, child: widget.list(listHeight)),
+          child: faded(visible: open, child: _list!.$2),
         ),
         // Stays in the tree while the log is open: a drag that began on it is
         // still being passed on.
@@ -385,6 +414,19 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         ),
       ],
     );
+  }
+
+  /// A line of reading is set to show: its row is kept before it arrives.
+  bool _expectsReading() {
+    final id = _stage.trackId;
+    final lang = ref.watch(
+      lyricsReadingLangProvider((trackId: id, lyrics: _stage.lyrics)),
+    );
+    if (lang == null) return false;
+    final prefs = id == null
+        ? ref.watch(globalReadingPrefsProvider)
+        : ref.watch(readingPrefsProvider((id, lang.bcp47))).value;
+    return prefs?.showsText(lang) ?? false;
   }
 
   /// What the box says for line [index], -1 being before the first.
@@ -473,7 +515,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       final text = _text(i, view);
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
+        textDirection: lyricDirectionOf(text) ?? TextDirection.ltr,
         textScaler: scaler,
         maxLines: 2,
       )..layout(maxWidth: math.max(1, width - 2 * KSpace.x3));
@@ -500,6 +542,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
               child: Text(
                 text,
                 style: style,
+                textDirection: lyricDirectionOf(text),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -523,18 +566,14 @@ class _DialogStageState extends ConsumerState<DialogStage> {
 
   /// A drag or a wheel on a row of the column scrolls the log under it.
   Widget _passedOn(Widget row) {
-    void wheel(PointerEvent event, double delta) {
-      final scroll = _stage.scroll;
-      if (!scroll.hasClients) return;
-      _stage.onPointerInput(event);
-      scroll.position.pointerScroll(delta);
-    }
-
+    // A trackpad pan is a drag of the detector below, flung like any other.
     return Listener(
       onPointerSignal: (event) {
-        if (event is PointerScrollEvent) wheel(event, event.scrollDelta.dy);
+        final scroll = _stage.scroll;
+        if (event is! PointerScrollEvent || !scroll.hasClients) return;
+        _stage.onPointerInput(event);
+        scroll.position.pointerScroll(event.scrollDelta.dy);
       },
-      onPointerPanZoomUpdate: (event) => wheel(event, -event.panDelta.dy),
       child: GestureDetector(
         // The list moves as far as the finger, the slop included.
         dragStartBehavior: DragStartBehavior.down,

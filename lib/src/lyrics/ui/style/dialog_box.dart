@@ -19,6 +19,7 @@ import 'chat_row.dart' show lyricGapSeconds;
 const Key dialogBoxKey = ValueKey('dialog-box');
 const Key dialogPageKey = ValueKey('dialog-page');
 const Key dialogMarkKey = ValueKey('dialog-mark');
+const Key dialogFocusKey = ValueKey('dialog-focus');
 
 /// The widest the box may be.
 const double dialogMaxWidth = 620;
@@ -104,15 +105,16 @@ class DialogSaid {
   );
 }
 
-/// The rows of words a line takes at [width], and the height of one.
+/// The rows of words a line takes at [width], and the height of the tallest.
 ({int rows, double row}) dialogRows(
   BuildContext context,
   KRubyText line, {
   required double width,
 }) {
   final painter = line.painter(context, maxWidth: width);
-  final rows = math.max(1, painter.computeLineMetrics().length);
-  final row = painter.height / rows;
+  final metrics = painter.computeLineMetrics();
+  final rows = math.max(1, metrics.length);
+  final row = metrics.fold(0.0, (tall, line) => math.max(tall, line.height));
   painter.dispose();
   return (rows: rows, row: row);
 }
@@ -133,6 +135,8 @@ DialogFit dialogFit(
   required KRubyText Function(int index) line,
   required String? Function(int index) reading,
   required bool translated,
+  bool Function(int index)? ruby,
+  int minReadingRows = 0,
   required double width,
   required double maxHeight,
   int maxRows = _rows,
@@ -144,14 +148,21 @@ DialogFit dialogFit(
   ]..sort((a, b) => lines[b].text.length.compareTo(lines[a].text.length));
   var rows = math.min(2, maxRows);
   var row = 0.0;
-  var readingRows = 0;
+  var readingRows = math.min(minReadingRows, maxSubRows);
   final sub = dialogSubStyle(context);
   final scaler = MediaQuery.textScalerOf(context);
   var wordsFull = false;
-  for (final i in longest.take(dialogMeasured)) {
+  // Rows with furigana are taller: one of them is measured, however short.
+  final measuredLines = longest.take(dialogMeasured).toList();
+  var annotated = ruby == null ? null : longest.where(ruby).firstOrNull;
+  if (annotated != null && !measuredLines.contains(annotated)) {
+    measuredLines.last = annotated;
+  }
+  for (final i in measuredLines) {
     final text = reading(i);
     final readingDone = text == null || readingRows >= maxSubRows;
-    if (wordsFull && readingDone) continue;
+    if (wordsFull && readingDone && i != annotated) continue;
+    if (i == annotated) annotated = null;
     final measured = dialogRows(context, line(i), width: width);
     rows = math.max(rows, math.min(measured.rows, maxRows));
     row = math.max(row, measured.row);
@@ -216,9 +227,19 @@ class DialogFace {
       ? _bigSide
       : _side;
 
-  /// How far the picture and the name stand above the frame.
-  double rise({required bool big}) =>
+  /// The name grows with the text; it sits [_nameSink] into the frame.
+  static double nameHeight(TextScaler scaler) => scaler.scale(14) * 26 / 14;
+  static const double _nameSink = 12;
+
+  /// How far the picture stands above the frame.
+  double _pictureRise({required bool big}) =>
       picture == null || inside ? 14 : side(big: big) - (big ? 10 : 14);
+
+  /// The room above the frame, for the picture and the name.
+  double rise({required bool big, required TextScaler scaler}) => math.max(
+    _pictureRise(big: big),
+    (nameHeight(scaler) - _nameSink).ceilToDouble(),
+  );
 }
 
 /// Room of the frame around its words, [width] wide, with [face].
@@ -250,6 +271,7 @@ class DialogBox extends ConsumerStatefulWidget {
     this.onTap,
     this.label,
     this.pending = false,
+    this.scrolls = true,
   });
 
   final DialogSaid said;
@@ -282,6 +304,10 @@ class DialogBox extends ConsumerStatefulWidget {
   final String? label;
   final bool pending;
 
+  /// Words too tall scroll inside; else they end in an ellipsis and every
+  /// drag is left to what is around the box.
+  final bool scrolls;
+
   @override
   ConsumerState<DialogBox> createState() => _DialogBoxState();
 }
@@ -293,6 +319,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
 
   /// The line (or the page) is sung to its end.
   bool _ended = false;
+
+  /// The keyboard stands on the box.
+  bool _focused = false;
 
   @override
   void initState() {
@@ -357,7 +386,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final scheme = theme.colorScheme;
     final face = widget.face;
     final big = widget.big;
-    final rise = face.rise(big: big);
+    final scaler = MediaQuery.textScalerOf(context);
+    final rise = face.rise(big: big, scaler: scaler);
     final side = face.side(big: big);
     final picture = face.picture;
     final inside = face.inside && picture != null;
@@ -399,7 +429,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         if (picture != null)
           Positioned(
             left: inside ? 16 : 10,
-            top: inside ? rise + _padding.top : 0,
+            top: inside
+                ? rise + _padding.top
+                : rise - face._pictureRise(big: big),
             child: AnimatedOpacity(
               opacity: widget.showPicture ? 1 : 0,
               duration: still ? Duration.zero : KMotion.lineFade,
@@ -409,9 +441,10 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         Positioned(
           left: picture == null || inside ? 14 : side + 18,
           right: 14,
-          top: rise - 14,
+          top: 0,
+          height: rise + DialogFace._nameSink,
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: Alignment.bottomLeft,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.primary,
@@ -461,18 +494,65 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     // The frame reads as one; its parts are pictures of what the label says.
     box = ExcludeSemantics(child: box);
     final onTap = widget.onTap;
-    if (onTap == null) return box;
+    if (onTap == null) {
+      if (said.gap == null) return box;
+      return Semantics(
+        container: true,
+        label: AppLocalizations.of(context).lyricsGapLabel,
+        child: box,
+      );
+    }
     return Semantics(
       container: true,
       button: true,
       label: widget.label,
       onTap: onTap,
       onTapHint: AppLocalizations.of(context).lyricsDialogReplay,
-      child: InkWell(
+      // The picture above the frame takes the tap too.
+      child: GestureDetector(
         onTap: onTap,
         excludeFromSemantics: true,
-        borderRadius: KRadius.lg,
-        child: box,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            box,
+            // Above the frame: ink under it would not be seen.
+            Positioned.fill(
+              top: rise,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  excludeFromSemantics: true,
+                  borderRadius: KRadius.lg,
+                  hoverColor: scheme.onSurface.withValues(alpha: .08),
+                  highlightColor: scheme.onSurface.withValues(alpha: .16),
+                  focusColor: Colors.transparent,
+                  onFocusChange: (focused) =>
+                      setState(() => _focused = focused),
+                ),
+              ),
+            ),
+            if (_focused &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional)
+              Positioned(
+                left: -4,
+                right: -4,
+                top: rise - 4,
+                bottom: -4,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: dialogFocusKey,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: scheme.primary, width: 2),
+                      borderRadius: const BorderRadius.all(Radius.circular(22)),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -517,8 +597,15 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     ];
     final text = said.text.substring(page.from, page.to);
     final direction = lyricDirectionOf(said.text);
+    final cut = !widget.scrolls && !paged;
     Widget words = ruby.isEmpty
-        ? Text(text, style: style, textDirection: direction)
+        ? Text(
+            text,
+            style: style,
+            textDirection: direction,
+            maxLines: cut ? fit.rows : null,
+            overflow: cut ? TextOverflow.ellipsis : null,
+          )
         : KRubyText(
             text,
             spans: ruby,
@@ -549,8 +636,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       overflow: TextOverflow.ellipsis,
       textDirection: direction,
     );
+    final above = said.above;
     final added = [
-      if (said.above case final above?) small(above),
       if (said.reading case final reading?) small(reading),
       if (said.translation case final translation?)
         small(translation, direction: said.rtl ? TextDirection.rtl : null)
@@ -561,6 +648,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (above != null) small(above),
         words,
         if (added.isNotEmpty) const SizedBox(height: _subGap),
         ...added,
@@ -570,7 +658,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     return SingleChildScrollView(
       key: ValueKey(said.text),
       primary: false,
-      physics: const _ScrollsWhenLonger(),
+      physics: widget.scrolls
+          ? const _ScrollsWhenLonger()
+          : const NeverScrollableScrollPhysics(),
       child: column,
     );
   }

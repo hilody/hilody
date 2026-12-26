@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/duration_clock.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
-import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyric_clock.dart';
@@ -55,7 +54,7 @@ class RouteLyricsLook extends LyricsStyleLook {
   final List<LyricLine> lines;
   final LyricsSpec? skin;
   late final List<LyricRow> _rows = lyricRows(lines);
-  late final List<Duration?> _ends = lyricLineEnds(lines);
+  late final List<Duration?> _ends = routeLegEnds(lines, _rows);
   RouteTrain? _train;
 
   @override
@@ -83,6 +82,16 @@ class RouteLyricsLook extends LyricsStyleLook {
 
   @override
   bool get marksPast => true;
+
+  /// A short stretch without words belongs to the leg of the line before it.
+  @override
+  int shownLine(int index) {
+    var i = index;
+    while (i >= 0 && i < _rows.length && _rows[i].hidden) {
+      i--;
+    }
+    return i;
+  }
 
   int _next(int index) => _rows.indexWhere((r) => !r.hidden, index + 1);
 
@@ -150,6 +159,7 @@ class RouteLyricsLook extends LyricsStyleLook {
   }) => _train = RouteTrain(
     lines: lines,
     rows: _rows,
+    ends: _ends,
     active: active,
     scroll: scroll,
     clock: clock,
@@ -243,8 +253,9 @@ class RouteLyricsLook extends LyricsStyleLook {
 
   @override
   LyricRange? deckSpan(int index) {
-    final end = _legEnd(index);
-    return end == null ? null : (from: lines[index].time, to: end);
+    final at = shownLine(index);
+    final end = _legEnd(at);
+    return end == null ? null : (from: lines[at].time, to: end);
   }
 
   /// The leg takes its room first, then the next line when there is some
@@ -254,7 +265,7 @@ class RouteLyricsLook extends LyricsStyleLook {
     const main = SungLineRow.line;
     final room = card.room;
     final others = deckOthersHeight(context, card);
-    final after = lines.skip(card.index + 1).where((l) => !l.isGap).firstOrNull;
+    final after = lines.skip(card.at + 1).where((l) => !l.isGap).firstOrNull;
     final nextHeight = SungLineRow.deckNext.heightIn(context);
     final used = main.heightIn(context) + others;
     final leg = used + _legHeight <= room + 1e-6;
@@ -280,8 +291,10 @@ class RouteLyricsLook extends LyricsStyleLook {
                   key: deckLegKey,
                   size: const Size(double.infinity, _legHeight),
                   painter: RouteLegPainter(
-                    line: card.line,
-                    end: _legEnd(card.index),
+                    line: card.at < 0 || card.at >= lines.length
+                        ? null
+                        : lines[card.at],
+                    end: _legEnd(card.at),
                     position: card.position,
                     scheme: scheme,
                   ),

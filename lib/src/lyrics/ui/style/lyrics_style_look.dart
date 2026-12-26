@@ -340,6 +340,9 @@ abstract class LyricsStyleLook {
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);
 
+  /// Whether lines without times have rows of this style's own.
+  bool get ownPlainRows => false;
+
   /// The row of one line of lyrics without times; null leaves them plain text.
   Widget? plainRow({
     required int index,
@@ -367,6 +370,10 @@ abstract class LyricsStyleLook {
   /// of one line of words.
   double extent(int? index, double line, TextScaler scaler) => line;
 
+  /// The line that stands as the sung one while line [index] is the current
+  /// one.
+  int shownLine(int index) => index;
+
   /// The clock runs for every line, word times or not.
   bool get clocksEveryLine => false;
 
@@ -378,13 +385,16 @@ abstract class LyricsStyleLook {
   bool get deckLabelYields => false;
 
   /// The line the card shows while line [index] is the current one.
-  int deckLine(int index) => index;
+  int deckLine(int index) => shownLine(index);
 
   /// The card drops what it can.
   bool deckBare(bool big) => false;
 
   /// A stretch the card's clock also runs over.
   LyricRange? deckSpan(int index) => null;
+
+  /// The card's clock runs with animations off too.
+  bool get deckClocksStill => false;
 
   /// The card under its label.
   Widget deckBody(BuildContext context, LyricsDeckCard card);

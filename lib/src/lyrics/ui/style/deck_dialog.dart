@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/state/track_info_providers.dart';
 import '../../domain/lyric_speaker.dart';
+import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import 'dialog_art.dart';
 import 'dialog_box.dart';
@@ -46,9 +47,16 @@ class DialogDeck extends ConsumerWidget {
       final end = look.ends[at];
       gap = end == null ? null : (start: card.lines[at].time, end: end);
     } else {
-      gap = card.lines.isEmpty
-          ? null
-          : (start: Duration.zero, end: card.lines.first.time);
+      // As on the lyrics screen, a short wait shows nothing.
+      gap =
+          card.lines.isNotEmpty &&
+              lyricGapShown(
+                const [LyricLine(Duration.zero, '')],
+                [card.lines.first.time],
+                0,
+              )
+          ? (start: Duration.zero, end: card.lines.first.time)
+          : null;
     }
     final translated = card.translated;
     final replace = card.replace && translated != null;
@@ -65,7 +73,10 @@ class DialogDeck extends ConsumerWidget {
           );
     final size = dialogTextSize(0);
     final chrome = dialogChrome(face);
-    final rise = face.rise(big: card.big);
+    final rise = face.rise(
+      big: card.big,
+      scaler: MediaQuery.textScalerOf(context),
+    );
     final room = math.max(0.0, card.room - rise - chrome.height);
     final fit = dialogFit(
       context,
@@ -96,6 +107,7 @@ class DialogDeck extends ConsumerWidget {
           running: card.visible && card.index == at,
           big: card.big,
           pending: card.pending,
+          scrolls: false,
         ),
       ),
     );

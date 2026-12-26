@@ -142,11 +142,19 @@ class PlainLyricsView extends ConsumerWidget {
                     (hasCreditItem(lyrics, layout, reading: reading) ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i == lines.length) {
-                    return LyricsCreditLine(
-                      sourceName: lyrics.online?.providerName,
-                      translatedTrack: layout == null ? null : id,
-                      readingSource: reading?.source,
-                      centered: align == LyricsAlign.center,
+                    // A style whose rows run to the edges of the list leaves
+                    // the margin of this line to it.
+                    return Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal:
+                            sidePadding - look.plainPadding(sidePadding),
+                      ),
+                      child: LyricsCreditLine(
+                        sourceName: lyrics.online?.providerName,
+                        translatedTrack: layout == null ? null : id,
+                        readingSource: reading?.source,
+                        centered: align == LyricsAlign.center,
+                      ),
                     );
                   }
                   final line = lines[i];
@@ -163,9 +171,9 @@ class PlainLyricsView extends ConsumerWidget {
                     readingSize: readingSize,
                     locale: lyricsLocale,
                   );
-                  if (styled(null) case final row?) {
+                  if (look.ownPlainRows) {
                     return id == null || layout == null || text.isEmpty
-                        ? row
+                        ? styled(null)!
                         : TranslatedLineScope(
                             trackId: id,
                             line: line,
