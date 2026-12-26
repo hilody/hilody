@@ -236,8 +236,10 @@ in the skin's font at its size; translation and reading grow at most 1.2 times.
 
 `place: stand` is for a picture of the artist the user chose. With only the
 cover of the song (or the note tile) the picture stands above the frame in a
-round ring instead, so a cover is never a blur behind the box. A preview picture
-draws a sample figure, so it stands.
+round ring instead, so a cover is never a blur behind the box. While the artist's picture is
+still looked for, its place stays empty and nothing moves. A preview picture
+draws a sample figure, so it stands, over one slice of the scene with the
+sliding layers moved along.
 
 Words must read 4.5 : 1 on the box and on the box at 86 % over black and over
 white (a row over the scene); else they become black or white. On a middle grey
