@@ -35,6 +35,7 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
@@ -724,6 +725,39 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'the picture of a code skin with end-of-line pictures shows one',
+    (tester) async {
+      await tester.runAsync(() async {
+        for (final font in [LyricsSkinFont.sans, LyricsSkinFont.vt323]) {
+          // The two differ only where the end-of-line picture is drawn.
+          Future<SkinPreviewPngPair> drawnWith(Color colour) =>
+              captureLyricsPreviewPair(
+                LyricsSpec(
+                  kind: LyricsSkinKind.code,
+                  font: font,
+                  code: const LyricsCode(pictures: ['assets/b.png']),
+                ),
+                files: LyricsSceneFiles('art', (_) async => null),
+                decodeArt: (_, _, _) {
+                  final recorder = ui.PictureRecorder();
+                  Canvas(recorder).drawRect(
+                    const Rect.fromLTWH(0, 0, 48, 48),
+                    Paint()..color = colour,
+                  );
+                  return recorder.endRecording().toImage(48, 48);
+                },
+                view: tester.view,
+              );
+          final red = await drawnWith(const Color(0xFFFF0000));
+          final none = await drawnWith(const Color(0x00000000));
+          expect(red.light, isNot(none.light), reason: '$font');
+          expect(red.dark, isNot(none.dark), reason: '$font');
+        }
+      });
+    },
+  );
 
   const dialog = LyricsSpec(
     kind: LyricsSkinKind.dialog,
