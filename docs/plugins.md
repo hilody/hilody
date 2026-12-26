@@ -64,9 +64,8 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   allowed **only** on `streaming` (max 10 distinct), denied on shared-hosting
   bases and country registry suffixes (e.g. `*.co.uk`, `*.com.vn`). A wildcard
   matches exactly one DNS label (`[a-z0-9-]{1,63}`), never apex or deeper labels
-  or trailing `.`. `hostSetCovers(consented, candidate)` allows a plain host
-  under a consented wildcard, while a wildcard is covered only by the same
-  wildcard.
+  or trailing `.`. The declared hosts are information only: an update that
+  adds one is not held back.
 - **Shared seekbar/skin asset checks (`seekbar_*.dart`, `lottie_rules.dart`, `image_header.dart`).**
   Seekbar spec, image header, and Lottie validation helpers stay under
   `lib/src/plugins/domain/package/` for skins (`readSkinPackage`, see
@@ -192,8 +191,7 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   nothing). A job never awaits another `queue.run`.
 - **Rows and tombstones (`PluginRows`, `PluginConfigStore`).** Plugin rows are
   never deleted: removal sets `removed_at`, clears `package_dir`, and deletes
-  `plugin_data`; reinstalling the same id revives the row with empty config and
-  new consent. `updated_at` is monotonic `MAX(now, updated_at + 1)`. Manifests
+  `plugin_data`; reinstalling the same id revives the row with empty config. `updated_at` is monotonic `MAX(now, updated_at + 1)`. Manifests
   cache per `(install_id, updated_at)`. `PluginConfigStore.setValue` validates
   against the effective field (merging user choices for `custom` selects),
   enforces 64 KiB cap, and guards writes so a race with removal changes nothing.
@@ -209,23 +207,21 @@ uses `ref.read` once so container rebuilds never create a second write queue.
 - **Held packages (`HeldPackages`).** `prepareFromRepo`, `prepareFromFile`
   (5 MiB + 1, 10 s read cap), and `prepareFromLink` unpack in isolate, run
   `ScriptChecker` on **every** `src/*.js` (10 s each; unavailable native library
-  refuses package), and verify `catalogMatches` (kind, version, hosts, sha256,
+  refuses package), and verify `catalogMatches` (kind, version, sha256,
   size). Holds at most 2 packages in memory (128-bit token, 10 min TTL) with an
   `InstallSnapshot`; install re-checks `sameAs`, `sameOrigin`, kind rules
   (`translate` <-> `ai-translate` only), and version order under the plugin's
   exclusive `RunGate` lease.
-- **Updates, repair, and restore.** `PluginUpdateAll` prefilters Free-locked
-  streaming plugins and skips entries needing review (catalog or `PluginActivity`
-  flagged) without downloading. Individual `PluginUpdater.update` checks
-  `resolveUpdate` (catalog diff and kind) before download: catalog host
-  expansion returns `InstallRefused(needsReview)` without downloading, and a
-  downloaded package adding unconsented hosts on silent install returns
-  `InstallNeedsReview` (or `InstallRefused(needsReview)` inside the queue) and
-  is never installed silently. `repair` re-downloads repo/link packages
-  (same version requires matching `package_sha256`; file installs use
-  `repairFromFile`). Update all and the restore keep no downloaded package:
-  what needs review comes back as `InstallRefused(needsReview)`. A link
-  plugin's review reads its link again and refuses another plugin id.
+- **Updates, repair, and restore.** An update the user asks for (a row, the
+  plugin page, "update all") installs whatever passes the package checks: there
+  is no review step and nothing updates on its own. A tap on an update row opens
+  the update screen for whoever wants to look first; a file or link package
+  always opens it. `PluginUpdateAll` leaves out Free-locked streaming plugins
+  and refused kind changes. The silent paths (`updateOnly`) write only an
+  installed plugin, so one removed during its download stays removed. `repair`
+  re-downloads repo/link packages (same version requires matching
+  `package_sha256`; file installs use `repairFromFile`); a newer version is
+  installed as an update.
   `pluginRestoreProvider` runs `restorer.restoreAtStartup()`
   via `watchPluginRestore` (`lib/src/screens/plugins/common/restore_trigger.dart`)
   from `StorePage` and `SettingsRootPage` (store open also calls
