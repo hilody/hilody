@@ -21,9 +21,7 @@ const double _valueSize = 16;
 const double _labelLine = 16;
 const double _valueLine = 22;
 
-/// Under the grid's 8 so the longest name of a short fact is whole in a third
-/// of a row of 360.
-const double _tileSide = KSpace.x1 * 1.5;
+const double _tileSide = KSpace.x3;
 
 /// Facts of the current song: one line, or tiles.
 class DeckInfoPage extends KDeckPage {

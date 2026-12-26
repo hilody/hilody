@@ -102,8 +102,9 @@ class _Sentence extends StatelessWidget {
 }
 
 /// The next songs in [height]: as many whole rows as fit, or two that share
-/// it where two of the usual height do not. Under whole rows of the usual height one more runs
-/// on under the system bar, faded from the end of the last whole one.
+/// it where two of the usual height do not. Under whole rows of the usual
+/// height one more runs on under the system bar, faded from the end of the last
+/// whole one.
 class _Songs extends ConsumerWidget {
   const _Songs({required this.next, required this.height, required this.moves});
 

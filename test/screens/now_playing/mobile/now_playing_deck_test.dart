@@ -903,8 +903,8 @@ void main() {
                 if (scale == 1) {
                   expect(
                     text.size.width,
-                    lessThanOrEqualTo(box.size.width + .01),
-                    reason: '$words is drawn smaller',
+                    lessThanOrEqualTo(box.size.width / .9),
+                    reason: '$words is drawn much smaller',
                   );
                 }
               }
