@@ -11529,7 +11529,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsRouteAgain.
   ///
   /// In en, this message translates to:
-  /// **'Time {count} around'**
+  /// **'Sung again, time {count}'**
   String lyricsRouteAgain(int count);
 
   /// No description provided for @lyricsGapLabel.

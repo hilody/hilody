@@ -6290,7 +6290,7 @@
       }
     }
   },
-  "lyricsRouteAgain": "Time {count} around",
+  "lyricsRouteAgain": "Sung again, time {count}",
   "@lyricsRouteAgain": {
     "placeholders": {
       "count": {

@@ -25,7 +25,7 @@
   "@lyricsChatGapLeft": {"placeholders": {"seconds": {"type": "int"}}},
   "lyricsChatAgain": "Sung again, time {count}",
   "@lyricsChatAgain": {"placeholders": {"count": {"type": "int"}}},
-  "lyricsRouteAgain": "Time {count} around",
+  "lyricsRouteAgain": "Sung again, time {count}",
   "@lyricsRouteAgain": {"placeholders": {"count": {"type": "int"}}},
   "lyricsGapLabel": "Instrumental break",
   "lyricsHide": "Hide",

@@ -8762,7 +8762,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lyricsRouteAgain(int count) {
-    return 'Time $count around';
+    return 'Sung again, time $count';
   }
 
   @override
