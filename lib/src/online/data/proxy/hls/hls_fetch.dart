@@ -70,8 +70,7 @@ Future<WholeResult> fetchWhole(
     if (status < 200 || status >= 300) {
       return WholeStatus(status, headerOf(handle.headers, 'retry-after'));
     }
-    final encoding = headerOf(handle.headers, 'content-encoding')?.trim();
-    if (encoding != null && encoding.isNotEmpty && encoding != 'identity') {
+    if (isEncodedBody(handle.headers)) {
       return WholeFailed(refusal(ProxyRefusal.badAnswer));
     }
     final expected = expectedWholeLength(status, handle.headers, cap);

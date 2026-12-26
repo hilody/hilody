@@ -88,6 +88,8 @@ List<Widget> tabBodySlivers(
         sourceName: sourceName,
         tabTitle: title,
         onRetry: onRetry,
+        retryAt: tab.refreshRetryAt,
+        span: tab.refreshSpan,
       ),
     if (body.isEmpty)
       SliverFillRemaining(

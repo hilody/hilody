@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../../../plugins/data/store/plugin_config_store.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../../../plugins/data/store/plugin_storage_store.dart';
@@ -53,19 +51,6 @@ LinkRule linkRuleOf(
   manifestHosts: manifest.hosts.toSet(),
   configValues: [
     ...userEnteredStrings(manifest.config, config),
-    ..._storageStrings(storageJson),
+    ...storageStrings(storageJson, nestedKeys: true),
   ],
 );
-
-/// The string values of a stored storage map (top-level keys left out);
-/// nothing for text that is empty or not a JSON object.
-List<String> _storageStrings(String json) {
-  if (json.isEmpty) return const [];
-  try {
-    final decoded = jsonDecode(json);
-    if (decoded is! Map<String, Object?>) return const [];
-    return userEnteredStrings(const [], decoded).toList();
-  } on FormatException {
-    return const [];
-  }
-}

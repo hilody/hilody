@@ -82,6 +82,21 @@ void main() {
       now: () => clock,
     );
   });
+
+  test('a favorite and its track are written together', () async {
+    await installStreaming(rows);
+    await db.customStatement(
+      'CREATE TRIGGER no_favorite BEFORE INSERT ON playlist_entries '
+      "BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    await expectLater(writer.favorite(id, track('a')), throwsA(anything));
+    expect(await db.select(db.tracks).get(), isEmpty);
+    await db.customStatement('DROP TRIGGER no_favorite');
+    // True only the first time: the song is in the Library after it.
+    expect(await writer.favorite(id, track('a')), isTrue);
+    expect(await writer.favorite(id, track('a')), isFalse);
+    expect(await db.select(db.playlistEntries).get(), hasLength(1));
+  });
   tearDown(() => db.close());
 
   Future<Map<String, Object?>> trackRow(int trackId) async =>

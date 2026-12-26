@@ -313,6 +313,7 @@ Future<void> _saveAsNewPlaylist(
     // so an unknown total counts as cut off.
     final overflow =
         loaded.truncated ||
+        loaded.stoppedEarly ||
         saveCardsExceedCap(loaded.cards, snapshot.tail) ||
         snapshot.total == null ||
         snapshot.total! > maxPagedRows;

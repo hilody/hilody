@@ -44,7 +44,8 @@ class OnlinePlayAction {
   final PlaybackCommands commands;
 
   /// [cards] is the whole queue (`playQueueCards`), [tapped] an index in it.
-  /// [onUpserted] gets card id to track id of the rows just written. [page]
+  /// [onUpserted] gets card id to track id of the rows once the player has
+  /// taken them. [cancelled] is asked after the write: true plays nothing. [page]
   /// is the album, playlist or artist page the play started on; without it
   /// the queue is named after the plugin ([sourceName]).
   Future<OnlinePlayResult> playFrom(
@@ -55,6 +56,7 @@ class OnlinePlayAction {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
+    bool Function()? cancelled,
   }) async {
     // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = requests.begin();
@@ -64,14 +66,8 @@ class OnlinePlayAction {
       count = window.items.length;
       final ids = await writer.upsertCards(installId, window.items);
       // A newer tap (here or in the library) owns the player now.
-      if (!requests.isNewest(request)) return OnlinePlayResult.superseded;
-      try {
-        onUpserted?.call({
-          for (var i = 0; i < ids.length; i++) window.items[i].id: ids[i],
-        });
-      } on Object catch (e) {
-        // The "playing" mark is a nicety: it never stops the play.
-        _log.warning('play mark failed: ${e.runtimeType}');
+      if (!requests.isNewest(request) || (cancelled?.call() ?? false)) {
+        return OnlinePlayResult.superseded;
       }
       // reuse-ok: play-start: online play action, a working path outside playIds
       final started = await commands.playTracks(
@@ -80,7 +76,19 @@ class OnlinePlayAction {
         shuffle: shuffle,
         context: onlinePlayContext(sourceName, page: page),
       );
-      return started ? OnlinePlayResult.played : OnlinePlayResult.declined;
+      // A refused play keeps the old queue, so its mark stays too.
+      if (!started) return OnlinePlayResult.declined;
+      try {
+        if (requests.isNewest(request)) {
+          onUpserted?.call({
+            for (var i = 0; i < ids.length; i++) window.items[i].id: ids[i],
+          });
+        }
+      } on Object catch (e) {
+        // The "playing" mark is a nicety: it never fails the play.
+        _log.warning('play mark failed: ${e.runtimeType}');
+      }
+      return OnlinePlayResult.played;
     } on OnlineWriteRefused {
       _log.warning('play refused, $count cards');
       return OnlinePlayResult.refused;

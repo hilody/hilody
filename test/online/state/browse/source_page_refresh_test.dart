@@ -167,4 +167,54 @@ void main() {
       expect(await _done(f), isTrue);
     },
   );
+
+  test('a 429 reload is not asked again before its wait ends', () async {
+    final rig = await _loaded();
+    final f = rig.controller.refresh();
+    await settle();
+    rig.client.pages[1].answer(
+      failed(
+        OnlineFailureKind.rateLimited,
+        retryAfter: const Duration(minutes: 1),
+      ),
+    );
+    await f;
+    expect(rig.loaded(0).refreshRetryAt, isNotNull);
+    expect(rig.loaded(0).refreshSpan, isNotNull);
+    rig.controller.retry();
+    unawaited(rig.controller.refresh());
+    await settle();
+    expect(rig.client.pages, hasLength(2));
+  });
+
+  test('a next page asked during a reload follows the new list', () async {
+    final rig = await _loaded();
+    unawaited(rig.controller.refresh());
+    rig.controller.loadMore();
+    await settle();
+    rig.client.pages[1].answer(pageOk(flatPage(['c'], next: 'n2')));
+    await settle();
+    expect(rig.client.pages, hasLength(3));
+    expect(rig.client.pages[2].next, 'n2');
+  });
+
+  test('a lazy section asked during a reload is not run on it', () async {
+    for (final ok in [true, false]) {
+      final rig = BrowseRig();
+      await rig.openTabs(['A']);
+      rig.client.pages[0].answer(pageOk(lazyPage(2)));
+      await settle();
+      final f = rig.controller.refresh();
+      rig.controller.requestLazy(0, 0);
+      await settle();
+      rig.client.pages[1].answer(
+        ok ? pageOk(lazyPage(2)) : failed(OnlineFailureKind.server),
+      );
+      await f;
+      await settle();
+      expect(rig.client.lazies, isEmpty, reason: 'ok: $ok');
+      // Forgotten, so the section on screen asks again.
+      expect(rig.loaded(0).lazy, isEmpty, reason: 'ok: $ok');
+    }
+  });
 }

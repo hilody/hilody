@@ -36,6 +36,8 @@ class LazyLoads extends HomeLoads {
       i,
       loaded.copyWith(lazy: {...loaded.lazy, section: const LazyLoading()}),
     );
+    // The reload may replace this section: see [refreshEnded].
+    if (loaded.refreshing) return;
     enqueue<PageRead>(
       i,
       BrowseLane.lazy,
