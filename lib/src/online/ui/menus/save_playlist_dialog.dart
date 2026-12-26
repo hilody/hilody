@@ -121,17 +121,10 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
                   ? l10n.onlineSaveProgressUnknown(shown)
                   : l10n.onlineSaveProgress(shown, target));
         final total = widget.total;
-        return AlertDialog(
-          titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
-          scrollable: true,
-          title: kModalTitleRow(
-            context,
-            Text(
-              widget.forLibrary
-                  ? l10n.libraryMenuAddToLibrary
-                  : l10n.onlineSaveAsNewPlaylist,
-            ),
-          ),
+        return KFormDialog(
+          title: widget.forLibrary
+              ? l10n.libraryMenuAddToLibrary
+              : l10n.onlineSaveAsNewPlaylist,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

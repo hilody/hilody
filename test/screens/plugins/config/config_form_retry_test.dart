@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/config/config_field.dart';
 import 'package:hilody/src/plugins/state/config_form_provider.dart';
 
+import '../../../support/icon_button_finders.dart';
 import 'support/config_harness.dart';
 import 'support/form_finders.dart';
 import 'support/pump_form.dart';
@@ -205,6 +206,69 @@ void main() {
       await leaveBox(tester);
       expect(textIn(tester, 'Other'), 'A');
       expect(h.calls, ['set:other="B"']);
+    });
+
+    testWidgets('back to the old value while the save is still going', (
+      tester,
+    ) async {
+      final h = ConfigHarness([_other, _token], values: {'other': 'A'});
+      final gate = Completer<void>();
+      h.gate = gate.future;
+      await pumpConfigForm(tester, h);
+      await tester.enterText(boxOf('Other'), 'B');
+      await pressEnter(tester);
+      await tester.enterText(boxOf('Other'), 'A');
+      await pressEnter(tester);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(h.calls, ['set:other="B"', 'set:other="A"']);
+      expect(h.values['other'], 'A');
+      expect(textIn(tester, 'Other'), 'A');
+    });
+
+    testWidgets('clearing a value still being saved into an empty setting', (
+      tester,
+    ) async {
+      final h = ConfigHarness([_other, _token]);
+      final gate = Completer<void>();
+      h.gate = gate.future;
+      await pumpConfigForm(tester, h);
+      await tester.enterText(boxOf('Other'), 'B');
+      await pressEnter(tester);
+      await tester.enterText(boxOf('Other'), '');
+      await pressEnter(tester);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(h.calls, ['set:other="B"', 'set:other=null']);
+      expect(h.values.containsKey('other'), isFalse);
+      expect(textIn(tester, 'Other'), '');
+    });
+
+    testWidgets('a number stepped up then down while saving goes back', (
+      tester,
+    ) async {
+      final h = ConfigHarness(
+        [
+          const InputField(
+            key: 'count',
+            title: 'Count',
+            format: InputFormat.integer,
+          ),
+        ],
+        values: {'count': 3},
+      );
+      final gate = Completer<void>();
+      h.gate = gate.future;
+      await pumpConfigForm(tester, h);
+      await tester.tap(byIconButton('Increase by 1'));
+      await tester.pump();
+      await tester.tap(byIconButton('Decrease by 1'));
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(h.calls, ['set:count=4', 'set:count=3']);
+      expect(h.values['count'], 3);
+      expect(textIn(tester, 'Count'), '3');
     });
   });
 }

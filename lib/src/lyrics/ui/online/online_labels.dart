@@ -41,7 +41,7 @@ String onlineSourceLabel(
     : l10n.lyricsOnlineLabel(plugin, onlineKindLabel(l10n, kind));
 
 /// The detail line of the "Bản trực tuyến" row: "NetEase · Đồng bộ · 4:12 ·
-/// tự tìm" (a kept copy has no suffix), or "ZingMP3 · plugin đã gỡ · Đồng bộ · 4:12" when
+/// tự tìm", "… · đã giữ" for a kept copy that shows (none while it does not), or "ZingMP3 · plugin đã gỡ · Đồng bộ · 4:12" when
 /// the plugin is gone.
 String onlineRowSubtitle(
   AppLocalizations l10n,
@@ -56,6 +56,7 @@ String onlineRowSubtitle(
         : onlineKindLabel(l10n, info.kind),
     if (info.duration != null) formatClock(info.duration!),
     if (info.how == OnlineHow.auto) l10n.lyricsOnlineAuto,
+    if (info.keptShown) l10n.lyricsOnlineKept,
   ];
   return parts.join(' · ');
 }

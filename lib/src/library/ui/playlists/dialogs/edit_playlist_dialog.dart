@@ -202,14 +202,9 @@ class _DesktopEditDialogState extends State<_DesktopEditDialog>
     final busy = _busy.value;
     return KBusyModalScope(
       busy: _busy,
-      child: AlertDialog(
-        titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
-        scrollable: true,
-        title: kModalTitleRow(
-          context,
-          Text(l10n.playlistEditTitle),
-          busy: busy,
-        ),
+      child: KFormDialog(
+        title: l10n.playlistEditTitle,
+        busy: busy,
         // Full width: the dialog sizes to its content, which would otherwise
         // shrink to the text fields' intrinsic width.
         content: SizedBox(

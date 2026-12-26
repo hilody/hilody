@@ -6582,6 +6582,7 @@
   "lyricsLabelPaused": "Lyrics sources paused",
   "lyricsChoiceOnline": "Online lyrics",
   "lyricsOnlineAuto": "found automatically",
+  "lyricsOnlineKept": "kept",
   "lyricsOnlineRemoved": "plugin removed",
   "lyricsOnlineInstrumental": "Instrumental",
   "lyricsStatusSearching": "No lyrics on this device · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
@@ -6653,19 +6654,8 @@
     }
   },
   "lyricsAddSourceSub": "No lyrics plugin installed · open the plugin store",
-  "lyricsBarAutoTitle": "Found automatically on {plugin}",
-  "@lyricsBarAutoTitle": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsBarAutoSub": "Keep it so Hilody does not search again",
-  "lyricsBarKeptTitle": "Using the kept copy",
-  "lyricsBarKeptSub": "For this song only",
-  "lyricsBarReject": "Wrong song",
-  "lyricsBarKeep": "Keep this copy",
+  "lyricsChoiceReject": "Wrong song",
+  "lyricsChoiceKeep": "Keep this copy",
   "lyricsStatusEnableAuto": "Turn on auto search",
   "lyricsPickerTitle": "Choose lyrics",
   "lyricsPickerBack": "Back to Lyrics for this song",
@@ -13159,6 +13149,9 @@
       }
     }
   },
+  "onlineMenuBarNoFavoriteAll": "Open the page to like each song",
+  "onlinePageBarNoFavoriteAll": "Tap ♥ on each song on this page",
+  "onlineMenuBarLoading": "Loading songs",
   "cloudTitle": "Cloud",
   "cloudConnect": "Connect to a server",
   "cloudChoose": "Choose your server type.",

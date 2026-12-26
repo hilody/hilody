@@ -11,6 +11,7 @@ import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 
+import '../../../support/icon_button_finders.dart';
 import '../../state/browse/browse_test_support.dart' show settle;
 import '../../state/detail/detail_support.dart' show detailOk;
 import '../../../support/fake_playback_commands.dart';
@@ -61,7 +62,7 @@ Future<(MenuRig, FakeSavePlaylist)> _pump(
 
 void main() {
   testWidgets('a playlist card opens a menu: source in its header, play, '
-      'shuffle, save, link and the queue footer', (tester) async {
+      'shuffle, save, copy and the bar', (tester) async {
     final (rig, _) = await _pump(tester);
     await _openMenu(tester);
     expect(find.text('Audius'), findsOneWidget);
@@ -73,9 +74,10 @@ void main() {
       tester.getTopLeft(find.text(_en.libraryMenuAddToLibrary)).dy,
       lessThan(tester.getTopLeft(find.text(_en.onlineSaveAsPlaylist)).dy),
     );
-    expect(find.text(_en.onlineMenuCopyLink), findsOneWidget);
-    expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
-    expect(find.text(_en.libraryMenuAddToQueue), findsOneWidget);
+    expect(find.text(_en.libraryMenuCopy), findsOneWidget);
+    expect(byMenuAction(_en.libraryMenuPlayNext), findsOneWidget);
+    expect(byMenuAction(_en.libraryMenuAddToQueueEnd), findsOneWidget);
+    expect(byMenuAction(_en.libraryMenuAddToPlaylist), findsOneWidget);
     expect(rig.client.details, isEmpty, reason: 'nothing runs until chosen');
     expect(rig.writer.written, isEmpty);
   });
@@ -199,12 +201,12 @@ void main() {
     });
   });
 
-  testWidgets('the footer loads the playlist and queues its first page', (
+  testWidgets('the bar loads the playlist and queues its first page', (
     tester,
   ) async {
     final (rig, _) = await _pump(tester);
     await _openMenu(tester);
-    await tester.tap(find.text(_en.libraryMenuPlayNext));
+    await tester.tap(byMenuAction(_en.libraryMenuPlayNext));
     await tester.pump();
     await tester.runAsync(settle);
     expect(rig.client.details.single.role, 'playlist');
