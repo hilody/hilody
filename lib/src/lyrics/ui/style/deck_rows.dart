@@ -17,13 +17,15 @@ double deckOthersHeight(BuildContext context, LyricsDeckCard card) =>
         ? 0.0
         : SungLineRow.deckTranslation.heightIn(context));
 
-/// The sung line on the tall card (the gap mark without one), with its reading
-/// and translation; the line itself takes [mainLines] rows at most.
+/// The sung line on the tall card ([gap], else the gap mark, without one),
+/// with its reading and translation; the line itself takes [mainLines] rows at
+/// most.
 List<Widget> deckSungRows(
   BuildContext context,
   LyricsDeckCard card, {
   required int mainLines,
   List<Color> veils = const [],
+  Widget Function(Color accent)? gap,
 }) {
   final LyricsDeckCard(
     :original,
@@ -85,10 +87,12 @@ List<Widget> deckSungRows(
           child: KGroundAccent(
             key: ValueKey(veils.length),
             veils: veils,
-            builder: (context, accent) => LyricsGapMark(
-              active: card.visible && card.line != null,
-              color: accent,
-            ),
+            builder: (context, accent) =>
+                gap?.call(accent) ??
+                LyricsGapMark(
+                  active: card.visible && card.line != null,
+                  color: accent,
+                ),
           ),
         ),
       )

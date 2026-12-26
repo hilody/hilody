@@ -453,7 +453,9 @@ the previous availability. Errors are reported through `DictStatus`.
     wide along the right edge. `rest` (tinted) lies below the lit edge and
     `played` above it, crossing over 48 dp; each picture must be complete on
     its own. The pictures follow a row on the screen, not the scroll offset,
-    which the list corrects while nothing moves. The edge is as far down the
+    which the list corrects while nothing moves. A wordless stretch of 3 s or more is three filling dots and the seconds
+    left, on the page and the tall card (no music notes; a shorter one stays
+    empty). The edge is as far down the
     sung line as it has been sung (the last line ends with its words, else with
     the song, else 5 s after it starts), comes down to the first line before it,
     and
