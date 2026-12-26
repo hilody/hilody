@@ -7624,7 +7624,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.",
+  "pluginsSandboxNote": "Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.",
   "pluginsNoMatch": "Không có plugin khớp.",
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",
@@ -8464,7 +8464,7 @@
       }
     }
   },
-  "pluginsCfgBadUrl": "Nhập địa chỉ https",
+  "pluginsCfgBadUrl": "Nhập địa chỉ https, hoặc http của máy trong mạng nhà",
   "pluginsCfgTooFew": "Chọn hoặc thêm ít nhất {n} mục",
   "@pluginsCfgTooFew": {
     "placeholders": {
@@ -9106,7 +9106,7 @@
   "@aiChatGuideCloudAction": {
     "description": "Button that opens the plugin store on the AI chat plugins."
   },
-  "aiChatGuideFoot": "Cài plugin là đồng ý cho nó gửi dữ liệu tới các địa chỉ nó khai. Chat không hỏi thêm.",
+  "aiChatGuideFoot": "Cài plugin là đồng ý để nó tự chọn nơi gửi dữ liệu. Chat không hỏi thêm.",
   "@aiChatGuideFoot": {
     "description": "Consent line at the foot of the no-plugin guide."
   },
@@ -10355,16 +10355,8 @@
       }
     }
   },
-  "aiChatErrHostTitle": "Plugin không được phép gọi {host}",
-  "@aiChatErrHostTitle": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrHostTitleNoHost": "Plugin không được phép gọi địa chỉ này",
-  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.",
+  "aiChatErrHostTitle": "Plugin không được phép gọi địa chỉ này",
+  "aiChatErrHostBody": "Địa chỉ công khai phải dùng https. http chỉ dùng được với máy trong mạng nhà.",
   "aiChatErrUpdatedTitle": "Plugin vừa được cập nhật",
   "aiChatErrUpdatedBody": "{plugin} cập nhật trong lúc trả lời nên lượt này dừng. Phần đã nhận vẫn ở trên.",
   "@aiChatErrUpdatedBody": {

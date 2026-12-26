@@ -94,15 +94,20 @@ Synchronous HTTP call. `options`:
 
 **Observable host rules.**
 
-- URLs must be `https`, no userinfo, no non-default port, no IP literal,
-  targeting a host in `metadata.hosts` with a non-empty user consent snapshot.
-  Normal `fetch` checks parsed ports so explicit `:443` normalises away (unlike
-  media URLs `artworkUrl`, `webUrl`, and `stream` `url`, which reject any
-  written port including `:443`). Exception: any URL saved by the user in a
-  `format: url` `input` or `list` config field (never a manifest default)
-  authorises that public `https` host and effective port across **all paths and
-  queries**, even outside `metadata.hosts` (non-empty consent still required).
-- Private, loopback, link-local, or mixed DNS answers fail `BlockedHostError`.
+- A script may `fetch` any host and port over `http` or `https`: public names,
+  IP literals, `localhost` and devices on the home network. No host list and no
+  consent limits it. User info in the URL and other schemes fail
+  `BlockedHostError`.
+- Plain `http` connects only to a local address (loopback, private, link-local,
+  CGNAT, unique-local), judged on what the name resolves to; a public address
+  needs `https`, else `BlockedHostError` and nothing is sent. With both kinds
+  of address, only the local ones are dialed. Known limit: a fake-ip DNS proxy
+  (Clash TUN, `198.18.x`) makes a home name such as `nas.lan` count as public,
+  and so does a home name with only a global IPv6 address: use `https` or the
+  local IP.
+- `https` certificates are checked against the name in the URL.
+- Older app versions limit `fetch` to `https` hosts in `metadata.hosts`, so a
+  plugin that must run there still lists them.
 - Redirects are never followed automatically: 3xx returns to the script, which
   may `fetch` `location` as a new checked request. Responses > 4 MiB throw
   `InvalidResponseError`.
@@ -130,8 +135,8 @@ label (unknown -> `RangeError`), else `content-type` charset, else UTF-8
 
 Failed calls throw a named `Error` (fixed message, never containing URL,
 headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
-`BlockedHostError` (not allowlisted/non-https/private IP), `NotConsentedError`
-(no consent), `AbortError` (cancelled; ends `Cancelled` even if caught),
+`BlockedHostError` (user info, another scheme, or `http` to a public address),
+`NotConsentedError` (not raised by the current app), `AbortError` (cancelled; ends `Cancelled` even if caught),
 `InvalidRequestError` (rejected request / GET body / bad header / body > 1 MiB / headers or queries over their limit),
 `InvalidResponseError` (e.g. body > 4 MiB), `RateLimitedError` (optional
 `retryAfterSec`), `TooManyRequestsError` (10-send cap exhausted; nothing sent).
@@ -254,13 +259,13 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
 | `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..1000000` |
-| `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
+| `metadata.hosts` | Optional, for information (`fetch` is not limited to it; media and cover URLs still are). Older app versions require 1-20. When present: up to 20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
 | `metadata.author` | Optional cleaned string `<= 80` in app |
 | `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
 | `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
-| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2000 chars, no userinfo (no `@` before the path), no written port (`:443` included); host must be a plain entry of `metadata.hosts` (a `*.` entry does not count). Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
+| `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2000 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Older app versions also require a plain entry of `metadata.hosts`. Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `metadata` (`song`), `ai-chat` (`chat`) |
 | `lyrics` | Optional object `{romanized?: bool, wordTimed?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
@@ -286,10 +291,10 @@ Lower bounds must not exceed upper bounds (`minLength <= maxLength`,
 
 | `mode` | `format` (default first) | Mode-specific attributes and defaults |
 |---|---|---|
-| `input` | `text`, `multiline`, `number`, `integer`, `url` | `text`/`multiline`: `minLength` (`0..2000`), `maxLength` (`1..2000`), `rows` (`1..10`, `multiline` only). `text`/`url`: `placeholder` (<= 200). `number`/`integer`: finite `min`, `max`, `step > 0` (`integer` requires JS-safe ints `±9007199254740991`; only `input` `number` accepts decimal-string defaults; whole-number JSON defaults must be JS-safe ints even on `number`). `url` default: clean `https` with host, no whitespace/userinfo, <= 2000 code points. Value cap: 2000 code points |
+| `input` | `text`, `multiline`, `number`, `integer`, `url` | `text`/`multiline`: `minLength` (`0..2000`), `maxLength` (`1..2000`), `rows` (`1..10`, `multiline` only). `text`/`url`: `placeholder` (<= 200). `number`/`integer`: finite `min`, `max`, `step > 0` (`integer` requires JS-safe ints `±9007199254740991`; only `input` `number` accepts decimal-string defaults; whole-number JSON defaults must be JS-safe ints even on `number`). `url` value and default: clean `https`, or `http` to a local address or local name (a public IP is refused; any other name is judged when the request is made), with host, no whitespace/userinfo, <= 2000 code points. Value cap: 2000 code points |
 | `select` | `single`, `multiple` | `options`: 1-50 `{value (1-200, unique), title (1-80), subtitle? (<= 300)}` (empty/omitted only when `single` + `custom: true`). `custom`: bool (only `custom: true` forbidden on `multiple`). `multiple`: `minItems` (`0..options.length`), `maxItems` (`1..options.length`). `default`: `String` (`single`) or distinct `String[]` (`multiple`), must match declared option values even for `custom` |
 | `toggle` | *(none; `format` rejected)* | `default`: bool |
-| `list` | `text`, `number`, `integer`, `url` | `placeholder` (<= 200), `minItems` (`0..50`), `maxItems` (`1..50`). `default`: typed array (`text` non-blank <= 2000; `number` finite; `integer` JS-safe; `url` clean `https`, host, no whitespace/userinfo, <= 2000) |
+| `list` | `text`, `number`, `integer`, `url` | `placeholder` (<= 200), `minItems` (`0..50`), `maxItems` (`1..50`). `default`: typed array (`text` non-blank <= 2000; `number` finite; `integer` JS-safe; `url` as for `input` `url`, <= 2000) |
 | `map` | `text` | `maxItems` (`1..50`). Keys: clean, non-empty, 1-100, never `__proto__`; values <= 2000. `default`: `Record<string, string>` |
 
 ## Lyrics scripts
@@ -663,8 +668,8 @@ plugin code.
 
 Type `metadata` declares `script.song`, which finds information about one song
 so it can be filled into its tags. `script.song` is required, `config` is
-refused (a `format: url` field would open addresses outside `metadata.hosts`)
-and hosts are full names (no wildcards). Other script keys are kept and unused.
+refused (older app versions reject a package with it) and hosts are full names
+(no wildcards). Other script keys are kept and unused.
 
 **Caller:** "Find info" on the edit screen of one song asks every installed
 metadata plugin that is switched on, at once (`docs/library.md`, Song lookup).

@@ -36,6 +36,9 @@ void main() {
     resolver = FakeResolver({
       judgementHost: [fakePublicIp],
       'my.server.example': [fakePublicIp],
+      'unlisted.example.test': [fakePublicIp],
+      'localhost': ['127.0.0.1'],
+      'nas.lan': ['192.168.1.5'],
     });
     client = PluginHttpClient(
       resolver: resolver.call,
@@ -99,12 +102,7 @@ void main() {
       test(c.name, () async {
         server.handler = (r) async => r.response.close();
         final cancel = RunCancel();
-        final ctx = streamJob(
-          cancel: cancel,
-          manifest: c.manifest,
-          consented: c.consented,
-          endpoints: c.endpoints,
-        );
+        final ctx = streamJob(cancel: cancel, manifest: c.manifest);
         final table = StreamTable(cancel);
         addTearDown(table.dispose);
         final reply = await handler().handle(
@@ -118,7 +116,7 @@ void main() {
           // covers only the judgement host; any other host fails its TLS
           // check, which is exactly a network failure (and no stream).
           final covered = Uri.parse(c.url).host == judgementHost;
-          expect(resolver.lookups, isNotEmpty);
+          expect(dialer.dialed, isNotEmpty);
           expect(
             reply.outcome,
             covered ? EngineFetchOutcome.ok : EngineFetchOutcome.network,
@@ -149,7 +147,7 @@ void main() {
       await handler().handle(
         openCall(
           1,
-          'https://unlisted.example.test/a',
+          'ftp://unlisted.example.test/a',
           headers: [('Authorization', 'Bearer secret-token-123')],
         ),
         ctx,
@@ -218,7 +216,7 @@ void main() {
       final table = StreamTable(ctx.cancel);
       addTearDown(table.dispose);
       final reply = await handler().handle(
-        openCall(1, 'https://unlisted.example.test/a?q=1'),
+        openCall(1, 'ftp://unlisted.example.test/a?q=1'),
         ctx,
         table,
       );

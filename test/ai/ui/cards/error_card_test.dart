@@ -186,10 +186,10 @@ List<_Row> _rows() => [
     name: 'blocked host has no button',
     message: _stored('host_not_allowed'),
     view: null,
-    title: 'Plugin không được phép gọi api.anthropic.com',
+    title: 'Plugin không được phép gọi địa chỉ này',
     body:
-        'Địa chỉ này không có trong danh sách plugin đã khai khi cài, '
-        'nên Hilody chặn.',
+        'Địa chỉ công khai phải dùng https. '
+        'http chỉ dùng được với máy trong mạng nhà.',
     button: null,
   ),
   (

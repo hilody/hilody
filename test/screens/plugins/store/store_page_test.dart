@@ -87,9 +87,8 @@ void main() {
         expect(find.text('1 plugin needs a newer Hilody'), findsOneWidget);
         expect(
           find.text(
-            'Plugins run in a sandbox and can only connect to the '
-            'addresses declared when installed. Music and covers may load '
-            'from other servers those addresses redirect to.',
+            'Plugins run in a sandbox and choose where they connect. '
+            'Music and covers may load from other servers.',
           ),
           findsOneWidget,
         );

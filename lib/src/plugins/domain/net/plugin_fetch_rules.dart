@@ -31,26 +31,17 @@ enum PluginUrlVerdict {
   allowed,
 }
 
-/// [verdict] and, when allowed, the parsed [uri] (fragment removed) and
-/// [reportedHost] (exact host for exact manifest entries and user-saved
-/// endpoints, or the `*.base` rule pattern when matched only by a wildcard
-/// manifest rule).
+/// [verdict] and, when allowed, the parsed [uri] (fragment removed).
 class PluginUrlJudgement {
-  const PluginUrlJudgement._(this.verdict, this.uri, this.reportedHost);
+  const PluginUrlJudgement._(this.verdict, this.uri);
 
-  const PluginUrlJudgement.invalid()
-    : this._(PluginUrlVerdict.invalid, null, null);
-  const PluginUrlJudgement.blocked()
-    : this._(PluginUrlVerdict.blocked, null, null);
-  const PluginUrlJudgement.allowed(Uri uri, {String? reportedHost})
-    : this._(PluginUrlVerdict.allowed, uri, reportedHost);
+  const PluginUrlJudgement.invalid() : this._(PluginUrlVerdict.invalid, null);
+  const PluginUrlJudgement.blocked() : this._(PluginUrlVerdict.blocked, null);
+  const PluginUrlJudgement.allowed(Uri uri)
+    : this._(PluginUrlVerdict.allowed, uri);
 
   final PluginUrlVerdict verdict;
   final Uri? uri;
-
-  /// The host string safe to report as contacted when this request is sent;
-  /// null when not allowed or when judged by [judgePluginRedirect].
-  final String? reportedHost;
 }
 
 /// Whether a plugin may request [raw], decided before any lookup.
@@ -77,30 +68,35 @@ PluginUrlJudgement judgePluginUrl(
       !uri.hasPort &&
       hostSetCovers(consentedHosts, [host]) &&
       hostSetCovers(manifestHosts, [host]);
-  if (covered) {
-    final reported =
-        manifestHosts.contains(host) || _isUserEndpoint(uri, userEndpoints)
-        ? host
-        : (_matchingWildcard(manifestHosts, host) ?? host);
-    return PluginUrlJudgement.allowed(
-      uri.removeFragment(),
-      reportedHost: reported,
-    );
-  }
-  if (_isUserEndpoint(uri, userEndpoints)) {
-    return PluginUrlJudgement.allowed(uri.removeFragment(), reportedHost: host);
+  if (covered || _isUserEndpoint(uri, userEndpoints)) {
+    return PluginUrlJudgement.allowed(uri.removeFragment());
   }
   return const PluginUrlJudgement.blocked();
 }
 
-String? _matchingWildcard(Set<String> manifestHosts, String host) {
-  for (final entry in manifestHosts) {
-    final pattern = HostPattern.tryParse(entry);
-    if (pattern != null && pattern.isWildcard && pattern.matches(host)) {
-      return pattern.entry;
-    }
+/// Whether a plugin's script may request [raw]: any `http` or `https` URL
+/// without user info, whatever its host or port (`localhost`, IP literals and
+/// the home network included). Plain `http` to a public address is refused
+/// later, by the transport, which sees what the name resolves to.
+PluginUrlJudgement judgeRequestUrl(String raw) {
+  final uri = Uri.tryParse(raw);
+  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
+    return const PluginUrlJudgement.invalid();
   }
-  return null;
+  if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.userInfo.isNotEmpty ||
+      uri.port < 1 ||
+      uri.port > 65535) {
+    return const PluginUrlJudgement.blocked();
+  }
+  return PluginUrlJudgement.allowed(uri.removeFragment());
+}
+
+/// [raw] parsed, when it is `https` without user info and names a public host
+/// (no IP literal, no local or single-label name); else null.
+Uri? publicHttpsUrl(String raw) {
+  final uri = Uri.tryParse(raw);
+  return uri != null && _isPublicHttpsName(uri) ? uri : null;
 }
 
 /// Whether the app may follow a redirect to [raw] while it loads media for a
@@ -246,14 +242,6 @@ Set<String> setCookieSecrets(String value) {
   }
   return out;
 }
-
-/// Whether every address of one DNS answer is globally routable: the check
-/// of plugin traffic, which never reaches the user's own network. Mixed
-/// answers, local, reserved and empty answers fail. `198.18.0.0/15` counts as
-/// public (fake-ip proxies), IPv4-mapped and NAT64 addresses take the class
-/// of the IPv4 address they carry.
-bool isPublicOnly(Iterable<List<int>> addresses) =>
-    classifyAddresses(addresses) == AddressClass.public;
 
 /// The wait a `Retry-After` header asks for, clamped to
 /// [minRetryAfter] .. [maxRetryAfter]; [defaultRetryAfter] when [value] is

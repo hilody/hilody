@@ -80,7 +80,7 @@ PluginManifest _read(String text, {required bool stored}) {
   final regexp = readRegexp(metadata['regexp']);
   Uri? webPage;
   try {
-    webPage = readWebPage(metadata['webPage'], hosts);
+    webPage = readWebPage(metadata['webPage']);
   } on PackageProblemError {
     if (!stored) rethrow;
   }
@@ -97,8 +97,7 @@ PluginManifest _read(String text, {required bool stored}) {
   final isChat = kind == PluginKind.aiChat;
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
-  // A `format: url` field opens addresses outside `hosts`, and `hosts` is the
-  // whole list a metadata plugin may send the title and artist to.
+  // Older app versions refuse a metadata plugin with `config`.
   if (kind == PluginKind.metadata && root['config'] != null) invalid('config');
   final config = readConfigSchema(root['config']);
   if (kind == PluginKind.aiTranslate) requireTuneFields(config);

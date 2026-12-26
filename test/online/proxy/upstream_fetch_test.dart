@@ -71,13 +71,21 @@ void main() {
       await open.handle.close();
     });
 
-    test('refuses a redirect to a private address after the lookup', () async {
+    test('follows a redirect to a private address over https', () async {
       rig.h.fixture.redirect('/a', 'https://lan.example.test/b');
+      final open = rig.opened(
+        await follow('https://stream.example.test/a', site: streamOnlySite),
+      );
+      expect(open.finalUrl.host, 'lan.example.test');
+      expect(rig.h.fixture.requests, hasLength(2));
+      await open.handle.close();
+    });
+
+    test('a redirect to plain http sends nothing more', () async {
+      rig.h.fixture.redirect('/a', 'http://cdn.example.test/b');
       expect(
-        codeOf(
-          await follow('https://stream.example.test/a', site: streamOnlySite),
-        ),
-        'redirect-address',
+        codeOf(await follow('https://stream.example.test/a')),
+        'redirect-blocked',
       );
       expect(rig.h.fixture.requests, hasLength(1));
     });

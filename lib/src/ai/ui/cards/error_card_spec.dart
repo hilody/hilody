@@ -140,12 +140,11 @@ ErrorCardSpec? errorCardSpec(
         body: l10n.aiChatErrEmptyBody(model),
       );
     case ChatCardKind.hostNotAllowed:
-      final host = names.host;
+      // No host: only the plugin's first declared host is known here, and the
+      // refused address is often one the user typed.
       return ErrorCardSpec(
         icon: KIcons.online,
-        title: host == null
-            ? l10n.aiChatErrHostTitleNoHost
-            : l10n.aiChatErrHostTitle(host),
+        title: l10n.aiChatErrHostTitle,
         body: l10n.aiChatErrHostBody,
       );
     case ChatCardKind.pluginUpdated:

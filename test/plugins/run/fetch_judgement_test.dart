@@ -9,17 +9,11 @@ import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
 import 'support/fetch_judgement_cases.dart';
 
-JobContext _job({
-  Set<String> manifest = const {judgementHost},
-  Set<String> consented = const {judgementHost},
-  Set<String> endpoints = const {},
-}) => JobContext(
+JobContext _job({Set<String> manifest = const {judgementHost}}) => JobContext(
   installId: judgementInstallId,
   job: 1,
   cancel: RunCancel(),
   manifestHosts: manifest,
-  consentedHosts: consented,
-  userEndpoints: endpoints,
 );
 
 EngineFetchRequest _req(
@@ -44,11 +38,7 @@ void main() {
       test(c.name, () async {
         final verdict = await judgeFetch(
           _req(c.url, installId: c.installId, headers: c.headers),
-          _job(
-            manifest: c.manifest,
-            consented: c.consented,
-            endpoints: c.endpoints,
-          ),
+          _job(manifest: c.manifest),
           _limiter(),
         );
         switch (verdict) {
@@ -75,6 +65,18 @@ void main() {
     expect(verdict.headers, {'accept': 'x/y'});
     expect(verdict.method, 'GET');
   });
+
+  test(
+    'a wildcard host with a trailing dot is reported as the pattern',
+    () async {
+      final verdict = await judgeFetch(
+        _req('https://secret123.example.com./a'),
+        _job(manifest: const {'*.example.com'}),
+        _limiter(),
+      );
+      expect((verdict as AllowedFetch).reportedHost, '*.example.com');
+    },
+  );
 
   test(
     'a cancelled token given by the caller abandons the spacing wait',
@@ -109,7 +111,7 @@ void main() {
     final context = _job();
     final verdict = await judgeFetch(
       _req(
-        'https://unlisted.example.test/a',
+        'ftp://unlisted.example.test/a',
         headers: [
           ('Authorization', 'Bearer secret-token-123'),
           ('Cookie', 'sid=abcdef123456'),

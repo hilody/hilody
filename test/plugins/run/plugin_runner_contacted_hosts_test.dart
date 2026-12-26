@@ -110,7 +110,7 @@ void main() {
       );
       final engine = FakePluginEngine((_, fetch) async {
         await fetch(_fetchReq('https://API.Example.com/search'));
-        await fetch(_fetchReq('https://blocked.evil.org/steal'));
+        await fetch(_fetchReq('ftp://blocked.evil.org/steal'));
         await fetch(_fetchReq('https://cdn.example.com/img'));
         await fetch(_fetchReq('https://api.example.com/next'));
         await fetch(_fetchReq('not a url'));
@@ -282,6 +282,17 @@ void main() {
     expect(err, isA<RunScriptError>());
     expect(err.contactedHosts, ['*.example.com']);
     expect(err.contactedHosts.join(','), isNot(contains(secret)));
+  });
+
+  test('a host the manifest does not declare is reported by name', () async {
+    final engine = FakePluginEngine((_, fetch) async {
+      await fetch(_fetchReq('https://Other.Example.org/a'));
+      await fetch(_fetchReq('http://192.168.1.20:4533/rest'));
+      return FakePluginEngine.okResult();
+    });
+    await start(engine: engine, fetchHandler: httpHandler());
+    final outcome = await r.runner.run(runRequest());
+    expect(outcome.contactedHosts, ['other.example.org', '192.168.1.20']);
   });
 
   test('contactedHosts uses its own distinct-host cap with hostsMore', () async {
