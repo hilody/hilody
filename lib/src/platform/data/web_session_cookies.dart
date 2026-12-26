@@ -135,7 +135,8 @@ class WebViewCookieStore implements WebCookieStore {
     await _cookies.deleteCookie(
       url: WebUri.uri(url),
       name: cookie.name,
-      domain: cookie.domain,
+      // Without it the package guesses from the first cookie of the jar.
+      domain: cookie.domain ?? url.host,
       path: cookie.path ?? '/',
     );
   }
