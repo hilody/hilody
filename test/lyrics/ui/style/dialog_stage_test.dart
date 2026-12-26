@@ -914,6 +914,35 @@ void main() {
     }
   });
 
+  testWidgets('a right-to-left row of the column and the next one stand at the '
+      'right', (tester) async {
+    const first = 'مرحبا';
+    const next = 'شكرا';
+    await open(
+      tester,
+      line: 1,
+      lyrics: Lyrics(
+        lines: [
+          const LyricLine(Duration.zero, first),
+          LyricLine(_s(4), 'line 1'),
+          LyricLine(_s(8), next),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    final column = tester.getRect(find.byKey(dialogColumnKey));
+    expect(tester.getRect(inColumn(first)).right, column.right - KSpace.x3);
+    final row = find.descendant(
+      of: find.byKey(dialogNextKey),
+      matching: find.byType(RichText),
+    );
+    expect(
+      tester.getRect(row).right,
+      tester.getRect(find.byKey(dialogNextKey)).right - KSpace.x3,
+    );
+  });
+
   testWidgets('a translation that arrives reaches the log', (tester) async {
     await open(tester, trackId: trackOne, extra: translationOverrides());
     await turnTranslationOn(host.container);

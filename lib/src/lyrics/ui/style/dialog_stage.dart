@@ -702,7 +702,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           child: row,
         );
       }
-      rows.insert(0, _passedOn(row));
+      // At the side its words start from, as in the box.
+      rows.insert(0, Align(alignment: _side(text), child: _passedOn(row)));
       taken++;
     }
     return Column(
@@ -778,7 +779,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: _side(text),
             child: Text.rich(
               TextSpan(
                 style: style,
@@ -791,6 +792,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                   TextSpan(text: text),
                 ],
               ),
+              textDirection: lyricDirectionOf(text),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -799,4 +801,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       ),
     );
   }
+
+  static Alignment _side(String text) =>
+      lyricDirectionOf(text) == TextDirection.rtl
+      ? Alignment.centerRight
+      : Alignment.centerLeft;
 }
