@@ -702,4 +702,51 @@ void main() {
       closeTo(25 * 0.56 * 1.3, 0.01),
     );
   });
+
+  testWidgets('a statement closed on its own row: the quote stays with the '
+      'words, and the row is typed with the caret when they end', (
+    tester,
+  ) async {
+    for (final (text, reading) in [
+      ('اللي فات', null),
+      ('漢字', const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'か')])),
+    ]) {
+      active = ValueNotifier(-1);
+      clock = ValueNotifier(Duration.zero);
+      await pump(
+        tester,
+        lines: [
+          LyricLine(
+            Duration.zero,
+            text,
+            words: [LyricWord(Duration.zero, _s(2), 0, text.length)],
+          ),
+        ],
+        reading: reading,
+      );
+      active.value = 0;
+      await tester.pumpAndSettle();
+      final sweeps = within(0, KTextSweep);
+      expect(sweeps, findsNWidgets(2), reason: text);
+      final words = tester.renderObject<RenderParagraph>(
+        find
+            .descendant(of: sweeps.first, matching: find.byType(RichText))
+            .first,
+      );
+      expect(words.text.toPlainText(), endsWith('"'), reason: text);
+      expect(find.text(');'), findsOneWidget, reason: text);
+      bool caret(int i) =>
+          tester.widget<KTextSweep>(sweeps.at(i)).caret!.on.value;
+      expect(
+        tester.widget<KTextSweep>(sweeps.last).spans.single.start,
+        _s(2),
+        reason: text,
+      );
+      expect((caret(0), caret(1)), (true, false), reason: text);
+      clock.value = _s(3);
+      await tester.pump();
+      expect((caret(0), caret(1)), (false, true), reason: text);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 }

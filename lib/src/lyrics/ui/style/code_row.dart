@@ -487,12 +487,25 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
     const close = ');';
 
-    // The words and, on their row, what closes the statement.
+    // The words and, on their row, what closes them: the statement too, unless
+    // it takes a row of its own.
     final own = rtl || ruby.isNotEmpty;
-    final ending = own ? '' : '"$close';
+    final ending = own ? '"' : '"$close';
     final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
     final hint = ref.watch(lyricsHintProvider);
-    Widget swept(Widget child) => KTextSweep(
+    // The row that closes a statement of its own row is typed when the last
+    // word ends, and the caret goes there with it.
+    final end = spans.isEmpty ? Duration.zero : spans.last.end;
+    final timed =
+        words.isNotEmpty &&
+        _parts.clock != null &&
+        !MediaQuery.disableAnimationsOf(context);
+    Widget swept(
+      Widget child, {
+      required List<KSweepSpan> spans,
+      List<KRubySpan> ruby = const [],
+      bool closing = false,
+    }) => KTextSweep(
       // Anew as it becomes the sung one, so its dimming is there at once.
       key: ValueKey(_current),
       spans: spans,
@@ -505,14 +518,16 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               blink,
               accent,
               lyric.fontSize!,
-              timed:
-                  words.isNotEmpty &&
-                  _parts.clock != null &&
-                  !MediaQuery.disableAnimationsOf(context),
+              timed: timed,
+              end: own ? end : null,
+              closing: closing,
             ),
       child: child,
     );
+    final closingQuote = TextSpan(text: '"', style: quote);
     final sung = swept(
+      spans: spans,
+      ruby: ruby,
       ruby.isNotEmpty
           ? KRubyText(
               text,
@@ -522,16 +537,16 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               rubyColor: colors.code,
               locale: _parts.locale,
               textDirection: direction,
+              trailing: closingQuote,
             )
           : Text.rich(
               TextSpan(
                 style: lyric,
                 children: [
                   TextSpan(text: text),
-                  if (!own) ...[
-                    TextSpan(text: '"', style: quote),
+                  closingQuote,
+                  if (!own)
                     TextSpan(text: close, style: small.copyWith(height: null)),
-                  ],
                 ],
               ),
               locale: _parts.locale,
@@ -578,7 +593,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             ],
           ),
         ),
-        if (own) Text('"$close', style: small),
+        if (own)
+          swept(
+            Text(close, style: small),
+            spans: [
+              KSweepSpan(start: end, end: end, from: 0, to: close.length),
+            ],
+            closing: true,
+          ),
       ],
     };
 
@@ -641,8 +663,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     Color color,
     double size, {
     required bool timed,
+    required Duration? end,
+    required bool closing,
   }) => KSweepCaret(
-    on: blink,
+    on: end == null
+        ? blink
+        : _CaretSide(blink, _parts.clock, end, closing: closing),
     paint: (canvas, cell, direction) => canvas.drawRect(
       Rect.fromLTWH(
         direction == TextDirection.rtl ? cell.left - 4 : cell.left + 1,
@@ -653,11 +679,36 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       Paint()..color = color,
     ),
     moved: (sweep, cell) {
-      if (!mounted || !_current) return;
+      // The list and the card follow the words.
+      if (!mounted || !_current || closing) return;
       blink.moved();
       widget.onCaret?.call(_parts.index, sweep, cell, timed: timed);
     },
   );
+}
+
+/// The blink of the caret on one side of [end]: on the row that closes the
+/// statement when [closing], else on the words. Both repaint as the time
+/// passes it, and read it then.
+class _CaretSide implements ValueListenable<bool> {
+  const _CaretSide(this.blink, this.clock, this.end, {required this.closing});
+
+  final ValueListenable<bool> blink;
+  final ValueListenable<Duration>? clock;
+  final Duration end;
+  final bool closing;
+
+  @override
+  bool get value {
+    final at = clock?.value;
+    return blink.value && (at == null || at >= end) == closing;
+  }
+
+  @override
+  void addListener(VoidCallback listener) => blink.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => blink.removeListener(listener);
 }
 
 /// Turns the caret while it stands: not while it moves along.
