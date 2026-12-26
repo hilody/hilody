@@ -82,7 +82,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `cloudLyricsOverride`, `cloudSongRefreshOverride`,
   `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
-  `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
+  `cloudSyncProvider`, `cloudPlayTouchBootstrapProvider` and
+  `cloudLoginCleanupProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
   does not have is kept. The sources sheet lists such accounts under
@@ -231,6 +232,33 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   secondary colour and has no button; a removed account of such a source is not
   offered "Add again". A gone row is checked again on a tap only when its source
   `refreshesSongs`.
+
+## Logins in the device keyring
+
+For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
+`config_json.auth`. Code: `cloud_login_vault.dart`, `platform/domain/secret_store.dart`.
+
+- `credential_ref` names the entry `hilody.cloud.<account uid>.<random>`, new at
+  every sign-in, and is also `CloudOpenRequest.loginGeneration`. The source gets
+  `CloudOpenRequest.login` instead of `storedAuth` and reads it at its first
+  network call; nothing stored means `authFailed`. `write` does nothing once the
+  row names another entry or the account is removed.
+- `add`, and `edit` that changes the login, throw `StateError` for such a source.
+  Renaming still goes through `edit`.
+- Before an entry is stored or deleted its name goes on a waiting list in
+  `SettingsStore` (`library.cloud_login_waiting`, flushed). After the first
+  frame `cloudLoginCleanupProvider` deletes the waiting entries, and those of
+  removed rows, that no live account names. The keyring is never listed: other
+  installs of one user share it.
+- Every change holds a lock per account; take it before `AccountSync.exclusive`.
+  Removing works also when the build has no source of the kind.
+- A keyring call is given up after 3 seconds, one at a time. It may still happen,
+  so a given-up write keeps its name on the list until the next start. The error
+  is `unreachable` with `loginStoreUnavailable`: never `reportAuthFailed`,
+  nothing is deleted, the pages offer Retry (the account page also a new
+  sign-in).
+- Android: `flutter_secure_storage` with `resetOnError: false` in its own
+  namespace `hilody_sessions`, left out of backup and device transfer.
 
 ## Playback, play touch, and lyrics
 
