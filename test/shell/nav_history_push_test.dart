@@ -355,6 +355,19 @@ void main() {
       expect(_top(tester), '/albums/a/1');
     });
 
+    testWidgets('a tab left on a page with its own row opens its root', (
+      tester,
+    ) async {
+      await _pumpDesktop(tester);
+      _router(tester).go('/playlists/history');
+      await tester.pumpAndSettle();
+      await tester.tap(_sidebarRow('Beta'));
+      await tester.pumpAndSettle();
+      await tester.tap(_sidebarRow('Playlists'));
+      await tester.pumpAndSettle();
+      expect(_top(tester), '/playlists');
+    });
+
     testWidgets('re-selecting the open tab opens its root', (tester) async {
       await _pumpDesktop(tester);
       _router(tester).go('/albums');

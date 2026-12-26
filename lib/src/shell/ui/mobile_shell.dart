@@ -78,6 +78,9 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   final _verticalKey = GlobalKey<MiniPlayerVerticalState>();
   final _pageSnapshot = SnapshotController();
 
+  /// Location each branch last showed.
+  final Map<int, String> _branchLocations = {};
+
   @override
   void dispose() {
     _pageSnapshot.dispose();
@@ -237,6 +240,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         if (a.id == 'ai') a,
     ];
     final location = GoRouterState.of(context).uri.path;
+    _branchLocations[navigationShell.currentIndex] = location;
     final listed = [
       for (final i in sidebarItems)
         if (i.sidebar) i,
@@ -487,7 +491,13 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                                           _goBranch(
                                             context,
                                             tabs[tab],
-                                            initialLocation: tab == selected,
+                                            initialLocation:
+                                                tab == selected ||
+                                                leftOnChildItem(
+                                                  listed,
+                                                  item,
+                                                  _branchLocations[tabs[tab]],
+                                                ),
                                           );
                                         }
                                       },
