@@ -41,6 +41,7 @@ import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/state/menus/online_song_entry.dart';
+import 'src/library/state/track_search_provider.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -588,6 +589,9 @@ Widget buildHilodyRoot({
       appDatabaseProvider.overrideWithValue(started.database),
       extensionRegistryProvider.overrideWithValue(started.registry),
       localCopiesProvider.overrideWithValue(started.registry.localCopies),
+      aiSourceKindsProvider.overrideWithValue(
+        aiSourceKinds(started.registry.cloudSources),
+      ),
       localCopiesUiProvider.overrideWithValue(started.registry.localCopiesUi),
       localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
