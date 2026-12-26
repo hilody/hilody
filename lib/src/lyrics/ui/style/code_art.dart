@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/state/seek_skin_providers.dart' show normalizeSkinDpr;
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import '../../state/lyrics_code_art_provider.dart';
 import 'code_skin.dart';
@@ -23,36 +24,57 @@ class CodeArtScope extends InheritedWidget {
   bool updateShouldNotify(CodeArtScope old) => old.images != images;
 }
 
-/// Decodes the pictures of [drawing]'s skin and hands them to [child]: of the
-/// installed skin, or of the package being previewed.
-class CodeArt extends ConsumerWidget {
-  const CodeArt({super.key, required this.drawing, required this.child});
+/// The files of [skin]: of the package being previewed, or of the installed
+/// skin.
+LyricsSceneFiles? watchSkinFiles(
+  BuildContext context,
+  WidgetRef ref,
+  LyricsSpec? skin,
+) =>
+    context.dependOnInheritedWidgetOfExactType<LyricsSceneScope>()?.files ??
+    ref.watch(
+      installedLyricsSkinsSourceProvider.select(
+        (s) =>
+            s.value?.where((r) => identical(r.spec, skin)).firstOrNull?.scene,
+      ),
+    );
 
-  final CodeDrawing drawing;
+/// Decodes [art] of [skin] and hands the pictures to [child].
+class CodeArt extends ConsumerWidget {
+  const CodeArt({
+    super.key,
+    required this.skin,
+    required this.art,
+    this.strict = false,
+    required this.child,
+  });
+
+  /// The pictures of a `code` skin.
+  CodeArt.of(CodeDrawing drawing, {super.key, required this.child})
+    : skin = drawing.skin,
+      art = [
+        for (final path in drawing.art)
+          (path: path, width: codeArtBox, height: codeArtBox, full: false),
+      ],
+      strict = false;
+
+  final LyricsSpec? skin;
+  final List<LyricsArtRequest> art;
+  final bool strict;
   final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final skin = drawing.skin;
-    final paths = drawing.art.join('\n');
-    final files =
-        context.dependOnInheritedWidgetOfExactType<LyricsSceneScope>()?.files ??
-        ref.watch(
-          installedLyricsSkinsSourceProvider.select(
-            (s) => s.value
-                ?.where((r) => identical(r.spec, skin))
-                .firstOrNull
-                ?.scene,
-          ),
-        );
+    final files = art.isEmpty ? null : watchSkinFiles(context, ref, skin);
     final images = files == null
         ? null
         : ref
               .watch(
                 lyricsCodeArtProvider((
                   files: files,
-                  paths: paths,
+                  art: LyricsArtList(art),
                   dpr: normalizeSkinDpr(MediaQuery.devicePixelRatioOf(context)),
+                  strict: strict,
                 )),
               )
               .value;

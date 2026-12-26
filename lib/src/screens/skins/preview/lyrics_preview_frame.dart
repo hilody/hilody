@@ -162,11 +162,12 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   final art = <String, ui.Image>{};
   if (files != null) {
     for (final path in CodeDrawing.of(spec).art) {
-      final image = await decodeLyricsCodeArt(
-        files,
-        path,
-        skinPreviewPixelRatio,
-      );
+      final image = await decodeLyricsArt(files, (
+        path: path,
+        width: codeArtBox,
+        height: codeArtBox,
+        full: false,
+      ), skinPreviewPixelRatio);
       if (image != null) art[path] = image;
     }
   }

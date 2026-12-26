@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/state/lyrics_code_art_provider.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
@@ -34,7 +35,26 @@ class _Loader extends SeekSkinLoader {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final files = LyricsSceneFiles('skin', (_) async => Uint8List(1));
-  final key = (files: files, paths: 'assets/a.png\nassets/b.png', dpr: 1.0);
+  const art = LyricsArtList([
+    (path: 'assets/a.png', width: 24, height: 24, full: false),
+    (path: 'assets/b.png', width: 24, height: 24, full: false),
+  ]);
+  final key = (files: files, art: art, dpr: 1.0, strict: false);
+
+  test('a picture a style needs and cannot read drops the skin', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final strict = (
+      files: LyricsSceneFiles('broken', (_) async => null),
+      art: art,
+      dpr: 1.0,
+      strict: true,
+    );
+    final held = container.listen(lyricsCodeArtProvider(strict), (_, _) {});
+    await container.read(lyricsCodeArtProvider(strict).future);
+    expect(container.read(lyricsSceneFailuresProvider), {'broken'});
+    held.close();
+  });
 
   test(
     'the pictures are disposed with the last lyrics that show them',
