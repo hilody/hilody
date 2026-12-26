@@ -46,6 +46,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 import '../../../library/ui/membership/membership_invariant.dart';
@@ -408,7 +409,7 @@ Future<_Env> _pumpSubsonic(
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => adapters[uid],
+        browseLookup((uid, cancel) async => adapters[uid]),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue((

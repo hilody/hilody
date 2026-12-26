@@ -273,6 +273,8 @@ void main() {
             height: 16,
             anchorX: 0.5,
             anchorY: 0.5,
+            frames: 4,
+            loop: (1, 2),
             bob: bob,
             sway: sway,
             bounce: bounce,
@@ -282,6 +284,7 @@ void main() {
         ),
         DecodedSkin(thumb: image),
       ).thumb!;
+      expect((sprite as KSpriteThumb).loop, (1, 2));
       expect((sprite.bob, sprite.sway), (bob, sway));
       expect((sprite.bounce, sprite.pulse), (bounce, 0.3));
       expect(sprite.grow, (0.375, 1.0));

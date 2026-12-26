@@ -3,12 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
-import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/data/playback/remote_playback_impl.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/online/data/proxy/proxy_paths.dart';
@@ -299,7 +297,6 @@ class OnlineWorld {
     String slug,
   ) async {
     final rows = c.read(pluginRowsProvider);
-    final db = c.read(appDatabaseProvider);
     final json = streamingWith(name: 'IT $slug', hosts: ['example.com']);
     final scripts = (json['script']! as Map<String, Object?>).values;
     final package = packageOf(json, {
@@ -313,9 +310,6 @@ class OnlineWorld {
       id,
       draftOf(package, folder),
       PluginSource.repo(url, slug),
-    );
-    await (db.update(db.plugins)..where((t) => t.installId.equals(id))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
     );
     runner.on(id, 'stream', (request, _) {
       final item = (request.input! as Map)['id']! as String;

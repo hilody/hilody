@@ -145,7 +145,7 @@ void main() {
         );
         expect(await store.setValue(id, 'on', 'yes'), ConfigWrite.invalidValue);
         expect(
-          await store.setValue(id, 'hosts', ['http://a.example.com']),
+          await store.setValue(id, 'hosts', ['http://8.8.8.8']),
           ConfigWrite.invalidValue,
         );
         expect(

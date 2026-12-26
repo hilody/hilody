@@ -10162,7 +10162,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.';
+      'Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.';
 
   @override
   String get pluginsNoMatch => 'Không có plugin khớp.';
@@ -11152,7 +11152,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsCfgBadUrl => 'Nhập địa chỉ https';
+  String get pluginsCfgBadUrl =>
+      'Nhập địa chỉ https, hoặc http của máy trong mạng nhà';
 
   @override
   String pluginsCfgTooFew(String n) {
@@ -11934,7 +11935,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatGuideFoot =>
-      'Cài plugin là đồng ý cho nó gửi dữ liệu tới các địa chỉ nó khai. Chat không hỏi thêm.';
+      'Cài plugin là đồng ý để nó tự chọn nơi gửi dữ liệu. Chat không hỏi thêm.';
 
   @override
   String get aiChatCopy => 'Sao chép';
@@ -12675,12 +12676,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatErrPluginFallback => 'Plugin';
 
   @override
-  String aiChatErrNetworkTitle(String host) {
-    return 'Không kết nối được tới $host';
-  }
-
-  @override
-  String get aiChatErrNetworkTitleNoHost => 'Không kết nối được tới máy chủ';
+  String get aiChatErrNetworkTitle => 'Không kết nối được tới máy chủ';
 
   @override
   String get aiChatErrNetworkBody =>
@@ -12795,17 +12791,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String aiChatErrHostTitle(String host) {
-    return 'Plugin không được phép gọi $host';
-  }
-
-  @override
-  String get aiChatErrHostTitleNoHost =>
-      'Plugin không được phép gọi địa chỉ này';
+  String get aiChatErrHostTitle => 'Plugin không được phép gọi địa chỉ này';
 
   @override
   String get aiChatErrHostBody =>
-      'Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.';
+      'Địa chỉ công khai phải dùng https. http chỉ dùng được với máy trong mạng nhà.';
 
   @override
   String get aiChatErrUpdatedTitle => 'Plugin vừa được cập nhật';
@@ -15592,6 +15582,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Kiểm tra server đang chạy và máy này cùng mạng với nó. Bài đã thêm vào Thư viện chưa phát được tới khi kết nối lại.';
 
   @override
+  String get cloudKeyringTitle => 'Không mở được kho khoá của máy';
+
+  @override
+  String get cloudKeyringMessage =>
+      'Hilody chưa đọc được phiên đăng nhập nên chưa mở được tài khoản này. Tài khoản và bài trong Thư viện còn nguyên.';
+
+  @override
+  String get cloudKeyringBroken => 'Kho khoá hỏng hẳn thì đăng nhập lại.';
+
+  @override
+  String get cloudSignInAgain => 'Đăng nhập lại';
+
+  @override
   String cloudSongs(Object n) {
     return '$n bài';
   }
@@ -16028,6 +16031,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudManageAccounts(int n) {
     return 'Quản lý tài khoản ($n)';
   }
+
+  @override
+  String get cloudFolderKeepTooMany =>
+      'Thư mục có hơn 1.000 bài. Hãy thêm vào thư viện rồi giữ từ đó.';
+
+  @override
+  String get cloudFolderKeepTooManyFolders =>
+      'Thư mục có quá nhiều thư mục con. Hãy thêm vào thư viện rồi giữ từ đó.';
+
+  @override
+  String get cloudKeepReading => 'Đang đọc danh sách bài…';
 
   @override
   String get cloudOfflineTitle => 'Không có mạng.';

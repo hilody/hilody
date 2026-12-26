@@ -88,7 +88,7 @@
   "@aiChatGuideCloudAction": {
     "description": "Button that opens the plugin store on the AI chat plugins."
   },
-  "aiChatGuideFoot": "Cài plugin là đồng ý cho nó gửi dữ liệu tới các địa chỉ nó khai. Chat không hỏi thêm.",
+  "aiChatGuideFoot": "Cài plugin là đồng ý để nó tự chọn nơi gửi dữ liệu. Chat không hỏi thêm.",
   "@aiChatGuideFoot": {
     "description": "Consent line at the foot of the no-plugin guide."
   },
@@ -1178,18 +1178,9 @@
   "@aiChatErrPluginFallback": {
     "description": "Name used when the chat's plugin is not installed any more."
   },
-  "aiChatErrNetworkTitle": "Không kết nối được tới {host}",
+  "aiChatErrNetworkTitle": "Không kết nối được tới máy chủ",
   "@aiChatErrNetworkTitle": {
-    "description": "Title of the network error card.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrNetworkTitleNoHost": "Không kết nối được tới máy chủ",
-  "@aiChatErrNetworkTitleNoHost": {
-    "description": "Title of the network error card when the host is not known."
+    "description": "Title of the network error card. It names no host."
   },
   "aiChatErrNetworkBody": "Kiểm tra mạng rồi thử lại. Tin của bạn vẫn ở đây.",
   "aiChatErrRateTitle": "{plugin} đang giới hạn số yêu cầu",
@@ -1296,16 +1287,8 @@
       }
     }
   },
-  "aiChatErrHostTitle": "Plugin không được phép gọi {host}",
-  "@aiChatErrHostTitle": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrHostTitleNoHost": "Plugin không được phép gọi địa chỉ này",
-  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.",
+  "aiChatErrHostTitle": "Plugin không được phép gọi địa chỉ này",
+  "aiChatErrHostBody": "Địa chỉ công khai phải dùng https. http chỉ dùng được với máy trong mạng nhà.",
   "aiChatErrUpdatedTitle": "Plugin vừa được cập nhật",
   "aiChatErrUpdatedBody": "{plugin} cập nhật trong lúc trả lời nên lượt này dừng. Phần đã nhận vẫn ở trên.",
   "@aiChatErrUpdatedBody": {

@@ -42,4 +42,14 @@ void main() {
       expect(error.retryAfter, const Duration(minutes: 1));
     }
   });
+
+  test('a closed keyring is only an unreachable account', () {
+    SourceError closed(SourceErrorKind kind) =>
+        SourceError(kind, loginStoreUnavailable: true);
+    expect(closed(SourceErrorKind.unreachable).loginStoreUnavailable, isTrue);
+    expect(
+      () => closed(SourceErrorKind.authFailed),
+      throwsA(isA<AssertionError>()),
+    );
+  });
 }

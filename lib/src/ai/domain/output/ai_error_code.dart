@@ -39,7 +39,8 @@ enum AiErrorCode {
 /// contract code cannot tell apart is rebuilt the same after a reload:
 ///
 /// - `network`: the request never got an answer (stored kind `server`).
-/// - `host_not_allowed`: the host is blocked or not consented to.
+/// - `host_not_allowed`: the address may not be called (plain http to a
+///   public host).
 /// - `limit_reached`: the turn hit its item or call limit.
 /// - `timeout`: the plugin or request ran out of time.
 /// - `plugin_error`: the plugin failed without a contract code.

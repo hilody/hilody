@@ -138,7 +138,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.",
+  "pluginsSandboxNote": "Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.",
   "pluginsNoMatch": "No matching plugins.",
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",
@@ -978,7 +978,7 @@
       }
     }
   },
-  "pluginsCfgBadUrl": "Enter an https address",
+  "pluginsCfgBadUrl": "Enter an https address, or http for a device on your home network",
   "pluginsCfgTooFew": "Choose or add at least {n} items",
   "@pluginsCfgTooFew": {
     "placeholders": {

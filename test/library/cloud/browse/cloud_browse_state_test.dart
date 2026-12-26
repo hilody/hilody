@@ -42,6 +42,7 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody_subsonic/testing.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
 import '../../../support/test_cloud_connections.dart';
@@ -170,7 +171,7 @@ void main() {
     required List<CloudAccountView> accounts,
     Stream<List<CloudAccountView>>? accountsStream,
     Map<String, Object?> adapters = const {},
-    CloudBrowseLookup? lookupOverride,
+    FutureOr<Object?> Function(String uid, CancelToken cancel)? lookupOverride,
     bool useProductionLookup = false,
     CloudAccountPrefs initialPrefs = const CloudAccountPrefs(),
     Map<String, Set<String>> liveFolderKeys = const {},
@@ -193,7 +194,7 @@ void main() {
         ),
         if (!useProductionLookup)
           cloudBrowseLookupProvider.overrideWithValue(
-            lookupOverride ?? (uid, _) async => adapters[uid],
+            browseLookup(lookupOverride ?? (uid, _) async => adapters[uid]),
           ),
         cloudBrowseAuthProvider.overrideWithValue((
           isNeedsLogin: loginSet.contains,
@@ -1851,7 +1852,9 @@ void main() {
             (ref) => Stream.value([_account('dav-1', SourceKind.webdav)]),
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue(
+            browseLookup((uid, _) async => fake),
+          ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -2402,7 +2405,9 @@ void main() {
             (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue(
+            browseLookup((uid, _) async => fake),
+          ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -2532,7 +2537,9 @@ void main() {
           networkCostProvider.overrideWithValue(networkCost),
           cloudAccountsProvider.overrideWith((ref) => accountsCtrl.stream),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue(
+            browseLookup((uid, _) async => fake),
+          ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -2649,7 +2656,9 @@ void main() {
             (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue(
+            browseLookup((uid, _) async => fake),
+          ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -2776,7 +2785,9 @@ void main() {
             (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue(
+            browseLookup((uid, _) async => fake),
+          ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -2855,7 +2866,7 @@ void main() {
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
           cloudBrowseLookupProvider.overrideWithValue(
-            (uid, _) async => FakeCloudBrowse(),
+            browseLookup((uid, _) async => FakeCloudBrowse()),
           ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
@@ -3141,7 +3152,9 @@ void main() {
             (ref) => Stream.value([_account('sub-1', SourceKind.subsonic)]),
           ),
           cloudAccountPrefsProvider.overrideWith(_TestPrefsNotifier.new),
-          cloudBrowseLookupProvider.overrideWithValue((uid, _) async => fake),
+          cloudBrowseLookupProvider.overrideWithValue(
+            browseLookup((uid, _) async => fake),
+          ),
           cloudBrowseAuthProvider.overrideWithValue((
             isNeedsLogin: (_) => false,
             reportAuthFailed: (_) {},
@@ -3413,7 +3426,7 @@ void main() {
         // 3. Direct caller cancel disposes cloudStorageProvider(uid).
         final cancelToken = CancelToken();
         final lookup = container.read(cloudBrowseLookupProvider);
-        final directFuture = lookup('sub-hung', cancelToken);
+        final directFuture = lookup('sub-hung', cancelToken, (a) async => a);
         await tester.pump(Duration.zero);
         cancelToken.cancel();
         await expectLater(
@@ -3439,6 +3452,7 @@ void main() {
         final pendingOnInvalidate = container.read(cloudBrowseLookupProvider)(
           'sub-hung',
           CancelToken(),
+          (a) async => a,
         );
         await tester.pump(Duration.zero);
         container.invalidate(cloudBrowseLookupProvider);
@@ -3600,7 +3614,11 @@ void main() {
 
       var settled = false;
       final lookupFuture = container
-          .read(cloudBrowseLookupProvider)('sub-reload', CancelToken())
+          .read(cloudBrowseLookupProvider)(
+            'sub-reload',
+            CancelToken(),
+            (a) async => a,
+          )
           .then((adapter) {
             settled = true;
             return adapter;
@@ -3637,6 +3655,7 @@ void main() {
             failContainer.read(cloudBrowseLookupProvider)(
               'sub-once',
               CancelToken(),
+              (a) async => a,
             ),
             throwsA(
               isA<SourceError>().having(

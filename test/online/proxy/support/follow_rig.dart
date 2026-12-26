@@ -60,7 +60,7 @@ class FollowRig {
     headers,
     (start: 0, end: 99),
     site: site,
-    originHost: 'stream.example.test',
+    headerOrigin: 'https://stream.example.test',
     client: h.client,
     limits: const ProxyLimits(),
     deadline: deadline,

@@ -14,7 +14,7 @@ final _log = Logger('online.proxy');
 /// install that is gone or whose `installed_at` changed (removed, or removed
 /// and installed again).
 ///
-/// An update keeps `installed_at`: it refreshes the view (hosts included)
+/// An update keeps `installed_at`: it refreshes the view
 /// and drops nothing. While the stream is in error the last snapshot stays.
 /// It holds no lock state.
 class InstallWatcher implements InstallLookup {

@@ -1196,4 +1196,24 @@ void main() {
       }
     },
   );
+
+  testWidgets('a folder page that meets a closed keyring says so', (
+    tester,
+  ) async {
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (_, _, _) async => const Err(
+            SourceError(
+              SourceErrorKind.unreachable,
+              loginStoreUnavailable: true,
+            ),
+          ),
+        ),
+      },
+    );
+    expect(find.text('Không mở được kho khoá của máy'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
 }

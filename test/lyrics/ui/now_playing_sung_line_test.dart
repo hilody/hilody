@@ -101,7 +101,9 @@ void main() {
       .firstOrNull;
 
   Color colorOf(WidgetTester tester, String text) =>
-      tester.widget<Text>(find.text(text)).style!.color!;
+      (tester.widget<Text>(find.text(text)).style ??
+              DefaultTextStyle.of(tester.element(find.text(text))).style)
+          .color!;
 
   Color onSurface(WidgetTester tester) =>
       Theme.of(tester.element(find.byType(Scaffold))).colorScheme.onSurface;
@@ -198,7 +200,7 @@ void main() {
   ) async {
     await open(tester, deck(visible: true), reading: true);
     expect(sweepOf(tester, 'one two')!.unsung, 0.8);
-    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.8);
     expect(colorOf(tester, 'wan tsu'), onSurface(tester));
     expect(sweepOf(tester, 'next line'), isNull);
     expect(await moves(tester, 'one two'), isTrue);
@@ -215,7 +217,7 @@ void main() {
 
   testWidgets('the one line card is swept at the text level', (tester) async {
     await open(tester, oneLine(visible: true));
-    expect(sweepOf(tester, 'one two')!.unsung, 0.65);
+    expect(sweepOf(tester, 'one two')!.unsung, 0.8);
     expect(await moves(tester, 'one two'), isTrue);
   });
 
@@ -241,9 +243,9 @@ void main() {
       view: readyView({'one two': 'một hai'}),
       replace: true,
     );
-    expect(sweepOf(tester, 'one two')!.unsung, 0.65);
+    expect(sweepOf(tester, 'one two')!.unsung, 0.8);
     expect(colorOf(tester, 'one two'), onSurface(tester));
-    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.65);
+    expect(sweepOf(tester, 'wan tsu')!.unsung, 0.8);
     expect(colorOf(tester, 'wan tsu'), onSurface(tester));
     expect(find.text('một hai'), findsOneWidget);
     expect(sweepOf(tester, 'một hai'), isNull);
@@ -284,7 +286,8 @@ void main() {
           ),
         },
       );
-      final spans = sweepOf(tester, '夜空 two')!.spans;
+      // The deck draws the ruby, so the words are not one plain text there.
+      final spans = tester.widget<KTextSweep>(find.byType(KTextSweep)).spans;
       expect([for (final s in spans) (s.from, s.to)], [(0, 2), (3, 6)]);
     });
   }

@@ -57,9 +57,10 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   [the web page screen](#web-page-screen).
 - **No secret config format.** Every config value is plain text; `secret` or
   any unknown format fails install with `UnknownConfigFormat`.
-- **Host allowlist and wildcard denylist (`host_rules.dart`, `wildcard_denylist.dart`).**
-  Only public DNS names (no IPs, single-label, or local suffixes) pass manifest
-  validation; resolved IPs are checked again at request time. `*.` wildcards are
+- **Declared hosts and wildcard denylist (`host_rules.dart`, `wildcard_denylist.dart`).**
+  `metadata.hosts` is optional and limits neither a script `fetch` nor media
+  and cover URLs. Only public DNS names (no IPs, single-label, or
+  local suffixes) pass manifest validation. `*.` wildcards are
   allowed **only** on `streaming` (max 10 distinct), denied on shared-hosting
   bases and country registry suffixes (e.g. `*.co.uk`, `*.com.vn`). A wildcard
   matches exactly one DNS label (`[a-z0-9-]{1,63}`), never apex or deeper labels
@@ -285,15 +286,14 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   while still holding the gate lease (admission slot already released).
   `PluginActions.clearStorage` clears `storage_json` and increments `storage_rev`.
 - **Fetch and stream handlers (`fetch_handler.dart`, `stream_fetch_handler.dart`, `plugin_http.dart`).**
-  Per-run closure validates `install_id`, requires a non-empty run-start
-  consent snapshot, and allows public `https` hosts covered by manifest +
-  consent (`!uri.hasPort`, so explicit `:443` normalizes away) or any saved
-  user `format: url` (`input` or `list`, never manifest default or
-  `configAppend`) matching host + effective port across all paths/queries even
-  outside `metadata.hosts`. Filters forbidden headers after RFC 9110 token /
+  Per-run closure validates `install_id` and allows any `http` or `https` URL
+  without user info (`judgeRequestUrl`: any host, IP and port). The transport
+  (`PluginHttpClient.newSession`) sends plain `http` only to local addresses: an
+  answer with none is refused, and public ones among local ones are skipped.
+  Filters forbidden headers after RFC 9110 token /
   printable-ASCII+tab validation, applies per-plugin 100 ms spacing
   (`PluginLimiter`: only a positive wait leaving < 1 s triggers early `network`
-  refusal), dials pinned public IPs only (no redirects, 10 s connect, total =
+  refusal), dials pinned IPs (no redirects, 10 s connect, total =
   `deadline_ms`, 4 MiB one-shot; 64 KiB refills / 16 MiB streamed), and passes
   429/503 as `ok` while setting `JobContext.rateLimitSeen`. Streaming runs bind
   one `StreamTable` per dispatch (max 2 streams), sealed on cancel and disposed
@@ -325,16 +325,15 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   contacted once the app starts to reach it: recorded from the transport
   (`PluginHttpClient.newSession`, wrapping the dialer passed to
   `pinnedConnectionFactory`) immediately before the first dial begins after
-  consent, URL/allowlist, method/headers/body, spacing, and public-address
-  checks pass, since the TLS handshake already names the host. A dial that then
-  fails or is cancelled still counts. Requests refused before sending (blocked
-  host, consent denied, invalid request, spacing wait expired, cancelled before
-  dispatch, blocked address, or exhausted lookup/connect budget before any dial)
+  URL, method/headers/body, spacing, and address checks pass, since the TLS
+  handshake already names the host. A dial that then fails or is cancelled
+  still counts. Requests refused before sending (blocked URL, invalid request,
+  spacing wait expired, cancelled before dispatch, blocked address, or exhausted lookup/connect budget before any dial)
   are excluded, while a sent request still in flight when the run is cancelled
   or hits its outer deadline is included. A host matched only by a wildcard
   manifest rule is reported as the rule pattern (e.g. `*.example.com`) rather
-  than the concrete subdomain so subdomain secrets never leak; exact manifest
-  hosts and user-saved endpoint hosts stay as is. `contactedHosts` keeps
+  than the concrete subdomain so subdomain secrets never leak; every other host,
+  declared or not, is reported as is. `contactedHosts` keeps
   distinct lower-case entries in first-seen order up to its own cap
   (`JobContext.maxContactedHosts = 32`); `hostsMore` is true once another
   distinct host is contacted past the cap. Pre-dispatch outcomes (`RunBusy`,

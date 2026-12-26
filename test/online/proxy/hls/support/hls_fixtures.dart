@@ -4,26 +4,12 @@ import 'package:hilody/src/online/data/proxy/upstream_fetch.dart'
     show UpstreamResult;
 import 'package:hilody/src/online/domain/contract/stream_answer.dart';
 
-import '../../support/proxy_harness.dart' show declaredHosts;
-
 /// The install every HLS test acts for.
-final testView = InstallView(
+const testView = InstallView(
   installId: 'plugin-0123456789abcdef0123456789abcdef',
   name: 'Test Source',
   installedAt: 1,
   account: null,
-  manifestHosts: declaredHosts,
-  consentedHosts: declaredHosts,
-);
-
-/// An install that declares only the stream host.
-final streamOnlyView = InstallView(
-  installId: testView.installId,
-  name: testView.name,
-  installedAt: 1,
-  account: null,
-  manifestHosts: const {'stream.example.test'},
-  consentedHosts: const {'stream.example.test'},
 );
 
 /// The answer a plugin gives for the playlist at [path] of the main host.

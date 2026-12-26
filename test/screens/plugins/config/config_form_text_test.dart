@@ -57,6 +57,9 @@ const _prompt = InputField(
   defaultValue: 'Be brief.',
 );
 
+const _badUrl =
+    'Enter an https address, or http for a device on your home network';
+
 void main() {
   for (final (shell, size) in [
     ('phone', phoneSize),
@@ -167,13 +170,13 @@ void main() {
         expect(h.calls.last, 'set:temp=0.75');
       });
 
-      testWidgets('a url must be https', (tester) async {
+      testWidgets('a public url must be https', (tester) async {
         final h = ConfigHarness([_server]);
         await pumpConfigForm(tester, h, size: size);
-        await typeAndLeave(tester, 'Server', 'http://a.example.com');
-        expect(find.text('Enter an https address'), findsOneWidget);
+        await typeAndLeave(tester, 'Server', 'http://8.8.8.8');
+        expect(find.text(_badUrl), findsOneWidget);
         await typeAndLeave(tester, 'Server', 'https://a.example.com');
-        expect(find.text('Enter an https address'), findsNothing);
+        expect(find.text(_badUrl), findsNothing);
         expect(h.calls, ['set:server="https://a.example.com"']);
       });
 

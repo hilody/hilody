@@ -11032,7 +11032,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.';
+      'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.';
 
   @override
   String get pluginsNoMatch => 'No matching plugins.';
@@ -12056,7 +12056,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsCfgBadUrl => 'Enter an https address';
+  String get pluginsCfgBadUrl =>
+      'Enter an https address, or http for a device on your home network';
 
   @override
   String pluginsCfgTooFew(String n) {
@@ -12886,7 +12887,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideFoot =>
-      'Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.';
+      'Installing a plugin lets it choose where it sends data. The chat does not ask again.';
 
   @override
   String get aiChatCopy => 'Copy';
@@ -13803,12 +13804,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatErrPluginFallback => 'Plugin';
 
   @override
-  String aiChatErrNetworkTitle(String host) {
-    return 'Could not reach $host';
-  }
-
-  @override
-  String get aiChatErrNetworkTitleNoHost => 'Could not reach the server';
+  String get aiChatErrNetworkTitle => 'Could not reach the server';
 
   @override
   String get aiChatErrNetworkBody =>
@@ -13925,17 +13921,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiChatErrHostTitle(String host) {
-    return 'The plugin is not allowed to call $host';
-  }
-
-  @override
-  String get aiChatErrHostTitleNoHost =>
+  String get aiChatErrHostTitle =>
       'The plugin is not allowed to call this address';
 
   @override
   String get aiChatErrHostBody =>
-      'This address is not in the list the plugin declared at install, so Hilody blocks it.';
+      'A public address must use https. http works only for a device on your home network.';
 
   @override
   String get aiChatErrUpdatedTitle => 'The plugin was just updated';
@@ -16878,6 +16869,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.';
 
   @override
+  String get cloudKeyringTitle => 'Can’t open this device’s keyring';
+
+  @override
+  String get cloudKeyringMessage =>
+      'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.';
+
+  @override
+  String get cloudKeyringBroken =>
+      'If the keyring is broken for good, sign in again.';
+
+  @override
+  String get cloudSignInAgain => 'Sign in again';
+
+  @override
   String cloudSongs(Object n) {
     return '$n songs';
   }
@@ -17323,6 +17328,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudManageAccounts(int n) {
     return 'Manage accounts ($n)';
   }
+
+  @override
+  String get cloudFolderKeepTooMany =>
+      'This folder has more than 1,000 songs. Add it to the library and keep it from there.';
+
+  @override
+  String get cloudFolderKeepTooManyFolders =>
+      'This folder has too many subfolders. Add it to the library and keep it from there.';
+
+  @override
+  String get cloudKeepReading => 'Reading the song list…';
 
   @override
   String get cloudOfflineTitle => 'No internet connection.';

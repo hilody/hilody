@@ -95,8 +95,11 @@ theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
     the whole `track` a flat bar with one warning; a missing, corrupt or
     differently sized file refuses the install.
 - `thumb`: `size: [w, h]` (`4..32` dp), `anchor: [x, y]` (`0..1`), plus either
-  sprite (`image`, `frames` `1..64`, `fps` `1..30`, `tint?`, `paused`) or Lottie
-  (`lottie`, `recolor?`, `paused` int or `"freeze"`). Optional motion, each
+  sprite (`image`, `frames` `1..64`, `fps` `1..30`, `tint?`, `paused`, `loop?`) or Lottie
+  (`lottie`, `recolor?`, `paused` int or `"freeze"`). `loop: [first, last]`
+  (sprite only, `0 <= first <= last <= frames-1`) limits playing to those
+  frames, so a resting `paused` pose outside them never shows during playback;
+  a wrong value warns and every frame plays. Optional motion, each
   number clamped with a warning:
   - `bob: [dp 0..6, s 1..8]`: up and down, each way (across a bent track).
   - `sway: [deg 0..15, s 1..8]`: tilts about `anchor`.
@@ -261,7 +264,8 @@ moves a whole pixel, and stands still while paused, covered, with the log open
 or with reduced motion. Only the pictures of the theme in use are decoded; one
 that cannot be read leaves the built-in dialog, the choice kept. Large text
 shows the small picture above the frame. The bottom card keeps the picture
-inside the frame and has no scene.
+inside the frame. Its ground reaches the edges of the screen with the scene
+standing still; a code skin's ground does the same.
 
 ## Catalog `skins` array
 

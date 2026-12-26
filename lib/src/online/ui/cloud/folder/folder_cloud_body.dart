@@ -281,9 +281,11 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
           onRefresh: _refresh,
         );
       }
-      if (state.error != null && state.trail.isEmpty) {
+      if (state.error != null &&
+          (state.trail.isEmpty || state.error!.loginStoreUnavailable)) {
         return CloudUnreachableView(
           accountName: account.name,
+          error: state.error,
           onRetry: () => unawaited(_refresh()),
         );
       }
@@ -500,6 +502,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                           onMenu: ({required viaKeyboard}) => unawaited(
                             openCloudFolderMenu(
                               context,
+                              kind: kind,
                               accountUid: account.uid,
                               accountName: account.name,
                               folder: entry.folder,

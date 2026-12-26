@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../plugins/domain/net/link_port.dart';
+import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../domain/contract/contract_limits.dart';
 import '../../domain/contract/online_output_exception.dart';
 
@@ -61,4 +62,17 @@ String? httpsLink(Object? value) {
     return null;
   }
   return value;
+}
+
+/// [value] when the app may load a picture from it: printable ASCII of at most
+/// [maxLinkChars] characters that [judgeRequestUrl] allows (`http` reaches the
+/// home network only, decided when it is dialled); else null. Whether it may
+/// be stored is a narrower question (`persistableCoverUrl`).
+String? artworkLink(Object? value) {
+  if (value is! String ||
+      value.length > maxLinkChars ||
+      _notPrintableAscii.hasMatch(value)) {
+    return null;
+  }
+  return judgeRequestUrl(value).uri == null ? null : value;
 }

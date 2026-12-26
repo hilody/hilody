@@ -82,7 +82,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `cloudLyricsOverride`, `cloudSongRefreshOverride`,
   `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
-  `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
+  `cloudSyncProvider`, `cloudPlayTouchBootstrapProvider` and
+  `cloudLoginCleanupProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
   does not have is kept. The sources sheet lists such accounts under
@@ -108,6 +109,21 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   not match `traits.refreshesSongs`, throws `CloudSourceMisconfigured`.
   What is still open starts to close with the services, which does not wait for
   it, and is closed by a before-exit hook, which does.
+- **Borrowing:** `CloudConnections` alone counts who is using a provider.
+  Whoever uses one that another may give back borrows it (`borrow`, or `use`
+  around one body). `giveBack` closes only after the last borrower, and its
+  future completes then; a later borrow fails with a `cancelled` `SourceError`;
+  `closeAll` waits 500 ms for borrowers and then closes anyway. A Riverpod listener
+  is not enough, because `invalidate` disposes a provider that is listened to.
+  Who opens and gives back, and who borrows:
+
+  | Opens and gives back | Borrows |
+  |---|---|
+  | `cloudStorageProvider` | browse lookup (until the runner's call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
+  | `CloudAccountSessions` (one per account) | a playback stream until it ends, `CloudTrackBytes` until the body is closed (a body nobody listens to: `ProxyLimits.openDeadline`), lyrics, song refresh, sidecar cover on play |
+  | add, edit (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | `retryCloudAccount` | its `connect` |
+  | sync, cover-miss recovery | nothing: their own provider, given back after the work |
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
   the address the source normalizes (`CloudSource.normalizeRoot`; a `root` or
   `account` the sign-in answers replaces the typed one), `sources`, and enabled
@@ -216,6 +232,33 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   secondary colour and has no button; a removed account of such a source is not
   offered "Add again". A gone row is checked again on a tap only when its source
   `refreshesSongs`.
+
+## Logins in the device keyring
+
+For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
+`config_json.auth`. Code: `cloud_login_vault.dart`, `platform/domain/secret_store.dart`.
+
+- `credential_ref` names the entry `hilody.cloud.<account uid>.<random>`, new at
+  every sign-in, and is also `CloudOpenRequest.loginGeneration`. The source gets
+  `CloudOpenRequest.login` instead of `storedAuth` and reads it at its first
+  network call; nothing stored means `authFailed`. `write` does nothing once the
+  row names another entry or the account is removed.
+- `add`, and `edit` that changes the login, throw `StateError` for such a source.
+  Renaming still goes through `edit`.
+- Before an entry is stored or deleted its name goes on a waiting list in
+  `SettingsStore` (`library.cloud_login_waiting`, flushed). After the first
+  frame `cloudLoginCleanupProvider` deletes the waiting entries, and those of
+  removed rows, that no live account names. The keyring is never listed: other
+  installs of one user share it.
+- Every change holds a lock per account; take it before `AccountSync.exclusive`.
+  Removing works also when the build has no source of the kind.
+- A keyring call is given up after 3 seconds, one at a time. It may still happen,
+  so a given-up write keeps its name on the list until the next start. The error
+  is `unreachable` with `loginStoreUnavailable`: never `reportAuthFailed`,
+  nothing is deleted, the pages offer Retry (the account page also a new
+  sign-in).
+- Android: `flutter_secure_storage` with `resetOnError: false` in its own
+  namespace `hilody_sessions`, left out of backup and device transfer.
 
 ## Playback, play touch, and lyrics
 
@@ -361,7 +404,8 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   rules are separated before move matching and missing reconciliation: saved
   rows (in library, favorites, or regular playlists) transition to `remote`
   references keeping their IDs and links, while unsaved excluded rows go
-  `missing` and are collected after the normal grace period; legacy `missing`
+  `missing` and are collected after the normal grace period, once a
+  later finished scan confirms it; legacy `missing`
   saved excluded rows under live non-absent roots are repaired before GC and
   when unchanged roots skip listing. An excluded file deleted on the server
   stays a `remote` row that fails to play until the user removes it.
@@ -391,9 +435,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   adapters pass `cloudBrowseRequestDeadline` (9 s, under
   `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
   `rateLimited`. `CloudConnections.browse`
-  asks the source for the adapter, also after the provider was given back
-  (Riverpod disposes the one-shot storage in a microtask under a
-  `ProviderScope`); callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+  asks the source for the adapter, also after the provider was given back.
+  `cloudBrowseLookupProvider` takes the work to do with the adapter and borrows
+  the storage until it completes (`lendBrowseAdapter` for a runner call);
+  callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
   `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
@@ -528,6 +573,23 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   cancelled). While the favourite state cannot be read, the row heart and the
   menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`. The
   header of a song menu says when the source is blocked (`cloudSourceBlockProvider`).
+- **Keeping from the browse menus** (`LocalCopiesUi.menuRows`, only with an
+  extension): song, album and playlist (card and page ⋮; not artist, not a page
+  without a server id) and folder menus add its rows under the library row via
+  `loadBrowsedKeepRows`. `KeepTarget.trackIds` holds only rows that already
+  exist (`BrowseTrackWriter.existingIds`, songs only); opening writes and
+  fetches nothing. `loadIds` reads the songs and calls `ensureTrack` (rows stay
+  outside the Library), one run at a time. A read longer than a second shows a
+  bar with Cancel (`guardedKeepIds`): only Cancel gives null at once and starts
+  no further server call; leaving the page does not stop the read, and choosing
+  keep again brings the bar back. Switching or deleting the account does stop
+  it, with `libraryActionFailed`; the read listens to the browse service so this
+  still happens once the page is gone. A folder is walked whole with
+  `walkFolderSongs` over `FolderBrowseService.listPage` (no cache, page
+  generation or account touch); any failure keeps nothing. More than
+  `maxBrowseLibraryAdd` (1000) songs stops the walk at that page and is
+  refused, as is a tree deeper than 32 levels or with more than 1000 folders.
+  A song with a local copy shows no blocked line in its menu header.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
   under `/online` (unknown `:kind` -> `/online`, except `.../accounts/:uid`,
   which opens `UnsupportedAccountPage`; `cloud/unsupported` lists those
