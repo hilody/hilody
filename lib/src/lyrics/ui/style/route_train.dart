@@ -61,8 +61,9 @@ class RouteTrain extends ChangeNotifier {
   @visibleForTesting
   int paints = 0;
 
-  /// The height of the sung row and how far down it the train was, as drawn.
-  double _height = 0;
+  /// The leg from the sung station to the next and how far down it the train
+  /// was, as drawn.
+  double _leg = 0;
   double _travel = 0;
 
   /// The sung line, the first before any.
@@ -78,7 +79,7 @@ class RouteTrain extends ChangeNotifier {
   void moved() => notifyListeners();
 
   void _tick() {
-    if (drawn != null && (share * _height - _travel).abs() >= pixel) moved();
+    if (drawn != null && (share * _leg - _travel).abs() >= pixel) moved();
   }
 
   @override
@@ -132,12 +133,18 @@ class RouteTrainPainter extends CustomPainter {
     if (rect == null) return;
     final row = train.rows[index];
     final gap = train.lines[index].isGap;
-    final from = station(index);
-    final travel = train.share * rect.height;
+    // The train runs to the next station, which stands lower or higher than
+    // this one when only one of the two lines has readings above it.
+    final next = train.rows.indexWhere((r) => !r.hidden, index + 1);
+    // A row that is not shown has no station: the train waits at the next.
+    final from = station(row.hidden && next >= 0 ? next : index);
+    final below = next < 0 ? from : station(next);
+    final leg = rect.height + below - from;
+    final travel = train.share * leg;
     final x =
         rect.left + routeTrackX(scaler, width: rect.width, centered: centered);
     train
-      .._height = rect.height
+      .._leg = leg
       .._travel = travel
       ..drawn = Offset(x, rect.top + from + travel);
     canvas.clipRect(Offset.zero & size);
@@ -153,6 +160,7 @@ class RouteTrainPainter extends CustomPainter {
       for (final (top, bottom) in routeRail(
         height: rect.height,
         station: from,
+        next: below,
         centered: centered,
         gap: gap,
       )) {

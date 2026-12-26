@@ -56,16 +56,17 @@ double routeTrackX(
 }
 
 /// The stretches of a row of [height] where the track is drawn, as tops and
-/// bottoms; they run on to the next station. A centred track stops at the
-/// name.
+/// bottoms; they run on to the [next] station, that far down the row below. A
+/// centred track stops at the name.
 List<(double, double)> routeRail({
   required double height,
   required double station,
+  required double next,
   required bool centered,
   required bool gap,
 }) => centered
-    ? [(station, station + 20), (height - (gap ? 36 : 22), height + station)]
-    : [(station, height + station)];
+    ? [(station, station + 20), (height - (gap ? 36 : 22), height + next)]
+    : [(station, height + next)];
 
 /// The row of the route style around the words of a lyric line: the time, the
 /// station on the track and the line as its name. The train and the part of
@@ -80,6 +81,7 @@ class RouteRow extends StatelessWidget {
     required this.align,
     required this.size,
     required this.ruby,
+    required this.nextRuby,
     required this.duration,
     required this.onTap,
     required this.words,
@@ -96,6 +98,9 @@ class RouteRow extends StatelessWidget {
 
   /// Readings stand above the words.
   final bool ruby;
+
+  /// The same for the next row shown, whose station the track runs to.
+  final bool nextRuby;
   final Duration duration;
   final VoidCallback onTap;
 
@@ -117,6 +122,12 @@ class RouteRow extends StatelessWidget {
       scaler,
       size: size,
       ruby: ruby,
+      centered: centered,
+    );
+    final next = routeStation(
+      scaler,
+      size: size,
+      ruby: nextRuby,
       centered: centered,
     );
     final again = data.again;
@@ -293,6 +304,7 @@ class RouteRow extends StatelessWidget {
               key: routeStationKey,
               painter: RouteStationPainter(
                 station: station,
+                next: next,
                 centered: centered,
                 gap: gap,
                 hub: again != null,
@@ -375,6 +387,7 @@ class _Stretch extends ConsumerWidget {
 class RouteStationPainter extends CustomPainter {
   const RouteStationPainter({
     required this.station,
+    required this.next,
     required this.centered,
     required this.gap,
     required this.hub,
@@ -386,6 +399,9 @@ class RouteStationPainter extends CustomPainter {
   });
 
   final double station;
+
+  /// [station] of the next row.
+  final double next;
   final bool centered;
   final bool gap;
 
@@ -408,6 +424,7 @@ class RouteStationPainter extends CustomPainter {
       final spans = routeRail(
         height: size.height,
         station: station,
+        next: next,
         centered: centered,
         gap: gap,
       );
@@ -435,6 +452,7 @@ class RouteStationPainter extends CustomPainter {
   @override
   bool shouldRepaint(RouteStationPainter old) =>
       old.station != station ||
+      old.next != next ||
       old.centered != centered ||
       old.gap != gap ||
       old.hub != hub ||

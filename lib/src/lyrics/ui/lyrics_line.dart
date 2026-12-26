@@ -62,6 +62,7 @@ class LyricsLine extends StatefulWidget {
     this.chat,
     this.chatLine,
     this.route = false,
+    this.nextRuby = false,
     this.clock,
     this.unsung = lyricUnsung,
   }) : assert((chat != null || route) == (chatLine != null));
@@ -97,6 +98,9 @@ class LyricsLine extends StatefulWidget {
 
   /// The line is a station of the route style.
   final bool route;
+
+  /// The next row of the route style has readings above its words.
+  final bool nextRuby;
 
   /// The position words are swept by; null sweeps nothing. A line with word
   /// times is wrapped whether it is the current one or not.
@@ -291,6 +295,7 @@ class _LyricsLineState extends State<LyricsLine> {
         align: widget.align,
         size: widget.size,
         ruby: widget.reading?.hasRuby ?? false,
+        nextRuby: widget.nextRuby,
         duration: duration,
         onTap: widget.onTap,
         words: (context) => _words(context, duration: duration),

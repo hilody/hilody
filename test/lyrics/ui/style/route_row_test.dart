@@ -195,6 +195,53 @@ void main() {
     });
   }
 
+  for (final (name, ruby) in [
+    ('the first and third lines', ['Line 0', 'Line 3']),
+    ('the fourth line', ['Line 4']),
+  ]) {
+    testWidgets('the train ends on the next station, readings above $name', (
+      tester,
+    ) async {
+      await open(tester, extra: [_readings(ruby: ruby)]);
+      // Line 2 is the music-only stretch.
+      for (final (line, end) in [
+        (0, 4000),
+        (1, 8000),
+        (2, 18000),
+        (3, 22000),
+      ]) {
+        host.setLine(line);
+        await settleScroll(tester);
+        await report(tester, end);
+        final next =
+            tester.getTopLeft(_row(line + 1)).dy +
+            _painter(tester).station(line + 1);
+        expect(_train(tester)!.dy, moreOrLessEquals(next, epsilon: .01));
+        final rail = _station(tester, line);
+        expect(rail.next, _painter(tester).station(line + 1));
+      }
+      // The track under the last station reached ends on the next one too.
+      final row = find.descendant(
+        of: _row(3),
+        matching: find.byKey(routeStationKey),
+      );
+      final size = tester.getSize(row);
+      final rail = _station(tester, 3);
+      final x = rail.trackX(size.width);
+      expect(
+        row,
+        paints..rect(
+          rect: Rect.fromLTRB(
+            x - 3,
+            rail.station,
+            x + 3,
+            size.height + _painter(tester).station(4),
+          ),
+        ),
+      );
+    });
+  }
+
   testWidgets('a line with only its own time moves the train as it plays', (
     tester,
   ) async {

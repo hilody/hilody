@@ -302,6 +302,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   ) {
     final lyricLine = widget.lyrics.lines[i];
     final lineReading = reading?.readingFor(lyricLine);
+    final next = _route ? _chatLines.indexWhere((r) => !r.hidden, i + 1) : -1;
+    final nextRuby =
+        next >= 0 &&
+        (reading?.readingFor(widget.lyrics.lines[next])?.hasRuby ?? false);
     Widget make(LineTranslation? translation) => LyricsLine(
       index: i,
       line: lyricLine,
@@ -324,6 +328,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           : null,
       chatLine: _chat || _route ? _chatLines[i] : null,
       route: _route,
+      nextRuby: nextRuby,
       clock: _still ? null : _clock,
       // A bubble is a ground of its own, whatever the place; the route
       // style sings in the accent colour.
