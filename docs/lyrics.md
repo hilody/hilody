@@ -523,7 +523,10 @@ the previous availability. Errors are reported through `DictStatus`.
     (no music notes; a shorter one stays empty, and takes no room on the deck). The edge is as far down
     the sung line as it has been sung (the last line ends with its words, else
     with the song, else 5 s after it starts), comes down to the first line
-    before it, and with animations off stands at the line's end. Under the
+    before it, and with animations off stands at the line's end. A frame costs
+    the whole screen, so the edge is redrawn once it has moved 2 dp, and where
+    it stops 100 ms after the clock's last move; `rest` is tinted once for each
+    picture and colour, not while it is painted. Under the
     words the picture
     is baked to 10 % once after decoding (again for another width mode or pixel
     ratio; `lyrics_scene_provider.dart`), and the words stop 96 dp from the
