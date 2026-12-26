@@ -12,7 +12,6 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;

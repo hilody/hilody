@@ -10,7 +10,6 @@ import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/reading/reading_prefs.dart';
 import '../domain/translation/translation_size.dart';
-import 'lyric_clock.dart' show LyricRange;
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
