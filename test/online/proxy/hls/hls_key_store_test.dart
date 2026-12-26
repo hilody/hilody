@@ -82,7 +82,7 @@ void main() {
   }) => store.get(
     uri ?? keyUri,
     headers: headers,
-    originHost: 'stream.example.test',
+    headerOrigin: 'https://stream.example.test',
     site: testView.site,
     cancel: cancel ?? CancelToken(),
     takeRequest: takeRequest,

@@ -29,7 +29,7 @@ use rquickjs::{Ctx, Exception, Function, Object};
 use scraper::error::SelectorErrorKind;
 use scraper::{ElementRef, Html};
 
-use crate::host::{HostEnv, STOP_CANCELLED, STOP_INTERNAL};
+use crate::host::{copy_capped, HostEnv, STOP_CANCELLED, STOP_INTERNAL};
 use crate::limits::{
     HTML_NODE_COST_BYTES, MAX_HTML_DEPTH, MAX_HTML_DOCUMENTS, MAX_HTML_INPUT_BYTES, MAX_HTML_NODES,
     MAX_HTML_SELECTOR_BYTES,
@@ -345,17 +345,25 @@ pub fn register<'js>(
     let (e, a) = (env.clone(), arena.clone());
     natives.set(
         "htmlParse",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>, src: String| {
-            guarded(&ctx, &e, || parse(&ctx, &e, &a, &src))
-        })?,
+        Function::new(
+            ctx.clone(),
+            move |ctx: Ctx<'js>, src: rquickjs::String<'js>| {
+                guarded(&ctx, &e, || {
+                    parse(&ctx, &e, &a, &copy_capped(src, MAX_HTML_INPUT_BYTES)?)
+                })
+            },
+        )?,
     )?;
     let (e, a) = (env.clone(), arena.clone());
     natives.set(
         "htmlSelect",
         Function::new(
             ctx.clone(),
-            move |ctx: Ctx<'js>, handle: f64, css: String, first: bool| {
-                guarded(&ctx, &e, || select(&ctx, &e, &a, handle, &css, first))
+            move |ctx: Ctx<'js>, handle: f64, css: rquickjs::String<'js>, first: bool| {
+                guarded(&ctx, &e, || {
+                    let css = copy_capped(css, MAX_HTML_SELECTOR_BYTES)?;
+                    select(&ctx, &e, &a, handle, &css, first)
+                })
             },
         )?,
     )?;

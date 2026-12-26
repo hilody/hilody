@@ -145,7 +145,7 @@ void main() {
         );
         expect(await store.setValue(id, 'on', 'yes'), ConfigWrite.invalidValue);
         expect(
-          await store.setValue(id, 'hosts', ['http://a.example.com']),
+          await store.setValue(id, 'hosts', ['http://8.8.8.8']),
           ConfigWrite.invalidValue,
         );
         expect(
@@ -335,6 +335,33 @@ void main() {
       expect(data.values['model'], 'fast');
       expect(data.choices, isEmpty);
     });
+
+    test(
+      'a choice the plugin now lists too is removed, not the pick',
+      () async {
+        await store.addCustomChoice(id, 'model', 'mine');
+        final model = {
+          'title': 'Model',
+          'mode': 'select',
+          'custom': true,
+          'options': [
+            {'value': 'fast', 'title': 'Fast'},
+            {'value': 'mine', 'title': 'Mine'},
+          ],
+        };
+        await rows.switchPackage(
+          id,
+          draftOf(packageOf(manifestWith({'model': model})), 'v3-2'),
+        );
+        expect(
+          await store.removeCustomChoice(id, 'model', 'mine'),
+          ConfigWrite.written,
+        );
+        final data = await store.read(id);
+        expect(data.values['model'], 'mine');
+        expect(data.choices, isEmpty);
+      },
+    );
 
     test('removing another choice keeps the selection', () async {
       await store.addCustomChoice(id, 'model', 'one');

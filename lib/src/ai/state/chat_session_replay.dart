@@ -74,13 +74,17 @@ Future<ReplayResult> replayReplacedQueue(
   final wasPlaying = index != null && index < snapshot.tracks.length
       ? snapshot.tracks[index]
       : null;
-  final start = wasPlaying == null ? 0 : ids.indexOf(wasPlaying);
+  // The queue may hold a song twice: count the entries kept before the one
+  // that was loaded, not the first one with its id.
+  final start = wasPlaying != null && playable.contains(wasPlaying)
+      ? snapshot.tracks.take(index!).where(playable.contains).length
+      : 0;
   if (!ref.read(playRequestsProvider.notifier).isNewest(request)) {
     return ReplayResult.superseded;
   }
   await env.playbackWrite.play(
     ids,
-    startIndex: start < 0 ? 0 : start,
+    startIndex: start,
     contextLabel: env.playContextLabel,
   );
   return ReplayResult.played;

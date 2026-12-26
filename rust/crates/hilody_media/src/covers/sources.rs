@@ -125,8 +125,12 @@ fn take_embedded_pictures(mut tagged: TaggedFile) -> Vec<Vec<u8>> {
         let Some(mut tag) = tagged.remove(tag_type) else {
             continue;
         };
-        while !tag.pictures().is_empty() {
-            let picture = tag.remove_picture(0);
+        // From the end: removing the first shifts all the others.
+        let mut pictures = Vec::with_capacity(tag.pictures().len());
+        while let Some(last) = tag.pictures().len().checked_sub(1) {
+            pictures.push(tag.remove_picture(last));
+        }
+        for picture in pictures.into_iter().rev() {
             if picture.pic_type() == PictureType::CoverFront {
                 front.push(picture.into_data());
             } else {
@@ -140,18 +144,26 @@ fn take_embedded_pictures(mut tagged: TaggedFile) -> Vec<Vec<u8>> {
 
 /// Lists the JPEG/PNG files in `dir`.
 fn list_images(dir: &Path) -> io::Result<ImageListing> {
-    let entries = std::fs::read_dir(dir)?;
-    Ok(entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name();
+    image_listing(std::fs::read_dir(dir)?.map(|entry| entry.map(|e| e.file_name())))
+}
+
+/// The images among `names`. A failed entry fails the listing: a partial one
+/// could hide a sidecar, and "no cover" would be stored for good.
+fn image_listing(names: impl Iterator<Item = io::Result<OsString>>) -> io::Result<ImageListing> {
+    names
+        .filter_map(|name| {
+            let name = match name {
+                Ok(name) => name,
+                // `other`, so a `NotFound` halfway is not read as an empty folder.
+                Err(e) => return Some(Err(io::Error::other(e))),
+            };
             let lower = name.to_string_lossy().to_lowercase();
             let extension = Path::new(&lower).extension()?.to_str()?;
             SIDECAR_EXTENSIONS
                 .contains(&extension)
-                .then(|| (lower.clone(), name))
+                .then(|| Ok((lower.clone(), name)))
         })
-        .collect())
+        .collect()
 }
 
 /// Sidecar images for `audio`, best first, from the listing of its folder.
@@ -289,6 +301,57 @@ mod tests {
             .iter()
             .map(|n| (n.to_lowercase(), OsString::from(n)))
             .collect()
+    }
+
+    #[test]
+    fn a_listing_that_fails_halfway_is_retried_not_remembered() {
+        let mut memo = FolderMemo::default();
+        let got = memo.listing_with(Path::new("/music"), |_| {
+            image_listing(
+                [
+                    Ok(OsString::from("cover.jpg")),
+                    Err(io::Error::from(io::ErrorKind::NotFound)),
+                ]
+                .into_iter(),
+            )
+        });
+        assert!(matches!(got, Err(CoverError::Retry(_))), "{got:?}");
+        assert!(memo.listings.is_empty());
+    }
+
+    #[test]
+    fn many_pictures_are_taken_in_linear_time_front_first_in_file_order() {
+        use lofty::picture::Picture;
+        use lofty::tag::{Tag, TagType};
+
+        let mut tag = Tag::new(TagType::Id3v2);
+        for n in 0..200_000u32 {
+            let front = n % 100_000 == 7;
+            tag.push_picture(
+                Picture::unchecked(n.to_le_bytes().to_vec())
+                    .pic_type(if front {
+                        PictureType::CoverFront
+                    } else {
+                        PictureType::Other
+                    })
+                    .build(),
+            );
+        }
+        let mut tagged =
+            TaggedFile::new(lofty::file::FileType::Mpeg, Default::default(), Vec::new());
+        tagged.insert_tag(tag);
+
+        let started = std::time::Instant::now();
+        let got = take_embedded_pictures(tagged);
+        let took = started.elapsed();
+        let first: Vec<_> = got
+            .iter()
+            .take(4)
+            .map(|d| u32::from_le_bytes(d[..].try_into().unwrap()))
+            .collect();
+        assert_eq!(first, [7, 100_007, 0, 1]);
+        assert_eq!(got.len(), 200_000);
+        assert!(took < std::time::Duration::from_secs(10), "{took:?}");
     }
 
     #[test]

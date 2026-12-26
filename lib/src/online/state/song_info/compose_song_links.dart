@@ -1,7 +1,6 @@
 import '../../../library/state/menus/online_song_entry.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_sources.dart';
-import '../../../plugins/domain/package/host_rules.dart' show publicHostProblem;
 import '../../data/lookup/link_rule_inputs.dart';
 import '../../data/tracks/card_refs.dart';
 import '../../data/tracks/card_refs_watch.dart' show EditedArtists;
@@ -90,11 +89,10 @@ OnlineSongLinks composeSongLinks({
 /// link rule.
 ///
 /// [live] (the source is the same install and not removed): the plugin's
-/// hosts and settings through [liveRule]; without them (not read yet, not
-/// readable) there is no link. Not live: the link already passed the full rule
-/// when it was stored, so it is checked once more with its own host as the
-/// only allowed host and no settings, never the hosts of another package that
-/// now has the install id. Never throws.
+/// settings through [liveRule]; without them (not read yet, not readable)
+/// there is no link. Not live: the link already passed the full rule when it
+/// was stored, so it is checked once more without any settings, never those of
+/// another package that now has the install id. Never throws.
 String? songWebLink(
   String? url, {
   required bool live,
@@ -102,21 +100,11 @@ String? songWebLink(
 }) {
   if (url == null) return null;
   try {
-    if (live) {
-      if (liveRule == null) return null;
-      return persistableCoverUrl(
-        url,
-        manifestHosts: liveRule.manifestHosts,
-        configValues: liveRule.configValues,
-      );
-    }
-    final host = Uri.tryParse(url)?.host ?? '';
-    // Its own host must be a public name, as the hosts of a manifest are.
-    if (publicHostProblem(host) != null) return null;
+    if (live && liveRule == null) return null;
     return persistableCoverUrl(
       url,
-      manifestHosts: {host},
-      configValues: const [],
+      typedHosts: live ? liveRule!.typedHosts : const {},
+      configValues: live ? liveRule!.configValues : const [],
     );
   } on Object {
     return null;

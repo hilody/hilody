@@ -65,7 +65,7 @@ void main() {
       const {},
       (start: 0, end: 99),
       site: testSite,
-      originHost: 'stream.example.test',
+      headerOrigin: 'https://stream.example.test',
       client: net.client,
       limits: const ProxyLimits(),
       deadline: const Duration(seconds: 5),

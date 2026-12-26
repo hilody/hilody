@@ -48,7 +48,7 @@ final _cards = <String, (FetchFailureInfo?, String)>{
   ),
   'invalidRequest, body over 1 MiB': (
     _bodyRefused,
-    'tooLarge/none/tooLarge/-/-',
+    'tooLarge/newConversation/tooLarge/-/-',
   ),
   'invalidResponse': (
     _f(FetchFailureKind.invalidResponse),

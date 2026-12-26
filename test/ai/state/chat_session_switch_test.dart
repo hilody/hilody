@@ -153,8 +153,27 @@ void main() {
       expect(updated.installGeneration, liveGen);
       expect(updated.model, 'gemini-2.5-flash');
       expect(t.container.read(composerViewProvider).fieldEditable, isTrue);
-      final rows = await t.store.messages(id);
-      expect(rows.map((m) => m.message.role), [AiMessageRole.event]);
+      expect(await t.store.messages(id), isEmpty);
+    },
+  );
+
+  test(
+    'switching the plugin of an unused chat keeps it out of history',
+    () async {
+      await t.r.install(
+        manifest: chatManifest((m) {
+          (m['metadata']! as Map<String, Object?>)['author'] = 'other';
+        }),
+        extra: {'src/chat.js': 'function execute(req) { return req; }'},
+      );
+      final other = fileInstallId('Chat', 'other');
+      final id = await t.session.newConversation();
+
+      expect(await t.session.switchPlugin(other), isTrue);
+
+      expect((await t.store.conversation(id))!.installId, other);
+      expect(await t.store.list(), isEmpty);
+      expect((await t.store.latestEmpty())?.id, id);
     },
   );
 

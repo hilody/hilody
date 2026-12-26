@@ -14,6 +14,9 @@ import 'scan_card_state.dart';
 
 final _log = Logger('library.scan_card');
 
+/// Longest wait for the first scan status after "Try again".
+const scanRetryWait = Duration(seconds: 10);
+
 /// The library scan card at the top of Home: progress while tags and covers
 /// are read, then a short summary that hides itself. Shows nothing while the
 /// status is loading, failed to load, idle, listing or stale. A failed scan
@@ -39,6 +42,9 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
   /// running scan without a total.
   bool _retrying = false;
 
+  /// Ends the retry wait when no status at all follows the tap.
+  Timer? _retryTimer;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +58,7 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _retryTimer?.cancel();
     super.dispose();
   }
 
@@ -64,6 +71,7 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
   /// Starts the hide timer once per announcement.
   void _track(ScanStatus? status) {
     if (_retrying) {
+      _retryTimer?.cancel();
       // Every status after the tap ends the wait, except a running scan that
       // has no total yet (listing).
       final waiting = status is ScanRunning && status.total == 0;
@@ -85,6 +93,24 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
       if (!mounted) return;
       setState(() => _hidden = finished);
     });
+  }
+
+  void _retry() {
+    setState(() => _retrying = true);
+    // A request the scanner drops publishes nothing: offer the retry again.
+    _retryTimer?.cancel();
+    _retryTimer = Timer(scanRetryWait, _endRetry);
+    unawaited(
+      ref.read(libraryScanCommandsProvider).rescan().catchError((Object e) {
+        _log.warning('rescan failed: ${e.runtimeType}');
+        _endRetry();
+      }),
+    );
+  }
+
+  void _endRetry() {
+    _retryTimer?.cancel();
+    if (mounted && _retrying) setState(() => _retrying = false);
   }
 
   @override
@@ -149,21 +175,7 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
           title: Text(l10n.scanHomeFailed),
           subtitle: Text(l10n.scanHomeFailedDetail),
           showBar: false,
-          actions: [
-            KErrorAction(
-              label: l10n.scanHomeRetry,
-              onPressed: () {
-                setState(() => _retrying = true);
-                unawaited(
-                  ref.read(libraryScanCommandsProvider).rescan().catchError((
-                    Object e,
-                  ) {
-                    _log.warning('rescan failed: ${e.runtimeType}');
-                  }),
-                );
-              },
-            ),
-          ],
+          actions: [KErrorAction(label: l10n.scanHomeRetry, onPressed: _retry)],
         );
     }
     return Padding(

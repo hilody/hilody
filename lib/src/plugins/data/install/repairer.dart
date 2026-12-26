@@ -40,8 +40,8 @@ class PluginRepairer {
   final PluginActivity _activity;
 
   /// Repairs [installId]. With [restore] a package needing review is
-  /// dropped and flagged, not held (the user is not looking at it). Never
-  /// throws.
+  /// dropped, flagged and answered as `needsReview` (the user is not looking
+  /// at it). Never throws.
   Future<InstallResult> repair(String installId, {bool restore = false}) async {
     try {
       final row = await _rows.liveById(installId);
@@ -115,6 +115,9 @@ class PluginRepairer {
     final keep = !restore && result is InstallNeedsReview;
     if (result is InstallNeedsReview) _activity.flagReview(installId);
     if (!keep && _held.peek(held.token) != null) _held.discard(held.token);
-    return result;
+    // The restore keeps its results for the app's life: no package in them.
+    return restore && result is InstallNeedsReview
+        ? const InstallRefused(InstallFailure.needsReview)
+        : result;
   }
 }

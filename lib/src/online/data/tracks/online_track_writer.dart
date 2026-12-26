@@ -10,6 +10,7 @@ import '../../../database/track_names_write.dart';
 import '../../../database/track_details_write.dart';
 import '../../../database/track_snapshot_batch.dart';
 import '../../../library/data/edits/track_edits_store.dart';
+import '../../../library/data/favorites_repository.dart';
 import '../../../library/data/membership/membership_writes.dart';
 import '../../../library/data/membership/saved_item_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
@@ -306,6 +307,21 @@ class OnlineTrackWriter {
     return _write(installId, cards, (db, _, ids, now) async => ids);
   }
 
+  /// Writes [card] and adds it to Favorites in one transaction; true when
+  /// that also put an online song into the Library.
+  Future<bool> favorite(String installId, OnlineCard card) =>
+      _write(installId, [card], (db, _, ids, now) async {
+        final outside = await db
+            .customSelect(
+              "SELECT 1 FROM tracks WHERE status = 'remote' "
+              'AND in_library = 0 AND id = ?',
+              variables: [Variable<int>(ids.single.value)],
+            )
+            .get();
+        await FavoritesRepository(db, now: () => now).setFavorite(ids, true);
+        return outside.isNotEmpty;
+      });
+
   /// Inserts only track cards of [installId] that have no existing row for
   /// `(source, rel_path)` and returns every card's id in input order.
   /// Existing rows are left untouched (no snapshot, names, refs or language
@@ -407,8 +423,6 @@ class OnlineTrackWriter {
       data.values,
       (await _storage.read(installId)).json,
     );
-    final hosts = linkRule.manifestHosts;
-    final configValues = linkRule.configValues;
     final rules = _readRules?.call() ?? LibraryReadRules.defaults;
     final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     final languages = await _languages(cards, rules);
@@ -482,10 +496,10 @@ class OnlineTrackWriter {
               sourceUid: source.sourceUid,
               coverUrl: persistableCoverUrl(
                 card.artworkUrl,
-                manifestHosts: hosts,
-                configValues: configValues,
+                typedHosts: linkRule.typedHosts,
+                configValues: linkRule.configValues,
               ),
-              webUrl: _webUrlValue(card.webUrl, hosts, configValues),
+              webUrl: _webUrlValue(card.webUrl, linkRule),
               now: stamp,
             ),
           ),
@@ -663,17 +677,13 @@ class OnlineTrackWriter {
   /// A card with a link the rule keeps stores it; a card with a link the rule
   /// refuses writes null (clears a stale stored link); a card without one
   /// leaves the stored value alone.
-  Value<String?> _webUrlValue(
-    String? link,
-    Set<String> hosts,
-    List<String> configValues,
-  ) {
+  Value<String?> _webUrlValue(String? link, LinkRule rule) {
     if (link == null) return const Value.absent();
     return Value(
       persistableCoverUrl(
         link,
-        manifestHosts: hosts,
-        configValues: configValues,
+        typedHosts: rule.typedHosts,
+        configValues: rule.configValues,
       ),
     );
   }

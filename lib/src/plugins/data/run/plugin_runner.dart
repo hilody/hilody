@@ -277,8 +277,6 @@ class PluginRunner {
       job: job,
       cancel: jobCancel,
       manifestHosts: prepared.manifestHosts,
-      consentedHosts: prepared.consentedHosts,
-      userEndpoints: prepared.userEndpoints,
     );
 
     var cause = RunCancelCause.none;

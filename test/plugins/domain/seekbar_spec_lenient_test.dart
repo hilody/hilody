@@ -66,6 +66,41 @@ void main() {
     expect(spec.emitter, isNotNull);
   });
 
+  test('sprite loop is kept, or dropped with one warning', () {
+    (SpriteThumb, List<SkinWarning>) read(Object? loop) {
+      final warnings = <SkinWarning>[];
+      final spec = readSeekbarSpec(
+        block((b) => b['thumb'] = thumb({'frames': 4, 'loop': loop})),
+        strict: false,
+        onWarning: warnings.add,
+      );
+      return (spec.thumb! as SpriteThumb, warnings);
+    }
+
+    for (final (raw, kept) in [
+      ([0, 3], (0, 3)),
+      ([2, 2], (2, 2)),
+    ]) {
+      final (t, warnings) = read(raw);
+      expect(t.loop, kept);
+      expect(warnings, isEmpty);
+    }
+    for (final (raw, problem) in [
+      (null, SkinWarningProblem.wrongType),
+      ([1], SkinWarningProblem.wrongType),
+      ([1, 2.5], SkinWarningProblem.wrongType),
+      (['1', 2], SkinWarningProblem.wrongType),
+      ([-1, 2], SkinWarningProblem.outOfRange),
+      ([1, 4], SkinWarningProblem.outOfRange),
+      ([3, 1], SkinWarningProblem.reversedRange),
+    ]) {
+      final (t, warnings) = read(raw);
+      expect(t.loop, isNull, reason: '$raw');
+      expect(warnings.single.path, 'seekbar.thumb.loop', reason: '$raw');
+      expect(warnings.single.problem, problem, reason: '$raw');
+    }
+  });
+
   group('numbers are clamped', () {
     test('baseline and glow', () {
       expect(lenient(block((b) => b['baseline'] = 5)).baseline, 0.9);

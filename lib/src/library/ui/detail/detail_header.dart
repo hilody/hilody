@@ -98,6 +98,7 @@ class DetailFrame extends StatelessWidget {
   static const double _tintStrength = 0.5;
 
   void _back(BuildContext context) {
+    // reuse-ok: page-leave: the back button the user presses, so this page is on top
     if (context.canPop()) {
       context.pop();
     } else {

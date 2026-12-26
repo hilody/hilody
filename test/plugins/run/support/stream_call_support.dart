@@ -10,15 +10,11 @@ import 'fetch_judgement_cases.dart';
 JobContext streamJob({
   RunCancel? cancel,
   Set<String> manifest = const {judgementHost},
-  Set<String> consented = const {judgementHost},
-  Set<String> endpoints = const {},
 }) => JobContext(
   installId: judgementInstallId,
   job: 1,
   cancel: cancel ?? RunCancel(),
   manifestHosts: manifest,
-  consentedHosts: consented,
-  userEndpoints: endpoints,
 );
 
 /// An `open` call for [url].

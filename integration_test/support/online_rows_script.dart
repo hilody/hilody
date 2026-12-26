@@ -97,6 +97,7 @@ class RowsPlayer implements OnlinePlayAction {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
+    bool Function()? cancelled,
   }) async {
     calls.add((cards: cards, tapped: tapped));
     final at = tapped ?? 0; // null = the whole page

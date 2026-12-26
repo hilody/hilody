@@ -151,6 +151,9 @@ class OnlinePagedPageController extends Notifier<PagedPageState> {
     final s = state;
     if (s is! PagedPageLoaded) return retry();
     if (s.tab.refreshing) return runs.settled();
+    if (s.tab.refreshRetryAt?.isAfter(DateTime.now()) ?? false) {
+      return Future.value();
+    }
     _nextOwed = false;
     _write(
       PagedPageLoaded(
@@ -179,10 +182,8 @@ class OnlinePagedPageController extends Notifier<PagedPageState> {
       if (!s.retryable || waiting(s.retryAt)) return Future.value();
       _load();
     } else if (s is PagedPageLoaded) {
-      final p = s.tab.paging, reload = s.tab.refreshFailure;
-      if (reload != null) {
-        return waiting(reload.until) ? Future.value() : refresh();
-      }
+      final p = s.tab.paging;
+      if (s.tab.refreshFailure != null) return refresh();
       if (p is! PagingFailed || waiting(p.retryAt)) return Future.value();
       _loadNext(s);
     } else {

@@ -150,7 +150,7 @@ Future<void> _run(WidgetTester tester) async {
     expect(
       row.coverUrl,
       isNotNull,
-      reason: 'the plugin gave no cover link the manifest hosts allow',
+      reason: 'the plugin gave no cover link that may be stored',
     );
     selfcheck('2 cover link host: ${Uri.tryParse(row.coverUrl!)?.host}');
     final itemKey = remoteCoverItemKey(

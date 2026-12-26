@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -415,11 +417,13 @@ void main() {
         failed(
           OnlineFailureKind.rateLimited,
           retryAfter: const Duration(minutes: 1),
-          until: DateTime.now().add(const Duration(minutes: 1)),
         ),
       );
       await f;
-      await rig.controller.retry();
+      // Not awaited: a run that did start would never be answered.
+      unawaited(rig.controller.retry());
+      unawaited(rig.controller.refresh());
+      await settle();
       expect(rig.client.pages, hasLength(2));
     });
 
@@ -434,7 +438,6 @@ void main() {
           failed(
             OnlineFailureKind.rateLimited,
             retryAfter: const Duration(minutes: 1),
-            until: DateTime.now().add(const Duration(minutes: 1)),
           ),
         );
         await f;

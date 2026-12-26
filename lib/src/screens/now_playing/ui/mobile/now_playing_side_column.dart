@@ -85,6 +85,7 @@ class NowPlayingSideColumn extends StatelessWidget {
                 const Spacer(),
                 button(KIcons.lyrics, l10n.playbackLyricsCard, onLyrics),
                 button(KIcons.queue, l10n.playbackNavQueue, onQueue),
+                // reuse-ok: more-button: one of the row's local buttons, all the same shape
                 button(KIcons.moreVert, l10n.playbackMore, onMore),
               ],
             ),

@@ -4,10 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/data/proxy/hls/hls_fetch.dart';
 import 'package:hilody/src/online/data/proxy/hls/hls_whole_head.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
-import '../support/proxy_harness.dart' show streamOnlySite, testSite;
+import '../support/proxy_harness.dart' show testSite;
 import 'support/hls_upstream.dart';
 
 void main() {
@@ -25,12 +24,11 @@ void main() {
     Duration deadline = const Duration(seconds: 5),
     Duration? headDeadline,
     CancelToken? cancel,
-    UpstreamSite site = testSite,
   }) => fetchWhole(
     Uri.parse(url),
     headers,
-    originHost: 'stream.example.test',
-    site: site,
+    headerOrigin: 'https://stream.example.test',
+    site: testSite,
     client: up.client,
     limits: limits,
     cap: cap,
@@ -109,6 +107,15 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
+  test('every content-encoding header is read, whatever its case', () async {
+    up.put('/a', data);
+    up.encodings = ['Identity'];
+    expect((await fetch(url) as WholeOk).bytes, data);
+    up.encodings = ['identity', 'gzip'];
+    expect(codeOf(await fetch(url)), 'bad-answer');
+    expect(await up.settledSockets(), 0);
+  });
+
   test('a non-2xx status is reported with its Retry-After', () async {
     up.answer('/a', 429, {'retry-after': '7'});
     final r = await fetch(url) as WholeStatus;
@@ -118,10 +125,10 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
-  test('a redirect to an undeclared host is followed', () async {
+  test('a redirect to another host is followed', () async {
     up.put('/b', data);
     up.answer('/a', 302, {'location': 'https://cdn.example.test/b'});
-    final r = await fetch(url, site: streamOnlySite);
+    final r = await fetch(url);
     expect((r as WholeOk).finalUrl.host, 'cdn.example.test');
   });
 

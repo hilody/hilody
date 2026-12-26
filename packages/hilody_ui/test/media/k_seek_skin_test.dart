@@ -245,5 +245,25 @@ void main() {
         expect(big.frameAt(time: 0, running: false), 63);
       },
     );
+
+    test('sprite loop: playing stays in the range, paused does not', () async {
+      final image = await skinTestImage(8, 2);
+      KSpriteThumb thumb((int, int) loop) => KSpriteThumb(
+        image: image,
+        size: const Size(8, 8),
+        frames: 4,
+        fps: 10,
+        loop: loop,
+      );
+      final t = thumb((1, 3));
+      expect(
+        [for (var i = 0; i < 7; i++) t.frameAt(time: i / 10, running: true)],
+        [1, 2, 3, 1, 2, 3, 1],
+      );
+      expect(t.frameAt(time: 0.25, running: false), 0);
+      for (final bad in [(-1, 2), (2, 1), (1, 4)]) {
+        expect(thumb(bad).loop, isNull, reason: '$bad');
+      }
+    });
   });
 }

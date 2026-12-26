@@ -126,7 +126,7 @@ DetailHeader _readHeader(Map<Object?, Object?> raw, ReadNotes notes) {
     title: title,
     subtitle: cleanedText(raw['subtitle'], maxSubtitleRunes),
     artists: artists,
-    artworkUrl: httpsLink(raw['artworkUrl']),
+    artworkUrl: artworkLink(raw['artworkUrl']),
     webUrl: httpsLink(raw['webUrl']),
     description: _readDescription(raw['description'], notes),
     year: _whole(raw['year'], minYear, maxYear),
