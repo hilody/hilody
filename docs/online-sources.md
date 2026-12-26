@@ -136,11 +136,6 @@ locked/unlisted sources without writing. Current source (`currentOnlineSourcePro
 is derived from `plugins.streamingSlot` and the Free lock rule
 ([plugins.md](plugins.md#free-rule-and-remotesources)). Order in the sources
 sheet: current, pinned (Pro), rest (newest use, then install order).
-*Implemented, not wired:* `lib/src/online/domain/source/source_labels.dart`
-(`lastUseLabel`, `capabilityLine`) has 0 production callers;
-`lib/src/online/ui/sheet/source_row.dart` currently implements `usedLine` and
-`_capability` inline.
-
 **`OnlineTrackWriter` (`lib/src/online/data/tracks/online_track_writer.dart`,
 `online_track_inserts.dart`).** Tracks are created on user actions
 (`upsertCards` 1..200, `addToLibrary` 1..1000, `saveAsNewPlaylist` 1..1000);

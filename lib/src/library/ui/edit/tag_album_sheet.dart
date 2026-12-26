@@ -111,23 +111,31 @@ class _AlbumRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = candidate;
     final artist = c.artist ?? l10n.libraryVariousArtists;
-    return KMediaCard(
-      title: c.title,
-      line2: [artist, if (c.year != null) '${c.year}'].join(' • '),
-      line3: l10n.libraryAlbumStats(
-        c.trackCount,
-        minutesOf(c.duration.inMilliseconds),
+    final edges = KRowEdgesScope.maybeOf(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+      child: KMediaCard(
+        title: c.title,
+        line2: [artist, if (c.year != null) '${c.year}'].join(' • '),
+        line3: l10n.libraryAlbumStats(
+          c.trackCount,
+          minutesOf(c.duration.inMilliseconds),
+        ),
+        leading: AlbumCover(
+          itemKey: c.key.encode(),
+          coverKey: c.coverKey,
+          remoteCover: info?.remote == null
+              ? null
+              : remoteCoverOfTrack(info!.remote!),
+          dimension: KMediaCard.coverSize,
+          radius: KMediaCard.coverRadius,
+        ),
+        onTap: () =>
+            Navigator.of(context).pop<AlbumAnswer>((albumId: c.albumId)),
+        filled: false,
+        startInset: edges.mediaStartInset,
+        style: edges.mediaStyle,
       ),
-      leading: AlbumCover(
-        itemKey: c.key.encode(),
-        coverKey: c.coverKey,
-        remoteCover: info?.remote == null
-            ? null
-            : remoteCoverOfTrack(info!.remote!),
-        dimension: KMediaCard.coverSize,
-        radius: KMediaCard.coverRadius,
-      ),
-      onTap: () => Navigator.of(context).pop<AlbumAnswer>((albumId: c.albumId)),
     );
   }
 }

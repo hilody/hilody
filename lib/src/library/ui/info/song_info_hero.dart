@@ -3,13 +3,13 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../domain/info/song_details.dart';
 import '../../state/info/song_details_providers.dart';
-import 'song_info_formats.dart';
 import '../../../foundation/format/duration_clock.dart';
 
 /// Cover, name, `artist · album` and the quality chips (format, bit depth ·

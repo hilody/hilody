@@ -326,18 +326,10 @@ Future<void> removeMusicFolderChecked(
   final editor = ref.read(musicFolderEditorProvider);
   final scan = ref.read(libraryScanCommandsProvider);
   if (folders.length <= 1) {
-    await showKDialog<void>(
+    await showNotice(
       context,
-      builder: (dialog) => AlertDialog(
-        title: Text(l10n.settingsLibraryLastFolderTitle),
-        content: Text(l10n.settingsLibraryLastFolderBody(folder.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(),
-            child: Text(l10n.settingsLibraryGotIt),
-          ),
-        ],
-      ),
+      title: l10n.settingsLibraryLastFolderTitle,
+      message: l10n.settingsLibraryLastFolderBody(folder.name),
     );
     return;
   }

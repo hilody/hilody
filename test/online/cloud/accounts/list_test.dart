@@ -183,4 +183,30 @@ void main() {
       expect(find.text('Kết nối được'), scans ? findsNothing : findsOneWidget);
     });
   }
+
+  testWidgets('the back button lines up with the content', (t) async {
+    final settings = MemorySettingsStore();
+    await settings.write('app.language', 'vi');
+    await pumpFirstRun(
+      t,
+      android: false,
+      settings: settings,
+      child: Scaffold(body: CloudAccountListPage(kind: subsonicKind)),
+      overrides: [
+        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+        cloudAccountsProvider.overrideWith((_) => Stream.value([])),
+      ],
+    );
+    for (final width in [1280.0, 400.0]) {
+      t.view.physicalSize = Size(width, 800);
+      t.view.devicePixelRatio = 1;
+      await t.pumpAndSettle();
+      expect(
+        t.getTopLeft(find.byType(PageHeader)).dx,
+        t.getTopLeft(find.byType(KDetailTitle)).dx,
+        reason: 'width $width',
+      );
+    }
+    t.view.reset();
+  });
 }

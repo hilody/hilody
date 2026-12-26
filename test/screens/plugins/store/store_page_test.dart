@@ -610,8 +610,12 @@ void main() {
   });
 
   group('the log entry of the ⋮ menu', () {
-    Future<FakeFileManager> openMenu(WidgetTester tester, Size size) async {
-      final files = FakeFileManager();
+    Future<FakeFileManager> openMenu(
+      WidgetTester tester,
+      Size size, {
+      bool canReveal = true,
+    }) async {
+      final files = FakeFileManager(canReveal: canReveal);
       await pumpPlugins(
         tester,
         _full(),
@@ -642,10 +646,29 @@ void main() {
       expect(find.text('Couldn’t open the log folder'), findsOneWidget);
     });
 
+    testWidgets('a narrow window still opens the log folder', (tester) async {
+      final files = await openMenu(tester, const Size(400, 1000));
+      await tester.tap(find.text('Open log folder'));
+      await tester.pumpAndSettle();
+      expect(files.revealed, ['/data/plugin-logs']);
+    });
+
+    testWidgets('a wide window without a file manager offers no folder', (
+      tester,
+    ) async {
+      await openMenu(tester, _wide, canReveal: false);
+      expect(find.text('Open log folder'), findsNothing);
+      expect(find.text('Share plugin logs…'), findsOneWidget);
+    });
+
     testWidgets('phone: sharing is dimmed "Coming soon" and does nothing', (
       tester,
     ) async {
-      final files = await openMenu(tester, const Size(400, 1000));
+      final files = await openMenu(
+        tester,
+        const Size(400, 1000),
+        canReveal: false,
+      );
       expect(find.text('Open log folder'), findsNothing);
       // The only dimmed row of the menu is the share entry.
       expect(find.text('Coming soon'), findsOneWidget);

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/domain/stored_data.dart';
-import '../../../../library/ui/info/song_info_formats.dart';
+import '../../../../foundation/format/size_text.dart';
 
 /// A removable storage category with its size and a non-destructive confirmation.
 class StoredDataRow extends StatefulWidget {
@@ -93,7 +93,6 @@ class _StoredDataRowState extends State<StoredDataRow> {
               snapshot.connectionState == ConnectionState.done
                   ? l.settingsDataUnknown
                   : '…',
-            0 => '0 KB',
             _ => formatBytes(bytes, l.localeName),
           };
           final detail = _failed

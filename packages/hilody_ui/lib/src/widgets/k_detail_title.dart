@@ -103,8 +103,7 @@ class _HostScope extends InheritedNotifier<ValueNotifier<bool>> {
 }
 
 /// Name of a detail page inside its content (hero, banner, grid heading).
-/// Not exported: the owning widget passes [style] and colour, so call sites
-/// of the app never style a name.
+/// The owning widget passes [style] and colour.
 ///
 /// It tells the enclosing [KDetailTitleHost] when its bottom edge has
 /// scrolled above the top of the vertical scroll area that holds it. The

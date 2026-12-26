@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/play_context.dart';
@@ -106,6 +107,14 @@ class PlaylistRowsSliver extends StatelessWidget {
       sliver: SliverReorderableList(
         itemExtent: extent,
         itemCount: shown.rows.length,
+        proxyDecorator: (child, _, _) => kRowLift(
+          context,
+          child,
+          radius: FormFactor.of(context) == FormFactor.desktop
+              ? KRadius.md
+              : BorderRadius.zero,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        ),
         onReorderStart: (i) {
           if (editing) actions.onReorderStart(i);
         },

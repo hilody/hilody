@@ -300,14 +300,11 @@ void _hideLyrics(BuildContext context, ProviderContainer container) {
 /// The lyrics style page over Now Playing: Back returns to the player.
 void _openLyricsPlace(BuildContext context) {
   unawaited(
-    Navigator.of(context, rootNavigator: true).push(
+    showKFullPage<void>(
+      context,
       // The page draws no ground of its own: in Settings the shell does.
-      MaterialPageRoute<void>(
-        builder: (_) => const KModalEscScope(
-          child: Scaffold(
-            body: SafeArea(bottom: false, child: LyricsNowPlayingPage()),
-          ),
-        ),
+      builder: (_) => const Scaffold(
+        body: SafeArea(bottom: false, child: LyricsNowPlayingPage()),
       ),
     ),
   );

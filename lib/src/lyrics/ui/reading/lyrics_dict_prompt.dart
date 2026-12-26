@@ -163,7 +163,6 @@ class LyricsDictPrompt extends ConsumerWidget {
         ? TextButton(
             onPressed: () => _dismiss(ref, lang),
             style: TextButton.styleFrom(
-              minimumSize: const Size(0, KLayout.compactButton),
               padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
             ),
             child: Text(l10n.lyricsReadingDictDismiss),

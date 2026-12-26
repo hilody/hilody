@@ -199,10 +199,12 @@ class MenuHeaderView extends StatelessWidget {
           ink: colors.ink,
           icon: header.tileIcon ?? KIcons.songs,
         );
-      case MenuImage.playlist:
+      case MenuImage.playlist || MenuImage.savedQueue:
         return PlaylistCover(
           uid: header.itemKey,
           autoCovers: header.autoCovers,
+          // A saved queue never has a cover of its own to wait for.
+          automaticOnly: header.image == MenuImage.savedQueue,
           dimension: side,
           radius: radius,
         );

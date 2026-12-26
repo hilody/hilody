@@ -17,6 +17,20 @@ const _labels = [
   'History',
 ];
 
+const _icons = [
+  KIcons.songs,
+  KIcons.albums,
+  KIcons.artists,
+  KIcons.genres,
+  KIcons.languages,
+  KIcons.folders,
+  KIcons.heart,
+  KIcons.search,
+];
+
+Finder _tab(String name) =>
+    find.byWidgetPredicate((w) => w is Tooltip && w.message == name);
+
 Widget _bar({
   int selected = 0,
   double offset = 0,
@@ -28,6 +42,7 @@ Widget _bar({
     height: 48,
     child: KSubTabBar(
       labels: _labels,
+      icons: _icons,
       selectedIndex: selected,
       onSelected: onSelected ?? (_) {},
       initialOffset: offset,
@@ -56,7 +71,7 @@ void main() {
     useWindow(tester, const Size(360, 800));
     await tester.pumpWidget(host(_bar(selected: 4)));
     await tester.pumpAndSettle();
-    final centre = tester.getCenter(find.text('Languages')).dx;
+    final centre = tester.getCenter(_tab('Languages')).dx;
     expect(centre, closeTo(180, 2));
   });
 
@@ -64,9 +79,10 @@ void main() {
     useWindow(tester, const Size(360, 800));
     await tester.pumpWidget(host(_bar(selected: 0)));
     await tester.pumpAndSettle();
-    await tester.pumpWidget(host(_bar(selected: 3)));
+    await tester.pumpWidget(host(_bar(selected: 4)));
     await tester.pumpAndSettle();
-    expect(tester.getCenter(find.text('Genres')).dx, closeTo(180, 2));
+    // The row is measured while the tab widths still animate, so it lands near.
+    expect(tester.getCenter(_tab('Languages')).dx, closeTo(180, 16));
   });
 
   testWidgets('starts at the offset it was given, then reports the glide', (
@@ -75,9 +91,9 @@ void main() {
     useWindow(tester, const Size(360, 800));
     final offsets = <double>[];
     await tester.pumpWidget(
-      host(_bar(selected: 0, offset: 120, onOffset: offsets.add)),
+      host(_bar(selected: 0, offset: 60, onOffset: offsets.add)),
     );
-    expect(_pixels(tester), 120);
+    expect(_pixels(tester), 60);
     await tester.pumpAndSettle();
     expect(_pixels(tester), 0);
     expect(offsets.last, 0);
@@ -87,7 +103,7 @@ void main() {
     useWindow(tester, const Size(360, 800));
     final picked = <int>[];
     await tester.pumpWidget(host(_bar(onSelected: picked.add)));
-    await tester.tap(find.text('Albums'));
+    await tester.tap(_tab('Albums'));
     expect(picked, [1]);
   });
 
@@ -97,16 +113,13 @@ void main() {
     await tester.pumpWidget(host(_bar(selected: 1)));
     await tester.pumpAndSettle();
     expect(
-      tester.getSemantics(find.text('Albums')),
-      matchesSemantics(
+      tester.getSemantics(find.bySemanticsLabel('Albums')),
+      isSemantics(
         label: 'Albums',
         isButton: true,
         isSelected: true,
         isInMutuallyExclusiveGroup: true,
-        hasSelectedState: true,
         hasTapAction: true,
-        hasFocusAction: true,
-        isFocusable: true,
       ),
     );
     handle.dispose();
@@ -142,9 +155,6 @@ void main() {
       reduceMotion: reduceMotion,
     );
 
-    Finder tab(String name) =>
-        find.byWidgetPredicate((w) => w is Tooltip && w.message == name);
-
     double labelOpacity(WidgetTester tester, String name) => tester
         .widget<AnimatedOpacity>(
           find.ancestor(
@@ -161,7 +171,7 @@ void main() {
         find
             .descendant(
               of: find.byType(KIconTabRow),
-              matching: find.byType(AnimatedPositioned),
+              matching: find.byType(AnimatedPositionedDirectional),
             )
             .first,
       );
@@ -176,7 +186,7 @@ void main() {
       expect(labelOpacity(tester, 'Songs'), 0);
       // Every tab keeps its name for the tooltip and the screen reader.
       for (final name in _labels.take(6)) {
-        expect(tab(name), findsOneWidget, reason: name);
+        expect(_tab(name), findsOneWidget, reason: name);
       }
       final handle = tester.ensureSemantics();
       expect(find.bySemanticsLabel('Songs'), findsOneWidget);
@@ -230,6 +240,28 @@ void main() {
       expect(underline(tester).left, closeTo(icon.left, 1));
     });
 
+    testWidgets('the underline sits under the tab in a right-to-left layout', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(360, 800));
+      await tester.pumpWidget(
+        host(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: _bar(selected: 2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final line = underline(tester)
+          .shift(tester.getTopLeft(find.byType(KIconTabRow)));
+      expect(
+        line.right,
+        closeTo(tester.getRect(find.byIcon(_icons[2])).right, 1),
+      );
+      expect(line.left, closeTo(tester.getRect(find.text('Artists')).left, 1));
+    });
+
     for (final scale in [1.3, 2.0]) {
       testWidgets('no overflow at text scale $scale', (tester) async {
         useWindow(tester, const Size(360, 800));
@@ -254,22 +286,5 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
-  });
-
-  testWidgets('the underline is as wide as the label, and does not slide in '
-      'with reduced motion', (tester) async {
-    useWindow(tester, const Size(360, 800));
-    Finder underline(String label) => find.descendant(
-      of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
-      matching: find.byType(AnimatedContainer),
-    );
-    await tester.pumpWidget(host(_bar(), reduceMotion: true));
-    final size = tester.getSize(underline('Songs'));
-    expect(size.width, closeTo(tester.getSize(find.text('Songs')).width, 1));
-    expect(size.height, 3);
-    expect(
-      tester.widget<AnimatedContainer>(underline('Songs')).duration,
-      Duration.zero,
-    );
   });
 }

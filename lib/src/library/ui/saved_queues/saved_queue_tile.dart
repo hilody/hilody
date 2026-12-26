@@ -39,6 +39,7 @@ class SavedQueueTile extends ConsumerWidget {
         leading: PlaylistCover(
           uid: uid,
           autoCovers: summary.autoCovers,
+          automaticOnly: true,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),

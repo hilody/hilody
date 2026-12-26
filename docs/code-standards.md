@@ -99,6 +99,8 @@ CI jobs and release builds live in [docs/ci-and-builds.md](ci-and-builds.md).
   per-row streams or whole `nowPlayingProvider`.
 - Inject startup dependencies through `ProviderScope` overrides in
   `lib/hilody.dart` so tests override them the same way.
+- No provider retries by itself (`retry:` on the root `ProviderScope`). One that
+  needs it declares its own `retry:` with the reason.
 
 ## Use what exists
 
@@ -139,6 +141,8 @@ active rule ids.
 | Serial async queue | `SerialChain` (`run`, `whenIdle`, `whenSettled`, `close`, `onDrain`); fire-and-forget via `unawaited` | `lib/src/foundation/async/serial_chain.dart` | `serial-chain` |
 | Duration text | `formatClock` | `lib/src/foundation/format/duration_clock.dart` | `clock-text` |
 | Time of day (24 h) | `timeOfDayText` | `lib/src/foundation/format/time_of_day_text.dart` | `time-of-day` |
+| File size, kHz | `formatBytes`, `downloadedOf`, `formatKhz` | `lib/src/foundation/format/size_text.dart` | `byte-size` |
+| Short date | `dayText` (`dd/MM/yyyy`), `dayMonthText` (`dd/MM`) | `lib/src/foundation/format/date_text.dart` | `date-text` |
 | Text folding | `foldDiacritics`, `asciiLower`; picker filtering via `MultiSelectionFilter` | `lib/src/foundation/text/text_fold.dart`, `packages/hilody_ui/lib/src/widgets/multi_selection_model.dart` | `text-fold` |
 | Path text (no I/O) | `normalizeRootPath`, `isPathInside`, `folderKeyOf`, `fileExtensionOf`, `fileStemOf` | `packages/hilody_source_api/lib/src/posix_path.dart` | `path-helper` |
 | Lyrics content hash | `lyricsContentHash` | `lib/src/lyrics/domain/lyrics_content_hash.dart` | |
@@ -153,10 +157,14 @@ active rule ids.
 | List filter and Back/Esc layer | `ListFilter`, `PageLayerScope` | `lib/src/library/ui/browse/` | `page-layer` |
 | Plugin run failure mapping | `classifyFault` -> `RunFault` | `lib/src/plugins/domain/run/run_fault.dart` | `run-fault` |
 | Confirm / destructive confirm | `confirmAction`, `KDestructiveButton` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart`, `packages/hilody_ui/lib/src/widgets/k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
+| A page over the whole app | `showKFullPage` (root navigator, Esc closes) | `packages/hilody_ui/lib/src/widgets/k_dialog.dart` | — |
+| Say something, one button | `showNotice` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart` | — |
+| Dialog with choices or fields | `KFormDialog` (`KInputDialog` for a text field over the keyboard) | `packages/hilody_ui/lib/src/widgets/k_form_dialog.dart` | — |
 | Dialogs and sheets | `showKDialog`, `showKSheet` (root navigator by default) | `packages/hilody_ui` | `raw-dialog`, `kui-raw-dialog`, `sheet-root`, `kui-scrim-45` |
 | Controls, menus, text fields | the `hilody_ui` widgets (`docs/design-system.md`, Core rules) | `packages/hilody_ui` | `raw-control`, `raw-menu`, `raw-text-field` |
 | "Is the user typing" (a key belongs to the text field) | `textInputFocused` | `packages/hilody_ui/lib/src/layout/text_input_focus.dart` | `text-input-focus` |
 | Swipeable tab pages under a tab bar | `KTabPager` | `packages/hilody_ui/lib/src/widgets/collections/k_tab_pager.dart` | `tab-pager` |
+| Page side gutter and page frame (header over a scrolling body) | `KLayout.gutterOf`, `KPageFrame` | `packages/hilody_ui/lib/src/tokens/k_layout.dart`, `packages/hilody_ui/lib/src/widgets/k_page_frame.dart` | `page-gutter` |
 | Material and Cupertino widgets | `package:material_ui/material_ui.dart`, never `package:flutter/material.dart` or `cupertino.dart` | `lib/` | `material-import` |
 | Plugin picture or glyph | `KImageTile` | `packages/hilody_ui/lib/src/widgets/k_image_tile.dart` | `plugin-image` |
 | Playlist name input field | `edit_playlist_fields.dart` | `lib/src/library/ui/playlists/dialogs/edit_playlist_fields.dart` | `name-field-filter` |

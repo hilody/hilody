@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
-import '../tokens/k_layout.dart';
+import '../layout/k_button_metrics.dart';
 import '../tokens/k_space.dart';
 import 'k_action_card_countdown.dart';
 
@@ -50,9 +50,7 @@ class KActionCardButtons extends StatelessWidget {
     final left = clock == null
         ? null
         : KCountdownLeft.at(clock.until, clock.now());
-    final height = FormFactor.of(context) == FormFactor.desktop
-        ? KLayout.compactButton
-        : KSpace.x8;
+    final height = KButtonMetrics.height(FormFactor.of(context));
     final buttons = [
       for (var i = 0; i < actions.length; i++)
         _button(

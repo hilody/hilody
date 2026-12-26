@@ -3,10 +3,10 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
-import '../common/plugin_labels.dart';
 
 /// Where the package comes from: the repository (name and address), the file
 /// (name and size) or the link.
@@ -34,7 +34,7 @@ class SourceCard extends ConsumerWidget {
       ),
       FileHeldSource(:final fileName) => (
         KIcons.installFile,
-        l10n.pluginsPkgFromFile(fileName, formatPackageSize(size)),
+        l10n.pluginsPkgFromFile(fileName, formatBytes(size, l10n.localeName)),
         null,
       ),
       LinkHeldSource(:final url) => (

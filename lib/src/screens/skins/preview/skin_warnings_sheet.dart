@@ -64,6 +64,7 @@ String formatSkinWarning(AppLocalizations l10n, SkinWarning warning) {
     ),
     SkinWarningProblem.previewTooLarge => l10n.skinsWarnPreviewTooLarge(
       path,
+      // reuse-ok: byte-size: the sentence has its own KB and a limit
       ((warning.limit ?? maxSkinPreviewBytes) / 1024).round(),
       fallback,
     ),
@@ -227,7 +228,7 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: desktop
-                      ? KLayout.compactButton
+                      ? KLayout.dropdownRowVisible
                       : KLayout.minTarget,
                 ),
                 child: Padding(

@@ -9,7 +9,6 @@ import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';

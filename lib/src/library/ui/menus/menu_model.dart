@@ -212,7 +212,7 @@ class MenuPageSpec {
 }
 
 /// The picture at the top of a menu.
-enum MenuImage { track, album, artist, tile, folder, playlist }
+enum MenuImage { track, album, artist, tile, folder, playlist, savedQueue }
 
 class MenuHeader {
   const MenuHeader({

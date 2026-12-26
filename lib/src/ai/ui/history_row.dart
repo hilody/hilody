@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +10,7 @@ import '../domain/conversation/ai_conversation.dart';
 import '../state/chat_view/chat_view_state.dart';
 import '../state/chat_view/history_view.dart';
 import '../state/chat_view/time_format.dart';
+import 'chat_rename_field.dart';
 import 'composer/chat_plugin_icon.dart';
 import 'composer/permission_picker.dart';
 
@@ -72,12 +72,11 @@ class HistoryRow extends ConsumerWidget {
           size: 32,
         ),
         title: renaming
-            ? _RenameField(
+            ? ChatRenameField(
                 initial: storedTitle,
-                onDone: (text) {
-                  if (text != null) {
-                    unawaited(actions.rename(conversation, text));
-                  }
+                onCancel: onRenameEnd,
+                onSubmitted: (text) {
+                  unawaited(actions.rename(conversation, text));
                   onRenameEnd();
                 },
               )
@@ -200,61 +199,6 @@ class _DetailLine extends StatelessWidget {
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-    );
-  }
-}
-
-/// The name as an input, in place of the title: Enter saves, Esc cancels.
-class _RenameField extends StatefulWidget {
-  const _RenameField({required this.initial, required this.onDone});
-
-  final String initial;
-
-  /// The typed name, or null when cancelled.
-  final ValueChanged<String?> onDone;
-
-  @override
-  State<_RenameField> createState() => _RenameFieldState();
-}
-
-class _RenameFieldState extends State<_RenameField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial)
-        ..selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: widget.initial.length,
-        );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      // A text field keeps Esc for itself; here Esc cancels the rename.
-      onKeyEvent: (_, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
-          widget.onDone(null);
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      // reuse-ok: raw-text-field: renames in place, inside the row
-      child: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLines: 1,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: AppLocalizations.of(context).aiChatRenameField,
-        ),
-        onSubmitted: widget.onDone,
-      ),
     );
   }
 }

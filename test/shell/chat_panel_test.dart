@@ -18,7 +18,6 @@ import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/screens/now_playing/now_playing_path.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/screens_extension.dart';
 import 'package:hilody/src/ai/state/chat_return.dart';
 import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
