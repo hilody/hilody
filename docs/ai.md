@@ -255,6 +255,30 @@ the error and stack trace while storing `'tool failed'`.
       destructive Auto-mode write runs without a card again. Signed-in source
       plugins send requests with the user's configured account.
 
+## Sources kept from the AI
+
+A cloud source registers `CloudSourceEntry.sharesWithAi` (default true). With
+false, nothing about its songs reaches the AI. `aiSourceKinds` is the allow
+list (`local`, `plugin`, registered sources that share), so an unknown kind is
+refused; `runHilody` overrides `aiSourceKindsProvider` with it.
+
+- Reads by the assistant go through `aiTrackLookupProvider`,
+  `aiTrackSearchProvider` and `libraryOverviewReaderProvider`, never
+  `trackLookupProvider` / `trackSearchProvider`. A blocked song is then "not
+  found" or "(unavailable)", like a hidden one.
+- What does not read through them asks `aiSourceFilterProvider`
+  (`ToolEnv.aiFilter`): chips (scope ids are filtered before the 200-row cut,
+  a chip with nothing left is `ChipNotForAi` and its label is not sent),
+  `list_playlists` counts, the playing position and length, and a cut
+  selection's total.
+- "Ask AI" is dimmed with its reason when every song is blocked
+  (`menuEnvForAi`, `aiBlockedTrackProvider`). AI translation and reading do not
+  run on such a song ([lyrics-translation.md](lyrics-translation.md)).
+
+**A new way of sending library data to a plugin must use one of these.**
+`test/ai/data/ai_blocked_sources_test.dart` runs every registered tool over a
+mixed library; a tool with required arguments has to declare them there.
+
 ## Prompt input, variables, and untrusted-data fencing
 
 - **Byte budget (`lib/src/ai/domain/input/byte_budget.dart`):**
