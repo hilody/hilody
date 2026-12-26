@@ -80,9 +80,10 @@ class RecordingOnlineCommands implements OnlineLyricsCommands {
   }
 
   @override
-  Future<void> reject(TrackId track) async {
+  Future<StoreResult> reject(TrackId track) async {
     calls.add('reject:${track.value}');
     if (error != null) throw error!;
+    return StoreResult.stored;
   }
 
   @override
