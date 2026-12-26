@@ -1314,5 +1314,16 @@
       }
     }
   },
-  "pluginsWebOpenInApp": "Mở trong app"
+  "pluginsWebOpenInApp": "Mở trong app",
+  "pluginsCookie": "Cookie",
+  "pluginsCookieCount": "{host} · {count} cookie",
+  "pluginsCookieNone": "{host} · Chưa có",
+  "pluginsCookieHint": "tên=giá trị; tên=giá trị",
+  "pluginsCookieFormat": "Cần dạng tên=giá trị, cách nhau bằng dấu ;",
+  "pluginsCookieClearAll": "Xoá hết",
+  "pluginsCookieSave": "Lưu",
+  "pluginsCookieClearTitle": "Xoá hết cookie?",
+  "pluginsCookieClearBody": "Bạn có thể bị đăng xuất khỏi {host}.",
+  "pluginsCookieFailed": "Không đổi được hết cookie",
+  "pluginsCookieReadFailed": "Không đọc được cookie"
 }

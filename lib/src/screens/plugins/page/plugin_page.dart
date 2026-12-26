@@ -169,7 +169,11 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         ],
       ),
       const ConnectionBlock(),
-      DataBlock(installId: widget.installId, kind: data.kind),
+      DataBlock(
+        installId: widget.installId,
+        kind: data.kind,
+        webPage: data.manifest?.webPage,
+      ),
     ];
   }
 

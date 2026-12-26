@@ -11658,6 +11658,46 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Mở trong app';
 
   @override
+  String get pluginsCookie => 'Cookie';
+
+  @override
+  String pluginsCookieCount(String host, int count) {
+    return '$host · $count cookie';
+  }
+
+  @override
+  String pluginsCookieNone(String host) {
+    return '$host · Chưa có';
+  }
+
+  @override
+  String get pluginsCookieHint => 'tên=giá trị; tên=giá trị';
+
+  @override
+  String get pluginsCookieFormat =>
+      'Cần dạng tên=giá trị, cách nhau bằng dấu ;';
+
+  @override
+  String get pluginsCookieClearAll => 'Xoá hết';
+
+  @override
+  String get pluginsCookieSave => 'Lưu';
+
+  @override
+  String get pluginsCookieClearTitle => 'Xoá hết cookie?';
+
+  @override
+  String pluginsCookieClearBody(String host) {
+    return 'Bạn có thể bị đăng xuất khỏi $host.';
+  }
+
+  @override
+  String get pluginsCookieFailed => 'Không đổi được hết cookie';
+
+  @override
+  String get pluginsCookieReadFailed => 'Không đọc được cookie';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

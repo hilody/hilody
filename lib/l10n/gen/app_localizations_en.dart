@@ -12599,6 +12599,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Open in app';
 
   @override
+  String get pluginsCookie => 'Cookie';
+
+  @override
+  String pluginsCookieCount(String host, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cookies',
+      one: '1 cookie',
+    );
+    return '$host · $_temp0';
+  }
+
+  @override
+  String pluginsCookieNone(String host) {
+    return '$host · None yet';
+  }
+
+  @override
+  String get pluginsCookieHint => 'name=value; name=value';
+
+  @override
+  String get pluginsCookieFormat => 'Use name=value, separated by ;';
+
+  @override
+  String get pluginsCookieClearAll => 'Clear all';
+
+  @override
+  String get pluginsCookieSave => 'Save';
+
+  @override
+  String get pluginsCookieClearTitle => 'Clear all cookies?';
+
+  @override
+  String pluginsCookieClearBody(String host) {
+    return 'You may be signed out of $host.';
+  }
+
+  @override
+  String get pluginsCookieFailed => 'Couldn\'t change every cookie';
+
+  @override
+  String get pluginsCookieReadFailed => 'Couldn\'t read the cookies';
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/size_text.dart';
+import '../../../platform/state/web_view_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
@@ -17,6 +18,7 @@ import '../../../plugins/state/plugin_run_provider.dart'
     show pluginPauseProvider;
 import '../../settings/ui/soon_row.dart';
 import '../plugin_paths.dart';
+import 'cookie_dialog.dart';
 
 final _log = Logger('plugins.page');
 
@@ -25,11 +27,19 @@ final _log = Logger('plugins.page');
 /// music sources whose manifest has a `lyrics` script; each
 /// trash button asks first and is dimmed (not hidden) when there is nothing. The
 /// track cache of music sources is not built yet and stays dimmed "Sắp có".
+/// A plugin with a web page has the row of that site's cookies, where there
+/// is a WebView.
 class DataBlock extends ConsumerWidget {
-  const DataBlock({super.key, required this.installId, required this.kind});
+  const DataBlock({
+    super.key,
+    required this.installId,
+    required this.kind,
+    this.webPage,
+  });
 
   final String installId;
   final PluginKind? kind;
+  final Uri? webPage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,6 +117,8 @@ class DataBlock extends ConsumerWidget {
             icon: KIcons.musicFile,
             title: Text(l10n.pluginsPageTrackCache),
           ),
+        if (webPage case final page? when ref.watch(webViewSupportedProvider))
+          _CookieRow(url: page),
         SetupValueRow(
           title: Text(l10n.pluginsPageLog),
           value: Text(
@@ -163,6 +175,48 @@ class DataBlock extends ConsumerWidget {
       succeeded = false;
     }
     showAppSnackBarOn(messenger, succeeded ? done : failed);
+  }
+}
+
+/// The site and how many cookies it has; a tap edits them. Values are never
+/// shown here.
+class _CookieRow extends ConsumerStatefulWidget {
+  const _CookieRow({required this.url});
+
+  final Uri url;
+
+  @override
+  ConsumerState<_CookieRow> createState() => _CookieRowState();
+}
+
+class _CookieRowState extends ConsumerState<_CookieRow> {
+  /// The box opens only after the cookies are read: no second one meanwhile.
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await showCookieDialog(context, ref, widget.url);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.url;
+    final l10n = AppLocalizations.of(context);
+    final count = ref.watch(siteCookiesProvider(url)).value?.length;
+    return SetupValueRow(
+      title: Text(l10n.pluginsCookie),
+      value: Text(switch (count) {
+        null => url.host,
+        0 => l10n.pluginsCookieNone(url.host),
+        _ => l10n.pluginsCookieCount(url.host, count),
+      }),
+      onTap: () => unawaited(_open()),
+    );
   }
 }
 

@@ -17428,6 +17428,72 @@ abstract class AppLocalizations {
   /// **'Open in app'**
   String get pluginsWebOpenInApp;
 
+  /// No description provided for @pluginsCookie.
+  ///
+  /// In en, this message translates to:
+  /// **'Cookie'**
+  String get pluginsCookie;
+
+  /// No description provided for @pluginsCookieCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} · {count, plural, =1{1 cookie} other{{count} cookies}}'**
+  String pluginsCookieCount(String host, int count);
+
+  /// No description provided for @pluginsCookieNone.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} · None yet'**
+  String pluginsCookieNone(String host);
+
+  /// No description provided for @pluginsCookieHint.
+  ///
+  /// In en, this message translates to:
+  /// **'name=value; name=value'**
+  String get pluginsCookieHint;
+
+  /// No description provided for @pluginsCookieFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Use name=value, separated by ;'**
+  String get pluginsCookieFormat;
+
+  /// No description provided for @pluginsCookieClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get pluginsCookieClearAll;
+
+  /// No description provided for @pluginsCookieSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pluginsCookieSave;
+
+  /// No description provided for @pluginsCookieClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all cookies?'**
+  String get pluginsCookieClearTitle;
+
+  /// No description provided for @pluginsCookieClearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You may be signed out of {host}.'**
+  String pluginsCookieClearBody(String host);
+
+  /// No description provided for @pluginsCookieFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change every cookie'**
+  String get pluginsCookieFailed;
+
+  /// No description provided for @pluginsCookieReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the cookies'**
+  String get pluginsCookieReadFailed;
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:
