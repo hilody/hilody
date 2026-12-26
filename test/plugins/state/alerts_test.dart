@@ -76,7 +76,9 @@ void main() {
     final a = await install('a');
     final b = await install('b');
     await alerts();
+    // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
     expect(h.container.exists(pluginConfigProvider(a)), isFalse);
+    // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
     expect(h.container.exists(pluginConfigProvider(b)), isFalse);
   });
 
