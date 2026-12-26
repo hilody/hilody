@@ -265,9 +265,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: desktop
-                      ? KLayout.gutterDesktop
-                      : KLayout.gutterMobile,
+                  horizontal: KLayout.gutterOf(context),
                 ),
                 child: PageHeader(
                   title: l10n.skinsPreviewTitle,
