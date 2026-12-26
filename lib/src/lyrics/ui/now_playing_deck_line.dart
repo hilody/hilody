@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
 import '../../text/domain/line_reading.dart';
+import '../domain/lyric_stanzas.dart';
 import '../domain/lyrics.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
@@ -16,9 +19,10 @@ import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 
 /// The line being sung on a low deck: one row of it, and under it one of its
-/// translation, or of its reading without one; large text has the words only.
-/// A longer text rolls its row. It watches the line index itself. A break, and
-/// the time before the first line, show the mark of a gap.
+/// translation, or of its reading without one; large text, or a row too low
+/// for both, has the words only. A longer text rolls its row. It watches the
+/// line index itself. A long break, and the time before the first line, show
+/// the mark of a gap.
 class DeckLyricLine extends ConsumerWidget {
   const DeckLyricLine({
     super.key,
@@ -44,7 +48,8 @@ class DeckLyricLine extends ConsumerWidget {
       ref.watch(lyricsDetectedLangProvider((trackId: trackId, lyrics: lyrics))),
     );
     final lines = lyrics.lines;
-    final line = index < 0 || index >= lines.length ? null : lines[index];
+    final at = lyricShownLine(lines, lyricLineEnds(lines), index);
+    final line = at < 0 || at >= lines.length ? null : lines[at];
     final sung = line == null || line.isGap ? null : line;
     final of = sung == null ? null : reading?.readingFor(sung);
     // No ruby: a row this low has no place above the words.
@@ -64,31 +69,42 @@ class DeckLyricLine extends ConsumerWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final onSurface = theme.colorScheme.onSurface;
     final big = scaler.scale(10) >= 16;
-    final main = theme.textTheme.bodyLarge!.copyWith(
+    final base = theme.textTheme.bodyLarge!.copyWith(
       fontSize: 16,
-      height: 23 / 16,
       fontWeight: FontWeight.w600,
       letterSpacing: 0,
     );
-    final added = main.copyWith(
-      fontSize: 13,
-      height: 18 / 13,
-      color: onSurface.withValues(alpha: .82),
-    );
-    final row = kRollRowHeight(scaler.scale(16), ratio: main.height!);
-    final under = kRollRowHeight(scaler.scale(13), ratio: added.height!);
+    double wordRow(double ratio) =>
+        kRollRowHeight(scaler.scale(16), ratio: ratio);
+    double underRow(double ratio) =>
+        kRollRowHeight(scaler.scale(13), ratio: ratio);
     final still = MediaQuery.disableAnimationsOf(context);
 
-    return DeckTranslation(
+    Widget page(double room) => DeckTranslation(
       trackId: trackId,
       visible: visible,
       builder: (context, layout, view) {
+        var row = wordRow(23 / 16);
+        var under = underRow(18 / 13);
+        // Closer rows before the translation is given up.
+        if (row + 2 + under > room &&
+            wordRow(19 / 16) + 2 + underRow(16 / 13) <= room) {
+          row = wordRow(19 / 16);
+          under = underRow(16 / 13);
+        }
+        row = math.min(row, room.floorToDouble());
+        final main = base.copyWith(height: row / scaler.scale(16));
+        final added = base.copyWith(
+          fontSize: 13,
+          height: under / scaler.scale(13),
+          color: onSurface.withValues(alpha: .82),
+        );
         final translated = sung == null || layout == null || view == null
             ? (text: null, pending: false)
             : lineTranslationOf(sung, view);
         return DeckRollClock(
           lyrics: lyrics,
-          index: sung == null ? -1 : index,
+          index: sung == null ? -1 : at,
           words: words,
           visible: visible,
           builder: (context, position, range, onRolls) {
@@ -100,7 +116,7 @@ class DeckLyricLine extends ConsumerWidget {
               );
             }
             return KGroundAccent(
-              key: ValueKey(index),
+              key: ValueKey(at),
               unsung: lyricUnsungOnCover,
               builder: (context, accent) => DefaultTextStyle.merge(
                 style: main.copyWith(color: accent),
@@ -131,7 +147,7 @@ class DeckLyricLine extends ConsumerWidget {
                   roll: LineRoll(
                     // Large text has room for the words alone; else a second
                     // row too, 2 under the first.
-                    limit: big ? row : row + 2 + under,
+                    limit: big ? row : math.min(row + 2 + under, room),
                     position: position,
                     range: range!,
                     most: const {KRollKind.words: 1},
@@ -144,5 +160,6 @@ class DeckLyricLine extends ConsumerWidget {
         );
       },
     );
+    return LayoutBuilder(builder: (context, box) => page(box.maxHeight));
   }
 }

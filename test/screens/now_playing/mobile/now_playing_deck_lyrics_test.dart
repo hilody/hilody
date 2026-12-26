@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -10,6 +11,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/lyrics_ui_host.dart';
+import '../../../lyrics/ui/translation/translation_ui_host.dart';
 
 /// Swipes the deck by hand: a finger to the right goes back a page.
 Future<void> _swipe(WidgetTester tester, double dx) async {
@@ -24,6 +26,7 @@ Future<(LyricsUiHost, ValueNotifier<bool>)> _open(
   int line = -1,
   double textScale = 1,
   VoidCallback? onOpen,
+  List<Override> extra = const [],
 }) async {
   final host = LyricsUiHost(
     lyrics: lyrics,
@@ -31,6 +34,7 @@ Future<(LyricsUiHost, ValueNotifier<bool>)> _open(
     extra: [
       nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
       upNextProvider.overrideWithValue(const NoNeighbour()),
+      ...extra,
     ],
   );
   final lyricsPage = ValueNotifier(true);
@@ -103,6 +107,7 @@ void main() {
       lines: [
         LyricLine(Duration.zero, 'A'),
         LyricLine(Duration(seconds: 4), ''),
+        LyricLine(Duration(seconds: 20), 'B'),
       ],
       synced: true,
       origin: LyricsOrigin.lrc,
@@ -115,6 +120,21 @@ void main() {
     host.setLine(1);
     await tester.pump();
     expect(find.byType(LyricsGapMark), findsOneWidget);
+  });
+
+  testWidgets('a short break keeps the line just sung', (tester) async {
+    const lyrics = Lyrics(
+      lines: [
+        LyricLine(Duration.zero, 'A'),
+        LyricLine(Duration(seconds: 4), ''),
+        LyricLine(Duration(seconds: 5), 'B'),
+      ],
+      synced: true,
+      origin: LyricsOrigin.lrc,
+    );
+    await _open(tester, const LyricsShown(lyrics), line: 1);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.byType(LyricsGapMark), findsNothing);
   });
 
   testWidgets('the mark of a gap stands still while the song is not playing', (
@@ -177,15 +197,34 @@ void main() {
     expect(_shows('Lyrics'), findsNothing);
   });
 
-  testWidgets('a long line at 200 % stays one row', (tester) async {
-    final long = 'Một câu rất dài để thử cắt chữ ' * 4;
-    await _open(
-      tester,
-      LyricsShown(syncedLyrics(3, text: (_) => long)),
-      line: 1,
-      textScale: 2,
-    );
-    expect(tester.getSize(find.byType(KRollRows)).height, 46);
-    expect(tester.takeException(), isNull);
-  });
+  final long = 'Một câu rất dài để thử cắt chữ ' * 4;
+  // The rows close up before the translation is given up.
+  for (final (scale, height, translated) in [
+    (1.0, 43.0, true),
+    (1.05, 39.0, true),
+    (1.15, 43.0, true),
+    (1.3, 30.0, false),
+    (2.0, 38.0, false),
+  ]) {
+    testWidgets('the low row at text ×$scale stays inside the page, '
+        '${translated ? 'with' : 'without'} the translation', (tester) async {
+      final (host, _) = await _open(
+        tester,
+        LyricsShown(syncedLyrics(3, text: (_) => long)),
+        line: 1,
+        textScale: scale,
+        extra: translationOverrides(),
+      );
+      host.container.read(viewBox.notifier).set(readyView({long: 'Hát'}));
+      await turnTranslationOn(host.container);
+      await tester.pumpAndSettle();
+      final rows = tester.getRect(find.byType(KRollRows));
+      expect(rows.height, height);
+      expect(
+        rows.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(KBottomDeck)).bottom),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
