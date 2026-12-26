@@ -222,7 +222,7 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: desktop
-                      ? KLayout.compactButton
+                      ? KLayout.dropdownRowVisible
                       : KLayout.minTarget,
                 ),
                 child: Padding(
