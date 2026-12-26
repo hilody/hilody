@@ -117,5 +117,5 @@ No fixture was recorded through the `archive-source` fallback (ZingMP3 answered)
 - `jamendo/related.json` and `jamendo/resolve.json` are **hand-written** from the plugin code and `jamendo/search.json`: `tracks/?id=<id>` returned no result for every track id tried, so the live scripts answered "not found". The hand-written outputs have the shape the plugin builds (`resolve` = one track card; `related` = `{title, items}` of other track cards).
 - `jamendo/album.json` and `artist.json` answer the flat form `{title, ..., items}`.
 - `soundcloud/stream.json` is an HLS playlist (`application/vnd.apple.mpegurl`): `StreamPlayable` (`StreamContainer.hls`).
-- Bilibili: some card `webUrl` / `artworkUrl` links are `http://` (the reader drops them) and covers are on `*.hdslb.com`, which the manifest hosts do not list, so no Bilibili cover persists; `resolve` fails for the `av` links of its own search cards (the recorder resolves an https `BV` link).
+- Bilibili: some card `webUrl` / `artworkUrl` links are `http://` (the reader drops them) covers are `https` on `*.hdslb.com` and persist; `resolve` fails for the `av` links of its own search cards (the recorder resolves an https `BV` link).
 - Audius, Bilibili, SoundCloud and ZingMP3 genre lists are canonical arrays and each has a genre page.

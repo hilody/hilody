@@ -49,18 +49,18 @@ AiMessage _stored(
 
 List<_Row> _rows() => [
   (
-    name: 'network names the host',
+    name: 'network names no host',
     message: _stored('network'),
     view: null,
-    title: 'Không kết nối được tới api.anthropic.com',
+    title: 'Không kết nối được tới máy chủ',
     body: 'Kiểm tra mạng rồi thử lại. Tin của bạn vẫn ở đây.',
     button: 'Thử lại',
   ),
   (
-    name: 'network seen live names the host it saw',
+    name: 'network seen live names no host either',
     message: _stored('network'),
     view: _view(ChatCardKind.network, host: 'live.example'),
-    title: 'Không kết nối được tới live.example',
+    title: 'Không kết nối được tới máy chủ',
     body: null,
     button: 'Thử lại',
   ),
@@ -186,10 +186,10 @@ List<_Row> _rows() => [
     name: 'blocked host has no button',
     message: _stored('host_not_allowed'),
     view: null,
-    title: 'Plugin không được phép gọi api.anthropic.com',
+    title: 'Plugin không được phép gọi địa chỉ này',
     body:
-        'Địa chỉ này không có trong danh sách plugin đã khai khi cài, '
-        'nên Hilody chặn.',
+        'Địa chỉ công khai phải dùng https. '
+        'http chỉ dùng được với máy trong mạng nhà.',
     button: null,
   ),
   (

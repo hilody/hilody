@@ -26,7 +26,7 @@ final copyableLinkProvider = FutureProvider.autoDispose
         if (rule == null) return false;
         return persistableCoverUrl(
               key.$2,
-              manifestHosts: rule.manifestHosts,
+              typedHosts: rule.typedHosts,
               configValues: rule.configValues,
             ) !=
             null;

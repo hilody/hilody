@@ -60,16 +60,18 @@ final linkTargetsProvider = FutureProvider.autoDispose
         targets.add((
           installId: row.installId,
           name: row.name,
-          ownSite: _covers(row.consentedHosts, host),
+          // The plugin's own claim, reviewed by nobody: only a hint for whether
+          // to ask before handing it the link.
+          ownSite: _covers(manifest.hosts, host),
           locked: ref.watch(onlineSourceLockedProvider(row.installId)),
         ));
       }
       return targets;
     });
 
-/// Whether a consented entry matches [host]. A mobile `m.x` also counts as
+/// Whether a declared entry matches [host]. A mobile `m.x` also counts as
 /// `x` and `www.x`.
-bool _covers(List<String> consented, String host) {
+bool _covers(List<String> declared, String host) {
   final names = [
     host,
     if (host.startsWith('m.')) ...[
@@ -77,7 +79,7 @@ bool _covers(List<String> consented, String host) {
       'www.${host.substring(2)}',
     ],
   ];
-  return consented
+  return declared
       .map(HostPattern.tryParse)
       .nonNulls
       .any((pattern) => names.any(pattern.matches));

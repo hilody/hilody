@@ -197,7 +197,8 @@ List<String>? _features(Object? value) {
 }
 
 List<String>? _hosts(Object? value, {required bool wildcardsAllowed}) {
-  if (value is! List || value.isEmpty || value.length > maxHosts) return null;
+  if (value == null) return const [];
+  if (value is! List || value.length > maxHosts) return null;
   final hosts = <String>{};
   for (final item in value) {
     if (item is! String) return null;
