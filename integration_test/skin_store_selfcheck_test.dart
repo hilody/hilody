@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:archive/archive.dart';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Size, ValueKey;
@@ -8,6 +12,8 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
@@ -34,7 +40,7 @@ import 'package:hilody_ui/hilody_ui.dart'
     show KDestructiveButton, KPreviewSplitLayout;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, TextField, Tooltip;
+    show Canvas, Color, FilledButton, Offset, Paint, TextField, Tooltip;
 
 import 'support/harness.dart';
 import 'support/skin_selfcheck_support.dart';
@@ -743,4 +749,139 @@ void main() {
       );
     }
   }, timeout: const Timeout(Duration(minutes: 4)));
+
+  for (final (kind, lyrics, base) in const [
+    ('chat', {'kind': 'chat'}, LyricsStyle.chat),
+    (
+      'scene',
+      {
+        'kind': 'scene',
+        'rest': 'assets/rest.png',
+        'played': 'assets/played.png',
+        'tileHeight': 360,
+      },
+      LyricsStyle.list,
+    ),
+  ]) {
+    testWidgets('a $kind lyrics skin alone: install, preview, use, remove', (
+      tester,
+    ) async {
+      final app = await startHilody(tester);
+      final container = app.container;
+      final lyrics0 = container.read(lyricsStyleChoiceProvider);
+      final installedByRun = <String>{};
+      final zip = File('${Directory.systemTemp.path}/selfcheck-$kind.zip')
+        ..writeAsBytesSync(await _lyricsOnlyZip(tester, kind, lyrics));
+      Object? primaryError;
+      try {
+        final id = await installSkinZipOrFail(
+          container,
+          zip.path,
+          installedByRun: installedByRun,
+        );
+        container
+            .read(routerProvider)
+            .go(SkinPaths.previewInstalled(id, part: 'lyrics'));
+        await app.pumpUntil(
+          () => find.byType(SyncedLyricsView).evaluate().isNotEmpty,
+          what: 'the lyrics preview of $kind',
+        );
+        if (kind == 'scene') {
+          await app.pumpUntil(
+            () => find.byKey(lyricsSceneKey).evaluate().isNotEmpty,
+            what: 'the pictures of the scene',
+          );
+        }
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(SkinPreviewPage)),
+        );
+        await captureSelfcheckShot(
+          tester,
+          prefix: _p,
+          androidDirName: 'skinstore-shots',
+          fileName: 'skinstore-$kind-preview',
+        );
+        final use = find.widgetWithText(FilledButton, l10n.skinsPreviewUse);
+        await app.pumpUntil(
+          () => use.hitTestable().evaluate().isNotEmpty,
+          what: 'Use',
+        );
+        await tester.tap(use);
+        await app.pumpUntil(
+          () =>
+              container.read(lyricsStyleChoiceProvider) == SkinLyricsStyle(id),
+          what: '$kind chosen',
+        );
+        await tester.tap(find.byTooltip(l10n.skinsSeekBarRemove));
+        await app.pumpUntil(
+          () => find.byType(KDestructiveButton).evaluate().isNotEmpty,
+          what: 'the remove dialog',
+        );
+        await tester.tap(find.byType(KDestructiveButton));
+        await app.pumpUntil(
+          () =>
+              container.read(lyricsStyleChoiceProvider) ==
+              BuiltinLyricsStyle(base),
+          what: 'back to the built-in style under $kind',
+        );
+        installedByRun.remove(id);
+      } on Object catch (e) {
+        primaryError = e;
+        rethrow;
+      } finally {
+        if (zip.existsSync()) zip.deleteSync();
+        await cleanupSkinSelfcheck(
+          container: container,
+          pumpUntil: app.pumpUntil,
+          prefix: _p,
+          installedByRun: installedByRun,
+          addedRepoIds: <int>{},
+          primaryError: primaryError,
+          restoreSteps: [
+            () =>
+                container.read(lyricsStyleChoiceProvider.notifier).set(lyrics0),
+          ],
+        );
+      }
+    }, timeout: const Timeout(Duration(minutes: 4)));
+  }
+}
+
+/// A package with a lyrics part and nothing else; a scene gets two one-colour
+/// tiles.
+Future<List<int>> _lyricsOnlyZip(
+  WidgetTester tester,
+  String kind,
+  Map<String, Object?> lyrics,
+) async {
+  final out = Archive();
+  final manifest = utf8.encode(
+    jsonEncode({
+      'schema': 1,
+      'id': 'selfcheck-$kind',
+      'version': 1,
+      'name': 'Selfcheck $kind',
+      'license': 'CC0',
+      'lyrics': lyrics,
+    }),
+  );
+  out.addFile(ArchiveFile('skin.json', manifest.length, manifest));
+  if (kind == 'scene') {
+    await tester.runAsync(() async {
+      for (final (name, colour) in const [
+        ('assets/rest.png', Color(0xFF808080)),
+        ('assets/played.png', Color(0xFFD9822B)),
+      ]) {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder)
+            .drawCircle(const Offset(84, 180), 60, Paint()..color = colour);
+        final image = await recorder.endRecording().toImage(168, 360);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        final png = data!.buffer.asUint8List();
+        out.addFile(ArchiveFile(name, png.length, png));
+      }
+    });
+  }
+  return ZipEncoder().encode(out);
 }
