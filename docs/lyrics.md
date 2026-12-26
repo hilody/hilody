@@ -418,7 +418,8 @@ the previous availability. Errors are reported through `DictStatus`.
 - **The deck's lyrics page as words (`now_playing_deck_lyrics.dart`,
   `deck_words.dart`; the list style):** the line being sung at 23 in the
   accent colour (only one that still reads 4.5 : 1 where it is dimmed until
-  sung), with its reading and translation, then up to three next lines; the
+  sung), with its reading and translation, then up to three next lines (with
+  "replace line" they show their translations too, once there); the
   first that does not fit fades out towards the edge of the screen. At the end
   of the song the lines before fill the room, a long stretch without words
   counts in the place of the line, and right to left text stands on the right.
@@ -446,9 +447,11 @@ the previous availability. Errors are reported through `DictStatus`.
     `55 × scale − 21` for it and may take the room over a square cover down to
     8 (`KBottomDeck.tallRowHeights`, `tallGap`).
   - Every row has one height (a forced strut, `kRollRowHeight`), ruby and
-    fallback fonts included. Accents that reach over a row stay in sight: a
-    rolling window starts a little higher, and so does the edge of a deck
-    page. A line with a translation on a row under 120 dp
+    fallback fonts included. A rolling window is exactly the rows in sight; the
+    text is drawn a little under each row's top (`KRollRows`) so the accents
+    of a capital stay in it. A face taller than its row (Inter; any at 34 in
+    39, text ×1.5) still loses a few pixels at the edges. The edge of a deck
+    page is a little higher, for first lines that do not roll. A line with a translation on a row under 120 dp
     at 100 % text drops its ruby (`deckReading`).
 - **Lyrics styles:** `LyricsBody` reads the chosen style (`lyrics.style`);
   the lyrics on the cover stay the list. The tall bottom card

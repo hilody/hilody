@@ -451,11 +451,15 @@ class ChatGapContent extends ConsumerWidget {
     required this.end,
     required this.line,
     required this.phase,
+    this.timeStyle,
   });
 
   final Duration end;
   final LyricLine line;
   final LyricPhase phase;
+
+  /// The seconds left; null: small, in the ink of the dots.
+  final TextStyle? timeStyle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -500,11 +504,15 @@ class ChatGapContent extends ConsumerWidget {
               Flexible(
                 child: Text(
                   l10n.lyricsChatGapLeft(left),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: ink,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  style:
+                      (timeStyle ??
+                              theme.textTheme.bodyMedium?.copyWith(
+                                color: ink,
+                                fontWeight: FontWeight.w500,
+                              ))
+                          ?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                 ),
               ),
           ],

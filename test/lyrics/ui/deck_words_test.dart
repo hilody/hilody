@@ -37,6 +37,11 @@ const _translated =
     'cũng phải trôi theo câu đang hát để người nghe đọc được cho hết câu';
 const _row = 30.0;
 
+/// How far under their row the words of 23 in 30, and the 16 in 21 under
+/// them, are drawn.
+const _drop = 3.0;
+const _addedDrop = 2.0;
+
 Lyrics _timed(List<LyricLine> lines) =>
     Lyrics(lines: lines, synced: true, origin: LyricsOrigin.lrc);
 
@@ -62,6 +67,7 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
   TranslationView? view,
   bool still = false,
   bool playing = false,
+  bool replace = false,
   double height = 141,
   double textScale = 1,
   LyricsStyle? style,
@@ -108,7 +114,7 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
   );
   if (view != null) {
     host.container.read(viewBox.notifier).set(view);
-    await turnTranslationOn(host.container);
+    await turnTranslationOn(host.container, replace: replace);
   }
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull);
@@ -124,7 +130,7 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
   final rows = (paragraph.size.height / _row).round();
   // The words are the first child: their window starts at the top.
   return (
-    offset: -paragraph.localToGlobal(Offset.zero, ancestor: box).dy,
+    offset: _drop - paragraph.localToGlobal(Offset.zero, ancestor: box).dy,
     rows: rows,
   );
 }
@@ -221,10 +227,10 @@ void main() {
     expect(start, lessThan(window.bottom));
     final height = tester.getSize(translation).height;
     await _at(tester, playback, 4000);
-    expect(tester.getBottomLeft(translation).dy, window.bottom);
+    expect(tester.getBottomLeft(translation).dy, window.bottom + _addedDrop);
     expect(start - tester.getTopLeft(translation).dy, height - 2 * 21);
     await _at(tester, playback, 20000);
-    expect(tester.getBottomLeft(translation).dy, window.bottom);
+    expect(tester.getBottomLeft(translation).dy, window.bottom + _addedDrop);
   });
 
   testWidgets('with animations off nothing is swept and rows still move on, '
@@ -302,6 +308,43 @@ void main() {
     );
   });
 
+  testWidgets('a replacing translation also takes the next lines, those '
+      'still without one stay', (tester) async {
+    await _pump(
+      tester,
+      syncedLyrics(6, text: (i) => 'Line $i'),
+      view: readyView({'Line 0': 'Dòng 0', 'Line 1': 'Dòng 1'}),
+      replace: true,
+    );
+    expect(find.text('Dòng 1'), findsOneWidget);
+    expect(find.text('Line 1'), findsNothing);
+    expect(find.text('Line 2'), findsOneWidget);
+  });
+
+  testWidgets('the seconds of a long stretch are large, bold and in full ink', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _timed([
+        const LyricLine(Duration.zero, 'Sung'),
+        const LyricLine(Duration(seconds: 4), ''),
+        const LyricLine(Duration(seconds: 12), 'Next'),
+      ]),
+      line: 1,
+    );
+    final gap = find.byType(ChatGapContent);
+    final seconds = tester.widget<Text>(
+      find.descendant(of: gap, matching: find.byType(Text)),
+    );
+    expect(seconds.style!.fontSize, closeTo(18.4, .01));
+    expect(seconds.style!.fontWeight, FontWeight.w700);
+    expect(
+      seconds.style!.color,
+      Theme.of(tester.element(gap)).colorScheme.onSurface,
+    );
+  });
+
   testWidgets('a right to left line stands at the right edge', (tester) async {
     const line = 'مرحبا';
     await _pump(tester, _timed([const LyricLine(Duration.zero, line)]));
@@ -349,12 +392,13 @@ void main() {
     await tester.pumpAndSettle();
     final box = tester.getRect(find.byType(KRollRows));
     expect(box.height, 23 + 2 + 18);
-    expect(tester.getRect(find.text('Hát')).bottom, box.bottom);
+    // Drawn 1 under its row, the words above it 2.
+    expect(tester.getRect(find.text('Hát')).bottom, box.bottom + 1);
     playback.report(3900);
     await tester.pump();
     await tester.pumpAndSettle();
     final words = tester.getRect(find.text(_long, findRichText: true));
-    expect(words.bottom, box.top + 23);
+    expect(words.bottom, box.top + 23 + 2);
   });
 
   testWidgets('a short line in a bubble stays narrow while it may roll', (
@@ -402,9 +446,10 @@ void main() {
           tester.getRect(find.byType(KRollRows)).bottom,
           lessThanOrEqualTo(page.bottom),
         );
+        // Its box stands lower by what it is drawn under its row.
         expect(
           tester.getRect(find.text('Hát')).bottom,
-          lessThanOrEqualTo(page.bottom),
+          lessThanOrEqualTo(page.bottom + (.15 * 14 * scale).floor()),
         );
         expect(find.text('Next'), findsNothing);
       });
@@ -594,7 +639,8 @@ void main() {
       textScale: 2,
     );
     final words = tester.getRect(find.byType(KRollRows));
-    expect(tester.getTopLeft(find.text('Hát')).dy - words.top, 40 + 2);
+    // 4: what the translation is drawn under its row.
+    expect(tester.getTopLeft(find.text('Hát')).dy - words.top, 40 + 2 + 4);
   });
 
   test(

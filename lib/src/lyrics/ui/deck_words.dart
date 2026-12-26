@@ -163,17 +163,27 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       letterSpacing: 0,
       color: onSurface.withValues(alpha: .72),
     );
+    final layout = widget.layout;
+    final view = widget.view;
     Widget line(LyricLine line) {
+      // "Thay dòng" replaces every line that has a translation by now.
+      final replaced = layout != null && layout.replace && view != null
+          ? lineTranslationOf(line, view).text
+          : null;
       final text =
-          widget.reading?.readingFor(line)?.shownText(line.text) ?? line.text;
+          replaced ??
+          widget.reading?.readingFor(line)?.shownText(line.text) ??
+          line.text;
       return SizedBox(
         height: row,
         child: Text(
           text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          textDirection: lyricDirectionOf(text),
-          locale: widget.locale,
+          textDirection: replaced != null && layout!.rtl
+              ? TextDirection.rtl
+              : lyricDirectionOf(text),
+          locale: replaced == null ? widget.locale : null,
           style: next,
           strutStyle: kRollStrut(next, row, scaler),
         ),
@@ -237,6 +247,12 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: ChatGapContent(
+                  // The seconds as large as four fifths of the sung words.
+                  timeStyle: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: (widget.big ? 17 : 23) * .8,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
                   end: stretch.end,
                   line: stretch.line,
                   phase: LyricPhase.current,
