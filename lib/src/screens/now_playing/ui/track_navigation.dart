@@ -59,7 +59,7 @@ Future<void> goToArtist(
         for (final n in names) SelectionOption(value: n, title: Text(n)),
       ],
     );
-    if (chosen == null) return;
+    if (chosen == null || !context.mounted) return;
     name = chosen;
   }
   beforeNavigate?.call();
@@ -124,18 +124,20 @@ Future<void> goToOnlineArtist(
 /// page of the artist, and only when the plugin has one (watched, so the line
 /// follows the source going away or the ids arriving); never a library page
 /// that happens to carry the same name.
-VoidCallback? artistLineTap(
+Future<void> Function()? artistLineTap(
   BuildContext context,
   WidgetRef ref,
   TrackId id,
-  TrackInfo info,
-) {
+  TrackInfo info, {
+  VoidCallback? beforeNavigate,
+}) {
   if (info.status != TrackAvailability.remote) {
-    return () => goToArtist(context, info);
+    return () => goToArtist(context, info, beforeNavigate: beforeNavigate);
   }
   final places = onlineArtistPlaces(ref.watch(nowPlayingSongLinksProvider(id)));
   if (places.isEmpty) return null;
-  return () => goToOnlineArtist(context, places);
+  return () =>
+      goToOnlineArtist(context, places, beforeNavigate: beforeNavigate);
 }
 
 /// What a tap on the album line of [info] does, null for plain text: the
@@ -144,12 +146,15 @@ VoidCallback? albumLineTap(
   BuildContext context,
   WidgetRef ref,
   TrackId id,
-  TrackInfo info,
-) {
+  TrackInfo info, {
+  VoidCallback? beforeNavigate,
+}) {
   if (info.status != TrackAvailability.remote) {
-    return canGoToAlbum(info) ? () => goToAlbum(context, info) : null;
+    return canGoToAlbum(info)
+        ? () => goToAlbum(context, info, beforeNavigate: beforeNavigate)
+        : null;
   }
   final place = onlineAlbumPlace(ref.watch(nowPlayingSongLinksProvider(id)));
   if (place == null) return null;
-  return () => goToOnlinePlace(context, place);
+  return () => goToOnlinePlace(context, place, beforeNavigate: beforeNavigate);
 }
