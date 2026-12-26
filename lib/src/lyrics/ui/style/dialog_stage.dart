@@ -493,7 +493,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       final text = _text(i, view);
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
+        textDirection: lyricDirectionOf(text) ?? TextDirection.ltr,
         textScaler: scaler,
         maxLines: 2,
       )..layout(maxWidth: math.max(1, width - 2 * KSpace.x3));
@@ -520,6 +520,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
               child: Text(
                 text,
                 style: style,
+                textDirection: lyricDirectionOf(text),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

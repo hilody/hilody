@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../lyric_sweep.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
 import 'dialog_box.dart';
 import 'lyrics_style_look.dart';
@@ -77,13 +78,14 @@ class DialogLogRow extends StatelessWidget {
             spans: toKRubySpans(reading.ruby),
             style: style,
             locale: parts.locale,
+            textDirection: lyricDirectionOf(original),
           )
         : Text(
             text,
             style: style,
             textDirection: replace && translation.rtl
                 ? TextDirection.rtl
-                : null,
+                : lyricDirectionOf(text),
           );
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +95,12 @@ class DialogLogRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (replace) Text(original, style: sub),
+              if (replace)
+                Text(
+                  original,
+                  style: sub,
+                  textDirection: lyricDirectionOf(original),
+                ),
               words,
               if (!line.isGap) ...[
                 if (reading != null && reading.hasText)
