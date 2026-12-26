@@ -65,7 +65,7 @@ void main() {
               view: tester.view,
             ),
           for (final part in skinPartScreens)
-            if (part.previewOf(manifest) case final preview?)
+            if (part.previewOf(manifest, null) case final preview?)
               preview.part: await preview.capture(tester.view),
         };
         final skinDir = Directory('$_outDir/${manifest.id}');
