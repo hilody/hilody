@@ -190,9 +190,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `addLibraryFolder(uid, key, displayPath:)` stores the folder's name, which
   may hold `/`; other sources ignore the argument. Adding a folder that is
   there renames it (no track or scan node changes), and the folder browser does
-  the same when the server lists a new name. A song whose folder was never
-  added shows its file name only. The folder picker does not open a "music"
-  folder by itself and cannot take the whole account.
+  the same when the server lists a new name. A blank name never replaces the
+  stored one; adding without a name keeps it, also for a removed folder, and a
+  folder that never had one is refused. A song whose folder was never added
+  shows its file name only. The folder picker does not open a "music" folder by
+  itself and cannot take the whole account.
 - **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
   the traits of the registered source decide who is scanned. A kind without a
   source, or one that does not scan, is left alone. A locked source is skipped in
