@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/seekbar_spec.dart';
-import 'code_row.dart' show codeFontFamily;
+import 'code_font.dart' show lyricsSkinFamily;
 
 /// A skin's colour in [scheme]; null leaves the app's own.
 Color? lyricsSkinColour(SkinColor? colour, ColorScheme scheme) =>
@@ -61,11 +61,10 @@ Widget lyricsSkinTrack(
 /// [child] with the lines set in the skin's font; a character it lacks falls
 /// back to the app's.
 Widget lyricsSkinFace(LyricsSpec? skin, Widget child) {
-  final family = switch (skin?.font) {
-    null || LyricsSkinFont.sans => null,
-    LyricsSkinFont.serif => 'serif',
-    LyricsSkinFont.mono => codeFontFamily,
-  };
+  // A code skin sets its own rows; the app's font stays behind them.
+  final family = skin == null || skin.code != null
+      ? null
+      : lyricsSkinFamily(skin.font);
   if (family == null) return child;
   return Builder(
     builder: (context) {

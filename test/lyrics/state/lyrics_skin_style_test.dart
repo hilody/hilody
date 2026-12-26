@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/lyrics_style_follows_skins_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
@@ -12,6 +13,7 @@ import 'package:hilody/src/plugins/data/skins/skin_files.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 
@@ -102,6 +104,12 @@ void main() {
     list.set(AsyncData([_view()]));
     await c.pump();
     expect((now().style, now().skin != null), (LyricsStyle.route, true));
+
+    // Broken pictures leave the built-in style of the same kind.
+    final record = c.read(installedLyricsSkinsSourceProvider).value!.single;
+    c.read(lyricsSceneFailuresProvider.notifier).add(record.scene!.id);
+    expect((now().style, now().skin), (LyricsStyle.route, null));
+    c.invalidate(lyricsSceneFailuresProvider);
 
     // A failed refresh keeps the last good list.
     list.set(AsyncError(StateError('db'), StackTrace.current));

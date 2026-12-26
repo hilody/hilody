@@ -16486,6 +16486,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Cài và dùng';
 
   @override
+  String get skinsPreviewLoading => 'Đang tải skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Đang cài…';
 
   @override
@@ -16587,6 +16590,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String skinsWarnUnknownValue(String path, String fallback) {
     return '$path: không có giá trị này, $fallback';
+  }
+
+  @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: chữ khó đọc, $fallback';
   }
 
   @override

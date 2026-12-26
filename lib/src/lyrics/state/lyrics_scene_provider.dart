@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +43,33 @@ class LyricsSceneFailures extends Notifier<Set<Object>> {
   Set<Object> build() => const {};
 
   void add(Object id) => state = {...state, id};
+
+  void remove(Object id) {
+    if (state.contains(id)) state = {...state}..remove(id);
+  }
+}
+
+/// The skins whose pictures a busy machine has not read in time: they are
+/// still loading, not broken.
+final lyricsSkinSlowProvider =
+    NotifierProvider<LyricsSceneFailures, Set<Object>>(LyricsSceneFailures.new);
+
+/// Tried again after a timeout, later each time, for as long as some lyrics
+/// show the skin: the timer goes with the provider, and opening the lyrics
+/// anew tries at once.
+Duration? lyricsSkinRetry(int count, Object error) => error is TimeoutException
+    ? Duration(seconds: 10 << math.min(count, 5))
+    : null;
+
+/// For a provider waiting for [lyricsSkinRetry]: lyrics that start to show the
+/// skin while others still hold it must not wait for the timer. The next build
+/// drops this listener, so more of them arriving then read nothing again.
+void lyricsSkinRetryOnNewViewer(Ref ref) {
+  ref.onAddListener(
+    () => scheduleMicrotask(() {
+      if (ref.mounted) ref.invalidateSelf();
+    }),
+  );
 }
 
 /// Decodes the two pictures of a scene and bakes the dimming into them; null
@@ -55,29 +83,32 @@ final lyricsSceneProvider = FutureProvider.autoDispose
       final queue = ref.read(seekSkinQueueProvider);
       var disposed = false;
       ref.onDispose(() => disposed = true);
-      bool isCancelled() => disposed;
+      final slow = ref.read(lyricsSkinSlowProvider.notifier);
 
       LyricsScenePictures? pictures;
-      for (var attempt = 0; attempt < 2 && pictures == null; attempt++) {
-        try {
-          pictures = await queue.run<LyricsScenePictures?>(
-            () => decodeLyricsScene(key, loader),
-            isCancelled: isCancelled,
-          );
-        } on TimeoutException {
-          // A busy machine: one more try before the scene counts as broken.
-          _log.warning('Reading a lyrics scene timed out');
-        } on Object catch (e) {
-          _log.warning('A lyrics scene failed to decode: ${e.runtimeType}');
-          break;
+      try {
+        pictures = await queue.run<LyricsScenePictures?>(
+          () => decodeLyricsScene(key, loader),
+          isCancelled: () => disposed,
+        );
+        // Null from a job that ran: the decode timed out.
+        if (pictures == null && !disposed) throw TimeoutException('decode');
+      } on TimeoutException {
+        _log.warning('Reading a lyrics scene timed out');
+        if (!disposed) {
+          slow.add(key.files.id);
+          lyricsSkinRetryOnNewViewer(ref);
         }
-        if (disposed) break;
+        rethrow;
+      } on Object catch (e) {
+        _log.warning('A lyrics scene failed to decode: ${e.runtimeType}');
       }
       if (disposed) {
         pictures?.rest.dispose();
         pictures?.played.dispose();
         return null;
       }
+      slow.remove(key.files.id);
       if (pictures == null) {
         ref.read(lyricsSceneFailuresProvider.notifier).add(key.files.id);
         return null;
@@ -87,7 +118,7 @@ final lyricsSceneProvider = FutureProvider.autoDispose
         pictures.played.dispose();
       });
       return pictures;
-    }, retry: (_, _) => null);
+    }, retry: lyricsSkinRetry);
 
 /// The two pictures of [key], dimmed; null when a decode timed out. Throws
 /// when they cannot be decoded. The caller owns the images.

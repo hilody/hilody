@@ -6,6 +6,12 @@ const Map<String, String> _licenses = {
   'Inter': 'assets/fonts/OFL.txt',
   'Nunito': 'assets/fonts/Nunito-OFL.txt',
   'JetBrains Mono': 'assets/fonts/JetBrainsMono-OFL.txt',
+  'VT323': 'assets/fonts/VT323-OFL.txt',
+  'Xanh Mono': 'assets/fonts/XanhMono-OFL.txt',
+  'Hilody Slab Mono': 'assets/fonts/HilodySlabMono-OFL.txt',
+  'M PLUS 1 Code': 'assets/fonts/MPLUS1Code-OFL.txt',
+  'Alegreya': 'assets/fonts/Alegreya-OFL.txt',
+  'Itim': 'assets/fonts/Itim-OFL.txt',
 };
 
 /// Adds them to the licenses page; the files are read when it opens.

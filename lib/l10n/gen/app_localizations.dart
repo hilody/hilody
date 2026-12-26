@@ -24673,6 +24673,12 @@ abstract class AppLocalizations {
   /// **'Install and use'**
   String get skinsPreviewInstallAndUse;
 
+  /// Screen reader label of the spinner over a skin preview while its pictures are still being read
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the skin…'**
+  String get skinsPreviewLoading;
+
   /// Primary action button label while installing a skin from Preview.
   ///
   /// In en, this message translates to:
@@ -24833,6 +24839,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path}: unknown value, {fallback}'**
   String skinsWarnUnknownValue(String path, String fallback);
+
+  /// Localized skin.json warning for a colour that does not read on its ground.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: hard to read, {fallback}'**
+  String skinsWarnLowContrast(String path, String fallback);
 
   /// Localized skin.json warning for an invalid hex/role colour value.
   ///

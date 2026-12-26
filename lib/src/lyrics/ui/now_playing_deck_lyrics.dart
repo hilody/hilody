@@ -97,12 +97,18 @@ class DeckLyrics extends ConsumerWidget {
         children: [
           const SizedBox(height: _top),
           if (labelled) ...[
-            Text(
-              AppLocalizations.of(context).playbackLyricsCard,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.fade,
-              style: label,
+            // Under the frame of the style, whose ground may bring colours
+            // of its own.
+            Builder(
+              builder: (context) => Text(
+                AppLocalizations.of(context).playbackLyricsCard,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: label.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
             const SizedBox(height: KSpace.x1),
           ],

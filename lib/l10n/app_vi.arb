@@ -13399,6 +13399,7 @@
     }
   },
   "skinsPreviewInstallAndUse": "Cài và dùng",
+  "skinsPreviewLoading": "Đang tải skin…",
   "skinsPreviewInstalling": "Đang cài…",
   "skinsPreviewUse": "Dùng",
   "skinsPreviewUpdateTo": "Cập nhật lên bản {version}",
@@ -13519,6 +13520,17 @@
   },
   "skinsWarnUnknownValue": "{path}: không có giá trị này, {fallback}",
   "@skinsWarnUnknownValue": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnLowContrast": "{path}: chữ khó đọc, {fallback}",
+  "@skinsWarnLowContrast": {
     "placeholders": {
       "path": {
         "type": "String"

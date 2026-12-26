@@ -8,6 +8,7 @@ import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../translation/line_translation.dart';
 import 'code_row.dart';
+import 'code_skin.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
@@ -21,8 +22,14 @@ const int _next = 6;
 /// come, as far as whole rows fit. A line taller than the card follows its
 /// caret.
 class CodeDeck extends StatefulWidget {
-  const CodeDeck({super.key, required this.card, required this.rows});
+  const CodeDeck({
+    super.key,
+    required this.card,
+    required this.rows,
+    this.drawing = const CodeDrawing(),
+  });
 
+  final CodeDrawing drawing;
   final LyricsDeckCard card;
   final List<LyricRow> rows;
 
@@ -130,6 +137,7 @@ class _CodeDeckState extends State<CodeDeck> {
       pressable: false,
       awake: card.visible,
       room: current ? card.room : double.infinity,
+      drawing: widget.drawing,
       data: widget.rows[i],
       onCaret: _onCaret,
       parts: codeRowParts(

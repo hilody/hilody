@@ -17792,6 +17792,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Install and use';
 
   @override
+  String get skinsPreviewLoading => 'Loading the skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Installing…';
 
   @override
@@ -17905,6 +17908,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String skinsWarnUnknownValue(String path, String fallback) {
     return '$path: unknown value, $fallback';
+  }
+
+  @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: hard to read, $fallback';
   }
 
   @override

@@ -5,7 +5,10 @@ import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_text_styles.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_sung_line.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart' show codeFontFamily;
 import 'package:hilody/src/lyrics/ui/style/lyrics_skin_paint.dart';
@@ -102,6 +105,52 @@ Color? _bubbleOf(WidgetTester tester, int i) {
 }
 
 void main() {
+  testWidgets('a skin font the app ships in one weight is never emboldened, '
+      'the others are', (tester) async {
+    for (final (font, heavy) in [
+      (LyricsSkinFont.vt323, false),
+      (LyricsSkinFont.xanhMono, false),
+      (LyricsSkinFont.itim, false),
+      (LyricsSkinFont.plexMono, true),
+      (LyricsSkinFont.sans, true),
+    ]) {
+      late List<FontWeight?> weights;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          home: lyricsSkinFace(
+            LyricsSpec(kind: LyricsSkinKind.route, font: font),
+            Builder(
+              builder: (context) {
+                weights = [
+                  lyricsLineStyle(
+                    context,
+                    size: 20,
+                    current: true,
+                    dim: LyricsDim.light,
+                  ).fontWeight,
+                  SungLineRow.line.styleOf(context, Colors.black).fontWeight,
+                  SungLineRow.deckNext
+                      .styleOf(context, Colors.black)
+                      .fontWeight,
+                ];
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        weights,
+        heavy
+            ? [FontWeight.w700, FontWeight.w700, FontWeight.w600]
+            : everyElement(FontWeight.w400),
+        reason: '$font',
+      );
+    }
+  });
+
   testWidgets('no lines are drawn while the chosen skin is being listed', (
     tester,
   ) async {
