@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -72,6 +73,8 @@ Future<void> _openMoonMenu(
   Future<void>? library,
   CloudKind? kind,
   ExtensionRegistry? registry,
+  CloudSongItem song = _moon,
+  List<Override> more = const [],
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -91,6 +94,7 @@ Future<void> _openMoonMenu(
         onlineLibraryLocatorsProvider.overrideWithValue(
           _GatedLocators(library ?? Future.value()),
         ),
+        ...more,
       ],
       child: MaterialApp(
         theme: buildHilodyTheme(brightness: Brightness.light),
@@ -115,13 +119,46 @@ Future<void> _openMoonMenu(
       kind: kind ?? subsonicKind,
       accountUid: 'sub-1',
       accountName: 'Navidrome',
-      song: _moon,
+      song: song,
     ),
   );
   await tester.pump();
 }
 
 void main() {
+  testWidgets('a cloud song copies title, artist and album only, and goes to '
+      'its album and artist', (tester) async {
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      song: const CloudSongItem(
+        accountUid: 'sub-1',
+        locator: 's-1',
+        relPath: 'Moon.flac',
+        serverTags: CloudSongTags(
+          title: 'Moon',
+          artists: ['Fixture'],
+          album: 'Tides',
+          albumId: 'al-1',
+          artistId: 'ar-1',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_en.libraryMenuGoTo));
+    await tester.pumpAndSettle();
+    expect(find.text('Tides'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_en.libraryMenuCopy));
+    await tester.pumpAndSettle();
+    expect(find.text('Tides'), findsOneWidget);
+    expect(find.textContaining('–'), findsNothing);
+    expect(find.textContaining('Moon.flac'), findsNothing);
+  });
+
   testWidgets('the song menu says that its source is blocked', (tester) async {
     final db = openTestDb();
     addTearDown(db.close);
