@@ -429,6 +429,15 @@ the previous availability. Errors are reported through `DictStatus`.
     voice is on; any other text by the share of the line's time that has passed
     (`lyricRollRange`). Only such a line runs the clock without word times.
     With animations off rows jump and nothing is swept.
+  - **Lyrics without times (`deck_plain.dart`):** the first five lines stand
+    still under the name "Lyrics without times", each with its translation
+    (the translation instead of it with "replace line"), two lines and no
+    translation with large text.
+  - **The low row (`DeckLyricLine`):** one row of the line and one of its
+    translation, or of its reading without one; large text has the words
+    alone. A longer text rolls its row.
+  - A translation is asked for and kept by `DeckTranslation`: only while the
+    lyrics page shows.
   - **Large text (from 160 %)** draws every style this way, with no label of
     its own and no next lines: one large row of the words and one of the
     translation or reading, or two of the words. The row of the deck wants

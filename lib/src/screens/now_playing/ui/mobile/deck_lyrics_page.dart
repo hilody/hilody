@@ -55,12 +55,20 @@ class DeckLyricsPage extends KDeckPage {
     }
     final lyrics = playing.lyrics;
     final id = playing.trackId;
-    return KDeckLine(
-      text: _text,
-      action: _text == null ? null : state.action,
-      content: lyrics is LyricsShown && lyrics.lyrics.synced && id != null
-          ? DeckLyricLine(trackId: id, lyrics: lyrics.lyrics, visible: visible)
-          : null,
-    );
+    if (lyrics is LyricsShown && lyrics.lyrics.synced && id != null) {
+      // Two rows, so taller than the one line of the other pages.
+      return Padding(
+        padding: EdgeInsets.fromLTRB(KSpace.x6, 0, KSpace.x6, room.foot),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: DeckLyricLine(
+            trackId: id,
+            lyrics: lyrics.lyrics,
+            visible: visible,
+          ),
+        ),
+      );
+    }
+    return KDeckLine(text: _text, action: _text == null ? null : state.action);
   }
 }

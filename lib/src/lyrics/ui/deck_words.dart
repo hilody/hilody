@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../playback/state/playback_position_provider.dart';
 import '../../text/domain/line_reading.dart';
 import '../domain/lyric_stanzas.dart';
 import '../domain/lyrics.dart';
@@ -18,13 +17,13 @@ import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
 import '../state/translation/translation_view.dart';
+import 'deck_roll_clock.dart';
 import 'lyric_clock.dart' show LyricRange;
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart' show LyricsDimFloor;
 import 'style/chat_row.dart' show ChatGapContent;
 import 'style/lyric_rows.dart' show LyricPhase;
-import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 
@@ -85,10 +84,6 @@ class DeckWords extends ConsumerStatefulWidget {
 }
 
 class _DeckWordsState extends ConsumerState<DeckWords> {
-  /// The line that has rows out of sight, for which the clock has to run when
-  /// it has no word times.
-  LyricLine? _rolls;
-
   @override
   Widget build(BuildContext context) {
     final lyrics = widget.lyrics;
@@ -125,28 +120,13 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final words = sung == null
         ? const <LyricWord>[]
         : lyricShownWords(sung.words, sung.text, shown!);
-    final length = ref.watch(
-      playbackPositionProvider.select((report) => report.value?.duration),
-    );
-    final range = sung == null
-        ? null
-        : lyricRollRange(lines, at, words, length);
-    final rolls = sung != null && identical(_rolls, sung);
 
-    return SungClock(
+    return DeckRollClock(
       lyrics: lyrics,
-      line: sung,
+      index: sung == null ? -1 : at,
+      words: words,
       visible: widget.visible,
-      // Word times run the clock by themselves. An empty stretch keeps it
-      // still, in the same tree.
-      span: words.isNotEmpty
-          ? null
-          : rolls
-          ? range
-          : (from: Duration.zero, to: Duration.zero),
-      // Rows move on with animations off too: they have to be read.
-      runsStill: rolls,
-      builder: (context, position) => _page(
+      builder: (context, position, range, onRolls) => _page(
         context,
         at: at,
         sung: sung,
@@ -156,6 +136,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
         translation: translation,
         position: position,
         range: range,
+        onRolls: onRolls,
       ),
     );
   }
@@ -170,6 +151,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     required LineTranslation translation,
     required ValueListenable<Duration>? position,
     required LyricRange? range,
+    required ValueChanged<bool> onRolls,
   }) {
     final lines = widget.lyrics.lines;
     final scaler = MediaQuery.textScalerOf(context);
@@ -219,6 +201,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               translation: translation,
               position: position,
               range: range!,
+              onRolls: onRolls,
             ),
       after: [for (final l in after) line(l)],
       before: widget.big || after.length == _nextLines || at < 0
@@ -274,6 +257,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     required LineTranslation translation,
     required ValueListenable<Duration>? position,
     required LyricRange range,
+    required ValueChanged<bool> onRolls,
   }) {
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
@@ -353,12 +337,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               KRollKind.reading: 1,
               KRollKind.original: 1,
             },
-            onRolls: (rolls) {
-              final now = rolls ? sung : null;
-              if (mounted && !identical(_rolls, now)) {
-                setState(() => _rolls = now);
-              }
-            },
+            onRolls: onRolls,
           ),
         ),
       ),

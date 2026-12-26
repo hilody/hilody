@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../lyrics/domain/lyrics_status.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/now_playing_lyric_state.dart';
 import '../../../../lyrics/ui/now_playing_lyric_tap.dart';
@@ -114,8 +115,11 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     final playing = ref.watch(playingLyricsProvider);
     final state = NowPlayingLyricState.of(l10n, playing);
     final open = widget.onOpenLyrics;
+    final lyrics = playing.lyrics;
     return DeckLyricsPage(
-      label: l10n.playbackLyricsCard,
+      label: lyrics is LyricsShown && !lyrics.lyrics.synced
+          ? state.text
+          : l10n.playbackLyricsCard,
       playing: playing,
       state: state,
       visible: _shown == deckLyricsPage,

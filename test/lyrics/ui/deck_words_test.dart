@@ -11,6 +11,7 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/lyric_clock.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;
@@ -306,6 +307,47 @@ void main() {
     expect(right, closeTo(page.right - 24, 1));
   });
 
+  testWidgets('the low row holds a row of the line and one of its '
+      'translation, and rolls the line', (tester) async {
+    final playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback.report(0);
+    final lyrics = _timed([
+      _marked(_long, 4),
+      const LyricLine(Duration(seconds: 24), 'N'),
+    ]);
+    final host = LyricsUiHost(
+      lyrics: LyricsShown(lyrics),
+      line: 0,
+      extra: [...translationOverrides(), ...playback.overrides],
+    );
+    await host.pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 312,
+          child: DeckLyricLine(
+            trackId: const TrackId(1),
+            lyrics: lyrics,
+            visible: true,
+          ),
+        ),
+      ),
+    );
+    host.container.read(viewBox.notifier).set(readyView({_long: 'Hát'}));
+    await turnTranslationOn(host.container);
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byType(KRollRows));
+    expect(box.height, 23 + 2 + 18);
+    expect(tester.getRect(find.text('Hát')).bottom, box.bottom);
+    playback.report(3900);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    final words = tester.getRect(find.text(_long, findRichText: true));
+    expect(words.bottom, box.top + 23);
+  });
+
   testWidgets('a short line in a bubble stays narrow while it may roll', (
     tester,
   ) async {
@@ -375,6 +417,54 @@ void main() {
       );
     });
   }
+
+  testWidgets('lyrics without times show their first five lines, still, '
+      'each with its translation', (tester) async {
+    final lyrics = plainLyrics(9);
+    await _pump(
+      tester,
+      lyrics,
+      view: readyView({'Plain 0': 'Một'}),
+      height: 141,
+    );
+    final lines = [
+      for (var i = 0; i < 9; i++)
+        if (find.text('Plain $i').evaluate().isNotEmpty) i,
+    ];
+    expect(lines, [0, 1, 2, 3, 4]);
+    expect(
+      tester.getTopLeft(find.text('Một')).dy,
+      greaterThan(tester.getTopLeft(find.text('Plain 0')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Plain 1')).dy,
+      greaterThan(tester.getTopLeft(find.text('Một')).dy),
+    );
+    // The fade starts under the last whole line: 48 and three of 28.
+    final top = tester.getTopLeft(find.byType(DeckLyrics)).dy;
+    expect(tester.getTopLeft(find.byType(KGroundFade)).dy - top, 132);
+    await tester.pump(const Duration(seconds: 60));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('large text shows two lines without times and no translation', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      plainLyrics(9),
+      view: readyView({'Plain 0': 'Một'}),
+      height: 78,
+      textScale: 2,
+    );
+    expect(find.text('Một'), findsNothing);
+    final page = tester.getRect(find.byType(DeckLyrics));
+    expect(
+      tester.getRect(find.text('Plain 1')).bottom,
+      lessThanOrEqualTo(page.bottom),
+    );
+    expect(find.text('Plain 2'), findsNothing);
+  });
 
   test(
     'the translation takes the room of the reading only when short of it',

@@ -217,7 +217,7 @@ void main() {
 
   testWidgets('the one line card is swept at the text level', (tester) async {
     await open(tester, oneLine(visible: true));
-    expect(sweepOf(tester, 'one two')!.unsung, 0.65);
+    expect(sweepOf(tester, 'one two')!.unsung, 0.8);
     expect(await moves(tester, 'one two'), isTrue);
   });
 

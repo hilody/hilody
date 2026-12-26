@@ -9,13 +9,12 @@ import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
 import '../domain/reading/reading_sweep.dart';
-import '../domain/translation/translation_status.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
-import '../state/translation/translation_providers.dart';
-import '../state/translation/translation_view.dart';
+import 'deck_plain.dart';
+import 'deck_translation.dart';
 import 'deck_words.dart';
 import 'lyric_sweep.dart';
 import 'now_playing_lyric_state.dart';
@@ -24,7 +23,6 @@ import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'style/lyrics_style_look.dart';
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
-import 'translation/shown_translation.dart';
 
 const double _top = 4;
 const double _side = 24;
@@ -70,9 +68,11 @@ class DeckLyrics extends ConsumerWidget {
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
     final style = synced ? ref.watch(lyricsStyleProvider) : plainLyricsStyle;
     final big = scaler.scale(10) >= 10 * _bigText;
-    // The words of a synced song take the whole page.
-    final words = synced && (big || style == LyricsStyle.list);
-    final top = words ? 0.0 : _top;
+    final plain = lyrics is LyricsShown && !lyrics.lyrics.synced && id != null;
+    // Lyrics drawn as words take the whole page.
+    final top = plain || synced && (big || style == LyricsStyle.list)
+        ? 0.0
+        : _top;
     final room = size.height - top;
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
@@ -103,6 +103,16 @@ class DeckLyrics extends ConsumerWidget {
               low:
                   size.height - 27 + math.max(30, scaler.scale(16) + 6) <
                   scaler.scale(120),
+            )
+          else if (plain)
+            DeckPlain(
+              trackId: id,
+              lyrics: lyrics.lyrics,
+              room: room,
+              foot: foot,
+              moves: moves,
+              visible: visible,
+              big: big,
             )
           else if (state.text.isNotEmpty)
             // The action is laid out first; the sentence takes what is left.
@@ -187,10 +197,6 @@ class _Sung extends ConsumerStatefulWidget {
 }
 
 class _SungState extends ConsumerState<_Sung> {
-  /// The translation last seen on the shown page: the request is let go while
-  /// another page shows, and a new one starts with nothing.
-  ({TrackId id, TranslationView view})? _held;
-
   /// The look of the style, kept for the song.
   ({Lyrics of, LyricsStyle style, LyricsStyleLook look})? _kept;
 
@@ -233,101 +239,89 @@ class _SungState extends ConsumerState<_Sung> {
     final sung = at < 0 || at >= lines.length || lines[at].isGap
         ? null
         : lines[at];
-    final live = visible && layout != null
-        ? ref.watch(trackTranslationProvider(trackId))
-        : null;
-    final asked = live != null && live.status is! StatusIdle;
-    if (asked) _held = (id: trackId, view: live);
-    final view = asked
-        ? live
-        : _held?.id == trackId
-        ? _held!.view
-        : null;
-    // Large text leaves room for words only, so every style draws those.
-    if (widget.big || widget.style == LyricsStyle.list) {
-      return TranslationPresence(
-        trackId: trackId,
-        active: visible && layout != null,
-        child: DeckWords(
-          lyrics: lyrics,
-          index: index,
-          room: room,
-          foot: widget.foot,
-          moves: widget.moves,
-          visible: visible,
-          low: widget.low,
-          big: widget.big,
-          reading: read,
-          locale: locale,
-          layout: layout,
-          view: view,
-        ),
-      );
-    }
-    final of = sung == null || layout == null || view == null
-        ? (text: null, pending: false)
-        : lineTranslationOf(sung, view);
-    // No bar pulses on a page nobody sees.
-    final shown = (text: of.text, pending: visible && of.pending);
-    final bare = look.deckBare(widget.big);
-    final lineReading = sung == null ? null : read?.readingFor(sung);
-    final original = sung == null
-        ? null
-        : lineReading?.shownText(sung.text) ?? sung.text;
-    final readingText = !bare && lineReading != null && lineReading.hasText
-        ? lineReading.text
-        : null;
-    final replace = shown.text != null && layout!.replace;
-    final translated = bare && !replace ? null : shown.text;
-    final pending = !bare && shown.pending;
-    final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
-
     final replies = layout != null && !layout.replace && look.watchReplies(ref);
 
-    return TranslationPresence(
+    return DeckTranslation(
       trackId: trackId,
-      active: visible && layout != null,
-      // Over the stretches too: one clock for the whole song.
-      child: SungClock(
-        lyrics: lyrics,
-        line: sung,
-        visible: visible,
-        span: look.deckSpan(index),
-        runsStill: look.deckClocksStill,
-        builder: (context, position) {
-          final words = position == null || sung == null
-              ? const <LyricWord>[]
-              : lyricShownWords(sung.words, sung.text, original!);
-          return look.deckBody(
-            context,
-            LyricsDeckCard(
-              trackId: trackId,
-              lines: lines,
-              index: index,
-              at: at,
-              sung: sung,
-              room: room,
-              width: width,
-              visible: visible,
-              big: widget.big,
-              bare: bare,
-              replies: replies,
-              original: original,
-              readingText: readingText,
-              translated: translated,
-              pending: pending,
-              replace: replace,
-              rtl: rtl,
-              locale: locale,
-              position: position,
-              words: words,
-              readingWords: readingText == null
-                  ? const []
-                  : readingSweep(words, lineReading!.segments),
-            ),
+      visible: visible,
+      builder: (context, layout, view) {
+        // Large text leaves room for words only, so every style draws those.
+        if (widget.big || widget.style == LyricsStyle.list) {
+          return DeckWords(
+            lyrics: lyrics,
+            index: index,
+            room: room,
+            foot: widget.foot,
+            moves: widget.moves,
+            visible: visible,
+            low: widget.low,
+            big: widget.big,
+            reading: read,
+            locale: locale,
+            layout: layout,
+            view: view,
           );
-        },
-      ),
+        }
+        final of = sung == null || layout == null || view == null
+            ? (text: null, pending: false)
+            : lineTranslationOf(sung, view);
+        // No bar pulses on a page nobody sees.
+        final shown = (text: of.text, pending: visible && of.pending);
+        final bare = look.deckBare(widget.big);
+        final lineReading = sung == null ? null : read?.readingFor(sung);
+        final original = sung == null
+            ? null
+            : lineReading?.shownText(sung.text) ?? sung.text;
+        final readingText = !bare && lineReading != null && lineReading.hasText
+            ? lineReading.text
+            : null;
+        final replace = shown.text != null && layout!.replace;
+        final translated = bare && !replace ? null : shown.text;
+        final pending = !bare && shown.pending;
+        final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
+
+        // Over the stretches too: one clock for the whole song.
+        return SungClock(
+          lyrics: lyrics,
+          line: sung,
+          visible: visible,
+          span: look.deckSpan(index),
+          runsStill: look.deckClocksStill,
+          builder: (context, position) {
+            final words = position == null || sung == null
+                ? const <LyricWord>[]
+                : lyricShownWords(sung.words, sung.text, original!);
+            return look.deckBody(
+              context,
+              LyricsDeckCard(
+                trackId: trackId,
+                lines: lines,
+                index: index,
+                at: at,
+                sung: sung,
+                room: room,
+                width: width,
+                visible: visible,
+                big: widget.big,
+                bare: bare,
+                replies: replies,
+                original: original,
+                readingText: readingText,
+                translated: translated,
+                pending: pending,
+                replace: replace,
+                rtl: rtl,
+                locale: locale,
+                position: position,
+                words: words,
+                readingWords: readingText == null
+                    ? const []
+                    : readingSweep(words, lineReading!.segments),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
