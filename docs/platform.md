@@ -122,10 +122,11 @@ and answers `true`, `false` when the installed WebView cannot (Dart then deletes
 cookies, web storage and cache through the package), or an error.
 The Cookie box of the plugin page uses three more methods on Android:
 `clearSite` (`WebStorageCompat.deleteBrowsingDataForSite`: the whole
-registrable domain; `false` when the WebView cannot), `cookies` (the raw lines of `CookieManagerCompat.getCookieInfo`, or `name=value`
-pairs on a WebView without it) and `setCookie` (one `Set-Cookie` line, then
-`flush`). Dart parses and builds the lines in `web_session_cookies.dart`; iOS
-uses the WebView package instead.
+registrable domain; `false` when the WebView cannot), `cookies` (the raw lines
+of `CookieManagerCompat.getCookieInfo`, or `name=value` pairs on a WebView
+without it) and `setCookie` (one `Set-Cookie` line, then `flush`). Dart parses
+and builds the lines in `web_session_cookies.dart`; iOS uses the WebView package
+instead.
 
 `hilody/web_view` (`WebViewChannel.kt`, called from
 `lib/src/platform/data/web_view_channel.dart`) has two methods, both with
