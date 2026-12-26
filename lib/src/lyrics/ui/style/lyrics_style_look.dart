@@ -111,6 +111,70 @@ class LyricsOverParts {
   final double pixel;
 }
 
+/// What the tall bottom card shows while a song with synced lyrics plays.
+class LyricsDeckCard {
+  const LyricsDeckCard({
+    required this.lines,
+    required this.index,
+    required this.at,
+    required this.sung,
+    required this.room,
+    required this.width,
+    required this.visible,
+    required this.big,
+    required this.bare,
+    required this.replies,
+    required this.original,
+    required this.readingText,
+    required this.translated,
+    required this.pending,
+    required this.replace,
+    required this.rtl,
+    required this.locale,
+    required this.position,
+    required this.words,
+    required this.readingWords,
+  });
+
+  final List<LyricLine> lines;
+
+  /// The current line, and the one shown for it.
+  final int index;
+  final int at;
+
+  /// Line [at]; null without one to show.
+  final LyricLine? sung;
+
+  /// Height and width of the page under its label.
+  final double room;
+  final double width;
+  final bool visible;
+
+  /// The text scale is large, and the card shows less for it.
+  final bool big;
+  final bool bare;
+
+  /// Translations stand apart from their lines.
+  final bool replies;
+
+  /// The line as shown, its reading and translation.
+  final String? original;
+  final String? readingText;
+  final String? translated;
+  final bool pending;
+  final bool replace;
+  final TextDirection? rtl;
+  final Locale? locale;
+
+  /// What sweeps [words] and [readingWords]; null sweeps nothing.
+  final ValueListenable<Duration>? position;
+  final List<LyricWord> words;
+  final List<LyricWord> readingWords;
+
+  LyricLine? get line =>
+      index < 0 || index >= lines.length ? null : lines[index];
+}
+
 /// Everything that differs between the lyrics styles; the values here are
 /// those of the list. A view makes one of its own for its song, so what a
 /// style works out about the whole song is kept in it, and disposes it.
@@ -191,6 +255,21 @@ abstract class LyricsStyleLook {
   /// The stretch of line [index] the clock runs over; [words] is that of its
   /// word times.
   LyricRange? clockRange(int index, LyricRange? words) => words;
+
+  /// Large text takes the room of the card's label.
+  bool get deckLabelYields => false;
+
+  /// The line the card shows while line [index] is the current one.
+  int deckLine(int index) => index;
+
+  /// The card drops what it can.
+  bool deckBare(bool big) => false;
+
+  /// A stretch the card's clock also runs over.
+  LyricRange? deckSpan(int index) => null;
+
+  /// The card under its label.
+  Widget deckBody(BuildContext context, LyricsDeckCard card);
 
   /// Called once by the view that draws with this look.
   void attach({

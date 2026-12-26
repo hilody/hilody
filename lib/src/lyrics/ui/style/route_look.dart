@@ -1,17 +1,27 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/duration_clock.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyric_clock.dart';
 import '../lyric_sweep.dart';
+import '../now_playing_sung_line.dart';
+import 'deck_rows.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 import 'route_row.dart';
 import 'route_train.dart';
+
+/// Room of the leg of track on the card.
+const double _legHeight = 28;
+
+/// Finds the leg on the card (tests read its painter).
+const Key deckLegKey = ValueKey('deck-leg');
 
 /// The top of the sung station stands this far down.
 const double _anchor = 0.34;
@@ -163,4 +173,92 @@ class RouteLyricsLook extends LyricsStyleLook {
 
   @override
   void dispose() => _train?.dispose();
+
+  @override
+  bool get deckLabelYields => true;
+
+  // With large text, the line and the leg only.
+  @override
+  bool deckBare(bool big) => big;
+
+  /// Where the leg from line [index] ends; the last station has no leg to run,
+  /// as in the list.
+  Duration? _legEnd(int index) =>
+      index < 0 || index >= lines.length || _rows[index].last
+      ? null
+      : _ends[index];
+
+  @override
+  LyricRange? deckSpan(int index) {
+    final end = _legEnd(index);
+    return end == null ? null : (from: lines[index].time, to: end);
+  }
+
+  /// The leg takes its room first, then the next line when there is some
+  /// left; large text shows no next line.
+  @override
+  Widget deckBody(BuildContext context, LyricsDeckCard card) {
+    const main = SungLineRow.line;
+    final room = card.room;
+    final others = deckOthersHeight(context, card);
+    final after = lines.skip(card.index + 1).where((l) => !l.isGap).firstOrNull;
+    final nextHeight = SungLineRow.deckNext.heightIn(context);
+    final used = main.heightIn(context) + others;
+    final leg = used + _legHeight <= room + 1e-6;
+    final nextRow =
+        leg &&
+        !card.big &&
+        after != null &&
+        used + _legHeight + nextHeight <= room + 1e-6;
+    final free = room - (leg ? _legHeight : 0) - (nextRow ? nextHeight : 0);
+    final mainLines = others + 2 * main.heightIn(context) <= free ? 2 : 1;
+    final scheme = Theme.of(context).colorScheme;
+    final quiet = scheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...deckSungRows(context, card, mainLines: mainLines),
+        if (leg)
+          RepaintBoundary(
+            child: ExcludeSemantics(
+              child: CustomPaint(
+                key: deckLegKey,
+                size: const Size(double.infinity, _legHeight),
+                painter: RouteLegPainter(
+                  line: card.line,
+                  end: _legEnd(card.index),
+                  position: card.position,
+                  scheme: scheme,
+                ),
+              ),
+            ),
+          ),
+        if (nextRow)
+          Row(
+            spacing: KSpace.x4,
+            children: [
+              ExcludeSemantics(
+                child: SungLineRow.deckNext.deckText(
+                  context,
+                  formatClock(after.time),
+                  color: quiet,
+                ),
+              ),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: SungLineRow.deckNext.deckText(
+                    context,
+                    after.text,
+                    color: quiet,
+                    locale: card.locale,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }
