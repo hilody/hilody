@@ -339,6 +339,23 @@ void main() {
       },
     );
 
+    test(
+      'lyrics of another length stay searching until the source is asked',
+      () async {
+        h.sourceLyrics.answerLyrics(src, _srcText);
+        h.play(track, playing: false);
+        final sub = watch(track);
+        await h.until(() => from(sub.read()) == lrclib);
+        for (var i = 0; i < 10; i++) {
+          await pumpEventQueue();
+        }
+        expect((sub.read() as LyricsShown).searching, isTrue);
+        h.play(track);
+        await h.until(() => from(sub.read()) == src);
+        expect((sub.read() as LyricsShown).searching, isFalse);
+      },
+    );
+
     test('play then pause: the source is still allowed', () async {
       h.sourceLyrics.answerLyrics(src, _srcText);
       h.play(track, playing: false);

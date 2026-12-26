@@ -28,6 +28,7 @@ class LyricsResolution {
     this.sourcesToAsk = const [],
     this.wakeAt,
     this.ownPassedOver = false,
+    this.held = false,
   });
 
   final TrackLyrics state;
@@ -54,6 +55,10 @@ class LyricsResolution {
   /// `ownAskedBefore` the next time, so the screen does not go back to
   /// "searching" when the source is asked.
   final bool ownPassedOver;
+
+  /// Over cached lyrics: the track's own source can still give better ones and
+  /// waits for playback to start ([OpenSources.held]).
+  final bool held;
 
   /// Plugin-provided reading attached to the resolved online lyrics, if any.
   LyricsReading? get pluginReading => switch (state) {
@@ -329,14 +334,20 @@ LyricsResolution _cachedResolution(
     resting: resting,
     started: started,
   );
-  if (o.open.isEmpty) return LyricsResolution(cached);
+  if (o.open.isEmpty) return LyricsResolution(cached, held: o.held);
   final outcome = _liveOutcome(lookup, now);
   if (outcome != null) {
-    return LyricsResolution(cached, wakeAt: outcome.wakeAt);
+    return LyricsResolution(cached, wakeAt: outcome.wakeAt, held: o.held);
   }
   final ask = _askable(o.open, backoff, now);
-  if (ask.isNotEmpty) return LyricsResolution(cached, sourcesToAsk: ask);
-  return LyricsResolution(cached, wakeAt: earliestWake(o.open, backoff, now));
+  if (ask.isNotEmpty) {
+    return LyricsResolution(cached, sourcesToAsk: ask, held: o.held);
+  }
+  return LyricsResolution(
+    cached,
+    wakeAt: earliestWake(o.open, backoff, now),
+    held: o.held,
+  );
 }
 
 /// Open sources that can be asked now, in order.

@@ -445,7 +445,7 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
           playing &&
           unavailable == null &&
           target != null &&
-          resolution.needsLookup,
+          (resolution.needsLookup || resolution.held),
     ),
     _ => state,
   };
