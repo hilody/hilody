@@ -50,6 +50,7 @@ Widget historyWeekdayCell(
 ValueKey<String> historyDayCellKey(DateTime day) {
   String two(int n) => n.toString().padLeft(2, '0');
   return ValueKey(
+    // reuse-ok: date-text: a widget key, not text on screen
     'history-range-day-${day.year}-${two(day.month)}-${two(day.day)}',
   );
 }

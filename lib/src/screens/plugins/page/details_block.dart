@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/date_text.dart';
 import '../../../platform/state/web_view_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
@@ -135,16 +135,13 @@ class DetailsBlock extends ConsumerWidget {
   DetailLine _installedAt(AppLocalizations l10n) {
     final installed = DateTime.fromMillisecondsSinceEpoch(data.row.installedAt);
     final updated = DateTime.fromMillisecondsSinceEpoch(data.row.updatedAt);
-    final first = _dayText(l10n, installed);
-    final last = _dayText(l10n, updated);
+    final first = dayText(installed);
+    final last = dayText(updated);
     // Written once when the plugin was never updated or both are one day.
     return DetailLine(
       first == last ? first : l10n.pluginsPageInstalledDates(first, last),
     );
   }
-
-  String _dayText(AppLocalizations l10n, DateTime day) =>
-      DateFormat('dd/MM/yyyy', l10n.localeName).format(day);
 
   DetailLine _type(AppLocalizations l10n) {
     final kind = kindPluginLabel(l10n, data.kind) ?? '';

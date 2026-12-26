@@ -140,6 +140,7 @@ active rule ids.
 | Duration text | `formatClock` | `lib/src/foundation/format/duration_clock.dart` | `clock-text` |
 | Time of day (24 h) | `timeOfDayText` | `lib/src/foundation/format/time_of_day_text.dart` | `time-of-day` |
 | File size, kHz | `formatBytes`, `downloadedOf`, `formatKhz` | `lib/src/foundation/format/size_text.dart` | `byte-size` |
+| Short date | `dayText` (`dd/MM/yyyy`), `dayMonthText` (`dd/MM`) | `lib/src/foundation/format/date_text.dart` | `date-text` |
 | Text folding | `foldDiacritics`, `asciiLower`; picker filtering via `MultiSelectionFilter` | `lib/src/foundation/text/text_fold.dart`, `packages/hilody_ui/lib/src/widgets/multi_selection_model.dart` | `text-fold` |
 | Path text (no I/O) | `normalizeRootPath`, `isPathInside`, `folderKeyOf`, `fileExtensionOf`, `fileStemOf` | `packages/hilody_source_api/lib/src/posix_path.dart` | `path-helper` |
 | Lyrics content hash | `lyricsContentHash` | `lib/src/lyrics/domain/lyrics_content_hash.dart` | |
