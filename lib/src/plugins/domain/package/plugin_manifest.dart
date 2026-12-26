@@ -56,7 +56,8 @@ class PluginManifest {
   final String description;
 
   /// Lower-case, deduplicated host entries (plain names; `*.` wildcards for
-  /// a streaming plugin only), each already passed `hostListProblem`.
+  /// a streaming plugin only), each already passed `hostListProblem`. May be
+  /// empty. For information: a script's requests are not limited to them.
   final List<String> hosts;
 
   /// Normalized language keys the plugin serves (`vie`, `zho`); empty means
@@ -77,7 +78,7 @@ class PluginManifest {
   final String? regexp;
 
   /// `metadata.webPage`: the plugin's site, only ever opened in a WebView (the
-  /// app never fetches it itself). `https`, on a plain entry of [hosts].
+  /// app never fetches it itself). `https` on a public host name.
   final Uri? webPage;
 
   /// Optional `lyrics` block; only allowed on `lyrics` plugins and `streaming`

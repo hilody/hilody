@@ -15,12 +15,12 @@ const maxWebPageLength = 2000;
 final _scriptKey = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 final _scriptFile = RegExp(r'^[A-Za-z0-9_.-]{1,100}\.js$');
 
-/// `metadata.hosts`: 1 to 20 strings, trimmed, lower-cased and deduplicated,
-/// then checked by [hostListProblem].
+/// `metadata.hosts`: optional, for information only (it limits nothing). Up to
+/// 20 strings, trimmed, lower-cased and deduplicated, then checked by
+/// [hostListProblem]. Older app versions require it.
 List<String> readHosts(Object? value, {required PluginKind kind}) {
-  if (value is! List || value.isEmpty || value.length > maxHosts) {
-    invalid('metadata.hosts');
-  }
+  if (value == null) return const [];
+  if (value is! List || value.length > maxHosts) invalid('metadata.hosts');
   final hosts = <String>{};
   for (final item in value) {
     if (item is! String) invalid('metadata.hosts');
@@ -80,10 +80,9 @@ String? readRegexp(Object? value) {
   return value;
 }
 
-/// `metadata.webPage`: optional `https` address that passes [judgePluginUrl],
-/// writes no port and no `@`, and whose host is a plain entry of [hosts] (a
-/// wildcard entry does not count).
-Uri? readWebPage(Object? value, List<String> hosts) {
+/// `metadata.webPage`: optional `https` address of a public host name, without
+/// a written port or `@`.
+Uri? readWebPage(Object? value) {
   if (value == null) return null;
   // `Uri` reads `\` as `/`; the checks below read the text.
   if (value is! String ||
@@ -91,21 +90,15 @@ Uri? readWebPage(Object? value, List<String> hosts) {
       value.contains(r'\')) {
     invalid('metadata.webPage');
   }
-  final allowed = hosts.toSet();
-  final uri = judgePluginUrl(
-    value,
-    manifestHosts: allowed,
-    consentedHosts: allowed,
-    userEndpoints: const {},
-  ).uri;
+  final uri = publicHttpsUrl(value);
   // `Uri` drops an empty user info and the default port: read the text.
   if (uri == null ||
-      !allowed.contains(uri.host) ||
+      publicHostProblem(uri.host) != null ||
       writesPort(value) ||
       value.contains(_atInAuthority)) {
     invalid('metadata.webPage');
   }
-  // Not the judged [uri], which lost the fragment a page may route by.
+  // Not [uri] itself: the page may route by a fragment or by its exact text.
   return Uri.parse(value);
 }
 
