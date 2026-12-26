@@ -55,9 +55,15 @@ void main() {
     expect(_card('model_not_found').action, ChatCardAction.changeModel);
     expect(_card('context_length').action, ChatCardAction.newConversation);
     expect(_card('network').action, ChatCardAction.retry);
-    expect(_card('host_not_allowed').action, ChatCardAction.openPlugin);
+    expect(_card('host_not_allowed').action, ChatCardAction.none);
     expect(_card('limit_reached').action, ChatCardAction.none);
-    expect(_card('blocked').action, ChatCardAction.none);
+    expect(_card('blocked').action, ChatCardAction.retry);
+  });
+
+  test('a plugin that cannot run and a busy turn keep their cards', () {
+    expect(_card('plugin_broken').action, ChatCardAction.openPlugin);
+    expect(_card('previous_turn_busy').card, ChatCardKind.previousTurnBusy);
+    expect(_card('previous_turn_stuck').card, ChatCardKind.previousTurnStuck);
   });
 
   test('retryAfterSec is kept only when positive', () {
