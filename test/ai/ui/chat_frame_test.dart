@@ -100,6 +100,20 @@ Future<void> _menuRow(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
+/// Tabs until the ring around [inside] reports focus.
+Future<bool> _tabToRing(WidgetTester tester, Finder inside) async {
+  final ring = find.ancestor(of: inside, matching: find.byType(KFocusRing));
+  for (var i = 0; i < 30; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    if (ring.evaluate().isNotEmpty &&
+        tester.widget<KFocusRing>(ring.first).focused) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void main() {
   group('frame', () {
     testWidgets('a new conversation shows its name and the greeting', (
@@ -261,6 +275,15 @@ void main() {
         expect(container.read(chatViewProvider).renaming, isFalse);
       },
     );
+
+    testWidgets('the title is a button with a focus ring', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+      final title = find.text('New conversation');
+      expect(tester.getSemantics(title), isSemantics(isButton: true));
+      expect(await _tabToRing(tester, title), isTrue);
+      handle.dispose();
+    });
 
     testWidgets('tap title edits, Enter saves, Esc cancels', (tester) async {
       final setup = await _pump(tester);

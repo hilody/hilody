@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody/hilody.dart' show tagSplitPageOverride;
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/library/ui/browse/item_covers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/library/data/edits/tag_editor_loader.dart';
@@ -719,6 +720,55 @@ void main() {
       find.text('Saved · The song joined the existing album “Weezer” (1 song)'),
       findsOneWidget,
     );
+  });
+
+  Future<void> askWhichAlbum(WidgetTester tester, double width) async {
+    final h = await pumpLibrary(tester, width: width);
+    for (final year in [1994, 2001]) {
+      await _add(
+        tester,
+        h,
+        '$year/a.mp3',
+        TagFields(
+          title: 'Old $year',
+          artists: const ['Weezer'],
+          album: 'Weezer',
+          year: year,
+          mbAlbumId: 'mb-$year',
+        ),
+      );
+    }
+    final id = await _add(
+      tester,
+      h,
+      'n.mp3',
+      const TagFields(title: 'New', artists: ['Weezer'], album: 'Single'),
+    );
+    await _open(tester, h, [id]);
+    await _type(tester, .album, 'Weezer');
+    await _tapSave(tester, h);
+  }
+
+  testWidgets('the album question lines its covers up with the title', (
+    tester,
+  ) async {
+    await askWhichAlbum(tester, 393);
+    final title = tester.getTopLeft(find.text('Choose an album')).dx;
+    final cover = find.descendant(
+      of: find.widgetWithText(KMediaCard, 'Weezer • 2001').last,
+      matching: find.byType(AlbumCover),
+    );
+    expect(title, 24);
+    expect(tester.getTopLeft(cover).dx, title);
+  });
+
+  testWidgets('the album rows keep off the dialog edges on desktop', (
+    tester,
+  ) async {
+    await askWhichAlbum(tester, _desktop);
+    final card = find.widgetWithText(KMediaCard, 'Weezer • 2001').last;
+    final list = find.ancestor(of: card, matching: find.byType(ListView)).first;
+    expect(tester.getTopLeft(card).dx - tester.getTopLeft(list).dx, KSpace.x2);
   });
 
   testWidgets('a failed save keeps the draft; a double save sends once', (

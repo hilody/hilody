@@ -77,7 +77,7 @@ class _MessageTimeState extends State<MessageTime> {
       label: full,
       excludeSemantics: true,
       onTap: () => setState(() => _tapped = !_tapped),
-      child: InkWell(
+      child: KFocusInkWell(
         borderRadius: KRadius.xxs,
         onTap: () => setState(() => _tapped = !_tapped),
         onFocusChange: (f) => setState(() => _focused = f),

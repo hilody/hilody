@@ -46,24 +46,27 @@ class ChatHeaderTitle extends ConsumerWidget {
       alignment: AlignmentDirectional.centerStart,
       child: Tooltip(
         message: l10n.aiChatMenuRename,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(KSpace.x2),
-          // A conversation without a name starts with an empty input (the
-          // placeholder is only a hint), so saving untouched keeps auto-titling.
-          onTap: () => ref
-              .read(chatViewProvider.notifier)
-              .startRename(chatStoredTitleOf(ref)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.x2,
-              vertical: KSpace.x1,
-            ),
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-              textScaler: pageTitleScaler(context),
+        child: Semantics(
+          button: true,
+          child: KFocusInkWell(
+            borderRadius: BorderRadius.circular(KSpace.x2),
+            // A conversation without a name starts with an empty input (the
+            // placeholder is only a hint), so saving untouched keeps auto-titling.
+            onTap: () => ref
+                .read(chatViewProvider.notifier)
+                .startRename(chatStoredTitleOf(ref)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KSpace.x2,
+                vertical: KSpace.x1,
+              ),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+                textScaler: pageTitleScaler(context),
+              ),
             ),
           ),
         ),

@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -96,6 +98,26 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the regroup row shows the focus ring', (tester) async {
+    await openLibrary(
+      tester,
+      location: SettingsPaths.albumGrouping,
+      size: const Size(400, 1200),
+    );
+    final ring = find.ancestor(
+      of: find.text('Regroup albums'),
+      matching: find.byType(KFocusRing),
+    );
+    bool focused() =>
+        ring.evaluate().isNotEmpty &&
+        tester.widget<KFocusRing>(ring.first).focused;
+    for (var i = 0; i < 12 && !focused(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused(), isTrue);
   });
 
   testWidgets('Library row shows active summary and opens Album grouping', (

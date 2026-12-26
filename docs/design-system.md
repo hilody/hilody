@@ -305,6 +305,22 @@ not dimmed. `KTimeRow.detailsColor` colours the middle text alone.
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
 
+## Buttons
+
+The theme gives every button its height (40 on the phone, 32 on desktop,
+`KButtonMetrics`); a call site sets no `minimumSize` for that.
+
+| Job | Use |
+|---|---|
+| Main action of a page, form or detail header | `FilledButton`, words, an icon in front allowed |
+| Main button of a dialog or form footer | `KMainButton`; `KModalButton` in a modal footer built from `KModalButton`s |
+| Delete | `KDestructiveButton`; `KModalButton(emphasis: KModalEmphasis.destructive)` next to other `KModalButton`s |
+| Try again after an error | `KErrorAction` |
+| A button whose action is running | `KBusyLabel` (or `busy:` of the button above) |
+| On / off | `KSwitch`, `KToggleIconButton`, `KTonalToggleButton` |
+| A link in text | `KTextLink` |
+| Icon only | `KIconButton`; when an icon may stand alone: the table in `.claude/rules/ui.md` |
+
 ## Big text (from 150 %)
 
 `isBigText(scaler)` / `kBigTextScale` (`hilody_ui`) is the one threshold; below it nothing changes. From it: the Playlists hub is one column; `KListSortFilterBar` moves its right group to a second line when both do not fit (sticky bars pass `KStickyBarSliver(grow: true)`, and `target:` so a fast-scroll jump uses the measured height); `KGridCard` shelves and grids are 1.25 times as wide with two title lines; page header titles stop growing (`pageTitleScaler`); `kCountedDecoration` / `KTextFieldRow` show a whole field error with the counter under it. `isLargeText` stays the separate 200 % rule. A dimmed `KFabMenu` pill keeps a solid ground at every scale.
