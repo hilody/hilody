@@ -8,6 +8,8 @@ import 'package:logging/logging.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 // reuse-ok: ui-no-data: appDatabaseProvider, for the menu queries
 import '../../../database/state/database_providers.dart';
+import '../../../extension/domain/cloud_source_block.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_art.dart';
@@ -171,7 +173,11 @@ Future<MenuSpec> songMenuSpec(
   bool Function()? abandoned,
 }) async {
   final db = container.read(appDatabaseProvider);
-  final links = await trackLinks(db, info.id);
+  final links = await trackLinks(
+    db,
+    info.id,
+    songsDirectly: _songsDirectly(container),
+  );
   if (links == null) throw ItemGoneException('track ${info.id}');
   final favorites = await _first(
     container,
@@ -244,6 +250,9 @@ Future<MenuSpec> songMenuSpec(
                       ?.ready
                       .containsKey(info.id.value) ??
                   false,
+              lapsed:
+                  cloud.block == CloudSourceBlock.locked &&
+                  container.read(cloudSourceLapsedProvider(cloud.kind)),
             ),
       openLyrics:
           openLyrics ??
@@ -299,13 +308,20 @@ Future<MenuSpec> albumMenuSpec(
         key: encoded,
         title: album.title,
       ),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
     aiEnv,
   );
 }
+
+bool Function(String kind) _songsDirectly(ProviderContainer container) =>
+    container.read(songsDirectlyKindsProvider).contains;
 
 Future<MenuSpec> artistMenuSpec(
   ProviderContainer container,
@@ -358,7 +374,11 @@ Future<MenuSpec> artistMenuSpec(
       key: key,
       albums: albums,
       ids: ids,
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
@@ -425,7 +445,11 @@ Future<MenuSpec> _groupMenuSpec(
       name: name,
       ids: await songIds(db, scope, sort, ''),
       albums: await albumSummaries(db, scope: scope, newestFirst: true),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       durationMs: totals.durationMs,
     ),
     origin,
@@ -481,7 +505,7 @@ Future<MenuSpec> folderMenuSpec(
   final sort = SortOrder.by(SortCriterion.title);
   final direct = await songIds(
     db,
-    folderPlayScope(folder.sourceId, key, flat: true),
+    folderPlayScope(folder.sourceId, key, flat: folder.directOnly(key)),
     sort,
     '',
   );
@@ -492,7 +516,7 @@ Future<MenuSpec> folderMenuSpec(
   // its own songs in the flat view).
   final totals = await groupTotals(
     db,
-    folderPlayScope(folder.sourceId, key, flat: flat),
+    folderPlayScope(folder.sourceId, key, flat: flat && folder.directOnly(key)),
   );
   return buildFolderMenu(
     FolderMenuData(

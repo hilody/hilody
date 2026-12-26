@@ -123,7 +123,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   |---|---|
   | `cloudStorageProvider` | browse lookup (until the runner's call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
   | `CloudAccountSessions` (one per account) | a playback stream until it ends, `CloudTrackBytes` until the body is closed (a body nobody listens to: `ProxyLimits.openDeadline`), lyrics, song refresh, sidecar cover on play |
-  | add, edit (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | add, edit, `addSignedIn`, `signInAgain` (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | `remove` (`openAccount`, to sign out) | nothing: a sign out that hangs loses its connection |
+  | `withCloudAccount` (the session's provider) | its `body` |
   | `retryCloudAccount` | its `connect` |
   | sync, cover-miss recovery | nothing: their own provider, given back after the work |
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
@@ -178,6 +180,23 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   ranges. Mutations cancel + drain account queue first: removal hides ordinary
   tracks (saved songs stay `remote`); add/undo triggers full scan for affected
   keys keeping unrelated checkpoints.
+- **Songs directly in the folder (`CloudSourceTraits.songsDirectlyInFolder`):**
+  for a scanning source whose locator is `<folder>/<ids…>/<file name>`. The
+  folder key is the first part; the ids are never shown. `tracks.rel_path`
+  stays the locator (such a source leaves `CloudSongItem.relPath` empty), and
+  `songFolderOf` / `songPathText` (`library/domain/cloud/song_folder.dart`)
+  derive the folder, the tree path and the shown path from it: the Folders
+  tree and song scopes (no `direct` condition under such a folder), "Go to
+  folder", folder counts, album grouping by folder
+  (`AlbumGrouping.songsDirectlyKinds`), Song info and the tag editor.
+  `addLibraryFolder(uid, key, displayPath:)` stores the folder's name, which
+  may hold `/`; other sources ignore the argument. Adding a folder that is
+  there renames it (no track or scan node changes), and the folder browser does
+  the same when the server lists a new name. A blank name never replaces the
+  stored one; adding without a name keeps it, also for a removed folder, and a
+  folder that never had one is refused. A song whose folder was never added
+  shows its file name only. The folder picker does not open a "music" folder by
+  itself and cannot take the whole account.
 - **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
   the traits of the registered source decide who is scanned. A kind without a
   source, or one that does not scan, is left alone. A locked source is skipped in
@@ -235,6 +254,35 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   offered "Add again". A gone row is checked again on a tap only when its source
   `refreshesSongs`.
 
+## Pro lapse and local copies
+
+A source locked because the licence **lapsed** (the device did not reach the
+licence server in time) still plays the songs already kept on the device.
+Signing out of Pro or a revocation locks them too.
+
+A `LicenseService` says so by also implementing `LicenseLapse`
+(`extension/domain/license.dart`); without it nothing ever lapses.
+`cloudSourceLapsedProvider(kind)` follows `changes`, and the player
+(`LocalCopyResolver`), rows and song menus (`shownWithCopy`) and the offline
+note all ask it, so a lit row always plays.
+
+What a Pro build's `lapsed(feature)` returns:
+
+| Account state | `statusOf` | `lapsed` |
+|---|---|---|
+| Pro active, or grace ending | `granted` | false |
+| Signed in, grace expired, the old token had the feature | `locked` | **true** |
+| Signed in, grace expired, no readable token, or one without the feature | `locked` | false |
+| Pro revoked, no Pro | `locked` | false |
+| Signed out, session ended | `locked` | false |
+
+- "Grace expired" alone is not enough: the app also shows it when no token can
+  be read, so the old token must be checked. After a restart with an expired
+  token, that is the payload the verifier returns with its "expired" rejection.
+- Every change of the answer is emitted on `changes`, also from lapsed to
+  revoked, where `statusOf` stays `locked`.
+- The keeper must still list the copies in `LocalCopies.ready` while lapsed.
+
 ## Logins in the device keyring
 
 For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
@@ -261,6 +309,33 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   sign-in).
 - Android: `flutter_secure_storage` with `resetOnError: false` in its own
   namespace `hilody_sessions`, left out of backup and device transfer.
+- **A finished sign-in:** the source's own page hands its new session to
+  `CloudAccountRepository.addSignedIn` or `signInAgain`. The session is checked
+  with `openCheck` (`storedAuth`), which must answer `ConnectionResult.account`;
+  the check is closed before the account is written. From that call on the
+  repository owns the session: it is kept, or signed out at the server, also
+  when the licence refuses the source (not for a `signInAgain` of a uid that
+  was never added: the kind is unknown). A sign out that follows a slow or
+  failed check waits until that check has closed. A session is known by its
+  content, so a page hands each one in once: one that was kept is answered
+  without being opened again, one that was not is refused with `authFailed`
+  (memory only, this run). The check has no time limit of its own; the caller
+  gives it one (`cancel` or `checkingRepository`).
+  `addSignedIn` answers `AlreadyAdded` only for a live account that has not been
+  told to sign in again and whose stored login can be read (no network);
+  otherwise the new session takes its place. `signInAgain` answers false for a
+  sign-in of someone else.
+- **Sign out (`SignOutProvider`, optional):** `remove` calls it first, only for
+  a kind this build has and only with a network, and waits 5 seconds at most.
+  It removes the account whatever the answer, and answers false when a session
+  may still be alive. The call is outside the account's lock, so the source may
+  `write` its login meanwhile; nothing is changed before it, so an app killed
+  there leaves a live account that needs a new sign-in. A sign-in stored while
+  `remove` runs wins: the account stays and `remove` throws a `StateError`. A
+  login it has asked the server to end no longer counts as signed in (memory
+  only).
+- **A page of the source** borrows the account's connection with
+  `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
 
 ## Playback, play touch, and lyrics
 

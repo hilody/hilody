@@ -40,6 +40,7 @@ class _Keyring extends FakeCloudSource {
     hasFileNames: false,
     refreshesSongs: true,
     loginInKeyring: true,
+    songsDirectlyInFolder: false,
   );
 }
 

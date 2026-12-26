@@ -3,11 +3,13 @@ import 'package:hilody_source_api/hilody_source_api.dart'
     show CloudSourceTraits;
 
 import '../../../database/database.dart';
+import '../../../database/remote_library_folders.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/browse/menu_targets.dart';
+import '../../domain/cloud/song_folder.dart';
 import '../../domain/info/release_date.dart';
 import '../../domain/info/song_details.dart';
 import '../../domain/tags/extra_tags.dart';
@@ -63,6 +65,7 @@ Stream<SongDetails?> watchSongDetails(
           db.trackComposers,
           db.playStats,
           db.trackEdits,
+          db.remoteLibraryFolders,
         },
       )
       .watchSingleOrNull()
@@ -103,11 +106,20 @@ Stream<SongDetails?> watchSongDetails(
               readsFrom: {db.trackComposers},
             )
             .get();
+        final directly = traits?.songsDirectlyInFolder ?? false;
+        final folderName = directly
+            ? await libraryFolderName(
+                db,
+                row.read<int>('source_id'),
+                firstPartOf(row.read<String>('rel_path')),
+              )
+            : null;
         final uid = row.read<String>('uid');
         final edit = (await readTrackEditsByUids(db, [uid]))[uid];
         return _build(
           row,
           traits: traits,
+          folderName: folderName,
           editedFields: edit is UsableTrackEdit
               ? edit.edits.fields.keys.toSet()
               : const {},
@@ -150,6 +162,7 @@ bool _isCloud(String kind) =>
 SongDetails _build(
   QueryRow r, {
   required CloudSourceTraits? traits,
+  required String? folderName,
   required List<ArtistRef> artists,
   required List<ArtistRef> albumArtists,
   required List<GenreRef> genres,
@@ -164,7 +177,10 @@ SongDetails _build(
   final noPath = path.isEmpty || (cloud && !(traits?.hasFileNames ?? false));
   final root = r.readNullable<String>('mount_root');
   final base = trimMountRoot(root);
-  final dir = r.read<String>('dir');
+  final directly = traits?.songsDirectlyInFolder ?? false;
+  final dir = directly
+      ? songFolderOf(path, directly: true).folder
+      : r.read<String>('dir');
   final sourceName = r.read<String>('source_name');
   final extra = decodeExtraTags(r.readNullable<String>('extra_tags'));
   final artistKey = r.readNullable<String>('album_artist_key');
@@ -239,19 +255,24 @@ SongDetails _build(
         (traits?.scansIntoLibrary ?? false) && r.read<int>('tags_version') == 0,
     path: noPath
         ? null
+        : directly
+        ? songPathText(path, folderName)
         : cloud
         ? path
         : trackFilePath(root, path),
     // The page only links to the folder; it never shows a song count.
-    folder: noPath
+    folder: noPath || (directly && folderName == null)
         ? null
         : FolderRef(
             sourceId: r.read<int>('source_id'),
             sourceUid: r.read<String>('source_uid'),
             folderKey: dir,
-            name: dir.isEmpty
-                ? sourceName
-                : dir.substring(dir.lastIndexOf('/') + 1),
+            name:
+                folderName ??
+                (dir.isEmpty
+                    ? sourceName
+                    : dir.substring(dir.lastIndexOf('/') + 1)),
+            wholeName: directly,
             songCount: 0,
           ),
     // Only a plugin source gives an origin; its links are the stored ones,

@@ -19,6 +19,7 @@ final class SubsonicSource implements CloudSource {
     hasFileNames: false,
     refreshesSongs: true,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override

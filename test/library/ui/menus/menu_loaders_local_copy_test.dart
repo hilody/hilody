@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
@@ -98,4 +99,58 @@ void main() {
       });
     }
   }
+
+  test(
+    'a lapsed source: the copy lifts the Pro line in the menu head',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final copies = FakeLocalCopies();
+      var lapsed = false;
+      final container = ProviderContainer(
+        overrides: [
+          extensionRegistryProvider.overrideWithValue(
+            ExtensionRegistry()..install(const [OnlineExtension()]),
+          ),
+          appDatabaseProvider.overrideWithValue(db),
+          favoriteTrackIdsProvider.overrideWith(
+            (ref) => Stream.value(<TrackId>{}),
+          ),
+          localCopiesProvider.overrideWithValue(copies),
+          cloudAccountStatesOverride((_) => null),
+          cloudSourceBlockProvider.overrideWith(
+            (_, _) => CloudSourceBlock.locked,
+          ),
+          cloudSourceLapsedProvider.overrideWith((_, _) => lapsed),
+        ],
+      );
+      addTearDown(container.dispose);
+      final source = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: 'uid-nha',
+        name: 'Nhà',
+      );
+      final id = await addLibraryTrack(db, source: source, locator: 'x');
+      copies.ready = {id: LocalCopyFile(fileName: '$id.flac', format: 'flac')};
+      Future<String?> note() async => (await songMenuSpec(
+        container,
+        env(),
+        TrackInfo(
+          id: TrackId(id),
+          title: 'Song',
+          status: TrackAvailability.present,
+          relPath: 'x',
+          cloudSourceUid: 'uid-nha',
+          cloudSourceKind: SourceKind.subsonic,
+        ),
+        const MenuOrigin.list(),
+      )).header.note;
+
+      expect(await note(), contains(l10n.onlineSourcesLockedHint));
+      lapsed = true;
+      container.invalidate(cloudSourceLapsedProvider);
+      expect(await note(), 'Nhà');
+    },
+  );
 }

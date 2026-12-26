@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../extension/domain/cloud_source_block.dart';
+import '../../../foundation/async/serial_chain.dart';
 import 'cloud_credentials.dart';
 import 'cloud_login_vault.dart';
 
@@ -47,6 +48,18 @@ final class CloudConnections {
   /// The logins of `loginInKeyring` sources. A call, so that the keyring and
   /// its settings are only asked for when an account needs them.
   final CloudLoginVault Function()? vault;
+
+  /// The sessions handed to the account repository in this run, by content:
+  /// the account and entry that took one, or null once it was not kept and is
+  /// being signed out. Memory only: it holds secrets.
+  final handedIn = <String, ({String uid, String ref})?>{};
+
+  /// Stored logins, by entry name, that a removal has asked the server to end.
+  /// Such a login may be dead even when the account is still here.
+  final ending = <String>{};
+
+  /// One hand-in of a session at a time, so it never has two checks.
+  final handInTurns = <String, SerialChain>{};
 
   final _open = Map<StorageProvider, _Open>.identity();
 
