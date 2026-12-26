@@ -9156,12 +9156,6 @@ abstract class AppLocalizations {
   /// **'The library needs at least one music folder. Add another folder first, then remove “{name}”.'**
   String settingsLibraryLastFolderBody(String name);
 
-  /// No description provided for @settingsLibraryGotIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Got it'**
-  String get settingsLibraryGotIt;
-
   /// No description provided for @settingsLibraryExclusionRemoved.
   ///
   /// In en, this message translates to:

@@ -41,8 +41,10 @@ class TagForm extends ConsumerWidget {
     required this.onUndo,
     required this.dock,
     this.focus,
+    required this.desktop,
   });
 
+  final bool desktop;
   final TagDraft draft;
   final Map<TrackEditField, FieldError> errors;
   final Map<TrackEditField, TextEditingController> controllers;
@@ -56,7 +58,6 @@ class TagForm extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
     // Plugin cards have no track or disc numbers, unless an edit of several
     // songs gave them one: it has to stay reachable.
     const numberFields = <TrackEditField>[
@@ -251,6 +252,7 @@ class TagForm extends ConsumerWidget {
       numeric: numeric,
       lines: lines,
       autofocus: focus == f,
+      desktop: desktop,
       dock: dock,
       suggestions: source == null ? null : _suggestions(context, ref, source),
     );
@@ -367,10 +369,9 @@ class TagForm extends ConsumerWidget {
                 onPressed: !enabled || page == null
                     ? null
                     : () => unawaited(
-                        Navigator.of(context, rootNavigator: true).push<void>(
-                          MaterialPageRoute(
-                            builder: (c) => page(c, genre: genre),
-                          ),
+                        showKFullPage<void>(
+                          context,
+                          builder: (c) => page(c, genre: genre),
                         ),
                       ),
                 child: Text(l10n.tagEditSeparators),
@@ -465,6 +466,7 @@ class TagForm extends ConsumerWidget {
           isFocused: Focus.of(context).hasFocus,
           decoration: tagFieldDecoration(
             context,
+            desktop: desktop,
             label: tagFieldLabel(
               label,
               fields.any(draft.changed) ? l10n.tagEditChanged : null,
@@ -546,6 +548,7 @@ class TagForm extends ConsumerWidget {
           child: InputDecorator(
             decoration: tagFieldDecoration(
               context,
+              desktop: desktop,
               label: tagFieldLabel(
                 l10n.tagEditFieldLanguage,
                 draft.changed(f) ? l10n.tagEditChanged : null,
@@ -657,10 +660,16 @@ class TagGroupTitle extends StatelessWidget {
 
 /// The picture of the song, or the three stacked ones of several songs.
 class TagCovers extends StatelessWidget {
-  const TagCovers({super.key, required this.songs, required this.size});
+  const TagCovers({
+    super.key,
+    required this.songs,
+    required this.size,
+    required this.desktop,
+  });
 
   final List<EditorSong> songs;
   final double size;
+  final bool desktop;
 
   Widget _cover(BuildContext context, TrackInfo info, double side) {
     if (info.coverKey == null && info.remote == null && songs.length == 1) {
@@ -699,7 +708,6 @@ class TagCovers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (songs.length == 1) return _cover(context, songs.first.info, size);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
     final scheme = Theme.of(context).colorScheme;
     // Mockup: the first song at the back, top right.
     final side = size * (desktop ? 104 / 200 : 76 / 104);

@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,8 +27,9 @@ Future<void> showEqualizer(BuildContext context) {
   }
   final navigator = Navigator.of(context, rootNavigator: true);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  return navigator.push<void>(
-    MaterialPageRoute<void>(builder: (_) => themes.wrap(const EqualizerPage())),
+  return showKFullPage<void>(
+    context,
+    builder: (_) => themes.wrap(const EqualizerPage()),
   );
 }
 
@@ -39,34 +39,31 @@ class EqualizerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KModalEscScope(
-      onDismiss: () => unawaited(Navigator.of(context).maybePop()),
-      // Its own messenger, so an undo bar leaves with the page.
-      child: ScaffoldMessenger(
-        child: Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                EqualizerPhoneHeader(
-                  title: AppLocalizations.of(context).playbackEqTitle,
-                  actions: const [
-                    EqualizerMenuButton(),
-                    KGap(KSpace.x1),
-                    EqualizerSwitch(),
-                  ],
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.viewPaddingOf(context).bottom,
-                    ),
-                    child: const EqualizerBody(desktop: false),
+    // Its own messenger, so an undo bar leaves with the page.
+    return ScaffoldMessenger(
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EqualizerPhoneHeader(
+                title: AppLocalizations.of(context).playbackEqTitle,
+                actions: const [
+                  EqualizerMenuButton(),
+                  KGap(KSpace.x1),
+                  EqualizerSwitch(),
+                ],
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewPaddingOf(context).bottom,
                   ),
+                  child: const EqualizerBody(desktop: false),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -7061,9 +7061,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsLibraryGotIt => 'Got it';
-
-  @override
   String settingsLibraryExclusionRemoved(String name) {
     return '“$name” is no longer excluded · rescanning';
   }

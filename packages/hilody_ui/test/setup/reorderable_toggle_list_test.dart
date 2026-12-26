@@ -1,5 +1,7 @@
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show PointerDeviceKind, SemanticsAction;
 
+import 'package:flutter/rendering.dart' show RendererBinding;
+import 'package:flutter/services.dart' show SystemMouseCursors;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -133,6 +135,48 @@ void main() {
     await tester.tap(find.byIcon(KIcons.dragIndicator).first);
     await tester.pump();
     expect(toggles, isEmpty);
+  });
+
+  testWidgets('the handle shows a grab cursor', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_list({'songs'})));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(
+      tester.getCenter(find.byIcon(KIcons.dragIndicator).first),
+    );
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.grab,
+    );
+  });
+
+  testWidgets('reduced motion lifts at once', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(_list({'songs', 'albums'}), reduceMotion: true),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(KIcons.dragIndicator).first),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    expect(
+      tester
+          .widgetList<Material>(
+            find.ancestor(
+              of: find.text('songs'),
+              matching: find.byType(Material),
+            ),
+          )
+          .map((m) => m.elevation),
+      contains(6),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   group('rich rows', () {

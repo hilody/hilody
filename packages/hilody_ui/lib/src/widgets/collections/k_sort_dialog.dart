@@ -6,6 +6,7 @@ import '../../tokens/k_modal.dart';
 import '../../tokens/k_space.dart';
 import '../k_modal_surface.dart';
 import '../k_modal_title.dart';
+import '../k_row_lift.dart';
 import '../picker_frame.dart';
 import 'k_sort_chosen_row.dart';
 import 'k_sort_dialog_rows.dart';
@@ -184,7 +185,7 @@ class _SortDialogBody<T> extends StatelessWidget {
                 itemCount: entries.length,
                 onReorderItem: onMove,
                 proxyDecorator: (child, index, animation) =>
-                    sortRowLift(context, child),
+                    kRowLift(context, child),
                 itemBuilder: (context, i) {
                   final entry = entries[i];
                   final option = _option(entry.value)!;

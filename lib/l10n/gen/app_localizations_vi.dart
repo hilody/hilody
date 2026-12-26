@@ -6357,9 +6357,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsLibraryGotIt => 'Đã hiểu';
-
-  @override
   String settingsLibraryExclusionRemoved(String name) {
     return 'Thôi loại trừ “$name” · đang quét lại';
   }

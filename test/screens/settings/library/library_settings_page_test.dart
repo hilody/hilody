@@ -367,7 +367,7 @@ void main() {
         find.textContaining('Add another folder first, then remove “Music”'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Got it'));
+      await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Music'), findsOneWidget);
       expect(h.scanner.rescans, 0);
