@@ -38,6 +38,7 @@ import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/track_bytes.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/router/state/app_flush.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
@@ -91,6 +92,7 @@ class _Provider
   final _Log log;
   bool closed = false;
   final _mine = <StreamController<List<int>>>[];
+  int _responses = 0;
 
   Future<Result<T, SourceError>> call<T>(
     Future<Result<T, SourceError>> Function() request,
@@ -123,6 +125,7 @@ class _Provider
     required CancelToken cancel,
   }) => call(() async {
     final body = StreamController<List<int>>();
+    _responses++;
     _mine.add(body);
     log.bodies.add(body);
     return Ok(
@@ -134,7 +137,7 @@ class _Provider
               '/${_audio.length}',
         },
         body: body.stream,
-        close: () {},
+        close: () => _responses--,
       ),
     );
   });
@@ -172,9 +175,9 @@ class _Provider
   Future<void> close() async {
     log.closed++;
     closed = true;
-    if (log.running > 0) log.closedWhileRunning++;
+    if (log.running > 0 || _responses > 0) log.closedWhileRunning++;
     for (final body in _mine) {
-      if (body.isClosed) continue;
+      if (body.isClosed || !body.hasListener) continue;
       log.closedWhileRunning++;
       body.addError(const SourceError(SourceErrorKind.cancelled));
       unawaited(body.close());
@@ -317,13 +320,6 @@ class _App {
   }
 }
 
-Future<void> _until(bool Function() test) async {
-  for (var i = 0; i < 200 && !test(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  expect(test(), isTrue);
-}
-
 /// Runs [body] under a [ProviderScope], where an unused provider is disposed
 /// sooner than in a bare container.
 Future<void> _inScope(WidgetTester tester, Future<void> Function(_App) body) =>
@@ -389,29 +385,65 @@ void main() {
       expect(log.closed, 1);
     });
 
-    test('a call that times out returns what was lent for it', () async {
-      final (:connections, :log) = _connections();
-      final provider = connections.openAccount(_account);
-      final runner = AccountBrowseRunner(
-        networkCost: () => NetworkCostLevel.unmetered,
-        isNeedsLogin: (_) => false,
-        reportAuthFailed: (_) {},
-        timeout: const Duration(milliseconds: 20),
-      )..setViewedAccount('uid');
-      addTearDown(runner.dispose);
-      Future<T> lookup<T>(
-        String uid,
-        CancelToken cancel,
-        Future<T> Function(Object?) body,
-      ) => connections.use(provider, () => body('adapter'));
-      final hung = Completer<Result<int, SourceError>>();
-      await runner.run<int>('uid', (cancel) async {
-        await lendBrowseAdapter<String>(lookup, 'uid', cancel);
-        return hung.future;
-      }, cancel: CancelToken());
-      await connections.giveBack(provider);
-      expect(log.closed, log.opened);
-    });
+    for (final (name, timeout, stop) in <(String, Duration, bool)>[
+      ('ends', const Duration(minutes: 1), false),
+      ('is cancelled', const Duration(minutes: 1), true),
+      ('times out', const Duration(milliseconds: 20), false),
+    ]) {
+      test(
+        'a browse call that $name keeps the storage while it runs',
+        () async {
+          final (:connections, :log) = _connections();
+          final provider = connections.openAccount(_account);
+          final runner = AccountBrowseRunner(
+            networkCost: () => NetworkCostLevel.unmetered,
+            isNeedsLogin: (_) => false,
+            reportAuthFailed: (_) {},
+            timeout: timeout,
+          )..setViewedAccount('uid');
+          addTearDown(runner.dispose);
+          Future<T> lookup<T>(
+            String uid,
+            CancelToken cancel,
+            Future<T> Function(Object?) body,
+          ) => connections.use(
+            provider,
+            () => body(connections.browse(provider)),
+          );
+          final gate = log.gate = Completer<void>();
+          final cancel = CancelToken();
+          final running = runner.run<Object?>('uid', (cancel) async {
+            final adapter = await lendBrowseAdapter<LibraryCloudBrowse>(
+              lookup,
+              'uid',
+              cancel,
+            );
+            return adapter!.albums(cancel: cancel);
+          }, cancel: cancel);
+          await until(() => log.running == 1);
+          final closed = connections.giveBack(provider);
+          if (stop) cancel.cancel();
+          if (stop || name == 'times out') await running;
+          await pumpEventQueue();
+          expect(log.closed, 0);
+          gate.complete();
+          await running;
+          await closed;
+          expect((log.closed, log.closedWhileRunning), (1, 0));
+        },
+      );
+    }
+  });
+
+  test('the app exit closes a provider that is still borrowed', () async {
+    final app = await _App.start();
+    final sessions = await app.sessions();
+    final provider = sessions
+        .providerFor(app.uid)
+        .fold((p) => p, (_) => fail('no provider'));
+    sessions.borrow(provider);
+    await FlushCoordinator(flush: (_) async {}).flushForExit(app.container);
+    expect(app.log.closed, app.log.opened);
   });
 
   testWidgets('a browse borrows the storage for as long as it runs', (
@@ -427,7 +459,7 @@ void main() {
         });
         expect(result, isA<Ok<Object?, SourceError>>());
       }
-      await _until(() => app.log.opened == app.log.closed);
+      await until(() => app.log.opened == app.log.closed);
       expect(app.log.closed, greaterThan(before));
       expect(app.log.closedWhileRunning, 0);
     });
@@ -453,7 +485,7 @@ void main() {
       await pumpEventQueue();
       gate.complete();
       expect(await running, isA<Ok<Object?, SourceError>>());
-      await _until(() => app.log.opened == app.log.closed);
+      await until(() => app.log.opened == app.log.closed);
       expect(app.log.closedWhileRunning, 0);
     });
   });
@@ -477,18 +509,15 @@ void main() {
           ),
         ],
       );
-      await _until(() => app.log.running == 1);
+      await until(() => app.log.running == 1);
       await tester.pump();
       await pumpEventQueue();
       gate.complete();
-      for (var i = 0; i < 200; i++) {
+      await until(() async {
         final track = await app.db.select(app.db.tracks).getSingle();
-        if (track.coverKey != null) break;
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      final track = await app.db.select(app.db.tracks).getSingle();
-      expect(track.coverKey, 'new-cover');
-      await _until(() => app.log.opened == app.log.closed);
+        return track.coverKey == 'new-cover';
+      }, what: 'the cover of the song');
+      await until(() => app.log.opened == app.log.closed);
       expect(app.log.closedWhileRunning, 0);
     });
   });
@@ -516,7 +545,7 @@ void main() {
         usable: (_) => true,
       );
       final opening = bytes.open(track, start: 0, cancel: CancelToken());
-      await _until(() => app.log.bodies.isNotEmpty);
+      await until(() => app.log.bodies.isNotEmpty);
       final body = app.log.bodies.single
         ..add(_audio.sublist(0, _audio.length - 3));
       final opened = await opening as TrackBody;
@@ -528,7 +557,7 @@ void main() {
       unawaited(body.close());
 
       expect(await read, hasLength(_audio.length));
-      await _until(() => app.log.opened == app.log.closed);
+      await until(() => app.log.opened == app.log.closed);
       expect(app.log.closedWhileRunning, 0);
     });
   }
@@ -551,7 +580,8 @@ void main() {
     await pumpEventQueue();
     expect(app.log.opened, app.log.closed + 1);
     await read.cancel();
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
+    expect(app.log.closedWhileRunning, 0);
   });
 
   test('a body nobody listens to does not keep the provider', () async {
@@ -565,7 +595,7 @@ void main() {
     );
     await bytes.open(await app.song('s1'), start: 10, cancel: CancelToken());
     sessions.reportAuthFailed(app.uid);
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
   });
 
   test('lyrics that are being read keep the provider', () async {
@@ -581,7 +611,7 @@ void main() {
     await pumpEventQueue();
     gate.complete();
     expect((await fetch)?.text, 'words');
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
     expect(app.log.closedWhileRunning, 0);
   });
 
@@ -602,12 +632,12 @@ void main() {
     );
     final gate = app.log.gate = Completer<void>();
     final running = refresh.refresh(track);
-    await _until(() => app.log.running == 1);
+    await until(() => app.log.running == 1);
     sessions.reportAuthFailed(app.uid);
     await pumpEventQueue();
     gate.complete();
     await running;
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
     expect(app.log.closedWhileRunning, 0);
   });
 
@@ -620,11 +650,11 @@ void main() {
       () async => provider,
       borrow: connections.borrow,
     ).level('', cancelled: () => false);
-    await _until(() => log.running == 1);
+    await until(() => log.running == 1);
     unawaited(connections.giveBack(provider));
     gate.complete();
     await level;
-    await _until(() => log.closed == 1);
+    await until(() => log.closed == 1);
     expect(log.closedWhileRunning, 0);
   });
 
@@ -658,7 +688,7 @@ void main() {
       url.uri,
       abandoned: Completer<void>().future,
     );
-    await _until(() => app.log.bodies.isNotEmpty);
+    await until(() => app.log.bodies.isNotEmpty);
     app.log.bodies.single
       ..add(_audio.sublist(0, 1024))
       ..close();
@@ -668,7 +698,7 @@ void main() {
     await pumpEventQueue();
     expect(app.log.opened, app.log.closed + 1);
     await cloud.close();
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
   });
 
   test('a cancelled login check is not closed while it runs', () async {
@@ -686,7 +716,7 @@ void main() {
     await refused;
     expect(app.log.closed, opened);
     gate.complete();
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
     expect(app.log.closedWhileRunning, 0);
   });
 
@@ -720,12 +750,12 @@ void main() {
         ),
       ),
     );
-    await _until(() => app.log.running == 1);
+    await until(() => app.log.running == 1);
     deadlines.single();
     await timedOut;
     expect(app.log.closed, app.log.opened - 1);
     gate.complete();
-    await _until(() => app.log.opened == app.log.closed);
+    await until(() => app.log.opened == app.log.closed);
     expect(app.log.closedWhileRunning, 0);
   });
 }
