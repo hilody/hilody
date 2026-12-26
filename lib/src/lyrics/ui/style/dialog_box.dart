@@ -24,8 +24,19 @@ const Key dialogFocusKey = ValueKey('dialog-focus');
 /// The widest the box may be.
 const double dialogMaxWidth = 620;
 
-/// Room inside the frame.
+/// Room inside the frame, and under the words for text of the usual size.
 const EdgeInsets _padding = EdgeInsets.fromLTRB(18, 20, 18, 20);
+
+/// How far the page number stands above the foot of the box.
+const double _pageFoot = 4;
+
+/// Room under the words: it holds the page number as the text grows.
+double _foot(BuildContext context) {
+  final style = Theme.of(context).textTheme.labelMedium!;
+  final number =
+      MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+  return math.max(_padding.bottom, number.ceilToDouble() + _pageFoot);
+}
 
 /// The most rows of words the box holds, and of translation and reading.
 const int _rows = 3;
@@ -243,11 +254,14 @@ class DialogFace {
 }
 
 /// Room of the frame around its words, [width] wide, with [face].
-({double width, double height}) dialogChrome(DialogFace face) => (
+({double width, double height}) dialogChrome(
+  BuildContext context,
+  DialogFace face,
+) => (
   width:
       _padding.horizontal +
       (face.inside && face.picture != null ? DialogFace._insideSide + 12 : 0),
-  height: _padding.vertical,
+  height: _padding.top + _foot(context),
 );
 
 /// The box of a visual novel: the sung line typed as it is sung, the singer's
@@ -399,7 +413,10 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
 
     final onTap = widget.onTap;
     Widget content = Padding(
-      padding: _padding.copyWith(left: inside ? side + 30 : null),
+      padding: _padding.copyWith(
+        left: inside ? side + 30 : null,
+        bottom: _foot(context),
+      ),
       child: SizedBox(
         width: double.infinity,
         height: widget.height,
@@ -489,7 +506,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         if (_pages.length > 1)
           Positioned(
             right: 40,
-            bottom: 5,
+            bottom: _pageFoot,
             child: Text(
               '${math.min(_page, _pages.length - 1) + 1}/${_pages.length}',
               key: dialogPageKey,

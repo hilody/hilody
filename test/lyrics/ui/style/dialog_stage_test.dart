@@ -538,6 +538,22 @@ void main() {
     );
   });
 
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('the page number and the mark stay under the words at $scale '
+        'times the text', (tester) async {
+      await open(tester, line: 6, textScale: scale);
+      playback.report(65000);
+      await settle(tester);
+      final words = tester.getRect(scrollOfBox);
+      for (final key in [dialogPageKey, dialogMarkKey]) {
+        expect(
+          tester.getRect(find.byKey(key)).top,
+          greaterThanOrEqualTo(words.bottom),
+        );
+      }
+    });
+  }
+
   testWidgets('the box shows where the keyboard stands', (tester) async {
     await open(tester);
     expect(find.byKey(dialogFocusKey), findsNothing);
