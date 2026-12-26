@@ -2,6 +2,7 @@ import 'dart:async' show Completer, scheduleMicrotask;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,6 +103,9 @@ class KMorphSheetState extends State<KMorphSheet>
   var _bottom = false;
   Completer<void>? _closing;
 
+  /// Where the page was last sent: 1 the open page, 0 the strip.
+  var _heading = 1;
+
   /// Counts the runs of [_go]: `onPhase` may start a newer one.
   int _latestRun = 0;
 
@@ -180,6 +184,7 @@ class KMorphSheetState extends State<KMorphSheet>
   void _open() {
     _phase = KMorphPhase.moving;
     _bottom = true;
+    _heading = 1;
     _m0 = _mTo = 0;
     _anim.value = 0;
     // After the first layout: the size is needed, and the owner may not be
@@ -233,6 +238,7 @@ class KMorphSheetState extends State<KMorphSheet>
 
   Future<void> _go(int to, {double speed = 0}) async {
     final run = ++_latestRun;
+    _heading = to;
     _pull.interrupt();
     _measure();
     if (to == 0 && _bottom && _closing == null) _rebase(bottom: false);
@@ -329,16 +335,19 @@ class KMorphSheetState extends State<KMorphSheet>
     _measure();
     if (_bottom) _rebase(bottom: false);
     _morph(fromStrip ? 1 : _anim.value, fromStrip ? 0 : _m);
+    final caught = _anim.value;
     final drag = _pull.dragStart(
       origin: fromStrip ? 0 : 1,
       limit: 1,
       min: 0,
       max: 1,
-      onRelease: (_, speed) => _release(fromStrip, speed),
+      onRelease: (_, speed) => _release(fromStrip, caught, speed),
       // A cancel can come from a widget being removed, when nothing may be
       // rebuilt yet.
       onCancel: () => scheduleMicrotask(() {
-        if (mounted && _usable && !_pull.dragging) _release(fromStrip, 0);
+        if (mounted && _usable && !_pull.dragging) {
+          _release(fromStrip, caught, 0);
+        }
       }),
     );
     _drag = drag;
@@ -346,9 +355,14 @@ class KMorphSheetState extends State<KMorphSheet>
     return drag;
   }
 
-  void _release(bool fromStrip, double speed) {
+  void _release(bool fromStrip, double caught, double speed) {
+    // A finger that only held the page lets it go on: a second tap while it
+    // opens must not send it back.
+    final held = (_anim.value - caught).abs() * _slot.top < kTouchSlop;
     final up = speed.abs() > _flick
         ? speed > 0
+        : held
+        ? _heading == 1
         : _anim.value > (fromStrip ? _share : 1 - _share);
     if (up) {
       _go(1, speed: speed);

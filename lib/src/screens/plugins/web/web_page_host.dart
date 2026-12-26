@@ -77,6 +77,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
 
   /// The address field's text while it is edited; null shows the host.
   TextEditingController? _editing;
+  final _addressFocus = FocusNode();
 
   /// The page is closing: a second exit does nothing.
   Completer<void>? _leaving;
@@ -130,6 +131,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _router?.routerDelegate.removeListener(_onRoute);
     _session?.removeListener(_onSession);
     _editing?.dispose();
+    _addressFocus.dispose();
     super.dispose();
   }
 
@@ -281,8 +283,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     unawaited(_session!.reload());
   }
 
-  /// The only way out. The page slides away while it is closed, and leaves the
-  /// tree once both are done.
+  /// The only way out. The page slides away, is closed, and only then leaves
+  /// the tree.
   Future<void> _leave({WebPageExit? exit, String? toast}) async {
     final session = _session;
     if (_leaving != null || !_hasPage) return;
@@ -292,12 +294,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     try {
       setState(() {});
       if (!_minimised) _popOwnRoutes();
-      final gone = _sheet.currentState!.close().timeout(
-        _slideLimit,
-        onTimeout: () {},
-      );
+      // Closed only once out of sight: closing turns the page white.
+      await _sheet.currentState!.close().timeout(_slideLimit, onTimeout: () {});
       await session?.close();
-      await gone;
       if (mounted) {
         session?.removeListener(_onSession);
         _stopEditing();
@@ -384,6 +383,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         ),
       ),
     );
+    // Not autofocus: it does nothing while the WebView or a button holds the
+    // focus. Asked before the field is built, it lands once it is.
+    _addressFocus.requestFocus();
   }
 
   void _stopEditing() {

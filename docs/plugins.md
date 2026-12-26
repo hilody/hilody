@@ -444,8 +444,9 @@ of layout keeps the page. It runs one `WebViewSession`
   the page, and an already minimised one stays until the window is narrow again.
 - **One way out.** ✕, Back, a dead render process of an open page and a removed
   plugin (and, without a strip, a pull down, 🧩 and a route change) all go
-  through `_leave`: the page slides away while `session.close()` runs, and leaves the
-  tree once both are done (the slide is waited for one second at most: under an
+  through `_leave`: the page slides away, then
+  `session.close()` runs, and only then does it leave the tree
+  (the slide is waited for one second at most: under an
   opaque route it has no ticker).
 - **App exit.** Back at Home closes the page before `SystemNavigator.pop`: the
   engine can outlive the screen, the WebView cannot. The host also closes it on
