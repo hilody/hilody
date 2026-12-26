@@ -129,11 +129,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _stage.backToLine();
         },
-        child: LayoutBuilder(
-          builder: (context, box) => ValueListenableBuilder<int>(
+        child: KAreaBuilder(
+          builder: (context, area) => ValueListenableBuilder<int>(
             valueListenable: _stage.activeLine,
             builder: (context, active, _) =>
-                _layers(context, box.biggest, active, open),
+                _layers(context, area, active, open),
           ),
         ),
       ),
