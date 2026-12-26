@@ -24,7 +24,7 @@ class LibraryOverviewQuery implements LibraryOverviewReader {
 
   @override
   Future<LibraryOverview> read() async {
-    final ofKind = sourceKindWhere('t', kinds);
+    final ofKind = sourceKindWhere('t', await narrowingKinds(_db, kinds));
     final row = await _db
         .customSelect(
           'SELECT ${visibleCountsSelect(ofKind.sql)}, '

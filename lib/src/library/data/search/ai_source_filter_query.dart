@@ -15,8 +15,12 @@ class AiSourceFilterQuery implements AiSourceFilter {
   final AppDatabase _db;
   final Set<String> kinds;
 
+  /// Whether any source is kept from the AI; without one no track is read.
+  Future<bool> _keepsAny() async => await narrowingKinds(_db, kinds) != null;
+
   @override
   Future<Set<int>> blockedOf(List<int> ids) async {
+    if (!await _keepsAny()) return const {};
     final kept = sourceKindWhere('t', kinds, others: true);
     final blocked = <int>{};
     for (var i = 0; i < ids.length; i += _chunk) {
@@ -40,6 +44,7 @@ class AiSourceFilterQuery implements AiSourceFilter {
 
   @override
   Future<bool> anyBlocked() async {
+    if (!await _keepsAny()) return false;
     final kept = sourceKindWhere('t', kinds, others: true);
     final rows = await _db
         .customSelect(
@@ -52,6 +57,7 @@ class AiSourceFilterQuery implements AiSourceFilter {
 
   @override
   Future<Map<String, int>> blockedPlaylistCounts() async {
+    if (!await _keepsAny()) return const {};
     final kept = sourceKindWhere('t', kinds, others: true);
     // The same entries the playlist summaries count.
     final rows = await _db

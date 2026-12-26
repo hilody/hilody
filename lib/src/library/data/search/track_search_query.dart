@@ -31,7 +31,7 @@ class TrackSearchQuery implements TrackSearch {
   }) async {
     final match = ftsPrefixQuery(capSearchQuery(searchForm(query)));
     if (match == null) return (rows: <TrackHit>[], total: 0);
-    final ofKind = sourceKindWhere('t', kinds);
+    final ofKind = sourceKindWhere('t', await narrowingKinds(_db, kinds));
     final from =
         'FROM track_search JOIN tracks t ON t.id = track_search.rowid '
         'WHERE track_search MATCH ? AND ${visibleTrackWhere('t')}${ofKind.sql}';

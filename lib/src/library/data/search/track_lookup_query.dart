@@ -46,7 +46,7 @@ class TrackLookupQuery implements TrackLookup {
   _lookup(List<int> ids, String where) async {
     final unique = ids.toSet().toList();
     final found = <int, ({TrackHit hit, bool inLibrary})>{};
-    final ofKind = sourceKindWhere('t', kinds);
+    final ofKind = sourceKindWhere('t', await narrowingKinds(_db, kinds));
     for (var i = 0; i < unique.length; i += _chunk) {
       final end = i + _chunk > unique.length ? unique.length : i + _chunk;
       final chunk = unique.sublist(i, end);
