@@ -362,7 +362,6 @@ void main() {
     expect(_frame(tester).height, 48);
   });
 
-
   for (final from in ['the strip', 'a first open']) {
     testWidgets('close() from onPhase(moving), from $from, goes through', (
       tester,
@@ -385,7 +384,6 @@ void main() {
     });
   }
 
-
   for (final reduced in [false, true]) {
     testWidgets('a reopened page takes focus, reduced motion $reduced', (
       tester,
@@ -400,8 +398,9 @@ void main() {
     });
   }
 
-
-  testWidgets('close() while shrinking does not jump the frame', (tester) async {
+  testWidgets('close() while shrinking does not jump the frame', (
+    tester,
+  ) async {
     final host = await _pump(tester);
     host.sheet.minimize();
     await tester.pump();
@@ -428,6 +427,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final before = _frame(tester);
+    // It comes up full width, not in the shape it closed with.
+    expect(before.width, 400);
 
     final finger = await tester.startGesture(const Offset(200, 780));
     await finger.moveBy(const Offset(0, 20));
@@ -437,7 +438,6 @@ void main() {
     await finger.up();
     await tester.pumpAndSettle();
   });
-
 
   testWidgets('a strip removed under the finger does not close the page', (
     tester,
@@ -457,7 +457,6 @@ void main() {
 
     expect(host.phases.last, KMorphPhase.strip);
   });
-
 
   testWidgets('a resize under a still finger moves the page at once', (
     tester,
@@ -484,7 +483,6 @@ void main() {
     expect(host.phases.last, KMorphPhase.strip);
   });
 
-
   testWidgets('a strip removed while shrinking leaves the frame as it is', (
     tester,
   ) async {
@@ -509,8 +507,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-
-  testWidgets('a route can be pushed over either side with the same hero', (
+  testWidgets('only the side on screen sends its hero to a pushed route', (
     tester,
   ) async {
     final host = await _pump(tester);
@@ -520,9 +517,16 @@ void main() {
       if (minimized) await _minimize(tester, host);
       navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => const Hero(tag: 'hero', child: Text('pushed')),
+          builder: (_) => Hero(
+            tag: 'hero',
+            flightShuttleBuilder: (_, _, _, _, _) => const Text('flying'),
+            child: const Text('pushed'),
+          ),
         ),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('flying'), minimized ? findsOneWidget : findsNothing);
       await tester.pumpAndSettle();
       navigator.pop();
       await tester.pumpAndSettle();
@@ -554,7 +558,9 @@ void main() {
     expect(host.phases.last, KMorphPhase.strip);
   });
 
-  testWidgets('a screen reader hears the name of the open page', (tester) async {
+  testWidgets('a screen reader hears the name of the open page', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
 
