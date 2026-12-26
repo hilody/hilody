@@ -227,11 +227,20 @@ void main() {
   ) async {
     final store = await _pump(tester);
     store.clearsSite = false;
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Cookie')),
+    );
+    await container.read(webSessionProvider.notifier).allow('id-demo', (
+      installedAt: 1,
+      host: _host,
+    ));
     await _open(tester);
     await _tap(tester, 'Clear all');
     await _tap(tester, 'Clear');
     expect(store.cookies, isEmpty);
     expect(find.text("Couldn't change every cookie"), findsOneWidget);
+    // Off although the clear failed.
+    expect(container.read(webSessionProvider), isEmpty);
 
     await _tap(tester, 'Save');
     expect(find.byType(TextField), findsNothing);
