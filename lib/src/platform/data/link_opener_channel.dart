@@ -4,8 +4,9 @@ import '../domain/link_opener.dart';
 
 /// Android and iOS: the `hilody/links` channel. The native side
 /// (`LinkChannel.kt`: `ACTION_VIEW` and `ACTION_SEND`;
-/// `LinkChannel.swift`: `UIApplication.open` and `UIActivityViewController`) checks the link again; any failure answers false.
-/// The link is never logged (platform exception texts can hold it).
+/// `LinkChannel.swift`: `UIApplication.open` and `UIActivityViewController`)
+/// checks the link again; any failure answers false. The link is never logged
+/// (platform exception texts can hold it).
 class ChannelLinkOpener implements LinkOpener {
   ChannelLinkOpener({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('hilody/links');
