@@ -1348,5 +1348,6 @@
       }
     }
   },
-  "pluginsCookieFailed": "Could not change all the cookies"
+  "pluginsCookieFailed": "Couldn't change every cookie",
+  "pluginsCookieReadFailed": "Couldn't read the cookies"
 }

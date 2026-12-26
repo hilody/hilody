@@ -185,13 +185,13 @@ void main() {
     await _open(tester);
     await _type(tester, 'b=2');
     await _tap(tester, 'Save');
-    expect(find.text('Could not change all the cookies'), findsOneWidget);
+    expect(find.text("Couldn't change every cookie"), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
 
     store.throwsValue = true;
     await _type(tester, 'b=3');
     await _tap(tester, 'Save');
-    expect(find.text('Could not change all the cookies'), findsOneWidget);
+    expect(find.text("Couldn't change every cookie"), findsOneWidget);
     expect(logs, contains(startsWith('changing cookies failed')));
     expect(logs.join(), isNot(contains(_secret)));
   });
@@ -210,6 +210,19 @@ void main() {
     await _tap(tester, 'Save');
     expect(find.byType(TextField), findsNothing);
     expect([for (final c in store.cookies) c.value], [_secret, '2']);
+  });
+
+  testWidgets('a failed read says so and opens no box', (tester) async {
+    final store = await _pump(tester);
+    await tester.ensureVisible(find.text('Cookie'));
+    await tester.pumpAndSettle();
+    final read = Completer<void>();
+    store.hold = read.future;
+    await tester.tap(find.text('Cookie'));
+    read.completeError(StateError('no jar'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't read the cookies"), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('the three buttons fit at twice the text size', (tester) async {

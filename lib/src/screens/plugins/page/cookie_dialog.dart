@@ -27,7 +27,7 @@ Future<void> showCookieDialog(
   } on Object catch (e) {
     // The type only, here and below: the message could carry a value.
     _log.warning('reading cookies failed: ${e.runtimeType}');
-    showAppSnackBarOn(messenger, l10n.pluginsCookieFailed);
+    showAppSnackBarOn(messenger, l10n.pluginsCookieReadFailed);
     return;
   }
   if (!context.mounted) return;

@@ -9080,7 +9080,8 @@
       }
     }
   },
-  "pluginsCookieFailed": "Could not change all the cookies",
+  "pluginsCookieFailed": "Couldn't change every cookie",
+  "pluginsCookieReadFailed": "Couldn't read the cookies",
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."

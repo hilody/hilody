@@ -17461,8 +17461,14 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsCookieFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not change all the cookies'**
+  /// **'Couldn\'t change every cookie'**
   String get pluginsCookieFailed;
+
+  /// No description provided for @pluginsCookieReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the cookies'**
+  String get pluginsCookieReadFailed;
 
   /// Title of the block of fonts shipped with the app.
   ///

@@ -1324,5 +1324,6 @@
   "pluginsCookieSave": "Lưu",
   "pluginsCookieClearTitle": "Xoá hết cookie?",
   "pluginsCookieClearBody": "Bạn có thể bị đăng xuất khỏi {host}.",
-  "pluginsCookieFailed": "Không đổi được hết cookie"
+  "pluginsCookieFailed": "Không đổi được hết cookie",
+  "pluginsCookieReadFailed": "Không đọc được cookie"
 }

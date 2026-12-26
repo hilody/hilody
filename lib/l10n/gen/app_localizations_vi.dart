@@ -11681,6 +11681,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsCookieFailed => 'Không đổi được hết cookie';
 
   @override
+  String get pluginsCookieReadFailed => 'Không đọc được cookie';
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override

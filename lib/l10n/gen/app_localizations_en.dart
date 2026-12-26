@@ -12624,7 +12624,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsCookieFailed => 'Could not change all the cookies';
+  String get pluginsCookieFailed => 'Couldn\'t change every cookie';
+
+  @override
+  String get pluginsCookieReadFailed => 'Couldn\'t read the cookies';
 
   @override
   String get fontsBuiltInTitle => 'Built in';
