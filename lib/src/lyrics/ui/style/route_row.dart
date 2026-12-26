@@ -50,6 +50,9 @@ double routeRowExtra(TextScaler scaler, {required bool centered}) => centered
     ? math.max(_centeredName, scaler.scale(16)) + _centeredRowGap
     : _rowGap;
 
+/// The time column grows with the text of the times, 12 high.
+double _timeWidth(TextScaler scaler) => scaler.scale(12) * _timeColumn / 12;
+
 /// From the left edge of a row of [width] to the middle of the track.
 double routeTrackX(
   TextScaler scaler, {
@@ -57,7 +60,7 @@ double routeTrackX(
   required bool centered,
 }) {
   if (centered) return width / 2;
-  final time = scaler.scale(10) >= 10 * _bigText ? 0.0 : _timeColumn;
+  final time = scaler.scale(10) >= 10 * _bigText ? 0.0 : _timeWidth(scaler);
   return time + _columnGap + _trackColumn / 2;
 }
 
@@ -297,7 +300,7 @@ class _RouteRowState extends State<RouteRow> {
               if (time != null)
                 ExcludeSemantics(
                   child: SizedBox(
-                    width: _timeColumn,
+                    width: _timeWidth(scaler),
                     child: Padding(
                       padding: EdgeInsets.only(top: math.max(0, station - 8)),
                       child: time,

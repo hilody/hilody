@@ -708,6 +708,20 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the time column grows with the text, the track after it', (
+    tester,
+  ) async {
+    await open(tester, textScale: 1.5);
+    final column = find
+        .ancestor(of: find.text('0:04'), matching: find.byType(SizedBox))
+        .first;
+    expect(tester.getSize(column).width, moreOrLessEquals(60, epsilon: .01));
+    expect(
+      _train(tester)!.dx - tester.getTopRight(column).dx,
+      moreOrLessEquals(6 + 28 / 2, epsilon: .01),
+    );
+  });
+
   testWidgets('centred, 200 percent, 320 wide: nothing overflows or covers', (
     tester,
   ) async {
