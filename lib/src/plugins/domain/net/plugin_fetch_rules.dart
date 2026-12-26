@@ -93,6 +93,31 @@ PluginUrlJudgement judgePluginUrl(
   return const PluginUrlJudgement.blocked();
 }
 
+/// Whether a plugin's script may request [raw]: any `http` or `https` URL
+/// without user info, whatever its host or port (`localhost`, IP literals and
+/// the home network included). Plain `http` to a public address is refused
+/// later, by the transport, which sees what the name resolves to.
+PluginUrlJudgement judgeRequestUrl(String raw) {
+  final uri = Uri.tryParse(raw);
+  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
+    return const PluginUrlJudgement.invalid();
+  }
+  if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.userInfo.isNotEmpty ||
+      uri.port < 1 ||
+      uri.port > 65535) {
+    return const PluginUrlJudgement.blocked();
+  }
+  return PluginUrlJudgement.allowed(uri.removeFragment());
+}
+
+/// [raw] parsed, when it is `https` without user info and names a public host
+/// (no IP literal, no local or single-label name); else null.
+Uri? publicHttpsUrl(String raw) {
+  final uri = Uri.tryParse(raw);
+  return uri != null && _isPublicHttpsName(uri) ? uri : null;
+}
+
 String? _matchingWildcard(Set<String> manifestHosts, String host) {
   for (final entry in manifestHosts) {
     final pattern = HostPattern.tryParse(entry);

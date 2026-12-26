@@ -169,6 +169,66 @@ void main() {
     });
   });
 
+  group('judgeRequestUrl', () {
+    test('any host and port over http or https', () {
+      for (final url in [
+        'https://anything.example.org/a',
+        'https://api.example.com:8443/',
+        'https://93.184.216.34/',
+        'http://192.168.1.20:4533/rest',
+        'http://localhost:8765/x.json',
+        'http://[::1]/',
+        'http://nas.lan/',
+        'http://example.com/',
+      ]) {
+        expect(
+          judgeRequestUrl(url).verdict,
+          PluginUrlVerdict.allowed,
+          reason: url,
+        );
+      }
+    });
+
+    test('user info, another scheme and a bad port are blocked', () {
+      for (final url in [
+        'https://u:p@example.com/',
+        'ftp://example.com/',
+        'https://example.com:0/',
+        'https://example.com:65536/',
+      ]) {
+        expect(
+          judgeRequestUrl(url).verdict,
+          PluginUrlVerdict.blocked,
+          reason: url,
+        );
+      }
+    });
+
+    test('not a URL is invalid; the fragment is dropped', () {
+      for (final url in ['not a url', '/relative', 'https://']) {
+        expect(judgeRequestUrl(url).verdict, PluginUrlVerdict.invalid);
+      }
+      expect(
+        judgeRequestUrl('https://example.com/a#b').uri.toString(),
+        'https://example.com/a',
+      );
+    });
+  });
+
+  test('publicHttpsUrl takes https public names only', () {
+    expect(publicHttpsUrl('https://a.example.com/x#y')?.host, 'a.example.com');
+    for (final url in [
+      'http://a.example.com/',
+      'https://93.184.216.34/',
+      'https://localhost/',
+      'https://nas.lan/',
+      'https://u@a.example.com/',
+      'not a url',
+    ]) {
+      expect(publicHttpsUrl(url), isNull, reason: url);
+    }
+  });
+
   group('pluginRequestHeaders', () {
     PluginRequestHeaders? headers(Map<String, String> m) =>
         pluginRequestHeaders([...m.entries.map((e) => (e.key, e.value))]);
