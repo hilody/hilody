@@ -893,6 +893,9 @@ void main() {
     expect(afterScan[savedMp3]!.status, TrackStatus.missing);
     expect(afterScan[savedMp3]!.missingSince, 5);
 
+    await f.db.customStatement('UPDATE source_mounts SET last_scan_at=?', [
+      5 + missingGraceMs,
+    ]);
     await collectOrphanTracks(f.db, now: 5 + missingGraceMs + 1000);
     final afterGc = {for (final t in await tracks()) t.id: t};
     expect(afterGc.containsKey(savedMp4), isTrue);
@@ -906,21 +909,25 @@ void main() {
       f.db.sources,
     )..where((s) => s.uid.equals(uid))).getSingle();
     // Mark 'gone' as absent in the cursor while 'a' is a live root.
-    await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
-      jsonEncode({
-        ...ScanCursor(
-          caps: caps,
-          folders: {
-            'a': FolderCursor(
-              rootEtag: 'same',
-              gen: 1,
-              fullAt: DateTime.utc(2026),
-            ),
-          },
-        ).toJson(),
-        'absent': ['gone'],
-      }),
-    ]);
+    await f.db.customStatement(
+      'UPDATE source_mounts SET scan_cursor=?, last_scan_at=?',
+      [
+        jsonEncode({
+          ...ScanCursor(
+            caps: caps,
+            folders: {
+              'a': FolderCursor(
+                rootEtag: 'same',
+                gen: 1,
+                fullAt: DateTime.utc(2026),
+              ),
+            },
+          ).toJson(),
+          'absent': ['gone'],
+        }),
+        5 + missingGraceMs,
+      ],
+    );
 
     Future<int> seedMissing(String uidStr, String locator, int inLib) =>
         f.db.customInsert(

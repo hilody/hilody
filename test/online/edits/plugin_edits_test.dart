@@ -546,6 +546,24 @@ void main() {
     expect((await edit()).source!.artistText, line);
   });
 
+  test('taking back a field whose original was never stored marks nothing '
+      'for a read', () async {
+    await seed();
+    await save({F.comment: 'Mine'});
+    // Non-default values, so that a mark for a read would show.
+    await db.customUpdate(
+      "UPDATE tracks SET tags_version = 7, revision = 'r1'",
+      updates: {db.tracks},
+    );
+    await db.customUpdate(
+      'UPDATE track_edits SET source = NULL',
+      updates: {db.trackEdits},
+    );
+    await save(const {}, {F.comment});
+    final t = (await stored()).track;
+    expect((t.tagsVersion, t.revision), (7, 'r1'));
+  });
+
   for (final insertOnly in [true, false]) {
     test('a song the cleanup removed has its edits on its first write '
         '(insert only: $insertOnly)', () async {

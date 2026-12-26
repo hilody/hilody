@@ -60,6 +60,10 @@ void main() {
 
     expect(task(tasks, 'a'), same(a));
     expect(b, isNot(same(a)));
+    expect(
+      () => tasks.task('a', work: BackgroundWork.serve),
+      throwsAssertionError,
+    );
 
     expect(await a.show(_notice), isTrue);
     expect(await b.show(_notice), isTrue);
