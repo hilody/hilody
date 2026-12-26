@@ -13,7 +13,6 @@ import 'package:hilody/hilody_refused_db_app.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/platform/data/app_paths_factory.dart';
 import 'package:hilody/src/platform/state/media_permissions_provider.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart';
 import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
 import 'package:hilody_extensions/hilody_extensions.dart';

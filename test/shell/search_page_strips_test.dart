@@ -16,7 +16,6 @@ import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/search/online_results_page.dart';
 import 'package:hilody/src/online/ui/search/online_search_routes.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
