@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
@@ -8,6 +9,7 @@ import 'package:hilody/src/lyrics/ui/sung_clock.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lyrics_ui_host.dart';
@@ -25,6 +27,8 @@ void main() {
     double room = 150,
     double textScale = 1,
     List<LyricLine>? lines,
+    double foot = 0,
+    String? translated,
   }) async {
     final song = lines ?? _lines;
     final host = LyricsUiHost(
@@ -50,7 +54,13 @@ void main() {
                 context,
                 LyricsDeckCard(
                   trackId: const TrackId(1),
-                  lines: song,
+                  lyrics: Lyrics(
+                    lines: song,
+                    synced: true,
+                    origin: LyricsOrigin.lrc,
+                  ),
+                  foot: foot,
+                  low: room < 120,
                   index: index,
                   at: at,
                   sung: sung,
@@ -58,18 +68,15 @@ void main() {
                   width: 312,
                   visible: false,
                   big: textScale > 1,
-                  bare: false,
-                  replies: false,
                   original: sung?.text,
                   readingText: null,
-                  translated: null,
+                  translated: translated,
                   pending: false,
                   replace: false,
                   rtl: null,
                   locale: null,
                   position: null,
                   words: const [],
-                  readingWords: const [],
                 ),
               ),
             ),
@@ -88,6 +95,51 @@ void main() {
     tester,
   ) async {
     expect(await pump(tester, index: 0), 1);
+  });
+
+  for (final (foot, under) in [(0.0, 16.0), (24.0, 12.0)]) {
+    testWidgets('the box stands $under over a foot of $foot, 12 from the '
+        'sides', (tester) async {
+      await pump(tester, index: 0, room: 144, foot: foot);
+      final box = tester.getRect(find.byKey(dialogBoxKey));
+      expect((box.left, box.right), (12, 300));
+      expect(box.bottom, 144 - under);
+    });
+  }
+
+  testWidgets('a tall row holds two rows of words and one of the translation, '
+      'clear of the page number', (tester) async {
+    await pump(
+      tester,
+      index: 0,
+      // The tallest row the layout asks for, over a system bar.
+      room: 141,
+      foot: 24,
+      lines: [
+        LyricLine(const Duration(seconds: 5), List.filled(40, 'abc').join(' ')),
+      ],
+      translated: List.filled(30, 'xyz').join(' '),
+    );
+    expect(tester.takeException(), isNull);
+    final rows = find.byType(KRollRows);
+    expect(rows, findsOneWidget);
+    final box = tester.getRect(find.byKey(dialogBoxKey));
+    expect(tester.getRect(rows).right, lessThanOrEqualTo(box.right - 46));
+    expect(tester.getRect(rows).bottom, lessThanOrEqualTo(box.bottom - 18));
+    expect(tester.widget<Text>(find.textContaining('abc abc')).maxLines, 2);
+  });
+
+  testWidgets('a low row has no picture or name, one row of words and one of '
+      'the translation', (tester) async {
+    await pump(tester, index: 0, room: 90, translated: 'xyz');
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DialogPortrait), findsNothing);
+    expect(find.text('xyz'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('the line just sung')).maxLines, 1);
+    // A row under 88 keeps the words only.
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, index: 0, room: 80, translated: 'xyz');
+    expect(find.text('xyz'), findsNothing);
   });
 
   testWidgets('a short break keeps the line just sung, without the next one', (

@@ -569,7 +569,11 @@ the previous availability. Errors are reported through `DictStatus`.
     song (the longest lines are measured, three rows of words at most); a line
     timed word by word that is longer turns pages with the voice
     (`lyric_pages.dart`), any other makes the box taller for that line and
-    scrolls inside when still too tall. The bottom card has no page name. Over a
+    scrolls inside when still too tall. On the deck it is the box alone, 12 over the system bar (16 from the
+    edge without one) and 12 from the sides (14 with a skin's frame), two rows
+    of words and one of the translation, which rolls with the time of its line;
+    a low row has no picture or name and one row of each, the words only under
+    88 (times the text scale). Over a
     break too short to show, the line just sung stays. The log closes by itself
     (after 5 s when auto return is off), never under a screen reader; Back and
     Esc close it before the screen. Alignment and the dim level do not apply.

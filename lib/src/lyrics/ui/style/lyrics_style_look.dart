@@ -268,20 +268,21 @@ class LyricsStage {
   final bool wideScene;
 }
 
-/// What the tall bottom card shows while a song with synced lyrics plays.
+/// What the deck's page shows for a style drawn by
+/// [LyricsStyleLook.deckBody], while a song with synced lyrics plays.
 class LyricsDeckCard {
   const LyricsDeckCard({
     required this.trackId,
-    required this.lines,
+    required this.lyrics,
     required this.index,
     required this.at,
     required this.sung,
     required this.room,
+    required this.foot,
     required this.width,
     required this.visible,
     required this.big,
-    required this.bare,
-    required this.replies,
+    required this.low,
     required this.original,
     required this.readingText,
     required this.translated,
@@ -291,11 +292,11 @@ class LyricsDeckCard {
     required this.locale,
     required this.position,
     required this.words,
-    required this.readingWords,
   });
 
   final TrackId trackId;
-  final List<LyricLine> lines;
+  final Lyrics lyrics;
+  List<LyricLine> get lines => lyrics.lines;
 
   /// The current line, and the one shown for it.
   final int index;
@@ -304,17 +305,16 @@ class LyricsDeckCard {
   /// Line [at]; null without one to show.
   final LyricLine? sung;
 
-  /// Height and width of the page under its label.
+  /// Height of the page above what there is under it, [foot], before the edge
+  /// of the screen; and its width.
   final double room;
+  final double foot;
   final double width;
   final bool visible;
 
-  /// The text scale is large, and the card shows less for it.
+  /// The text scale is large, the row of the deck low.
   final bool big;
-  final bool bare;
-
-  /// Translations stand apart from their lines.
-  final bool replies;
+  final bool low;
 
   /// The line as shown, its reading and translation.
   final String? original;
@@ -325,13 +325,9 @@ class LyricsDeckCard {
   final TextDirection? rtl;
   final Locale? locale;
 
-  /// What sweeps [words] and [readingWords]; null sweeps nothing.
+  /// What sweeps [words]; null sweeps nothing.
   final ValueListenable<Duration>? position;
   final List<LyricWord> words;
-  final List<LyricWord> readingWords;
-
-  LyricLine? get line =>
-      index < 0 || index >= lines.length ? null : lines[index];
 }
 
 /// Everything that differs between the lyrics styles; the values here are
@@ -499,25 +495,13 @@ abstract class LyricsStyleLook {
   /// Right to left lines stay where the others are.
   bool get rtlStaysLeft => false;
 
-  /// The card names its page.
-  bool get deckLabelled => true;
-
-  /// Large text takes the room of the card's label.
-  bool get deckLabelYields => false;
-
   /// The line the card shows while line [index] is the current one.
   int deckLine(int index) => shownLine(index);
-
-  /// The card drops what it can.
-  bool deckBare(bool big) => false;
-
-  /// A stretch the card's clock also runs over.
-  LyricRange? deckSpan(int index) => null;
 
   /// The card's clock runs with animations off too.
   bool get deckClocksStill => false;
 
-  /// The card under its label.
+  /// The whole page of the deck, for a style that does not scroll there.
   Widget deckBody(BuildContext context, LyricsDeckCard card) =>
       const SizedBox.shrink();
 

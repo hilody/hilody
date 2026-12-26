@@ -13,6 +13,7 @@ import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/seekbar_spec.dart' show SeekbarMotion;
 import '../../domain/lyrics.dart';
 import '../../state/lyrics_settings.dart';
+import '../lyric_clock.dart' show LyricRange;
 import '../lyric_pages.dart';
 import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
@@ -30,18 +31,34 @@ const Key dialogFocusKey = ValueKey('dialog-focus');
 /// The widest the box may be.
 const double dialogMaxWidth = 620;
 
+/// How much less room a box on the deck leaves over and under its words.
+typedef DialogTrim = ({double top, double bottom});
+
+const DialogTrim _whole = (top: 0, bottom: 0);
+
+/// What a box on the deck keeps clear at the end of its last row, for the page
+/// number and the end mark.
+const double _endRoom = 46;
+
 /// Room around the words inside [frame]; under them it holds the page number
 /// as the text grows.
-EdgeInsets _room(BuildContext context, DialogFrame? frame) {
+EdgeInsets _room(
+  BuildContext context,
+  DialogFrame? frame, [
+  DialogTrim trim = _whole,
+]) {
   final insets = dialogInsets(frame);
   final style = Theme.of(context).textTheme.labelMedium!;
   final number =
       MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
   return EdgeInsets.fromLTRB(
     insets.side,
-    insets.top,
+    insets.top - trim.top,
     insets.side,
-    math.max(insets.top, number.ceilToDouble() + insets.pageFoot),
+    trim == _whole
+        ? math.max(insets.top, number.ceilToDouble() + insets.pageFoot)
+        // The last row stops short of the number instead.
+        : insets.top - trim.bottom,
   );
 }
 
@@ -237,7 +254,11 @@ class DialogFace {
     this.inside = false,
     this.shape = DialogShape.square,
     this.insideSide = _insideSide,
+    this.bare = false,
   });
+
+  /// Neither a name nor a picture, and no room over the frame for them.
+  final bool bare;
 
   final String name;
 
@@ -293,10 +314,12 @@ class DialogFace {
           : 0);
 
   /// The room above the frame, for the picture and the name.
-  double rise({required bool big, required TextScaler scaler}) => math.max(
-    _pictureRise(big: big),
-    (nameHeight(scaler) - _nameSink).ceilToDouble(),
-  );
+  double rise({required bool big, required TextScaler scaler}) => bare
+      ? 0
+      : math.max(
+          _pictureRise(big: big),
+          (nameHeight(scaler) - _nameSink).ceilToDouble(),
+        );
 }
 
 /// Room of the frame around its words, [width] wide, with [face].
@@ -304,8 +327,9 @@ class DialogFace {
   BuildContext context,
   DialogFace face, [
   DialogFrame? frame,
+  DialogTrim trim = _whole,
 ]) {
-  final room = _room(context, frame);
+  final room = _room(context, frame, trim);
   return (
     width:
         room.horizontal +
@@ -338,7 +362,21 @@ class DialogBox extends ConsumerStatefulWidget {
     this.scrolls = true,
     this.drawing = const DialogDrawing(),
     this.playing,
+    this.trim = _whole,
+    this.roll,
   });
+
+  final DialogTrim trim;
+
+  /// Set on the deck: a translation of one row rolls with the time of its line
+  /// instead of ending in an ellipsis, and the last row keeps clear of the
+  /// page number.
+  final ({
+    ValueListenable<Duration>? position,
+    LyricRange range,
+    ValueChanged<bool> onRolls,
+  })?
+  roll;
 
   final DialogSaid said;
   final DialogFit fit;
@@ -480,7 +518,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final onTap = widget.onTap;
     final skinFrame = widget.drawing.spec.frame;
     final insets = dialogInsets(skinFrame);
-    final room = _room(context, skinFrame);
+    final room = _room(context, skinFrame, widget.trim);
     // The words scroll, so they are clipped: the room for marks that rise
     // above their row is taken from the margin over them.
     final over = _over(context);
@@ -680,7 +718,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
 
   double _over(BuildContext context) => math.min(
     // No more than the margin it is taken from.
-    _room(context, widget.drawing.spec.frame).top,
+    _room(context, widget.drawing.spec.frame, widget.trim).top,
     (MediaQuery.textScalerOf(context).scale(widget.size) *
             widget.drawing.type.over)
         .ceilToDouble(),
@@ -775,13 +813,56 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       textDirection: direction,
     );
     final above = said.above;
+    Widget translated(String text) {
+      final direction = said.rtl ? TextDirection.rtl : null;
+      final roll = widget.roll;
+      if (roll == null || fit.subRows > 1) {
+        return small(text, direction: direction);
+      }
+      final row = _subRow(context, widget.drawing.subScale).floorToDouble();
+      return KRollRows(
+        limit: row,
+        moves: roll.position,
+        onRolls: roll.onRolls,
+        children: [
+          KRollText(
+            kind: KRollKind.translation,
+            row: row,
+            sung: (rows) {
+              final at = roll.position?.value;
+              final length = (roll.range.to - roll.range.from).inMicroseconds;
+              if (at == null || length <= 0) return 0;
+              return ((at - roll.range.from).inMicroseconds / length * rows)
+                  .floor();
+            },
+            child: Text(
+              text,
+              style: sub.copyWith(height: 1),
+              textDirection: direction,
+              strutStyle: kRollStrut(
+                sub,
+                row,
+                MediaQuery.textScalerOf(context),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     final added = [
       if (said.reading case final reading?) small(reading),
       if (said.translation case final translation?)
-        small(translation, direction: said.rtl ? TextDirection.rtl : null)
+        translated(translation)
       else if (widget.pending)
         small('…'),
     ];
+    if (widget.roll != null && added.isNotEmpty) {
+      added.last = Padding(
+        padding: const EdgeInsetsDirectional.only(end: _endRoom - 18),
+        child: added.last,
+      );
+    }
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

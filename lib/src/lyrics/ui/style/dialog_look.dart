@@ -124,10 +124,6 @@ class DialogLyricsLook extends LyricsStyleLook {
   @override
   int deckLine(int index) => shown(index);
 
-  /// The box says who speaks: the card needs no name of its own.
-  @override
-  bool get deckLabelled => false;
-
   /// Its pages turn with the voice.
   @override
   bool get deckClocksStill => true;
