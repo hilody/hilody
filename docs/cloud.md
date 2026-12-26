@@ -388,6 +388,17 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   a request from the middle restarts at offset 0; a compressed body, or a body
   from offset 0 that `sniffMedia` with `cloudSniffFormats` refuses, is
   `notAudio`. `validator` is the ETag only (Navidrome 0.65 sends none).
+- **Keep policy (`KeepPolicyProvider`, optional):** a provider whose source
+  forbids keeping some songs. `CloudTrackBytes.open`, the one way a kept copy
+  is read (single song, folder or automatic), asks `mayKeep(locator)` before
+  every read. "No" answers `denied` with `keepForbidden` set. A downloader
+  (the Pro offline queue) must mark such a song failed and must not count it
+  as the server or account refusing: no requeue, no account hold. A server's
+  own refusal is `denied` without the flag. A failed or unanswered question
+  (`ProxyLimits.openDeadline`) keeps nothing this time: `needsLogin`, `busy`
+  and `offline` pass through, anything else is `unreachable`. A question given
+  up (timeout, cancel) keeps the connection lent until it really ends. A
+  provider without it is asked nothing.
 
 ## Subsonic adapter
 
@@ -542,6 +553,16 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `nextPageToken == null`. `BrowseCoverCache` (200 LRU, `browseCoverSize` rounds
   `2 * cardPx` to 300/600 px) checks `LocalLibraryCoverReader` first (fetches
   metered; caches non-image/empty as no-cover, never transient errors).
+- **Pages with nothing:** a source that walks message ids can answer a page
+  with no entry and a new token. The paged lists, the folder levels and both
+  searches read on (`readPastEmptyPages`; `FolderBrowseController._loadLevel`)
+  until something shows, the last page, or a failure, whose retry goes on from
+  the page that failed. A token handed back again ends the list. One load reads
+  at most `maxEmptyPages` (20) pages with nothing, then keeps the token and
+  shows [Tải tiếp] (`stalled`); the button, or a new scroll to the end, reads 20
+  more. A page that only repeats what is listed counts as empty: songs added on
+  the server between two pages push the list down, and a server that ignores the
+  offset stops at the limit.
 - **`BrowseTrackWriter` (`browseTrackWriterProvider`):** `ensureTrack` inserts/promotes
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
@@ -610,6 +631,13 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   offers `addLibraryFolder` (Undo -> `undoAdd`), `removeLibraryFolder`
   (`confirmRemoveCloudFolder`), or dimmed ancestor-covered row. Files reuse
   `CloudSongRow`, `playCloudSongs`, `openCloudSongMenu`.
+- **Locked source (`CloudLockGate`, `page/cloud_lock_gate.dart`):** while
+  `cloudSourceBlockProvider` answers `locked`, the root page and the album,
+  artist, top songs and playlist pages show `CloudLockedView` with no search
+  and no rows. A page already shown stays mounted underneath, so unlocking
+  returns to the same folder, tab and scroll; a page opened locked is not
+  built and asks the server nothing. A load the lock cut off runs again on
+  unlock (`retryAfterUnlock`); a failure from before the lock stays.
 - **Detail pages (`library/detail/`):** `CloudDetailAccountGate` binds routes to
   `:uid` (switches viewed account if active; gone view if removed);
   `CloudDetailShell` checks `accountUidOf` to drop stale data. `DetailFrame`

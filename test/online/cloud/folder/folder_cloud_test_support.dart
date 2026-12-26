@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -308,6 +309,7 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
   Brightness brightness = Brightness.light,
   bool disableAnimations = false,
   bool settle = true,
+  List<Override> extraOverrides = const [],
   Future<void> Function(AppDatabase db, Map<String, int> sourceIds)? seedDb,
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -386,6 +388,7 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
       localLibraryCoverKeyLookupProvider.overrideWithValue(
         (req, {cancel}) async => null,
       ),
+      ...extraOverrides,
     ],
   );
   addTearDown(container.dispose);

@@ -13510,6 +13510,33 @@
   },
   "cloudDeleting": "Deleting…",
   "cloudRetainedUnsupported": "Liked songs and songs in playlists stay, dimmed. History keeps song titles.",
+  "cloudLockedTitle": "{name} needs Hilody Pro.",
+  "@cloudLockedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedNoAccount": "With Pro you can listen to music from {name}. Already have Pro? Sign in under Settings › Account.",
+  "@cloudLockedNoAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.",
+  "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudPagingStalled": "There’s more to load.",
+  "cloudPagingStalledEmpty": "Nothing found yet, but there’s more to load.",
+  "cloudPagingReadMore": "Load more",
   "skinsStoreButton": "Store",
   "@skinsStoreButton": {
     "description": "Text button at the right of the seek bar style section heading that opens the skin store."

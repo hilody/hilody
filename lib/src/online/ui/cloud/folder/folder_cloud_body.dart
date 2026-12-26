@@ -19,6 +19,7 @@ import '../cloud_routes.dart';
 import '../library/cloud_play.dart';
 import '../library/cloud_song_row.dart';
 import '../library/library_card_grid.dart' show CloudPagingFooter;
+import '../page/cloud_lock_gate.dart';
 import '../page/cloud_page_states.dart';
 import 'folder_cloud_menu.dart';
 import 'folder_cloud_row.dart';
@@ -214,10 +215,13 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         !state.loading &&
         state.error?.kind == SourceErrorKind.rateLimited;
 
+    // Hidden under the locked view, this page must leave Back alone.
+    final canStepUp =
+        state.canGoBack && !watchCloudLocked(ref, widget.kind.name);
     return PopScope(
-      canPop: !state.canGoBack,
+      canPop: !canStepUp,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && state.canGoBack) {
+        if (!didPop && canStepUp) {
           _goBack(state);
         }
       },
@@ -470,6 +474,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: NearEndListener(
+          stalled: state.stalled,
           onNearEnd: () {
             if (!state.offline && state.error == null) _loadMore();
           },
@@ -558,6 +563,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                   offline: state.offline,
                   error: isRefreshBusy ? null : state.error,
                   onRetry: _loadMore,
+                  stalled: state.stalled,
+                  empty: folders.isEmpty && files.isEmpty,
                 ),
               ),
               const SelectionInsetSliver(),

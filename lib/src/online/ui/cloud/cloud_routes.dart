@@ -13,6 +13,7 @@ import 'cloud_kinds.dart';
 import 'library/detail/cloud_album_page.dart';
 import 'library/detail/cloud_artist_page.dart';
 import 'library/detail/cloud_playlist_page.dart';
+import 'page/cloud_lock_gate.dart';
 
 const cloudUnsupportedAccountsPath = '/online/cloud/unsupported';
 
@@ -31,12 +32,18 @@ List<RouteBase> cloudRoutes(ExtensionRegistry registry) {
     redirect: redirect,
     pageBuilder: (c, s) => KDetailPage(key: s.pageKey, child: build(c, s)),
   );
-  GoRoute detailRoute(String segment, Widget Function(GoRouterState) build) =>
-      GoRoute(
-        path: 'cloud/:kind/$segment/:uid/:id',
-        redirect: redirect,
-        pageBuilder: (_, s) => KDetailPage(key: s.pageKey, child: build(s)),
-      );
+  GoRoute detailRoute(
+    String segment,
+    Widget Function(GoRouterState) build, {
+    String suffix = '',
+  }) => GoRoute(
+    path: 'cloud/:kind/$segment/:uid/:id$suffix',
+    redirect: redirect,
+    pageBuilder: (_, s) => KDetailPage(
+      key: s.pageKey,
+      child: CloudLockGate.page(kind(s), build(s)),
+    ),
+  );
   return [
     GoRoute(
       path: 'cloud/unsupported',
@@ -91,19 +98,16 @@ List<RouteBase> cloudRoutes(ExtensionRegistry registry) {
             : null,
       ),
     ),
-    GoRoute(
-      path: 'cloud/:kind/artist/:uid/:id/top-songs',
-      redirect: redirect,
-      pageBuilder: (_, s) => KDetailPage(
-        key: s.pageKey,
-        child: CloudArtistTopSongsPage(
-          kind: kind(s),
-          accountUid: s.pathParameters['uid']!,
-          artistId: s.pathParameters['id']!,
-          cardHint: s.extra is CloudArtistCard
-              ? s.extra as CloudArtistCard
-              : null,
-        ),
+    detailRoute(
+      'artist',
+      suffix: '/top-songs',
+      (s) => CloudArtistTopSongsPage(
+        kind: kind(s),
+        accountUid: s.pathParameters['uid']!,
+        artistId: s.pathParameters['id']!,
+        cardHint: s.extra is CloudArtistCard
+            ? s.extra as CloudArtistCard
+            : null,
       ),
     ),
     detailRoute(
