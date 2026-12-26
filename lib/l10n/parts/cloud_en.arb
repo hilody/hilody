@@ -176,6 +176,9 @@
       }
     }
   },
+  "cloudFolderKeepTooMany": "This folder has more than 1,000 songs. Add it to the library and keep it from there.",
+  "cloudFolderKeepTooManyFolders": "This folder has too many subfolders. Add it to the library and keep it from there.",
+  "cloudKeepReading": "Reading the song list…",
   "cloudOfflineTitle": "No internet connection.",
   "cloudOfflineMessage": "Cloud needs a network connection. Music on this device still plays in Library.",
   "cloudAccountNeedsLoginTitle": "{account} needs you to sign in again.",

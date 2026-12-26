@@ -27,7 +27,7 @@ class SelectedSongRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final source = watchTrackSource(ref, info);
-    final block = trackBlockOf(l10n, info, source);
+    final block = watchTrackBlock(ref, l10n, info, source);
     final duration = info.durationMs;
     return KMediaCard(
       // The panel is a surface of its own: no row fill.

@@ -940,4 +940,39 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     }
   });
+
+  testWidgets('the skin layer knows a drag, so its thumb gets every frame', (
+    tester,
+  ) async {
+    final image = (await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    ))!;
+    addTearDown(image.dispose);
+    await tester.pumpWidget(
+      _page(
+        _Log(),
+        position: const Duration(seconds: 90),
+        skin: KSeekSkinStyle(
+          skin: KSeekSkin(
+            thumb: KSpriteThumb(image: image, size: const Size(16, 16)),
+          ),
+          colours: const KResolvedSkinColours(
+            track: KSeekColors(a: Color(0xFFFF0000), b: Color(0xFFFF0000)),
+          ),
+        ),
+      ),
+    );
+    bool dragging() => tester
+        .widget<KSeekSkinLayer>(find.byType(KSeekSkinLayer))
+        .state
+        .dragging;
+    final finger = await tester.startGesture(_rest.point(0.5));
+    await finger.moveBy(_tangent(_rest, 0.5) * 20);
+    await _travel(tester);
+    expect(dragging(), isTrue);
+    await finger.up();
+    await _travel(tester);
+    expect(dragging(), isFalse);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

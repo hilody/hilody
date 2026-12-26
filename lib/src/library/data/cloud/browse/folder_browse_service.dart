@@ -219,6 +219,28 @@ final class FolderBrowseService {
     }
   }
 
+  /// One page of [folderId] as the server lists it, for walking a subtree: no
+  /// cache, page generation or recency touch, so the open page and the account
+  /// order are left as they are.
+  Future<BrowseResult<FolderBrowsePage>> listPage(
+    String uid, {
+    required String folderId,
+    String? pageToken,
+    required CancelToken cancel,
+  }) => _runner.run<FolderBrowsePage>(uid, (token) async {
+    final browse = await _browseFor(uid, token);
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const Err(SourceError(SourceErrorKind.cancelled));
+    }
+    final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+    if (blocked != null) return Err(blocked);
+    if (browse == null) {
+      return const Err(SourceError(SourceErrorKind.notThisProtocol));
+    }
+    return browse.level(folderId, pageToken: pageToken, cancel: token);
+  }, cancel: cancel);
+
   /// Resolves the folder adapter once inside the runner and either filters
   /// session entries locally (network-free) when `supportsServerSearch` is
   /// false or runs server-side folder search when supported.

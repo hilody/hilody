@@ -147,7 +147,7 @@ MenuActionBarSpec onlineCollectionBar({
 );
 
 /// The menu a card and a page's ⋮ share, each row only with its action:
-/// [first]; library and save as a playlist; radio; go to, copy and, under
+/// [first]; library, [keep] and save as a playlist; radio; go to, copy and, under
 /// Advanced, open on the source. [asNewPlaylist] is the page's wording of the
 /// save row.
 MenuSpec onlineCollectionMenu(
@@ -156,6 +156,7 @@ MenuSpec onlineCollectionMenu(
   List<MenuItemSpec> first = const [],
   bool saved = false,
   Future<void> Function(BuildContext context)? library,
+  List<MenuItemSpec> keep = const [],
   Future<void> Function(BuildContext context)? save,
   bool asNewPlaylist = false,
   ({String subtitle, Future<void> Function(BuildContext context) run})? radio,
@@ -183,6 +184,7 @@ MenuSpec onlineCollectionMenu(
               : l10n.libraryMenuAddToLibrary,
           action: MenuAction.run(library),
         ),
+      ...keep,
       if (save != null)
         MenuItemSpec(
           MenuItemId.playlistSaveAs,
